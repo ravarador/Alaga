@@ -60,13 +60,25 @@ public class PlatformTests(AspireAppFixture fixture)
     }
 
     [Fact]
-    public async Task WebHomePageShowsBuildAndStatus()
+    public async Task WebLandingPageShowsProductAndBuild()
     {
         using var http = App.CreateHttpClient("web");
 
         var html = await http.GetStringAsync("/");
 
         Assert.Contains("Childcare Platform", html);
+        Assert.Matches(@"data-testid=""build-version""[^>]*>0\.1\.0", html);
+        Assert.Contains("href=\"status\"", html);
+    }
+
+    [Fact]
+    public async Task WebStatusPageShowsBuildAndStatus()
+    {
+        using var http = App.CreateHttpClient("web");
+
+        var html = await http.GetStringAsync("/status");
+
+        Assert.Contains("System status", html);
         Assert.Matches(@"data-testid=""build-version""[^>]*>0\.1\.0", html);
         Assert.Matches(@"data-testid=""database-status""[^>]*>Connected<", html);
     }

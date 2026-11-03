@@ -16,9 +16,12 @@ h1 {
     color: #59636e;
 }
 
-.status h2 {
-    font-size: 1.1rem;
-    margin: 0 0 0.75rem;
+.back {
+    margin: 0 0 1.5rem;
+}
+
+.back a {
+    color: #0f5e5a;
 }
 
 dl {

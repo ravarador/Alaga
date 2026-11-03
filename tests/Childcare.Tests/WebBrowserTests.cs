@@ -2,9 +2,9 @@ using Microsoft.Playwright;
 
 namespace Childcare.Tests;
 
-/// <summary>Opens the web app in Chromium and checks what a person sees on the home page.</summary>
+/// <summary>Opens the web app in Chromium and checks what a person sees on the landing and status pages.</summary>
 [Collection(AspireAppCollection.Name)]
-public class HomePageBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
+public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
 {
     private IPlaywright playwright = null!;
     private IBrowser browser = null!;
@@ -30,16 +30,35 @@ public class HomePageBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task HomePageShowsBuildVersionAndConnectedDatabase()
+    public async Task LandingPageShowsProductAndLinksToStatus()
     {
         var page = await NewPageAsync();
 
         var response = await page.GotoAsync(WebUrl("/"));
 
         Assert.NotNull(response);
-        Assert.True(response.Ok, $"Home page returned {response.Status}");
-        Assert.Equal("Childcare Platform", await page.TitleAsync());
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Childcare Platform" })).ToBeVisibleAsync();
+        Assert.True(response.Ok, $"Landing page returned {response.Status}");
+        Assert.StartsWith("Childcare Platform", await page.TitleAsync());
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Run your whole centre from one calm, reliable app.");
+        await Assertions.Expect(page.GetByTestId("build-version")).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"^0\.1\.0"));
+
+        await page.WaitForFunctionAsync("() => window.Blazor !== undefined");
+        await page.GetByRole(AriaRole.Navigation, new() { Name = "Main" }).GetByRole(AriaRole.Link, new() { Name = "System status" }).ClickAsync();
+        await page.WaitForURLAsync("**/status");
+        await Assertions.Expect(page.GetByTestId("database-status")).ToHaveTextAsync("Connected");
+    }
+
+    [Fact]
+    public async Task StatusPageShowsBuildVersionAndConnectedDatabase()
+    {
+        var page = await NewPageAsync();
+
+        var response = await page.GotoAsync(WebUrl("/status"));
+
+        Assert.NotNull(response);
+        Assert.True(response.Ok, $"Status page returned {response.Status}");
+        Assert.Equal("System status · Childcare Platform", await page.TitleAsync());
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "System status" })).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByTestId("build-version")).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"^0\.1\.0"));
         await Assertions.Expect(page.GetByTestId("api-status")).ToHaveTextAsync("Running");
         await Assertions.Expect(page.GetByTestId("database-status")).ToHaveTextAsync("Connected");
@@ -47,7 +66,7 @@ public class HomePageBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task HomePageBecomesInteractiveWithoutErrors()
+    public async Task StatusPageBecomesInteractiveWithoutErrors()
     {
         var page = await NewPageAsync();
         var consoleErrors = new List<string>();
@@ -59,7 +78,7 @@ public class HomePageBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
             }
         };
 
-        await page.GotoAsync(WebUrl("/"));
+        await page.GotoAsync(WebUrl("/status"));
         // Blazor Server connects its circuit after the first render; wait for it to settle.
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.WaitForFunctionAsync("() => window.Blazor !== undefined");

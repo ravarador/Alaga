@@ -6,7 +6,8 @@
              x:Class="Childcare.Mobile.MainPage"
              BackgroundColor="{DynamicResource PageBackgroundColor}">
 
-    <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html">
+    <!-- The mobile app opens on the status page; the landing page at "/" is for the website. -->
+    <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html" StartPath="/status">
         <BlazorWebView.RootComponents>
             <RootComponent Selector="#app" ComponentType="{x:Type shared:Routes}" />
         </BlazorWebView.RootComponents>

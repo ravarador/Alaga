@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Childcare.UnitTests;
 
-public class HomePageTests : BunitContext
+public class StatusPageTests : BunitContext
 {
     private static readonly DateTimeOffset FirstStart = new(2026, 11, 3, 19, 4, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset LastStart = new(2026, 11, 4, 13, 15, 0, TimeSpan.Zero);
@@ -15,10 +15,20 @@ public class HomePageTests : BunitContext
     {
         Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(1)));
 
-        var page = Render<Home>();
+        var page = Render<StatusPage>();
 
-        Assert.Equal("Childcare Platform", page.Find("h1").TextContent);
+        Assert.Equal("System status", page.Find("h1").TextContent);
         Assert.Equal(BuildVersion.Current, page.Find("[data-testid=build-version]").TextContent);
+    }
+
+    [Fact]
+    public void LinksBackToTheLandingPage()
+    {
+        Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(1)));
+
+        var page = Render<StatusPage>();
+
+        Assert.Equal($"\u2190 {Product.Name} home", page.Find("a[href='']").TextContent);
     }
 
     [Fact]
@@ -26,7 +36,7 @@ public class HomePageTests : BunitContext
     {
         Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(3)));
 
-        var page = Render<Home>();
+        var page = Render<StatusPage>();
 
         Assert.Equal("Running", page.Find("[data-testid=api-status]").TextContent);
         Assert.Equal("0.1.0 (125e38c)", page.Find("[data-testid=api-version]").TextContent);
@@ -44,7 +54,7 @@ public class HomePageTests : BunitContext
             Database = new DatabaseStatus(true, 1, FirstStart, FirstStart, null),
         }));
 
-        var page = Render<Home>();
+        var page = Render<StatusPage>();
 
         Assert.Equal("Started once since November 3, 2026 at 2:04 PM EST.", page.Find("[data-testid=start-count]").TextContent);
     }
@@ -57,7 +67,7 @@ public class HomePageTests : BunitContext
             Database = new DatabaseStatus(false, 0, null, null, "The database could not be reached."),
         }));
 
-        var page = Render<Home>();
+        var page = Render<StatusPage>();
 
         Assert.Equal("Running", page.Find("[data-testid=api-status]").TextContent);
         Assert.Equal("Not connected", page.Find("[data-testid=database-status]").TextContent);
@@ -69,7 +79,7 @@ public class HomePageTests : BunitContext
     {
         Services.AddSingleton<IPlatformStatusClient>(new OfflinePlatformStatusClient());
 
-        var page = Render<Home>();
+        var page = Render<StatusPage>();
 
         Assert.Equal("API not reachable", page.Find("[data-testid=api-status]").TextContent);
         Assert.Contains("not connected to the API yet", page.Markup);
@@ -82,7 +92,7 @@ public class HomePageTests : BunitContext
         var pending = new TaskCompletionSource<PlatformStatus>();
         Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(pending.Task));
 
-        var page = Render<Home>();
+        var page = Render<StatusPage>();
         Assert.Equal("Checking the API…", page.Find("[data-testid=status-loading]").TextContent);
 
         pending.SetResult(ConnectedStatus(2));
