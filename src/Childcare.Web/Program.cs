@@ -1,3 +1,4 @@
+using Childcare.Shared.Status;
 using Childcare.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,6 +8,10 @@ builder.AddServiceDefaults();
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+// "api" is resolved by Aspire service discovery; https is preferred when the API offers it.
+builder.Services.AddHttpClient<IPlatformStatusClient, HttpPlatformStatusClient>(client =>
+    client.BaseAddress = new Uri("https+http://api"));
 
 var app = builder.Build();
 

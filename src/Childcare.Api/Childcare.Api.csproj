@@ -7,10 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="13.6.4" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Childcare.Data\Childcare.Data.csproj" />
     <ProjectReference Include="..\Childcare.ServiceDefaults\Childcare.ServiceDefaults.csproj" />
   </ItemGroup>
 
