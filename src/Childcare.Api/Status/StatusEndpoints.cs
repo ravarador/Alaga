@@ -32,7 +32,7 @@ public static class StatusEndpoints
     }
 
     internal static async Task<PlatformStatusResponse> GetStatusAsync(
-        ChildcareDbContext db,
+        IServiceProvider services,
         IHostEnvironment environment,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
@@ -40,6 +40,10 @@ public static class StatusEndpoints
         DatabaseStatusResponse database;
         try
         {
+            // Resolved here, not as a parameter: without a connection string (the API started on its
+            // own instead of through the AppHost) creating the context throws, and the status
+            // should say the database isn't connected rather than fail the whole request.
+            var db = services.GetRequiredService<ChildcareDbContext>();
             var starts = db.PlatformStarts.AsNoTracking();
             var count = await starts.CountAsync(cancellationToken);
             var first = await starts.OrderBy(s => s.StartedAtUtc).Select(s => (DateTimeOffset?)s.StartedAtUtc).FirstOrDefaultAsync(cancellationToken);
