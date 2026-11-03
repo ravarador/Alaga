@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Childcare.Api/Childcare.Api.csproj" />
+    <Project Path="src/Childcare.AppHost/Childcare.AppHost.csproj" />
+    <Project Path="src/Childcare.Mobile/Childcare.Mobile.csproj" />
+    <Project Path="src/Childcare.ServiceDefaults/Childcare.ServiceDefaults.csproj" />
+    <Project Path="src/Childcare.Shared/Childcare.Shared.csproj" />
+    <Project Path="src/Childcare.Web/Childcare.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Childcare.Tests/Childcare.Tests.csproj" />
+  </Folder>
+</Solution>

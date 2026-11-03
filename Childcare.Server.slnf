@@ -1,0 +1,13 @@
+{
+  "solution": {
+    "path": "Childcare.slnx",
+    "projects": [
+      "src/Childcare.Api/Childcare.Api.csproj",
+      "src/Childcare.AppHost/Childcare.AppHost.csproj",
+      "src/Childcare.ServiceDefaults/Childcare.ServiceDefaults.csproj",
+      "src/Childcare.Shared/Childcare.Shared.csproj",
+      "src/Childcare.Web/Childcare.Web.csproj",
+      "tests/Childcare.Tests/Childcare.Tests.csproj"
+    ]
+  }
+}

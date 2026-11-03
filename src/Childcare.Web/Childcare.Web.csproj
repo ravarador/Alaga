@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Childcare.Shared\Childcare.Shared.csproj" />
+    <ProjectReference Include="..\Childcare.ServiceDefaults\Childcare.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

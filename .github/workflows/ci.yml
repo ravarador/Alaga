@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # The Aspire smoke tests call the apps over HTTPS, so the dev certificate must be trusted.
+      - name: Trust ASP.NET Core dev certificate
+        run: |
+          dotnet dev-certs https --trust || true
+          echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
+
+      # The MAUI app (Childcare.Mobile) needs the MAUI workload, so CI builds the server-side filter only.
+      - name: Build
+        run: dotnet build Childcare.Server.slnf
+
+      - name: Test
+        run: dotnet test Childcare.Server.slnf --no-build
