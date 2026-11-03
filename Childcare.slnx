@@ -2,6 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/Childcare.Api/Childcare.Api.csproj" />
     <Project Path="src/Childcare.AppHost/Childcare.AppHost.csproj" />
+    <Project Path="src/Childcare.Data/Childcare.Data.csproj" />
+    <Project Path="src/Childcare.MigrationService/Childcare.MigrationService.csproj" />
     <Project Path="src/Childcare.Mobile/Childcare.Mobile.csproj" />
     <Project Path="src/Childcare.ServiceDefaults/Childcare.ServiceDefaults.csproj" />
     <Project Path="src/Childcare.Shared/Childcare.Shared.csproj" />
@@ -9,5 +11,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Childcare.Tests/Childcare.Tests.csproj" />
+    <Project Path="tests/Childcare.UnitTests/Childcare.UnitTests.csproj" />
   </Folder>
 </Solution>

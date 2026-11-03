@@ -1,0 +1,9 @@
+<Project>
+  <!--
+    Build version shown on the home page. Bump it with each milestone.
+    The SDK appends the git commit (for example 0.1.0+3f2a9c1...) to the informational version.
+  -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>

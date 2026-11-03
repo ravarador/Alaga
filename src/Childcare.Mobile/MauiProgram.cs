@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using Childcare.Shared.Status;
+using Microsoft.Extensions.Logging;
 
 namespace Childcare.Mobile;
 
@@ -15,6 +16,9 @@ public static class MauiProgram
             });
 
         builder.Services.AddMauiBlazorWebView();
+
+        // The mobile app connects to the API in Milestone 1.7; until then the home page shows "API not reachable".
+        builder.Services.AddSingleton<IPlatformStatusClient, OfflinePlatformStatusClient>();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
