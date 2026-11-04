@@ -1,0 +1,160 @@
+@page "/"
+
+<PageTitle>@Product.Name · Childcare management for Ontario centres</PageTitle>
+
+<div class="landing">
+    <header class="site-header">
+        <div class="wrap header-row">
+            <a class="brand" href="">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="15" fill="#0f5e5a" /><path d="M9 18c0-4 3-7 7-7s7 3 7 7" stroke="#ffd7a8" stroke-width="2.5" fill="none" stroke-linecap="round" /><circle cx="12.5" cy="20.5" r="1.6" fill="#ffd7a8" /><circle cx="19.5" cy="20.5" r="1.6" fill="#ffd7a8" /></svg>
+                </span>
+                <span data-testid="product-name">@Product.Name</span>
+            </a>
+            <nav class="site-nav" aria-label="Main">
+                <a href="#features">Features</a>
+                <a href="#ontario">Ontario rules</a>
+                <a href="#roadmap">Roadmap</a>
+                <a href="status">System status</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero" aria-labelledby="hero-heading">
+            <div class="wrap hero-grid">
+                <div>
+                    <p class="eyebrow">Childcare management software for Ontario</p>
+                    <h1 id="hero-heading">Run your whole centre from one calm, reliable app.</h1>
+                    <p class="lede">
+                        Attendance with live ratio checks, daily reports, family messaging, CWELCC billing and
+                        licensing records, in one platform for owners, directors, educators and families.
+                    </p>
+                    <div class="cta-row">
+                        <a class="button primary" href="#features">See what it does</a>
+                        <a class="button ghost" href="#roadmap">See the roadmap</a>
+                    </div>
+                    <p class="fine">In development. The first centres go live in 2027.</p>
+                </div>
+
+                <div class="hero-card" aria-label="Sample screen from the educator app">
+                    <div class="card-head">
+                        <span class="room"><small class="app-label">Educator app</small>Sunflower room</span>
+                        <span class="age">Preschool</span>
+                    </div>
+                    <div class="ratio">
+                        <span class="ratio-figure">14 <small>children</small></span>
+                        <span class="ratio-figure">2 <small>educators</small></span>
+                    </div>
+                    <div class="meter" role="img" aria-label="14 of 16 places used at 1 to 8">
+                        <span style="width: 87.5%"></span>
+                    </div>
+                    <p class="ratio-note ok">Within ratio (1:8). Room for 2 more.</p>
+                    <ul class="activity">
+                        <li><span class="dot nap"></span>Maya napped 12:10 to 1:25</li>
+                        <li><span class="dot food"></span>Lunch: pasta, all eaten</li>
+                        <li><span class="dot msg"></span>Message from Leo's dad</li>
+                    </ul>
+                    <p class="sample">Sample screen with example data</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="features" class="features" aria-labelledby="features-heading">
+            <div class="wrap">
+                <h2 id="features-heading">What educators, directors and families use every day</h2>
+                <div class="feature-grid">
+                    <article>
+                        <h3>Attendance and live ratios</h3>
+                        <p>Check children in and out, move rooms, mark absences. Every room's ratio and group size is checked against Ontario's Schedule 1, with a warning before a move breaks it.</p>
+                    </article>
+                    <article>
+                        <h3>Daily reports and photos</h3>
+                        <p>Naps, meals, diapers, mood and notes, logged for one child or the whole room. Photos go to the right families, respecting each child's media consent.</p>
+                    </article>
+                    <article>
+                        <h3>Family messaging</h3>
+                        <p>Two-way messages, scheduled reminders and instant notices, in a parent app that keeps families signed in.</p>
+                    </article>
+                    <article>
+                        <h3>Billing with CWELCC built in</h3>
+                        <p>Recurring tuition, one-off fees, subsidies and autopay through pre-authorized debit or card, with the CWELCC fee rules applied for you.</p>
+                    </article>
+                    <article>
+                        <h3>Safe pickups and incidents</h3>
+                        <p>Authorized pickup lists with photos, custody notes at check-out, and incident reports parents review and sign in the app.</p>
+                    </article>
+                    <article>
+                        <h3>Works when the Wi-Fi doesn't</h3>
+                        <p>The educator app keeps logging when classroom Wi-Fi drops and syncs when it's back. Shared tablets unlock with a staff PIN.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section id="ontario" class="ontario" aria-labelledby="ontario-heading">
+            <div class="wrap ontario-grid">
+                <div>
+                    <h2 id="ontario-heading">Ontario's rules, built in</h2>
+                    <p>
+                        Ratios, group sizes and CWELCC billing rules are kept as dated rule sets, so when the
+                        province changes them the app follows without waiting for a rebuild. Children's records
+                        stay in Canada, in Toronto with backups in Quebec.
+                    </p>
+                </div>
+                <table class="ratios">
+                    <caption>Staff to children, O. Reg. 137/15</caption>
+                    <thead>
+                        <tr><th scope="col">Age group</th><th scope="col">Ratio</th><th scope="col">Max group</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><th scope="row">Infant</th><td>3 : 10</td><td>10</td></tr>
+                        <tr><th scope="row">Toddler</th><td>1 : 5</td><td>15</td></tr>
+                        <tr><th scope="row">Preschool</th><td>1 : 8</td><td>24</td></tr>
+                        <tr><th scope="row">Kindergarten</th><td>1 : 13</td><td>26</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="audiences" aria-labelledby="audiences-heading">
+            <div class="wrap">
+                <h2 id="audiences-heading">One platform, three apps</h2>
+                <div class="audience-grid">
+                    <article>
+                        <h3>Owners and directors</h3>
+                        <p>The web app for enrolment, rooms, staff, billing and licensing records.</p>
+                    </article>
+                    <article>
+                        <h3>Educators</h3>
+                        <p>A tablet and phone app for attendance and daily reports, right in the classroom.</p>
+                    </article>
+                    <article>
+                        <h3>Families</h3>
+                        <p>A parent app for the day's report, photos, messages, invoices and payments.</p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section id="roadmap" class="roadmap" aria-labelledby="roadmap-heading">
+            <div class="wrap">
+                <h2 id="roadmap-heading">Where the build is</h2>
+                <ol class="steps">
+                    <li class="done"><strong>Foundation</strong><span>Web app, API and database running together.</span></li>
+                    <li class="next"><strong>Sign-in and roles</strong><span>Owners, directors, educators and families each see their own view.</span></li>
+                    <li><strong>First centres go live</strong><span>Attendance, daily reports and messaging, targeted for May 2027.</span></li>
+                    <li><strong>Open to all Ontario centres</strong><span>Billing, enrolment and more, from 2028.</span></li>
+                </ol>
+                <p><a href="status">See live system status</a></p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap footer-row">
+            <span>&copy; @DateTime.UtcNow.Year @Product.Name</span>
+            <span>Build <span data-testid="build-version">@BuildVersion.Current</span> · <a href="status">System status</a></span>
+        </div>
+    </footer>
+</div>

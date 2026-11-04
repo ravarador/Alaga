@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Alaga.Api/Alaga.Api.csproj" />
+    <Project Path="src/Alaga.AppHost/Alaga.AppHost.csproj" />
+    <Project Path="src/Alaga.Data/Alaga.Data.csproj" />
+    <Project Path="src/Alaga.MigrationService/Alaga.MigrationService.csproj" />
+    <Project Path="src/Alaga.Mobile/Alaga.Mobile.csproj" />
+    <Project Path="src/Alaga.ServiceDefaults/Alaga.ServiceDefaults.csproj" />
+    <Project Path="src/Alaga.Shared/Alaga.Shared.csproj" />
+    <Project Path="src/Alaga.Web/Alaga.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Alaga.Tests/Alaga.Tests.csproj" />
+    <Project Path="tests/Alaga.UnitTests/Alaga.UnitTests.csproj" />
+  </Folder>
+</Solution>
