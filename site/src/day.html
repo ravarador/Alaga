@@ -1,0 +1,360 @@
+<!--title: A day in the app · Alaga-->
+<style>
+/* Layout: one day in a sample toddler room. A strip of hours opens the page; then you scroll from 7 am to 6 pm while a tablet beside the story changes screen, the clock runs and the sky shifts from dawn to dusk. On phones each moment carries its own screen and the clock sticks under the menu. */
+.dhero{padding-block:clamp(28px,5vw,64px) 8px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:24px 56px;align-items:end}
+.dhero h1{font-size:clamp(40px,5.4vw,72px);line-height:1.02;font-weight:900}
+.dhero .lead{margin:0 0 22px;color:var(--sub);font-size:clamp(17px,1.5vw,19px);max-width:34em}
+.strip{grid-column:1/-1;margin-top:clamp(20px,3vw,36px);position:relative;padding-top:46px}
+.strip ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(11,minmax(0,1fr));border-top:1.5px solid var(--ink)}
+.strip li{position:relative;padding-top:10px;font:500 clamp(13px,1.3vw,16px)/1 var(--mono);color:var(--sub)}
+.strip li::before{content:"";position:absolute;left:0;top:-1.5px;width:1.5px;height:10px;background:var(--ink)}
+.strip li:last-child{position:absolute;right:0;top:46px;text-align:right}
+.strip li:last-child::before{left:auto;right:0}
+.strip .sun{position:absolute;top:28px;left:0;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--pulse);box-shadow:0 0 0 8px rgba(245,158,11,.18),0 0 30px rgba(245,158,11,.45);animation:sunrise 2.4s cubic-bezier(.5,0,.2,1) .3s both}
+@keyframes sunrise{from{left:0;transform:translateY(24px) scale(.6);opacity:0}to{left:var(--sunx,0%)}}
+.marks{position:absolute;inset:0 0 auto;height:46px;pointer-events:none}
+.marks a{pointer-events:auto;position:absolute;top:22px;width:44px;height:44px;margin-left:-22px;display:grid;place-items:center;text-decoration:none}
+.marks a::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 3px var(--bg);transition:transform .15s}
+.marks a:hover::before{transform:scale(1.5)}
+.marks a span{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);white-space:nowrap;font:700 12px var(--sans);background:var(--ink);color:#fff;padding:3px 8px;border-radius:6px;opacity:0;transition:opacity .15s;pointer-events:none}
+.marks a:hover span,.marks a:focus-visible span{opacity:1}
+.marks a.r span{left:auto;right:12px;transform:none}.marks a.l span{left:12px;transform:none}
+
+/* the day */
+.day{position:relative;background:#ffe2c8;transition:background-color .3s linear;margin-top:clamp(36px,5vw,64px);padding-block:0}
+.day-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:clamp(28px,5vw,72px);align-items:start}
+.story{padding-block:6vh 14vh}
+.ch{min-height:70vh;padding-top:12vh;max-width:34em}
+.ch:first-child{padding-top:6vh}
+.ch:last-child{min-height:62vh}
+.ch time{display:block;font:900 clamp(56px,6.4vw,92px)/.9 var(--disp);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ch time small,.clock b small,.mclock b small{font-size:.4em;letter-spacing:0;font-weight:800;margin-left:.06em}
+.who{display:inline-flex;align-items:center;gap:7px;margin:16px 0 10px;font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.78);color:var(--sub)}
+.who::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--app,var(--brand))}
+.ch h3{font:700 clamp(24px,2.3vw,30px)/1.15 var(--disp);margin-bottom:10px}
+.ch p{margin:0;font-size:18px;color:#2a3342}
+.ch p b{color:var(--ink)}
+.inline{display:none}
+.side{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hh) + 20px)}
+.clock{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+.clock b{font:900 58px/1 var(--disp);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.clock span{font:700 14px var(--sans);color:var(--sub)}
+.prog{height:4px;border-radius:2px;background:rgba(16,24,40,.12);overflow:hidden;margin-bottom:18px}
+.prog i{display:block;height:100%;width:0;background:var(--ink)}
+.device{position:relative;background:var(--ink);border-radius:28px;padding:12px;box-shadow:0 40px 60px -40px rgba(16,24,40,.6);width:100%;margin-inline:auto;transition:width .45s cubic-bezier(.2,.8,.2,1),border-radius .45s,padding .45s,background-color .3s}
+.device.ph{width:310px;border-radius:30px;padding:10px}
+.device.web{background:#fff;padding:0;border-radius:16px;box-shadow:0 30px 60px -40px rgba(16,24,40,.45),0 0 0 1px var(--line)}
+.device.web::before{display:none}
+.device.web .screen{border-radius:16px}
+.device::before{content:"";position:absolute;top:6px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#333c4d}
+.screen{position:relative;border-radius:18px;background:var(--soft);overflow:hidden;height:clamp(420px,calc(100vh - var(--hh) - 190px),530px)}
+.scr{position:absolute;inset:0;padding:16px;display:flex;flex-direction:column;gap:10px;opacity:0;transform:translateY(14px) scale(.985);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.scr.on{opacity:1;transform:none}
+.scr.web{padding:0;gap:0;background:var(--soft)}
+.scr.web .wb{padding:16px;display:flex;flex-direction:column;gap:10px}
+.inline .scr{position:relative;inset:auto;opacity:1;transform:none;border-radius:18px;background:var(--soft);box-shadow:0 0 0 10px var(--ink),0 24px 40px -28px rgba(16,24,40,.6);margin:22px 10px 10px}
+.inline .scr.ph{max-width:290px;margin-inline:auto;border-radius:22px}
+.inline .scr.web{box-shadow:0 0 0 1px var(--line),0 24px 40px -28px rgba(16,24,40,.45);border-radius:16px;overflow:hidden;margin-inline:0}
+
+/* screen parts */
+.card{background:#fff;border-radius:12px;padding:12px 14px;border:1px solid var(--line)}
+.card h4{display:flex;align-items:center;gap:7px;margin:0 0 6px;font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+.card h4::before,.k small::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--brand);flex:none}
+.mtr{display:flex;gap:4px;margin:4px 0 6px}
+.mtr i{flex:1;height:10px;border-radius:3px;background:var(--chip)}
+.mtr i.f{background:var(--ok)}
+.mtr i.x{background:var(--bad)}
+.small{font-size:14px;color:var(--sub);line-height:1.4;margin:0}
+.small b{color:var(--ink)}
+.list{display:grid;background:#fff;border-radius:12px;border:1px solid var(--line);overflow:hidden}
+.row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 12px;border-bottom:1px solid #eef1f5}
+.row:last-child{border-bottom:0}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 12.5px var(--disp);color:#fff;background:var(--c,#999)}
+.row b{font-weight:700;font-size:15px;display:block;line-height:1.2}
+.row small{font-size:12.5px;color:var(--sub);line-height:1.2}
+.alert{background:var(--bad-bg);border-radius:12px;padding:12px 14px;color:#7f1d1d}
+.alert b{display:block;color:var(--bad);font-size:15.5px;margin-bottom:2px}
+.alert p{margin:0;font-size:14px;line-height:1.4}
+.btns{display:flex;gap:8px;margin-top:10px}
+.btns span{flex:1;text-align:center;font:700 13.5px var(--sans);padding:9px 6px;border-radius:10px;background:#fff;color:var(--ink);box-shadow:0 0 0 1px #f0c2c2}
+.btns span:first-child{background:var(--bad);color:#fff;box-shadow:none}
+.scr.on .later{animation:later .5s cubic-bezier(.2,.8,.2,1) 1.1s both}
+@keyframes later{from{opacity:0;transform:translateY(10px)}}
+.ok-line{display:flex;align-items:center;gap:10px;background:var(--ok-bg);color:#14532d;border-radius:12px;padding:11px 14px;font-size:14.5px}
+.ok-line::before{content:"✓";display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ok);color:#fff;font-weight:700;flex:none;font-size:13px}
+.photo{position:relative;height:150px;border-radius:12px;overflow:hidden;background:linear-gradient(#cfe8f5 0 48%,#ecdcb0 48%)}
+.photo i{position:absolute;bottom:22px;width:34px;height:52px;border-radius:17px 17px 8px 8px;background:var(--c)}
+.photo i::before{content:"";position:absolute;top:-24px;left:5px;width:24px;height:24px;border-radius:50%;background:#e8b48c}
+.photo .blur{filter:blur(5px)}
+.photo .sunp{position:absolute;right:18px;top:14px;width:26px;height:26px;border-radius:50%;background:#fcd34d}
+.msg{max-width:85%;padding:9px 12px;border-radius:14px;font-size:14.5px;line-height:1.35}
+.msg.in{background:#fff;border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.out{background:var(--brand);color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+.msg small{display:block;font-size:11.5px;opacity:.8;margin-top:3px}
+.ring{width:84px;height:84px;border-radius:50%;background:conic-gradient(var(--brand) 0 72%,var(--brand-bg) 72%);display:grid;place-items:center;flex:none}
+.ring b{width:64px;height:64px;border-radius:50%;background:#fff;display:grid;place-items:center;font:600 15px var(--mono)}
+.kgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.k{background:#fff;border-radius:12px;padding:10px 12px;border:1px solid var(--line)}
+.k small{display:flex;align-items:center;gap:7px;font:700 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--sub)}
+.k b{display:block;font:800 26px/1.15 var(--disp);font-variant-numeric:tabular-nums;margin-top:4px}
+.k span{font-size:12.5px;color:var(--sub)}
+.flex{display:flex;gap:12px;align-items:center}
+.mclock{display:none}
+
+/* ontario */
+.band{position:relative;margin:8px 0 10px}
+.band .track{position:relative;height:56px;border-radius:12px;background:linear-gradient(90deg,#ffe2c8,#deecff 30%,#e8f1ff 55%,#fff0cd 75%,#f6c2a6);overflow:hidden}
+.band .w{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(15,118,110,.26) 0 8px,rgba(15,118,110,.12) 8px 16px);border-left:2px solid var(--brand);border-right:2px solid var(--brand);display:flex;align-items:center;justify-content:center;font:700 13px var(--sans);color:var(--brand-d);text-align:center;line-height:1.15;padding:0 4px}
+.band .o{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,rgba(198,40,40,.16) 0 6px,transparent 6px 12px);display:flex;align-items:center;justify-content:center;font:700 13px var(--sans);color:var(--bad)}
+.band .hrs{position:relative;height:24px;margin-top:8px;font:500 14px var(--mono);color:var(--sub)}
+.band .hrs span{position:absolute;top:0;transform:translateX(-50%)}
+.band .hrs span:first-child{transform:none}.band .hrs span:last-child{transform:translateX(-100%)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0 0;padding:0;list-style:none;font-size:15px;color:var(--sub)}
+.legend li{display:flex;align-items:center;gap:8px}
+.legend i{width:16px;height:16px;border-radius:4px;flex:none}
+.rules3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:32px}
+.rules3 div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:16px;color:var(--sub)}
+.rules3 b{display:block;color:var(--ink);font:700 17px var(--disp);margin-bottom:4px}
+.after{margin:24px 0 0}
+
+@media (max-width:900px){
+.dhero{grid-template-columns:minmax(0,1fr)}
+.day-in{grid-template-columns:minmax(0,1fr)}
+.side{display:none}
+.inline{display:block}
+.story{padding-block:0 8vh}
+.ch{min-height:0;padding-top:56px}
+.ch:first-child{padding-top:24px}
+.ch:last-child{min-height:0}
+.mclock{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hh));z-index:4;display:flex;align-items:center;gap:14px;padding:10px max(16px,env(safe-area-inset-left,0px));background:#ffe2c8;border-bottom:1px solid rgba(16,24,40,.1);transition:background-color .3s linear}
+.mclock b{font:900 26px/1 var(--disp);font-variant-numeric:tabular-nums;min-width:3.4ch}
+.mclock .prog{flex:1;margin:0}
+.mclock span{font:700 13px var(--sans);color:var(--sub);white-space:nowrap}
+.rules3{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+.strip li{font-size:12px}
+.strip li:nth-child(even):not(:last-child),.strip li:nth-child(11){color:transparent}
+.band .hrs span:nth-child(4){display:none}
+.marks a{width:32px;margin-left:-16px}
+.marks a span{display:none}
+.band .w,.band .o{font-size:0}
+}
+@media (prefers-reduced-motion:reduce){.scr,.day,.mclock{transition:none}}
+</style>
+{{HEADER}}
+<main>
+<div class="wrap dhero">
+  <div>
+    <p class="eyebrow">A day in the app</p>
+    <h1>Seven to six, in one app.</h1>
+  </div>
+  <div>
+    <p class="lead">Scroll through one day in a sample toddler room and see what the app does at each moment, for the educators in the room, the families at work, and you.</p>
+    <div class="cta"><a class="btn" href="#ch-0">Start the day</a><a class="btn ghost" href="#pilot">Become a pilot centre</a></div>
+  </div>
+  <div class="strip" aria-label="Jump to a moment in the day">
+    <span class="sun" aria-hidden="true" style="--sunx:50%"></span>
+    <div class="marks" id="marks"></div>
+    <ol aria-hidden="true"><li>7 am</li><li>8</li><li>9</li><li>10</li><li>11</li><li>12 pm</li><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li><li>6 pm</li></ol>
+  </div>
+</div>
+
+<section id="features" class="day" aria-label="A day in a sample toddler room">
+  <div class="mclock" aria-hidden="true"><b id="mclk">7:00<small> am</small></b><div class="prog"><i id="mprog"></i></div><span id="mrole">Educator app</span></div>
+  <div class="wrap day-in">
+    <div class="story" id="story">
+      <article class="ch" id="ch-0" data-t="420"><time>7:00<small> am</small></time><span class="who app-edu">Educator app</span><h3>Doors open</h3><p>Ana unlocks the room tablet with her PIN. The room opens with <b>one educator and nine children expected</b>, each one marked "not yet" until a family drops them off.</p><div class="inline"></div></article>
+      <article class="ch" id="ch-1" data-t="465"><time>7:45<small> am</small></time><span class="who app-edu">Educator app</span><h3>Check-ins, with the ratio counted</h3><p>Four children in, each with the time and who brought them. The meter shows <b>4 of 5 for one educator</b>, so Ana can see how much room is left before anyone asks.</p><div class="inline"></div></article>
+      <article class="ch" id="ch-2" data-t="545"><time>9:05<small> am</small></time><span class="who app-edu">Educator app</span><h3>The sixth child waits a moment</h3><p>Toddlers are 1 to 5 under Ontario's Schedule 1. <b>The sixth check-in pauses until a second educator joins the room.</b> Priya taps in, and the check-in goes through. The pause is logged either way.</p><div class="inline"></div></article>
+      <article class="ch" id="ch-3" data-t="570"><time>9:30<small> am</small></time><span class="who app-fam">Family app</span><h3>Snack, logged once for the room</h3><p>One tap logs snack for every child present, with a note for anyone who didn't eat. <b>Leo's dad sees it at work</b> a minute later, in the same timeline as this morning's check-in.</p><div class="inline"></div></article>
+      <article class="ch" id="ch-4" data-t="615"><time>10:15<small> am</small></time><span class="who app-edu">Educator app</span><h3>Outside, at the full ratio</h3><p>Reduced ratios are never allowed outdoors, so the playground group is <b>counted at 1 to 5 the whole time</b>. Eight children go out with two educators, and the rest stay in with a third.</p><div class="inline"></div></article>
+      <article class="ch" id="ch-5" data-t="750"><time>12:30<small> pm</small></time><span class="who app-edu">Educator app</span><h3>Rest time and sleep checks</h3><p>Each check comes up at <b>the interval in your centre's sleep policy</b>, with who checked and when. If one is late, the tablet says so before anyone has to remember.</p><div class="inline"></div></article>
+      <article class="ch" id="ch-6" data-t="910"><time>3:10<small> pm</small></time><span class="who app-edu">Educator app</span><h3>A photo that waits</h3><p>Ana takes a sandbox photo with Leo, Sam and Ivy in it. <b>Ivy has no photo consent</b>, so the group photo stays with the centre, and the app offers to share one without her.</p><div class="inline"></div></article>
+      <article class="ch" id="ch-7" data-t="1005"><time>4:45<small> pm</small></time><span class="who app-edu">Educator app</span><h3>Running late, and who's picking up</h3><p>Sam's grandma writes that she's ten minutes late. Ana replies from the tablet, not her own phone, and <b>can see Grandma is on Sam's pickup list</b> before she arrives.</p><div class="inline"></div></article>
+      <article class="ch" id="ch-8" data-t="1080"><time>6:00<small> pm</small></time><span class="who app-dir">Director web app</span><h3>Closed, and already written up</h3><p>The last child is checked out. <b>Your day is on one screen</b>: who attended, every ratio pause and how it was fixed, reports sent, sleep checks on time, and the one photo held for consent.</p><div class="inline"></div></article>
+    </div>
+
+    <div class="side" aria-hidden="true">
+      <div class="clock"><b id="clk">7:00<small> am</small></b><span id="role">Educator app</span></div>
+      <div class="prog"><i id="prog"></i></div>
+      <div class="device"><div class="screen" id="screen">
+        <div class="scr on" data-i="0">
+          <div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm">7:00 am</span></div>
+          <div class="ttl">Good morning, Ana<small>Toddler 2 · signed in with PIN at 6:58 am</small></div>
+          <div class="card"><h4>Ratio · toddler 1:5</h4><div class="mtr"><i></i><i></i><i></i><i></i><i></i></div><p class="small"><b>0 children, 1 educator.</b> Room for 5.</p></div>
+          <div class="list">
+            <div class="row" style="--c:#e4572e"><span class="av">L</span><span><b>Leo</b><small>Usually 7:30 · Dad</small></span><span class="pill g">Not yet</span></div>
+            <div class="row" style="--c:#7a5cd6"><span class="av">I</span><span><b>Ivy</b><small>Usually 7:35 · Mom</small></span><span class="pill g">Not yet</span></div>
+            <div class="row" style="--c:#2a8a6a"><span class="av">S</span><span><b>Sam</b><small>Usually 7:40 · Grandma</small></span><span class="pill g">Not yet</span></div>
+            <div class="row" style="--c:#c27c0e"><span class="av">M</span><span><b>Maya</b><small>Usually 7:45 · Dad</small></span><span class="pill g">Not yet</span></div>
+            <div class="row" style="--c:#94a3b8"><span class="av">+5</span><span><b>Five more</b><small>Expected by 9:30</small></span><span class="pill g">Not yet</span></div>
+          </div>
+        </div>
+        <div class="scr" data-i="1">
+          <div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm">7:45 am</span></div>
+          <div class="ttl">Toddler 2<small>4 checked in · 5 to come</small></div>
+          <div class="card"><h4>Ratio · toddler 1:5</h4><div class="mtr"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i></div><p class="small"><b>4 children, 1 educator.</b> Room for 1 more.</p></div>
+          <div class="list">
+            <div class="row" style="--c:#e4572e"><span class="av">L</span><span><b>Leo</b><small>In 7:32 · by Dad</small></span><span class="pill">In</span></div>
+            <div class="row" style="--c:#7a5cd6"><span class="av">I</span><span><b>Ivy</b><small>In 7:38 · by Mom</small></span><span class="pill">In</span></div>
+            <div class="row" style="--c:#2a8a6a"><span class="av">S</span><span><b>Sam</b><small>In 7:41 · by Grandma</small></span><span class="pill">In</span></div>
+            <div class="row" style="--c:#c27c0e"><span class="av">M</span><span><b>Maya</b><small>In 7:44 · by Dad</small></span><span class="pill">In</span></div>
+          </div>
+        </div>
+        <div class="scr" data-i="2">
+          <div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm">9:05 am</span></div>
+          <div class="ttl">Checking in Noah<small>6th child in Toddler 2</small></div>
+          <div class="card"><h4>Ratio · toddler 1:5</h4><div class="mtr"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="x"></i></div><p class="small"><b>6 children, 1 educator.</b> Over the ratio.</p></div>
+          <div class="alert"><b>Check-in paused</b><p>A sixth toddler needs a second educator in the room.</p><div class="btns"><span>Add educator</span><span>Move a child</span></div></div>
+          <div class="ok-line later">Priya joined the room. Noah checked in at 9:06. 6 children, 2 educators.</div>
+        </div>
+        <div class="scr ph" data-i="3">
+          <div class="sbar"><span class="atag app-fam">Family app</span><span class="tm">9:31 am</span></div>
+          <div class="ttl">Leo's day<small>Toddler 2 · Tuesday</small></div>
+          <ul class="tline">
+            <li><small>9:30 · Snack</small>Apple slices and crackers. <b>Ate it all.</b></li>
+            <li style="--c:#94a3b8"><small>8:10 · Diaper</small>Changed by Ana.</li>
+            <li style="--c:var(--ok)"><small>7:32 · Checked in</small>By Dad.</li>
+          </ul>
+          <div class="card" style="margin-top:auto"><h4>From the room</h4><p class="small">Logged for all 6 children with one tap. Families only see their own child.</p></div>
+        </div>
+        <div class="scr" data-i="4">
+          <div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm">10:15 am</span></div>
+          <div class="ttl">Outdoor play<small>Playground · no reduced ratio outside</small></div>
+          <div class="card"><h4>Outside · 1:5</h4><div class="mtr"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i></div><p class="small"><b>8 children, 2 educators</b> (Ana, Priya). Room for 2 more.</p></div>
+          <div class="card"><h4>Inside · 1:5</h4><div class="mtr"><i class="f"></i><i></i><i></i><i></i><i></i></div><p class="small"><b>1 child, 1 educator</b> (Jon). Room for 4.</p></div>
+          <div class="ok-line">Every child is counted in exactly one place.</div>
+        </div>
+        <div class="scr" data-i="5">
+          <div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm">12:30 pm</span></div>
+          <div class="flex"><div class="ring"><b>12:45</b></div><div class="ttl">Next sleep check<small>Every 15 min, from your sleep policy</small></div></div>
+          <div class="list">
+            <div class="row" style="--c:#e4572e"><span class="av">L</span><span><b>Leo</b><small>Asleep 12:05 · checked 12:30 by Ana</small></span><span class="pill">OK</span></div>
+            <div class="row" style="--c:#7a5cd6"><span class="av">I</span><span><b>Ivy</b><small>Asleep 12:10 · checked 12:30 by Ana</small></span><span class="pill">OK</span></div>
+            <div class="row" style="--c:#2a8a6a"><span class="av">S</span><span><b>Sam</b><small>Resting, not asleep</small></span><span class="pill g">Awake</span></div>
+            <div class="row" style="--c:#c27c0e"><span class="av">M</span><span><b>Maya</b><small>Asleep 12:12 · checked 12:30 by Ana</small></span><span class="pill">OK</span></div>
+          </div>
+        </div>
+        <div class="scr" data-i="6">
+          <div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm">3:10 pm</span></div>
+          <div class="photo"><span class="sunp"></span><i style="left:18%;--c:#e4572e"></i><i style="left:44%;--c:#2a8a6a"></i><i class="blur" style="left:70%;--c:#7a5cd6"></i></div>
+          <div class="card"><h4>Tagged</h4><p class="small"><b>Leo</b> and <b>Sam</b> have consent. <b>Ivy</b> does not.</p></div>
+          <div class="alert" style="background:var(--warn-bg);color:#6b3d06"><b style="color:var(--warn)">Held for consent</b><p>This photo stays with the centre. Families won't see it.</p><div class="btns"><span style="background:var(--warn)">Share one without Ivy</span><span style="box-shadow:0 0 0 1px #ecd2a4">Keep</span></div></div>
+        </div>
+        <div class="scr" data-i="7">
+          <div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm">4:45 pm</span></div>
+          <div class="ttl">Sam's family<small>Grandma (Ruth) · Mom · Dad</small></div>
+          <div class="msg in">Running about 10 minutes late, sorry!<small>Ruth · 4:43 pm</small></div>
+          <div class="msg out">No problem, Sam's reading with Priya. See you soon.<small>Ana · 4:44 pm</small></div>
+          <div class="ok-line" style="margin-top:auto">Ruth is on Sam's pickup list.</div>
+        </div>
+        <div class="scr web" data-i="8">
+          <div class="ab"><span class="mk" aria-hidden="true"></span><b>Maple Street Childcare</b><span class="cr">Home</span><span class="end"><span class="tm">6:00 pm</span></span></div>
+          <div class="wb">
+            <div class="ttl">Today at your centre<small>5 rooms · closed at 5:58 pm</small></div>
+            <div class="kgrid">
+              <div class="k"><small>Attended</small><b>66</b><span>children</span></div>
+              <div class="k"><small>Ratio pauses</small><b>2</b><span>both fixed in minutes</span></div>
+              <div class="k"><small>Daily reports</small><b>66</b><span>sent to 62 families</span></div>
+              <div class="k"><small>Sleep checks</small><b>16/16</b><span>on time today</span></div>
+            </div>
+            <div class="card"><h4>Needs you</h4><p class="small"><b>1 photo held for consent</b> in Toddler 2. Nothing else.</p></div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<section id="ontario">
+  <div class="wrap">
+    <div class="sh"><h2>Ontario's rules follow the same clock.</h2><p>Schedule 1 of O. Reg. 137/15 sets the ratio for each age group. A reduced ratio is allowed only in certain windows, and the app knows which window you're in.</p></div>
+    <div class="band" role="img" aria-label="A program from 7:00 am to 6:00 pm. Reduced ratios are allowed from 7:00 to 8:30 am, during rest time, and from 5:00 to 6:00 pm. Never outdoors.">
+      <div class="track">
+        <span class="w" style="left:0;width:13.64%">First 90 min</span>
+        <span class="o" style="left:29.5%;width:12%">Outdoors</span>
+        <span class="w" style="left:50%;width:15.9%">Rest time</span>
+        <span class="w" style="left:90.9%;width:9.1%">Last 60</span>
+      </div>
+      <div class="hrs" aria-hidden="true"><span style="left:0">7 am</span><span style="left:27.27%">10 am</span><span style="left:54.55%">1 pm</span><span style="left:81.82%">4 pm</span><span style="left:100%">6 pm</span></div>
+    </div>
+    <ul class="legend">
+      <li><i style="background:repeating-linear-gradient(135deg,rgba(15,118,110,.4) 0 4px,rgba(15,118,110,.16) 4px 8px);box-shadow:inset 0 0 0 1.5px var(--brand)"></i>Reduced ratio allowed</li>
+      <li><i style="background:repeating-linear-gradient(45deg,rgba(198,40,40,.32) 0 3px,transparent 3px 6px)"></i>Never reduced, whatever the time</li>
+    </ul>
+    <div class="rules3">
+      <div class="rv"><b>Never below two thirds</b>Even in a window, staff can't drop below two thirds of what the full ratio needs.</div>
+      <div class="rv"><b>Never for infants, never outdoors</b>The full ratio applies all day to infant rooms and every outdoor group.</div>
+      <div class="rv"><b>Windows depend on the day's length</b>The first 90 and last 60 minutes for programs of 6 hours or more, 30 and 30 for shorter ones, plus rest time.</div>
+    </div>
+    <p class="after"><a class="more" href="rules.html">Set your own hours on the Ontario rules page</a></p>
+  </div>
+</section>
+
+{{PILOT}}
+</main>
+{{FOOTER}}
+<script>
+(function(){
+  var $ = function (id) { return document.getElementById(id); };
+  var chs = [].slice.call(document.querySelectorAll('.ch'));
+  var scrs = [].slice.call(document.querySelectorAll('#screen .scr'));
+  var T = chs.map(function (c) { return +c.getAttribute('data-t'); });
+  var START = 420, END = 1080;
+
+  // Phones: each moment carries its own copy of its screen.
+  chs.forEach(function (c, i) {
+    var cl = scrs[i].cloneNode(true); cl.classList.add('on'); cl.removeAttribute('data-i');
+    var slot = c.querySelector('.inline'); slot.setAttribute('aria-hidden', 'true'); slot.appendChild(cl);
+  });
+
+  // Hour strip: one mark per moment, each a link to it.
+  var marks = $('marks');
+  chs.forEach(function (c, i) {
+    var pct = (T[i] - START) / (END - START) * 100, a = document.createElement('a');
+    a.href = '#' + c.id; a.style.left = pct + '%';
+    if (pct > 70) a.className = 'r'; else if (pct < 15) a.className = 'l';
+    var label = c.querySelector('time').textContent + ' ' + c.querySelector('h3').textContent;
+    a.setAttribute('aria-label', label);
+    a.innerHTML = '<span>' + label + '</span>';
+    marks.appendChild(a);
+  });
+
+  // Sky colour by minute of the day.
+  var SKY = [[420, [255, 226, 200]], [540, [222, 236, 255]], [720, [232, 241, 255]], [840, [236, 232, 252]], [930, [255, 240, 205]], [1020, [255, 215, 186]], [1080, [246, 190, 166]]];
+  function sky(m) {
+    for (var i = 1; i < SKY.length; i++) if (m <= SKY[i][0]) {
+      var a = SKY[i - 1], b = SKY[i], f = (m - a[0]) / (b[0] - a[0]);
+      return 'rgb(' + a[1].map(function (v, k) { return Math.round(v + (b[1][k] - v) * f); }).join(',') + ')';
+    }
+    return 'rgb(' + SKY[SKY.length - 1][1].join(',') + ')';
+  }
+  function hhmm(m) { m = Math.round(m); var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + '<small> ' + (h < 12 ? 'am' : 'pm') + '</small>'; }
+
+  var cur = -1, dev = document.querySelector('.device'), day = document.querySelector('.day'), mc = document.querySelector('.mclock'), ticking = false;
+  function update() {
+    ticking = false;
+    var line = innerHeight * 0.45, idx = 0, frac = 0;
+    var tops = chs.map(function (c) { return c.getBoundingClientRect().top; });
+    for (var i = 0; i < chs.length; i++) if (tops[i] <= line) idx = i;
+    if (tops[0] > line) { idx = 0; frac = 0; }
+    else if (idx < chs.length - 1) frac = Math.min(1, Math.max(0, (line - tops[idx]) / (tops[idx + 1] - tops[idx])));
+    var m = idx < chs.length - 1 ? T[idx] + (T[idx + 1] - T[idx]) * frac : T[idx];
+    // The clock rests on each moment's own time for most of its section, then runs to the next.
+    var shown = (idx === chs.length - 1 || frac < 0.6) ? T[idx] : T[idx] + (T[idx + 1] - T[idx]) * ((frac - 0.6) / 0.4);
+    $('clk').innerHTML = $('mclk').innerHTML = hhmm(shown);
+    $('prog').style.width = $('mprog').style.width = ((m - START) / (END - START) * 100) + '%';
+    day.style.backgroundColor = mc.style.backgroundColor = sky(m);
+    if (idx !== cur) {
+      cur = idx;
+      scrs.forEach(function (s, k) { s.classList.toggle('on', k === idx); });
+      dev.className = 'device' + (scrs[idx].classList.contains('ph') ? ' ph' : scrs[idx].classList.contains('web') ? ' web' : '');
+      $('role').textContent = $('mrole').textContent = chs[idx].querySelector('.who').textContent;
+    }
+  }
+  addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  addEventListener('resize', update);
+  update();
+})();
+</script>
