@@ -1,0 +1,16 @@
+{
+  "solution": {
+    "path": "Alaga.slnx",
+    "projects": [
+      "src/Alaga.Api/Alaga.Api.csproj",
+      "src/Alaga.AppHost/Alaga.AppHost.csproj",
+      "src/Alaga.Data/Alaga.Data.csproj",
+      "src/Alaga.MigrationService/Alaga.MigrationService.csproj",
+      "src/Alaga.ServiceDefaults/Alaga.ServiceDefaults.csproj",
+      "src/Alaga.Shared/Alaga.Shared.csproj",
+      "src/Alaga.Web/Alaga.Web.csproj",
+      "tests/Alaga.Tests/Alaga.Tests.csproj",
+      "tests/Alaga.UnitTests/Alaga.UnitTests.csproj"
+    ]
+  }
+}
