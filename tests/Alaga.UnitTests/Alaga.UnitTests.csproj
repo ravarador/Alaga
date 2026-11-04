@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
-  <!-- Fast tests with no Docker: formatting rules, the home page component (bUnit), and the API contract. -->
+  <!-- Fast tests with no Docker: formatting rules, the status page component (bUnit), the website pages and the API contract. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

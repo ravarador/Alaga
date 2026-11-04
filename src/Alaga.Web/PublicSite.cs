@@ -1,0 +1,34 @@
+using Microsoft.AspNetCore.Rewrite;
+
+namespace Alaga.Web;
+
+/// <summary>
+/// Alaga's public website: five plain pages that <c>site/build.py</c> writes to <c>wwwroot/site</c>.
+/// They're served at clean addresses, and the Blazor app keeps everything else, such as /status.
+/// </summary>
+public static class PublicSite
+{
+    /// <summary>Each website address and the page in wwwroot that it shows.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Pages = new Dictionary<string, string>
+    {
+        ["/"] = "site/index.html",
+        ["/day"] = "site/day.html",
+        ["/rules"] = "site/rules.html",
+        ["/billing"] = "site/billing.html",
+        ["/start"] = "site/start.html",
+    };
+
+    /// <summary>Points the website's addresses at its pages. Call it before <c>UseRouting</c>, so the static files are matched.</summary>
+    public static IApplicationBuilder UsePublicSite(this IApplicationBuilder app)
+    {
+        var rules = new RewriteOptions();
+        foreach (var (address, file) in Pages)
+        {
+            // The rewriter matches the path without its leading slash, so "/" is "" and "/day" is "day" (or "day/").
+            var pattern = address == "/" ? "^$" : "^" + address.TrimStart('/') + "/?$";
+            rules.AddRewrite(pattern, file, skipRemainingRules: true);
+        }
+
+        return app.UseRewriter(rules);
+    }
+}

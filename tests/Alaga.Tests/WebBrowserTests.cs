@@ -2,7 +2,7 @@ using Microsoft.Playwright;
 
 namespace Alaga.Tests;
 
-/// <summary>Opens the web app in Chromium and checks what a person sees on the landing and status pages.</summary>
+/// <summary>Opens the web app in Chromium and checks what a person sees on the website and status pages.</summary>
 [Collection(AspireAppCollection.Name)]
 public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
 {
@@ -30,22 +30,44 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task LandingPageShowsProductAndLinksToStatus()
+    public async Task WebsiteShowsProductAndLinksToEveryPage()
     {
         var page = await NewPageAsync();
+        var scriptErrors = new List<string>();
+        page.PageError += (_, error) => scriptErrors.Add(error);
 
         var response = await page.GotoAsync(WebUrl("/"));
 
         Assert.NotNull(response);
-        Assert.True(response.Ok, $"Landing page returned {response.Status}");
+        Assert.True(response.Ok, $"Home page returned {response.Status}");
         Assert.StartsWith("Alaga", await page.TitleAsync());
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Run your whole centre from one calm, reliable app.");
-        await Assertions.Expect(page.GetByTestId("build-version")).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(@"^0\.1\.0"));
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Childcare management software, built for Ontario centres.");
 
-        await page.WaitForFunctionAsync("() => window.Blazor !== undefined");
-        await page.GetByRole(AriaRole.Navigation, new() { Name = "Main" }).GetByRole(AriaRole.Link, new() { Name = "System status" }).ClickAsync();
+        var nav = page.GetByRole(AriaRole.Navigation, new() { Name = "Main" });
+        await nav.GetByRole(AriaRole.Link, new() { Name = "A day in the app" }).ClickAsync();
+        await page.WaitForURLAsync("**/day");
+        await Assertions.Expect(page.Locator("header nav a[aria-current=page]")).ToHaveTextAsync("A day in the app");
+
+        await nav.GetByRole(AriaRole.Link, new() { Name = "Product" }).ClickAsync();
+        await page.WaitForURLAsync(WebUrl("/"));
+        Assert.Empty(scriptErrors);
+    }
+
+    [Fact]
+    public async Task WebsiteAndStatusPageLinkToEachOther()
+    {
+        var page = await NewPageAsync();
+
+        await page.GotoAsync(WebUrl("/"));
+        await page.GetByRole(AriaRole.Navigation, new() { Name = "Footer" }).GetByRole(AriaRole.Link, new() { Name = "System status" }).ClickAsync();
         await page.WaitForURLAsync("**/status");
         await Assertions.Expect(page.GetByTestId("database-status")).ToHaveTextAsync("Connected");
+
+        // Once Blazor is running it handles links itself, so this one has to load the website's page in full.
+        await page.WaitForFunctionAsync("() => window.Blazor !== undefined");
+        await page.GetByRole(AriaRole.Link, new() { Name = "\u2190 Alaga home" }).ClickAsync();
+        await page.WaitForURLAsync(WebUrl("/"));
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Childcare management software, built for Ontario centres.");
     }
 
     [Fact]

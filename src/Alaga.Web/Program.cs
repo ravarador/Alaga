@@ -1,4 +1,6 @@
+using Alaga.Shared;
 using Alaga.Shared.Status;
+using Alaga.Web;
 using Alaga.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +15,9 @@ builder.Services.AddRazorComponents()
 builder.Services.AddHttpClient<IPlatformStatusClient, HttpPlatformStatusClient>(client =>
     client.BaseAddress = new Uri("https+http://api"));
 
+// The public website is served by this app (see PublicSite), so pages such as /status can link back to it.
+builder.Services.AddSingleton(new PublicWebsite("/"));
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -24,6 +29,10 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+
+// The website's addresses (/, /day, ...) become its pages in wwwroot/site before routing picks an endpoint.
+app.UsePublicSite();
+app.UseRouting();
 
 app.UseAntiforgery();
 

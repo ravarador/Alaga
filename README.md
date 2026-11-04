@@ -17,10 +17,11 @@ The product name shown in the apps is kept in one place, `src/Alaga.Shared/Produ
 | `src/Alaga.Api` | ASP.NET Core backend. Every app talks to this. |
 | `src/Alaga.Data` | EF Core database model (`AlagaDbContext`) and migrations. |
 | `src/Alaga.MigrationService` | Runs at each start: brings the database up to date, records the start, then exits. The API waits for it. |
-| `src/Alaga.Web` | Blazor Web App for owners, directors and billing. |
+| `src/Alaga.Web` | Blazor Web App for owners, directors and billing. It also serves the public website (`wwwroot/site`) at `/`, `/day`, `/rules`, `/billing` and `/start`. |
 | `src/Alaga.Shared` | Razor class library of pages and components shared by Web and Mobile. |
 | `src/Alaga.Mobile` | .NET MAUI Blazor Hybrid app (educator and family modes) for Android, iOS and Windows. |
-| `tests/Alaga.UnitTests` | Fast tests with no Docker: formatting rules, the landing and status page components (bUnit), and the API contract. |
+| `site` | Source of the public website: five pages, their shared look (`site.css`) and script (`site.js`), and `build.py`, which writes them into the web app. |
+| `tests/Alaga.UnitTests` | Fast tests with no Docker: formatting rules, the status page component (bUnit), the website's pages and links, and the API contract. |
 | `tests/Alaga.Tests` | Integration and browser tests. Starts the whole Aspire app with a real SQL Server container and clicks through it in Chromium (Playwright). |
 
 `Alaga.slnx` holds everything. `Alaga.Server.slnf` holds everything except the MAUI app, for machines without the MAUI workload (and for CI).
@@ -38,9 +39,21 @@ The product name shown in the apps is kept in one place, `src/Alaga.Shared/Produ
 dotnet run --project src/Alaga.AppHost
 ```
 
-Or open `Alaga.slnx` in Visual Studio, set `Alaga.AppHost` as the startup project, and press F5. The console prints a link to the Aspire dashboard, which lists the `sql` server, the `alagadb` database, `migrations` (it shows Finished once the database is up to date), `api` and `web`. Open the `web` link to see the landing page; its **System status** link (`/status`) shows the build version and the API and database status. The mobile app opens straight on the status page.
+Or open `Alaga.slnx` in Visual Studio, set `Alaga.AppHost` as the startup project, and press F5. The console prints a link to the Aspire dashboard, which lists the `sql` server, the `alagadb` database, `migrations` (it shows Finished once the database is up to date), `api` and `web`. Open the `web` link to see the website; the **System status** link in its footer (`/status`) shows the build version and the API and database status. The mobile app opens straight on the status page.
 
 The database keeps its data in a Docker volume, so stopping and restarting keeps it: the status page's "Started N times" count goes up by one each start. Aspire creates the SQL Server password on the first run and saves it in the AppHost's user secrets; if you delete those secrets, also delete the `alaga.apphost-…-sql-data` volume in Docker Desktop so they match again.
+
+## Change the website
+
+Edit the pages in `site/src`, or `site/site.css` and `site/site.js`, then rebuild the web app's copy and commit both:
+
+```bash
+python site/build.py
+```
+
+It puts the shared header, footer and pilot section into each page and writes them to `src/Alaga.Web/wwwroot/site`. `python site/build.py preview` writes a stand-alone copy with relative links to `site/out` instead, for previewing without the app.
+
+The pilot form doesn't send anything yet: it tells the visitor that applications aren't open.
 
 ## Change the database
 

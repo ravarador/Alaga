@@ -1,11 +1,17 @@
 @page "/status"
 @using Alaga.Shared.Status
+@using Microsoft.Extensions.DependencyInjection
 @inject IPlatformStatusClient StatusClient
+@inject IServiceProvider Services
 
 <PageTitle>System status · @Product.Name</PageTitle>
 
 <main class="home">
-    <p class="back"><a href="">&larr; @Product.Name home</a></p>
+    @if (website is not null)
+    {
+        @* target="_top" makes it a full page load: the website's pages aren't part of this Blazor app. *@
+        <p class="back"><a href="@website.HomeUrl" target="_top">&larr; @Product.Name home</a></p>
+    }
     <h1>System status</h1>
     <p class="build">Build <span data-testid="build-version">@BuildVersion.Current</span></p>
 
@@ -50,11 +56,14 @@
 </main>
 
 @code {
+    private PublicWebsite? website;
     private PlatformStatus? status;
     private string? error;
 
     protected override async Task OnInitializedAsync()
     {
+        website = Services.GetService<PublicWebsite>();
+
         try
         {
             status = await StatusClient.GetStatusAsync();

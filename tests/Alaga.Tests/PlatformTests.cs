@@ -59,16 +59,37 @@ public class PlatformTests(AspireAppFixture fixture)
         Assert.InRange(status.Database.FirstStartedAtUtc.Value, DateTimeOffset.UtcNow.AddMinutes(-10), DateTimeOffset.UtcNow.AddMinutes(1));
     }
 
-    [Fact]
-    public async Task WebLandingPageShowsProductAndBuild()
+    [Theory]
+    [InlineData("/", "<h1>Childcare management software, built for Ontario centres.</h1>")]
+    [InlineData("/day", "<h1>Seven to six, in one app.</h1>")]
+    [InlineData("/rules", "<h1>Built from Ontario's regulation, section by section.</h1>")]
+    [InlineData("/billing", "already worked out.</h1>")]
+    [InlineData("/start", "<h1>Start with one room.</h1>")]
+    public async Task WebServesTheWebsitePages(string address, string expectedHeading)
     {
         using var http = App.CreateHttpClient("web");
 
-        var html = await http.GetStringAsync("/");
+        using var response = await http.GetAsync(address);
+        var html = await response.Content.ReadAsStringAsync();
 
-        Assert.Contains("Alaga", html);
-        Assert.Matches(@"data-testid=""build-version""[^>]*>0\.1\.0", html);
-        Assert.Contains("href=\"status\"", html);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.Matches("<title>[^<]*Alaga[^<]*</title>", html);
+        Assert.Contains(expectedHeading, html);
+        Assert.Contains("href=\"/status\"", html);
+    }
+
+    [Theory]
+    [InlineData("/site/site.css", "text/css")]
+    [InlineData("/site/site.js", "text/javascript")]
+    public async Task WebServesTheWebsiteFiles(string address, string mediaType)
+    {
+        using var http = App.CreateHttpClient("web");
+
+        using var response = await http.GetAsync(address);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(mediaType, response.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]

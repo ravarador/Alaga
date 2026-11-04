@@ -22,13 +22,28 @@ public class StatusPageTests : BunitContext
     }
 
     [Fact]
-    public void LinksBackToTheLandingPage()
+    public void LinksBackToTheWebsiteWithAFullPageLoad()
     {
+        Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(1)));
+        Services.AddSingleton(new PublicWebsite("/"));
+
+        var page = Render<StatusPage>();
+
+        var home = page.Find("a[href='/']");
+        Assert.Equal($"\u2190 {Product.Name} home", home.TextContent);
+        // The website isn't a Blazor page, so Blazor must not handle this link itself.
+        Assert.Equal("_top", home.GetAttribute("target"));
+    }
+
+    [Fact]
+    public void HasNoWebsiteLinkWithoutAWebsite()
+    {
+        // The mobile app registers no PublicWebsite.
         Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(1)));
 
         var page = Render<StatusPage>();
 
-        Assert.Equal($"\u2190 {Product.Name} home", page.Find("a[href='']").TextContent);
+        Assert.Empty(page.FindAll(".back a"));
     }
 
     [Fact]

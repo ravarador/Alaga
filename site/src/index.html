@@ -1,0 +1,540 @@
+<!--title: Alaga Website-->
+<style>
+/* Layout: the hero shows the whole centre on one screen, with the family app beside it, and a short run of live updates across modules. The six tools follow, then the live ratio dashboard, Ontario's ratio settings, the three apps wired together around one tap, links into the rest of the site, the roadmap and the pilot form. */
+/* hero */
+.hero{padding-block:clamp(28px,5vw,64px) 32px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:22px 56px;align-items:end}
+.hero .hh{grid-column:1/-1}
+.hero h1{font-size:clamp(36px,4.6vw,62px);line-height:1.04;font-weight:900}
+.hero .hcta{justify-self:end}
+.hero .lead{margin:0;color:var(--sub);font-size:clamp(17px,1.5vw,19px);max-width:34em}
+
+/* hero: centre overview */
+.show{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 236px;align-items:end;margin-top:8px}
+.ov{animation:rise .9s cubic-bezier(.2,.8,.2,1) .15s both}
+@keyframes rise{from{transform:translateY(30px)}}
+.ab .srch{width:260px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--soft);font-size:13px;color:var(--sub)}
+.ovbody{display:grid;grid-template-columns:172px minmax(0,1fr)}
+.ovmain{padding:18px 76px 18px 18px;min-width:0}
+.ovhi{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.ovhi b{font:700 20px var(--disp);color:var(--ink)}
+.ovhi span{color:var(--sub);font-size:14px}
+.ovgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ov .ac{transition:border-color .3s,box-shadow .3s}
+.ov .ac.ping{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-bg)}
+.ov .ac .sub{font-size:13px;color:var(--sub);line-height:1.4}
+.ov .ac .mbar{height:6px;border-radius:3px;background:var(--chip);overflow:hidden}
+.ov .ac .mbar i{display:block;height:100%;width:var(--f);background:var(--ok);border-radius:3px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.ov .ac ul{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.ov .ac ul li{display:flex;justify-content:space-between;gap:8px;min-width:0}
+.ov .ac ul li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov .ac ul li time{font:500 12px var(--mono);color:var(--sub);flex:none}
+.ov .ac ul li.new{animation:slide .4s cubic-bezier(.2,.8,.2,1)}
+.ov .ac .rms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:2px}
+.ov .ac .rms span{display:flex;flex-direction:column;gap:4px;font:500 11.5px var(--sans);color:var(--sub);text-align:center}
+.ov .ac .rms span::before{content:"";height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ok) var(--f),var(--chip) var(--f))}
+.ov .ac .msg{background:var(--chip);border-radius:10px 10px 10px 2px;padding:7px 10px;font-size:13px;line-height:1.35}
+.ov .ac .msg small{display:block;color:var(--sub);font-size:11.5px;margin-top:2px}
+.ov .ac .msg.new{animation:slide .4s cubic-bezier(.2,.8,.2,1)}
+.fphone{position:relative;z-index:2;margin-left:-60px;margin-bottom:-26px;animation:rise .9s cubic-bezier(.2,.8,.2,1) .45s both}
+.fphone .scr{background:var(--soft);border-radius:22px;height:420px;overflow:hidden;position:relative;padding:34px 12px 12px}
+.fphone .scr::before{content:"";position:absolute;top:10px;left:50%;width:60px;height:6px;margin-left:-30px;border-radius:3px;background:#d5dbe5}
+.fphone .sbar{margin-bottom:10px}
+.fphone .ttl{margin-bottom:14px}
+.fphone .nt{position:absolute;left:8px;right:8px;top:8px;transform:translateY(-140%);transition:transform .45s cubic-bezier(.2,.8,.2,1);z-index:2}
+.fphone .nt.on{transform:none}
+.tline li.new{animation:slide .4s cubic-bezier(.2,.8,.2,1)}
+.fphone .pic i{position:absolute;bottom:14px;width:22px;height:34px;border-radius:11px 11px 6px 6px;background:var(--c)}
+.fphone .pic i::before{content:"";position:absolute;top:-16px;left:3px;width:16px;height:16px;border-radius:50%;background:#e8b48c}
+.show-cap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;padding-right:250px}
+
+/* ratio dashboard */
+.dbody{display:grid;grid-template-columns:180px minmax(0,1fr) 300px;min-height:440px}
+.rooms{padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;align-content:start}
+.room{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;transition:border-color .3s,box-shadow .3s}
+.room .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.room h3{font-size:16px}
+.room .rt{font:600 12px var(--mono);color:var(--sub)}
+.room .cnt{display:flex;gap:16px;align-items:baseline}
+.room .cnt b{font:800 26px/1 var(--disp);font-variant-numeric:tabular-nums}
+.room .cnt small{display:block;font-size:12px;color:var(--sub);margin-top:3px}
+.meter{height:6px;border-radius:3px;background:var(--chip);overflow:hidden}
+.meter i{display:block;height:100%;width:var(--f,0%);background:var(--ok);border-radius:3px;transition:width .5s cubic-bezier(.2,.8,.2,1),background .3s}
+.room .pill{align-self:flex-start}
+.room.limit{border-color:#f3c98a}.room.limit .meter i{background:var(--warn)}.room.limit .pill{background:var(--warn-bg);color:var(--warn)}
+.room.block{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}.room.block .pill{background:var(--bad-bg);color:var(--bad)}
+.room.bump{animation:bump .5s ease}
+@keyframes bump{30%{transform:scale(1.025)}}
+.staff{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--sub);padding-top:4px}
+.staff b{color:var(--ink)}
+.feed{border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.feed h4{margin:0;font:700 13px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+.feed ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.feed li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;font-size:14px;line-height:1.4;animation:slide .4s cubic-bezier(.2,.8,.2,1)}
+.feed li time{font:500 12px var(--mono);color:var(--sub);padding-top:1px}
+.feed li.w span{color:var(--bad);font-weight:700}
+.feed li.g span{color:var(--ok);font-weight:700}
+@keyframes slide{from{transform:translateY(-10px);opacity:0}}
+.toast{position:relative;margin:0 16px 16px;display:none;gap:12px;align-items:center;background:var(--bad-bg);color:#7f1d1d;border:1px solid #f5b5b5;border-radius:12px;padding:12px 14px;font-size:15px}
+.toast.on{display:flex;animation:slide .35s ease}
+.toast.good{background:var(--ok-bg);border-color:#a7dbb7;color:#14532d}
+.toast b{font-family:var(--disp)}
+.ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line);background:var(--soft);font-size:14px;color:var(--sub)}
+.ctl button{font:700 14px var(--sans);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px 12px;cursor:pointer;min-height:40px}
+.ctl button:hover{border-color:var(--ink)}
+.ctl .mode{margin-left:auto}
+
+/* six tools */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.tile h3{font-size:20px}
+.tile p{margin:0;color:var(--sub);font-size:16px}
+.snip{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px;background:#fbfcfe;margin-top:auto}
+.snip .r{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.snip .tag{font:700 11px var(--sans);padding:2px 7px;border-radius:999px;background:var(--chip);color:var(--sub);white-space:nowrap}
+.snip .tag.ok{background:var(--ok-bg);color:var(--ok)}.snip .tag.w{background:var(--warn-bg);color:var(--warn)}.snip .tag.b{background:var(--bad-bg);color:var(--bad)}
+.snip .bub{align-self:flex-start;background:var(--chip);border-radius:10px 10px 10px 2px;padding:6px 10px}
+.snip .bub.me{align-self:flex-end;background:var(--brand);color:#fff;border-radius:10px 10px 2px 10px}
+.tile .more{font-size:15px}
+
+/* ontario */
+.rules3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.rules3 div{border:1px solid var(--dk-line);border-radius:12px;padding:16px 18px;font-size:15px;color:#c6cfdc}
+.rules3 b{display:block;color:#fff;font:700 17px var(--disp);margin-bottom:4px}
+.ont-more{margin:22px 0 0}
+
+/* three apps, one tap */
+.stage{display:grid;grid-template-columns:minmax(0,370px) 56px minmax(0,430px) 56px minmax(0,236px);justify-content:center;align-items:center;margin:8px auto 0}
+.dev{position:relative;background:var(--ink);padding:10px;box-shadow:0 30px 50px -30px rgba(16,24,40,.55)}
+.dev .scr{background:var(--soft);border-radius:8px;overflow:hidden;height:100%;display:flex;flex-direction:column;font-size:14px}
+.dev .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:#fff;border-bottom:1px solid var(--line);font:700 14px var(--disp);min-height:44px}
+.dev .hd .r{display:flex;align-items:center;gap:8px}
+.dev .hd .tm{font:500 12px var(--mono);color:var(--sub)}
+.dev .ab{padding:8px 12px;min-height:44px;gap:8px}
+.dev .ab b{font-size:14px}
+.dev .ab .mk{width:18px;height:18px;border-radius:5px}
+.dev .ab .mk::after{width:6px;height:6px;border-width:2px}
+.dev .lbl{position:absolute;left:50%;bottom:-32px;transform:translateX(-50%);white-space:nowrap;font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+.laptop{border-radius:14px 14px 4px 4px;height:280px}
+.laptop::after{content:"";position:absolute;left:-18px;right:-18px;bottom:-14px;height:14px;border-radius:0 0 12px 12px;background:#2a3550}
+.tablet{border-radius:28px;height:372px;padding:12px}
+.phone{border-radius:30px;height:420px;padding:10px}
+.phone .scr{border-radius:22px}
+.tablet .scr{border-radius:18px}
+.wire{position:relative;height:2px;background:repeating-linear-gradient(90deg,#c3ccd9 0 6px,transparent 6px 11px)}
+.wire i{position:absolute;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--pulse);opacity:0;box-shadow:0 0 0 4px rgba(245,158,11,.22)}
+.wire.l i{right:0}.wire.r i{left:0}
+.wire.go.l i{animation:goL .7s ease-in forwards}.wire.go.r i{animation:goR .7s ease-in forwards}
+@keyframes goL{0%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(-44px)}}
+@keyframes goR{0%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(44px)}}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
+.kpi b{display:block;font:800 22px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.kpi small{color:var(--sub);font-size:11px}
+.kpi.flash{animation:flash .9s ease}
+@keyframes flash{0%{background:#fff3d6}}
+.dlog{list-style:none;margin:0;padding:0 12px 10px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.dlog li{display:flex;gap:8px;font-size:13px;color:var(--sub);animation:slide .4s ease}
+.dlog li time{font:500 12px var(--mono);min-width:36px;color:var(--ink)}
+.status{margin:0 12px 8px;padding:6px 8px;border-radius:6px;font-weight:700;font-size:12px;background:var(--ok-bg);color:var(--ok)}
+.kids{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px}
+.kid{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:10px;border:2px solid transparent;background:#fff;font:700 13px var(--sans);text-align:center}
+.kid i{width:34px;height:34px;border-radius:50%;background:var(--c);display:grid;place-items:center;color:#fff;font:700 14px var(--disp);font-style:normal}
+.kid small{font-weight:500;font-size:11px;color:var(--sub)}
+.kid[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-bg)}
+.kid.out{opacity:.45}
+.kid:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 12px}
+.act{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:12px 8px;border-radius:10px;background:var(--brand);color:#fff;font:700 14px var(--sans);transition:transform .1s,background .15s}
+.act:hover{background:var(--brand-d)}.act:active{transform:scale(.97)}
+.act.alt{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.act.alt:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.act:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.tnote{margin:10px 12px 0;padding:8px 10px;border-radius:8px;font-size:13px;min-height:36px;background:#fff;border:1px solid var(--line);color:var(--sub)}
+.tnote.warn{background:var(--warn-bg);border-color:#f0d39b;color:#7a4e0e}
+.tnote.ok{background:var(--ok-bg);border-color:#a7dbb7;color:#14532d}
+.dtop{padding:12px 14px 4px;display:grid;gap:8px}
+.dev .ttl{font-size:17px}.dev .ttl small{font-size:12.5px}
+.tl{margin:10px 14px 0 26px;font-size:13px}
+.tl li{font-size:13.5px}
+.tl li.new{animation:slide .45s ease}
+.tl li.new::before{box-shadow:0 0 0 3px var(--soft),0 0 0 6px rgba(245,158,11,.35)}
+.notif{margin:8px 10px 0;display:none}
+.notif.on{display:block;animation:slide .35s ease}
+.ctlrow{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin:52px 0 0;font-size:15px;color:var(--sub)}
+.ctlrow button{font:700 14px var(--sans);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+.ctlrow button:hover{border-color:var(--ink)}
+.apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:40px}
+.app{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:6px}
+.app .who{font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+.app h3{font-size:19px}
+.app p{margin:0;color:var(--sub);font-size:16px}
+
+/* more of the site */
+.go{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.gcard{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;color:var(--ink);text-decoration:none;transition:border-color .2s,transform .2s,box-shadow .2s}
+.gcard:hover{border-color:var(--brand);transform:translateY(-3px);box-shadow:0 20px 34px -26px rgba(16,24,40,.5)}
+.gcard .viz{height:150px;background:var(--soft);border-bottom:1px solid var(--line);padding:16px;display:flex;flex-direction:column;justify-content:center;gap:6px;overflow:hidden}
+.gcard .body{padding:18px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.gcard h3{font-size:20px}
+.gcard p{margin:0;color:var(--sub);font-size:15.5px}
+.gcard .more{margin-top:auto;color:var(--brand);font-size:15px}
+.v-day{background:linear-gradient(160deg,#ffe3c8,#dcecff 60%,#e9e4fb)!important}
+.v-day b{font:900 46px/1 var(--disp);letter-spacing:-.02em}
+.v-day .bar2{height:4px;border-radius:2px;background:rgba(16,24,40,.12)}.v-day .bar2 i{display:block;height:100%;width:30%;background:var(--ink);border-radius:2px}
+.v-day small{font:700 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--sub)}
+.v-rule p{margin:0;font-size:14px;line-height:1.5;color:var(--ink)}
+.v-rule mark{background:var(--hl);padding:0 2px}
+.v-rule span{align-self:flex-end;font:700 11px var(--sans);background:var(--brand-bg);color:var(--brand-d);border-left:3px solid var(--brand);padding:6px 8px;border-radius:0 6px 6px 0;max-width:82%}
+.v-bill .r{display:flex;justify-content:space-between;font-size:13px;gap:8px}
+.v-bill .r span:last-child{font-family:var(--mono)}
+.v-bill .r.t{border-top:1px dashed #c3ccd9;padding-top:6px;font-weight:700}
+.v-bill .r.t span:last-child{font-size:18px}
+.v-start .r{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;font-size:13px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.v-start .r em{font-style:normal;color:var(--sub);font-family:var(--mono);font-size:12px}
+.v-start .r .pill{font-size:11px;padding:1px 7px}
+
+@media (max-width:1100px){.dbody{grid-template-columns:minmax(0,1fr) 280px}.dash .anav{display:none}.ovbody{grid-template-columns:minmax(0,1fr)}.ov .anav{display:none}.ab .srch{display:none}}
+@media (max-width:1060px){
+.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px 18px;max-width:640px}
+.tablet{grid-column:1/-1;order:-1}
+.wire{display:none}
+.apps .app:nth-child(2){order:-1}
+.go{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:900px){
+.hero{grid-template-columns:minmax(0,1fr)}
+.hero .hcta{justify-self:start}
+.ovgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.show{grid-template-columns:minmax(0,1fr)}
+.fphone{display:none}
+.ovmain{padding:16px}
+.show-cap{padding-right:0}
+.dbody{grid-template-columns:minmax(0,1fr)}
+.feed{border-left:0;border-top:1px solid var(--line)}
+.feed ol{max-height:210px;overflow:hidden}
+.tiles,.rules3,.apps{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+.ovmain{padding:12px}
+.ovgrid{gap:8px}
+.ov .ac{padding:10px 11px;gap:5px}
+.ov .ac .x{display:none}
+.ov .afig{font-size:23px}
+.ov .afig small{font-size:12px}
+.ov .ak{font-size:11px;letter-spacing:.06em}
+.ov .ak .pill{display:none}
+.ovhi b{font-size:17px}
+.rooms{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:8px}
+.room{padding:10px}
+.room .cnt{gap:10px}.room .cnt b{font-size:22px}
+.room h3{font-size:15px}
+.room .pill{white-space:normal;max-width:100%;line-height:1.25;border-radius:8px;padding:4px 8px}
+.ctl .mode{margin-left:0;width:100%}
+.cfg th:nth-child(5),.cfg td:nth-child(5){display:none}.cfg th,.cfg td{padding:10px 8px}.cfg table{font-size:14px}
+.stage{grid-template-columns:minmax(0,1fr);gap:50px}
+.laptop{height:250px}.phone{height:380px;max-width:250px;justify-self:center;width:100%}
+.kids{gap:6px}.kid{font-size:12px}
+.go{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.ov,.fphone{animation:none}.mbar i,.fphone .nt{transition:none}}
+</style>
+{{HEADER}}
+<main>
+<div class="wrap">
+  <div class="hero">
+    <div class="hh">
+      <p class="eyebrow">For Ontario centre owners and directors</p>
+      <h1>Childcare management software, built for Ontario centres.</h1>
+    </div>
+    <p class="lead">Run your centre from one app. Attendance, daily reports, family messaging, CWELCC billing and licensing records work together for your office, your classrooms and your families. Ontario's ratios and CWELCC rules are built in, so the app keeps track of them for you.</p>
+    <div class="hcta">
+      <div class="cta"><a class="btn" href="#pilot">Become a pilot centre</a><a class="btn ghost" href="day.html">See a day in the app</a></div>
+      <p class="fine">Pilot centres go live in May 2027 and use it free during the pilot.</p>
+    </div>
+  </div>
+
+  <div class="show">
+    <div class="ov aw" id="ov" role="group" aria-label="Sample centre overview on the director's web app">
+      <div class="ab"><span class="mk" aria-hidden="true"></span><b>Maple Street Childcare</b><span class="cr hs">Home</span><span class="end"><span class="srch" aria-hidden="true">Search children, families, staff</span><span class="tm" id="ovclk">9:42 am</span></span></div>
+      <div class="ovbody">
+        <nav class="anav" aria-hidden="true"><span class="on">Home</span><span>Attendance</span><span>Daily reports</span><span>Messages</span><span>Billing</span><span>Records</span><span>Staff</span></nav>
+        <div class="ovmain">
+          <div class="ovhi"><b>Good morning.</b><span>Tuesday, November 3</span></div>
+          <div class="ovgrid">
+            <div class="ac" id="cAtt"><div class="ak"><span>Attendance</span></div>
+              <div class="afig"><span id="vAtt">65</span><small>of 68 children in</small></div>
+              <div class="mbar"><i id="bAtt" style="--f:95.6%"></i></div>
+              <div class="sub x" id="sAtt">2 absent · 1 not here yet</div></div>
+            <div class="ac" id="cRat"><div class="ak"><span>Ratios</span><span class="pill">All within ratio</span></div>
+              <div class="afig">5<small>of 5 rooms within ratio</small></div>
+              <div class="rms x" aria-label="Infant 7 of 10, Toddler 1 9 of 10, Toddler 2 9 of 10, Preschool 19 of 24, Kindergarten 21 of 26"><span style="--f:70%" title="Infant · 7 of 10">Inf</span><span style="--f:90%" title="Toddler 1 · 9 of 10">T1</span><span style="--f:90%" title="Toddler 2 · 9 of 10">T2</span><span style="--f:79%" id="rPre" title="Preschool · 19 of 24">Pre</span><span style="--f:81%" title="Kindergarten · 21 of 26">KG</span></div></div>
+            <div class="ac" id="cRep"><div class="ak"><span>Daily reports</span></div>
+              <div class="afig"><span id="vRep">126</span><small>entries today</small></div>
+              <ul class="x" id="lRep"><li><span>Nap · Infant · 3 children</span><time>9:20</time></li><li><span>Diaper · Toddler 1</span><time>9:12</time></li></ul></div>
+            <div class="ac" id="cMsg"><div class="ak"><span>Messages</span></div>
+              <div class="afig"><span id="vMsg">2</span><small>unread</small></div>
+              <div class="x" id="mMsg"><div class="msg">Running 10 minutes late, sorry!<small>Ruth · Sam's grandma</small></div></div></div>
+            <div class="ac" id="cBil"><div class="ak"><span>Billing</span><span class="pill t">October</span></div>
+              <div class="afig"><span id="vBil">$46,870</span><small>collected</small></div>
+              <div class="mbar"><i id="bBil" style="--f:95.2%"></i></div>
+              <div class="sub x" id="sBil">59 of 62 families paid · 2 clearing · 1 needs a call</div></div>
+            <div class="ac" id="cRec"><div class="ak"><span>Records</span><span class="pill w">1 due soon</span></div>
+              <div class="afig">32/32<small>sleep checks on time this week</small></div>
+              <div class="sub x">J. Tran's first aid expires in 30 days.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="fphone dvp" aria-label="Sample family app on a parent's phone" role="group">
+      <div class="scr">
+        <div class="nt anote" id="fnt" aria-hidden="true"><b>Toddler 2</b>Snack logged for Leo</div>
+        <div class="sbar"><span class="atag app-fam">Family app</span><span class="tm" id="fclk">9:42 am</span></div>
+        <div class="ttl">Leo's day<small>Toddler 2 · Tuesday</small></div>
+        <ol class="tline" id="ftl">
+          <li><small>9:05 · Activity</small>Painting at the easel.<div class="pic aphoto" aria-hidden="true"><i style="left:22%;--c:#e4572e"></i><i style="left:58%;--c:#2a8a6a"></i></div></li>
+          <li style="--c:#94a3b8"><small>8:55 · Diaper</small>Changed by Ana.</li>
+          <li style="--c:var(--ok)"><small>7:32 · Checked in</small>By Dad.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+  <div class="show-cap"><p class="sample">Sample screens with an example centre, children and families.</p></div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sh"><h2>Everything a director signs off on, in one place.</h2><p>Six tools that share one record of each child, so nothing is typed twice and nothing is missing at inspection.</p></div>
+    <div class="tiles">
+      <article class="tile rv"><h3>Attendance</h3><p>Individual and group check-in, room moves and bulk absences, from a shared tablet unlocked by a staff PIN.</p>
+        <div class="snip" aria-hidden="true"><div class="r"><span>Aanya S. · Preschool</span><span class="tag ok">In 8:05</span></div><div class="r"><span>Eli W. · Preschool</span><span class="tag">Absent · sick</span></div></div></article>
+      <article class="tile rv"><h3>Live ratio guard</h3><p>Every check-in and room move is checked against Schedule 1 first, including the reduced-ratio windows.</p>
+        <div class="snip" aria-hidden="true"><div class="r"><span>Toddler 2 · <span class="num">10 / 2</span></span><span class="tag w">At limit</span></div><div class="r"><span>Next check-in</span><span class="tag b">Needs 1 educator</span></div></div></article>
+      <article class="tile rv"><h3>Daily reports</h3><p>Naps, meals, diapers, mood and photos, logged for one child or the whole room and sent as they happen.</p>
+        <div class="snip" aria-hidden="true"><div class="r"><span>Nap · 5 children</span><span class="num">12:10–1:25</span></div><div class="r"><span>Lunch from menu</span><span class="tag ok">All eaten</span></div></div></article>
+      <article class="tile rv"><h3>Family messaging</h3><p>Two-way messages, scheduled notices and read receipts, in a family app that stays signed in.</p>
+        <div class="snip" aria-hidden="true"><span class="bub">Running 10 min late today</span><span class="bub me">Thanks, we'll let Leo know</span></div></article>
+      <article class="tile rv"><h3>CWELCC billing</h3><p>Recurring fees with the CWELCC reduction and subsidies applied, paid by pre-authorized debit or card.</p>
+        <div class="snip" aria-hidden="true"><div class="r"><span>Base fee</span><span class="num">$1,680.00</span></div><div class="r"><span>CWELCC reduction</span><span class="tag ok">Applied</span></div><div class="r"><span>Autopay · PAD</span><span class="tag">Scheduled</span></div></div></article>
+      <article class="tile rv"><h3>Safe records</h3><p>Pickup lists with photos, incidents signed by parents, sleep checks and medication logs, even when the Wi-Fi drops.</p>
+        <div class="snip" aria-hidden="true"><div class="r"><span>Pickup · Leo M.</span><span class="tag b">Not authorized</span></div><div class="r"><span>Saved on this tablet</span><span class="tag">Syncs when online</span></div></div></article>
+    </div>
+  </div>
+</section>
+
+<section id="ratios" style="padding-top:0">
+  <div class="wrap">
+    <div class="sh"><h2>Ratios, checked before every check-in.</h2><p>A sample morning on the director's dashboard. Every check-in and room move is checked against Schedule 1 first, so a room can't quietly go over. Take the controls to try it.</p></div>
+  <div class="dash aw" id="dash" aria-label="Sample director dashboard. It plays a short demo morning when you scroll to it; the buttons below let you take over.">
+    <div class="ab"><span class="mk" aria-hidden="true"></span><b>Maple Street Childcare</b><span class="cr">Attendance</span><span class="cr hs">All rooms</span><span class="end"><span class="live">Live</span><span class="tm" id="clock">9:40 am</span></span></div>
+    <div class="dbody">
+      <nav class="anav" aria-hidden="true"><span>Home</span><span class="on">Attendance</span><span>Daily reports</span><span>Messages</span><span>Billing</span><span>Records</span><span>Staff</span></nav>
+      <div>
+        <div class="rooms" id="rooms"></div>
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </div>
+      <div class="feed"><h4>Activity</h4><ol id="feed"></ol></div>
+    </div>
+    <div class="ctl"><span>Try it on Toddler 2:</span><button type="button" id="cin">Check a child in</button><button type="button" id="cout">Check a child out</button><button type="button" id="ed">Add the float educator</button><span class="mode"><span id="mode">Plays when you scroll here</span> · <button type="button" id="replay">Replay demo</button></span></div>
+  </div>
+  <p class="sample">Sample screen with example children and staff.</p>
+  </div>
+</section>
+
+<section id="ontario" class="dark">
+  <div class="wrap">
+    <div class="sh"><h2>Schedule 1, already configured.</h2><p>Ontario's ratios and group sizes from O. Reg. 137/15 are loaded for every room. They are stored as dated rules, so a change to the regulation is an update, not a rebuild.</p></div>
+    <div class="cfg">
+      <div class="ab"><span class="mk" aria-hidden="true"></span><b>Maple Street Childcare</b><span class="cr">Settings</span><span class="cr hs">Ratio rules</span><span class="end"><span class="pill g">Ontario · O. Reg. 137/15</span></span></div>
+      <div class="tw"><table>
+        <thead><tr><th scope="col">Age group</th><th scope="col">Ages</th><th scope="col">Staff : children</th><th scope="col">Max group</th><th scope="col">Source</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-ages="0–18 months">Infant</th><td>0–18 months</td><td class="num">3 : 10</td><td class="num">10</td><td><span class="lock">Set by regulation</span></td></tr>
+          <tr><th scope="row" data-ages="18–30 months">Toddler</th><td>18–30 months</td><td class="num">1 : 5</td><td class="num">15</td><td><span class="lock">Set by regulation</span></td></tr>
+          <tr><th scope="row" data-ages="30 months – 6 years">Preschool</th><td>30 months – 6 years</td><td class="num">1 : 8</td><td class="num">24</td><td><span class="lock">Set by regulation</span></td></tr>
+          <tr><th scope="row" data-ages="44 months – 7 years">Kindergarten</th><td>44 months – 7 years</td><td class="num">1 : 13</td><td class="num">26</td><td><span class="lock">Set by regulation</span></td></tr>
+          <tr><th scope="row" data-ages="68 months – 13 years">Primary/junior</th><td>68 months – 13 years</td><td class="num">1 : 15</td><td class="num">30</td><td><span class="lock">Set by regulation</span></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="rules3">
+      <div><b>Reduced ratios, only when allowed</b>At arrival, departure and rest time, never below two thirds of the required ratio. Never for infants and never outdoors.</div>
+      <div><b>Records in Canada</b>Stored in Toronto, with backups in Quebec City.</div>
+      <div><b>Support access you can see</b>If we ever open your centre's data to help you, it's logged with a reason you can read.</div>
+    </div>
+    <p class="ont-more"><a class="more" href="rules.html">Read the annotated regulation</a></p>
+  </div>
+</section>
+
+<section id="apps">
+  <div class="wrap">
+    <div class="sh"><h2>Three apps, one record.</h2><p>An educator logs a nap on the classroom tablet. The family sees it on their phone and the director sees it on the dashboard, in the same second. Tap the tablet to try it.</p></div>
+    <div class="stage" id="stage">
+      <div class="dev laptop" aria-label="Director's laptop, sample screen"><div class="scr">
+        <div class="ab"><span class="mk" aria-hidden="true"></span><b>Toddler 2</b><span class="end"><span class="atag app-dir">Director web app</span></span></div>
+        <div class="kpis"><div class="kpi" id="kChildren"><b id="vChildren">9</b><small>children in</small></div><div class="kpi" id="kEntries"><b id="vEntries">46</b><small>report entries today</small></div><div class="kpi" id="kHeld"><b id="vHeld">0</b><small>photos kept private</small></div></div>
+        <p class="status" id="ratio">Within ratio · 9 children, 2 educators (1:5)</p>
+        <ol class="dlog" id="dlog"></ol>
+        <span class="lbl">Director</span>
+      </div></div>
+      <div class="wire l" id="wl" aria-hidden="true"><i></i></div>
+      <div class="dev tablet dvt" aria-label="Educator's tablet, sample screen"><div class="scr">
+        <div class="dtop"><div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm" id="tclock">12:08 pm</span></div><div class="ttl">Toddler 2</div></div>
+        <div class="kids" id="kids" role="group" aria-label="Choose a child"></div>
+        <div class="acts"><button class="act" type="button" data-a="nap">Nap started</button><button class="act" type="button" data-a="lunch">Lunch: all eaten</button><button class="act alt" type="button" data-a="photo">Share a photo</button><button class="act alt" type="button" data-a="out" id="outBtn">Check out</button></div>
+        <p class="tnote" id="tnote" role="status" aria-live="polite">Pick a child, then tap what happened.</p>
+        <span class="lbl">Educator</span>
+      </div></div>
+      <div class="wire r" id="wr" aria-hidden="true"><i></i></div>
+      <div class="dev phone dvp" aria-label="Family's phone, sample screen"><div class="scr">
+        <div class="dtop"><div class="sbar"><span class="atag app-fam">Family app</span><span class="tm" id="pclk">12:08 pm</span></div><div class="ttl"><span id="phd">Leo's day</span><small>Toddler 2 · Tuesday</small></div></div>
+        <div class="notif anote" id="notif"></div>
+        <ol class="tline tl" id="tl"></ol>
+        <span class="lbl">Family</span>
+      </div></div>
+    </div>
+    <div class="ctlrow"><span id="smode">The demo plays when you scroll here.</span><button type="button" id="sreplay">Replay</button></div>
+    <p class="sample" style="text-align:center">Sample screens with example children.</p>
+    <div class="apps">
+      <article class="app"><span class="who">Web app</span><h3>Owners and directors</h3><p>Enrolment, rooms, staff, billing and licensing records, with every room live on one screen.</p></article>
+      <article class="app"><span class="who">Tablet and phone</span><h3>Educators</h3><p>Attendance and daily reports in the room, on a shared tablet unlocked by a staff PIN.</p></article>
+      <article class="app"><span class="who">Family app</span><h3>Families</h3><p>Their own child's day, photos, messages, invoices and payments, in an app that stays signed in.</p></article>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0" aria-labelledby="goH">
+  <div class="wrap">
+    <div class="sh"><h2 id="goH">See the rest of it.</h2><p>Each part has its own page, with something on it you can try.</p></div>
+    <div class="go">
+      <a class="gcard" href="day.html"><div class="viz v-day" aria-hidden="true"><small>Educator app</small><b>7:45 am</b><span class="bar2"><i></i></span></div><div class="body"><h3>A day in the app</h3><p>Follow one toddler room from 7 am to 6 pm and see what the app does at each moment.</p><span class="more">Start the day</span></div></a>
+      <a class="gcard" href="rules.html"><div class="viz v-rule" aria-hidden="true"><p>Sleeping children are <mark>checked regularly</mark>, under the centre's sleep policy.</p><span>The app prompts each check</span></div><div class="body"><h3>Ontario rules</h3><p>The regulation, section by section, with what the app does about each one.</p><span class="more">Read the annotated copy</span></div></a>
+      <a class="gcard" href="billing.html"><div class="viz v-bill" aria-hidden="true"><span class="r"><span>Base fee</span><span>$1,680.00</span></span><span class="r"><span>CWELCC reduction</span><span>−$1,240.00</span></span><span class="r"><span>Fee subsidy</span><span>−$180.00</span></span><span class="r t"><span>Family pays</span><span>$260.00</span></span></div><div class="body"><h3>Billing</h3><p>Invoices with CWELCC and subsidies worked out, collected by pre-authorized debit.</p><span class="more">Try an invoice</span></div></a>
+      <a class="gcard" href="start.html"><div class="viz v-start" aria-hidden="true"><span class="r"><em>2</em><span>Amara O. · Infant</span><span class="pill">✓</span></span><span class="r"><em>3</em><span>Ben T. · Toddler 2</span><span class="pill">✓</span></span><span class="r"><em>7</em><span>Finn M. · Toddler 2</span><span class="pill b">No birthdate</span></span></div><div class="body"><h3>Getting started</h3><p>Import your families from a spreadsheet and start with one room.</p><span class="more">Try an import</span></div></a>
+    </div>
+  </div>
+</section>
+
+<section id="roadmap" style="padding-top:0">
+  <div class="wrap">
+    <div class="sh"><h2>Where the build is.</h2><p>Built in stages, each tested at pilot centres before the next begins.</p></div>
+    <ol class="road">
+      <li class="done rv"><span class="st">Done</span><b>Foundation</b>Web app, API and database running together.</li>
+      <li class="now rv"><span class="st">Next</span><b>Sign-in and roles</b>Owners, directors, educators and families each get their own view.</li>
+      <li class="rv"><span class="st">May 2027</span><b>Pilot centres go live</b>Attendance, ratios, daily reports and messaging.</li>
+      <li class="rv"><span class="st">Late summer 2027</span><b>Billing</b>CWELCC fees, invoices and pre-authorized debit.</li>
+      <li class="rv"><span class="st">2028</span><b>Open to all Ontario centres</b>Self-serve sign-up, multi-centre and French.</li>
+    </ol>
+  </div>
+</section>
+
+{{PILOT}}
+</main>
+{{FOOTER}}
+<script>
+// Director dashboard: a scripted morning that visitors can take over.
+(function(){
+  var R=[
+    {id:'inf',name:'Infant',rs:'3:10',per:10/3,max:10,k:7,e:3},
+    {id:'t1',name:'Toddler 1',rs:'1:5',per:5,max:15,k:9,e:2},
+    {id:'t2',name:'Toddler 2',rs:'1:5',per:5,max:15,k:8,e:2},
+    {id:'pre',name:'Preschool',rs:'1:8',per:8,max:24,k:19,e:3},
+    {id:'kg',name:'Kindergarten',rs:'1:13',per:13,max:26,k:21,e:2}];
+  var START=JSON.stringify(R),float=1,mins=580,names=['Leo M.','Maya R.','Noah B.','Aanya S.','Eli W.','Zara K.','Omar H.','Ivy L.','Sam T.','Ruby P.'],ni=0;
+  var host=document.getElementById('rooms'),feed=document.getElementById('feed'),toast=document.getElementById('toast'),clock=document.getElementById('clock'),mode=document.getElementById('mode');
+  function cap(r){return Math.min(r.max,Math.floor(r.e*r.per+1e-9));}
+  function t(){var h=Math.floor(mins/60),m=mins%60;return (h>12?h-12:h)+':'+('0'+m).slice(-2);}
+  function draw(flag){
+    host.innerHTML='';
+    R.forEach(function(r){
+      var c=cap(r),st=r.k<c?'ok':'limit',el=document.createElement('article');
+      el.className='room'+(st==='limit'?' limit':'')+(flag&&flag.id===r.id?' '+flag.cls:'');
+      var pill=flag&&flag.id===r.id&&flag.cls.indexOf('block')>-1?'Needs 1 more educator':st==='limit'?'At ratio limit':'Within ratio · room for '+(c-r.k);
+      el.innerHTML='<div class="top"><h3>'+r.name+'</h3><span class="rt">'+r.rs+'</span></div><div class="cnt"><div><b>'+r.k+'</b><small>children</small></div><div><b>'+r.e+'</b><small>educators</small></div></div><div class="meter"><i style="--f:'+Math.min(100,r.k/c*100)+'%"></i></div><span class="pill">'+pill+'</span>';
+      host.appendChild(el);
+    });
+    var s=document.createElement('div');s.className='staff';s.innerHTML='Float educators available: <b class="num">'+float+'</b>';host.appendChild(s);
+    clock.textContent=t()+' am';
+  }
+  function log(txt,cls){var li=document.createElement('li');if(cls)li.className=cls;li.innerHTML='<time>'+t()+'</time><span>'+txt+'</span>';feed.insertBefore(li,feed.firstChild);while(feed.children.length>8)feed.removeChild(feed.lastChild);}
+  function say(html,good){toast.innerHTML=html;toast.className='toast on'+(good?' good':'');}
+  function room(id){return R.filter(function(r){return r.id===id;})[0];}
+  function checkin(id){
+    var r=room(id),n=names[ni++%names.length];mins+=1;
+    if(r.k+1>cap(r)){draw({id:id,cls:'block bump'});say('<b>Check-in paused.</b> '+r.name+' would have '+(r.k+1)+' children with '+r.e+' educators. Ontario\'s ratio for this room is '+r.rs+'.');log(n+' check-in paused · '+r.name+' needs an educator','w');return false;}
+    r.k++;draw({id:id,cls:'bump'});log(n+' checked in · '+r.name);toast.className='toast';return true;
+  }
+  function checkout(id){var r=room(id),n=names[ni++%names.length];mins+=1;if(r.k<1)return;r.k--;draw({id:id,cls:'bump'});log(n+' checked out · '+r.name);toast.className='toast';}
+  function addEd(id){var r=room(id);mins+=1;if(!float){say('<b>No float educator left.</b> Move someone from a room that stays within ratio.');return;}float--;r.e++;draw({id:id,cls:'bump'});log('Jordan (float) joined '+r.name,'g');say('<b>'+r.name+' is within ratio again.</b> Room for '+(cap(r)-r.k)+' more.',true);}
+  var S=[function(){checkin('t2');},function(){checkin('pre');},function(){checkin('t2');},function(){checkin('kg');},function(){checkin('t2');},function(){addEd('t2');},function(){checkin('t2');},function(){checkin('inf');},function(){checkout('t1');}];
+  var step=0,timer=null,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function reset(){R=JSON.parse(START);float=1;mins=580;ni=0;feed.innerHTML='';toast.className='toast';draw();log('Morning check-ins open','g');}
+  function run(){clearInterval(timer);step=0;mode.textContent='Demo running';timer=setInterval(function(){if(step<S.length){S[step++]();}else{clearInterval(timer);mode.textContent='Demo finished';}},1900);}
+  function takeOver(){if(timer){clearInterval(timer);timer=null;mode.textContent='You have the controls';}}
+  document.getElementById('cin').addEventListener('click',function(){takeOver();checkin('t2');});
+  document.getElementById('cout').addEventListener('click',function(){takeOver();checkout('t2');});
+  document.getElementById('ed').addEventListener('click',function(){takeOver();addEd('t2');});
+  document.getElementById('replay').addEventListener('click',function(){reset();run();});
+  reset();
+  if(reduce){S.slice(0,5).forEach(function(f){f();});mode.textContent='Demo paused';}
+  else if('IntersectionObserver' in window){var io=new IntersectionObserver(function(en){if(en[0].isIntersecting){io.disconnect();if(!timer&&mode.textContent.indexOf('controls')<0)run();}},{threshold:.35});io.observe(document.getElementById('dash'));}
+  else{run();}
+})();
+
+// Hero overview: a few live updates arrive across the modules, once.
+(function(){
+  var $=function(id){return document.getElementById(id);};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  function ping(id){var c=$(id);c.classList.remove('ping');void c.offsetWidth;c.classList.add('ping');setTimeout(function(){c.classList.remove('ping');},1600);}
+  function addRep(txt,t){var li=document.createElement('li');li.className='new';li.innerHTML='<span>'+txt+'</span><time>'+t+'</time>';var l=$('lRep');l.insertBefore(li,l.firstChild);while(l.children.length>2)l.removeChild(l.lastChild);}
+  var E=[
+    function(){$('ovclk').textContent='9:43 am';$('vAtt').textContent='66';$('bAtt').style.setProperty('--f','97.1%');$('sAtt').textContent='2 absent · everyone else is in';$('rPre').style.setProperty('--f','83%');$('rPre').title='Preschool · 20 of 24';ping('cAtt');},
+    function(){$('ovclk').textContent='9:44 am';$('fclk').textContent='9:44 am';$('vRep').textContent='135';addRep('Snack · Toddler 2','9:44');ping('cRep');
+      setTimeout(function(){var li=document.createElement('li');li.className='new';li.innerHTML='<small>9:44 · Snack</small>Apple slices. <b>Ate it all.</b>';var o=$('ftl');o.insertBefore(li,o.firstChild);$('fnt').classList.add('on');setTimeout(function(){$('fnt').classList.remove('on');},2600);},500);},
+    function(){$('ovclk').textContent='9:45 am';$('vMsg').textContent='3';$('mMsg').innerHTML='<div class="msg new">Can Maya bring her blanket tomorrow?<small>Maya\'s dad · just now</small></div>';ping('cMsg');},
+    function(){$('ovclk').textContent='9:46 am';$('vBil').textContent='$47,370';$('bBil').style.setProperty('--f','96.8%');$('sBil').textContent='60 of 62 families paid · 1 clearing · 1 needs a call';ping('cBil');}
+  ];
+  var go=function(){E.forEach(function(f,i){setTimeout(f,1800+i*2600);});};
+  if(document.readyState==='complete')go();else addEventListener('load',go);
+})();
+
+// Three apps: one tap on the tablet reaches the family's phone and the director's laptop.
+(function(){
+  var K=[
+    {id:'leo',n:'Leo',c:'#e4572e',fam:'Dad',consent:true,in:true,tl:[['8:05 am','Checked in by Dad'],['9:30 am','Snack: apple slices, all eaten']]},
+    {id:'maya',n:'Maya',c:'#7a5cd6',fam:'Mom',consent:true,in:true,tl:[['7:55 am','Checked in by Mom'],['10:15 am','Outdoor play: sandbox']]},
+    {id:'noah',n:'Noah',c:'#2a8a6a',fam:'Grandma',consent:true,in:true,tl:[['8:20 am','Checked in by Grandma'],['11:00 am','Diaper: wet']]},
+    {id:'ivy',n:'Ivy',c:'#c27c0e',fam:'Dad',consent:false,in:true,tl:[['8:40 am','Checked in by Dad'],['9:45 am','Mood: happy']]}];
+  var sel=0,mins=728,children=9,entries=46,held=0,start=JSON.stringify(K);
+  var $=function(id){return document.getElementById(id);};
+  var kids=$('kids'),tl=$('tl'),tnote=$('tnote'),dlog=$('dlog'),notif=$('notif'),mode=$('smode');
+  function clock(){var h=Math.floor(mins/60),m=mins%60;return (h>12?h-12:h)+':'+('0'+m).slice(-2)+' pm';}
+  function drawKids(){kids.innerHTML='';K.forEach(function(k,i){var b=document.createElement('button');b.type='button';b.className='kid'+(k.in?'':' out');b.setAttribute('aria-pressed',i===sel);b.innerHTML='<i style="--c:'+k.c+'">'+k.n[0]+'</i>'+k.n+'<small>'+(k.in?(k.consent?'In':'In · no photos'):'Gone home')+'</small>';b.addEventListener('click',function(){takeOver();pick(i);});kids.appendChild(b);});$('outBtn').textContent=K[sel].in?'Check out':'Check in';}
+  function drawPhone(flash){var k=K[sel];$('phd').textContent=k.n+"'s day";tl.innerHTML='';k.tl.slice().reverse().forEach(function(e,i){var li=document.createElement('li');if(flash&&i===0)li.className='new';li.innerHTML='<small>'+e[0].replace(/ (am|pm)$/,'')+'</small>'+e[1]+(e[2]?'<span class="aphoto" aria-hidden="true"></span>':'');tl.appendChild(li);});}
+  function pick(i){sel=i;drawKids();drawPhone(false);notif.className='notif';tnote.className='tnote';tnote.textContent='Logging for '+K[i].n+'. Tap what happened.';}
+  function kpi(id,v){$('v'+id).textContent=v;var e=$('k'+id);e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');}
+  function dl(t){var li=document.createElement('li');li.innerHTML='<time>'+clock().replace(' pm','')+'</time>'+t;dlog.insertBefore(li,dlog.firstChild);while(dlog.children.length>4)dlog.removeChild(dlog.lastChild);}
+  function send(both){['wl','wr'].forEach(function(id,j){if(!both&&j===1)return;var w=$(id);w.classList.remove('go');void w.offsetWidth;w.classList.add('go');});}
+  function ratio(){$('ratio').textContent='Within ratio · '+children+' children, 2 educators (1:5)';}
+  function act(a){
+    var k=K[sel];mins+=3;$('tclock').textContent=$('pclk').textContent=clock();
+    if(!k.in&&a!=='out'){tnote.className='tnote warn';tnote.textContent=k.n+' has gone home. Check them in first.';return;}
+    if(a==='photo'&&!k.consent){held++;kpi('Held',held);dl('Photo of '+k.n+' kept private: no photo consent');send(false);tnote.className='tnote warn';tnote.textContent=k.n+"'s family hasn't given photo consent, so the photo stays private. The director can see it was held back.";return;}
+    var txt={nap:'Nap started',lunch:'Lunch: pasta, all eaten',photo:'New photo from Toddler 2',out:k.in?'Picked up by '+k.fam:'Checked in by '+k.fam}[a];
+    if(a==='out'){k.in=!k.in;children+=k.in?1:-1;kpi('Children',children);ratio();drawKids();}else{entries++;kpi('Entries',entries);}
+    k.tl.push([clock(),txt,a==='photo']);dl(k.n+': '+txt.toLowerCase());send(true);
+    setTimeout(function(){drawPhone(true);notif.innerHTML='<b>Toddler 2</b>'+k.n+': '+txt;notif.className='notif anote on';},650);
+    tnote.className='tnote ok';tnote.textContent='Sent. '+k.n+"'s family and the director already see it.";
+  }
+  document.querySelectorAll('.act').forEach(function(b){b.addEventListener('click',function(){takeOver();act(b.getAttribute('data-a'));});});
+  var S=[[0,'nap'],[1,'lunch'],[3,'photo'],[0,'photo'],[2,'out']],step=0,timer=null,touched=false;
+  function reset(){K=JSON.parse(start);sel=0;mins=728;children=9;entries=46;held=0;dlog.innerHTML='';['Children','Entries','Held'].forEach(function(id){$('v'+id).textContent={Children:9,Entries:46,Held:0}[id];});ratio();pick(0);}
+  function run(){clearInterval(timer);step=0;mode.textContent='Playing a short demo.';timer=setInterval(function(){if(step>=S.length){clearInterval(timer);timer=null;mode.textContent='Demo finished. Tap the tablet to try it.';return;}pick(S[step][0]);act(S[step][1]);step++;},2600);}
+  function takeOver(){touched=true;if(timer){clearInterval(timer);timer=null;}mode.textContent='You have the tablet.';}
+  $('sreplay').addEventListener('click',function(){touched=false;reset();run();});
+  reset();
+  // The demo starts when the stage comes into view, so nobody misses it.
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){mode.textContent='Tap the tablet to try it.';}
+  else if('IntersectionObserver' in window){var io=new IntersectionObserver(function(en){if(en[0].isIntersecting){io.disconnect();if(!touched)run();}},{threshold:.45});io.observe($('stage'));}
+  else{run();}
+})();
+</script>

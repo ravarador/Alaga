@@ -1,0 +1,361 @@
+<!--title: Billing · Alaga-->
+<style>
+/* Layout: a family's invoice prints out of the billing screen in the hero and recalculates as you change the room, the days and the subsidy. Payment day plays out step by step on the dark band, then the owner's month-end board and the CWELCC rules the bill follows. */
+:root{--cw:#3b6fd6;--sb:#c27c0e;--fam:var(--brand)}
+.lines-key{list-style:none;margin:28px 0 0;padding:0;display:grid;gap:8px;max-width:32em}
+.lines-key li{display:grid;grid-template-columns:14px 1fr;gap:12px;align-items:baseline;font-size:15px;color:var(--sub)}
+.lines-key li::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--c);transform:translateY(1px)}
+.lines-key b{color:var(--ink)}
+
+/* invoice */
+.printer{position:relative;min-width:0}
+.invwin{animation:rise .8s cubic-bezier(.2,.8,.2,1) .15s both}
+@keyframes rise{from{transform:translateY(24px)}}
+.inv{position:relative;background:#fff;padding:22px 24px 24px}
+.inv-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding-bottom:16px;border-bottom:1.5px dashed var(--line)}
+.inv-top h2{font-size:24px;line-height:1;font-weight:900}
+.inv-top p{margin:6px 0 0;font-size:13px;line-height:1.6;color:var(--sub)}
+.inv-top .who{text-align:right}
+.inv table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+.inv td{padding:9px 0;border-bottom:1px solid #eef1f5;vertical-align:baseline}
+.inv td:last-child{text-align:right;font:700 15px var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:12px}
+.inv td small{display:block;font-size:12.5px;line-height:1.5;color:var(--sub);margin-top:2px}
+.inv tr.k td:first-child{position:relative;padding-left:18px}
+.inv tr.k td:first-child::before{content:"";position:absolute;left:0;top:15px;width:9px;height:9px;border-radius:2px;background:var(--c)}
+.inv tr.off td{color:#94a3b8}
+.inv tr.off td:first-child::before{background:#cbd5e1}
+.inv tr.total td{border-bottom:0;padding-top:16px}
+.inv tr.total td:first-child{font:700 17px var(--disp)}
+.inv tr.total td:last-child{font:800 30px var(--disp);font-variant-numeric:tabular-nums;color:var(--ink)}
+.inv tr.total .pill{margin-left:8px;vertical-align:2px}
+.flash{animation:flash .7s ease-out}
+@keyframes flash{from{background:var(--warn-bg)}}
+.split{margin-top:14px}
+.split .sbar{display:flex;height:12px;border-radius:3px;overflow:hidden;background:var(--chip)}
+.split .sbar i{display:block;height:100%;transition:flex-grow .6s cubic-bezier(.2,.8,.2,1);flex:0 0 0;min-width:0}
+.split p{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--sub)}
+.split p span{display:inline-flex;align-items:center;gap:6px}
+.split p span::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
+.autopay{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:16px;padding-top:14px;border-top:1.5px dashed var(--line);font-size:13.5px;color:var(--sub);flex-wrap:wrap}
+.ictl{margin:14px 0 0;padding:16px;display:grid;gap:14px}
+.ictl .lbl{display:block;font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin-bottom:7px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;font:700 15px var(--sans);color:var(--ink);cursor:pointer;padding:0 8px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:end}
+.range{display:flex;align-items:center;gap:12px}
+.range input{flex:1;accent-color:var(--brand);min-height:44px;margin:0}
+.range output{font:600 15px var(--mono);min-width:4.4em;text-align:right}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer;white-space:nowrap}
+.tog input{width:22px;height:22px;accent-color:var(--brand);margin:0}
+.ictl .note{margin:0;font-size:13px;color:var(--sub)}
+
+/* payment day */
+.pay-ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:28px}
+.pay-ctl button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #3a4763;background:transparent;color:var(--dk-fg);font:700 15px var(--sans);cursor:pointer}
+.pay-ctl button:hover{background:var(--dk-fg);color:var(--dk)}
+.pay-ctl button.bad{border-color:#f87171;color:#fca5a5}
+.pay-ctl button.bad:hover{background:#f87171;color:var(--dk)}
+.pay-ctl button:focus-visible{outline-color:#5eead4}
+#paymode{font-size:14px;color:var(--dk-sub);margin-left:auto}
+.paywrap{position:relative}
+.paywrap .track,.paywrap .fill{position:absolute;left:0;top:0;width:0;height:2px;background:#33405a;z-index:0}
+.paywrap .fill{background:#34d399;transition:width .5s ease,height .5s ease}
+.pay{position:relative;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;counter-reset:s}
+.pay li{position:relative;z-index:1;counter-increment:s}
+.pay .dot{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 14px;border-radius:50%;background:var(--dk);border:2px solid #33405a;font:600 14px var(--mono);color:var(--dk-sub);transition:background .3s,border-color .3s,color .3s,transform .3s}
+.pay .dot::before{content:counter(s)}
+.pay .card{background:var(--dk-panel);border:1px solid var(--dk-line);border-radius:12px;padding:14px 14px 16px;min-height:150px;transition:border-color .3s,background .3s}
+.pay h3{font-size:16px;margin-bottom:6px;color:#fff}
+.pay p{margin:0;font-size:14.5px;color:#c6cfdc;line-height:1.5}
+.pay .when{display:block;font:500 12px var(--mono);color:#8291a8;margin-bottom:8px}
+.pay li.on .dot{background:#34d399;border-color:#34d399;color:var(--dk);transform:scale(1.08)}
+.pay li.on .dot::before{content:"✓"}
+.pay li.pend .dot{background:var(--pulse);border-color:var(--pulse);color:var(--dk);animation:pdot 1s ease-in-out infinite}
+.pay li.pend .dot::before{content:"…"}
+.pay li.bad .dot{background:#f87171;border-color:#f87171;color:#fff}
+.pay li.bad .dot::before{content:"!"}
+.pay li.on .card{border-color:#2f6b5a}
+.pay li.pend .card{border-color:#8a6a2a}
+.pay li.bad .card{border-color:#9b3b3b;background:#2a1f2a}
+@keyframes pdot{50%{transform:scale(.92)}}
+
+/* month end */
+.mwin .board{padding:16px;background:var(--soft)}
+.board{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px}
+.kpi small{display:flex;align-items:center;gap:8px;font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
+.kpi small::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--c)}
+.kpi b{display:block;margin-top:6px;font:800 clamp(24px,2.4vw,30px)/1.1 var(--disp);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi span{font-size:14px;color:var(--sub)}
+.mbar{grid-column:1/-1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px 14px}
+.mbar .sbar{display:flex;height:16px;border-radius:4px;overflow:hidden;background:var(--chip)}
+.mbar .sbar i{display:block;height:100%;transform-origin:left;transform:scaleX(var(--s,1));transition:transform 1.1s cubic-bezier(.2,.8,.2,1)}
+.mbar:not(.seen) .sbar i{--s:0}
+.mbar p{margin:8px 0 0;font-size:14px;color:var(--sub)}
+.att{overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:12px}
+.att h3{font-size:17px;padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}
+.att ul{list-style:none;margin:0;padding:0}
+.att li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:13px 16px;border-bottom:1px solid #eef1f5}
+.att li:last-child{border-bottom:0}
+.att li .num{font:700 15px var(--sans);font-variant-numeric:tabular-nums;text-align:right}
+.att li small{grid-column:1/-1;color:var(--sub);font-size:14px}
+.att li .pill{justify-self:start}
+.exports{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.exports li{display:flex;gap:10px;align-items:baseline;font-size:15.5px}
+.exports li::before{content:"↓";font-weight:700;color:var(--brand)}
+
+/* cwelcc */
+.rules{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.formula{padding:22px}
+.formula ol{list-style:none;margin:0;padding:0;font:500 15px/1.5 var(--mono)}
+.formula li{display:grid;grid-template-columns:2ch minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.formula li:last-child{border-bottom:0}
+.formula li i{font-style:normal;font-weight:600;color:var(--c,var(--ink))}
+.formula p{margin:14px 0 0;font-size:15px;color:var(--sub)}
+.cases{display:grid;gap:12px}
+.case{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c,var(--brand));padding:14px 16px;border-radius:0 12px 12px 0}
+.case b{display:block;font:700 17px var(--disp);margin-bottom:2px}
+.case p{margin:0;color:var(--sub);font-size:15.5px}
+.dated{margin-top:18px;font-size:14px;color:var(--sub)}
+
+@media (max-width:1000px){
+.phero{grid-template-columns:minmax(0,1fr)}
+.printer{max-width:560px}
+.pay{grid-template-columns:minmax(0,1fr);gap:12px}
+.pay li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start}
+.pay .dot{margin:0}
+.pay .card{min-height:0}
+.board,.rules{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:700px){#paymode{margin-left:0;flex-basis:100%}}
+@media (max-width:560px){
+.inv{padding:18px 14px 20px}
+.inv-top h2{font-size:20px}
+.ictl{padding:14px}
+.inv tr.total .pill{display:none}
+.row2{grid-template-columns:minmax(0,1fr)}
+.kpis{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.split .sbar i,.mbar .sbar i,.paywrap .fill{transition:none}.invwin{animation:none}}
+</style>
+{{HEADER}}
+<main>
+<div class="wrap phero" style="align-items:start">
+  <div>
+    <p class="eyebrow">Billing for Ontario centres</p>
+    <h1><span class="nw">Month-end,</span> already worked out.</h1>
+    <p class="lead">Every family's invoice shows the base fee, the CWELCC reduction, the fee subsidy and what the family pays, on separate lines. Then it's collected by pre-authorized debit, and you see who's paid each morning.</p>
+    <div class="cta"><a class="btn" href="#pilot">Become a pilot centre</a><a class="btn ghost" href="#features">Watch payment day</a></div>
+    <p class="fine">Billing arrives late summer 2027. Pilot centres use the rest of the platform free from May 2027.</p>
+    <ul class="lines-key" aria-label="What each invoice line is">
+      <li style="--c:var(--ink)"><span><b>Base fee</b>: what your centre charges per day.</span></li>
+      <li style="--c:var(--cw)"><span><b>CWELCC reduction</b>: brings the parent fee down to the cap, paid back to you through CWELCC funding.</span></li>
+      <li style="--c:var(--sb)"><span><b>Fee subsidy</b>: approved by your service system manager for the family.</span></li>
+      <li style="--c:var(--fam)"><span><b>Family pays</b>: what's left, by pre-authorized debit.</span></li>
+    </ul>
+  </div>
+
+  <div class="printer">
+    <div class="aw invwin">
+      <div class="ab"><span class="mk" aria-hidden="true"></span><b>Maple Street Childcare</b><span class="cr">Billing</span><span class="cr hs">Invoices</span></div>
+      <article class="inv" aria-labelledby="invT" aria-describedby="invS">
+        <div class="inv-top">
+          <div><h2 id="invT">Invoice</h2><p>No. 2027-0611<br>Sample month · <span id="dLbl">20</span> care days</p></div>
+          <div class="who"><span class="pill w" id="invPill">Autopay scheduled</span><p>Maya R.<br><span id="roomLbl">Toddler 2</span></p></div>
+        </div>
+        <table>
+          <tbody>
+            <tr class="k" style="--c:var(--ink)"><td>Base fee<small id="baseNote">20 days × $84.00</small></td><td id="lBase">$1,680.00</td></tr>
+            <tr class="k" style="--c:var(--cw)"><td>CWELCC reduction<small>down to the $22.00/day cap</small></td><td id="lCw">−$1,240.00</td></tr>
+            <tr class="k" id="subRow" style="--c:var(--sb)"><td>Fee subsidy<small id="subNote">sample approval · $9.00/day</small></td><td id="lSub">−$180.00</td></tr>
+            <tr class="total"><td>Family pays<span class="pill t">CWELCC applied</span></td><td id="lTot">$260.00</td></tr>
+          </tbody>
+        </table>
+        <div class="split" aria-hidden="true">
+          <div class="sbar"><i id="bFam" style="background:var(--fam)"></i><i id="bSub" style="background:var(--sb)"></i><i id="bCw" style="background:var(--cw)"></i></div>
+          <p><span style="--c:var(--fam)">Family</span><span style="--c:var(--sb)">Subsidy</span><span style="--c:var(--cw)">CWELCC funding</span></p>
+        </div>
+        <div class="autopay"><span>Pre-authorized debit · on the 11th</span><span class="num">Bank ••••4417</span></div>
+      </article>
+    </div>
+    <div class="ictl panel" role="group" aria-label="Try the invoice">
+      <div><span class="lbl" id="roomL">Room</span>
+        <div class="seg" role="group" aria-labelledby="roomL">
+          <button type="button" data-room="infant" aria-pressed="false">Infant</button>
+          <button type="button" data-room="toddler" aria-pressed="true">Toddler 2</button>
+          <button type="button" data-room="preschool" aria-pressed="false">Preschool</button>
+        </div>
+      </div>
+      <div class="row2">
+        <div><label class="lbl" for="days">Care days this month</label><div class="range"><input id="days" type="range" min="8" max="22" step="1" value="20"><output id="dOut" for="days">20 days</output></div></div>
+        <label class="tog"><input id="sub" type="checkbox" checked>Family has fee subsidy</label>
+      </div>
+      <p class="note" id="invS" aria-live="polite">Sample numbers. Real fees come from your CWELCC agreement and each family's subsidy approval.</p>
+    </div>
+  </div>
+</div>
+
+<section id="features" class="dark">
+  <div class="wrap">
+    <div class="sh"><div><span class="kick">Payment day</span><h2>From invoice to paid, without a spreadsheet.</h2></div><p>Each step updates on its own. You only hear about the debits that come back, and the family already has a way to fix it.</p></div>
+    <div class="pay-ctl">
+      <button type="button" id="runOk">Run a normal month</button>
+      <button type="button" id="runBad" class="bad">Run a returned debit</button>
+      <span id="paymode" aria-live="polite">Plays when you scroll here</span>
+    </div>
+    <div class="paywrap"><span class="track" id="payTrack" aria-hidden="true"></span><span class="fill" id="payFill" aria-hidden="true"></span>
+    <ol class="pay" id="pay">
+      <li><span class="dot" aria-hidden="true"></span><div class="card"><span class="when">1st of the month</span><h3>Invoice issued</h3><p>In the family app and by email, with every line shown.</p></div></li>
+      <li><span class="dot" aria-hidden="true"></span><div class="card"><span class="when">Before the debit</span><h3>Family notified</h3><p>The amount and the date it comes out of their account.</p></div></li>
+      <li><span class="dot" aria-hidden="true"></span><div class="card"><span class="when">11th</span><h3>Debit sent</h3><p>Pre-authorized debit from the bank account the family set up.</p></div></li>
+      <li id="p4"><span class="dot" aria-hidden="true"></span><div class="card"><span class="when" id="p4w">2 to 3 business days</span><h3 id="p4h">Paid</h3><p id="p4p">Matched to the invoice on its own. Nothing to reconcile.</p></div></li>
+      <li id="p5"><span class="dot" aria-hidden="true"></span><div class="card"><span class="when" id="p5w">Same day</span><h3 id="p5h">Receipt sent</h3><p id="p5p">And a year-end receipt for the family's taxes.</p></div></li>
+    </ol></div>
+  </div>
+</section>
+
+<section aria-labelledby="meH">
+  <div class="wrap">
+    <div class="sh"><div><span class="kick">For owners</span><h2 id="meH">The whole month on one screen.</h2></div><p>What you billed, what's in, what's on its way and what needs a call, for every family in the centre.</p></div>
+    <div class="aw mwin">
+    <div class="ab"><span class="mk" aria-hidden="true"></span><b>Maple Street Childcare</b><span class="cr">Billing</span><span class="cr hs">October</span><span class="end"><span class="pill g">62 families</span></span></div>
+    <div class="board">
+      <div class="kpis">
+        <div class="kpi" style="--c:var(--ink)"><small>Invoiced</small><b data-count="48210.00" data-pre="$">$48,210.00</b><span>62 families</span></div>
+        <div class="kpi" style="--c:var(--ok)"><small>Collected</small><b data-count="46870.00" data-pre="$">$46,870.00</b><span>59 families</span></div>
+        <div class="kpi" style="--c:var(--warn)"><small>On its way</small><b data-count="1140.00" data-pre="$">$1,140.00</b><span>2 debits clearing</span></div>
+        <div class="kpi" style="--c:var(--bad)"><small>Needs a call</small><b data-count="200.00" data-pre="$">$200.00</b><span>1 returned debit</span></div>
+        <div class="mbar" data-seen><div class="sbar"><i style="flex:46870;background:var(--ok)"></i><i style="flex:1140;background:var(--warn)"></i><i style="flex:200;background:var(--bad)"></i></div><p>97.2% collected by the 15th</p></div>
+      </div>
+      <div>
+        <div class="att">
+          <h3>Needs attention <span class="pill w">3</span></h3>
+          <ul>
+            <li><b>Okafor family</b><span class="num">$200.00</span><small>Debit returned, insufficient funds. Card link sent Tuesday.</small><span class="pill b">Returned</span></li>
+            <li><b>Tremblay family</b><span class="num">$640.00</span><small>Debit sent on the 11th, clears Thursday.</small><span class="pill w">Clearing</span></li>
+            <li><b>Nguyen family</b><span class="num">$500.00</span><small>New bank account, first debit on its way.</small><span class="pill w">Clearing</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    </div>
+    <p class="sample">Sample screen with an example centre and made-up families.</p>
+    <ul class="exports">
+      <li>CWELCC funding and fee subsidy figures for your service system manager</li>
+      <li>Payments and deposits as CSV for your accountant</li>
+      <li>Year-end receipts for every family, in one batch</li>
+    </ul>
+  </div>
+</section>
+
+<section id="ontario" style="padding-top:0">
+  <div class="wrap">
+    <div class="sh"><div><span class="kick">CWELCC rules</span><h2>CWELCC, written into every bill.</h2></div><p>The fee rules live in an Ontario rule pack with start dates, not in the code. When the province changes them, the next invoice follows and past invoices stay as they were.</p></div>
+    <div class="rules">
+      <div class="formula panel">
+        <ol>
+          <li><i>1</i><span>Base fee × care days</span></li>
+          <li style="--c:var(--cw)"><i>2</i><span>− CWELCC reduction, for eligible children under 6, down to the daily cap</span></li>
+          <li style="--c:var(--sb)"><i>3</i><span>− Fee subsidy, if the family is approved</span></li>
+          <li style="--c:var(--fam)"><i>4</i><span>= What the family pays</span></li>
+        </ol>
+        <p>The cap is $22.00 a day at CWELCC-enrolled programs. Under the current federal and provincial agreement it's held until June 30, 2027, and the rule pack will carry whatever comes next.</p>
+      </div>
+      <div class="cases">
+        <div class="case rv"><b>Starts mid-month</b><p>Billed from the first care day, at the same reduced rate.</p></div>
+        <div class="case rv" style="--c:var(--cw)"><b>Turns 6 this year</b><p>Keeps the reduction until June 30 when they're in a preschool, kindergarten or family age group.</p></div>
+        <div class="case rv" style="--c:var(--sb)"><b>Subsidy approved late</b><p>Applied from the start date your service system manager gives, with a credit for anything already paid.</p></div>
+        <div class="case rv" style="--c:var(--ink)"><b>Program not enrolled in CWELCC</b><p>No reduction line. The invoice says so, so families aren't left guessing.</p></div>
+      </div>
+    </div>
+    <p class="dated">Rules as of November 2026. Check your own CWELCC agreement for your centre's rates.</p>
+  </div>
+</section>
+
+{{PILOT}}
+</main>
+{{FOOTER}}
+<script>
+(function(){
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var CAP = 22, SUB = 9;
+  var ROOMS = { infant:{n:'Infant', base:98}, toddler:{n:'Toddler 2', base:84}, preschool:{n:'Preschool', base:66} };
+  var st = { room:'toddler', days:20, sub:true };
+  var fmt = function (v) { return v.toLocaleString('en-CA', { style:'currency', currency:'CAD' }); };
+  var $ = function (id) { return document.getElementById(id); };
+  var shown = {};
+  function animateTo(id, val, neg) {
+    var el = $(id), from = shown[id] == null ? val : shown[id];
+    shown[id] = val;
+    var put = function (v) { el.textContent = (neg && v > 0 ? '−' : '') + fmt(v); };
+    if (reduce || from === val) { put(val); return; }
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    var t0 = performance.now(), d = 450;
+    (function tick(t) { var p = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - p, 3); put(from + (val - from) * e); if (p < 1) requestAnimationFrame(tick); })(t0);
+  }
+  function render() {
+    var r = ROOMS[st.room], d = st.days;
+    var base = r.base * d, cw = (r.base - CAP) * d, sub = st.sub ? SUB * d : 0, fam = base - cw - sub;
+    $('dLbl').textContent = d; $('dOut').textContent = d + ' days';
+    $('roomLbl').textContent = r.n;
+    $('baseNote').textContent = d + ' days × ' + fmt(r.base);
+    $('subRow').classList.toggle('off', !st.sub);
+    $('subNote').textContent = st.sub ? 'sample approval · ' + fmt(SUB) + '/day' : 'not approved';
+    animateTo('lBase', base); animateTo('lCw', cw, true); animateTo('lSub', sub, true); animateTo('lTot', fam);
+    $('bFam').style.flexGrow = fam; $('bSub').style.flexGrow = sub; $('bCw').style.flexGrow = cw;
+  }
+  document.querySelectorAll('[data-room]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      st.room = b.getAttribute('data-room');
+      document.querySelectorAll('[data-room]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      render();
+    });
+  });
+  $('days').addEventListener('input', function (e) { st.days = +e.target.value; render(); });
+  $('sub').addEventListener('change', function (e) { st.sub = e.target.checked; render(); });
+  render();
+
+  // Payment day: five steps, a normal month or a returned debit.
+  var steps = [].slice.call(document.querySelectorAll('#pay > li')), timers = [], ran = false, lastN = 0;
+  function centre(i) {
+    var w = $('pay').parentNode.getBoundingClientRect(), d = steps[i].querySelector('.dot').getBoundingClientRect();
+    return { x: d.left + d.width / 2 - w.left, y: d.top + d.height / 2 - w.top };
+  }
+  function line(el, a, b) {
+    var vert = Math.abs(b.y - a.y) > Math.abs(b.x - a.x);
+    el.style.left = (vert ? a.x - 1 : a.x) + 'px'; el.style.top = (vert ? a.y : a.y - 1) + 'px';
+    el.style.width = vert ? '2px' : Math.max(0, b.x - a.x) + 'px';
+    el.style.height = vert ? Math.max(0, b.y - a.y) + 'px' : '2px';
+  }
+  function setFill(n) { lastN = n; var a = centre(0); line($('payTrack'), a, centre(steps.length - 1)); line($('payFill'), a, n <= 1 ? a : centre(n - 1)); }
+  var TXT = {
+    ok:  { p4:['2 to 3 business days','Paid','Matched to the invoice on its own. Nothing to reconcile.'], p5:['Same day','Receipt sent','And a year-end receipt for the family’s taxes.'] },
+    bad: { p4:['Next morning','Debit returned','Insufficient funds. It’s on your morning list, and the family gets a link to pay by card.'], p5:['Two days later','Paid by card','Matched to the same invoice. The returned debit stays in the history.'] }
+  };
+  function text(mode) { ['p4', 'p5'].forEach(function (k) { var t = TXT[mode][k]; $(k + 'w').textContent = t[0]; $(k + 'h').textContent = t[1]; $(k + 'p').textContent = t[2]; }); }
+  function run(mode) {
+    ran = true; timers.forEach(clearTimeout); timers = [];
+    steps.forEach(function (s) { s.className = ''; }); setFill(0); text(mode);
+    $('paymode').textContent = mode === 'ok' ? 'Playing a normal month…' : 'Playing a returned debit…';
+    var gap = reduce ? 0 : 900, plan = [];
+    plan.push(function () { steps[0].className = 'on'; setFill(1); });
+    plan.push(function () { steps[1].className = 'on'; setFill(2); });
+    plan.push(function () { steps[2].className = 'pend'; setFill(3); });
+    if (mode === 'ok') plan.push(function () { steps[2].className = 'on'; steps[3].className = 'on'; setFill(4); });
+    else { plan.push(function () { steps[2].className = 'on'; steps[3].className = 'bad'; setFill(4); }); plan.push(function () { steps[4].className = 'pend'; }); }
+    plan.push(function () { steps[4].className = 'on'; setFill(5); $('paymode').textContent = mode === 'ok' ? 'Paid. Nothing for you to do.' : 'Paid by card. One alert, no chasing.'; });
+    plan.forEach(function (f, i) { timers.push(setTimeout(f, (i + 1) * gap + (i >= 3 && !reduce ? 500 : 0))); });
+  }
+  $('runOk').addEventListener('click', function () { run('ok'); });
+  $('runBad').addEventListener('click', function () { run('bad'); });
+  addEventListener('resize', function () { setFill(lastN); });
+  setFill(0);
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (en) { if (en[0].isIntersecting) { io.disconnect(); if (!ran) run('ok'); } }, { threshold: 0.35 });
+    io.observe($('pay'));
+  } else { run('ok'); }
+})();
+</script>

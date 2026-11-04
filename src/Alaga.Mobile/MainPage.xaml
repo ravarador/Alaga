@@ -6,7 +6,7 @@
              x:Class="Alaga.Mobile.MainPage"
              BackgroundColor="{DynamicResource PageBackgroundColor}">
 
-    <!-- The mobile app opens on the status page; the landing page at "/" is for the website. -->
+    <!-- The mobile app opens on the status page. The public website is only in the web app. -->
     <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html" StartPath="/status">
         <BlazorWebView.RootComponents>
             <RootComponent Selector="#app" ComponentType="{x:Type shared:Routes}" />
