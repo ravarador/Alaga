@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 builder.AddSqlServerDbContext<AlagaDbContext>(AlagaDbContext.ConnectionName);
+builder.Services.AddAlagaIdentitySchema();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
