@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Alaga.Data;
 
@@ -11,7 +12,11 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<AlagaDbCon
 {
     public AlagaDbContext CreateDbContext(string[] args)
     {
+        // Identity takes its table version from the app's services (see IdentitySchema).
+        var services = new ServiceCollection().AddAlagaIdentitySchema().BuildServiceProvider();
+
         var options = new DbContextOptionsBuilder<AlagaDbContext>()
+            .UseApplicationServiceProvider(services)
             .UseSqlServer("Server=localhost;Database=alagadb;Integrated Security=true;TrustServerCertificate=true")
             .Options;
         return new AlagaDbContext(options);
