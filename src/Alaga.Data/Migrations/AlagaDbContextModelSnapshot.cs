@@ -114,6 +114,14 @@ namespace Alaga.Data.Migrations
                     b.Property<Guid>("OrganisationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Province")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(2)
+                        .HasColumnType("nchar(2)")
+                        .HasDefaultValue("ON")
+                        .IsFixedLength();
+
                     b.HasKey("Id");
 
                     b.ToTable("Centres", (string)null);
@@ -161,6 +169,136 @@ namespace Alaga.Data.Migrations
                     b.ToTable("PlatformStarts", (string)null);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.RatioRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AgeGroup")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("Children")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxAgeMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxGroupSize")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MinAgeMonths")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NonQualifiedStaff")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QualifiedStaff")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RulePackId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Staff")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RulePackId", "AgeGroup")
+                        .IsUnique();
+
+                    b.ToTable("RatioRules", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RatioRules_Ages", "[MaxAgeMonths] > [MinAgeMonths]");
+
+                            t.HasCheckConstraint("CK_RatioRules_MaxGroupSize", "[MaxGroupSize] > 0");
+
+                            t.HasCheckConstraint("CK_RatioRules_Ratio", "[Staff] > 0 AND [Children] > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000101"),
+                            AgeGroup = "Infant",
+                            Children = 10,
+                            MaxAgeMonths = 18,
+                            MaxGroupSize = 10,
+                            MinAgeMonths = 0,
+                            NonQualifiedStaff = 3,
+                            QualifiedStaff = 1,
+                            RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
+                            Staff = 3
+                        },
+                        new
+                        {
+                            Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000102"),
+                            AgeGroup = "Toddler",
+                            Children = 5,
+                            MaxAgeMonths = 30,
+                            MaxGroupSize = 15,
+                            MinAgeMonths = 18,
+                            NonQualifiedStaff = 3,
+                            QualifiedStaff = 1,
+                            RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
+                            Staff = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000103"),
+                            AgeGroup = "Preschool",
+                            Children = 8,
+                            MaxAgeMonths = 72,
+                            MaxGroupSize = 24,
+                            MinAgeMonths = 30,
+                            NonQualifiedStaff = 3,
+                            QualifiedStaff = 2,
+                            RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
+                            Staff = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000104"),
+                            AgeGroup = "Kindergarten",
+                            Children = 13,
+                            MaxAgeMonths = 84,
+                            MaxGroupSize = 26,
+                            MinAgeMonths = 44,
+                            NonQualifiedStaff = 2,
+                            QualifiedStaff = 1,
+                            RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
+                            Staff = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000105"),
+                            AgeGroup = "PrimaryJuniorSchoolAge",
+                            Children = 15,
+                            MaxAgeMonths = 156,
+                            MaxGroupSize = 30,
+                            MinAgeMonths = 68,
+                            NonQualifiedStaff = 2,
+                            QualifiedStaff = 1,
+                            RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
+                            Staff = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000106"),
+                            AgeGroup = "JuniorSchoolAge",
+                            Children = 20,
+                            MaxAgeMonths = 156,
+                            MaxGroupSize = 20,
+                            MinAgeMonths = 108,
+                            NonQualifiedStaff = 1,
+                            QualifiedStaff = 1,
+                            RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
+                            Staff = 1
+                        });
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.RoleAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -199,6 +337,96 @@ namespace Alaga.Data.Migrations
                         .HasFilter("[CentreId] IS NULL");
 
                     b.ToTable("RoleAssignments", (string)null);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.Room", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AgeGroup")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("LicensedCapacity")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CentreId", "Name")
+                        .IsUnique();
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.ToTable("Rooms", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Rooms_LicensedCapacity", "[LicensedCapacity] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.RulePack", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveTo")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Province")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nchar(2)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Province", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("RulePacks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RulePacks_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
+                            EffectiveFrom = new DateOnly(2015, 8, 31),
+                            Name = "Ontario O. Reg. 137/15, Schedule 1",
+                            Province = "ON",
+                            Source = "https://www.ontario.ca/laws/regulation/150137"
+                        });
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -296,6 +524,17 @@ namespace Alaga.Data.Migrations
                     b.Navigation("Organisation");
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.RatioRule", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.RulePack", "RulePack")
+                        .WithMany("RatioRules")
+                        .HasForeignKey("RulePackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("RulePack");
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.RoleAssignment", b =>
                 {
                     b.HasOne("Alaga.Data.Entities.Organisation", "Organisation")
@@ -321,6 +560,26 @@ namespace Alaga.Data.Migrations
                     b.Navigation("Organisation");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.Room", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", "Organisation")
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Centre", "Centre")
+                        .WithMany("Rooms")
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Centre");
+
+                    b.Navigation("Organisation");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -406,9 +665,19 @@ namespace Alaga.Data.Migrations
                     b.Navigation("RoleAssignments");
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Centre", b =>
+                {
+                    b.Navigation("Rooms");
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.Organisation", b =>
                 {
                     b.Navigation("Centres");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.RulePack", b =>
+                {
+                    b.Navigation("RatioRules");
                 });
 #pragma warning restore 612, 618
         }

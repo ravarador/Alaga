@@ -1,0 +1,217 @@
+using Alaga.Data;
+using Alaga.Data.Entities;
+using Alaga.Data.Rules;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Tests;
+
+/// <summary>
+/// Milestone 0.3, task 1: after the migrations run in the real SQL Server, Ontario's ratios are
+/// loaded, rooms save with their ratio rule, and the database enforces the room rules.
+/// </summary>
+[Collection(AspireAppCollection.Name)]
+public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
+{
+    private static readonly DateOnly Today = new(2026, 11, 5);
+
+    private async Task<AlagaDbContext> OpenDatabaseAsync()
+    {
+        var connectionString = await fixture.App.GetConnectionStringAsync(AlagaDbContext.ConnectionName);
+        var services = new ServiceCollection().AddAlagaIdentitySchema().BuildServiceProvider();
+        var options = new DbContextOptionsBuilder<AlagaDbContext>()
+            .UseApplicationServiceProvider(services)
+            .UseSqlServer(connectionString)
+            .Options;
+        return new AlagaDbContext(options);
+    }
+
+    private static Organisation NewOrganisation(string name) =>
+        new() { Id = Guid.NewGuid(), Name = name, CreatedAtUtc = DateTimeOffset.UtcNow };
+
+    private static Centre NewCentre(Organisation organisation, string name) =>
+        new() { Id = Guid.NewGuid(), OrganisationId = organisation.Id, Name = name, CreatedAtUtc = DateTimeOffset.UtcNow };
+
+    private static Room NewRoom(Centre centre, string name, AgeGroup ageGroup, int capacity, Guid? organisationId = null) => new()
+    {
+        Id = Guid.NewGuid(),
+        OrganisationId = organisationId ?? centre.OrganisationId,
+        CentreId = centre.Id,
+        Name = name,
+        AgeGroup = ageGroup,
+        LicensedCapacity = capacity,
+        CreatedAtUtc = DateTimeOffset.UtcNow,
+    };
+
+    [Fact]
+    public async Task Migrations_LoadOntarioScheduleOne()
+    {
+        await using var db = await OpenDatabaseAsync();
+
+        var pack = await db.RulePacks.Include(p => p.RatioRules).SingleAsync(p => p.Id == OntarioRules.Pack2015Id);
+
+        Assert.Equal("ON", pack.Province);
+        Assert.Equal(new DateOnly(2015, 8, 31), pack.EffectiveFrom);
+        Assert.Equal(
+            ["Infant 3:10 max 10", "JuniorSchoolAge 1:20 max 20", "Kindergarten 1:13 max 26",
+             "Preschool 1:8 max 24", "PrimaryJuniorSchoolAge 1:15 max 30", "Toddler 1:5 max 15"],
+            pack.RatioRules.Select(r => $"{r.AgeGroup} {r.RatioText} max {r.MaxGroupSize}").Order());
+    }
+
+    // Milestone 0.3 checklist: a "Toddler 2" room shows 1:5 and a maximum group of 15, and a
+    // capacity of 20 warns that the maximum group is 15.
+    [Fact]
+    public async Task Toddler2Room_ShowsOneToFive_AndWarnsAtTwenty()
+    {
+        var organisation = NewOrganisation("Sunrise Childcare");
+        var centre = NewCentre(organisation, "Sunrise Main Street");
+        var room = NewRoom(centre, "Toddler 2", AgeGroup.Toddler, 12);
+
+        await using (var db = await OpenDatabaseAsync())
+        {
+            db.AddRange(organisation, centre, room);
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = await OpenDatabaseAsync())
+        {
+            var saved = await db.Rooms.SingleAsync(r => r.Id == room.Id);
+            var rule = await new RatioRuleBook(db).ForRoomAsync(saved, Today);
+
+            Assert.NotNull(rule);
+            Assert.Equal("1:5", rule.RatioText);
+            Assert.Equal(15, rule.MaxGroupSize);
+            Assert.Empty(RoomCheck.Warnings(saved.LicensedCapacity, rule));
+
+            saved.LicensedCapacity = 20;
+            await db.SaveChangesAsync();
+
+            Assert.Equal(
+                ["The capacity of 20 is more than the maximum group of 15 for toddler rooms."],
+                RoomCheck.Warnings(saved.LicensedCapacity, rule));
+        }
+
+        await using (var db = await OpenDatabaseAsync())
+        {
+            // A warning, not a block: the capacity of 20 was saved.
+            Assert.Equal(20, (await db.Rooms.SingleAsync(r => r.Id == room.Id)).LicensedCapacity);
+            var stored = await db.Database
+                .SqlQuery<string>($"SELECT [AgeGroup] AS [Value] FROM Rooms WHERE Id = {room.Id}")
+                .SingleAsync();
+            Assert.Equal("Toddler", stored);
+        }
+    }
+
+    [Fact]
+    public async Task Room_ForAnotherOrganisationsCentre_IsRefused()
+    {
+        var mine = NewOrganisation("Mine");
+        var theirs = NewOrganisation("Theirs");
+        var theirCentre = NewCentre(theirs, "Their centre");
+
+        await using var db = await OpenDatabaseAsync();
+        db.AddRange(mine, theirs, theirCentre);
+        await db.SaveChangesAsync();
+
+        db.Rooms.Add(NewRoom(theirCentre, "Sneaky room", AgeGroup.Preschool, 16, organisationId: mine.Id));
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains("FK_Rooms_Centres_OrganisationId_CentreId", error.InnerException?.Message);
+    }
+
+    [Fact]
+    public async Task TwoRoomsWithOneName_InOneCentre_AreRefused()
+    {
+        var organisation = NewOrganisation("Duplicate rooms");
+        var centre = NewCentre(organisation, "Only centre");
+        var other = NewCentre(organisation, "Other centre");
+
+        await using var db = await OpenDatabaseAsync();
+        db.AddRange(organisation, centre, other, NewRoom(centre, "Infant 1", AgeGroup.Infant, 10));
+        await db.SaveChangesAsync();
+
+        // The same name in another centre is fine.
+        db.Rooms.Add(NewRoom(other, "Infant 1", AgeGroup.Infant, 10));
+        await db.SaveChangesAsync();
+
+        db.Rooms.Add(NewRoom(centre, "Infant 1", AgeGroup.Infant, 10));
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains("IX_Rooms_CentreId_Name", error.InnerException?.Message);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public async Task Room_WithNoCapacity_IsRefused(int capacity)
+    {
+        var organisation = NewOrganisation("Zero capacity");
+        var centre = NewCentre(organisation, "Zero centre");
+
+        await using var db = await OpenDatabaseAsync();
+        db.AddRange(organisation, centre, NewRoom(centre, "Empty", AgeGroup.Preschool, capacity));
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains("CK_Rooms_LicensedCapacity", error.InnerException?.Message);
+    }
+
+    [Fact]
+    public async Task RuleBook_PicksThePackInForceOnTheDay()
+    {
+        // A made-up province, so the real Ontario pack is never touched.
+        var province = "Q" + (char)('A' + Random.Shared.Next(26));
+        RulePack Pack(DateOnly from, DateOnly? to, int children) => new()
+        {
+            Id = Guid.NewGuid(),
+            Province = province,
+            Name = $"Test pack from {from}",
+            EffectiveFrom = from,
+            EffectiveTo = to,
+            Source = "test",
+            RatioRules =
+            {
+                new RatioRule
+                {
+                    Id = Guid.NewGuid(), AgeGroup = AgeGroup.Toddler, MinAgeMonths = 18, MaxAgeMonths = 30,
+                    Staff = 1, Children = children, MaxGroupSize = 15, QualifiedStaff = 1, NonQualifiedStaff = 3,
+                },
+            },
+        };
+
+        await using var db = await OpenDatabaseAsync();
+        await db.RulePacks.Where(p => p.Province == province).ExecuteDeleteAsync();
+        db.RulePacks.AddRange(
+            Pack(new DateOnly(2020, 1, 1), new DateOnly(2026, 12, 31), 5),
+            Pack(new DateOnly(2027, 1, 1), null, 6));
+        await db.SaveChangesAsync();
+
+        var book = new RatioRuleBook(db);
+        try
+        {
+            Assert.Null(await book.FindAsync(province, AgeGroup.Toddler, new DateOnly(2019, 12, 31)));
+            Assert.Equal("1:5", (await book.FindAsync(province, AgeGroup.Toddler, new DateOnly(2026, 12, 31)))?.RatioText);
+            Assert.Equal("1:6", (await book.FindAsync(province, AgeGroup.Toddler, new DateOnly(2027, 1, 1)))?.RatioText);
+            Assert.Null(await book.FindAsync(province, AgeGroup.Infant, new DateOnly(2027, 1, 1)));
+        }
+        finally
+        {
+            await db.RulePacks.Where(p => p.Province == province).ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
+    public async Task RulePack_EndingBeforeItStarts_IsRefused()
+    {
+        await using var db = await OpenDatabaseAsync();
+        db.RulePacks.Add(new RulePack
+        {
+            Id = Guid.NewGuid(),
+            Province = "ZZ",
+            Name = "Backwards",
+            EffectiveFrom = new DateOnly(2027, 1, 1),
+            EffectiveTo = new DateOnly(2026, 1, 1),
+            Source = "test",
+        });
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains("CK_RulePacks_EffectiveDates", error.InnerException?.Message);
+    }
+}
