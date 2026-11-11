@@ -1,10 +1,12 @@
+using Alaga.Data.Tenancy;
+
 namespace Alaga.Data.Entities;
 
 /// <summary>
 /// A room in a centre. It serves one age group, whose ratio and maximum group size come from the
 /// centre's province's rule pack. The database refuses a centre that belongs to another organisation.
 /// </summary>
-public class Room
+public class Room : ITenantOwned
 {
     public Guid Id { get; set; }
 

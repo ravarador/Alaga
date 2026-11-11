@@ -1,5 +1,6 @@
 using Alaga.Data;
 using Alaga.Data.Entities;
+using Alaga.Data.Tenancy;
 using Alaga.Data.Rules;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,16 +15,8 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
 {
     private static readonly DateOnly Today = new(2026, 11, 5);
 
-    private async Task<AlagaDbContext> OpenDatabaseAsync()
-    {
-        var connectionString = await fixture.App.GetConnectionStringAsync(AlagaDbContext.ConnectionName);
-        var services = new ServiceCollection().AddAlagaIdentitySchema().BuildServiceProvider();
-        var options = new DbContextOptionsBuilder<AlagaDbContext>()
-            .UseApplicationServiceProvider(services)
-            .UseSqlServer(connectionString)
-            .Options;
-        return new AlagaDbContext(options);
-    }
+    // System scope: these tests set up rows in many organisations. TenantIsolationTests covers the scopes.
+    private Task<AlagaDbContext> OpenDatabaseAsync() => fixture.OpenDatabaseAsync(TenantScope.System);
 
     private static Organisation NewOrganisation(string name) =>
         new() { Id = Guid.NewGuid(), Name = name, CreatedAtUtc = DateTimeOffset.UtcNow };

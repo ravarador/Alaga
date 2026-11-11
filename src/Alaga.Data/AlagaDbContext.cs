@@ -1,5 +1,6 @@
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
+using Alaga.Data.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,14 @@ namespace Alaga.Data;
 /// and passkeys); roles are not Identity roles but <see cref="RoleAssignment"/> rows, because
 /// every role applies to an organisation or a centre.
 /// </summary>
-public class AlagaDbContext(DbContextOptions<AlagaDbContext> options)
+/// <remarks>
+/// Each context has a <see cref="Tenancy.TenantScope"/>, from the app's <see cref="ITenantContext"/>.
+/// Three locks keep organisations apart: a query filter on every tenant-owned table, a check
+/// on save that refuses changes to another organisation's rows, and SQL Server row-level
+/// security behind both (see <see cref="RowLevelSecurity"/>). With no tenant context the scope
+/// is <see cref="TenantScope.None"/>, which sees no tenant data.
+/// </remarks>
+public class AlagaDbContext(DbContextOptions<AlagaDbContext> options, ITenantContext? tenantContext = null)
     : IdentityUserContext<
         AlagaUser,
         Guid,
@@ -22,6 +30,17 @@ public class AlagaDbContext(DbContextOptions<AlagaDbContext> options)
 {
     /// <summary>The name of the database resource in the Aspire host and its connection string.</summary>
     public const string ConnectionName = "alagadb";
+
+    /// <summary>The name of the tenant query filter, for <c>IgnoreQueryFilters([TenantFilter])</c> in system jobs.</summary>
+    public const string TenantFilter = "Tenant";
+
+    /// <summary>Which organisation's data this context may see and change. Fixed for the context's lifetime.</summary>
+    public TenantScope TenantScope { get; } = tenantContext?.Scope ?? TenantScope.None;
+
+    // Read by the query filters each time a query runs; EF Core turns them into parameters.
+    private bool IsSystemScope => TenantScope.IsSystem;
+
+    private Guid? ScopeOrganisationId => TenantScope.OrganisationId;
 
     public DbSet<PlatformStart> PlatformStarts => Set<PlatformStart>();
 
@@ -36,6 +55,65 @@ public class AlagaDbContext(DbContextOptions<AlagaDbContext> options)
     public DbSet<RulePack> RulePacks => Set<RulePack>();
 
     public DbSet<RatioRule> RatioRules => Set<RatioRule>();
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        optionsBuilder.AddInterceptors(TenantSessionInterceptor.Instance);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        CheckChangesStayInScope();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        CheckChangesStayInScope();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    /// <summary>Refuses to save a new, changed or deleted row that belongs to another organisation.</summary>
+    private void CheckChangesStayInScope()
+    {
+        if (TenantScope.IsSystem)
+        {
+            return;
+        }
+
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            {
+                continue;
+            }
+
+            var property = entry.Entity switch
+            {
+                ITenantOwned => entry.Property(nameof(ITenantOwned.OrganisationId)),
+                Organisation => entry.Property(nameof(Organisation.Id)),
+                _ => null,
+            };
+            if (property is null)
+            {
+                continue;
+            }
+
+            // A change must stay in scope before and after: no moving a row into or out of the scope.
+            var organisations = entry.State == EntityState.Modified
+                ? new[] { (Guid)property.CurrentValue!, (Guid)property.OriginalValue! }
+                : [(Guid)property.CurrentValue!];
+            foreach (var organisationId in organisations)
+            {
+                if (!TenantScope.Allows(organisationId))
+                {
+                    throw new TenantViolationException(
+                        $"Can't save {entry.Metadata.ClrType.Name} for organisation {organisationId}: " +
+                        $"this database context is scoped to {TenantScope}.");
+                }
+            }
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -65,6 +143,7 @@ public class AlagaDbContext(DbContextOptions<AlagaDbContext> options)
         {
             entity.ToTable("Organisations");
             entity.Property(e => e.Name).HasMaxLength(200);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.Id == ScopeOrganisationId);
         });
 
         modelBuilder.Entity<Centre>(entity =>
@@ -72,6 +151,7 @@ public class AlagaDbContext(DbContextOptions<AlagaDbContext> options)
             entity.ToTable("Centres");
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Province).HasMaxLength(2).IsFixedLength().HasDefaultValue(Provinces.Ontario);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
             entity.HasOne(e => e.Organisation)
                 .WithMany(o => o.Centres)
                 .HasForeignKey(e => e.OrganisationId)
@@ -85,6 +165,7 @@ public class AlagaDbContext(DbContextOptions<AlagaDbContext> options)
         {
             entity.ToTable("RoleAssignments");
             entity.Property(e => e.Role).HasConversion<string>().HasMaxLength(50);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
 
             entity.HasOne(e => e.User)
                 .WithMany(u => u.RoleAssignments)
@@ -120,6 +201,7 @@ public class AlagaDbContext(DbContextOptions<AlagaDbContext> options)
                 "CK_Rooms_LicensedCapacity", "[LicensedCapacity] > 0"));
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.AgeGroup).HasConversion<string>().HasMaxLength(50);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
 
             entity.HasOne(e => e.Organisation)
                 .WithMany()

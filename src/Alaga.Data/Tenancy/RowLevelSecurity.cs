@@ -1,0 +1,34 @@
+namespace Alaga.Data.Tenancy;
+
+/// <summary>
+/// SQL Server row-level security: the second lock behind the EF Core query filters. Even a raw
+/// SQL query, or one that skips the filters, sees and changes only the rows of the scope that
+/// <see cref="TenantSessionInterceptor"/> set on the connection. The TenantIsolation migration
+/// creates the policy; a later table joins it with ALTER SECURITY POLICY in its own migration,
+/// and a database test fails until it does.
+/// </summary>
+/// <remarks>
+/// A connection with no scope set, such as SSMS, sees no rows in these tables. To look at all
+/// the data in SSMS, run <c>EXEC sp_set_session_context N'Alaga.System', 1;</c> first.
+/// </remarks>
+public static class RowLevelSecurity
+{
+    public const string OrganisationKey = "Alaga.OrganisationId";
+
+    public const string SystemKey = "Alaga.System";
+
+    public const string Schema = "security";
+
+    public const string PredicateFunction = "fn_TenantAccess";
+
+    public const string Policy = "TenantPolicy";
+
+    /// <summary>The tables the policy covers, with the column that holds each row's organisation.</summary>
+    public static IReadOnlyList<(string Table, string Column)> Tables { get; } =
+    [
+        ("Organisations", "Id"),
+        ("Centres", "OrganisationId"),
+        ("Rooms", "OrganisationId"),
+        ("RoleAssignments", "OrganisationId"),
+    ];
+}

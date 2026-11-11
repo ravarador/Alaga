@@ -1,10 +1,12 @@
+using Alaga.Data.Tenancy;
+
 namespace Alaga.Data.Entities;
 
 /// <summary>
 /// One licensed childcare centre belonging to an organisation. Its province picks the rule pack
 /// that sets its rooms' ratios. Later Milestone 0.3 tasks add its address and licence.
 /// </summary>
-public class Centre
+public class Centre : ITenantOwned
 {
     public Guid Id { get; set; }
 

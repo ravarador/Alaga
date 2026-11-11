@@ -1,3 +1,5 @@
+using Alaga.Data.Tenancy;
+
 namespace Alaga.Data.Entities;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace Alaga.Data.Entities;
 /// centre in it: with no centre, the role covers the whole organisation. Room scope arrives with
 /// rooms in Milestone 0.3. The database refuses a centre that belongs to another organisation.
 /// </summary>
-public class RoleAssignment
+public class RoleAssignment : ITenantOwned
 {
     public Guid Id { get; set; }
 
