@@ -43,6 +43,20 @@ Or open `Alaga.slnx` in Visual Studio, set `Alaga.AppHost` as the startup projec
 
 The database keeps its data in a Docker volume, so stopping and restarting keeps it: the status page's "Started N times" count goes up by one each start. Aspire creates the SQL Server password on the first run and saves it in the AppHost's user secrets; if you delete those secrets, also delete the `alaga.apphost-…-sql-data` volume in Docker Desktop so they match again.
 
+## Test logins
+
+A development database starts with a demo organisation, **Sunrise Childcare (demo)**, its centre **Sunrise Main Street**, and one login per role. Every one uses the password `Alaga-Demo-2026`.
+
+| Login | Role | Covers |
+| --- | --- | --- |
+| `owner@demo.alaga.test` | Owner | The whole organisation |
+| `director@demo.alaga.test` | Director | Sunrise Main Street |
+| `educator@demo.alaga.test` | Educator | Sunrise Main Street |
+| `billing@demo.alaga.test` | Billing admin | The whole organisation |
+| `parent@demo.alaga.test` | Parent | Sunrise Main Street |
+
+The migration service adds whichever of these are missing each time it starts, and never changes or removes them. The list lives in `src/Alaga.Data/Demo/DemoData.cs`. They're added when `DemoData:Enabled` is true, which is the default in Development; Production never gets them, whatever the setting says.
+
 ## Change the website
 
 Edit the pages in `site/src`, or `site/site.css` and `site/site.js`, then rebuild the web app's copy and commit both:

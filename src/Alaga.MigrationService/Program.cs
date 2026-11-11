@@ -1,5 +1,7 @@
 using Alaga.Data;
 using Alaga.Data.Auditing;
+using Alaga.Data.Demo;
+using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Alaga.MigrationService;
@@ -18,6 +20,11 @@ builder.Services.AddSingleton<IAuditActor>(FixedAuditActor.System);
 builder.Services.AddAlagaIdentitySchema();
 
 builder.Services.AddSingleton(TimeProvider.System);
+
+// Creates the test logins (see DemoData) through Identity, so their passwords are hashed and checked as at sign-in.
+builder.Services.AddIdentityCore<AlagaUser>()
+    .AddEntityFrameworkStores<AlagaDbContext>();
+builder.Services.AddScoped<DemoDataSeeder>();
 builder.Services.AddHostedService<DatabaseMigrator>();
 
 var host = builder.Build();
