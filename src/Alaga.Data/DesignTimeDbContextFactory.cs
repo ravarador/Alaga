@@ -1,3 +1,4 @@
+using Alaga.Data.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,7 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<AlagaDbCon
             .UseApplicationServiceProvider(services)
             .UseSqlServer("Server=localhost;Database=alagadb;Integrated Security=true;TrustServerCertificate=true")
             .Options;
-        return new AlagaDbContext(options);
+        // System scope, so `dotnet ef database update` can run migrations that touch tenant rows.
+        return new AlagaDbContext(options, new FixedTenantContext(TenantScope.System));
     }
 }
