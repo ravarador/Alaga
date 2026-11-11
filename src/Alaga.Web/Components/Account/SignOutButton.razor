@@ -1,0 +1,6 @@
+@using Alaga.Web.Identity
+@* A plain form post, so the sign-out happens on the server and clears the cookie. *@
+<form action="@SignInEndpoints.SignOutPath" method="post" class="signout">
+    <AntiforgeryToken />
+    <button type="submit">Sign out</button>
+</form>

@@ -9,6 +9,11 @@
   <ItemGroup>
     <ProjectReference Include="..\Alaga.Shared\Alaga.Shared.csproj" />
     <ProjectReference Include="..\Alaga.ServiceDefaults\Alaga.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Alaga.Data\Alaga.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="13.6.4" />
   </ItemGroup>
 
 </Project>

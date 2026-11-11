@@ -28,10 +28,12 @@ var api = builder.AddProject<Projects.Alaga_Api>("api")
     .WithReference(db)
     .WaitForCompletion(migrations);
 
+// The web app signs people in, so it reads accounts from the database too.
 builder.AddProject<Projects.Alaga_Web>("web")
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health")
     .WithReference(api)
+    .WithReference(db)
     .WaitFor(api);
 
 builder.Build().Run();

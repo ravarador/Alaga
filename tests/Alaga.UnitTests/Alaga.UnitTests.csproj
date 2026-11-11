@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\src\Alaga.Api\Alaga.Api.csproj" />
     <ProjectReference Include="..\..\src\Alaga.Data\Alaga.Data.csproj" />
     <ProjectReference Include="..\..\src\Alaga.Shared\Alaga.Shared.csproj" />
+    <ProjectReference Include="..\..\src\Alaga.Web\Alaga.Web.csproj" />
   </ItemGroup>
 
 </Project>

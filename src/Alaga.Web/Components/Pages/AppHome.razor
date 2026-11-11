@@ -1,0 +1,20 @@
+@page "/app"
+@attribute [Authorize]
+@using Alaga.Web.Identity
+@using Microsoft.AspNetCore.Authorization
+
+<PageTitle>@Product.Name</PageTitle>
+
+<main class="app-home">
+    <header>
+        <p class="product">@Product.Name</p>
+        <SignOutButton />
+    </header>
+
+    <AuthorizeView>
+        <h1>Welcome, <span data-testid="display-name">@AlagaClaims.DisplayNameOf(context.User)</span></h1>
+        <p class="who">Signed in as <span data-testid="signed-in-email">@context.User.Identity?.Name</span>.</p>
+    </AuthorizeView>
+
+    <p>Your menu arrives in the next step of this milestone.</p>
+</main>

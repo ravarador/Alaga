@@ -45,7 +45,7 @@ The database keeps its data in a Docker volume, so stopping and restarting keeps
 
 ## Test logins
 
-A development database starts with a demo organisation, **Sunrise Childcare (demo)**, its centre **Sunrise Main Street**, and one login per role. Every one uses the password `Alaga-Demo-2026`.
+A development database starts with a demo organisation, **Sunrise Childcare (demo)**, its centre **Sunrise Main Street**, and one login per role. Every one uses the password `Alaga-Demo-2026`. Sign in at `/signin` on the `web` link; the app's pages, starting at `/app`, need a sign-in, while the website and `/status` stay open to everyone.
 
 | Login | Role | Covers |
 | --- | --- | --- |

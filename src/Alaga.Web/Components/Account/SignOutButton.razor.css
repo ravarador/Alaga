@@ -1,0 +1,17 @@
+.signout {
+    margin: 0;
+}
+
+button {
+    font: inherit;
+    padding: 0.4rem 0.8rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+    background: #fff;
+    color: #1f2328;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #f6f8fa;
+}
