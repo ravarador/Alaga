@@ -1,3 +1,4 @@
+using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Data.Tenancy;
@@ -18,8 +19,16 @@ namespace Alaga.Data;
 /// on save that refuses changes to another organisation's rows, and SQL Server row-level
 /// security behind both (see <see cref="RowLevelSecurity"/>). With no tenant context the scope
 /// is <see cref="TenantScope.None"/>, which sees no tenant data.
+/// <para>
+/// Every save also writes the audit log (see <see cref="AuditEntry"/>) in the same transaction,
+/// naming the app's <see cref="IAuditActor"/> and the time from its <see cref="TimeProvider"/>.
+/// </para>
 /// </remarks>
-public class AlagaDbContext(DbContextOptions<AlagaDbContext> options, ITenantContext? tenantContext = null)
+public class AlagaDbContext(
+    DbContextOptions<AlagaDbContext> options,
+    ITenantContext? tenantContext = null,
+    IAuditActor? auditActor = null,
+    TimeProvider? timeProvider = null)
     : IdentityUserContext<
         AlagaUser,
         Guid,
@@ -56,6 +65,13 @@ public class AlagaDbContext(DbContextOptions<AlagaDbContext> options, ITenantCon
 
     public DbSet<RatioRule> RatioRules => Set<RatioRule>();
 
+    public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
+
+    /// <summary>Who this context's saves are recorded as in the audit log.</summary>
+    public IAuditActor AuditActor { get; } = auditActor ?? FixedAuditActor.Unknown;
+
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         optionsBuilder.AddInterceptors(TenantSessionInterceptor.Instance);
@@ -63,14 +79,58 @@ public class AlagaDbContext(DbContextOptions<AlagaDbContext> options, ITenantCon
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        CheckChangesStayInScope();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        var audit = PrepareSave();
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch
+        {
+            ForgetAudit(audit);
+            throw;
+        }
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var audit = PrepareSave();
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch
+        {
+            ForgetAudit(audit);
+            throw;
+        }
+    }
+
+    /// <summary>Checks the changes, then adds their audit entries so they save in the same transaction.</summary>
+    private List<AuditEntry> PrepareSave()
     {
         CheckChangesStayInScope();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        CheckAuditLogIsOnlyAddedTo();
+
+        var audit = AuditRecorder.Record(this, AuditActor, _timeProvider.GetUtcNow());
+        AuditLog.AddRange(audit);
+        return audit;
+    }
+
+    /// <summary>After a failed save, drops its audit entries so a retry doesn't record the changes twice.</summary>
+    private void ForgetAudit(List<AuditEntry> audit)
+    {
+        foreach (var entry in audit)
+        {
+            Entry(entry).State = EntityState.Detached;
+        }
+    }
+
+    private void CheckAuditLogIsOnlyAddedTo()
+    {
+        if (ChangeTracker.Entries<AuditEntry>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException("The audit log is append-only: entries can't be changed or deleted.");
+        }
     }
 
     /// <summary>Refuses to save a new, changed or deleted row that belongs to another organisation.</summary>
@@ -248,6 +308,22 @@ public class AlagaDbContext(DbContextOptions<AlagaDbContext> options, ITenantCon
             // One rule per age group in a pack.
             entity.HasIndex(e => new { e.RulePackId, e.AgeGroup }).IsUnique();
             entity.HasData(OntarioRules.Ratios2015);
+        });
+
+        modelBuilder.Entity<AuditEntry>(entity =>
+        {
+            // The trigger makes the log append-only. Declaring it stops EF Core using OUTPUT on insert, which SQL Server refuses on a table with triggers.
+            entity.ToTable("AuditLog", t => t.HasTrigger("TR_AuditLog_AppendOnly"));
+            entity.Property(e => e.Id).UseIdentityColumn();
+            entity.Property(e => e.ActorName).HasMaxLength(200);
+            entity.Property(e => e.Action).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.EntityType).HasMaxLength(100);
+            entity.Property(e => e.EntityId).HasMaxLength(200);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            // No foreign keys: the log outlives the rows and accounts it mentions.
+            entity.HasIndex(e => new { e.OrganisationId, e.OccurredAtUtc });
+            entity.HasIndex(e => new { e.EntityType, e.EntityId });
         });
     }
 }

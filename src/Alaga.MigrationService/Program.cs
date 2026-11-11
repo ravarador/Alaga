@@ -1,4 +1,5 @@
 using Alaga.Data;
+using Alaga.Data.Auditing;
 using Alaga.Data.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Alaga.MigrationService;
@@ -13,6 +14,7 @@ builder.Services.AddDbContext<AlagaDbContext>(options => options.UseSqlServer(
 builder.EnrichSqlServerDbContext<AlagaDbContext>();
 // The migration service works across every organisation.
 builder.Services.AddSingleton<ITenantContext>(new FixedTenantContext(TenantScope.System));
+builder.Services.AddSingleton<IAuditActor>(FixedAuditActor.System);
 builder.Services.AddAlagaIdentitySchema();
 
 builder.Services.AddSingleton(TimeProvider.System);

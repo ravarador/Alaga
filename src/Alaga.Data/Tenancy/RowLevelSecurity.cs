@@ -30,5 +30,6 @@ public static class RowLevelSecurity
         ("Centres", "OrganisationId"),
         ("Rooms", "OrganisationId"),
         ("RoleAssignments", "OrganisationId"),
+        ("AuditLog", "OrganisationId"),
     ];
 }
