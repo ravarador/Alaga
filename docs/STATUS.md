@@ -41,11 +41,11 @@ Last updated: 2026-12-02
 | 3. Audit log, append-only | Merged | #5 |
 | 4. Fix the qualified-staff rule: a share of all staff, not a ratio (audit H2) | Merged | #14 |
 | 5. Setup screens: organisation, centres, rooms, with ratio and capacity warnings | Merged | #15 |
-| 6. Audit log screen: who changed what, and when | Next | |
+| 6. Audit log screen: who changed what, and when | Merged | #16 |
 
 ### 0.4 Staging site in Azure
 
-Not started. Needs from Ravni: an Azure subscription and the registered domain.
+Next, but blocked. Needs from Ravni: an Azure subscription and the registered domain.
 
 ## Phases 1 to 5
 
@@ -58,7 +58,8 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
-| Milestone 0.3 checklist: as `director@demo.alaga.test`, on Rooms add "Toddler 2" (toddler): it shows 1:5 and a maximum group of 15. Change its capacity to 20: a warning that the maximum group is 15. Sign in as `owner@maple.alaga.test`: Toddler 2 isn't there. As `owner@demo.alaga.test`, rename a centre on Organisation. The audit log screen arrives with the next task; until then the changes are in the `AuditLog` table | #15 |
+| After the #15 checks, open Audit log as `owner@demo.alaga.test` and as `director@demo.alaga.test`: each change shows who made it and when, in Ontario time; the director sees only Sunrise Main Street's changes | #16 |
+| Milestone 0.3 checklist: as `director@demo.alaga.test`, on Rooms add "Toddler 2" (toddler): it shows 1:5 and a maximum group of 15. Change its capacity to 20: a warning that the maximum group is 15. Sign in as `owner@maple.alaga.test`: Toddler 2 isn't there. As `owner@demo.alaga.test`, rename a centre on Organisation | #15 |
 | Sign in as `owner@maple.alaga.test` and, from People, invite `director@demo.alaga.test` as a director of Maple Grove West. Sign in as `director@demo.alaga.test`: the header has an organisation menu; switching shows only that organisation's centre and menu, and the choice is kept at the next sign-in | #13 |
 | On Windows with Windows Hello (and, if you have one, a phone): sign in, open Passkeys, add one, sign out, then choose "Sign in with a passkey". Also check the email field offers the passkey in its autofill. Tests used Chromium's virtual authenticator only. | #12 |
 | 0.1 checklist on your PC: Aspire dashboard, home page, restart keeps data | #1 |

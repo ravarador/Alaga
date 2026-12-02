@@ -1,0 +1,100 @@
+using System.Security.Claims;
+using Alaga.Data.Entities;
+using Alaga.Web.Auditing;
+using Alaga.Web.Identity;
+
+namespace Alaga.UnitTests;
+
+/// <summary>Milestone 0.3, task 6: the audit log screen says what changed in words.</summary>
+public class AuditWordsTests
+{
+    private static readonly Guid CentreId = new("33333333-3333-4333-8333-333333333333");
+
+    [Fact]
+    public void AddedRoom_IsNamed_WithItsSettings()
+    {
+        var changes = $$$"""
+            {"AgeGroup":{"new":"Toddler"},"CentreId":{"new":"{{{CentreId}}}"},"CreatedAtUtc":{"new":"2026-12-02T16:00:00+00:00"},
+             "Id":{"new":"aaaaaaaa-0000-4000-8000-000000000001"},"LicensedCapacity":{"new":12},"Name":{"new":"Toddler 2"},
+             "OrganisationId":{"new":"22222222-2222-4222-8222-222222222222"}}
+            """;
+
+        var (summary, details) = AuditWords.Describe("Room", AuditAction.Added, changes, currentName: null);
+
+        Assert.Equal("Added room Toddler 2", summary);
+        Assert.Equal(["Age group: toddler", "Licensed capacity: 12"], details);
+    }
+
+    [Fact]
+    public void ChangedRoom_ShowsOldAndNew_AndTakesItsNameFromTheRow()
+    {
+        var changes = """{"LicensedCapacity":{"old":12,"new":20}}""";
+
+        var (summary, details) = AuditWords.Describe("Room", AuditAction.Modified, changes, currentName: "Toddler 2");
+
+        Assert.Equal("Changed room Toddler 2", summary);
+        Assert.Equal(["Licensed capacity: 12 → 20"], details);
+    }
+
+    [Fact]
+    public void RenamedCentre_UsesTheNewName()
+    {
+        var changes = """{"Name":{"old":"East","new":"Eastside"}}""";
+
+        var (summary, details) = AuditWords.Describe("Centre", AuditAction.Modified, changes, currentName: "Eastside");
+
+        Assert.Equal("Changed centre Eastside", summary);
+        Assert.Equal(["Name: East → Eastside"], details);
+    }
+
+    [Fact]
+    public void AddedRole_IsNamedByTheRole()
+    {
+        var changes = $$$"""{"CentreId":{"new":"{{{CentreId}}}"},"Role":{"new":"Educator"},"UserId":{"new":"11111111-1111-4111-8111-111111111111"}}""";
+
+        var (summary, details) = AuditWords.Describe("RoleAssignment", AuditAction.Added, changes, currentName: null);
+
+        Assert.Equal("Added role Educator", summary);
+        Assert.Empty(details);
+    }
+
+    [Fact]
+    public void RemovedRow_ShowsItsOldValues()
+    {
+        var changes = """{"AgeGroup":{"old":"Infant"},"Name":{"old":"Sunbeams"}}""";
+
+        var (summary, details) = AuditWords.Describe("Room", AuditAction.Deleted, changes, currentName: null);
+
+        Assert.Equal("Removed room Sunbeams", summary);
+        Assert.Equal(["Age group: infant"], details);
+    }
+
+    [Fact]
+    public void UnknownTypeOrBrokenChanges_StillSaySomething()
+    {
+        Assert.Equal("Changed Widget", AuditWords.Describe("Widget", AuditAction.Modified, "not json", currentName: null).Summary);
+    }
+
+    [Fact]
+    public void CentreIn_ReadsTheCentreAChangeRecords()
+    {
+        Assert.Equal(CentreId, AuditWords.CentreIn($$$"""{"CentreId":{"new":"{{{CentreId}}}"}}"""));
+        Assert.Equal(CentreId, AuditWords.CentreIn($$$"""{"CentreId":{"old":"{{{CentreId}}}"}}"""));
+        Assert.Null(AuditWords.CentreIn("""{"Name":{"new":"x"}}"""));
+    }
+
+    [Fact]
+    public void Owner_SeesEverything_DirectorTheirCentres()
+    {
+        Assert.Null(AuditLogAccess.CentresFor(WithRoles((Role.Owner, null))));
+        Assert.Equal([CentreId], AuditLogAccess.CentresFor(WithRoles((Role.Director, CentreId))));
+    }
+
+    private static ClaimsPrincipal WithRoles(params (Role Role, Guid? CentreId)[] roles) =>
+        new(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                .. roles.Select(r => new Claim(AlagaClaims.Role, AlagaClaims.RoleValue(r.Role, r.CentreId))),
+            ],
+            authenticationType: "Identity.Application"));
+}
