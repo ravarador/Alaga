@@ -1,0 +1,103 @@
+using System.Reflection;
+using System.Security.Claims;
+using Alaga.Data.Entities;
+using Alaga.Web.Identity;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components;
+
+namespace Alaga.UnitTests;
+
+/// <summary>
+/// Milestone 0.2, task 5: each role sees its own menu, and pages refuse roles that may not see
+/// them. The menu and the page checks come from the same list, so they can't drift apart.
+/// </summary>
+public class AppAreasTests
+{
+    private static readonly Guid CentreId = new("33333333-3333-4333-8333-333333333333");
+
+    private static ClaimsPrincipal WithRoles(params Role[] roles) =>
+        new(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                .. roles.Select(r => new Claim(AlagaClaims.Role, AlagaClaims.RoleValue(r, r is Role.Owner or Role.BillingAdmin ? null : CentreId))),
+            ],
+            authenticationType: "Identity.Application"));
+
+    private static string[] MenuLabels(ClaimsPrincipal user) =>
+        AppAreas.MenuFor(user).Select(a => a.LabelFor(user)).ToArray();
+
+    [Theory]
+    [InlineData(Role.Owner, new[] { "Today", "Rooms", "Children", "Billing", "Organisation", "Audit log" })]
+    [InlineData(Role.Director, new[] { "Today", "Rooms", "Children", "Billing", "Audit log" })]
+    [InlineData(Role.Educator, new[] { "Today", "Rooms", "Children" })]
+    [InlineData(Role.BillingAdmin, new[] { "Today", "Billing" })]
+    [InlineData(Role.Parent, new[] { "Today", "My children" })]
+    public void EachRole_SeesItsMenu(Role role, string[] expected)
+    {
+        Assert.Equal(expected, MenuLabels(WithRoles(role)));
+    }
+
+    [Fact]
+    public void TheFiveTestLoginRoles_EachSeeADifferentMenu()
+    {
+        Role[] roles = [Role.Owner, Role.Director, Role.Educator, Role.BillingAdmin, Role.Parent];
+
+        var menus = roles.Select(r => string.Join("|", MenuLabels(WithRoles(r)))).ToList();
+
+        Assert.Equal(roles.Length, menus.Distinct().Count());
+    }
+
+    [Fact]
+    public void NoRole_SeesOnlyToday()
+    {
+        Assert.Equal(["Today"], MenuLabels(WithRoles()));
+    }
+
+    [Fact]
+    public void BillingAdmin_MayNotOpenChildRecords()
+    {
+        var billing = WithRoles(Role.BillingAdmin);
+
+        Assert.False(AppAreas.Children.Allows(billing));
+        Assert.True(AppAreas.Billing.Allows(billing));
+    }
+
+    [Fact]
+    public void ParentWhoIsAlsoAnEducator_SeesTheStaffLabel()
+    {
+        Assert.Equal("Children", AppAreas.Children.LabelFor(WithRoles(Role.Parent, Role.Educator)));
+    }
+
+    [Fact]
+    public void EveryArea_HasAPageAtItsPath_GuardedByItsPolicy()
+    {
+        var pages = PagesUnderApp().ToList();
+
+        foreach (var area in AppAreas.All.Where(a => a != AppAreas.Home))
+        {
+            var page = Assert.Single(pages, p => p.Routes.Contains(area.Path));
+            Assert.Equal(area.Policy, page.Policy);
+        }
+    }
+
+    [Fact]
+    public void EveryPageUnderApp_NeedsASignIn()
+    {
+        var unguarded = PagesUnderApp().Where(p => !p.HasAuthorize).Select(p => p.Type.Name).ToList();
+
+        Assert.Empty(unguarded);
+    }
+
+    private sealed record Page(Type Type, string[] Routes, bool HasAuthorize, string? Policy);
+
+    private static IEnumerable<Page> PagesUnderApp() =>
+        typeof(AppAreas).Assembly.GetTypes()
+            .Select(t => new
+            {
+                Type = t,
+                Routes = t.GetCustomAttributes<RouteAttribute>().Select(r => r.Template).ToArray(),
+                Authorize = t.GetCustomAttribute<AuthorizeAttribute>(),
+            })
+            .Where(t => t.Routes.Any(r => r == "/app" || r.StartsWith("/app/", StringComparison.Ordinal)))
+            .Select(t => new Page(t.Type, t.Routes, t.Authorize is not null, t.Authorize?.Policy));
+}

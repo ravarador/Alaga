@@ -1,24 +1,3 @@
-.app-home {
-    max-width: 40rem;
-    margin: 0 auto;
-    padding: 2rem 1rem;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: #1f2328;
-}
-
-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 2rem;
-}
-
-.product {
-    margin: 0;
-    font-weight: 700;
-    color: #0f5e5a;
-}
-
 h1 {
     margin: 0 0 0.25rem;
     font-size: 1.75rem;
@@ -27,4 +6,9 @@ h1 {
 .who {
     margin: 0 0 1.5rem;
     color: #59636e;
+}
+
+h2 {
+    font-size: 1.1rem;
+    margin: 1.5rem 0 0.5rem;
 }

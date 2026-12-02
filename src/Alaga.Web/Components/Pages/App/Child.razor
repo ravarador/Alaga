@@ -1,0 +1,10 @@
+@page "/app/children/{ChildId:guid}"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+
+<PageTitle>Child · @Product.Name</PageTitle>
+<h1>Child</h1>
+<ComingLater What="Child profiles" Milestone="1.1" />
+
+@code {
+    [Parameter] public Guid ChildId { get; set; }
+}

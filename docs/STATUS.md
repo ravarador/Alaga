@@ -25,8 +25,8 @@ Last updated: 2026-12-02
 | 2. Test logins: demo organisation and one login per role | Merged | #6 |
 | 3. Sign-in and sign-out with a password; app pages need sign-in | Merged | #6 |
 | 4. Signed-in user's organisation drives the tenant scope and the audit log's "who"; a second demo organisation | Merged | #7 |
-| 5. Menu that changes by role; pages refuse roles that may not see them | Next | |
-| 6. Timed lockout after five wrong passwords (decision 2026-12-02) | Not started | |
+| 5. Menu that changes by role; pages refuse roles that may not see them | Merged | #8 |
+| 6. Timed lockout after five wrong passwords (decision 2026-12-02) | Next | |
 | 7. Invitations, email confirmation, password reset (fake email sender in development) | Not started | |
 | 8. Passkeys: add one, sign in with it, recover with a password or reset | Not started | |
 | 9. Organisation switcher for people in more than one organisation | Not started | |
@@ -58,6 +58,7 @@ Hand checks Claude can't do here. They don't block merging.
 | What to check | From |
 | --- | --- |
 | 0.1 checklist on your PC: Aspire dashboard, home page, restart keeps data | #1 |
+| Sign in as each test login: each sees a different menu. As `billing@demo.alaga.test`, open `/app/children/5d1e3c4a-0000-4000-8000-000000000001`: "Not allowed" | #8 |
 | Sign in as `owner@maple.alaga.test`; the app home shows Maple Grove Child Care and only its centre | #7 |
 | Sign in at `/signin` with each test login (password `Alaga-Demo-2026`) and sign out; the website still opens from Visual Studio with F5 | #6 |
 

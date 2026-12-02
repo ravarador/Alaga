@@ -117,6 +117,79 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("centres")).Not.ToContainTextAsync(otherCentre);
     }
 
+    /// <summary>Milestone 0.2, task 5: each test login sees a different menu.</summary>
+    [Theory]
+    [InlineData("owner@demo.alaga.test", "Today|Rooms|Children|Billing|Organisation|Audit log")]
+    [InlineData("director@demo.alaga.test", "Today|Rooms|Children|Billing|Audit log")]
+    [InlineData("educator@demo.alaga.test", "Today|Rooms|Children")]
+    [InlineData("billing@demo.alaga.test", "Today|Billing")]
+    [InlineData("parent@demo.alaga.test", "Today|My children")]
+    public async Task TestLogin_SeesItsOwnMenu(string email, string menu)
+    {
+        var page = await SignedInPageAsync(email);
+
+        var links = page.GetByTestId("menu").GetByRole(AriaRole.Link);
+
+        await Assertions.Expect(links).ToHaveTextAsync(menu.Split('|'));
+    }
+
+    /// <summary>
+    /// Milestone 0.2 checklist: "As billing admin, paste a child's page address; you get 'not
+    /// allowed'". The same holds for any page a role's menu leaves out.
+    /// </summary>
+    [Theory]
+    [InlineData("billing@demo.alaga.test", "/app/children/5d1e3c4a-0000-4000-8000-000000000001")]
+    [InlineData("billing@demo.alaga.test", "/app/rooms")]
+    [InlineData("educator@demo.alaga.test", "/app/billing")]
+    [InlineData("parent@demo.alaga.test", "/app/audit")]
+    [InlineData("director@demo.alaga.test", "/app/organisation")]
+    public async Task PageOutsideTheMenu_IsNotAllowed(string email, string address)
+    {
+        var page = await SignedInPageAsync(email);
+
+        await page.GotoAsync(WebUrl(address));
+
+        await page.WaitForURLAsync($"**/app/not-allowed?ReturnUrl={Uri.EscapeDataString(address)}");
+        await Assertions.Expect(page.GetByTestId("not-allowed")).ToHaveTextAsync("Not allowed");
+        await Assertions.Expect(page.GetByTestId("coming-later")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task PageOutsideTheMenu_ReachedInsideTheApp_IsNotAllowed()
+    {
+        var page = await SignedInPageAsync("billing@demo.alaga.test");
+        await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+
+        // Navigating inside the running app goes through its router, not a new page load.
+        await page.EvaluateAsync("() => Blazor.navigateTo('/app/children/5d1e3c4a-0000-4000-8000-000000000001')");
+
+        await Assertions.Expect(page.GetByTestId("not-allowed")).ToHaveTextAsync("Not allowed");
+        await Assertions.Expect(page.GetByTestId("coming-later")).ToHaveCountAsync(0);
+    }
+
+    [Theory]
+    [InlineData("owner@demo.alaga.test", "/app/organisation")]
+    [InlineData("educator@demo.alaga.test", "/app/children/5d1e3c4a-0000-4000-8000-000000000001")]
+    [InlineData("billing@demo.alaga.test", "/app/billing")]
+    public async Task PageInTheMenu_Opens(string email, string address)
+    {
+        var page = await SignedInPageAsync(email);
+
+        await page.GotoAsync(WebUrl(address));
+
+        await Assertions.Expect(page.GetByTestId("coming-later")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByTestId("not-allowed")).ToHaveCountAsync(0);
+    }
+
+    private async Task<IPage> SignedInPageAsync(string email)
+    {
+        var page = await NewPageAsync();
+        await page.GotoAsync(WebUrl("/signin"));
+        await SignInAsync(page, email, DemoData.Password);
+        await page.WaitForURLAsync(WebUrl("/app"));
+        return page;
+    }
+
     [Theory]
     [InlineData("director@demo.alaga.test", "not-the-password")]
     [InlineData("nobody@demo.alaga.test", DemoData.Password)]

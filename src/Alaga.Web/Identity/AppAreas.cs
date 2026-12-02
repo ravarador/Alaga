@@ -1,0 +1,93 @@
+using System.Security.Claims;
+using Alaga.Data.Entities;
+using Microsoft.AspNetCore.Authorization;
+
+namespace Alaga.Web.Identity;
+
+/// <summary>
+/// One part of the app, the roles that may open it, and its place in the menu. The menu and the
+/// page checks both come from this list, so a page that isn't in someone's menu also refuses them.
+/// </summary>
+/// <param name="Policy">The authorization policy name pages use in <c>[Authorize(Policy = …)]</c>.</param>
+/// <param name="ParentLabel">The menu label for a parent, when it differs (for example "My children").</param>
+public sealed record AppArea(
+    string Policy,
+    string Label,
+    string Path,
+    IReadOnlySet<Role> Roles,
+    string? ParentLabel = null)
+{
+    public bool Allows(ClaimsPrincipal user) => AlagaClaims.RolesOf(user).Any(r => Roles.Contains(r.Role));
+
+    /// <summary>The label this person sees: <see cref="ParentLabel"/> when parenting is their only role here.</summary>
+    public string LabelFor(ClaimsPrincipal user)
+    {
+        var roles = AlagaClaims.RolesOf(user).Select(r => r.Role).Where(Roles.Contains).ToHashSet();
+        return ParentLabel is not null && roles.SetEquals([Role.Parent]) ? ParentLabel : Label;
+    }
+}
+
+/// <summary>
+/// The app's areas, in menu order. Who may open each follows the roles table in the product plan:
+/// billing admins never see child records; educators and parents never see billing or the audit log.
+/// </summary>
+public static class AppAreas
+{
+    public const string HomePolicy = "Area.Home";
+
+    public const string RoomsPolicy = "Area.Rooms";
+
+    public const string ChildrenPolicy = "Area.Children";
+
+    public const string BillingPolicy = "Area.Billing";
+
+    public const string OrganisationPolicy = "Area.Organisation";
+
+    public const string AuditLogPolicy = "Area.AuditLog";
+
+    public static readonly AppArea Home = new(
+        HomePolicy, "Today", "/app",
+        new HashSet<Role>(Enum.GetValues<Role>()));
+
+    public static readonly AppArea Rooms = new(
+        RoomsPolicy, "Rooms", "/app/rooms",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director, Role.Educator });
+
+    public static readonly AppArea Children = new(
+        ChildrenPolicy, "Children", "/app/children",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director, Role.Educator, Role.Parent },
+        ParentLabel: "My children");
+
+    public static readonly AppArea Billing = new(
+        BillingPolicy, "Billing", "/app/billing",
+        new HashSet<Role> { Role.Owner, Role.Director, Role.BillingAdmin });
+
+    public static readonly AppArea Organisation = new(
+        OrganisationPolicy, "Organisation", "/app/organisation",
+        new HashSet<Role> { Role.Owner });
+
+    public static readonly AppArea AuditLog = new(
+        AuditLogPolicy, "Audit log", "/app/audit",
+        new HashSet<Role> { Role.Owner, Role.Director });
+
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Billing, Organisation, AuditLog];
+
+    /// <summary>
+    /// The menu for one person: the home page, then the areas their roles in the current
+    /// organisation allow. Someone with no role anywhere sees the home page only.
+    /// </summary>
+    public static IReadOnlyList<AppArea> MenuFor(ClaimsPrincipal user) =>
+        [Home, .. All.Where(a => a != Home && a.Allows(user))];
+
+    /// <summary>Adds one authorization policy per area.</summary>
+    public static AuthorizationBuilder AddAppAreaPolicies(this AuthorizationBuilder builder)
+    {
+        foreach (var area in All)
+        {
+            builder.AddPolicy(area.Policy, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => area.Allows(context.User)));
+        }
+        return builder;
+    }
+}
