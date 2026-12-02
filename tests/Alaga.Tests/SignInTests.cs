@@ -206,6 +206,65 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.WaitForURLAsync("**/signin?ReturnUrl=%2Fapp");
     }
 
+    /// <summary>
+    /// Milestone 0.2, task 6: five wrong passwords lock the account for 15 minutes, even against
+    /// the right password, and it unlocks by itself once the time has passed.
+    /// </summary>
+    private const int MaxFailedAttempts = 5;
+    private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+    private const string LockedOutMessage =
+        "Too many wrong passwords. For your security, this account can't sign in for 15 minutes. Try again after that.";
+
+    [Fact]
+    public async Task FiveWrongPasswords_LockTheAccountForAWhile()
+    {
+        var email = await TestAccounts.CreateEducatorAsync(fixture, "lockout");
+        var page = await NewPageAsync();
+        await page.GotoAsync(WebUrl("/signin"));
+
+        for (var attempt = 1; attempt < MaxFailedAttempts; attempt++)
+        {
+            await SignInAsync(page, email, "not-the-password");
+            await Assertions.Expect(page.GetByTestId("signin-error")).ToHaveTextAsync("That email and password don't match an account.");
+        }
+
+        await SignInAsync(page, email, "not-the-password");
+        await Assertions.Expect(page.GetByTestId("signin-error")).ToHaveTextAsync(LockedOutMessage);
+
+        // While locked, even the right password is refused.
+        await SignInAsync(page, email, DemoData.Password);
+        await Assertions.Expect(page.GetByTestId("signin-error")).ToHaveTextAsync(LockedOutMessage);
+
+        var lockoutEnd = await TestAccounts.WithUserAsync(fixture, email, (users, user) => users.GetLockoutEndDateAsync(user));
+        Assert.NotNull(lockoutEnd);
+        var expectedEnd = DateTimeOffset.UtcNow + LockoutDuration;
+        Assert.InRange(lockoutEnd.Value, expectedEnd - TimeSpan.FromMinutes(2), expectedEnd + TimeSpan.FromMinutes(1));
+
+        // Fifteen minutes later: move the lockout's end into the past instead of waiting.
+        await TestAccounts.WithUserAsync(fixture, email, (users, user) => users.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddSeconds(-1)));
+        await SignInAsync(page, email, DemoData.Password);
+        await page.WaitForURLAsync(WebUrl("/app"));
+    }
+
+    [Fact]
+    public async Task ARightPassword_ResetsTheCountOfWrongOnes()
+    {
+        var email = await TestAccounts.CreateEducatorAsync(fixture, "count-reset");
+        var page = await NewPageAsync();
+        await page.GotoAsync(WebUrl("/signin"));
+        for (var attempt = 1; attempt < MaxFailedAttempts; attempt++)
+        {
+            await SignInAsync(page, email, "not-the-password");
+            await Assertions.Expect(page.GetByTestId("signin-error")).ToBeVisibleAsync();
+        }
+
+        await SignInAsync(page, email, DemoData.Password);
+        await page.WaitForURLAsync(WebUrl("/app"));
+
+        var failures = await TestAccounts.WithUserAsync(fixture, email, (users, user) => users.GetAccessFailedCountAsync(user));
+        Assert.Equal(0, failures);
+    }
+
     [Fact]
     public async Task EmptyForm_SaysWhatIsMissing()
     {
