@@ -29,12 +29,23 @@ public class RatioRule
     /// <summary>The most children allowed in one group.</summary>
     public int MaxGroupSize { get; set; }
 
-    /// <summary>The qualified side of the qualified to non-qualified staff ratio: the 1 in 1:3.</summary>
+    /// <summary>
+    /// How many staff must be qualified (section 54 of O. Reg. 137/15) out of every
+    /// <see cref="QualifiedStaffOf"/> staff in the group: the 2 in "2 of 3". Schedule 1, column 4
+    /// gives this as a share of the staff, not a qualified-to-unqualified ratio (audit H2).
+    /// Cross-check from the Ministry's licensing manual, Part 3.2: a preschool group of 17 or
+    /// more children (3 staff at 1:8) needs two qualified staff, which is 2 of 3.
+    /// https://www.ontario.ca/document/child-care-centre-licensing-manual/part-3-ratios-and-group-size
+    /// UNVERIFIED against the regulation text itself; see docs/STATUS.md.
+    /// </summary>
     public int QualifiedStaff { get; set; }
 
-    /// <summary>The non-qualified side of the qualified to non-qualified staff ratio: the 3 in 1:3.</summary>
-    public int NonQualifiedStaff { get; set; }
+    /// <summary>The staff count <see cref="QualifiedStaff"/> is out of: the 3 in "2 of 3".</summary>
+    public int QualifiedStaffOf { get; set; }
 
     /// <summary>The ratio as people read it, for example "1:5".</summary>
     public string RatioText => $"{Staff}:{Children}";
+
+    /// <summary>The qualified-staff share as people read it, for example "2 of 3 staff".</summary>
+    public string QualifiedStaffText => $"{QualifiedStaff} of {QualifiedStaffOf} staff";
 }

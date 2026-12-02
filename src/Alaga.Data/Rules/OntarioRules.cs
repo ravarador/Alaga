@@ -21,7 +21,10 @@ public static class OntarioRules
         Source = "https://www.ontario.ca/laws/regulation/150137",
     };
 
-    /// <summary>One row per Schedule 1 age group, in the regulation's order.</summary>
+    /// <summary>
+    /// One row per Schedule 1 age group, in the regulation's order. The last two numbers are the
+    /// qualified-staff share: "1, 3" is one of every three staff (see RatioRule.QualifiedStaff).
+    /// </summary>
     public static IReadOnlyList<RatioRule> Ratios2015 { get; } =
     [
         Rule(1, AgeGroup.Infant, 0, 18, 3, 10, 10, 1, 3),
@@ -34,7 +37,7 @@ public static class OntarioRules
 
     private static RatioRule Rule(
         int n, AgeGroup ageGroup, int minMonths, int maxMonths, int staff, int children, int maxGroup,
-        int qualified, int nonQualified) => new()
+        int qualified, int qualifiedOf) => new()
     {
         Id = new Guid($"7a1c3f0e-5b2d-4e61-9f0a-0000000001{n:D2}"),
         RulePackId = Pack2015Id,
@@ -45,6 +48,6 @@ public static class OntarioRules
         Children = children,
         MaxGroupSize = maxGroup,
         QualifiedStaff = qualified,
-        NonQualifiedStaff = nonQualified,
+        QualifiedStaffOf = qualifiedOf,
     };
 }

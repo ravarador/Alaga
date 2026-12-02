@@ -39,8 +39,8 @@ Last updated: 2026-12-02
 | 1. Rooms and Ontario ratio rules | Merged | #5 |
 | 2. Tenant isolation: query filters and row-level security | Merged | #5 |
 | 3. Audit log, append-only | Merged | #5 |
-| 4. Fix the qualified-staff rule: a share of all staff, not a ratio (audit H2) | Not started | |
-| 5. Setup screens: organisation, centres, rooms, with ratio and capacity warnings | Not started | |
+| 4. Fix the qualified-staff rule: a share of all staff, not a ratio (audit H2) | Merged | #14 |
+| 5. Setup screens: organisation, centres, rooms, with ratio and capacity warnings | Next | |
 | 6. Audit log screen: who changed what, and when | Not started | |
 
 ### 0.4 Staging site in Azure
@@ -83,3 +83,4 @@ Hand checks Claude can't do here. They don't block merging.
 | Fact | Where | Why unverified |
 | --- | --- | --- |
 | Schedule 1 of O. Reg. 137/15 (ratios, group sizes, qualified staff) taken from the Ministry's licensing manual, not the regulation text | `src/Alaga.Data/Rules/OntarioRules.cs` | The e-Laws page could not be read past section 61 on Dec 2, 2026 |
+| Schedule 1, column 4 read as the share of staff who must be qualified (1 of 3, 1 of 3, 2 of 3, 1 of 2, 1 of 2, 1 of 1). The licensing manual (Part 3.2) agrees for preschool: 2 qualified staff for a group of 17 or more. The other rows aren't cross-checked. | `src/Alaga.Data/Entities/RatioRule.cs` | Same: Schedule 1 itself could not be read. Ask the advisor to confirm |

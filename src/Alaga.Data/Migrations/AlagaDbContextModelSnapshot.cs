@@ -247,10 +247,10 @@ namespace Alaga.Data.Migrations
                     b.Property<int>("MinAgeMonths")
                         .HasColumnType("int");
 
-                    b.Property<int>("NonQualifiedStaff")
+                    b.Property<int>("QualifiedStaff")
                         .HasColumnType("int");
 
-                    b.Property<int>("QualifiedStaff")
+                    b.Property<int>("QualifiedStaffOf")
                         .HasColumnType("int");
 
                     b.Property<Guid>("RulePackId")
@@ -282,8 +282,8 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 18,
                             MaxGroupSize = 10,
                             MinAgeMonths = 0,
-                            NonQualifiedStaff = 3,
                             QualifiedStaff = 1,
+                            QualifiedStaffOf = 3,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 3
                         },
@@ -295,8 +295,8 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 30,
                             MaxGroupSize = 15,
                             MinAgeMonths = 18,
-                            NonQualifiedStaff = 3,
                             QualifiedStaff = 1,
+                            QualifiedStaffOf = 3,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 1
                         },
@@ -308,8 +308,8 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 72,
                             MaxGroupSize = 24,
                             MinAgeMonths = 30,
-                            NonQualifiedStaff = 3,
                             QualifiedStaff = 2,
+                            QualifiedStaffOf = 3,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 1
                         },
@@ -321,8 +321,8 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 84,
                             MaxGroupSize = 26,
                             MinAgeMonths = 44,
-                            NonQualifiedStaff = 2,
                             QualifiedStaff = 1,
+                            QualifiedStaffOf = 2,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 1
                         },
@@ -334,8 +334,8 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 156,
                             MaxGroupSize = 30,
                             MinAgeMonths = 68,
-                            NonQualifiedStaff = 2,
                             QualifiedStaff = 1,
+                            QualifiedStaffOf = 2,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 1
                         },
@@ -347,8 +347,8 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 156,
                             MaxGroupSize = 20,
                             MinAgeMonths = 108,
-                            NonQualifiedStaff = 1,
                             QualifiedStaff = 1,
+                            QualifiedStaffOf = 1,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 1
                         });
