@@ -10,7 +10,7 @@
 
 <PageTitle>Sign in · @Product.Name</PageTitle>
 
-<main class="signin">
+<AccountPage>
     <p class="back"><a href="/">&larr; @Product.Name home</a></p>
     <h1>Sign in</h1>
 
@@ -41,7 +41,9 @@
 
         <button type="submit">Sign in</button>
     </EditForm>
-</main>
+
+    <p class="forgot"><a href="/forgot-password">Forgot your password?</a></p>
+</AccountPage>
 
 @code {
     private string? error;

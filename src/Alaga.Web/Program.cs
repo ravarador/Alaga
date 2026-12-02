@@ -6,6 +6,7 @@ using Alaga.Shared;
 using Alaga.Shared.Status;
 using Alaga.Web;
 using Alaga.Web.Components;
+using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.Circuits;
@@ -67,6 +68,20 @@ builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options
     .AddClaimsPrincipalFactory<AlagaClaimsPrincipalFactory>()
     .AddDefaultTokenProviders();
 
+// Reset links stop working after a few hours (see PasswordResetLinks).
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = PasswordResetLinks.Lifespan);
+
+// Email: kept in an in-memory outbox in development; refused elsewhere until Milestone 1.5.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<DevelopmentOutbox>();
+    builder.Services.AddSingleton<IEmailSender>(services => services.GetRequiredService<DevelopmentOutbox>());
+}
+else
+{
+    builder.Services.AddSingleton<IEmailSender, EmailNotConfigured>();
+}
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -92,6 +107,10 @@ app.MapStaticAssets();
 
 app.MapDefaultEndpoints();
 app.MapSignOutEndpoint();
+if (app.Environment.IsDevelopment())
+{
+    app.MapDevelopmentOutbox();
+}
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
