@@ -61,7 +61,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = SignInEndpoints.NotAllowedPath;
 });
 builder.Services.AddAuthorizationBuilder().AddAppAreaPolicies();
-builder.Services.AddIdentityCore<AlagaUser>()
+builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options.Lockout))
     .AddEntityFrameworkStores<AlagaDbContext>()
     .AddSignInManager()
     .AddClaimsPrincipalFactory<AlagaClaimsPrincipalFactory>()

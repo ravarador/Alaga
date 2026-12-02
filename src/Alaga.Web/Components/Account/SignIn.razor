@@ -60,16 +60,22 @@
 
     private async Task SignInAsync()
     {
-
-        // Lockout after repeated wrong passwords comes in Milestone 0.2, task 6.
+        // Each wrong password counts toward a timed lockout (see SignInRules).
         var result = await SignInManager.PasswordSignInAsync(
-            Input.Email.Trim(), Input.Password, Input.RememberMe, lockoutOnFailure: false);
+            Input.Email.Trim(), Input.Password, Input.RememberMe, lockoutOnFailure: true);
 
         if (result.Succeeded)
         {
             Logger.LogInformation("A user signed in");
             // Outside any try/catch: in a static page this redirect ends the request.
             Navigation.NavigateTo(LocalUrl.OrDefault(ReturnUrl));
+            return;
+        }
+
+        if (result.IsLockedOut)
+        {
+            Logger.LogWarning("A sign-in was refused because the account is locked");
+            error = SignInRules.LockedOutMessage;
             return;
         }
 
