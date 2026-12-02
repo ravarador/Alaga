@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Alaga.Data.Demo;
 
 /// <summary>
-/// Adds the <see cref="DemoData"/> organisation, centre and test logins to the database.
+/// Adds the <see cref="DemoData"/> organisations, centres and test logins to the database.
 /// Only adds what is missing, so it is safe to run at every start, and it never changes or
 /// removes anything (a test login whose password you changed keeps the new one).
 /// </summary>
@@ -18,20 +18,38 @@ public class DemoDataSeeder(
 {
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
+        var added = await SeedOrganisationAsync(
+            DemoData.OrganisationId, DemoData.OrganisationName, DemoData.CentreId, DemoData.CentreName,
+            DemoData.Logins, cancellationToken);
+        added += await SeedOrganisationAsync(
+            DemoData.SecondOrganisationId, DemoData.SecondOrganisationName, DemoData.SecondCentreId, DemoData.SecondCentreName,
+            DemoData.SecondOrganisationLogins, cancellationToken);
+
+        logger.LogInformation("Demo data is in place; added {Count} test logins", added);
+    }
+
+    private async Task<int> SeedOrganisationAsync(
+        Guid organisationId,
+        string organisationName,
+        Guid centreId,
+        string centreName,
+        IReadOnlyList<DemoData.Login> logins,
+        CancellationToken cancellationToken)
+    {
         var now = timeProvider.GetUtcNow();
 
-        if (await db.Organisations.FindAsync([DemoData.OrganisationId], cancellationToken) is null)
+        if (await db.Organisations.FindAsync([organisationId], cancellationToken) is null)
         {
-            db.Organisations.Add(new Organisation { Id = DemoData.OrganisationId, Name = DemoData.OrganisationName, CreatedAtUtc = now });
+            db.Organisations.Add(new Organisation { Id = organisationId, Name = organisationName, CreatedAtUtc = now });
         }
 
-        if (await db.Centres.FindAsync([DemoData.CentreId], cancellationToken) is null)
+        if (await db.Centres.FindAsync([centreId], cancellationToken) is null)
         {
             db.Centres.Add(new Centre
             {
-                Id = DemoData.CentreId,
-                OrganisationId = DemoData.OrganisationId,
-                Name = DemoData.CentreName,
+                Id = centreId,
+                OrganisationId = organisationId,
+                Name = centreName,
                 CreatedAtUtc = now,
             });
         }
@@ -39,7 +57,7 @@ public class DemoDataSeeder(
         await db.SaveChangesAsync(cancellationToken);
 
         var added = 0;
-        foreach (var login in DemoData.Logins)
+        foreach (var login in logins)
         {
             var user = await userManager.FindByEmailAsync(login.Email);
             if (user is null)
@@ -61,9 +79,9 @@ public class DemoDataSeeder(
                 added++;
             }
 
-            Guid? centreId = login.WholeOrganisation ? null : DemoData.CentreId;
+            Guid? loginCentreId = login.WholeOrganisation ? null : centreId;
             var hasRole = await db.RoleAssignments.AnyAsync(
-                r => r.UserId == user.Id && r.Role == login.Role && r.OrganisationId == DemoData.OrganisationId && r.CentreId == centreId,
+                r => r.UserId == user.Id && r.Role == login.Role && r.OrganisationId == organisationId && r.CentreId == loginCentreId,
                 cancellationToken);
             if (!hasRole)
             {
@@ -71,14 +89,14 @@ public class DemoDataSeeder(
                 {
                     UserId = user.Id,
                     Role = login.Role,
-                    OrganisationId = DemoData.OrganisationId,
-                    CentreId = centreId,
+                    OrganisationId = organisationId,
+                    CentreId = loginCentreId,
                     CreatedAtUtc = now,
                 });
             }
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        logger.LogInformation("Demo data is in place; added {Count} test logins", added);
+        return added;
     }
 }

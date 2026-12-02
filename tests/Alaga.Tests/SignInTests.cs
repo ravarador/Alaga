@@ -88,6 +88,35 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.WaitForURLAsync("**/signin?ReturnUrl=%2Fapp");
     }
 
+    /// <summary>
+    /// Milestone 0.2, task 4: after sign-in the app works in the person's own organisation, and
+    /// its database reads see only that organisation's centres, on the first page load and once
+    /// the page is interactive.
+    /// </summary>
+    [Theory]
+    [InlineData("director@demo.alaga.test", DemoData.OrganisationName, DemoData.CentreName, DemoData.SecondCentreName)]
+    [InlineData("parent@demo.alaga.test", DemoData.OrganisationName, DemoData.CentreName, DemoData.SecondCentreName)]
+    [InlineData("owner@maple.alaga.test", DemoData.SecondOrganisationName, DemoData.SecondCentreName, DemoData.CentreName)]
+    public async Task SignedIn_SeesOnlyTheirOwnOrganisation(string email, string organisation, string ownCentre, string otherCentre)
+    {
+        var page = await NewPageAsync();
+        await page.GotoAsync(WebUrl("/signin"));
+        await SignInAsync(page, email, DemoData.Password);
+        await page.WaitForURLAsync(WebUrl("/app"));
+
+        // Wait for the interactive render, which reads the database again through the page's circuit.
+        await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByTestId("organisation-name")).ToHaveTextAsync(organisation);
+        var centres = page.GetByTestId("centres");
+        await Assertions.Expect(centres).ToContainTextAsync(ownCentre);
+        await Assertions.Expect(centres).Not.ToContainTextAsync(otherCentre);
+
+        // The first render of a full page load runs in the request's own scope, before the circuit.
+        await page.ReloadAsync(new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await Assertions.Expect(page.GetByTestId("organisation-name")).ToHaveTextAsync(organisation);
+        await Assertions.Expect(page.GetByTestId("centres")).Not.ToContainTextAsync(otherCentre);
+    }
+
     [Theory]
     [InlineData("director@demo.alaga.test", "not-the-password")]
     [InlineData("nobody@demo.alaga.test", DemoData.Password)]

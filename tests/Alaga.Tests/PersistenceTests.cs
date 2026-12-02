@@ -10,8 +10,15 @@ namespace Alaga.Tests;
 /// Starts the platform with its own Docker volume, stops it, starts it again, and checks
 /// the first run's data is still in the database. The volume is removed afterwards.
 /// </summary>
+/// <remarks>
+/// Runs on its own, never alongside the shared app's tests: starting and stopping a second
+/// platform while browser tests run made their page loads fail now and then.
+/// </remarks>
+[Collection(Name)]
 public class PersistenceTests
 {
+    public const string Name = "Restarts the platform";
+
     [Fact]
     public async Task DataSurvivesRestart()
     {
@@ -78,4 +85,9 @@ public class PersistenceTests
             await Task.Delay(TimeSpan.FromSeconds(2));
         }
     }
+}
+
+[CollectionDefinition(PersistenceTests.Name, DisableParallelization = true)]
+public sealed class PersistenceCollection
+{
 }

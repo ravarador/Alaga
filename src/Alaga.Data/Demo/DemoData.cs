@@ -32,4 +32,19 @@ public static class DemoData
         new("billing@demo.alaga.test", "Demo Billing Admin", Role.BillingAdmin, WholeOrganisation: true),
         new("parent@demo.alaga.test", "Demo Parent", Role.Parent, WholeOrganisation: false),
     ];
+
+    /// <summary>
+    /// A second, separate organisation, so a tester can check that one organisation never sees
+    /// another's data (Milestone 0.3 checklist). It has one centre and one owner login.
+    /// </summary>
+    public static readonly Guid SecondOrganisationId = new("0a1a6a00-0000-4000-8000-000000000002");
+    public const string SecondOrganisationName = "Maple Grove Child Care (demo)";
+
+    public static readonly Guid SecondCentreId = new("0a1a6a00-0000-4000-8000-000000000201");
+    public const string SecondCentreName = "Maple Grove West";
+
+    public static readonly IReadOnlyList<Login> SecondOrganisationLogins =
+    [
+        new("owner@maple.alaga.test", "Maple Owner", Role.Owner, WholeOrganisation: true),
+    ];
 }

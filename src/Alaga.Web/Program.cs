@@ -8,8 +8,10 @@ using Alaga.Web;
 using Alaga.Web.Components;
 using Alaga.Web.Identity;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,15 +29,19 @@ builder.Services.AddHttpClient<IPlatformStatusClient, HttpPlatformStatusClient>(
 builder.Services.AddSingleton(new PublicWebsite("/"));
 
 // Sign-in reads accounts from the Alaga database. Accounts (AspNetUsers) belong to no
-// organisation, so the web app's context needs no tenant scope for them: it sees no
-// organisation data, like the API, until sign-in picks the user's organisation.
+// organisation, so reading them needs no tenant scope; organisation data needs a sign-in.
 builder.Services.AddDbContext<AlagaDbContext>(options => options.UseSqlServer(
     builder.Configuration.GetConnectionString(AlagaDbContext.ConnectionName)
     ?? throw new InvalidOperationException($"No connection string named '{AlagaDbContext.ConnectionName}'. Start the app through the AppHost.")));
 // Not AddSqlServerDbContext: it pools contexts, and a pooled context can't take a tenant scope.
 builder.EnrichSqlServerDbContext<AlagaDbContext>();
-builder.Services.AddSingleton<ITenantContext>(new FixedTenantContext(TenantScope.None));
-builder.Services.AddSingleton<IAuditActor>(FixedAuditActor.Unknown);
+// Each request and each interactive page sees only the signed-in person's organisation, and
+// its changes are logged under their name (see CurrentUser). Signed out, the scope is none.
+builder.Services.AddScoped<CurrentUser>();
+builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<CircuitHandler, CurrentUserCircuitHandler>());
+builder.Services.AddScoped<ITenantContext, SignedInTenantContext>();
+builder.Services.AddScoped<IAuditActor, SignedInAuditActor>();
+builder.Services.AddScoped<MembershipReader>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAlagaIdentitySchema();
 
@@ -77,6 +83,7 @@ app.UsePublicSite();
 app.UseRouting();
 
 app.UseAuthentication();
+app.UseCurrentUser();
 app.UseAuthorization();
 app.UseAntiforgery();
 

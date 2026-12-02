@@ -27,4 +27,14 @@ public class DemoDataTests
             [Role.Owner, Role.BillingAdmin],
             DemoData.Logins.Where(l => l.WholeOrganisation).Select(l => l.Role));
     }
+
+    [Fact]
+    public void SecondOrganisation_IsSeparateFromTheFirst()
+    {
+        Assert.NotEqual(DemoData.OrganisationId, DemoData.SecondOrganisationId);
+        Assert.NotEqual(DemoData.CentreId, DemoData.SecondCentreId);
+        Assert.NotEqual(DemoData.OrganisationName, DemoData.SecondOrganisationName);
+        var firstEmails = DemoData.Logins.Select(l => l.Email.ToUpperInvariant()).ToHashSet();
+        Assert.DoesNotContain(DemoData.SecondOrganisationLogins, l => firstEmails.Contains(l.Email.ToUpperInvariant()));
+    }
 }
