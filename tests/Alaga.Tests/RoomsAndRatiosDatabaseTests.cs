@@ -45,9 +45,10 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
         Assert.Equal("ON", pack.Province);
         Assert.Equal(new DateOnly(2015, 8, 31), pack.EffectiveFrom);
         Assert.Equal(
-            ["Infant 3:10 max 10", "JuniorSchoolAge 1:20 max 20", "Kindergarten 1:13 max 26",
-             "Preschool 1:8 max 24", "PrimaryJuniorSchoolAge 1:15 max 30", "Toddler 1:5 max 15"],
-            pack.RatioRules.Select(r => $"{r.AgeGroup} {r.RatioText} max {r.MaxGroupSize}").Order());
+            ["Infant 3:10 max 10, 1 of 3 staff qualified", "JuniorSchoolAge 1:20 max 20, 1 of 1 staff qualified",
+             "Kindergarten 1:13 max 26, 1 of 2 staff qualified", "Preschool 1:8 max 24, 2 of 3 staff qualified",
+             "PrimaryJuniorSchoolAge 1:15 max 30, 1 of 2 staff qualified", "Toddler 1:5 max 15, 1 of 3 staff qualified"],
+            pack.RatioRules.Select(r => $"{r.AgeGroup} {r.RatioText} max {r.MaxGroupSize}, {r.QualifiedStaffText} qualified").Order());
     }
 
     // Milestone 0.3 checklist: a "Toddler 2" room shows 1:5 and a maximum group of 15, and a
@@ -164,7 +165,7 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
                 new RatioRule
                 {
                     Id = Guid.NewGuid(), AgeGroup = AgeGroup.Toddler, MinAgeMonths = 18, MaxAgeMonths = 30,
-                    Staff = 1, Children = children, MaxGroupSize = 15, QualifiedStaff = 1, NonQualifiedStaff = 3,
+                    Staff = 1, Children = children, MaxGroupSize = 15, QualifiedStaff = 1, QualifiedStaffOf = 3,
                 },
             },
         };

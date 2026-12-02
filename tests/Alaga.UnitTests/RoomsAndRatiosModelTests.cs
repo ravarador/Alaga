@@ -45,6 +45,34 @@ public class RoomsAndRatiosModelTests
         Assert.Equal(OntarioRules.Pack2015Id, rule.RulePackId);
     }
 
+    /// <summary>Audit H2: Schedule 1, column 4 is the share of staff who must be qualified.</summary>
+    [Theory]
+    [InlineData(AgeGroup.Infant, "1 of 3 staff")]
+    [InlineData(AgeGroup.Toddler, "1 of 3 staff")]
+    [InlineData(AgeGroup.Preschool, "2 of 3 staff")]
+    [InlineData(AgeGroup.Kindergarten, "1 of 2 staff")]
+    [InlineData(AgeGroup.PrimaryJuniorSchoolAge, "1 of 2 staff")]
+    [InlineData(AgeGroup.JuniorSchoolAge, "1 of 1 staff")]
+    public void OntarioPack_QualifiedStaff_IsAShareOfAllStaff(AgeGroup ageGroup, string share)
+    {
+        var rule = Ontario(ageGroup);
+
+        Assert.Equal(share, rule.QualifiedStaffText);
+        Assert.InRange(rule.QualifiedStaff, 1, rule.QualifiedStaffOf);
+    }
+
+    [Fact]
+    public void PreschoolShare_AgreesWithTheLicensingManual()
+    {
+        // Licensing manual, Part 3.2: a preschool group of 17 or more needs two qualified staff.
+        // 17 children at 1:8 need 3 staff, and 2 of every 3 of them must be qualified.
+        var rule = Ontario(AgeGroup.Preschool);
+        var staff = (int)Math.Ceiling(17.0 * rule.Staff / rule.Children);
+
+        Assert.Equal(3, staff);
+        Assert.Equal(2, staff * rule.QualifiedStaff / rule.QualifiedStaffOf);
+    }
+
     [Fact]
     public void OntarioPack_HasOneRulePerAgeGroup_WithDistinctIds()
     {
