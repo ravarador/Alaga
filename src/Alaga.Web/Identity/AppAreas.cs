@@ -41,6 +41,8 @@ public static class AppAreas
 
     public const string BillingPolicy = "Area.Billing";
 
+    public const string PeoplePolicy = "Area.People";
+
     public const string OrganisationPolicy = "Area.Organisation";
 
     public const string AuditLogPolicy = "Area.AuditLog";
@@ -62,6 +64,10 @@ public static class AppAreas
         BillingPolicy, "Billing", "/app/billing",
         new HashSet<Role> { Role.Owner, Role.Director, Role.BillingAdmin });
 
+    public static readonly AppArea People = new(
+        PeoplePolicy, "People", "/app/people",
+        new HashSet<Role> { Role.Owner, Role.Director });
+
     public static readonly AppArea Organisation = new(
         OrganisationPolicy, "Organisation", "/app/organisation",
         new HashSet<Role> { Role.Owner });
@@ -70,7 +76,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Billing, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

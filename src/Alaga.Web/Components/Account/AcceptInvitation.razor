@@ -1,0 +1,94 @@
+@page "/accept-invitation"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@using Alaga.Data.Entities
+@using Alaga.Web.Identity
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<AlagaUser> UserManager
+@inject SignInManager<AlagaUser> SignInManager
+@inject NavigationManager Navigation
+@inject ILogger<AcceptInvitation> Logger
+
+<PageTitle>Accept your invitation · @Product.Name</PageTitle>
+
+<AccountPage>
+    <h1>Welcome to @Product.Name</h1>
+
+    @if (Email is null || Code is null)
+    {
+        <p class="error" role="alert" data-testid="invitation-error">This link isn't complete. Open the link from your invitation email again.</p>
+    }
+    else
+    {
+        <p>Choose a password for <strong>@Email</strong>. You'll use it with this email to sign in.</p>
+
+        @foreach (var problem in problems)
+        {
+            <p class="error" role="alert" data-testid="invitation-error">@problem</p>
+        }
+
+        <EditForm Model="Input" method="post" OnValidSubmit="AcceptAsync" FormName="accept-invitation" novalidate>
+            <DataAnnotationsValidator />
+            <label for="password">Password</label>
+            <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" autofocus />
+            <ValidationMessage For="() => Input.Password" />
+            <label for="confirm">Type it again</label>
+            <InputText id="confirm" type="password" @bind-Value="Input.ConfirmPassword" autocomplete="new-password" />
+            <ValidationMessage For="() => Input.ConfirmPassword" />
+            <button type="submit">Choose password and sign in</button>
+        </EditForm>
+    }
+</AccountPage>
+
+@code {
+    private List<string> problems = [];
+
+    [SupplyParameterFromQuery] private string? Email { get; set; }
+
+    [SupplyParameterFromQuery] private string? Code { get; set; }
+
+    [SupplyParameterFromForm] private AcceptForm Input { get; set; } = default!;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task AcceptAsync()
+    {
+        var user = Email is null ? null : await UserManager.FindByEmailAsync(Email);
+        var token = PasswordResetLinks.DecodeToken(Code);
+
+        // An accepted invitation has a password, and accepting changed the security stamp,
+        // which is what the token was tied to: a second use fails here.
+        if (user is null || token is null || user.EmailConfirmed || await UserManager.HasPasswordAsync(user)
+            || !await UserManager.VerifyUserTokenAsync(user, InvitationTokenProvider.Name, InvitationTokenProvider.Purpose, token))
+        {
+            problems = [InvitationLinks.ExpiredMessage];
+            return;
+        }
+
+        var added = await UserManager.AddPasswordAsync(user, Input.Password);
+        if (!added.Succeeded)
+        {
+            problems = added.Errors.Select(e => e.Description).ToList();
+            return;
+        }
+
+        // Opening the emailed link proves the address is theirs.
+        user.EmailConfirmed = true;
+        await UserManager.UpdateAsync(user);
+        await UserManager.UpdateSecurityStampAsync(user);
+        Logger.LogInformation("An invitation was accepted");
+
+        await SignInManager.SignInAsync(user, isPersistent: false);
+        // Outside any try/catch: in a static page this redirect ends the request.
+        Navigation.NavigateTo(LocalUrl.AppHome);
+    }
+
+    private sealed class AcceptForm
+    {
+        [Required(ErrorMessage = "Choose a password.")]
+        public string Password { get; set; } = "";
+
+        [Compare(nameof(Password), ErrorMessage = "The two passwords don't match.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}

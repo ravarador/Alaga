@@ -1,0 +1,194 @@
+@page "/app/people"
+@attribute [Authorize(Policy = AppAreas.PeoplePolicy)]
+@using System.ComponentModel.DataAnnotations
+@using Alaga.Data
+@using Alaga.Data.Entities
+@using Microsoft.EntityFrameworkCore
+@inject AlagaDbContext Db
+@inject InvitationService Invitations
+@inject CurrentUser CurrentUser
+@inject NavigationManager Navigation
+
+<PageTitle>People · @Product.Name</PageTitle>
+<h1>People</h1>
+
+<section class="invite">
+    <h2>Invite someone</h2>
+    <p>They get an email with a link to choose a password. The link works for @InvitationTokenProviderOptions.LifespanText.</p>
+
+    @if (result is not null)
+    {
+        <p class="notice" role="status" data-testid="invite-result">@result</p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="invite-error">@error</p>
+    }
+
+    <EditForm Model="Input" OnValidSubmit="InviteAsync" FormName="invite" novalidate>
+        <DataAnnotationsValidator />
+        <label for="invite-name">Name</label>
+        <InputText id="invite-name" @bind-Value="Input.Name" autocomplete="off" />
+        <ValidationMessage For="() => Input.Name" />
+
+        <label for="invite-email">Email</label>
+        <InputText id="invite-email" type="email" @bind-Value="Input.Email" autocomplete="off" />
+        <ValidationMessage For="() => Input.Email" />
+
+        <label for="invite-role">Role</label>
+        <InputSelect id="invite-role" @bind-Value="Input.Role">
+            @foreach (var role in roles)
+            {
+                <option value="@role">@RoleNames.Of(role)</option>
+            }
+        </InputSelect>
+
+        @if (!InvitationRules.OrganisationWide.Contains(Input.Role))
+        {
+            <label for="invite-centre">Centre</label>
+            <InputSelect id="invite-centre" @bind-Value="Input.CentreId">
+                <option value="">Choose a centre</option>
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </InputSelect>
+        }
+
+        <button type="submit" disabled="@busy">Send invitation</button>
+    </EditForm>
+</section>
+
+<section>
+    <h2>Everyone with a role here</h2>
+    @if (people is null)
+    {
+        <p>Loading…</p>
+    }
+    else
+    {
+        <table data-testid="people">
+            <thead>
+                <tr><th>Name</th><th>Email</th><th>Role</th><th>Centre</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var person in people)
+                {
+                    <tr>
+                        <td>@person.Name</td>
+                        <td>@person.Email</td>
+                        <td>@RoleNames.Of(person.Role)</td>
+                        <td>@(person.CentreName ?? "Whole organisation")</td>
+                        <td>@(person.Accepted ? "Active" : "Invited")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<Role> roles = [];
+    private List<(Guid Id, string Name)> centres = [];
+    private List<PersonRow>? people;
+    private string? result;
+    private string? error;
+    private bool busy;
+
+    [SupplyParameterFromForm(FormName = "invite")]
+    private InviteForm Input { get; set; } = default!;
+
+    private sealed record PersonRow(string Name, string Email, Role Role, string? CentreName, bool Accepted);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        roles = InvitationRules.RolesFor(CurrentUser.User);
+        if (roles.Count > 0 && !roles.Contains(Input.Role))
+        {
+            Input.Role = roles[0];
+        }
+
+        var allowedCentres = InvitationRules.CentresFor(CurrentUser.User);
+        var all = await Db.Centres.AsNoTracking().OrderBy(c => c.Name).Select(c => new { c.Id, c.Name }).ToListAsync();
+        centres = all.Where(c => allowedCentres is null || allowedCentres.Contains(c.Id)).Select(c => (c.Id, c.Name)).ToList();
+        if (centres.Count == 1)
+        {
+            Input.CentreId ??= centres[0].Id;
+        }
+
+        await LoadPeopleAsync();
+    }
+
+    private async Task LoadPeopleAsync()
+    {
+        // A director sees the people at their own centres, plus the organisation-wide roles.
+        var allowedCentres = InvitationRules.CentresFor(CurrentUser.User);
+        var rows = await Db.RoleAssignments.AsNoTracking()
+            .Select(r => new
+            {
+                r.User.DisplayName,
+                r.User.Email,
+                r.Role,
+                r.CentreId,
+                CentreName = r.Centre == null ? null : r.Centre.Name,
+                r.User.EmailConfirmed,
+            })
+            .ToListAsync();
+        people = rows
+            .Where(r => allowedCentres is null || r.CentreId is null || allowedCentres.Contains(r.CentreId.Value))
+            .OrderBy(r => r.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(r => r.Role)
+            .Select(r => new PersonRow(r.DisplayName, r.Email ?? "", r.Role, r.CentreName, r.EmailConfirmed))
+            .ToList();
+    }
+
+    private async Task InviteAsync()
+    {
+        result = null;
+        error = null;
+        busy = true;
+        try
+        {
+            var centreId = InvitationRules.OrganisationWide.Contains(Input.Role) ? null : Input.CentreId;
+            var outcome = await Invitations.InviteAsync(Input.Email, Input.Name, Input.Role, centreId, Navigation.BaseUri);
+            var email = Input.Email.Trim();
+            result = outcome switch
+            {
+                InvitationOutcome.Invited => $"Invitation sent to {email}.",
+                InvitationOutcome.InvitedAgain => $"{email} hadn't accepted yet, so we sent the invitation again.",
+                InvitationOutcome.RoleAdded => $"{email} already has an account. We added the role and let them know.",
+                _ => $"{email} already has that role here. Nothing changed.",
+            };
+            Input = new() { Role = Input.Role, CentreId = Input.CentreId };
+            await LoadPeopleAsync();
+        }
+        catch (InvitationRefusedException refused)
+        {
+            error = refused.Message;
+        }
+        catch (Alaga.Web.Email.EmailNotConfiguredException)
+        {
+            error = "Email isn't set up on this server yet, so the invitation couldn't be sent.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed class InviteForm
+    {
+        [Required(ErrorMessage = "Enter their name.")]
+        [StringLength(200)]
+        public string Name { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter their email.")]
+        [EmailAddress(ErrorMessage = "Enter an email address, like name@example.com.")]
+        public string Email { get; set; } = "";
+
+        public Role Role { get; set; }
+
+        public Guid? CentreId { get; set; }
+    }
+}
