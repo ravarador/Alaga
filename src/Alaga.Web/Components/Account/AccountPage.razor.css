@@ -84,3 +84,20 @@
 .signin ::deep .error a {
     color: #0f5e5a;
 }
+
+.signin ::deep .or {
+    margin: 0.75rem 0 0;
+    text-align: center;
+    color: #59636e;
+}
+
+.signin ::deep button.passkey {
+    margin-top: 0.25rem;
+    background: #fff;
+    color: #0f5e5a;
+    border: 1px solid #0f5e5a;
+}
+
+.signin ::deep button.passkey:hover {
+    background: #f0f7f6;
+}

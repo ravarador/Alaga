@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,6 +10,7 @@ public static class SignInEndpoints
     public const string SignInPath = "/signin";
     public const string SignOutPath = "/signout";
     public const string NotAllowedPath = "/app/not-allowed";
+    public const string PasskeysPath = "/app/account/passkeys";
 
     /// <summary>
     /// POST /signout ends the session and goes back to the sign-in page. It takes a form field so
@@ -20,6 +22,54 @@ public static class SignInEndpoints
         {
             await signInManager.SignOutAsync();
             return TypedResults.LocalRedirect($"{SignInPath}?signedOut=true");
+        });
+
+        return endpoints;
+    }
+
+    /// <summary>
+    /// The two calls the passkey script makes before the browser shows its passkey prompt, as in
+    /// the .NET 10 Blazor Web App template. Both check the antiforgery token the page gave the script.
+    /// POST /passkeys/creation-options: options for making a passkey, for the signed-in person only.
+    /// POST /passkeys/request-options: options for signing in with one.
+    /// </summary>
+    public static IEndpointRouteBuilder MapPasskeyEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapPost("/passkeys/creation-options", async (
+            HttpContext context,
+            [FromServices] UserManager<AlagaUser> userManager,
+            [FromServices] SignInManager<AlagaUser> signInManager,
+            [FromServices] IAntiforgery antiforgery) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+
+            var user = await userManager.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var optionsJson = await signInManager.MakePasskeyCreationOptionsAsync(new()
+            {
+                Id = await userManager.GetUserIdAsync(user),
+                Name = await userManager.GetUserNameAsync(user) ?? user.DisplayName,
+                DisplayName = user.DisplayName,
+            });
+            return TypedResults.Content(optionsJson, contentType: "application/json");
+        }).RequireAuthorization();
+
+        endpoints.MapPost("/passkeys/request-options", async (
+            HttpContext context,
+            [FromServices] UserManager<AlagaUser> userManager,
+            [FromServices] SignInManager<AlagaUser> signInManager,
+            [FromServices] IAntiforgery antiforgery,
+            [FromQuery] string? username) =>
+        {
+            await antiforgery.ValidateRequestAsync(context);
+
+            var user = string.IsNullOrEmpty(username) ? null : await userManager.FindByNameAsync(username);
+            var optionsJson = await signInManager.MakePasskeyRequestOptionsAsync(user);
+            return TypedResults.Content(optionsJson, contentType: "application/json");
         });
 
         return endpoints;

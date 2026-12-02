@@ -168,7 +168,7 @@ public class InvitationTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GotoAsync(WebUrl("/signin"));
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(password);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
         await page.WaitForURLAsync(WebUrl("/app"));
         if (email.EndsWith("@demo.alaga.test", StringComparison.Ordinal) || email.EndsWith("@maple.alaga.test", StringComparison.Ordinal))
         {

@@ -145,7 +145,7 @@ public class PasswordResetTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GotoAsync(WebUrl("/signin"));
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(password);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
     }
 
     private async Task<string> LinkSentToAsync(string email)
