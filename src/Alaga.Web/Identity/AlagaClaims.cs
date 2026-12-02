@@ -83,18 +83,56 @@ public static class AlagaClaims
     }
 
     /// <summary>
-    /// The organisation a person works in after signing in. With roles in several organisations
-    /// it is the first by name, until they choose another (Milestone 0.2, task 9).
+    /// One claim per organisation the person holds a role in, current one included: its id, a
+    /// space, then its name. The organisation switcher lists these.
     /// </summary>
-    public static Guid? DefaultOrganisation(IReadOnlyList<Membership> memberships) =>
-        memberships.Count == 0 ? null : memberships[0].OrganisationId;
+    public const string Organisation = "alaga:organisation";
+
+    /// <summary>The <see cref="Organisation"/> claim value for one organisation.</summary>
+    public static string OrganisationValue(Guid organisationId, string name) =>
+        $"{organisationId.ToString("D", CultureInfo.InvariantCulture)} {name}";
+
+    /// <summary>Every organisation the person can switch to, in the order of their claims.</summary>
+    public static IReadOnlyList<(Guid Id, string Name)> OrganisationsOf(ClaimsPrincipal user)
+    {
+        var organisations = new List<(Guid, string)>();
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            return organisations;
+        }
+        foreach (var claim in user.FindAll(Organisation))
+        {
+            var parts = claim.Value.Split(' ', 2);
+            if (parts.Length == 2 && Guid.TryParse(parts[0], out var id) && id != Guid.Empty)
+            {
+                organisations.Add((id, parts[1]));
+            }
+        }
+        return organisations;
+    }
+
+    /// <summary>
+    /// The organisation a person works in: the one they last chose on this device if they still
+    /// hold a role there, otherwise the first by name. Null when they hold no role anywhere.
+    /// </summary>
+    public static Guid? ChooseOrganisation(IReadOnlyList<Membership> memberships, Guid? chosen) =>
+        chosen is { } id && memberships.Any(m => m.OrganisationId == id)
+            ? id
+            : memberships.Count == 0 ? null : memberships[0].OrganisationId;
 }
 
 /// <summary>Builds the signed-in person's claims when they sign in.</summary>
+/// <remarks>
+/// Identity calls this at sign-in, when the person switches organisation, and when its security
+/// stamp check replaces the cookie's claims (every 30 minutes by default, see
+/// SecurityStampValidatorOptions.ValidationInterval). Each time, roles are read again and the
+/// organisation chosen on this device (see <see cref="OrganisationChoice"/>) is kept.
+/// </remarks>
 public class AlagaClaimsPrincipalFactory(
     UserManager<AlagaUser> userManager,
     IOptions<IdentityOptions> options,
-    MembershipReader membershipReader)
+    MembershipReader membershipReader,
+    IHttpContextAccessor httpContextAccessor)
     : UserClaimsPrincipalFactory<AlagaUser>(userManager, options)
 {
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(AlagaUser user)
@@ -103,7 +141,14 @@ public class AlagaClaimsPrincipalFactory(
         identity.AddClaim(new Claim(AlagaClaims.DisplayName, user.DisplayName));
 
         var memberships = await membershipReader.ForUserAsync(user.Id);
-        if (AlagaClaims.DefaultOrganisation(memberships) is { } organisationId)
+        foreach (var organisation in memberships.DistinctBy(m => m.OrganisationId))
+        {
+            identity.AddClaim(new Claim(AlagaClaims.Organisation,
+                AlagaClaims.OrganisationValue(organisation.OrganisationId, organisation.OrganisationName)));
+        }
+
+        var chosen = httpContextAccessor.HttpContext is { } http ? OrganisationChoice.Read(http) : null;
+        if (AlagaClaims.ChooseOrganisation(memberships, chosen) is { } organisationId)
         {
             var inOrganisation = memberships.Where(m => m.OrganisationId == organisationId).ToList();
             identity.AddClaim(new Claim(AlagaClaims.OrganisationId, organisationId.ToString("D", CultureInfo.InvariantCulture)));

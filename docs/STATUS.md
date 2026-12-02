@@ -30,7 +30,7 @@ Last updated: 2026-12-02
 | 7a. Password reset, with a development outbox instead of real email | Merged | #10 |
 | 7b. Invitations: an owner or director invites staff and parents; accepting confirms the email and sets a password | Merged | #11 |
 | 8. Passkeys: add one, sign in with it, recover with a password or reset | Merged | #12 |
-| 9. Organisation switcher for people in more than one organisation | Next | |
+| 9. Organisation switcher for people in more than one organisation | Merged | #13 |
 
 ### 0.3 Organisations, centres and rooms
 
@@ -58,6 +58,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
+| Sign in as `owner@maple.alaga.test` and, from People, invite `director@demo.alaga.test` as a director of Maple Grove West. Sign in as `director@demo.alaga.test`: the header has an organisation menu; switching shows only that organisation's centre and menu, and the choice is kept at the next sign-in | #13 |
 | On Windows with Windows Hello (and, if you have one, a phone): sign in, open Passkeys, add one, sign out, then choose "Sign in with a passkey". Also check the email field offers the passkey in its autofill. Tests used Chromium's virtual authenticator only. | #12 |
 | 0.1 checklist on your PC: Aspire dashboard, home page, restart keeps data | #1 |
 | As `director@demo.alaga.test`, invite someone from People; open the invitation from `/dev/outbox`, choose a password, and you're signed in as an educator | #11 |
@@ -74,7 +75,8 @@ Hand checks Claude can't do here. They don't block merging.
 | The API has no sign-in, so it sees no organisation data. The web app reads the database directly. | Milestone 1.7, when the mobile app calls the API |
 | Email is only kept in the development outbox. Outside development the app refuses to send, and says so. | Milestone 1.5 (real email) |
 | Interactive pages share one database context per circuit. Leaving `/app` while its centres list loads logs "connection is closed" (seen in the passkey tests; the page itself works). | 0.3 task 5 moves interactive pages to a context factory |
-| A person's roles are read at sign-in. A role added or removed later applies at their next sign-in. | Task 9 (organisation switcher) re-reads them |
+| A role added or removed applies at the person's next sign-in, organisation switch, or Identity's claim refresh (every 30 minutes by default). Removing someone doesn't end their open session at once. | Not planned yet; Ravni to decide |
+| Interactive pages arrive prerendered, then render again when Blazor starts. A choice made in the organisation menu in that first moment is put back. | Not planned; noted for the pilot |
 
 ## Unverified facts in code
 

@@ -1,0 +1,39 @@
+@using System.Security.Claims
+@using Alaga.Web.Identity
+@* The organisation the person is working in. With roles in several, a plain form post switches
+   it on the server, which rebuilds their sign-in for the chosen organisation. *@
+
+@if (current is { } currentId)
+{
+    @if (organisations.Count > 1)
+    {
+        <form action="@OrganisationChoice.SwitchPath" method="post" class="switcher" data-testid="organisation-switcher">
+            <AntiforgeryToken />
+            <label for="organisation-choice" class="visually-hidden">Organisation</label>
+            <select id="organisation-choice" name="organisationId" data-testid="organisation-choice">
+                @foreach (var organisation in organisations)
+                {
+                    <option value="@organisation.Id" selected="@(organisation.Id == currentId)">@organisation.Name</option>
+                }
+            </select>
+            <button type="submit">Switch</button>
+        </form>
+    }
+    else
+    {
+        <span class="organisation" data-testid="organisation-name">@User.FindFirstValue(AlagaClaims.OrganisationName)</span>
+    }
+}
+
+@code {
+    private Guid? current;
+    private IReadOnlyList<(Guid Id, string Name)> organisations = [];
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    protected override void OnParametersSet()
+    {
+        current = AlagaClaims.OrganisationIdOf(User);
+        organisations = AlagaClaims.OrganisationsOf(User);
+    }
+}

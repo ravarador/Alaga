@@ -20,11 +20,6 @@
     text-decoration: none;
 }
 
-.organisation {
-    flex: 1;
-    color: #59636e;
-}
-
 .app-menu {
     display: flex;
     flex-wrap: wrap;
