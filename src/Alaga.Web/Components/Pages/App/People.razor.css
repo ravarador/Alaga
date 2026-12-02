@@ -1,0 +1,58 @@
+.invite ::deep form {
+    display: grid;
+    grid-template-columns: max-content minmax(12rem, 24rem);
+    gap: 0.5rem 1rem;
+    align-items: center;
+    margin-bottom: 2rem;
+}
+
+.invite ::deep form > div,
+.invite ::deep .validation-message {
+    grid-column: 2;
+}
+
+.invite ::deep input,
+.invite ::deep select {
+    font: inherit;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+.invite ::deep button {
+    grid-column: 2;
+    justify-self: start;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.55rem 1rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+.notice {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    color: #116329;
+}
+
+.error {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+th, td {
+    text-align: left;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid #d0d7de;
+}
