@@ -105,4 +105,45 @@ public static class TestAccounts
             await db.RoleAssignments.Where(r => r.UserId == user.Id && r.OrganisationId == organisationId).ToListAsync());
         await db.SaveChangesAsync();
     }
+
+    /// <summary>
+    /// A new organisation of its own, with one Ontario centre and an owner, so a test can rename
+    /// and add things without disturbing the demo organisations other tests read.
+    /// </summary>
+    public static async Task<TestOrganisation> CreateOrganisationAsync(AspireAppFixture fixture, string name)
+    {
+        var organisationId = Guid.NewGuid();
+        var centreId = Guid.NewGuid();
+        await using (var services = await ServicesAsync(fixture))
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            db.Organisations.Add(new Organisation { Id = organisationId, Name = $"{name} Child Care", CreatedAtUtc = DateTimeOffset.UtcNow });
+            db.Centres.Add(new Centre
+            {
+                Id = centreId,
+                OrganisationId = organisationId,
+                Name = $"{name} Main",
+                Province = Provinces.Ontario,
+                CreatedAtUtc = DateTimeOffset.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var ownerEmail = await CreateEducatorAsync(fixture, $"{name}-owner");
+        await RemoveRolesAsync(fixture, ownerEmail, DemoData.OrganisationId);
+        await AddRoleAsync(fixture, ownerEmail, Role.Owner, organisationId, centreId: null);
+        return new TestOrganisation(organisationId, $"{name} Child Care", centreId, $"{name} Main", ownerEmail);
+    }
+
+    /// <summary>A new account holding one role, at a centre or (with no centre) organisation-wide.</summary>
+    public static async Task<string> CreateAccountAsync(AspireAppFixture fixture, string name, Role role, Guid organisationId, Guid? centreId)
+    {
+        var email = await CreateEducatorAsync(fixture, name);
+        await RemoveRolesAsync(fixture, email, DemoData.OrganisationId);
+        await AddRoleAsync(fixture, email, role, organisationId, centreId);
+        return email;
+    }
 }
+
+public sealed record TestOrganisation(Guid Id, string Name, Guid CentreId, string CentreName, string OwnerEmail);

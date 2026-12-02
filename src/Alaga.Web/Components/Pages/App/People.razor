@@ -4,7 +4,7 @@
 @using Alaga.Data
 @using Alaga.Data.Entities
 @using Microsoft.EntityFrameworkCore
-@inject AlagaDbContext Db
+@inject IDbContextFactory<AlagaDbContext> DbFactory
 @inject InvitationService Invitations
 @inject CurrentUser CurrentUser
 @inject NavigationManager Navigation
@@ -110,7 +110,8 @@
         }
 
         var allowedCentres = InvitationRules.CentresFor(CurrentUser.User);
-        var all = await Db.Centres.AsNoTracking().OrderBy(c => c.Name).Select(c => new { c.Id, c.Name }).ToListAsync();
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var all = await db.Centres.AsNoTracking().OrderBy(c => c.Name).Select(c => new { c.Id, c.Name }).ToListAsync();
         centres = all.Where(c => allowedCentres is null || allowedCentres.Contains(c.Id)).Select(c => (c.Id, c.Name)).ToList();
         if (centres.Count == 1)
         {
@@ -124,7 +125,8 @@
     {
         // A director sees the people at their own centres, plus the organisation-wide roles.
         var allowedCentres = InvitationRules.CentresFor(CurrentUser.User);
-        var rows = await Db.RoleAssignments.AsNoTracking()
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var rows = await db.RoleAssignments.AsNoTracking()
             .Select(r => new
             {
                 r.User.DisplayName,

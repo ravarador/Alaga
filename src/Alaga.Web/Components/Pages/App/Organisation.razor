@@ -1,6 +1,160 @@
 @page "/app/organisation"
 @attribute [Authorize(Policy = AppAreas.OrganisationPolicy)]
+@using System.ComponentModel.DataAnnotations
+@using Alaga.Data.Entities
+@using Alaga.Web.Setup
+@inject SetupService Setup
+
+@* Milestone 0.3, task 5: the owner names the organisation and its centres. Centres are in
+   Ontario for now: its rule pack is the only one loaded. *@
 
 <PageTitle>Organisation · @Product.Name</PageTitle>
 <h1>Organisation</h1>
-<ComingLater What="Organisation and centre setup screens" Milestone="0.3" />
+
+@if (status is not null)
+{
+    <p class="notice" role="status" data-testid="setup-status">@status</p>
+}
+@if (error is not null)
+{
+    <p class="error" role="alert" data-testid="setup-error">@error</p>
+}
+
+@if (organisation is null)
+{
+    <p>Loading…</p>
+}
+else
+{
+    <section class="setup-form">
+        <h2>Name</h2>
+        <EditForm Model="NameInput" OnValidSubmit="RenameOrganisationAsync" FormName="organisation-name" novalidate>
+            <DataAnnotationsValidator />
+            <label for="organisation-name-input">Organisation name</label>
+            <InputText id="organisation-name-input" @bind-Value="NameInput.Name" autocomplete="organization" />
+            <ValidationMessage For="() => NameInput.Name" />
+            <div class="actions"><button type="submit" disabled="@busy">Save name</button></div>
+        </EditForm>
+    </section>
+
+    <section>
+        <h2>Centres</h2>
+        <table data-testid="centres-setup">
+            <thead><tr><th>Centre</th><th>Province</th><th><span class="visually-hidden">Change</span></th></tr></thead>
+            <tbody>
+                @foreach (var centre in organisation.Centres)
+                {
+                    <tr data-testid="centre">
+                        @if (renamingCentreId == centre.Id)
+                        {
+                            <td colspan="3">
+                                <EditForm Model="CentreRename" OnValidSubmit="RenameCentreAsync" FormName="centre-rename" novalidate class="inline">
+                                    <DataAnnotationsValidator />
+                                    <label for="centre-rename-input" class="visually-hidden">New name for @centre.Name</label>
+                                    <InputText id="centre-rename-input" @bind-Value="CentreRename.Name" />
+                                    <button type="submit" disabled="@busy">Save</button>
+                                    <button type="button" class="secondary" @onclick="() => renamingCentreId = null">Cancel</button>
+                                    <ValidationMessage For="() => CentreRename.Name" />
+                                </EditForm>
+                            </td>
+                        }
+                        else
+                        {
+                            <td>@centre.Name</td>
+                            <td>@(centre.Province == Provinces.Ontario ? "Ontario" : centre.Province)</td>
+                            <td><button type="button" class="secondary" @onclick="() => StartRenaming(centre)" aria-label="@($"Rename {centre.Name}")">Rename</button></td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="setup-form">
+        <h2>Add a centre</h2>
+        <EditForm Model="NewCentre" OnValidSubmit="AddCentreAsync" FormName="centre-add" novalidate>
+            <DataAnnotationsValidator />
+            <label for="centre-name-input">Centre name</label>
+            <InputText id="centre-name-input" @bind-Value="NewCentre.Name" autocomplete="off" />
+            <ValidationMessage For="() => NewCentre.Name" />
+            <p class="hint">The centre follows Ontario's rules. Add its rooms from the Rooms page.</p>
+            <div class="actions"><button type="submit" disabled="@busy">Add centre</button></div>
+        </EditForm>
+    </section>
+}
+
+@code {
+    private OrganisationSetup? organisation;
+    private Guid? renamingCentreId;
+    private string? status;
+    private string? error;
+    private bool busy;
+
+    private NameForm NameInput { get; set; } = new();
+    private NameForm CentreRename { get; set; } = new();
+    private NameForm NewCentre { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        NameInput.Name = organisation!.Name;
+    }
+
+    private async Task LoadAsync() => organisation = await Setup.LoadOrganisationAsync();
+
+    private void StartRenaming(CentreSetup centre)
+    {
+        renamingCentreId = centre.Id;
+        CentreRename = new() { Name = centre.Name };
+    }
+
+    private Task RenameOrganisationAsync() => RunAsync(async () =>
+    {
+        await Setup.RenameOrganisationAsync(NameInput.Name);
+        // The header's name comes from the sign-in, which is rebuilt at the next sign-in or
+        // organisation switch, and by Identity's claim refresh.
+        return "Saved the organisation's name. The header shows it after you next sign in.";
+    });
+
+    private Task RenameCentreAsync() => RunAsync(async () =>
+    {
+        await Setup.RenameCentreAsync(renamingCentreId!.Value, CentreRename.Name);
+        renamingCentreId = null;
+        return $"Renamed the centre to {CentreRename.Name.Trim()}.";
+    });
+
+    private Task AddCentreAsync() => RunAsync(async () =>
+    {
+        await Setup.AddCentreAsync(NewCentre.Name);
+        var name = NewCentre.Name.Trim();
+        NewCentre = new();
+        return $"Added {name}.";
+    });
+
+    private async Task RunAsync(Func<Task<string>> change)
+    {
+        status = null;
+        error = null;
+        busy = true;
+        try
+        {
+            status = await change();
+            await LoadAsync();
+        }
+        catch (SetupRefusedException refused)
+        {
+            error = refused.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed class NameForm
+    {
+        [Required(ErrorMessage = "Enter a name.")]
+        [StringLength(SetupService.MaxNameLength, ErrorMessage = "Keep the name under 200 characters.")]
+        public string Name { get; set; } = "";
+    }
+}

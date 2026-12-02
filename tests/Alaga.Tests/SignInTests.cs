@@ -178,8 +178,10 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
 
         await page.GotoAsync(WebUrl(address));
 
-        await Assertions.Expect(page.GetByTestId("coming-later")).ToBeVisibleAsync();
+        // The page's own heading, whether it is built yet or still says "coming later".
+        await Assertions.Expect(page.Locator("main h1")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByTestId("not-allowed")).ToHaveCountAsync(0);
+        Assert.Equal(WebUrl(address), page.Url);
     }
 
     private async Task<IPage> SignedInPageAsync(string email)

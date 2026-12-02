@@ -1,6 +1,227 @@
 @page "/app/rooms"
 @attribute [Authorize(Policy = AppAreas.RoomsPolicy)]
+@using Alaga.Data.Entities
+@using Alaga.Data.Rules
+@using Alaga.Web.Setup
+@inject SetupService Setup
+@inject CurrentUser CurrentUser
+
+@* Milestone 0.3, task 5. Each room shows its age group's ratio, maximum group and qualified-staff
+   share from the centre's rule pack, and warns when its capacity is over the maximum group.
+   Educators see their centres' rooms; owners, regional managers and directors also change them. *@
 
 <PageTitle>Rooms · @Product.Name</PageTitle>
 <h1>Rooms</h1>
-<ComingLater What="Room setup screens" Milestone="0.3" />
+
+@if (status is not null)
+{
+    <p class="notice" role="status" data-testid="room-status">@status</p>
+}
+@if (error is not null)
+{
+    <p class="error" role="alert" data-testid="room-error">@error</p>
+}
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="no-centres">There are no centres you can see rooms for.</p>
+}
+else
+{
+    @foreach (var centre in centres)
+    {
+        <section class="centre" aria-labelledby="@($"centre-{centre.CentreId}")" data-testid="centre-rooms">
+            <h2 id="@($"centre-{centre.CentreId}")">@centre.CentreName</h2>
+            @if (centre.Rooms.Count == 0)
+            {
+                <p>No rooms yet.</p>
+            }
+            else
+            {
+                <table data-testid="rooms">
+                    <thead>
+                        <tr>
+                            <th>Room</th><th>Age group</th><th>Ratio</th><th>Maximum group</th>
+                            <th>Qualified staff</th><th>Licensed capacity</th>
+                            @if (centre.CanManage)
+                            {
+                                <th><span class="visually-hidden">Change</span></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var room in centre.Rooms)
+                        {
+                            <tr data-testid="room">
+                                <td>@room.Name</td>
+                                <td>@AgeGroupTitle(room.AgeGroup)</td>
+                                <td>@(room.Rule?.RatioText ?? "–")</td>
+                                <td>@(room.Rule?.MaxGroupSize.ToString() ?? "–")</td>
+                                <td>@(room.Rule?.QualifiedStaffText ?? "–")</td>
+                                <td>@room.LicensedCapacity</td>
+                                @if (centre.CanManage)
+                                {
+                                    <td><button type="button" class="secondary" @onclick="() => StartEditing(centre, room)" aria-label="@($"Change {room.Name}")">Change</button></td>
+                                }
+                            </tr>
+                            @foreach (var warning in room.Warnings)
+                            {
+                                <tr class="warning-row">
+                                    <td colspan="7"><span class="warning" data-testid="room-warning">@warning</span></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+    }
+
+    @if (manageable.Count > 0)
+    {
+        <section class="room-form">
+            <h2>@(editingRoomId is null ? "Add a room" : $"Change {editingName}")</h2>
+            <EditForm Model="Input" OnValidSubmit="SaveAsync" FormName="room" novalidate>
+                <DataAnnotationsValidator />
+
+                @if (editingRoomId is null && manageable.Count > 1)
+                {
+                    <label for="room-centre">Centre</label>
+                    <InputSelect id="room-centre" @bind-Value="Input.CentreId">
+                        @foreach (var centre in manageable)
+                        {
+                            <option value="@centre.CentreId">@centre.CentreName</option>
+                        }
+                    </InputSelect>
+                }
+
+                <label for="room-name">Room name</label>
+                <InputText id="room-name" @bind-Value="Input.Name" autocomplete="off" />
+                <ValidationMessage For="() => Input.Name" />
+
+                <label for="room-age-group">Age group</label>
+                <InputSelect id="room-age-group" @bind-Value="Input.AgeGroup">
+                    @foreach (var ageGroup in Enum.GetValues<AgeGroup>())
+                    {
+                        <option value="@ageGroup">@AgeGroupTitle(ageGroup)</option>
+                    }
+                </InputSelect>
+
+                <label for="room-capacity">Licensed capacity</label>
+                <InputNumber id="room-capacity" @bind-Value="Input.LicensedCapacity" min="1" max="@SetupService.MaxLicensedCapacity" />
+                <ValidationMessage For="() => Input.LicensedCapacity" />
+
+                <div class="actions">
+                    <button type="submit" disabled="@busy">@(editingRoomId is null ? "Add room" : "Save changes")</button>
+                    @if (editingRoomId is not null)
+                    {
+                        <button type="button" class="secondary" @onclick="StopEditing">Cancel</button>
+                    }
+                </div>
+            </EditForm>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<CentreRooms>? centres;
+    private List<CentreRooms> manageable = [];
+    private Guid? editingRoomId;
+    private string? editingName;
+    private string? status;
+    private string? error;
+    private bool busy;
+
+    private RoomForm Input { get; set; } = new();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        centres = await Setup.LoadRoomsAsync();
+        manageable = centres.Where(c => c.CanManage).ToList();
+        if (manageable.Count > 0 && !manageable.Any(c => c.CentreId == Input.CentreId))
+        {
+            Input.CentreId = manageable[0].CentreId;
+        }
+    }
+
+    private void StartEditing(CentreRooms centre, RoomRow room)
+    {
+        editingRoomId = room.Id;
+        editingName = room.Name;
+        status = null;
+        error = null;
+        Input = new() { CentreId = centre.CentreId, Name = room.Name, AgeGroup = room.AgeGroup, LicensedCapacity = room.LicensedCapacity };
+    }
+
+    private void StopEditing()
+    {
+        editingRoomId = null;
+        editingName = null;
+        Input = new() { CentreId = manageable.FirstOrDefault()?.CentreId ?? Guid.Empty };
+    }
+
+    private async Task SaveAsync()
+    {
+        status = null;
+        error = null;
+        busy = true;
+        try
+        {
+            var capacity = Input.LicensedCapacity ?? 0;
+            Guid roomId;
+            if (editingRoomId is { } id)
+            {
+                await Setup.UpdateRoomAsync(id, Input.Name, Input.AgeGroup, capacity);
+                roomId = id;
+            }
+            else
+            {
+                roomId = await Setup.AddRoomAsync(Input.CentreId, Input.Name, Input.AgeGroup, capacity);
+            }
+
+            var centreId = Input.CentreId;
+            StopEditing();
+            Input.CentreId = centreId;
+            await LoadAsync();
+            var saved = centres!.SelectMany(c => c.Rooms).Single(r => r.Id == roomId);
+            status = saved.Warnings.Count == 0
+                ? $"Saved {saved.Name}."
+                : $"Saved {saved.Name}, with a warning: {string.Join(" ", saved.Warnings)}";
+        }
+        catch (SetupRefusedException refused)
+        {
+            error = refused.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string AgeGroupTitle(AgeGroup ageGroup)
+    {
+        var words = AgeGroupNames.Describe(ageGroup);
+        return char.ToUpperInvariant(words[0]) + words[1..];
+    }
+
+    private sealed class RoomForm
+    {
+        public Guid CentreId { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter a name for the room.")]
+        [System.ComponentModel.DataAnnotations.StringLength(SetupService.MaxNameLength)]
+        public string Name { get; set; } = "";
+
+        public AgeGroup AgeGroup { get; set; } = AgeGroup.Toddler;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the licensed capacity.")]
+        [System.ComponentModel.DataAnnotations.Range(1, SetupService.MaxLicensedCapacity, ErrorMessage = "Enter the licensed capacity, from 1 to 500.")]
+        public int? LicensedCapacity { get; set; }
+    }
+}
