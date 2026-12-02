@@ -1,0 +1,67 @@
+# Status
+
+The single source of truth for what is built. Update it in the same pull request as the work.
+States: **Merged** (on main), **In progress**, **Next** (the one to take), **Not started**.
+Milestone checklists are in the build plan; each milestone is done when its checklist passes.
+
+Last updated: 2026-12-02
+
+## Phase 0 · Foundations
+
+### 0.1 Skeleton that runs
+
+| Task | State | Pull request |
+| --- | --- | --- |
+| Solution scaffold: Aspire host, API, web, shared, mobile, tests | Merged | #1 |
+| SQL Server database, migrations, status page | Merged | #1 |
+| Public website served from the web app | Merged | #2, #3 |
+
+### 0.2 Sign-in and roles
+
+| Task | State | Pull request |
+| --- | --- | --- |
+| 1. Account, organisation, centre and role tables | Merged | #4 |
+| Tracking files: this file, `DECISIONS.md`, `CLAUDE.md` | Merged | #6 |
+| 2. Test logins: demo organisation and one login per role | Merged | #6 |
+| 3. Sign-in and sign-out with a password; app pages need sign-in | Merged | #6 |
+| 4. Signed-in user's organisation drives the tenant scope and the audit log's "who" | Next | |
+| 5. Menu that changes by role; pages refuse roles that may not see them | Not started | |
+| 6. Timed lockout after five wrong passwords (decision 2026-12-02) | Not started | |
+| 7. Invitations, email confirmation, password reset (fake email sender in development) | Not started | |
+| 8. Passkeys: add one, sign in with it, recover with a password or reset | Not started | |
+| 9. Organisation switcher for people in more than one organisation | Not started | |
+
+### 0.3 Organisations, centres and rooms
+
+| Task | State | Pull request |
+| --- | --- | --- |
+| 1. Rooms and Ontario ratio rules | Merged | #5 |
+| 2. Tenant isolation: query filters and row-level security | Merged | #5 |
+| 3. Audit log, append-only | Merged | #5 |
+| 4. Fix the qualified-staff rule: a share of all staff, not a ratio (audit H2) | Not started | |
+| 5. Setup screens: organisation, centres, rooms, with ratio and capacity warnings | Not started | |
+| 6. Audit log screen: who changed what, and when | Not started | |
+
+### 0.4 Staging site in Azure
+
+Not started. Needs from Ravni: an Azure subscription and the registered domain.
+
+## Phases 1 to 5
+
+Not started. The audit proposes changes to Phase 1 that Ravni has not decided yet; see
+`DECISIONS.md`.
+
+## Waiting on Ravni
+
+Hand checks Claude can't do here. They don't block merging.
+
+| What to check | From |
+| --- | --- |
+| 0.1 checklist on your PC: Aspire dashboard, home page, restart keeps data | #1 |
+| Sign in at `/signin` with each test login (password `Alaga-Demo-2026`) and sign out; the website still opens from Visual Studio with F5 | #6 |
+
+## Unverified facts in code
+
+| Fact | Where | Why unverified |
+| --- | --- | --- |
+| Schedule 1 of O. Reg. 137/15 (ratios, group sizes, qualified staff) taken from the Ministry's licensing manual, not the regulation text | `src/Alaga.Data/Rules/OntarioRules.cs` | The e-Laws page could not be read past section 61 on Dec 2, 2026 |

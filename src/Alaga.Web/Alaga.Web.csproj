@@ -4,11 +4,24 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!--
+      Don't pre-compress the static files (the website's pages, CSS, scripts) in ordinary builds.
+      Visual Studio's hot reload and browser refresh rewrite each HTML page to add their script,
+      and they fail on a page served already compressed ("The archive entry was compressed using
+      an unsupported compression method"). Published builds, which staging and production run,
+      still compress with gzip and Brotli.
+    -->
+    <DisableBuildCompression>true</DisableBuildCompression>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Alaga.Shared\Alaga.Shared.csproj" />
     <ProjectReference Include="..\Alaga.ServiceDefaults\Alaga.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Alaga.Data\Alaga.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="13.6.4" />
   </ItemGroup>
 
 </Project>

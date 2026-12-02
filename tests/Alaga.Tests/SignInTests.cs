@@ -1,0 +1,133 @@
+using Alaga.Data.Demo;
+using Microsoft.Playwright;
+
+namespace Alaga.Tests;
+
+/// <summary>
+/// Milestone 0.2, task 3: each test login can sign in with its password and sign out again,
+/// a wrong password is refused, and signed-out visitors are sent to the sign-in page.
+/// </summary>
+[Collection(AspireAppCollection.Name)]
+public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
+{
+    private IPlaywright playwright = null!;
+    private IBrowser browser = null!;
+
+    public async Task InitializeAsync()
+    {
+        var exitCode = Microsoft.Playwright.Program.Main(["install", "chromium"]);
+        Assert.Equal(0, exitCode);
+
+        playwright = await Playwright.CreateAsync();
+        browser = await playwright.Chromium.LaunchAsync(new() { Args = ["--no-proxy-server"] });
+    }
+
+    public async Task DisposeAsync()
+    {
+        await browser.DisposeAsync();
+        playwright.Dispose();
+    }
+
+    [Fact]
+    public async Task AppHome_WhenSignedOut_RedirectsToSignIn()
+    {
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        {
+            BaseAddress = fixture.App.GetEndpoint("web", "https"),
+        };
+
+        using var response = await http.GetAsync("/app");
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/signin?ReturnUrl=%2Fapp", response.Headers.Location?.PathAndQuery);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/day")]
+    [InlineData("/status")]
+    [InlineData("/signin")]
+    public async Task PublicPages_OpenWithoutSigningIn(string address)
+    {
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        {
+            BaseAddress = fixture.App.GetEndpoint("web", "https"),
+        };
+
+        using var response = await http.GetAsync(address);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("owner@demo.alaga.test", "Demo Owner")]
+    [InlineData("director@demo.alaga.test", "Demo Director")]
+    [InlineData("educator@demo.alaga.test", "Demo Educator")]
+    [InlineData("billing@demo.alaga.test", "Demo Billing Admin")]
+    [InlineData("parent@demo.alaga.test", "Demo Parent")]
+    public async Task TestLogin_SignsInAndOut(string email, string displayName)
+    {
+        var page = await NewPageAsync();
+
+        // Asking for the app while signed out lands on sign-in, which then returns to the app.
+        await page.GotoAsync(WebUrl("/app"));
+        await page.WaitForURLAsync("**/signin?ReturnUrl=%2Fapp");
+        await SignInAsync(page, email, DemoData.Password);
+
+        await page.WaitForURLAsync(WebUrl("/app"));
+        await Assertions.Expect(page.GetByTestId("display-name")).ToHaveTextAsync(displayName);
+        await Assertions.Expect(page.GetByTestId("signed-in-email")).ToHaveTextAsync(email);
+
+        // Signing out works from the interactive page, once Blazor is running.
+        await page.WaitForFunctionAsync("() => window.Blazor !== undefined");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
+        await page.WaitForURLAsync("**/signin?signedOut=true");
+        await Assertions.Expect(page.GetByTestId("signed-out")).ToHaveTextAsync("You're signed out.");
+
+        await page.GotoAsync(WebUrl("/app"));
+        await page.WaitForURLAsync("**/signin?ReturnUrl=%2Fapp");
+    }
+
+    [Theory]
+    [InlineData("director@demo.alaga.test", "not-the-password")]
+    [InlineData("nobody@demo.alaga.test", DemoData.Password)]
+    public async Task WrongEmailOrPassword_IsRefused(string email, string password)
+    {
+        var page = await NewPageAsync();
+        await page.GotoAsync(WebUrl("/signin"));
+
+        await SignInAsync(page, email, password);
+
+        await Assertions.Expect(page.GetByTestId("signin-error")).ToHaveTextAsync("That email and password don't match an account.");
+        Assert.EndsWith("/signin", new Uri(page.Url).AbsolutePath);
+        await page.GotoAsync(WebUrl("/app"));
+        await page.WaitForURLAsync("**/signin?ReturnUrl=%2Fapp");
+    }
+
+    [Fact]
+    public async Task EmptyForm_SaysWhatIsMissing()
+    {
+        var page = await NewPageAsync();
+        await page.GotoAsync(WebUrl("/signin"));
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+
+        await Assertions.Expect(page.GetByText("Enter your email.")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Enter your password.")).ToBeVisibleAsync();
+    }
+
+    private static async Task SignInAsync(IPage page, string email, string password)
+    {
+        await page.GetByLabel("Email").FillAsync(email);
+        await page.GetByLabel("Password").FillAsync(password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+    }
+
+    private async Task<IPage> NewPageAsync()
+    {
+        var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
+        return await context.NewPageAsync();
+    }
+
+    private string WebUrl(string path) => new Uri(fixture.App.GetEndpoint("web", "https"), path).ToString();
+}

@@ -1,0 +1,93 @@
+@page "/signin"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@using Alaga.Data.Entities
+@using Alaga.Web.Identity
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<AlagaUser> SignInManager
+@inject NavigationManager Navigation
+@inject ILogger<SignIn> Logger
+
+<PageTitle>Sign in · @Product.Name</PageTitle>
+
+<main class="signin">
+    <p class="back"><a href="/">&larr; @Product.Name home</a></p>
+    <h1>Sign in</h1>
+
+    @if (SignedOut && error is null)
+    {
+        <p class="notice" role="status" data-testid="signed-out">You're signed out.</p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="signin-error">@error</p>
+    }
+
+    <EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" FormName="signin" novalidate>
+        <DataAnnotationsValidator />
+
+        <label for="email">Email</label>
+        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" autofocus />
+        <ValidationMessage For="() => Input.Email" />
+
+        <label for="password">Password</label>
+        <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
+        <ValidationMessage For="() => Input.Password" />
+
+        <label class="remember">
+            <InputCheckbox @bind-Value="Input.RememberMe" />
+            Keep me signed in on this device
+        </label>
+
+        <button type="submit">Sign in</button>
+    </EditForm>
+</main>
+
+@code {
+    private string? error;
+
+    [SupplyParameterFromForm]
+    private SignInForm Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery]
+    private bool SignedOut { get; set; }
+
+    // A first visit has no form post, so there's no model yet.
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task SignInAsync()
+    {
+
+        // Lockout after repeated wrong passwords comes in Milestone 0.2, task 6.
+        var result = await SignInManager.PasswordSignInAsync(
+            Input.Email.Trim(), Input.Password, Input.RememberMe, lockoutOnFailure: false);
+
+        if (result.Succeeded)
+        {
+            Logger.LogInformation("A user signed in");
+            // Outside any try/catch: in a static page this redirect ends the request.
+            Navigation.NavigateTo(LocalUrl.OrDefault(ReturnUrl));
+            return;
+        }
+
+        // The same message whether the email is unknown or the password is wrong, so the form
+        // doesn't tell anyone which emails have accounts.
+        error = "That email and password don't match an account.";
+    }
+
+    private sealed class SignInForm
+    {
+        [Required(ErrorMessage = "Enter your email.")]
+        [EmailAddress(ErrorMessage = "Enter an email address, like name@example.com.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Enter your password.")]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+
+        public bool RememberMe { get; set; }
+    }
+}
