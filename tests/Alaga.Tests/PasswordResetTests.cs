@@ -42,6 +42,9 @@ public class PasswordResetTests(AspireAppFixture fixture) : IAsyncLifetime
 
         await page.GotoAsync(WebUrl("/signin"));
         await page.GetByRole(AriaRole.Link, new() { Name = "Forgot your password?" }).ClickAsync();
+        // Wait for the new page: the sign-in page has an Email field too, and filling that one
+        // before the navigation finishes leaves this page's field empty.
+        await page.WaitForURLAsync(WebUrl("/forgot-password"));
         await AskForLinkAsync(page, email);
 
         var link = await LinkSentToAsync(email);
