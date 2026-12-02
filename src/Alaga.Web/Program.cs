@@ -77,6 +77,7 @@ builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options
     .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.Name);
 builder.Services.AddScoped<InvitationService>();
 builder.Services.AddScoped<Alaga.Web.Setup.SetupService>();
+builder.Services.AddScoped<Alaga.Web.Auditing.AuditLogReader>();
 
 // Reset links stop working after a few hours (see PasswordResetLinks).
 builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = PasswordResetLinks.Lifespan);

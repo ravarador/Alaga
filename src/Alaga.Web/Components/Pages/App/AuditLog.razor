@@ -1,6 +1,80 @@
 @page "/app/audit"
 @attribute [Authorize(Policy = AppAreas.AuditLogPolicy)]
+@using Alaga.Web.Auditing
+@inject AuditLogReader Reader
+
+@* Milestone 0.3, task 6: who changed what, and when, newest first. The owner sees the whole
+   organisation's log; a director sees the changes about their own centres. The log can't be
+   changed from here or anywhere else: the database refuses updates and deletes. *@
 
 <PageTitle>Audit log · @Product.Name</PageTitle>
 <h1>Audit log</h1>
-<ComingLater What="The audit log screen and its filters" Milestone="0.3" />
+<p class="hint">Every change to your organisation's records, with who made it and when. Times are Ontario time.</p>
+
+@if (lines is null)
+{
+    <p>Loading…</p>
+}
+else if (lines.Count == 0)
+{
+    <p data-testid="audit-empty">Nothing has changed yet.</p>
+}
+else
+{
+    <table data-testid="audit-log">
+        <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+        <tbody>
+            @foreach (var line in lines)
+            {
+                <tr data-testid="audit-line">
+                    <td class="when"><time datetime="@line.OccurredAtUtc.ToString("O")">@DisplayTime.Format(line.OccurredAtUtc)</time></td>
+                    <td>@line.Who</td>
+                    <td>
+                        <span class="summary">@line.Summary</span>
+                        @if (line.Details.Count > 0)
+                        {
+                            <ul class="details">
+                                @foreach (var detail in line.Details)
+                                {
+                                    <li>@detail</li>
+                                }
+                            </ul>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (more)
+    {
+        <button type="button" class="secondary" @onclick="LoadOlderAsync" disabled="@busy">Show older changes</button>
+    }
+}
+
+@code {
+    private List<AuditLine>? lines;
+    private bool more;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var (page, hasMore) = await Reader.PageAsync(beforeId: null);
+        lines = [.. page];
+        more = hasMore;
+    }
+
+    private async Task LoadOlderAsync()
+    {
+        busy = true;
+        try
+        {
+            var (page, hasMore) = await Reader.PageAsync(lines![^1].Id);
+            lines.AddRange(page);
+            more = hasMore;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}
