@@ -42,9 +42,11 @@ public class PasswordResetTests(AspireAppFixture fixture) : IAsyncLifetime
 
         await page.GotoAsync(WebUrl("/signin"));
         await page.GetByRole(AriaRole.Link, new() { Name = "Forgot your password?" }).ClickAsync();
-        // Wait for the new page: the sign-in page has an Email field too, and filling that one
-        // before the navigation finishes leaves this page's field empty.
+        // The link is followed by Blazor's enhanced navigation, which changes the address before
+        // it puts the new page in place. The sign-in page has an Email field too, so wait for the
+        // new page's heading: filling earlier types into a field that is then replaced.
         await page.WaitForURLAsync(WebUrl("/forgot-password"));
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Reset your password" })).ToBeVisibleAsync();
         await AskForLinkAsync(page, email);
 
         var link = await LinkSentToAsync(email);
@@ -128,6 +130,7 @@ public class PasswordResetTests(AspireAppFixture fixture) : IAsyncLifetime
     private static async Task AskForLinkAsync(IPage page, string email)
     {
         await page.GetByLabel("Email").FillAsync(email);
+        await Assertions.Expect(page.GetByLabel("Email")).ToHaveValueAsync(email);
         await page.GetByRole(AriaRole.Button, new() { Name = "Send the link" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("reset-sent")).ToHaveTextAsync(SentMessage);
     }
