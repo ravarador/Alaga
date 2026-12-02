@@ -2,8 +2,8 @@ namespace Alaga.Data.Auditing;
 
 /// <summary>
 /// Who is making the changes a database context saves, for the audit log. The migration service
-/// uses <see cref="FixedAuditActor.System"/>; the API will use the signed-in user once sign-in
-/// lands (Milestone 0.2). A context with no actor records "Unknown".
+/// uses <see cref="FixedAuditActor.System"/>; the web app uses the signed-in person. A context
+/// with no actor records "Unknown".
 /// </summary>
 public interface IAuditActor
 {

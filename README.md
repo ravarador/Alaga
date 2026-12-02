@@ -54,6 +54,7 @@ A development database starts with a demo organisation, **Sunrise Childcare (dem
 | `educator@demo.alaga.test` | Educator | Sunrise Main Street |
 | `billing@demo.alaga.test` | Billing admin | The whole organisation |
 | `parent@demo.alaga.test` | Parent | Sunrise Main Street |
+| `owner@maple.alaga.test` | Owner | A second organisation, **Maple Grove Child Care (demo)**, with its centre **Maple Grove West**. Sign in with it to check that one organisation never sees another's data. |
 
 The migration service adds whichever of these are missing each time it starts, and never changes or removes them. The list lives in `src/Alaga.Data/Demo/DemoData.cs`. They're added when `DemoData:Enabled` is true, which is the default in Development; Production never gets them, whatever the setting says.
 

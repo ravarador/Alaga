@@ -74,6 +74,41 @@ public class DemoDataTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task FreshStart_HasSecondOrganisationWithItsOwnOwner()
+    {
+        await using var services = await CreateServicesAsync();
+        using var scope = services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AlagaUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+
+        var centre = await db.Centres.Include(c => c.Organisation).SingleAsync(c => c.Id == DemoData.SecondCentreId);
+        var owner = await userManager.FindByEmailAsync("owner@maple.alaga.test");
+
+        Assert.Equal(DemoData.SecondOrganisationName, centre.Organisation.Name);
+        Assert.NotNull(owner);
+        var assignment = Assert.Single(await db.RoleAssignments.Where(r => r.UserId == owner.Id).ToListAsync());
+        Assert.Equal(Role.Owner, assignment.Role);
+        Assert.Equal(DemoData.SecondOrganisationId, assignment.OrganisationId);
+        Assert.Null(assignment.CentreId);
+    }
+
+    [Fact]
+    public async Task MembershipReader_ReturnsOnlyThatPersonsRoles()
+    {
+        await using var services = await CreateServicesAsync();
+        using var scope = services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AlagaUser>>();
+        var director = await userManager.FindByEmailAsync("director@demo.alaga.test");
+        Assert.NotNull(director);
+        var reader = new MembershipReader(scope.ServiceProvider.GetRequiredService<DbContextOptions<AlagaDbContext>>());
+
+        var membership = Assert.Single(await reader.ForUserAsync(director.Id));
+
+        Assert.Equal(new Membership(DemoData.OrganisationId, DemoData.OrganisationName, Role.Director, DemoData.CentreId, DemoData.CentreName), membership);
+        Assert.Empty(await reader.ForUserAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
     public async Task SeedingAgain_AddsNothing()
     {
         await using var services = await CreateServicesAsync();
