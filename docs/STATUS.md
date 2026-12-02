@@ -27,8 +27,8 @@ Last updated: 2026-12-02
 | 4. Signed-in user's organisation drives the tenant scope and the audit log's "who"; a second demo organisation | Merged | #7 |
 | 5. Menu that changes by role; pages refuse roles that may not see them | Merged | #8 |
 | 6. Timed lockout after five wrong passwords (decision 2026-12-02) | Merged | #9 |
-| 7a. Password reset, with a development outbox instead of real email | Next | |
-| 7b. Invitations: an owner or director invites staff and parents; accepting confirms the email and sets a password | Not started | |
+| 7a. Password reset, with a development outbox instead of real email | Merged | #10 |
+| 7b. Invitations: an owner or director invites staff and parents; accepting confirms the email and sets a password | Next | |
 | 8. Passkeys: add one, sign in with it, recover with a password or reset | Not started | |
 | 9. Organisation switcher for people in more than one organisation | Not started | |
 
@@ -59,6 +59,7 @@ Hand checks Claude can't do here. They don't block merging.
 | What to check | From |
 | --- | --- |
 | 0.1 checklist on your PC: Aspire dashboard, home page, restart keeps data | #1 |
+| On `/signin`, follow "Forgot your password?" for a test login, open the link from `/dev/outbox`, choose a new password and sign in with it | #10 |
 | Five wrong passwords on one account show the lockout message; it signs in again after 15 minutes | #9 |
 | Sign in as each test login: each sees a different menu. As `billing@demo.alaga.test`, open `/app/children/5d1e3c4a-0000-4000-8000-000000000001`: "Not allowed" | #8 |
 | Sign in as `owner@maple.alaga.test`; the app home shows Maple Grove Child Care and only its centre | #7 |
@@ -69,6 +70,7 @@ Hand checks Claude can't do here. They don't block merging.
 | Gap | Planned in |
 | --- | --- |
 | The API has no sign-in, so it sees no organisation data. The web app reads the database directly. | Milestone 1.7, when the mobile app calls the API |
+| Email is only kept in the development outbox. Outside development the app refuses to send, and says so. | Milestone 1.5 (real email) |
 | A person's roles are read at sign-in. A role added or removed later applies at their next sign-in. | Task 9 (organisation switcher) re-reads them |
 
 ## Unverified facts in code

@@ -6,16 +6,16 @@
     color: #1f2328;
 }
 
-h1 {
+.signin ::deep h1 {
     margin: 0 0 1.5rem;
     font-size: 1.75rem;
 }
 
-.back {
+.signin ::deep .back {
     margin: 0 0 1.5rem;
 }
 
-.back a {
+.signin ::deep .back a {
     color: #0f5e5a;
 }
 
@@ -61,16 +61,26 @@ h1 {
     background: #0b4744;
 }
 
-.error {
+.signin ::deep .error {
     padding: 0.7rem 0.8rem;
     border-radius: 6px;
     background: #ffebe9;
     color: #a40e26;
 }
 
-.notice {
+.signin ::deep .notice {
     padding: 0.7rem 0.8rem;
     border-radius: 6px;
     background: #dafbe1;
     color: #116329;
+}
+
+.signin ::deep .forgot {
+    margin-top: 1.25rem;
+}
+
+.signin ::deep .forgot a,
+.signin ::deep .notice a,
+.signin ::deep .error a {
+    color: #0f5e5a;
 }

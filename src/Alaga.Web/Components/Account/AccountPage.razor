@@ -1,0 +1,8 @@
+@* The frame of the signed-out account pages: sign in, reset password, accept an invitation. *@
+<main class="signin">
+    @ChildContent
+</main>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}
