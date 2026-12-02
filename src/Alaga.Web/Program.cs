@@ -109,6 +109,7 @@ app.MapStaticAssets();
 
 app.MapDefaultEndpoints();
 app.MapSignOutEndpoint();
+app.MapPasskeyEndpoints();
 if (app.Environment.IsDevelopment())
 {
     app.MapDevelopmentOutbox();

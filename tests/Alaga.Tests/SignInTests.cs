@@ -272,7 +272,7 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
         var page = await NewPageAsync();
         await page.GotoAsync(WebUrl("/signin"));
 
-        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
 
         await Assertions.Expect(page.GetByText("Enter your email.")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Enter your password.")).ToBeVisibleAsync();
@@ -282,7 +282,7 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
     {
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(password);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
     }
 
     private async Task<IPage> NewPageAsync()

@@ -23,11 +23,11 @@
         <p class="error" role="alert" data-testid="signin-error">@error</p>
     }
 
-    <EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" FormName="signin" novalidate>
+    <EditForm EditContext="editContext" method="post" OnSubmit="SignInAsync" FormName="signin" novalidate>
         <DataAnnotationsValidator />
 
         <label for="email">Email</label>
-        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" autofocus />
+        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username webauthn" autofocus />
         <ValidationMessage For="() => Input.Email" />
 
         <label for="password">Password</label>
@@ -40,6 +40,9 @@
         </label>
 
         <button type="submit">Sign in</button>
+
+        <p class="or">or</p>
+        <PasskeySubmit Operation="PasskeyOperation.Request" Name="Input.Passkey" EmailName="Input.Email" class="passkey">Sign in with a passkey</PasskeySubmit>
     </EditForm>
 
     <p class="forgot"><a href="/forgot-password">Forgot your password?</a></p>
@@ -57,14 +60,40 @@
     [SupplyParameterFromQuery]
     private bool SignedOut { get; set; }
 
-    // A first visit has no form post, so there's no model yet.
-    protected override void OnInitialized() => Input ??= new();
+    private EditContext editContext = default!;
+
+    protected override void OnInitialized()
+    {
+        // A first visit has no form post, so there's no model yet.
+        Input ??= new();
+        editContext = new EditContext(Input);
+    }
 
     private async Task SignInAsync()
     {
-        // Each wrong password counts toward a timed lockout (see SignInRules).
-        var result = await SignInManager.PasswordSignInAsync(
-            Input.Email.Trim(), Input.Password, Input.RememberMe, lockoutOnFailure: true);
+        if (!string.IsNullOrEmpty(Input.Passkey?.Error))
+        {
+            error = $"The passkey didn't work: {Input.Passkey.Error}";
+            return;
+        }
+
+        SignInResult result;
+        if (!string.IsNullOrEmpty(Input.Passkey?.CredentialJson))
+        {
+            // A passkey sign-in needs no email or password, so the form isn't validated.
+            result = await SignInManager.PasskeySignInAsync(Input.Passkey.CredentialJson);
+        }
+        else
+        {
+            if (!editContext.Validate())
+            {
+                return;
+            }
+
+            // Each wrong password counts toward a timed lockout (see SignInRules).
+            result = await SignInManager.PasswordSignInAsync(
+                Input.Email.Trim(), Input.Password, Input.RememberMe, lockoutOnFailure: true);
+        }
 
         if (result.Succeeded)
         {
@@ -83,7 +112,9 @@
 
         // The same message whether the email is unknown or the password is wrong, so the form
         // doesn't tell anyone which emails have accounts.
-        error = "That email and password don't match an account.";
+        error = !string.IsNullOrEmpty(Input.Passkey?.CredentialJson)
+            ? "That passkey isn't linked to an account here. Sign in with your password instead."
+            : "That email and password don't match an account.";
     }
 
     private sealed class SignInForm
@@ -97,5 +128,7 @@
         public string Password { get; set; } = "";
 
         public bool RememberMe { get; set; }
+
+        public PasskeyInputModel? Passkey { get; set; }
     }
 }

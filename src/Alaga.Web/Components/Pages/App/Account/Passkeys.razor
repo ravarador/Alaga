@@ -1,0 +1,170 @@
+@page "/app/account/passkeys"
+@attribute [Authorize]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Buffers.Text
+@using Alaga.Data.Entities
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<AlagaUser> UserManager
+@inject SignInManager<AlagaUser> SignInManager
+@inject NavigationManager Navigation
+@inject ILogger<Passkeys> Logger
+
+@* Static, not interactive: adding a passkey posts the browser's answer as a form, like the
+   .NET 10 Blazor Web App template's Manage/Passkeys page this follows. *@
+
+<PageTitle>Passkeys · @Product.Name</PageTitle>
+<h1>Passkeys</h1>
+
+<p>
+    A passkey lets you sign in with your fingerprint, face or device PIN instead of a password,
+    for example Windows Hello, Face ID or a phone. It's tied to this site, so it can't be phished.
+</p>
+<p>
+    Your password keeps working. If you lose the device a passkey is on, sign in with your
+    password, or reset it from the sign-in page, then remove the lost passkey here.
+</p>
+
+@if (Status is not null)
+{
+    <p class="@(StatusIsError ? "error" : "notice")" role="status" data-testid="passkey-status">@Status</p>
+}
+
+@if (passkeys is { Count: > 0 })
+{
+    <table data-testid="passkeys">
+        <thead><tr><th>Name</th><th>Added</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var passkey in passkeys)
+            {
+                var credentialId = Base64Url.EncodeToString(passkey.CredentialId);
+                <tr>
+                    <td>@(passkey.Name ?? "Unnamed passkey")</td>
+                    <td>@passkey.CreatedAt.ToString("MMM d, yyyy")</td>
+                    <td>
+                        <form @formname="@($"remove-passkey-{credentialId}")" @onsubmit="RemoveAsync" method="post">
+                            <AntiforgeryToken />
+                            <input type="hidden" name="CredentialId" value="@credentialId" />
+                            <button type="submit" class="secondary">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (passkeys is not null)
+{
+    <p data-testid="no-passkeys">You haven't added a passkey yet.</p>
+}
+
+@if (passkeys is { Count: >= MaxPasskeys })
+{
+    <p>You have @MaxPasskeys passkeys, the most allowed. Remove one to add another.</p>
+}
+else
+{
+    <form @formname="add-passkey" @onsubmit="AddAsync" method="post" class="add">
+        <AntiforgeryToken />
+        <label for="passkey-name">Name it, so you can tell it apart later</label>
+        <input id="passkey-name" name="PasskeyName" value="@PasskeyName" maxlength="@MaxNameLength" placeholder="For example, Work laptop" />
+        <PasskeySubmit Operation="PasskeyOperation.Create" Name="Input">Add a passkey</PasskeySubmit>
+    </form>
+}
+
+@code {
+    /// <summary>Limits from Microsoft's guidance: a cap on passkeys and name length stops one account filling the database.</summary>
+    private const int MaxPasskeys = 10;
+    private const int MaxNameLength = 50;
+
+    private AlagaUser? user;
+    private IList<UserPasskeyInfo>? passkeys;
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "add-passkey")] private PasskeyInputModel Input { get; set; } = default!;
+
+    [SupplyParameterFromForm] private string? PasskeyName { get; set; }
+
+    [SupplyParameterFromForm] private string? CredentialId { get; set; }
+
+    [SupplyParameterFromQuery] private string? Status { get; set; }
+
+    [SupplyParameterFromQuery] private bool StatusIsError { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        user = await UserManager.GetUserAsync(HttpContext.User);
+        passkeys = user is null ? [] : await UserManager.GetPasskeysAsync(user);
+    }
+
+    private async Task AddAsync()
+    {
+        if (user is null || passkeys is null)
+        {
+            return;
+        }
+        if (!string.IsNullOrEmpty(Input.Error))
+        {
+            Done($"The passkey wasn't added: {Input.Error}", isError: true);
+            return;
+        }
+        if (string.IsNullOrEmpty(Input.CredentialJson))
+        {
+            Done("The browser didn't provide a passkey. Try again.", isError: true);
+            return;
+        }
+        if (passkeys.Count >= MaxPasskeys)
+        {
+            Done($"You already have {MaxPasskeys} passkeys. Remove one first.", isError: true);
+            return;
+        }
+
+        var attestation = await SignInManager.PerformPasskeyAttestationAsync(Input.CredentialJson);
+        if (!attestation.Succeeded)
+        {
+            Logger.LogWarning("A passkey could not be added: {Reason}", attestation.Failure.Message);
+            Done("The passkey couldn't be added. Try again.", isError: true);
+            return;
+        }
+
+        var passkey = attestation.Passkey;
+        var name = PasskeyName?.Trim();
+        passkey.Name = string.IsNullOrEmpty(name) ? null : name[..Math.Min(name.Length, MaxNameLength)];
+        var added = await UserManager.AddOrUpdatePasskeyAsync(user, passkey);
+        if (!added.Succeeded)
+        {
+            Done("The passkey couldn't be added. Try again.", isError: true);
+            return;
+        }
+
+        Logger.LogInformation("A passkey was added");
+        Done("Passkey added. Next time, choose \"Sign in with a passkey\".");
+    }
+
+    private async Task RemoveAsync()
+    {
+        if (user is null)
+        {
+            return;
+        }
+        byte[] credentialId;
+        try
+        {
+            credentialId = Base64Url.DecodeFromChars(CredentialId);
+        }
+        catch (FormatException)
+        {
+            Done("That passkey wasn't found.", isError: true);
+            return;
+        }
+
+        var removed = await UserManager.RemovePasskeyAsync(user, credentialId);
+        Done(removed.Succeeded ? "Passkey removed." : "That passkey couldn't be removed.", isError: !removed.Succeeded);
+    }
+
+    // Redirect after each post, so a refresh doesn't post the form again.
+    private void Done(string status, bool isError = false) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(SignInEndpoints.PasskeysPath,
+            new Dictionary<string, object?> { ["status"] = status, ["statusIsError"] = isError ? true : null }));
+}
