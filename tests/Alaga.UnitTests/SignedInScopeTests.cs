@@ -112,17 +112,64 @@ public class SignedInScopeTests
         Assert.Empty(AlagaClaims.RolesOf(user));
     }
 
-    [Fact]
-    public void DefaultOrganisation_IsTheFirstMembership_OrNone()
-    {
-        var other = new Guid("44444444-4444-4444-8444-444444444444");
-        Membership[] memberships =
-        [
-            new(OrganisationId, "Alpha", Role.Parent, CentreId, "Alpha West"),
-            new(other, "Beta", Role.Educator, null, null),
-        ];
+    private static readonly Guid OtherOrganisationId = new("44444444-4444-4444-8444-444444444444");
 
-        Assert.Equal(OrganisationId, AlagaClaims.DefaultOrganisation(memberships));
-        Assert.Null(AlagaClaims.DefaultOrganisation([]));
+    private static readonly Membership[] TwoOrganisations =
+    [
+        new(OrganisationId, "Alpha", Role.Parent, CentreId, "Alpha West"),
+        new(OtherOrganisationId, "Beta", Role.Educator, null, null),
+    ];
+
+    [Fact]
+    public void WithNothingChosen_TheFirstOrganisationIsUsed_OrNone()
+    {
+        Assert.Equal(OrganisationId, AlagaClaims.ChooseOrganisation(TwoOrganisations, chosen: null));
+        Assert.Null(AlagaClaims.ChooseOrganisation([], chosen: null));
+    }
+
+    [Fact]
+    public void AChosenOrganisation_IsUsed_WhileThePersonHoldsARoleThere()
+    {
+        Assert.Equal(OtherOrganisationId, AlagaClaims.ChooseOrganisation(TwoOrganisations, OtherOrganisationId));
+    }
+
+    [Fact]
+    public void AChosenOrganisationWithoutARole_IsIgnored()
+    {
+        // The choice comes from a cookie the browser can edit; it must not open another organisation.
+        var stranger = new Guid("55555555-5555-4555-8555-555555555555");
+
+        Assert.Equal(OrganisationId, AlagaClaims.ChooseOrganisation(TwoOrganisations, stranger));
+        Assert.Null(AlagaClaims.ChooseOrganisation([], stranger));
+    }
+
+    [Fact]
+    public void Organisations_ReadBackFromTheirClaims()
+    {
+        var user = SignedIn(
+            new Claim(AlagaClaims.Organisation, AlagaClaims.OrganisationValue(OrganisationId, "Alpha Child Care")),
+            new Claim(AlagaClaims.Organisation, AlagaClaims.OrganisationValue(OtherOrganisationId, "Beta & Sons Daycare")));
+
+        Assert.Equal(
+            [(OrganisationId, "Alpha Child Care"), (OtherOrganisationId, "Beta & Sons Daycare")],
+            AlagaClaims.OrganisationsOf(user));
+    }
+
+    [Theory]
+    [InlineData("not-a-guid Alpha")]
+    [InlineData("00000000-0000-0000-0000-000000000000 Alpha")]
+    [InlineData("22222222-2222-4222-8222-222222222222")]
+    public void Organisations_IgnoreClaimsThatDontParse(string value)
+    {
+        Assert.Empty(AlagaClaims.OrganisationsOf(SignedIn(new Claim(AlagaClaims.Organisation, value))));
+    }
+
+    [Fact]
+    public void Organisations_OfASignedOutIdentity_AreIgnored()
+    {
+        var notAuthenticated = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(AlagaClaims.Organisation, AlagaClaims.OrganisationValue(OrganisationId, "Alpha"))]));
+
+        Assert.Empty(AlagaClaims.OrganisationsOf(notAuthenticated));
     }
 }

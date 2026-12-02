@@ -6,10 +6,7 @@
     <header class="app-header">
         <a class="product" href="/app">@Product.Name</a>
         <AuthorizeView>
-            @if (context.User.FindFirst(AlagaClaims.OrganisationName)?.Value is { } organisationName)
-            {
-                <span class="organisation" data-testid="organisation-name">@organisationName</span>
-            }
+            <OrganisationSwitcher User="context.User" />
         </AuthorizeView>
         <a class="account" href="@SignInEndpoints.PasskeysPath">Passkeys</a>
         <SignOutButton />

@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Data.Tenancy;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -71,6 +72,42 @@ public static class SignInEndpoints
             var optionsJson = await signInManager.MakePasskeyRequestOptionsAsync(user);
             return TypedResults.Content(optionsJson, contentType: "application/json");
         });
+
+        return endpoints;
+    }
+
+    /// <summary>
+    /// POST /app/organisation/switch moves a person with roles in several organisations to
+    /// another one: it remembers the choice on this device, rebuilds their claims (which reads
+    /// their roles again) and opens that organisation's home. A form post, so antiforgery applies.
+    /// </summary>
+    public static IEndpointRouteBuilder MapOrganisationSwitchEndpoint(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapPost(OrganisationChoice.SwitchPath, async (
+            HttpContext context,
+            [FromServices] UserManager<AlagaUser> userManager,
+            [FromServices] SignInManager<AlagaUser> signInManager,
+            [FromServices] MembershipReader membershipReader,
+            [FromServices] ILoggerFactory loggerFactory,
+            [FromForm] Guid organisationId) =>
+        {
+            var user = await userManager.GetUserAsync(context.User);
+            if (user is null)
+            {
+                return Results.Challenge();
+            }
+
+            var memberships = await membershipReader.ForUserAsync(user.Id, context.RequestAborted);
+            if (!memberships.Any(m => m.OrganisationId == organisationId))
+            {
+                return Results.Forbid();
+            }
+
+            OrganisationChoice.Write(context, organisationId);
+            await signInManager.RefreshSignInAsync(user);
+            loggerFactory.CreateLogger(typeof(OrganisationChoice)).LogInformation("A user switched organisation");
+            return Results.LocalRedirect("/app");
+        }).RequireAuthorization();
 
         return endpoints;
     }

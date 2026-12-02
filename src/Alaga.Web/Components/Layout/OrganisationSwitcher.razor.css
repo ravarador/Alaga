@@ -1,0 +1,26 @@
+.organisation,
+.switcher {
+    flex: 1;
+    color: #59636e;
+}
+
+.switcher {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.switcher select,
+.switcher button {
+    font: inherit;
+    padding: 0.25rem 0.5rem;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}

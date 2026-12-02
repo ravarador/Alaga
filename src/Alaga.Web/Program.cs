@@ -43,6 +43,8 @@ builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<CircuitHandler, Curre
 builder.Services.AddScoped<ITenantContext, SignedInTenantContext>();
 builder.Services.AddScoped<IAuditActor, SignedInAuditActor>();
 builder.Services.AddScoped<MembershipReader>();
+// Only the claims factory uses it, during a request, to read the organisation chosen on this device.
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAlagaIdentitySchema();
 
@@ -110,6 +112,7 @@ app.MapStaticAssets();
 app.MapDefaultEndpoints();
 app.MapSignOutEndpoint();
 app.MapPasskeyEndpoints();
+app.MapOrganisationSwitchEndpoint();
 if (app.Environment.IsDevelopment())
 {
     app.MapDevelopmentOutbox();

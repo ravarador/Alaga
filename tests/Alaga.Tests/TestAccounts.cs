@@ -71,4 +71,38 @@ public static class TestAccounts
         Assert.NotNull(user);
         return await action(userManager, user);
     }
+
+    /// <summary>Gives the account another role, for example in a second organisation.</summary>
+    public static async Task AddRoleAsync(AspireAppFixture fixture, string email, Role role, Guid organisationId, Guid? centreId)
+    {
+        await using var services = await ServicesAsync(fixture);
+        using var scope = services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AlagaUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        var user = await userManager.FindByEmailAsync(email);
+        Assert.NotNull(user);
+        db.RoleAssignments.Add(new RoleAssignment
+        {
+            UserId = user.Id,
+            Role = role,
+            OrganisationId = organisationId,
+            CentreId = centreId,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Takes away every role the account holds in one organisation.</summary>
+    public static async Task RemoveRolesAsync(AspireAppFixture fixture, string email, Guid organisationId)
+    {
+        await using var services = await ServicesAsync(fixture);
+        using var scope = services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AlagaUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        var user = await userManager.FindByEmailAsync(email);
+        Assert.NotNull(user);
+        db.RoleAssignments.RemoveRange(
+            await db.RoleAssignments.Where(r => r.UserId == user.Id && r.OrganisationId == organisationId).ToListAsync());
+        await db.SaveChangesAsync();
+    }
 }
