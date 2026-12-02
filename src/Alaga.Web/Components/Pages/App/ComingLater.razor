@@ -1,0 +1,8 @@
+@* Placeholder body for a menu area whose screens come in a later milestone. *@
+<p class="coming-later" data-testid="coming-later">@What arrive in Milestone @Milestone.</p>
+
+@code {
+    [Parameter, EditorRequired] public string What { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Milestone { get; set; } = "";
+}

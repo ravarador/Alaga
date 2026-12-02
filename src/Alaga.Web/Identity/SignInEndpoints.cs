@@ -8,6 +8,7 @@ public static class SignInEndpoints
 {
     public const string SignInPath = "/signin";
     public const string SignOutPath = "/signout";
+    public const string NotAllowedPath = "/app/not-allowed";
 
     /// <summary>
     /// POST /signout ends the session and goes back to the sign-in page. It takes a form field so

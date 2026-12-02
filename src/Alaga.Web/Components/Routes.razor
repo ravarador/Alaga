@@ -1,12 +1,20 @@
 @* The web app's router. Unlike the shared one the mobile app uses, it checks sign-in: a page
-   marked [Authorize] sends a signed-out visitor to the sign-in page. *@
+   marked [Authorize] sends a signed-out visitor to the sign-in page, and shows "Not allowed" to a
+   signed-in person whose roles don't allow it. *@
 <Router AppAssembly="typeof(Program).Assembly"
         AdditionalAssemblies="new[] { typeof(Alaga.Shared._Imports).Assembly }"
         NotFoundPage="typeof(Alaga.Shared.Pages.NotFound)">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Alaga.Shared.Layout.MainLayout)">
             <NotAuthorized>
-                <RedirectToSignIn />
+                @if (context.User.Identity?.IsAuthenticated == true)
+                {
+                    <NotAllowed />
+                }
+                else
+                {
+                    <RedirectToSignIn />
+                }
             </NotAuthorized>
         </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />

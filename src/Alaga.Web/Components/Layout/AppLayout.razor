@@ -1,0 +1,35 @@
+@inherits LayoutComponentBase
+@using Alaga.Web.Identity
+
+@* The layout of every signed-in page: product name, organisation, the person's menu, sign out. *@
+<div class="app-shell">
+    <header class="app-header">
+        <a class="product" href="/app">@Product.Name</a>
+        <AuthorizeView>
+            @if (context.User.FindFirst(AlagaClaims.OrganisationName)?.Value is { } organisationName)
+            {
+                <span class="organisation" data-testid="organisation-name">@organisationName</span>
+            }
+        </AuthorizeView>
+        <SignOutButton />
+    </header>
+
+    <AuthorizeView>
+        <nav class="app-menu" aria-label="Main menu" data-testid="menu">
+            @foreach (var area in AppAreas.MenuFor(context.User))
+            {
+                <NavLink href="@area.Path" Match="@(area == AppAreas.Home ? NavLinkMatch.All : NavLinkMatch.Prefix)">@area.LabelFor(context.User)</NavLink>
+            }
+        </nav>
+    </AuthorizeView>
+
+    <main class="app-main" data-render-mode="@(RendererInfo.IsInteractive ? "interactive" : "static")">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

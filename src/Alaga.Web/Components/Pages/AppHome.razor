@@ -1,47 +1,34 @@
 @page "/app"
+@layout AppLayout
 @attribute [Authorize]
 @using Alaga.Data
-@using Alaga.Data.Entities
 @using Alaga.Web.Identity
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
 @inject AlagaDbContext Db
 
-<PageTitle>@Product.Name</PageTitle>
+<PageTitle>Today · @Product.Name</PageTitle>
 
-<main class="app-home" data-render-mode="@(RendererInfo.IsInteractive ? "interactive" : "static")">
-    <header>
-        <p class="product">@Product.Name</p>
-        <SignOutButton />
-    </header>
+<AuthorizeView>
+    <h1>Welcome, <span data-testid="display-name">@AlagaClaims.DisplayNameOf(context.User)</span></h1>
+    <p class="who">Signed in as <span data-testid="signed-in-email">@context.User.Identity?.Name</span>.</p>
 
-    <AuthorizeView>
-        <h1>Welcome, <span data-testid="display-name">@AlagaClaims.DisplayNameOf(context.User)</span></h1>
-        <p class="who">Signed in as <span data-testid="signed-in-email">@context.User.Identity?.Name</span>.</p>
-
-        @if (context.User.FindFirst(AlagaClaims.OrganisationName)?.Value is { } organisationName)
-        {
-            <p>Organisation: <strong data-testid="organisation-name">@organisationName</strong></p>
-        }
-        else
-        {
-            <p data-testid="no-organisation">Your account isn't part of any organisation yet.</p>
-        }
-    </AuthorizeView>
-
-    @if (centres is { Count: > 0 })
+    @if (AlagaClaims.OrganisationIdOf(context.User) is null)
     {
-        <h2>Centres</h2>
-        <ul data-testid="centres">
-            @foreach (var centre in centres)
-            {
-                <li>@centre</li>
-            }
-        </ul>
+        <p data-testid="no-organisation">Your account isn't part of any organisation yet.</p>
     }
+</AuthorizeView>
 
-    <p>Your menu arrives in the next step of this milestone.</p>
-</main>
+@if (centres is { Count: > 0 })
+{
+    <h2>Centres</h2>
+    <ul data-testid="centres">
+        @foreach (var centre in centres)
+        {
+            <li>@centre</li>
+        }
+    </ul>
+}
 
 @code {
     private List<string>? centres;

@@ -1,0 +1,49 @@
+.app-shell {
+    max-width: 60rem;
+    margin: 0 auto;
+    padding: 1rem;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1f2328;
+}
+
+.app-header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #d0d7de;
+}
+
+.product {
+    font-weight: 700;
+    color: #0f5e5a;
+    text-decoration: none;
+}
+
+.organisation {
+    flex: 1;
+    color: #59636e;
+}
+
+.app-menu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding: 0.75rem 0;
+}
+
+.app-menu ::deep a {
+    color: #0f5e5a;
+    text-decoration: none;
+    padding: 0.25rem 0;
+    border-bottom: 2px solid transparent;
+}
+
+.app-menu ::deep a.active {
+    border-bottom-color: #0f5e5a;
+    font-weight: 600;
+}
+
+.app-main {
+    padding: 1rem 0;
+}

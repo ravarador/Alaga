@@ -58,8 +58,9 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = SignInEndpoints.SignInPath;
     options.LogoutPath = SignInEndpoints.SignOutPath;
+    options.AccessDeniedPath = SignInEndpoints.NotAllowedPath;
 });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorizationBuilder().AddAppAreaPolicies();
 builder.Services.AddIdentityCore<AlagaUser>()
     .AddEntityFrameworkStores<AlagaDbContext>()
     .AddSignInManager()

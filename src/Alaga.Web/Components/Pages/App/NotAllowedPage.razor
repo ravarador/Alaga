@@ -1,0 +1,6 @@
+@page "/app/not-allowed"
+@attribute [Authorize]
+
+@* Where the sign-in cookie sends a full page load the person's roles don't allow. Links followed
+   inside the running app show the same message without leaving the address (see Routes.razor). *@
+<NotAllowed />
