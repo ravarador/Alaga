@@ -5,7 +5,7 @@
 @using Alaga.Web.Identity
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
-@inject AlagaDbContext Db
+@inject IDbContextFactory<AlagaDbContext> DbFactory
 
 <PageTitle>Today · @Product.Name</PageTitle>
 
@@ -36,6 +36,7 @@
     protected override async Task OnInitializedAsync()
     {
         // Read through the signed-in person's tenant scope: only their organisation's centres come back.
-        centres = await Db.Centres.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
+        await using var db = await DbFactory.CreateDbContextAsync();
+        centres = await db.Centres.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
     }
 }

@@ -40,8 +40,8 @@ Last updated: 2026-12-02
 | 2. Tenant isolation: query filters and row-level security | Merged | #5 |
 | 3. Audit log, append-only | Merged | #5 |
 | 4. Fix the qualified-staff rule: a share of all staff, not a ratio (audit H2) | Merged | #14 |
-| 5. Setup screens: organisation, centres, rooms, with ratio and capacity warnings | Next | |
-| 6. Audit log screen: who changed what, and when | Not started | |
+| 5. Setup screens: organisation, centres, rooms, with ratio and capacity warnings | Merged | #15 |
+| 6. Audit log screen: who changed what, and when | Next | |
 
 ### 0.4 Staging site in Azure
 
@@ -58,6 +58,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
+| Milestone 0.3 checklist: as `director@demo.alaga.test`, on Rooms add "Toddler 2" (toddler): it shows 1:5 and a maximum group of 15. Change its capacity to 20: a warning that the maximum group is 15. Sign in as `owner@maple.alaga.test`: Toddler 2 isn't there. As `owner@demo.alaga.test`, rename a centre on Organisation. The audit log screen arrives with the next task; until then the changes are in the `AuditLog` table | #15 |
 | Sign in as `owner@maple.alaga.test` and, from People, invite `director@demo.alaga.test` as a director of Maple Grove West. Sign in as `director@demo.alaga.test`: the header has an organisation menu; switching shows only that organisation's centre and menu, and the choice is kept at the next sign-in | #13 |
 | On Windows with Windows Hello (and, if you have one, a phone): sign in, open Passkeys, add one, sign out, then choose "Sign in with a passkey". Also check the email field offers the passkey in its autofill. Tests used Chromium's virtual authenticator only. | #12 |
 | 0.1 checklist on your PC: Aspire dashboard, home page, restart keeps data | #1 |
@@ -74,7 +75,7 @@ Hand checks Claude can't do here. They don't block merging.
 | --- | --- |
 | The API has no sign-in, so it sees no organisation data. The web app reads the database directly. | Milestone 1.7, when the mobile app calls the API |
 | Email is only kept in the development outbox. Outside development the app refuses to send, and says so. | Milestone 1.5 (real email) |
-| Interactive pages share one database context per circuit. Leaving `/app` while its centres list loads logs "connection is closed" (seen in the passkey tests; the page itself works). | 0.3 task 5 moves interactive pages to a context factory |
+| Sending an invitation from People still uses Identity's database context for the whole circuit (Identity's `UserManager` needs one). Other interactive pages open a context per operation. | Fix if it shows up in logs; the pilot will tell |
 | A role added or removed applies at the person's next sign-in, organisation switch, or Identity's claim refresh (every 30 minutes by default). Removing someone doesn't end their open session at once. | Not planned yet; Ravni to decide |
 | Interactive pages arrive prerendered, then render again when Blazor starts. A choice made in the organisation menu in that first moment is put back. | Not planned; noted for the pilot |
 

@@ -31,9 +31,14 @@ builder.Services.AddSingleton(new PublicWebsite("/"));
 
 // Sign-in reads accounts from the Alaga database. Accounts (AspNetUsers) belong to no
 // organisation, so reading them needs no tenant scope; organisation data needs a sign-in.
-builder.Services.AddDbContext<AlagaDbContext>(options => options.UseSqlServer(
+// Interactive pages make a context per operation from the factory, as Microsoft advises for
+// Blazor Server, since a circuit outlives what one context should. The factory is scoped, so each
+// context it makes takes the tenant scope and audit actor of its request or circuit. It also
+// registers the context itself as scoped, which Identity uses.
+builder.Services.AddDbContextFactory<AlagaDbContext>(options => options.UseSqlServer(
     builder.Configuration.GetConnectionString(AlagaDbContext.ConnectionName)
-    ?? throw new InvalidOperationException($"No connection string named '{AlagaDbContext.ConnectionName}'. Start the app through the AppHost.")));
+    ?? throw new InvalidOperationException($"No connection string named '{AlagaDbContext.ConnectionName}'. Start the app through the AppHost.")),
+    ServiceLifetime.Scoped);
 // Not AddSqlServerDbContext: it pools contexts, and a pooled context can't take a tenant scope.
 builder.EnrichSqlServerDbContext<AlagaDbContext>();
 // Each request and each interactive page sees only the signed-in person's organisation, and
@@ -71,6 +76,7 @@ builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options
     .AddDefaultTokenProviders()
     .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.Name);
 builder.Services.AddScoped<InvitationService>();
+builder.Services.AddScoped<Alaga.Web.Setup.SetupService>();
 
 // Reset links stop working after a few hours (see PasswordResetLinks).
 builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = PasswordResetLinks.Lifespan);

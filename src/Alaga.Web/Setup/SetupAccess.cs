@@ -1,0 +1,29 @@
+using System.Security.Claims;
+using Alaga.Data.Entities;
+using Alaga.Web.Identity;
+
+namespace Alaga.Web.Setup;
+
+/// <summary>
+/// Who may change the organisation's setup (Milestone 0.3, task 5). A role with no centre covers
+/// every centre in the organisation; a role at one centre covers only that centre.
+/// </summary>
+public static class SetupAccess
+{
+    /// <summary>The roles that add and change rooms.</summary>
+    public static readonly IReadOnlySet<Role> RoomManagers = new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director };
+
+    /// <summary>The roles that see rooms: the managers, and educators for the rooms they work in.</summary>
+    public static readonly IReadOnlySet<Role> RoomViewers = new HashSet<Role>(RoomManagers) { Role.Educator };
+
+    /// <summary>Only the owner renames the organisation and adds or renames centres.</summary>
+    public static bool CanManageOrganisation(ClaimsPrincipal user) =>
+        AlagaClaims.RolesOf(user).Any(r => r.Role == Role.Owner);
+
+    public static bool CanManageRooms(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
+
+    public static bool CanSeeRooms(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomViewers, centreId);
+
+    private static bool Covers(ClaimsPrincipal user, IReadOnlySet<Role> roles, Guid centreId) =>
+        AlagaClaims.RolesOf(user).Any(r => roles.Contains(r.Role) && (r.CentreId is null || r.CentreId == centreId));
+}
