@@ -1,0 +1,79 @@
+name: Deploy to staging
+
+# After CI passes on main, publishes the build for Windows and deploys it to the staging server
+# through the GitHub Actions runner installed there (deploy/README.md). It can also be started by
+# hand from the Actions tab.
+#
+# Nothing runs until the repository variable STAGING_DEPLOY is "on". Ravni sets it once the
+# server's runner is installed, so merges don't queue jobs for a runner that isn't there yet.
+# STAGING_WEB_STATUS_URL, also a repository variable, is the website's status page as the server
+# reaches it, for example https://staging.example.ca/status.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# One deploy at a time; a newer merge waits for the running deploy instead of cancelling it.
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: >-
+      vars.STAGING_DEPLOY == 'on' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit CI passed on, not whatever main is now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # EnvironmentName writes ASPNETCORE_ENVIRONMENT=Staging into each site's web.config.
+      - name: Publish for Windows
+        run: |
+          set -euo pipefail
+          for app in Api Web MigrationService; do
+            folder=$(echo "$app" | sed 's/MigrationService/migrations/' | tr '[:upper:]' '[:lower:]')
+            dotnet publish "src/Alaga.$app" -c Release -r win-x64 --self-contained false \
+              -p:EnvironmentName=Staging -o "publish/$folder"
+          done
+          mkdir -p publish/deploy
+          cp deploy/Deploy-Alaga.ps1 publish/deploy/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alaga-staging
+          path: publish/
+          retention-days: 14
+
+  deploy:
+    needs: publish
+    runs-on: [self-hosted, windows, alaga-staging]
+    steps:
+      # The runner keeps its work folder between runs; start from an empty package folder so
+      # files from an older build can't end up on the server.
+      - name: Clear the previous package
+        shell: powershell
+        run: if (Test-Path package) { Remove-Item package -Recurse -Force }
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: alaga-staging
+          path: package
+
+      - name: Deploy
+        shell: powershell
+        run: .\package\deploy\Deploy-Alaga.ps1 -Package package -WebStatusUrl '${{ vars.STAGING_WEB_STATUS_URL }}'

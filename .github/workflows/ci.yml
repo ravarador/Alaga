@@ -32,3 +32,23 @@ jobs:
       # The integration tests start SQL Server in Docker, which the Ubuntu runner provides.
       - name: Test
         run: dotnet test Alaga.Server.slnf --no-build
+
+  # The staging deploy script (deploy/Deploy-Alaga.ps1), tested with stand-ins for IIS and the
+  # migrator: in PowerShell 7 on Linux, and in Windows PowerShell 5.1, which the server runs it in.
+  deploy-script:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            shell: pwsh
+          - os: windows-latest
+            shell: powershell
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the deploy script
+        run: ./tests/Deploy/Deploy-Alaga.Tests.ps1
