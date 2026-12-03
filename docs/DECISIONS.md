@@ -5,6 +5,7 @@ without asking. "Audit" refers to the plan audit of Dec 2, 2026 in the project's
 
 | Date | Decision | Why, or source |
 | --- | --- | --- |
+| 2026-12-02 | Staging runs on Ravni's own Windows server with IIS, not Azure (settles audit M6 for staging). | Ravni, decision card in the project thread |
 | 2026-12-02 | Claude may merge its own pull requests, but only when CI is green. Hand checks are listed in the pull request and don't block the merge. | Ravni, project thread |
 | 2026-12-02 | Track work in `docs/STATUS.md`, this file and `CLAUDE.md`. | Ravni, project thread |
 | 2026-12-02 | Finish Phase 0 with the audit's Phase 0 corrections: fix the qualified-staff rule (audit H2); timed lockout instead of director unlock, plus invitations, password reset and passkey recovery (M1); an organisation switcher for people in several organisations (M9). | Ravni approved continuing Phase 0 with the audit's corrections |
@@ -22,4 +23,4 @@ These change the plan beyond Phase 0. Don't act on them until Ravni decides.
 - Offline scope, render mode and app sign-in decided in a design spike before Milestone 1.2 (H5, H6).
 - Re-cut Phase 1 (M7, M5, H3, H7) and move the security test before Milestone 1.8 (H8).
 - Hold the CWELCC fee design until a pilot centre shares its templates (H4).
-- Hosting: Azure as planned, or the IIS server in the deployment guide (M6).
+- Hosting for production: Azure as planned, or an own server like staging (M6; staging decided 2026-12-02).
