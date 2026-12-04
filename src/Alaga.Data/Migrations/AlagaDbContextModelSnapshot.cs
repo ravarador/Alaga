@@ -182,6 +182,185 @@ namespace Alaga.Data.Migrations
                     b.ToTable("Centres", (string)null);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Child", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly>("DateOfBirth")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PreferredName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CentreId", "RoomId");
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.HasIndex("CentreId", "LastName", "FirstName");
+
+                    b.ToTable("Children", (string)null);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.ChildContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ContactId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsEmergencyContact")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsGuardian")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Pickup")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PickupNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Relationship")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId", "ContactId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.HasIndex("OrganisationId", "ContactId");
+
+                    b.ToTable("ChildContacts", (string)null);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.Contact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("OrganisationId", "UserId")
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
+
+                    b.ToTable("Contacts", (string)null);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.HealthAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("IsSevere")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.ToTable("HealthAlerts", (string)null);
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.Organisation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -579,6 +758,81 @@ namespace Alaga.Data.Migrations
                     b.Navigation("Organisation");
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Child", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Room", "Room")
+                        .WithMany()
+                        .HasForeignKey("CentreId", "RoomId")
+                        .HasPrincipalKey("CentreId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Alaga.Data.Entities.Centre", "Centre")
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Centre");
+
+                    b.Navigation("Room");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.ChildContact", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Child", "Child")
+                        .WithMany("Contacts")
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Contact", "Contact")
+                        .WithMany("Children")
+                        .HasForeignKey("OrganisationId", "ContactId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Child");
+
+                    b.Navigation("Contact");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.Contact", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.AlagaUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.HealthAlert", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Child", "Child")
+                        .WithMany("HealthAlerts")
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Child");
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.RatioRule", b =>
                 {
                     b.HasOne("Alaga.Data.Entities.RulePack", "RulePack")
@@ -723,6 +977,18 @@ namespace Alaga.Data.Migrations
             modelBuilder.Entity("Alaga.Data.Entities.Centre", b =>
                 {
                     b.Navigation("Rooms");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.Child", b =>
+                {
+                    b.Navigation("Contacts");
+
+                    b.Navigation("HealthAlerts");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.Contact", b =>
+                {
+                    b.Navigation("Children");
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.Organisation", b =>

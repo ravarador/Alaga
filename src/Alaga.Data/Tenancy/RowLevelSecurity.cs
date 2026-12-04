@@ -31,5 +31,9 @@ public static class RowLevelSecurity
         ("Rooms", "OrganisationId"),
         ("RoleAssignments", "OrganisationId"),
         ("AuditLog", "OrganisationId"),
+        ("Children", "OrganisationId"),
+        ("Contacts", "OrganisationId"),
+        ("ChildContacts", "OrganisationId"),
+        ("HealthAlerts", "OrganisationId"),
     ];
 }
