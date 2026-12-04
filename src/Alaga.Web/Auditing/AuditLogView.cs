@@ -94,6 +94,10 @@ public static class AuditWords
         string entityType, AuditAction action, string changesJson, string? currentName)
     {
         var changes = Parse(changesJson);
+        if (entityType == "AttendanceEvent")
+        {
+            return DescribeAttendance(changes, currentName);
+        }
         var thing = Things.GetValueOrDefault(entityType, entityType);
         var nameField = NameFields.GetValueOrDefault(entityType, "Name");
         var name = Value(changes, nameField, action == AuditAction.Deleted ? "old" : "new")
@@ -144,6 +148,40 @@ public static class AuditWords
             }
         }
 
+        return (summary, details);
+    }
+
+    /// <summary>
+    /// An attendance event, which is only ever added: "Attendance: Maya Santos checked in", with
+    /// when it happened by the device's clock, which can be earlier than the entry's own time when
+    /// a tablet was offline. <paramref name="person"/> is the child's or staff member's name.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeAttendance(
+        Dictionary<string, Dictionary<string, string?>> changes, string? person)
+    {
+        var kind = Enum.TryParse<Alaga.Ratios.AttendanceKind>(Value(changes, "Kind", "new"), out var k) ? k : (Alaga.Ratios.AttendanceKind?)null;
+        var what = kind switch
+        {
+            Alaga.Ratios.AttendanceKind.ChildCheckedIn => "checked in",
+            Alaga.Ratios.AttendanceKind.ChildCheckedOut => "checked out",
+            Alaga.Ratios.AttendanceKind.ChildAbsent => "marked absent",
+            Alaga.Ratios.AttendanceKind.ChildMoved => "moved to another room",
+            Alaga.Ratios.AttendanceKind.StaffSignedIn => "signed in to a room",
+            Alaga.Ratios.AttendanceKind.StaffSignedOut => "signed out of their room",
+            _ => null,
+        };
+        var summary = kind == Alaga.Ratios.AttendanceKind.Undone || what is null
+            ? "Attendance: an earlier entry undone"
+            : $"Attendance: {person ?? "someone"} {what}";
+        var details = new List<string>();
+        if (DateTimeOffset.TryParse(Value(changes, "OccurredAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var occurred))
+        {
+            details.Add($"Happened: {Alaga.Shared.DisplayTime.Format(occurred)}");
+        }
+        if (Value(changes, "Note", "new") is { } note)
+        {
+            details.Add($"Note: {note}");
+        }
         return (summary, details);
     }
 
@@ -308,6 +346,25 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
         }
+
+        // An attendance event is named by its child or staff member.
+        var attendance = batch.Where(e => e.EntityType == "AttendanceEvent")
+            .Select(e => (e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId"), Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
+            .ToList();
+        var people = attendance.SelectMany(a => new[] { a.Child, a.Staff }).OfType<Guid>().Distinct().ToList();
+        if (people.Count > 0)
+        {
+            var who = (await db.Children.Where(c => people.Contains(c.Id)).Select(c => new { c.Id, Name = c.FirstName + " " + c.LastName }).ToListAsync(cancellationToken))
+                .Concat(await db.Staff.Where(m => people.Contains(m.Id)).Select(m => new { m.Id, Name = m.FullName }).ToListAsync(cancellationToken))
+                .ToDictionary(p => p.Id, p => p.Name);
+            foreach (var (entityId, child, staff) in attendance)
+            {
+                if ((child ?? staff) is { } person && who.TryGetValue(person, out var name))
+                {
+                    names[("AttendanceEvent", entityId)] = name;
+                }
+            }
+        }
         return names;
     }
 
@@ -327,6 +384,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "RoleAssignment" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.RoleAssignments.Where(r => r.Id == id).Select(r => r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
+            "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")

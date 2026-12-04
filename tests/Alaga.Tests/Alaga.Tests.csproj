@@ -38,6 +38,8 @@
     <ProjectReference Include="..\..\src\Alaga.AppHost\Alaga.AppHost.csproj" />
     <ProjectReference Include="..\..\src\Alaga.Shared\Alaga.Shared.csproj" />
     <ProjectReference Include="..\..\src\Alaga.Data\Alaga.Data.csproj" />
+    <!-- Services tested against the real database without a browser, such as attendance (1.2, task 3). -->
+    <ProjectReference Include="..\..\src\Alaga.Web\Alaga.Web.csproj" />
   </ItemGroup>
 
 </Project>

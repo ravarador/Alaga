@@ -102,7 +102,7 @@ on meanwhile (decision 2026-12-04).
 | --- | --- | --- |
 | 1. Centre opening hours and time zone, and room rest periods (the reduced-ratio windows' inputs, R5) | Merged | #29 |
 | 2. The ratio guard: a plain library for R1 to R10 with the spec's 18 examples as unit tests; reduced ratios and minimum adults as rule-pack data | Merged | #30 |
-| 3. Attendance events: child check-in, check-out, absence and room move, and staff signing in to a room, each an event with an id made on the device so sending twice is safe; tenant isolation; audit | Not started | |
+| 3. Attendance events: child check-in, check-out, absence and room move, and staff signing in to a room, each an event with an id made on the device so sending twice is safe; tenant isolation; audit | Merged | #31 |
 | 4. Classroom tablets: a director registers a tablet for a centre; staff PINs of 4 to 6 digits that work only on registered tablets, with lockout; revoking a tablet; all audited | Not started | |
 | 5. The tablet room screen in `Alaga.Shared` behind `IClassroomStore`: individual and group check-in, marking several children absent, moving a child to another room, the live ratio state, "Saving…" and "Not saved yet" | Not started | |
 | 6. Live updates: a check-in on one device shows on another within seconds | Not started | |
@@ -156,6 +156,8 @@ Hand checks Claude can't do here. They don't block merging.
 | A role added or removed applies at the person's next sign-in, organisation switch, or Identity's claim refresh (every 30 minutes by default). Removing someone doesn't end their open session at once. | Not planned yet; Ravni to decide |
 | Profile photos are files on the web server (`Photos:Root`), not in the database, so the nightly database backup doesn't include them. Staff records have no photo yet. | Photo storage moves with production hosting (M6); staff photos when a screen needs them |
 | A room can't yet be set up as a family age group: the guard checks family age groups (R9) and the 2015 pack holds Schedule 4's values, but rooms take only Schedule 1's age groups. | When a pilot centre runs a family age group |
+| A day's attendance is read from local midnight to midnight, so in a 24-hour centre a child or staff member there across midnight shows as not arrived after midnight until checked in again. | When a pilot centre runs overnight care |
+| Attendance has no screen yet, and events are recorded as the signed-in account; tablets with staff PINs record who unlocked them. | Milestone 1.2, tasks 4 and 5 |
 | Interactive pages arrive prerendered, then render again when Blazor starts. A choice made in the organisation menu in that first moment is put back. | Not planned; noted for the pilot |
 
 ## Unverified facts in code

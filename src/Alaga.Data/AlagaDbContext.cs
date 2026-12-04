@@ -77,6 +77,8 @@ public class AlagaDbContext(
 
     public DbSet<StaffMember> Staff => Set<StaffMember>();
 
+    public DbSet<AttendanceEvent> AttendanceEvents => Set<AttendanceEvent>();
+
     /// <summary>Who this context's saves are recorded as in the audit log.</summary>
     public IAuditActor AuditActor { get; } = auditActor ?? FixedAuditActor.Unknown;
 
@@ -417,6 +419,70 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(e => new { e.CentreId, e.FullName });
+
+            // Lets an attendance event point at "this staff member in this organisation".
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+        });
+
+        modelBuilder.Entity<AttendanceEvent>(entity =>
+        {
+            // The trigger makes the table append-only, like the audit log. Declaring it stops EF
+            // Core using OUTPUT on insert, which SQL Server refuses on a table with triggers.
+            entity.ToTable("AttendanceEvents", t =>
+            {
+                t.HasTrigger("TR_AttendanceEvents_AppendOnly");
+                // Each kind carries what it needs and nothing it doesn't.
+                t.HasCheckConstraint(
+                    "CK_AttendanceEvents_Shape",
+                    "([Kind] IN ('ChildCheckedIn', 'ChildMoved') AND [ChildId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NOT NULL AND [UndoesEventId] IS NULL)" +
+                    " OR ([Kind] IN ('ChildCheckedOut', 'ChildAbsent') AND [ChildId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NULL)" +
+                    " OR ([Kind] = 'StaffSignedIn' AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL AND [RoomId] IS NOT NULL AND [UndoesEventId] IS NULL)" +
+                    " OR ([Kind] = 'StaffSignedOut' AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NULL)" +
+                    " OR ([Kind] = 'Undone' AND [ChildId] IS NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NOT NULL)");
+                t.HasCheckConstraint("CK_AttendanceEvents_Note", "[Note] IS NULL OR [Kind] = 'ChildAbsent'");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Note).HasMaxLength(AttendanceEvent.MaxNoteLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Every foreign key includes the organisation or the centre, so an event can't point
+            // at another organisation's child, staff member or room.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Room>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AttendanceEvent>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.UndoesEventId })
+                .HasPrincipalKey(e => new { e.CentreId, e.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A day's events for a centre, read in the order they happened.
+            entity.HasIndex(e => new { e.CentreId, e.OccurredAtUtc });
+            entity.HasIndex(e => new { e.OrganisationId, e.ChildId });
+            entity.HasIndex(e => new { e.OrganisationId, e.StaffMemberId });
         });
 
         modelBuilder.Entity<RulePack>(entity =>
