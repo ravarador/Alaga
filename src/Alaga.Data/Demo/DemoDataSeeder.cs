@@ -25,6 +25,7 @@ public class DemoDataSeeder(
             DemoData.SecondOrganisationId, DemoData.SecondOrganisationName, DemoData.SecondCentreId, DemoData.SecondCentreName,
             DemoData.SecondOrganisationLogins, cancellationToken);
         await SeedRoomsAndChildrenAsync(cancellationToken);
+        await SeedStaffAsync(cancellationToken);
 
         logger.LogInformation("Demo data is in place; added {Count} test logins", added);
     }
@@ -99,6 +100,32 @@ public class DemoDataSeeder(
 
         await db.SaveChangesAsync(cancellationToken);
         return added;
+    }
+
+    /// <summary>The demo centre's staff, each added only if its id is missing.</summary>
+    private async Task SeedStaffAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var startDate = DateOnly.FromDateTime(now.UtcDateTime).AddYears(-1);
+        foreach (var member in DemoData.Staff)
+        {
+            if (await db.Staff.FindAsync([member.Id], cancellationToken) is null)
+            {
+                db.Staff.Add(new StaffMember
+                {
+                    Id = member.Id,
+                    OrganisationId = DemoData.OrganisationId,
+                    CentreId = DemoData.CentreId,
+                    FullName = member.FullName,
+                    Kind = member.Kind,
+                    Qualification = member.Qualification,
+                    QualificationReference = member.Reference,
+                    StartDate = startDate,
+                    CreatedAtUtc = now,
+                });
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

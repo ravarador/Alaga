@@ -1,0 +1,226 @@
+@page "/app/staff"
+@attribute [Authorize(Policy = AppAreas.StaffPolicy)]
+@using Alaga.Data.Entities
+@using Alaga.Web.Staff
+@inject StaffService StaffData
+
+@* Milestone 1.1, task 4. Each centre's staff, what kind of staff they are and the qualification
+   they hold, which the ratio guard uses from Milestone 1.2. *@
+
+<PageTitle>Staff · @Product.Name</PageTitle>
+<h1>Staff</h1>
+
+@if (status is not null)
+{
+    <p class="notice" role="status" data-testid="staff-status">@status</p>
+}
+@if (error is not null)
+{
+    <p class="error" role="alert" data-testid="staff-error">@error</p>
+}
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="no-centres">There are no centres you can see staff for.</p>
+}
+else
+{
+    @foreach (var centre in centres)
+    {
+        <section aria-labelledby="@($"centre-{centre.CentreId}")" data-testid="centre-staff">
+            <h2 id="@($"centre-{centre.CentreId}")">@centre.CentreName</h2>
+            @if (centre.Current.Count == 0)
+            {
+                <p data-testid="no-staff">No staff yet.</p>
+            }
+            else
+            {
+                <p data-testid="staff-summary">@Count(centre.Current.Count, "current staff member", "current staff"), @centre.Qualified qualified.</p>
+                <StaffTable Rows="centre.Current" OnChange="row => StartEditing(row)" />
+            }
+            @if (centre.Former.Count > 0)
+            {
+                <details data-testid="former-staff">
+                    <summary>Former staff (@centre.Former.Count)</summary>
+                    <StaffTable Rows="centre.Former" OnChange="row => StartEditing(row)" />
+                </details>
+            }
+        </section>
+    }
+
+    <section class="staff-form">
+        <h2>@(editingId is null ? "Add a staff member" : $"Change {editingName}")</h2>
+        <EditForm Model="Input" OnValidSubmit="SaveAsync" FormName="staff" novalidate>
+            <DataAnnotationsValidator />
+
+            @if (centres.Count > 1)
+            {
+                <label for="staff-centre">Centre</label>
+                <InputSelect id="staff-centre" @bind-Value="Input.CentreId">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.CentreId">@centre.CentreName</option>
+                    }
+                </InputSelect>
+            }
+
+            <label for="staff-name">Full name</label>
+            <InputText id="staff-name" @bind-Value="Input.FullName" autocomplete="off" />
+            <ValidationMessage For="() => Input.FullName" />
+
+            <label for="staff-kind">Kind of staff</label>
+            <InputSelect id="staff-kind" @bind-Value="Input.Kind">
+                @foreach (var kind in Enum.GetValues<StaffKind>())
+                {
+                    <option value="@kind">@StaffService.KindText(kind)</option>
+                }
+            </InputSelect>
+
+            <label for="staff-qualification">Qualification</label>
+            <InputSelect id="staff-qualification" @bind-Value="Input.Qualification">
+                @foreach (var qualification in Enum.GetValues<StaffQualification>())
+                {
+                    <option value="@qualification">@StaffService.QualificationText(qualification)</option>
+                }
+            </InputSelect>
+
+            @if (Input.Qualification != StaffQualification.None)
+            {
+                <label for="staff-reference">@(Input.Qualification == StaffQualification.RegisteredEarlyChildhoodEducator ? "College registration number" : "Reference") <span class="optional">(optional)</span></label>
+                <InputText id="staff-reference" @bind-Value="Input.QualificationReference" autocomplete="off" />
+            }
+
+            <label for="staff-phone">Phone <span class="optional">(optional)</span></label>
+            <InputText id="staff-phone" type="tel" @bind-Value="Input.Phone" autocomplete="off" />
+
+            <label for="staff-email">Email <span class="optional">(optional)</span></label>
+            <InputText id="staff-email" type="email" @bind-Value="Input.Email" autocomplete="off" />
+
+            <label for="staff-start">First day <span class="optional">(optional)</span></label>
+            <InputDate id="staff-start" @bind-Value="Input.StartDate" />
+
+            <label for="staff-end">Last day <span class="optional">(once they leave)</span></label>
+            <InputDate id="staff-end" @bind-Value="Input.EndDate" />
+
+            <div class="actions">
+                <button type="submit" disabled="@busy">@(editingId is null ? "Add staff member" : "Save changes")</button>
+                @if (editingId is not null)
+                {
+                    <button type="button" class="secondary" @onclick="StopEditing">Cancel</button>
+                }
+            </div>
+        </EditForm>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<CentreStaff>? centres;
+    private Guid? editingId;
+    private string? editingName;
+    private string? status;
+    private string? error;
+    private bool busy;
+
+    private StaffForm Input { get; set; } = new();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        centres = await StaffData.LoadAsync();
+        if (centres.Count > 0 && !centres.Any(c => c.CentreId == Input.CentreId))
+        {
+            Input.CentreId = centres[0].CentreId;
+        }
+    }
+
+    private void StartEditing(StaffRow row)
+    {
+        editingId = row.Id;
+        editingName = row.FullName;
+        status = null;
+        error = null;
+        Input = new()
+        {
+            CentreId = row.CentreId,
+            FullName = row.FullName,
+            Phone = row.Phone,
+            Email = row.Email,
+            Kind = row.Kind,
+            Qualification = row.Qualification,
+            QualificationReference = row.QualificationReference,
+            StartDate = row.StartDate,
+            EndDate = row.EndDate,
+        };
+    }
+
+    private void StopEditing()
+    {
+        var centreId = Input.CentreId;
+        editingId = null;
+        editingName = null;
+        Input = new() { CentreId = centreId };
+    }
+
+    private async Task SaveAsync()
+    {
+        status = null;
+        error = null;
+        busy = true;
+        try
+        {
+            var input = new StaffInput(
+                Input.CentreId, Input.FullName, Input.Phone, Input.Email, Input.Kind, Input.Qualification,
+                Input.QualificationReference, Input.StartDate, Input.EndDate);
+            if (editingId is { } id)
+            {
+                await StaffData.UpdateAsync(id, input);
+            }
+            else
+            {
+                await StaffData.AddAsync(input);
+            }
+            var name = Input.FullName.Trim();
+            StopEditing();
+            await LoadAsync();
+            status = $"Saved {name}.";
+        }
+        catch (StaffRefusedException refused)
+        {
+            error = refused.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
+
+    private sealed class StaffForm
+    {
+        public Guid CentreId { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the staff member's name.")]
+        [System.ComponentModel.DataAnnotations.StringLength(StaffMember.MaxNameLength)]
+        public string FullName { get; set; } = "";
+
+        public string? Phone { get; set; }
+
+        public string? Email { get; set; }
+
+        public StaffKind Kind { get; set; } = StaffKind.Employee;
+
+        public StaffQualification Qualification { get; set; } = StaffQualification.None;
+
+        public string? QualificationReference { get; set; }
+
+        public DateOnly? StartDate { get; set; }
+
+        public DateOnly? EndDate { get; set; }
+    }
+}

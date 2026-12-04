@@ -84,6 +84,24 @@ public static class DemoData
     /// <summary>Leo's grandmother, an emergency contact who may pick him up.</summary>
     public static readonly Guid GrandmotherContactId = new("0a1a6a00-0000-4000-8000-000000003003");
 
+    /// <summary>A staff member at the demo centre.</summary>
+    public sealed record DemoStaff(Guid Id, string FullName, StaffKind Kind, StaffQualification Qualification, string? Reference);
+
+    /// <summary>
+    /// The demo centre's staff (Milestone 1.1, task 4): three registered early childhood
+    /// educators, one of them the supervisor, an educator who isn't qualified, a student on
+    /// placement who isn't an employee, and a cook. The registration numbers are made up.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoStaff> Staff =
+    [
+        new(new("0a1a6a00-0000-4000-8000-000000004001"), "Grace Mensah", StaffKind.Supervisor, StaffQualification.RegisteredEarlyChildhoodEducator, "DEMO-10001"),
+        new(new("0a1a6a00-0000-4000-8000-000000004002"), "Liam Fraser", StaffKind.Employee, StaffQualification.RegisteredEarlyChildhoodEducator, "DEMO-10002"),
+        new(new("0a1a6a00-0000-4000-8000-000000004003"), "Amara Osei", StaffKind.Employee, StaffQualification.RegisteredEarlyChildhoodEducator, "DEMO-10003"),
+        new(new("0a1a6a00-0000-4000-8000-000000004004"), "Jordan Lee", StaffKind.Employee, StaffQualification.None, null),
+        new(new("0a1a6a00-0000-4000-8000-000000004005"), "Sam Rivera", StaffKind.StudentOrVolunteer, StaffQualification.None, null),
+        new(new("0a1a6a00-0000-4000-8000-000000004006"), "Rosa Bianchi", StaffKind.Other, StaffQualification.None, null),
+    ];
+
     /// <summary>
     /// A second, separate organisation, so a tester can check that one organisation never sees
     /// another's data (Milestone 0.3 checklist). It has one centre and one owner login.

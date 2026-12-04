@@ -75,6 +75,8 @@ public class AlagaDbContext(
 
     public DbSet<HealthAlert> HealthAlerts => Set<HealthAlert>();
 
+    public DbSet<StaffMember> Staff => Set<StaffMember>();
+
     /// <summary>Who this context's saves are recorded as in the audit log.</summary>
     public IAuditActor AuditActor { get; } = auditActor ?? FixedAuditActor.Unknown;
 
@@ -388,6 +390,32 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(e => e.ChildId);
+        });
+
+        modelBuilder.Entity<StaffMember>(entity =>
+        {
+            entity.ToTable("Staff");
+            entity.Property(e => e.FullName).HasMaxLength(StaffMember.MaxNameLength);
+            entity.Property(e => e.Phone).HasMaxLength(StaffMember.MaxPhoneLength);
+            entity.Property(e => e.Email).HasMaxLength(StaffMember.MaxEmailLength);
+            entity.Property(e => e.QualificationReference).HasMaxLength(StaffMember.MaxReferenceLength);
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Qualification).HasConversion<string>().HasMaxLength(50);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // The centre must belong to the staff member's organisation.
+            entity.HasOne(e => e.Centre)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => new { e.CentreId, e.FullName });
         });
 
         modelBuilder.Entity<RulePack>(entity =>

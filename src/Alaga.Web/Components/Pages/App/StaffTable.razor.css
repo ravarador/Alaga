@@ -1,0 +1,36 @@
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-bottom: 1.5rem;
+}
+
+th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid #d0d7de;
+}
+
+td a {
+    display: block;
+}
+
+.qualified {
+    color: #116329;
+    font-weight: 600;
+}
+
+.muted {
+    color: #59636e;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border-radius: 6px;
+    cursor: pointer;
+    background: transparent;
+    color: #0f5e5a;
+    border: 1px solid #0f5e5a;
+}
