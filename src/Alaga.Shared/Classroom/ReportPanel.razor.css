@@ -1,0 +1,51 @@
+.report-panel {
+    flex-basis: 100%;
+    border: 2px solid #1a7f37;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0;
+    background: #fff;
+}
+
+.report-panel h4 {
+    margin: 0 0 0.5rem;
+}
+
+.report-entries {
+    list-style: none;
+    margin: 0 0 0.75rem;
+    padding: 0;
+}
+
+.report-entries li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid #d0d7de;
+}
+
+.report-time {
+    font-weight: 600;
+    min-width: 5.5rem;
+}
+
+.report-text {
+    flex: 1 1 12rem;
+}
+
+.muted {
+    color: #57606a;
+}
+
+.report-panel-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+button {
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}

@@ -1,4 +1,4 @@
-using Alaga.Ratios;
+﻿using Alaga.Ratios;
 using Alaga.Shared.Reports;
 
 namespace Alaga.UnitTests;
@@ -93,6 +93,28 @@ public class DailyReportTests
 
         // The nap sits where it started (12:40), not where it was recorded.
         Assert.Equal([breakfast.Id, lunch.Id, napCorrected.Id], report.Select(e => e.Id));
+    }
+
+    [Fact]
+    public void ACorrectionMadeLater_StandsAtTheTimeOfTheEntryItCorrects()
+    {
+        // Milestone 1.3, task 2: lunch at noon, corrected at 3 pm, is still lunch at noon, before the 1 pm activity.
+        var lunch = Entry(ReportEntryKind.Meal, Noon) with { Meal = MealKind.Lunch, Eaten = AmountEaten.Half };
+        var painting = Entry(ReportEntryKind.Activity, Noon.AddHours(1)) with { Text = "Painting" };
+        var lunchCorrected = Entry(ReportEntryKind.Meal, Noon.AddHours(3), lunch.Id) with { Meal = MealKind.Lunch, Eaten = AmountEaten.All };
+        var correctedAgain = Entry(ReportEntryKind.Meal, Noon.AddHours(4), lunchCorrected.Id) with { Meal = MealKind.Lunch, Eaten = AmountEaten.Most };
+
+        var report = DailyReport.Current([painting, lunchCorrected, lunch]);
+        Assert.Equal([lunchCorrected.Id, painting.Id], report.Select(e => e.Id));
+        Assert.Equal(Noon, report[0].OccurredAtUtc);
+        Assert.Equal(AmountEaten.All, report[0].Eaten);
+
+        report = DailyReport.Current([correctedAgain, painting, lunchCorrected, lunch]);
+        Assert.Equal([correctedAgain.Id, painting.Id], report.Select(e => e.Id));
+        Assert.Equal(Noon, report[0].OccurredAtUtc);
+
+        // Given without the entry it corrects, a correction keeps its own time.
+        Assert.Equal(Noon.AddHours(3), Assert.Single(DailyReport.Current([lunchCorrected])).OccurredAtUtc);
     }
 
     [Fact]

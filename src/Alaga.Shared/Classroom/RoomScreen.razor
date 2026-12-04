@@ -1,7 +1,8 @@
-@using System.Globalization
+﻿@using System.Globalization
 @using Alaga.Data.Entities
 @using Alaga.Data.Rules
 @using Alaga.Ratios
+@using Alaga.Shared.Reports
 @implements IDisposable
 @inject IClassroomStore Store
 @inject TimeProvider Time
@@ -55,7 +56,7 @@ else
     @foreach (var refused in state.Pending.Where(p => p.Status == EntryStatus.Refused).ToList())
     {
         <div class="refused" role="alert" data-testid="entry-refused">
-            <span>Not saved: @Describe(refused.Entry). @refused.Reason</span>
+            <span>Not saved: @Describe(refused). @refused.Reason</span>
             <button type="button" class="secondary" @onclick="() => state.Dismiss(refused)">OK</button>
         </div>
     }
@@ -113,7 +114,7 @@ else
                         {
                             <span class="muted"> (doesn't count toward the ratio)</span>
                         }
-                        <SavingNote Entry="pendingStaff" Now="now" Description="@(pendingStaff is null ? null : Describe(pendingStaff.Entry))" />
+                        <SavingNote Entry="pendingStaff" Now="now" Description="@(pendingStaff is null ? null : Describe(pendingStaff))" />
                         <button type="button" class="secondary" aria-label="@($"Sign out {member.Name}")" @onclick="() => SignOut(member)">Sign out</button>
                     </li>
                 }
@@ -168,7 +169,14 @@ else
                     </select>
                     <button type="button" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">Move selected</button>
                 }
+                <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(bulkReport ? "true" : "false")"
+                        @onclick="() => bulkReport = !bulkReport">Add to the report of selected</button>
             </div>
+            @if (bulkReport && selected.Count > 0)
+            {
+                <ReportEntryForm IdPrefix="bulk" State="state" ForCount="selected.Count"
+                                 OnSave="entry => RecordForSelected(entry, room)" OnCancel="() => bulkReport = false" />
+            }
 
             <ul class="child-list">
                 @foreach (var row in rows)
@@ -183,7 +191,7 @@ else
                         <HealthBadges Badges="child.Badges" />
                         <PickupFlags Names="child.MayNotPickUp" />
                         <span class="child-status" data-testid="child-status">@StatusText(row, room)</span>
-                        <SavingNote Entry="row.Pending" Now="now" Description="@(row.Pending is null ? null : Describe(row.Pending.Entry))" />
+                        <SavingNote Entry="row.Pending" Now="now" Description="@(row.Pending is null ? null : Describe(row.Pending))" />
                         @if (!row.IsPresent)
                         {
                             <button type="button" aria-label="@($"Check in {child.Name}")" @onclick="() => CheckIn(child, room)">Check in</button>
@@ -193,9 +201,18 @@ else
                             <button type="button" class="secondary" aria-label="@($"Check out {child.Name}")" aria-expanded="@(checkingOut == child.Id ? "true" : "false")"
                                     @onclick="() => ToggleCheckOut(child.Id)">Check out</button>
                         }
+                        @if (state.ReportIsOpen(child.Id))
+                        {
+                            <button type="button" class="secondary" aria-label="@($"Report for {child.Name}")" aria-expanded="@(reportFor == child.Id ? "true" : "false")"
+                                    @onclick="() => ToggleReport(child.Id)">Report</button>
+                        }
                         @if (checkingOut == child.Id && row.IsPresent)
                         {
                             <CheckOutPanel Child="child" OnRelease="person => Release(child, person)" OnCancel="() => checkingOut = null" />
+                        }
+                        @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
+                        {
+                            <ReportPanel State="state" Child="child" Now="now" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null" />
                         }
                     </li>
                 }
@@ -217,6 +234,8 @@ else
     private Guid? moveTo;
     private string? message;
     private Guid? checkingOut;
+    private Guid? reportFor;
+    private bool bulkReport;
     private DateTimeOffset loadedAt;
     private ITimer? ticker;
     private IDisposable? watcher;
@@ -306,6 +325,8 @@ else
     {
         selectedRoomId = roomId;
         selected.Clear();
+        bulkReport = false;
+        reportFor = null;
         message = null;
         moveTo = null;
         SetStaffDefault();
@@ -346,6 +367,36 @@ else
     {
         Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, Time.GetUtcNow(), ChildId: child.Id, RoomId: room.Id));
         message = null;
+    }
+
+    private void ToggleReport(Guid childId)
+    {
+        reportFor = reportFor == childId ? null : childId;
+        message = null;
+    }
+
+    /// <summary>
+    /// One report entry for one child (Milestone 1.3, task 2). The entry gets its own id and the
+    /// tablet's time now, and waits in the same queue as attendance, so it reaches the store after
+    /// the child's check-in.
+    /// </summary>
+    private void RecordReport(ReportEntryRecord entry, Guid childId)
+    {
+        var now = Time.GetUtcNow();
+        state!.AddReport(entry with { Id = Guid.NewGuid(), ChildId = childId, OccurredAtUtc = now, ReceivedAtUtc = now }, now);
+        _ = InvokeAsync(SendAsync);
+    }
+
+    /// <summary>The same entry for each selected child whose report is open: a nap for five at once.</summary>
+    private void RecordForSelected(ReportEntryRecord entry, ClassroomRoom room)
+    {
+        var (todo, skipped) = Split(row => state!.ReportIsOpen(row.Child.Id), room);
+        foreach (var row in todo)
+        {
+            RecordReport(entry, row.Child.Id);
+        }
+        bulkReport = false;
+        message = Summary($"Added to the report ({ReportWords.Kind(entry.Kind).ToLowerInvariant()})", todo.Count, skipped, "not checked in today, so their report isn't open");
     }
 
     private void ToggleCheckOut(Guid childId)
@@ -457,7 +508,9 @@ else
                 ClassroomState.MarkSaving(item);
                 try
                 {
-                    var result = await Store.SaveAsync(item.Entry);
+                    var result = item.Entry is { } entry
+                        ? await Store.SaveAsync(entry)
+                        : await Store.SaveReportAsync(item.Report!);
                     if (result.Saved)
                     {
                         state.MarkSaved(item, Time.GetUtcNow());
@@ -561,6 +614,11 @@ else
         }
         return $"{name} ratio {rule.Staff}:{rule.Children}, groups of up to {verdict.MaxGroupSize}";
     }
+
+    private string Describe(PendingEntry item) =>
+        item.Entry is { } entry
+            ? Describe(entry)
+            : $"{state!.Child(item.Report!.ChildId)?.Name}: {ReportWords.Describe(item.Report, state.TimeZone).TrimEnd('.')}";
 
     private string Describe(ClassroomEntry entry)
     {

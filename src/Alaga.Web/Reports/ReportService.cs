@@ -1,4 +1,4 @@
-using Alaga.Data;
+﻿using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Web.Attendance;
@@ -138,6 +138,37 @@ public sealed class ReportService(
             .Select(c => new { c.Id, Name = c.FirstName + " " + c.LastName })
             .ToListAsync(cancellationToken);
 
+        var byChild = (await EntriesInAsync(db, centreId, from, until, cancellationToken)).ToLookup(e => e.ChildId);
+        var reports = children
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(c => new ChildReport(c.Id, c.Name, DailyReport.Current(byChild[c.Id])))
+            .ToList();
+        return new ReportDay(centreId, date, zone, reports);
+    }
+
+    /// <summary>
+    /// Every entry recorded at the centre on one local day, with the corrections and removals of
+    /// them recorded later, as stored: the room screen (task 2) works out each child's report from
+    /// these and the entries it hasn't sent yet.
+    /// </summary>
+    public async Task<IReadOnlyList<ReportEntryRecord>> EntriesAsync(Guid centreId, DateOnly date, CancellationToken cancellationToken = default)
+    {
+        if (!MayUse(centreId))
+        {
+            throw new AttendanceRefusedException("You can't see daily reports at this centre.");
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
+            ?? throw new AttendanceRefusedException("Centre not found.");
+        var (from, until) = AttendanceService.DayInUtc(date, TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId));
+        return await EntriesInAsync(db, centreId, from, until, cancellationToken);
+    }
+
+    /// <summary>The entries recorded between two instants, and every later correction of them, with who recorded each.</summary>
+    private static async Task<List<ReportEntryRecord>> EntriesInAsync(
+        AlagaDbContext db, Guid centreId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+    {
         var entries = await db.ReportEntries.AsNoTracking()
             .Where(e => e.CentreId == centreId && e.OccurredAtUtc >= from && e.OccurredAtUtc < until)
             .ToListAsync(cancellationToken);
@@ -155,14 +186,11 @@ public sealed class ReportService(
         }
 
         var names = await RecordedByNamesAsync(db, entries, cancellationToken);
-        var byChild = entries
+        return entries
+            .OrderBy(e => e.OccurredAtUtc)
+            .ThenBy(e => e.ReceivedAtUtc)
             .Select(e => e.ToRecord(names.GetValueOrDefault(e.Id)))
-            .ToLookup(e => e.ChildId);
-        var reports = children
-            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(c => new ChildReport(c.Id, c.Name, DailyReport.Current(byChild[c.Id])))
             .ToList();
-        return new ReportDay(centreId, date, zone, reports);
     }
 
     /// <summary>Staff who see children at the centre, or a classroom tablet of that centre unlocked with a staff PIN.</summary>
@@ -229,7 +257,7 @@ public sealed class ReportService(
 
         var child = await db.Children.AsNoTracking()
             .Where(c => c.Id == entry.ChildId && c.CentreId == centreId)
-            .Select(c => new { c.FirstName, Centre = c.Centre.TimeZoneId })
+            .Select(c => new { Name = string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName, Centre = c.Centre.TimeZoneId })
             .SingleOrDefaultAsync(cancellationToken);
         if (child is null)
         {
@@ -242,7 +270,7 @@ public sealed class ReportService(
         var (from, until) = AttendanceService.DayInUtc(day, zone);
         if ((await CheckedInAsync(db, centreId, from, until, entry.ChildId, cancellationToken)).Count == 0)
         {
-            return $"{child.FirstName} isn't checked in today, so their report isn't open yet.";
+            return $"{child.Name} isn't checked in today, so their report isn't open yet.";
         }
 
         if (entry.ReplacesEntryId is { } replacedId)

@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Ratios;
@@ -8,6 +8,7 @@ using Alaga.Web.Attendance;
 using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
 using Alaga.Web.Photos;
+using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -100,7 +101,8 @@ public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
         var database = new SignedInDatabase(fixture, user);
         var currentUser = new CurrentUser { User = user };
         return new ServerClassroomStore(
-            database, currentUser, new AttendanceService(database, currentUser, TimeProvider.System, changes), await TabletsForAsync(user), changes, Photos);
+            database, currentUser, new AttendanceService(database, currentUser, TimeProvider.System, changes), await TabletsForAsync(user), changes, Photos,
+            new ReportService(database, currentUser, TimeProvider.System, changes));
     }
 
     private sealed record Family(Contact Ana, Contact Ben, Contact Daniel, Contact LeosDad);
@@ -297,6 +299,68 @@ public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
         var office = await StoreForAsync(SignedInDatabase.Person(place.Organisation.Id, Role.Director, place.Centre.Id), changes);
         office.WatchChanges(() => Task.CompletedTask).Dispose();
         Assert.Equal(1, changes.WatcherCount(place.Centre.Id));
+    }
+
+    [Fact]
+    public async Task ReportEntries_AreSavedOnce_UnderTheTabletAndStaffMember_AndComeBackInTheDay()
+    {
+        // Milestone 1.3, task 2: a nap logged on the tablet, then the child's wake time changed.
+        var place = await SavedPlaceAsync("Classroom report");
+        var (_, tabletId, grace) = await UnlockedAsync(place);
+        var store = await StoreForAsync(grace);
+        var now = DateTimeOffset.UtcNow;
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(
+            new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, now.AddSeconds(-60), ChildId: place.Maya.Id, RoomId: place.BusyBees.Id)));
+
+        var nap = new ReportEntryRecord(Guid.NewGuid(), place.Maya.Id, ReportEntryKind.Nap, now.AddSeconds(-40), now.AddSeconds(-40), StartedAtUtc: now.AddSeconds(-50));
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveReportAsync(nap));
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveReportAsync(nap));
+        var woke = nap with { Id = Guid.NewGuid(), OccurredAtUtc = now.AddSeconds(-5), ReplacesEntryId = nap.Id, EndedAtUtc = now.AddSeconds(-10) };
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveReportAsync(woke));
+        // Leo isn't checked in, so their report isn't open.
+        Assert.Equal(
+            ClassroomSaveResult.Refuse("Leo isn't checked in today, so their report isn't open yet."),
+            await store.SaveReportAsync(nap with { Id = Guid.NewGuid(), ChildId = place.Leo.Id }));
+
+        var day = await store.LoadDayAsync();
+        Assert.Equal([nap.Id, woke.Id], day.ReportEntries.Select(e => e.Id));
+        Assert.All(day.ReportEntries, e => Assert.Equal("Grace Mensah", e.RecordedBy));
+        var report = new ClassroomState(day).ReportFor(place.Maya.Id);
+        var standing = Assert.Single(report);
+        Assert.Equal((woke.Id, nap.OccurredAtUtc.UtcTicks / TimeSpan.TicksPerMillisecond, woke.EndedAtUtc!.Value.UtcTicks / TimeSpan.TicksPerMillisecond),
+            (standing.Id, standing.OccurredAtUtc.UtcTicks / TimeSpan.TicksPerMillisecond, standing.EndedAtUtc!.Value.UtcTicks / TimeSpan.TicksPerMillisecond));
+
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
+        var stored = await db.ReportEntries.SingleAsync(e => e.Id == woke.Id);
+        Assert.Equal((tabletId, place.Grace.Id, (Guid?)null), (stored.TabletId, stored.RecordedByStaffMemberId, stored.RecordedByUserId));
+        var audit = await db.AuditLog.SingleAsync(a => a.EntityType == "ReportEntry" && a.EntityId == woke.Id.ToString());
+        Assert.Equal("Grace Mensah on tablet Busy Bees tablet", audit.ActorName);
+    }
+
+    [Fact]
+    public async Task ReportEntriesAboutAnotherCentreOrOrganisation_AreRefused_AndTheirReportsStayOut()
+    {
+        var place = await SavedPlaceAsync("Classroom report refused");
+        var (_, _, grace) = await UnlockedAsync(place);
+        var store = await StoreForAsync(grace);
+        ReportEntryRecord NoteFor(Child child) =>
+            new(Guid.NewGuid(), child.Id, ReportEntryKind.Note, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, Text: "Hello");
+
+        Assert.Equal(ClassroomSaveResult.Refuse("That child isn't at this centre."), await store.SaveReportAsync(NoteFor(place.OtherCentreChild)));
+        Assert.Equal(ClassroomSaveResult.Refuse("That child isn't at this centre."), await store.SaveReportAsync(NoteFor(place.OtherOrganisationChild)));
+
+        // The other centre's entries, stored there, don't come into this tablet's day.
+        var westDirector = SignedInDatabase.Person(place.Organisation.Id, Role.Director, place.OtherCentreChild.CentreId, "West director");
+        var westDatabase = new SignedInDatabase(fixture, westDirector);
+        var westUser = new CurrentUser { User = westDirector };
+        var west = new AttendanceService(westDatabase, westUser, TimeProvider.System);
+        Assert.Equal(AttendanceOutcome.Stored, (await west.RecordAsync(new AttendanceInput(
+            Guid.NewGuid(), place.OtherCentreChild.CentreId, AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow.AddSeconds(-5),
+            place.OtherCentreChild.Id, null, place.OtherCentreChild.RoomId, null))).Outcome);
+        var westNote = NoteFor(place.OtherCentreChild);
+        Assert.Equal(AttendanceOutcome.Stored, (await new ReportService(westDatabase, westUser, TimeProvider.System).RecordAsync(new ReportEntryInput(
+            westNote.Id, place.OtherCentreChild.CentreId, westNote.ChildId, westNote.Kind, westNote.OccurredAtUtc, Text: westNote.Text))).Outcome);
+        Assert.Empty((await store.LoadDayAsync()).ReportEntries);
     }
 
     [Fact]

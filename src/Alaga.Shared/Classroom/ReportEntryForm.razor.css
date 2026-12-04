@@ -1,0 +1,37 @@
+.report-form {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: minmax(8rem, max-content) minmax(10rem, 20rem);
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    padding: 0.75rem;
+    margin: 0.5rem 0;
+    border: 1px solid #d0d7de;
+    border-radius: 0.5rem;
+    background: #f6f8fa;
+}
+
+.report-form input,
+.report-form select {
+    min-height: 2.75rem;
+    font-size: 1rem;
+}
+
+.report-form .error {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #82071e;
+    font-weight: 600;
+}
+
+.report-form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 0.5rem;
+}
+
+button {
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}

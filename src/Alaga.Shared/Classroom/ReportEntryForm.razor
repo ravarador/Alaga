@@ -1,0 +1,231 @@
+@using System.Globalization
+@using Alaga.Ratios
+@using Alaga.Shared.Reports
+@inject TimeProvider Time
+
+@* Milestone 1.3, task 2: one daily report entry, for one child or for several at once, or a
+   correction of an entry. The form only builds the entry and checks it against the same rules the
+   server uses; the room screen gives it its ids and sends it. *@
+
+<div class="report-form" data-testid="report-form">
+    @if (Existing is null)
+    {
+        <label for="@Id("kind")">What</label>
+        <select id="@Id("kind")" value="@kind" @onchange="ChangeKind">
+            @foreach (var option in Kinds)
+            {
+                <option value="@option">@ReportWords.Kind(option)</option>
+            }
+        </select>
+    }
+
+    @switch (kind)
+    {
+        case ReportEntryKind.Meal:
+            <label for="@Id("meal")">Which meal</label>
+            <select id="@Id("meal")" @bind="meal">
+                @foreach (var option in Enum.GetValues<MealKind>())
+                {
+                    <option value="@option">@ReportWords.Meal(option)</option>
+                }
+            </select>
+            <label for="@Id("eaten")">How much was eaten</label>
+            <select id="@Id("eaten")" @bind="eaten">
+                <option value="">Choose</option>
+                @foreach (var option in Enum.GetValues<AmountEaten>())
+                {
+                    <option value="@option">@Capital(ReportWords.Eaten(option))</option>
+                }
+            </select>
+            <label for="@Id("text")">Food (optional)</label>
+            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            break;
+        case ReportEntryKind.Drink:
+            <label for="@Id("ml")">Amount (ml)</label>
+            <input id="@Id("ml")" type="number" min="1" max="@ReportEntryRules.MaxDrinkMl" inputmode="numeric" @bind="amountMl" />
+            <label for="@Id("text")">Drink (optional)</label>
+            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            break;
+        case ReportEntryKind.Nap:
+            <label for="@Id("asleep")">Fell asleep</label>
+            <input id="@Id("asleep")" type="time" value="@asleep" @onchange="e => asleep = e.Value?.ToString()" />
+            <label for="@Id("woke")">Woke (leave empty while still asleep)</label>
+            <input id="@Id("woke")" type="time" value="@woke" @onchange="e => woke = e.Value?.ToString()" />
+            break;
+        case ReportEntryKind.Diaper or ReportEntryKind.Toilet:
+            <label for="@Id("bathroom")">What happened</label>
+            <select id="@Id("bathroom")" @bind="bathroom">
+                <option value="">Choose</option>
+                @foreach (var option in kind == ReportEntryKind.Diaper ? ReportEntryRules.DiaperResults : ReportEntryRules.ToiletResults)
+                {
+                    <option value="@option">@Capital(ReportWords.Bathroom(option))</option>
+                }
+            </select>
+            break;
+        case ReportEntryKind.Mood:
+            <label for="@Id("mood")">Mood</label>
+            <select id="@Id("mood")" @bind="mood">
+                <option value="">Choose</option>
+                @foreach (var option in Enum.GetValues<Mood>())
+                {
+                    <option value="@option">@Capital(ReportWords.Mood(option))</option>
+                }
+            </select>
+            break;
+        case ReportEntryKind.Health:
+            <label for="@Id("temperature")">Temperature in °C (optional)</label>
+            <input id="@Id("temperature")" type="number" step="0.1" min="@ReportEntryRules.MinTemperatureC" max="@ReportEntryRules.MaxTemperatureC" inputmode="decimal" @bind="temperature" />
+            <label for="@Id("text")">Note (optional)</label>
+            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            break;
+        case ReportEntryKind.SupplyAlert:
+            <label for="@Id("supply")">What to bring</label>
+            <select id="@Id("supply")" @bind="supply">
+                <option value="">Choose</option>
+                @foreach (var option in Enum.GetValues<Supply>())
+                {
+                    <option value="@option">@Capital(ReportWords.Supply(option))</option>
+                }
+            </select>
+            <label for="@Id("text")">@(supply == Supply.Other ? "Say what" : "Note (optional)")</label>
+            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            break;
+        default:
+            <label for="@Id("text")">@(kind == ReportEntryKind.Activity ? "What they did" : "Note")</label>
+            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            break;
+    }
+
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="report-form-error">@error</p>
+    }
+    <div class="report-form-actions">
+        <button type="button" @onclick="SaveAsync">@SaveLabel</button>
+        <button type="button" class="secondary" @onclick="OnCancel">Cancel</button>
+    </div>
+</div>
+
+@code {
+    /// <summary>Keeps the form's ids apart from another form open on the same screen.</summary>
+    [Parameter, EditorRequired] public string IdPrefix { get; set; } = "report";
+
+    [Parameter, EditorRequired] public ClassroomState State { get; set; } = null!;
+
+    /// <summary>The entry to correct, or null for a new one.</summary>
+    [Parameter] public ReportEntryRecord? Existing { get; set; }
+
+    /// <summary>How many children the entry is for, when more than one.</summary>
+    [Parameter] public int ForCount { get; set; } = 1;
+
+    /// <summary>
+    /// The entry, checked, with no child: the room screen gives each child their own copy with its
+    /// own id. A correction carries the id of the entry it replaces.
+    /// </summary>
+    [Parameter] public EventCallback<ReportEntryRecord> OnSave { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private static readonly ReportEntryKind[] Kinds = Enum.GetValues<ReportEntryKind>().Where(k => k != ReportEntryKind.Removed).ToArray();
+
+    private ReportEntryKind kind = ReportEntryKind.Meal;
+    private MealKind meal = MealKind.Lunch;
+    private AmountEaten? eaten;
+    private string? text;
+    private int? amountMl;
+    private string? asleep;
+    private string? woke;
+    private BathroomResult? bathroom;
+    private Mood? mood;
+    private decimal? temperature;
+    private Supply? supply;
+    private string? error;
+    private Guid? filledFrom;
+
+    private string Id(string field) => $"{IdPrefix}-{field}";
+
+    private string SaveLabel =>
+        Existing is not null ? "Save the change" : ForCount > 1 ? $"Save for {ForCount} children" : "Save";
+
+    protected override void OnParametersSet()
+    {
+        // A correction starts from the entry as it stands.
+        if (Existing is { } entry && filledFrom != entry.Id)
+        {
+            filledFrom = entry.Id;
+            kind = entry.Kind;
+            meal = entry.Meal ?? MealKind.Lunch;
+            eaten = entry.Eaten;
+            text = entry.Text;
+            amountMl = entry.AmountMl;
+            asleep = entry.StartedAtUtc is { } started ? Local(started) : null;
+            woke = entry.EndedAtUtc is { } ended ? Local(ended) : null;
+            bathroom = entry.Bathroom;
+            mood = entry.Mood;
+            temperature = entry.TemperatureC;
+            supply = entry.Supply;
+        }
+    }
+
+    private void ChangeKind(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<ReportEntryKind>(e.Value?.ToString(), out var chosen))
+        {
+            kind = chosen;
+            error = null;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var now = Time.GetUtcNow();
+        DateTimeOffset? started = null, ended = null;
+        if (kind == ReportEntryKind.Nap)
+        {
+            if (ParseTime(asleep) is not { } asleepAt)
+            {
+                error = "Enter when the child fell asleep.";
+                return;
+            }
+            started = State.ToUtc(asleepAt);
+            if (!string.IsNullOrWhiteSpace(woke))
+            {
+                if (ParseTime(woke) is not { } wokeAt)
+                {
+                    error = "Enter when the child woke, or leave it empty.";
+                    return;
+                }
+                ended = State.ToUtc(wokeAt);
+            }
+        }
+
+        var cleanText = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        var entry = new ReportEntryRecord(
+            Guid.NewGuid(), Guid.Empty, kind, now, now, Existing?.Id,
+            Meal: kind == ReportEntryKind.Meal ? meal : null,
+            Eaten: kind == ReportEntryKind.Meal ? eaten : null,
+            Text: kind is ReportEntryKind.Nap or ReportEntryKind.Diaper or ReportEntryKind.Toilet or ReportEntryKind.Mood ? null : cleanText,
+            AmountMl: kind == ReportEntryKind.Drink ? amountMl : null,
+            StartedAtUtc: started,
+            EndedAtUtc: ended,
+            Bathroom: kind is ReportEntryKind.Diaper or ReportEntryKind.Toilet ? bathroom : null,
+            Mood: kind == ReportEntryKind.Mood ? mood : null,
+            TemperatureC: kind == ReportEntryKind.Health ? temperature : null,
+            Supply: kind == ReportEntryKind.SupplyAlert ? supply : null);
+        if (ReportEntryRules.Check(entry) is { } problem)
+        {
+            error = problem;
+            return;
+        }
+        error = null;
+        await OnSave.InvokeAsync(entry);
+    }
+
+    private string Local(DateTimeOffset utc) =>
+        TimeZoneInfo.ConvertTime(utc, State.TimeZone).ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private static TimeOnly? ParseTime(string? value) =>
+        TimeOnly.TryParseExact(value, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
+
+    private static string Capital(string words) => words.Length == 0 ? words : char.ToUpperInvariant(words[0]) + words[1..];
+}
