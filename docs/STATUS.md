@@ -53,7 +53,7 @@ Application Insights" becomes "Your visit shows in the server's IIS log".
 | --- | --- | --- |
 | 1. Deploy on each green `main`: publish for Windows, then a runner on the server takes the sites offline, migrates, copies and checks the status pages | Merged | #17 |
 | 2. Public HTTPS address for the website, so phones and passkeys work | Not started. Needs from Ravni: the domain, and how the server is reached from the internet | |
-| 3. Nightly database backup, and a restore to a copy to prove it works | In progress | |
+| 3. Nightly database backup, and a restore to a copy to prove it works | Merged | #19 |
 
 ## Phase 1 · Paperless centre, as re-cut by the audit (decision 2026-12-04)
 
@@ -94,7 +94,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
-| After the staging setup: add `dbcreator` for the runner's account (`deploy/README.md` step 5), run **Actions → Back up staging → Run workflow**; the log ends with "Backed up and restored alagadb". Then restore one `.bak` to a copy in SSMS and open it (the 0.4 checklist item) | 0.4 task 3 |
+| After the staging setup: add `dbcreator` for the runner's account (`deploy/README.md` step 5), run **Actions → Back up staging → Run workflow**; the log ends with "Backed up and restored alagadb". Then restore one `.bak` to a copy in SSMS and open it (the 0.4 checklist item) | #19 |
 | From the accepted audit: your weekly hours (C2); director conversations, a shadow day, an advisor and pilot centres (C1); a one-page financial model (H9); incorporation, lawyer, agreements and insurance (M8); the domain and a sending domain (M1, L5); production hosting (M6); Google Play and Apple accounts before 1.7 (H7) | Decision 2026-12-04 |
 | Staging setup on your server, `deploy/README.md` steps 1 to 7, then the first deploy from Actions: `http://localhost/status` on the server shows the API running in Staging with the database connected, and `owner@demo.alaga.test` signs in. Untested here: IIS, the Hosting Bundle, the app pools' and runner's Windows logins to SQL Server, folder permissions, the runner service, WebSockets through IIS | #17 |
 | After the #15 checks, open Audit log as `owner@demo.alaga.test` and as `director@demo.alaga.test`: each change shows who made it and when, in Ontario time; the director sees only Sunrise Main Street's changes | #16 |

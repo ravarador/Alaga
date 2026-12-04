@@ -11,7 +11,7 @@ or families' records on staging.
 
 ## What was tested, and what wasn't
 
-Tested in the pull requests that added these (#17 for deploys, the next for backups), on Linux:
+Tested in the pull requests that added these (#17 for deploys, #19 for backups), on Linux:
 
 - The build publishes for Windows, and each site's `web.config` sets `ASPNETCORE_ENVIRONMENT` to
   `Staging`.
