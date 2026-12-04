@@ -71,7 +71,7 @@ milestone's tasks are split into rows when it starts.
 
 | Milestone | State | Pull request |
 | --- | --- | --- |
-| 1.1 Children and families, plus a thin parent view, email delivery through an interface (development outbox until a provider exists), photo storage with profile photos, and a minimal staff record with a qualified flag (M7, H3) | Not started | |
+| 1.1 Children and families, plus a thin parent view, email delivery through an interface (development outbox until a provider exists), photo storage with profile photos, and a minimal staff record with a qualified flag (M7, H3). Tasks below | In progress | |
 | 1.2 Check-in, check-out and live ratios, plus staff room sign-in, built to the spike's design and the ratio specification (H3, H5) | Not started | |
 | 1.3 Daily reports | Not started | |
 | 1.4 Photos and consent; photos only, no video (M5) | Not started | |
@@ -79,6 +79,18 @@ milestone's tasks are split into rows when it starts.
 | 1.6 Safety records, with PDF generation for signed incident reports (M7) | Not started | |
 | 1.7 Android app with offline mode and a TestFlight build, four to five weeks, starting on .NET 11 (H1, H5, H7). Store accounts are in "Waiting on Ravni" | Not started | |
 | 1.8 Pilot preparation, with a scoped external security test first (H8). Needs from Ravni: the pilot agreement, a security tester, production hosting | Not started. Needs from Ravni | |
+
+### 1.1 Children and families
+
+| Task | State | Pull request |
+| --- | --- | --- |
+| 1. Children, contacts (guardians, emergency contacts, pickup people) and health alerts: tables, tenant isolation, audit | Merged | #22 |
+| 2. Children screens: list by room with allergy badges and pickup flags, a child's page, add and edit a child, contacts and alerts; demo children | Not started | |
+| 3. Spreadsheet import: 40 children land in the right rooms | Not started | |
+| 4. Staff records with a qualified flag | Not started | |
+| 5. Profile photos in private storage with short-lived links | Not started | |
+| 6. Thin parent view: a parent's login sees only their own children (server-rendered) | Not started | |
+| 7. Email through a configurable SMTP sender, the development outbox in development. Real delivery needs from Ravni: an email provider and a verified sending domain | Not started | |
 
 The audit also asks to reorder 1.3 to 1.6 by what directors rank as most painful (M2). Until
 Ravni has those conversations, the order above stands.

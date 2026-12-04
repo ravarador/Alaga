@@ -67,6 +67,14 @@ public class AlagaDbContext(
 
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
 
+    public DbSet<Child> Children => Set<Child>();
+
+    public DbSet<Contact> Contacts => Set<Contact>();
+
+    public DbSet<ChildContact> ChildContacts => Set<ChildContact>();
+
+    public DbSet<HealthAlert> HealthAlerts => Set<HealthAlert>();
+
     /// <summary>Who this context's saves are recorded as in the audit log.</summary>
     public IAuditActor AuditActor { get; } = auditActor ?? FixedAuditActor.Unknown;
 
@@ -277,6 +285,109 @@ public class AlagaDbContext(
 
             // Two rooms in one centre can't share a name.
             entity.HasIndex(e => new { e.CentreId, e.Name }).IsUnique();
+
+            // Lets a child point at "this room in this centre" (see below). The centre already
+            // belongs to the room's organisation, so the organisation needn't be part of this key,
+            // which keeps OrganisationId out of the room's keys.
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+        });
+
+        modelBuilder.Entity<Child>(entity =>
+        {
+            entity.ToTable("Children");
+            entity.Property(e => e.FirstName).HasMaxLength(Child.MaxNameLength);
+            entity.Property(e => e.LastName).HasMaxLength(Child.MaxNameLength);
+            entity.Property(e => e.PreferredName).HasMaxLength(Child.MaxNameLength);
+            entity.Ignore(e => e.DisplayName);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // The centre must belong to the child's organisation, and the room to that centre.
+            entity.HasOne(e => e.Centre)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Room)
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Lets contacts and health alerts point at "this child in this organisation".
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasIndex(e => new { e.CentreId, e.LastName, e.FirstName });
+        });
+
+        modelBuilder.Entity<Contact>(entity =>
+        {
+            entity.ToTable("Contacts");
+            entity.Property(e => e.FullName).HasMaxLength(Contact.MaxNameLength);
+            entity.Property(e => e.Phone).HasMaxLength(Contact.MaxPhoneLength);
+            entity.Property(e => e.Email).HasMaxLength(Contact.MaxEmailLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Removing an account keeps the contact; it just isn't linked to a sign-in any more.
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+
+            // An account is one contact per organisation, so a parent's children are found in one place.
+            entity.HasIndex(e => new { e.OrganisationId, e.UserId })
+                .IsUnique()
+                .HasFilter("[UserId] IS NOT NULL");
+        });
+
+        modelBuilder.Entity<ChildContact>(entity =>
+        {
+            entity.ToTable("ChildContacts");
+            entity.Property(e => e.Relationship).HasMaxLength(ChildContact.MaxRelationshipLength);
+            entity.Property(e => e.PickupNote).HasMaxLength(ChildContact.MaxNoteLength);
+            entity.Property(e => e.Pickup).HasConversion<string>().HasMaxLength(30);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            // Child and contact must both belong to the link's organisation.
+            entity.HasOne(e => e.Child)
+                .WithMany(c => c.Contacts)
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Contact)
+                .WithMany(c => c.Children)
+                .HasForeignKey(e => new { e.OrganisationId, e.ContactId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.ChildId, e.ContactId }).IsUnique();
+        });
+
+        modelBuilder.Entity<HealthAlert>(entity =>
+        {
+            entity.ToTable("HealthAlerts");
+            entity.Property(e => e.Name).HasMaxLength(HealthAlert.MaxNameLength);
+            entity.Property(e => e.Instructions).HasMaxLength(HealthAlert.MaxInstructionsLength);
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne(e => e.Child)
+                .WithMany(c => c.HealthAlerts)
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => e.ChildId);
         });
 
         modelBuilder.Entity<RulePack>(entity =>
