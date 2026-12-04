@@ -26,6 +26,21 @@ public class ClassroomChangesTests
     }
 
     [Fact]
+    public async Task PublishAll_ReachesTheWatchersOfEveryCentre()
+    {
+        // The demo clock moving changes every centre's day (Milestone 1.2, task 8).
+        var changes = new ClassroomChanges();
+        var first = new TaskCompletionSource();
+        var second = new TaskCompletionSource();
+        using var a = changes.Watch(Guid.NewGuid(), () => { first.TrySetResult(); return Task.CompletedTask; });
+        using var b = changes.Watch(Guid.NewGuid(), () => { second.TrySetResult(); return Task.CompletedTask; });
+
+        changes.PublishAll();
+
+        await Task.WhenAll(first.Task, second.Task).WaitAsync(Wait);
+    }
+
+    [Fact]
     public async Task AFailingWatcher_DoesntStopTheOthers_OrThePublisher()
     {
         var changes = new ClassroomChanges();

@@ -1,0 +1,13 @@
+.demo-clock-banner {
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #9a6700;
+    border-radius: 6px;
+    background: #fff8c5;
+    color: #3b2300;
+}
+
+.demo-clock-banner a {
+    margin-left: 0.5rem;
+    color: #3b2300;
+}

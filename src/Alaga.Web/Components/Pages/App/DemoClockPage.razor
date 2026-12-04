@@ -1,0 +1,160 @@
+@page "/app/demo-clock"
+@attribute [Authorize(Policy = AppAreas.TabletsPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Demo
+@inject IServiceProvider Services
+@inject NavigationManager Navigation
+
+@* Milestone 1.2, task 8 (build plan, "Demo data and the demo clock"). Server-rendered with plain
+   forms. Directors and owners only, because the clock is the whole site's. Production has no demo
+   clock, so there this page is "not found". *@
+
+<PageTitle>Demo clock · @Product.Name</PageTitle>
+
+@if (clock is null || service is null)
+{
+    <h1>Page not found</h1>
+    <p data-testid="demo-clock-missing">There is no demo clock on this site.</p>
+}
+else
+{
+    <h1>Demo clock</h1>
+    <p class="lead">
+        Move this site's clock to try rules that depend on the time of day, such as the reduced ratio
+        at 7:15 am, without waiting. Development and staging sites only. Everyone using this site sees
+        the moved time, on every page and classroom tablet, and records made meanwhile carry it.
+    </p>
+
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="demo-clock-status">@status</p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="demo-clock-error">@error</p>
+    }
+
+    <dl class="demo-clock-now">
+        <dt>The site's time</dt>
+        <dd data-testid="demo-clock-shows">@Alaga.Shared.DisplayTime.Format(clock.GetUtcNow())</dd>
+        <dt>Real time</dt>
+        <dd data-testid="demo-clock-real">@Alaga.Shared.DisplayTime.Format(clock.RealUtcNow)</dd>
+        @if (setting is not null && clock.IsMoved)
+        {
+            <dt>Moved</dt>
+            <dd data-testid="demo-clock-moved">@DemoClock.DescribeOffset(clock.Offset), by @setting.SetBy on @Alaga.Shared.DisplayTime.Format(setting.SetAtUtc)</dd>
+        }
+    </dl>
+
+    <section aria-labelledby="set-heading">
+        <h2 id="set-heading">Set the clock</h2>
+        <p>
+            Ontario time. The clock runs on from the time you set. Entries made earlier on that day
+            still count, so to start an empty day choose a date with no entries yet, such as tomorrow.
+            A classroom tablet unlocked more than 12 hours before the new time locks.
+        </p>
+        <form method="post" @formname="set" @onsubmit="SetAsync" class="demo-clock-form">
+            <AntiforgeryToken />
+            <label for="demo-date">Date</label>
+            <input id="demo-date" type="date" name="Set.Date" value="@defaultDate" required />
+            <label for="demo-time">Time</label>
+            <input id="demo-time" type="time" name="Set.Time" value="@defaultTime" required />
+            <button type="submit">Set the clock</button>
+        </form>
+    </section>
+
+    @if (clock.IsMoved)
+    {
+        <form method="post" @formname="reset" @onsubmit="ResetAsync">
+            <AntiforgeryToken />
+            <button type="submit" class="secondary">Back to the real time</button>
+        </form>
+    }
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "set")]
+    private SetForm? Set { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")]
+    private string? Done { get; set; }
+
+    private DemoClock? clock;
+    private DemoClockService? service;
+    private DemoClockSetting? setting;
+    private string? status;
+    private string? error;
+    private string defaultDate = "";
+    private string defaultTime = "07:15";
+
+    protected override async Task OnInitializedAsync()
+    {
+        clock = Services.GetService<DemoClock>();
+        service = Services.GetService<DemoClockService>();
+        if (clock is null || service is null)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        status = Done switch
+        {
+            "set" => "Clock set.",
+            "reset" => "The clock shows the real time again.",
+            _ => null,
+        };
+        setting = await service.LoadAsync();
+        defaultDate = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), DemoClock.Zone).DateTime)
+            .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    private async Task SetAsync()
+    {
+        if (service is null)
+        {
+            return;
+        }
+        if (!DateOnly.TryParseExact(Set?.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            || !TimeOnly.TryParseExact(Set?.Time, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+        {
+            error = "Choose a date and a time.";
+            KeepEntered();
+            return;
+        }
+        if (await service.SetAsync(date, time) is { } problem)
+        {
+            error = problem;
+            KeepEntered();
+            return;
+        }
+        // Outside any try/catch: in a static page this redirect ends the request.
+        Navigation.NavigateTo($"{DemoClockBanner.DemoClockPath}?done=set");
+    }
+
+    private async Task ResetAsync()
+    {
+        if (service is null)
+        {
+            return;
+        }
+        await service.ResetAsync();
+        Navigation.NavigateTo($"{DemoClockBanner.DemoClockPath}?done=reset");
+    }
+
+    private void KeepEntered()
+    {
+        defaultDate = Set?.Date ?? defaultDate;
+        defaultTime = Set?.Time ?? defaultTime;
+    }
+
+    private sealed class SetForm
+    {
+        public string? Date { get; set; }
+
+        public string? Time { get; set; }
+    }
+}

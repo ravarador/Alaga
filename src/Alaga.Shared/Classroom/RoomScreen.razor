@@ -500,13 +500,15 @@ else
 
     /// <summary>
     /// How often the screen loads the day again on its own: photo links last 15 minutes, and this
-    /// also picks up changes made in the office, which don't tell the tablets.
+    /// also picks up changes made in the office, which don't tell the tablets. A clock that went
+    /// back (the demo clock, or a device's clock put right) also loads the day again.
     /// </summary>
     public static readonly TimeSpan ReloadEvery = TimeSpan.FromMinutes(10);
 
     private async Task TickAsync()
     {
-        if (state is not null && !sending && !state.ToSend.Any() && Time.GetUtcNow() - loadedAt >= ReloadEvery)
+        var sinceLoaded = Time.GetUtcNow() - loadedAt;
+        if (state is not null && !sending && !state.ToSend.Any() && (sinceLoaded >= ReloadEvery || sinceLoaded < TimeSpan.Zero))
         {
             await RefreshAsync();
             return;

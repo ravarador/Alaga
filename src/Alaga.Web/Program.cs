@@ -53,7 +53,19 @@ builder.Services.AddScoped<IAuditActor, SignedInAuditActor>();
 builder.Services.AddScoped<MembershipReader>();
 // Only the claims factory uses it, during a request, to read the organisation chosen on this device.
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton(TimeProvider.System);
+// The app's clock. Development and staging get the demo clock, which a tester can move to try
+// time-based rules (Milestone 1.2, task 8); production never has it.
+if (builder.Environment.IsProduction())
+{
+    builder.Services.AddSingleton(TimeProvider.System);
+}
+else
+{
+    builder.Services.AddSingleton(new Alaga.Web.Demo.DemoClock(TimeProvider.System));
+    builder.Services.AddSingleton<TimeProvider>(services => services.GetRequiredService<Alaga.Web.Demo.DemoClock>());
+    builder.Services.AddScoped<Alaga.Web.Demo.DemoClockService>();
+    builder.Services.AddHostedService<Alaga.Web.Demo.DemoClockLoader>();
+}
 builder.Services.AddAlagaIdentitySchema();
 
 // Sign-in: ASP.NET Core Identity with a cookie.

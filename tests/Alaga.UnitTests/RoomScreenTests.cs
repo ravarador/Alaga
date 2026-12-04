@@ -270,6 +270,20 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void WhenTheClockGoesBack_TheScreenLoadsTheDayAgain()
+    {
+        // The demo clock moved back to 7:15 (Milestone 1.2, task 8): the day and the ratio windows
+        // must follow at the next tick, not ten minutes of the new time later.
+        var screen = Render<RoomScreen>();
+        store.SavedElsewhere.Add(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow(), ChildId: Toddlers[3].Id, RoomId: BusyBees.Id));
+
+        time.Advance(TimeSpan.FromHours(-3));
+        time.Tick();
+
+        screen.WaitForAssertion(() => Assert.Equal("1", screen.FindAll("[data-testid=room-count]")[0].TextContent));
+    }
+
+    [Fact]
     public void ALockedTablet_GoesBackToTheLockScreen()
     {
         var screen = Render<RoomScreen>(p => p.Add(s => s.LockedUrl, "/tablet"));

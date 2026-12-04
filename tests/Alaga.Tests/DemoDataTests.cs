@@ -127,6 +127,40 @@ public class DemoDataTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task FreshStart_HasTheRoomsChildrenAndPinsTheMilestone12ChecklistNeeds()
+    {
+        await using var services = await CreateServicesAsync();
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+
+        // Nine toddlers in Busy Bees and four infants in Tiny Steps, each the right age for the room today.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var children = await db.Children.Where(c => c.CentreId == DemoData.CentreId).ToListAsync();
+        var toddlers = children.Where(c => c.RoomId == DemoData.ToddlerRoom.Id).ToList();
+        var infants = children.Where(c => c.RoomId == DemoData.InfantRoom.Id).ToList();
+        Assert.Equal(9, toddlers.Count);
+        Assert.Equal(4, infants.Count);
+        Assert.All(toddlers, c => Assert.InRange(c.DateOfBirth, today.AddMonths(-30).AddDays(1), today.AddMonths(-18)));
+        Assert.All(infants, c => Assert.True(c.DateOfBirth > today.AddMonths(-18)));
+
+        // Each demo PIN is stored hashed, and the web app's PIN hasher accepts it.
+        var hasher = new PasswordHasher<StaffMember>();
+        foreach (var member in DemoData.Staff)
+        {
+            var stored = await db.Staff.SingleAsync(s => s.Id == member.Id);
+            if (member.Pin is null)
+            {
+                Assert.Null(stored.PinHash);
+                continue;
+            }
+            Assert.NotNull(stored.PinHash);
+            Assert.DoesNotContain(member.Pin, stored.PinHash);
+            Assert.NotEqual(PasswordVerificationResult.Failed, hasher.VerifyHashedPassword(stored, stored.PinHash, member.Pin));
+            Assert.Equal(PasswordVerificationResult.Failed, hasher.VerifyHashedPassword(stored, stored.PinHash, "0000"));
+        }
+    }
+
+    [Fact]
     public async Task FreshStart_HasDemoChildren_WithAPeanutAllergyAndARestrictedContact()
     {
         await using var services = await CreateServicesAsync();

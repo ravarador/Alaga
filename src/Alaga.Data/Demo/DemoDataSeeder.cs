@@ -111,16 +111,27 @@ public class DemoDataSeeder(
         return added;
     }
 
-    /// <summary>The demo centre's staff, each added only if its id is missing.</summary>
+    /// <summary>
+    /// Hashes the demo PINs as the web app hashes PINs it is given: the default password hasher,
+    /// whose stored hash names its own format, so the web app's hasher checks it.
+    /// </summary>
+    private static readonly PasswordHasher<StaffMember> PinHasher = new();
+
+    /// <summary>
+    /// The demo centre's staff, each added only if its id is missing, and each demo PIN set where
+    /// the staff member has none: a PIN changed on Tablets is kept, and a PIN removed there comes
+    /// back at the next start.
+    /// </summary>
     private async Task SeedStaffAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
         var startDate = DateOnly.FromDateTime(now.UtcDateTime).AddYears(-1);
         foreach (var member in DemoData.Staff)
         {
-            if (await db.Staff.FindAsync([member.Id], cancellationToken) is null)
+            var stored = await db.Staff.FindAsync([member.Id], cancellationToken);
+            if (stored is null)
             {
-                db.Staff.Add(new StaffMember
+                stored = new StaffMember
                 {
                     Id = member.Id,
                     OrganisationId = DemoData.OrganisationId,
@@ -131,7 +142,12 @@ public class DemoDataSeeder(
                     QualificationReference = member.Reference,
                     StartDate = startDate,
                     CreatedAtUtc = now,
-                });
+                };
+                db.Staff.Add(stored);
+            }
+            if (member.Pin is not null && stored.PinHash is null)
+            {
+                stored.PinHash = PinHasher.HashPassword(stored, member.Pin);
             }
         }
         await db.SaveChangesAsync(cancellationToken);

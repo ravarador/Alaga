@@ -253,12 +253,13 @@ public class DemoChildrenTests
     [Fact]
     public void DemoChildren_AreTheRightAgeForTheirRooms()
     {
-        // Toddlers are 18 to 30 months, preschoolers 30 months to 6 years (AgeGroup).
+        // Infants are under 18 months, toddlers 18 to 30 months, preschoolers 30 months to 6 years (AgeGroup).
         foreach (var child in DemoData.Children)
         {
             var room = DemoData.Rooms.Single(r => r.Id == child.RoomId);
             var (from, to) = room.AgeGroup switch
             {
+                AgeGroup.Infant => (0, 18),
                 AgeGroup.Toddler => (18, 30),
                 AgeGroup.Preschool => (30, 72),
                 _ => throw new InvalidOperationException($"No age range for {room.AgeGroup} in this test."),
