@@ -1,4 +1,4 @@
-using Alaga.Data;
+﻿using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
@@ -7,6 +7,7 @@ using Alaga.Web.Attendance;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Photos;
+using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,8 @@ public sealed class ServerClassroomStore(
     AttendanceService attendance,
     TabletService tablets,
     ClassroomChanges? changes = null,
-    PhotoLinks? photos = null) : IClassroomStore
+    PhotoLinks? photos = null,
+    ReportService? reports = null) : IClassroomStore
 {
     private const string LockedMessage = "This tablet was locked or is no longer registered.";
 
@@ -74,6 +76,7 @@ public sealed class ServerClassroomStore(
             ?? throw new InvalidOperationException($"No rule pack covers {centre.Province} on {today:yyyy-MM-dd}.");
 
         var day = await attendance.DayAsync(centreId, today, cancellationToken);
+        var reportEntries = reports is null ? [] : await reports.EntriesAsync(centreId, today, cancellationToken);
         return new ClassroomDay(
             centre.Id, centre.Name, today, centre.TimeZoneId,
             new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours),
@@ -100,7 +103,8 @@ public sealed class ServerClassroomStore(
             staff.Select(s => new ClassroomStaff(s.Id, s.FullName, AdultKindOf(s.Kind), s.Qualification != StaffQualification.None)).ToList(),
             GuardRuleBook.ToGuardRules(pack, pack.RatioRules),
             TabletClaims.StaffMemberIdOf(currentUser.User),
-            day.Events);
+            day.Events,
+            reportEntries);
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
@@ -111,6 +115,26 @@ public sealed class ServerClassroomStore(
             new AttendanceInput(
                 entry.Id, centreId, entry.Kind, entry.OccurredAtUtc,
                 entry.ChildId, entry.StaffMemberId, entry.RoomId, entry.Note, PickedUpByContactId: entry.PickedUpBy),
+            cancellationToken);
+        return result.Outcome == AttendanceOutcome.Refused
+            ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>A daily report entry (Milestone 1.3, task 2), through <see cref="ReportService"/>, which keeps the first copy of an entry sent twice.</summary>
+    public async Task<ClassroomSaveResult> SaveReportAsync(ReportEntryRecord entry, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (reports is null)
+        {
+            return ClassroomSaveResult.Refuse("Daily reports aren't available here.");
+        }
+        var result = await reports.RecordAsync(
+            new ReportEntryInput(
+                entry.Id, centreId, entry.ChildId, entry.Kind, entry.OccurredAtUtc, entry.ReplacesEntryId,
+                entry.Meal, entry.Eaten, entry.Text, entry.AmountMl, entry.StartedAtUtc, entry.EndedAtUtc,
+                entry.Bathroom, entry.Mood, entry.TemperatureC, entry.Supply),
             cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
             ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")

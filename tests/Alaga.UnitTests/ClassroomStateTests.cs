@@ -1,4 +1,4 @@
-using Alaga.Data.Entities;
+﻿using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
 using Alaga.Shared.Classroom;
@@ -122,7 +122,7 @@ public class ClassroomStateTests
         var again = state.Add(CheckIn(maya, BusyBees, At(9, 1)), At(9, 1));
         state.MarkSaved(again, At(9, 1));
         Assert.Empty(state.Pending);
-        Assert.Equal(again.Entry.Id, Assert.Single(state.Day.Events).Id);
+        Assert.Equal(again.Id, Assert.Single(state.Day.Events).Id);
         Assert.Equal(1, state.ChildrenPresentIn(BusyBees.Id));
     }
 
@@ -134,7 +134,7 @@ public class ClassroomStateTests
         var second = state.Add(CheckIn(Toddlers[1], BusyBees, At(9)), At(9));
         var otherTablet = CheckIn(Toddlers[2], BusyBees, At(9, 2));
 
-        state.Replace(state.Day with { Events = [Stored(first.Entry), Stored(otherTablet)] });
+        state.Replace(state.Day with { Events = [Stored(first.Entry!), Stored(otherTablet)] });
 
         Assert.Equal([second], state.Pending);
         Assert.Equal(3, state.ChildrenPresentIn(BusyBees.Id));
@@ -240,5 +240,69 @@ public class ClassroomStateTests
         Assert.True(other.IsLate(At(9)));
         ClassroomState.MarkSaving(other);
         Assert.Equal(EntryStatus.Saving, other.Status);
+    }
+
+    private static ReportEntryRecord Note(ClassroomChild child, string text, DateTimeOffset at, Guid? replaces = null) =>
+        new(Guid.NewGuid(), child.Id, ReportEntryKind.Note, at, at, replaces, Text: text);
+
+    [Fact]
+    public void AReport_OpensWithACheckIn_AndNotWithOneUndone()
+    {
+        var checkIn = Stored(CheckIn(Toddlers[0], BusyBees, At(8)));
+        var undone = new AttendanceRecord(Guid.NewGuid(), AttendanceKind.Undone, At(8, 1), At(8, 1), Toddlers[1].Id, UndoesEventId: Guid.Empty);
+        var secondCheckIn = Stored(CheckIn(Toddlers[1], BusyBees, At(8)));
+        var state = NewState(checkIn, secondCheckIn, undone with { UndoesEventId = secondCheckIn.Id });
+
+        Assert.True(state.ReportIsOpen(Toddlers[0].Id));
+        Assert.False(state.ReportIsOpen(Toddlers[1].Id));
+        Assert.False(state.ReportIsOpen(Toddlers[2].Id));
+
+        // A check-in the tablet hasn't sent yet opens the report too.
+        state.Add(CheckIn(Toddlers[2], BusyBees, At(9)), At(9));
+        Assert.True(state.ReportIsOpen(Toddlers[2].Id));
+    }
+
+    [Fact]
+    public void AChildsReport_CountsTheTabletsOwnEntries_AfterStoredOnes_AndTheirCorrections()
+    {
+        var maya = Toddlers[0];
+        var stored = Note(maya, "Stored", At(10));
+        var state = NewState(Stored(CheckIn(maya, BusyBees, At(8))));
+        state.Replace(state.Day with { Reports = [stored, Note(Toddlers[1], "Someone else", At(10))] });
+
+        var own = state.AddReport(Note(maya, "Own", At(10)), At(10));
+        var change = state.AddReport(Note(maya, "Stored, changed", At(10, 5), replaces: stored.Id), At(10, 5));
+        Assert.Equal(["Stored, changed", "Own"], state.ReportFor(maya.Id).Select(e => e.Text));
+        Assert.Same(own, state.PendingReport(own.Id));
+        Assert.Null(state.PendingReport(stored.Id));
+
+        // Confirmed, the entry joins the day's report entries; a fresh day from the store that holds it ends the wait.
+        state.MarkSaved(own, At(10, 6));
+        Assert.Contains(state.Day.ReportEntries, e => e.Id == own.Id && e.ReceivedAtUtc == At(10, 6));
+        state.Replace(state.Day with { Reports = [.. state.Day.ReportEntries, change.Report! with { ReceivedAtUtc = At(10, 7) }] });
+        Assert.Empty(state.Pending);
+        Assert.Equal(["Stored, changed", "Own"], state.ReportFor(maya.Id).Select(e => e.Text));
+    }
+
+    [Fact]
+    public void ARefusedReportEntry_LeavesTheReport()
+    {
+        var maya = Toddlers[0];
+        var state = NewState(Stored(CheckIn(maya, BusyBees, At(8))));
+        var entry = state.AddReport(Note(maya, "Refused", At(10)), At(10));
+        ClassroomState.MarkRefused(entry, "No.");
+        Assert.Empty(state.ReportFor(maya.Id));
+        Assert.Equal(entry.Id, Assert.Single(state.Pending).Id);
+    }
+
+    [Fact]
+    public void ALocalTime_IsTheCentresDay_AndATimeTheClocksSkipMovesOnAnHour()
+    {
+        var state = NewState();
+        Assert.Equal(At(12, 45), state.ToUtc(new TimeOnly(12, 45)));
+
+        // March 8, 2026: Toronto's clocks went from 2:00 to 3:00, so 2:30 didn't happen.
+        var spring = new ClassroomState(state.Day with { Date = new DateOnly(2026, 3, 8) });
+        Assert.Equal(new DateTimeOffset(2026, 3, 8, 7, 30, 0, TimeSpan.Zero), spring.ToUtc(new TimeOnly(2, 30)));
     }
 }

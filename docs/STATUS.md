@@ -120,7 +120,7 @@ an id made on the device, never edited, a correction is a new entry.
 | Task | State | Pull request |
 | --- | --- | --- |
 | 1. Report entries: food, fluids, naps, diapers and toileting, mood, activities, health and temperature, notes and supply alerts, each an entry with an id made on the device; a correction replaces an entry; a child's report opens at check-in; tenant isolation; audit | Merged | #37 |
-| 2. The report on the tablet room screen in `Alaga.Shared`: a child's report, adding entries, bulk entries for selected children (a nap for five at once), and changing an entry (one child's wake time) | Not started | |
+| 2. The report on the tablet room screen in `Alaga.Shared`: a child's report, adding entries, bulk entries for selected children (a nap for five at once), and changing an entry (one child's wake time) | Merged | #38 |
 | 3. Menus: a director enters or uploads a week's menu for a centre; the meals pre-fill and the educator picks only how much was eaten | Not started | |
 | 4. Sending: a centre's send time (local time and time zone), a scheduled send that follows the demo clock, a one-tap send; the parent sees the report on their page and gets it by email | Not started | |
 | 5. Supply alerts reach the parent right away | Not started | |
@@ -191,6 +191,8 @@ Hand checks Claude can't do here. They don't block merging.
 | A tablet's registration is a browser cookie that lasts a year. Clearing the browser's data, private browsing or a new browser on the tablet loses it, and a director registers the device again (the old entry is revoked from Tablets). | Not planned; the native app in 1.7 keeps it in the device's secure storage |
 | An unlocked tablet stays unlocked for 12 hours or until someone presses Lock; there is no lock after a period of no use yet. | With the room screen (task 5), if the pilot asks for it |
 | The lockout counts wrong PINs per staff member per tablet: someone holding a registered tablet can try 5 PINs per staff member every 15 minutes. Revoking the tablet stops it at once. | Not planned; Ravni to decide if a centre-wide limit is wanted |
+| The demo clock banner on a tablet shows the time it had when the page loaded; it catches up at the next page load. The room screen itself uses the moved clock at once. | Not planned; it's a testing tool |
+| On the tablet, a child's report shows only today's entries, so an entry can be changed or removed only on the day. There is no office screen for reports yet. | Not planned yet; Ravni to decide |
 | Interactive pages arrive prerendered, then render again when Blazor starts. A choice made in the organisation menu in that first moment is put back. | Not planned; noted for the pilot |
 
 ## Unverified facts in code

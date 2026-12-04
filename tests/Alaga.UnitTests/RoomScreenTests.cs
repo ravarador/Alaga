@@ -1,4 +1,4 @@
-using Alaga.Data.Entities;
+﻿using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
 using Alaga.Shared.Classroom;
@@ -308,6 +308,156 @@ public class RoomScreenTests : BunitContext
         screen.WaitForAssertion(() => Assert.Equal(2, screen.FindAll("[data-testid=room-tab]").Count));
     }
 
+    [Fact]
+    public void AChildsReport_OpensAtCheckIn_TakesAMeal_ThenAChange_ThenARemoval()
+    {
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("button[aria-label='Report for Toddler 1']"));
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        Assert.Equal("Nothing in today's report yet.", screen.Find("[data-testid=report-empty]").TextContent);
+
+        Button(screen, "Add an entry").Click();
+        Assert.Equal("Meal", screen.Find("[data-testid=report] [id$='-kind']").GetAttribute("value"));
+        screen.Find("[data-testid=report] [id$='-eaten']").Change("Most");
+        screen.Find("[data-testid=report] [id$='-text']").Change("  Rice and beans ");
+        Button(screen, "Save").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Lunch: Rice and beans. Ate most.", screen.Find("[data-testid=report-text]").TextContent));
+        screen.WaitForAssertion(() => Assert.Single(store.SavedReports));
+        var meal = store.SavedReports[0];
+        Assert.Equal((Toddlers[0].Id, ReportEntryKind.Meal, MealKind.Lunch, AmountEaten.Most, "Rice and beans"), (meal.ChildId, meal.Kind, meal.Meal, meal.Eaten, meal.Text));
+        Assert.Equal(time.GetUtcNow(), meal.OccurredAtUtc);
+        // The check-in went first: the report opens with it.
+        Assert.Single(store.Saved);
+
+        screen.Find("button[aria-label='Change the meal at 10:00 AM']").Click();
+        Assert.Equal("Most", screen.Find("[data-testid=report] [id$='-eaten']").GetAttribute("value"));
+        screen.Find("[data-testid=report] [id$='-eaten']").Change("All");
+        Button(screen, "Save the change").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Lunch: Rice and beans. Ate all.", screen.Find("[data-testid=report-text]").TextContent));
+        screen.WaitForAssertion(() => Assert.Equal(2, store.SavedReports.Count));
+        Assert.Equal(meal.Id, store.SavedReports[1].ReplacesEntryId);
+
+        screen.Find("button[aria-label='Remove the meal at 10:00 AM']").Click();
+        Button(screen, "Yes, remove").Click();
+        screen.WaitForAssertion(() => Assert.Single(screen.FindAll("[data-testid=report-empty]")));
+        screen.WaitForAssertion(() => Assert.Equal(3, store.SavedReports.Count));
+        Assert.Equal((ReportEntryKind.Removed, store.SavedReports[1].Id), (store.SavedReports[2].Kind, store.SavedReports[2].ReplacesEntryId));
+
+        // Loaded again from the store, the report is the same.
+        store.Watchers.Single()().GetAwaiter().GetResult();
+        screen.WaitForAssertion(() => Assert.Single(screen.FindAll("[data-testid=report-empty]")));
+    }
+
+    [Fact]
+    public void ANapForFiveAtOnce_ThenOneChildsWakeTime()
+    {
+        // 1.3 checklist: "Log a nap for 5 children at once, then edit one child's wake time."
+        var screen = Render<RoomScreen>();
+        for (var i = 1; i <= 5; i++)
+        {
+            screen.Find($"button[aria-label='Check in Toddler {i}']").Click();
+        }
+        for (var i = 1; i <= 6; i++)
+        {
+            screen.Find($"input[aria-label='Select Toddler {i}']").Change(true);
+        }
+        Button(screen, "Add to the report of selected").Click();
+        screen.Find("#bulk-kind").Change("Nap");
+        screen.Find("#bulk-asleep").Change("09:30");
+        Button(screen, "Save for 6 children").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Added to the report (nap): 5 children. 1 child was not checked in today, so their report isn't open.",
+            screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        screen.WaitForAssertion(() => Assert.Equal(5, store.SavedReports.Count));
+        Assert.Equal(Toddlers.Take(5).Select(t => t.Id), store.SavedReports.Select(e => e.ChildId));
+        Assert.Equal(5, store.SavedReports.Select(e => e.Id).Distinct().Count());
+        Assert.All(store.SavedReports, e => Assert.Equal(new DateTimeOffset(2026, 12, 4, 14, 30, 0, TimeSpan.Zero), e.StartedAtUtc));
+        Assert.All(store.SavedReports, e => Assert.Null(e.EndedAtUtc));
+        Assert.Empty(screen.FindAll("[data-testid=report-form]"));
+
+        // An hour later, Toddler 2 woke at 10:45.
+        time.Advance(TimeSpan.FromHours(1));
+        screen.Find("button[aria-label='Report for Toddler 2']").Click();
+        Assert.Equal("Asleep since 9:30 AM.", screen.Find("[data-testid=report-text]").TextContent);
+        screen.Find("button[aria-label='Change the nap at 9:30 AM']").Click();
+        Assert.Equal("09:30", screen.Find("[data-testid=report] [id$='-asleep']").GetAttribute("value"));
+        screen.Find("[data-testid=report] [id$='-woke']").Change("10:45");
+        Button(screen, "Save the change").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Napped 9:30 AM to 10:45 AM (1 h 15 min).", screen.Find("[data-testid=report-text]").TextContent));
+        screen.WaitForAssertion(() => Assert.Equal(6, store.SavedReports.Count));
+        var change = store.SavedReports[5];
+        Assert.Equal((Toddlers[1].Id, store.SavedReports[1].Id), (change.ChildId, change.ReplacesEntryId));
+        Assert.Equal(new DateTimeOffset(2026, 12, 4, 15, 45, 0, TimeSpan.Zero), change.EndedAtUtc);
+
+        // The others are still asleep.
+        Button(screen, "Close the report").Click();
+        screen.Find("button[aria-label='Report for Toddler 3']").Click();
+        Assert.Equal("Asleep since 9:30 AM.", screen.Find("[data-testid=report-text]").TextContent);
+    }
+
+    [Fact]
+    public void AnEntryTheRulesRefuse_StaysOnTheForm_WithTheReason()
+    {
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        Button(screen, "Add an entry").Click();
+        screen.Find("[data-testid=report] [id$='-kind']").Change("Nap");
+        screen.Find("[data-testid=report] [id$='-asleep']").Change("09:30");
+        screen.Find("[data-testid=report] [id$='-woke']").Change("09:00");
+        Button(screen, "Save").Click();
+        Assert.Equal("The child woke before they fell asleep. Check the times.", screen.Find("[data-testid=report-form-error]").TextContent);
+
+        screen.Find("[data-testid=report] [id$='-woke']").Change("10:30");
+        Button(screen, "Save").Click();
+        Assert.Equal("A nap can't end later than now.", screen.Find("[data-testid=report-form-error]").TextContent);
+        Assert.Empty(store.SavedReports);
+    }
+
+    [Fact]
+    public void AReportEntryTheServerRefuses_SaysWhy_AndLeavesTheReport()
+    {
+        store.NextReport = _ => Task.FromResult(ClassroomSaveResult.Refuse("Toddler isn't checked in today, so their report isn't open yet."));
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        Button(screen, "Add an entry").Click();
+        screen.Find("[data-testid=report] [id$='-kind']").Change("Mood");
+        screen.Find("[data-testid=report] [id$='-mood']").Change("Happy");
+        Button(screen, "Save").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Not saved: Toddler 1: Mood: happy. Toddler isn't checked in today, so their report isn't open yet.",
+            Squash(screen.Find("[data-testid=entry-refused] span").TextContent, keepSpaces: true)));
+        Assert.Single(screen.FindAll("[data-testid=report-empty]"));
+    }
+
+    [Fact]
+    public void ReportEntriesWaitInLine_BehindTheCheckIn_WhenOffline()
+    {
+        var sent = new List<string>();
+        store.Next = _ => throw new HttpRequestException("No connection");
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        Button(screen, "Add an entry").Click();
+        screen.Find("[data-testid=report] [id$='-kind']").Change("Drink");
+        screen.Find("[data-testid=report] [id$='-ml']").Change("120");
+        Button(screen, "Save").Click();
+        // It shows in the report at once, waiting to be sent.
+        Assert.Equal("Drank 120 ml.", screen.Find("[data-testid=report-text]").TextContent);
+        Assert.Empty(store.SavedReports);
+
+        store.Next = e => { sent.Add("check-in"); return Task.FromResult(ClassroomSaveResult.Ok); };
+        store.NextReport = e => { sent.Add("drink"); return Task.FromResult(ClassroomSaveResult.Ok); };
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal(["check-in", "drink"], sent));
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=not-saved], [data-testid=saving]")));
+    }
+
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<RoomScreen> screen, string text) =>
         screen.FindAll("button").Single(b => b.TextContent.Trim() == text);
 
@@ -321,6 +471,11 @@ public class RoomScreenTests : BunitContext
         public ClassroomDay Day { get; set; } = null!;
 
         public List<ClassroomEntry> Saved { get; } = [];
+
+        public List<ReportEntryRecord> SavedReports { get; } = [];
+
+        /// <summary>How the next report entries answer; null saves at once.</summary>
+        public Func<ReportEntryRecord, Task<ClassroomSaveResult>>? NextReport { get; set; }
 
         /// <summary>How the next saves answer; null saves at once.</summary>
         public Func<ClassroomEntry, Task<ClassroomSaveResult>>? Next { get; set; }
@@ -361,7 +516,21 @@ public class RoomScreenTests : BunitContext
                 throw new HttpRequestException("No connection");
             }
             // Received in the order sent, as the server would stamp them.
-            return Task.FromResult(Day with { Events = [.. Saved.Concat(SavedElsewhere).Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))] });
+            return Task.FromResult(Day with
+            {
+                Events = [.. Saved.Concat(SavedElsewhere).Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))],
+                Reports = [.. SavedReports.Select((e, i) => e with { ReceivedAtUtc = e.OccurredAtUtc.AddTicks(i) })],
+            });
+        }
+
+        public async Task<ClassroomSaveResult> SaveReportAsync(ReportEntryRecord entry, CancellationToken cancellationToken = default)
+        {
+            var result = NextReport is null ? ClassroomSaveResult.Ok : await NextReport(entry);
+            if (result.Saved && SavedReports.All(e => e.Id != entry.Id))
+            {
+                SavedReports.Add(entry);
+            }
+            return result;
         }
 
         public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)

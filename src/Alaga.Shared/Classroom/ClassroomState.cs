@@ -16,12 +16,33 @@ public enum EntryStatus
     Refused,
 }
 
-/// <summary>An entry the tablet made that the store hasn't confirmed.</summary>
-public sealed class PendingEntry(ClassroomEntry entry, DateTimeOffset addedAtUtc)
+/// <summary>
+/// An entry the tablet made that the store hasn't confirmed: an attendance entry, or a daily
+/// report entry (Milestone 1.3, task 2). Both wait in one queue, in the order they were made.
+/// </summary>
+public sealed class PendingEntry
 {
-    public ClassroomEntry Entry { get; } = entry;
+    public PendingEntry(ClassroomEntry entry, DateTimeOffset addedAtUtc)
+    {
+        Entry = entry;
+        AddedAtUtc = addedAtUtc;
+    }
 
-    public DateTimeOffset AddedAtUtc { get; } = addedAtUtc;
+    public PendingEntry(ReportEntryRecord report, DateTimeOffset addedAtUtc)
+    {
+        Report = report;
+        AddedAtUtc = addedAtUtc;
+    }
+
+    /// <summary>The attendance entry, or null for a report entry.</summary>
+    public ClassroomEntry? Entry { get; }
+
+    /// <summary>The daily report entry, or null for an attendance entry.</summary>
+    public ReportEntryRecord? Report { get; }
+
+    public Guid Id => Entry?.Id ?? Report!.Id;
+
+    public DateTimeOffset AddedAtUtc { get; }
 
     public EntryStatus Status { get; internal set; } = EntryStatus.Saving;
 
@@ -82,8 +103,8 @@ public sealed class ClassroomState
     {
         ArgumentNullException.ThrowIfNull(day);
         Day = day;
-        var stored = day.Events.Select(e => e.Id).ToHashSet();
-        pending.RemoveAll(p => stored.Contains(p.Entry.Id));
+        var stored = day.Events.Select(e => e.Id).Concat(day.ReportEntries.Select(e => e.Id)).ToHashSet();
+        pending.RemoveAll(p => stored.Contains(p.Id));
         Index();
     }
 
@@ -95,13 +116,30 @@ public sealed class ClassroomState
         return item;
     }
 
-    /// <summary>The store confirmed the entry: it joins the day's events.</summary>
+    /// <summary>A daily report entry the tablet made (Milestone 1.3, task 2): it shows in the report at once.</summary>
+    public PendingEntry AddReport(ReportEntryRecord entry, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var item = new PendingEntry(entry, nowUtc);
+        pending.Add(item);
+        return item;
+    }
+
+    /// <summary>The store confirmed the entry: it joins the day's events or report entries.</summary>
     public void MarkSaved(PendingEntry item, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (pending.Remove(item) && Day.Events.All(e => e.Id != item.Entry.Id))
+        if (!pending.Remove(item))
         {
-            Day = Day with { Events = [.. Day.Events, item.Entry.ToRecord(nowUtc)] };
+            return;
+        }
+        if (item.Entry is { } entry && Day.Events.All(e => e.Id != entry.Id))
+        {
+            Day = Day with { Events = [.. Day.Events, entry.ToRecord(nowUtc)] };
+        }
+        if (item.Report is { } report && Day.ReportEntries.All(e => e.Id != report.Id))
+        {
+            Day = Day with { Reports = [.. Day.ReportEntries, report with { ReceivedAtUtc = nowUtc }] };
         }
     }
 
@@ -139,8 +177,8 @@ public sealed class ClassroomState
     {
         get
         {
-            var toSend = ToSend.ToList();
-            return Day.Events.Concat(toSend.Select((p, i) => p.Entry.ToRecord(DateTimeOffset.MaxValue.AddTicks(i - toSend.Count))));
+            var toSend = ToSend.Where(p => p.Entry is not null).ToList();
+            return Day.Events.Concat(toSend.Select((p, i) => p.Entry!.ToRecord(DateTimeOffset.MaxValue.AddTicks(i - toSend.Count))));
         }
     }
 
@@ -177,7 +215,7 @@ public sealed class ClassroomState
 
     /// <summary>The latest entry about a staff member that isn't confirmed yet.</summary>
     public PendingEntry? PendingForStaff(Guid staffMemberId) =>
-        pending.LastOrDefault(p => p.Entry.StaffMemberId == staffMemberId);
+        pending.LastOrDefault(p => p.Entry is { } e && e.StaffMemberId == staffMemberId);
 
     /// <summary>Children present in a room now.</summary>
     public int ChildrenPresentIn(Guid roomId) => Presence.ChildrenIn(roomId).Count(children.ContainsKey);
@@ -267,6 +305,40 @@ public sealed class ClassroomState
         return (int)total.TotalMinutes;
     }
 
+    /// <summary>
+    /// Whether a child's daily report is open: it opens when they are checked in, and stays open
+    /// after they go home that day (Milestone 1.3, task 1).
+    /// </summary>
+    public bool ReportIsOpen(Guid childId) =>
+        Events.Any(e => e.Kind == AttendanceKind.ChildCheckedIn && e.ChildId == childId && !IsUndone(e.Id));
+
+    /// <summary>
+    /// A child's report as it stands, counting the tablet's own entries not confirmed yet: those sort
+    /// after stored entries made at the same moment, in the order they were made.
+    /// </summary>
+    public IReadOnlyList<ReportEntryRecord> ReportFor(Guid childId)
+    {
+        var toSend = ToSend.Where(p => p.Report is { } r && r.ChildId == childId).ToList();
+        return DailyReport.Current(Day.ReportEntries.Where(e => e.ChildId == childId)
+            .Concat(toSend.Select((p, i) => p.Report! with { ReceivedAtUtc = DateTimeOffset.MaxValue.AddTicks(i - toSend.Count) })));
+    }
+
+    /// <summary>The tablet's own report entry not confirmed yet with this id, if any.</summary>
+    public PendingEntry? PendingReport(Guid entryId) => pending.FirstOrDefault(p => p.Report?.Id == entryId);
+
+    /// <summary>The UTC instant of a local time on the day at the centre; a time skipped by the clocks going forward moves on an hour.</summary>
+    public DateTimeOffset ToUtc(TimeOnly local)
+    {
+        var at = Day.Date.ToDateTime(local, DateTimeKind.Unspecified);
+        if (TimeZone.IsInvalidTime(at))
+        {
+            at = at.AddHours(1);
+        }
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(at, TimeZone), TimeSpan.Zero);
+    }
+
+    private bool IsUndone(Guid eventId) => Events.Any(e => e.Kind == AttendanceKind.Undone && e.UndoesEventId == eventId);
+
     /// <summary>A child's age in whole months on a day: 14 months the day before their 15-month birthday, 15 on it.</summary>
     public static int AgeInMonths(DateOnly dateOfBirth, DateOnly on)
     {
@@ -280,7 +352,7 @@ public sealed class ClassroomState
         return Math.Max(0, months);
     }
 
-    private PendingEntry? LatestPending(Guid childId) => pending.LastOrDefault(p => p.Entry.ChildId == childId);
+    private PendingEntry? LatestPending(Guid childId) => pending.LastOrDefault(p => p.Entry is { } e && e.ChildId == childId);
 
     private void Index()
     {

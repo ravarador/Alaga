@@ -1,0 +1,119 @@
+@using Alaga.Ratios
+@using Alaga.Shared.Reports
+
+@* Milestone 1.3, task 2: one child's daily report on the room screen, under their row: the entries
+   so far, in the order they happened, each with "Change" and "Remove"; and a form to add one. A
+   change or a removal is a new entry that replaces the old one (task 1). *@
+
+<section class="report-panel" data-testid="report" aria-label="@($"{Child.Name}'s report")">
+    <h4>@Child.Name's report</h4>
+    @if (entries.Count == 0)
+    {
+        <p class="muted" data-testid="report-empty">Nothing in today's report yet.</p>
+    }
+    else
+    {
+        <ul class="report-entries">
+            @foreach (var entry in entries)
+            {
+                var pending = State.PendingReport(entry.Id);
+                var time = ReportWords.Time(entry.ShownAtUtc, State.TimeZone);
+                var what = ReportWords.Kind(entry.Kind).ToLowerInvariant();
+                <li data-testid="report-entry">
+                    <span class="report-time">@time</span>
+                    <span class="report-text" data-testid="report-text">@ReportWords.Describe(entry, State.TimeZone)</span>
+                    @if (entry.RecordedBy is { } by)
+                    {
+                        <span class="muted">by @by</span>
+                    }
+                    <SavingNote Entry="pending" Now="Now" Description="@($"{Child.Name}: {ReportWords.Describe(entry, State.TimeZone).TrimEnd('.')}")" />
+                    @if (removing == entry.Id)
+                    {
+                        <span role="group" aria-label="Remove this entry?">
+                            <span>Remove this entry?</span>
+                            <button type="button" class="danger" @onclick="() => RemoveAsync(entry)">Yes, remove</button>
+                            <button type="button" class="secondary" @onclick="() => removing = null">No</button>
+                        </span>
+                    }
+                    else
+                    {
+                        <button type="button" class="secondary" aria-label="@($"Change the {what} at {time}")" @onclick="() => StartChange(entry.Id)">Change</button>
+                        <button type="button" class="secondary" aria-label="@($"Remove the {what} at {time}")" @onclick="() => StartRemove(entry.Id)">Remove</button>
+                    }
+                    @if (changing == entry.Id)
+                    {
+                        <ReportEntryForm IdPrefix="@($"change-{entry.Id:N}")" State="State" Existing="entry"
+                                         OnSave="SaveAsync" OnCancel="() => changing = null" />
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (adding)
+    {
+        <ReportEntryForm IdPrefix="@($"add-{Child.Id:N}")" State="State" OnSave="SaveAsync" OnCancel="() => adding = false" />
+    }
+    else
+    {
+        <div class="report-panel-actions">
+            <button type="button" @onclick="StartAdd">Add an entry</button>
+            <button type="button" class="secondary" @onclick="OnClose">Close the report</button>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ClassroomState State { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ClassroomChild Child { get; set; } = null!;
+
+    [Parameter] public DateTimeOffset Now { get; set; }
+
+    /// <summary>An entry for this child, checked, with no id yet: the room screen gives it one and sends it.</summary>
+    [Parameter] public EventCallback<ReportEntryRecord> OnRecord { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<ReportEntryRecord> entries = [];
+    private bool adding;
+    private Guid? changing;
+    private Guid? removing;
+
+    protected override void OnParametersSet() => entries = State.ReportFor(Child.Id);
+
+    private void StartAdd()
+    {
+        adding = true;
+        changing = null;
+        removing = null;
+    }
+
+    private void StartChange(Guid id)
+    {
+        changing = id;
+        adding = false;
+        removing = null;
+    }
+
+    private void StartRemove(Guid id)
+    {
+        removing = id;
+        changing = null;
+    }
+
+    private async Task SaveAsync(ReportEntryRecord entry)
+    {
+        adding = false;
+        changing = null;
+        await OnRecord.InvokeAsync(entry);
+        entries = State.ReportFor(Child.Id);
+    }
+
+    private async Task RemoveAsync(ReportEntryRecord entry)
+    {
+        removing = null;
+        await OnRecord.InvokeAsync(new ReportEntryRecord(Guid.Empty, Child.Id, ReportEntryKind.Removed, Now, Now, entry.Id));
+        entries = State.ReportFor(Child.Id);
+    }
+}

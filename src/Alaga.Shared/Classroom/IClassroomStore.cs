@@ -27,6 +27,13 @@ public interface IClassroomStore
     Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sends one daily report entry (Milestone 1.3, task 2), on the same terms as
+    /// <see cref="SaveAsync"/>. The screen sends report entries and attendance entries in the
+    /// order they were made, so a child's check-in reaches the store before their first entry.
+    /// </summary>
+    Task<ClassroomSaveResult> SaveReportAsync(ReportEntryRecord entry, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Calls <paramref name="onChanged"/> when the centre's attendance changes on another device,
     /// until the result is disposed (Milestone 1.2, task 6). The screen then loads the day again.
     /// A store that can't tell returns a watcher that never calls.
@@ -42,10 +49,15 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="TimeZoneId">The centre's time zone, for local times and the reduced-ratio windows.</param>
 /// <param name="UnlockedBy">The staff member who unlocked the tablet, or null.</param>
 /// <param name="Events">The day's stored attendance events.</param>
+/// <param name="Reports">The day's stored daily report entries, corrections included (Milestone 1.3, task 2).</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
-    GuardRules Rules, Guid? UnlockedBy, IReadOnlyList<AttendanceRecord> Events);
+    GuardRules Rules, Guid? UnlockedBy, IReadOnlyList<AttendanceRecord> Events,
+    IReadOnlyList<ReportEntryRecord>? Reports = null)
+{
+    public IReadOnlyList<ReportEntryRecord> ReportEntries => Reports ?? [];
+}
 
 public sealed record ClassroomRoom(Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity, RestPeriod? RestPeriod = null);
 

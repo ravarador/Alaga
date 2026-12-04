@@ -1,4 +1,4 @@
-namespace Alaga.Ratios;
+﻿namespace Alaga.Ratios;
 
 /// <summary>
 /// What a daily report entry records (Milestone 1.3, task 1; build plan, "1.3 Daily reports").
@@ -296,7 +296,9 @@ public static class ReportEntryRules
 /// <summary>
 /// A child's report as it stands: the entries in the order they happened, with each correction in
 /// place of the entry it replaces and removed entries taken out. When two devices correct the same
-/// entry, the later correction stands.
+/// entry, the later correction stands. A correction keeps the time it was made, which the rules
+/// check against (a nap can't end later than when it was recorded), but in the report it stands at
+/// the time of the entry it corrects: lunch corrected at 3 pm is still lunch at noon.
 /// </summary>
 public static class DailyReport
 {
@@ -304,6 +306,7 @@ public static class DailyReport
     {
         ArgumentNullException.ThrowIfNull(entries);
         var all = entries.ToList();
+        var byId = all.GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
         var hidden = new HashSet<Guid>();
         foreach (var corrections in all.Where(e => e.ReplacesEntryId is not null).GroupBy(e => e.ReplacesEntryId!.Value))
         {
@@ -316,7 +319,21 @@ public static class DailyReport
 
         return all
             .Where(e => e.Kind != ReportEntryKind.Removed && !hidden.Contains(e.Id))
-            .OrderBy(e => e.ShownAtUtc).ThenBy(e => e.ReceivedAtUtc).ThenBy(e => e.Id)
+            .Select(e => (Entry: e, First: FirstOf(e, byId)))
+            .Select(x => (Entry: x.Entry.ReplacesEntryId is null ? x.Entry : x.Entry with { OccurredAtUtc = x.First.OccurredAtUtc }, x.First))
+            .OrderBy(x => x.Entry.ShownAtUtc).ThenBy(x => x.First.ReceivedAtUtc).ThenBy(x => x.First.Id)
+            .Select(x => x.Entry)
             .ToList();
+    }
+
+    /// <summary>The entry a chain of corrections started from, as far back as the entries given go.</summary>
+    private static ReportEntryRecord FirstOf(ReportEntryRecord entry, Dictionary<Guid, ReportEntryRecord> byId)
+    {
+        var seen = new HashSet<Guid> { entry.Id };
+        while (entry.ReplacesEntryId is { } replaced && byId.TryGetValue(replaced, out var earlier) && seen.Add(earlier.Id))
+        {
+            entry = earlier;
+        }
+        return entry;
     }
 }
