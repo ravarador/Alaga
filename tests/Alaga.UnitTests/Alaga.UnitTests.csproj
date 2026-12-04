@@ -29,4 +29,8 @@
     <ProjectReference Include="..\..\src\Alaga.Web\Alaga.Web.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\Alaga.Tests\TestData\sample-children-40.csv" Link="TestData\sample-children-40.csv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

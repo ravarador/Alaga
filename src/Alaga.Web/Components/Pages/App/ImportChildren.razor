@@ -1,0 +1,248 @@
+@page "/app/children/import"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@using Alaga.Web.Children
+@using Alaga.Web.Children.Import
+@inject ChildrenService ChildrenData
+@inject ChildImportService Importer
+
+@* Milestone 1.1, task 3. A director imports a centre's children from a spreadsheet saved as CSV:
+   a preview shows what each row will do, by line number, before anything is saved. *@
+
+<PageTitle>Import children · @Product.Name</PageTitle>
+<p class="back"><a href="app/children">← Children</a></p>
+<h1>Import children from a spreadsheet</h1>
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="import-not-allowed">Only owners, regional managers and directors can import children.</p>
+}
+else
+{
+    @if (result is not null)
+    {
+        <p class="notice" role="status" data-testid="import-result">@result</p>
+        <p><a href="app/children" data-testid="see-children">See the children</a></p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="import-error">@error</p>
+    }
+
+    <ol class="steps">
+        <li>
+            <a href="@ChildImportEndpoints.TemplatePath.TrimStart('/')" download="@ChildImportEndpoints.TemplateFileName" target="_blank" data-testid="template-link">Download the template</a>
+            and fill in one row per child. Only first name, last name and date of birth are required.
+            Write dates as year-month-day, for example 2025-02-04, and separate several allergies with a semicolon.
+            The room must match one of the centre's rooms by name.
+        </li>
+        <li>Save it as CSV. In Excel: File, Save As, "CSV UTF-8".</li>
+        <li>
+            @if (centres.Count > 1)
+            {
+                <label for="import-centre">Centre</label>
+                <select id="import-centre" @bind="centreId" @bind:after="Reset">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.CentreId">@centre.CentreName</option>
+                    }
+                </select>
+            }
+            <label for="import-file">Choose the file</label>
+            <InputFile id="import-file" accept=".csv,text/csv" OnChange="ChooseAsync" disabled="@busy" />
+        </li>
+    </ol>
+    <p class="hint">Restrictions on who may pick a child up, such as a court order, aren't imported: add them on the child's page, with the reason.</p>
+
+    @if (preview is not null)
+    {
+        <section aria-labelledby="preview-heading" data-testid="import-preview">
+            <h2 id="preview-heading">@fileName</h2>
+            <p data-testid="import-summary">@SummaryOf(preview)</p>
+            @if (preview.IgnoredColumns.Count > 0)
+            {
+                <p class="hint" data-testid="ignored-columns">These columns aren't in the template and were ignored: @string.Join(", ", preview.IgnoredColumns).</p>
+            }
+
+            <div class="actions">
+                <button type="button" @onclick="ImportAsync" disabled="@(busy || preview.Ready == 0)" data-testid="import-button">
+                    Import @Plural(preview.Ready, "child", "children")
+                </button>
+            </div>
+
+            <table data-testid="import-rows">
+                <thead>
+                    <tr><th>Line</th><th>Child</th><th>Date of birth</th><th>Room</th><th>Guardians and contacts</th><th>Health</th><th>What happens</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in preview.Rows)
+                    {
+                        <tr class="@RowClass(row.State)" data-testid="import-row">
+                            <td>@row.Row.Line</td>
+                            <td>@row.Row.DisplayName</td>
+                            <td class="date">@(row.Row.DateOfBirth?.ToString("yyyy-MM-dd") ?? "")</td>
+                            <td>@(row.RoomName ?? row.Row.RoomName ?? "No room yet")</td>
+                            <td>@string.Join(", ", row.Row.Contacts.Select(c => $"{c.FullName} ({c.Relationship})"))</td>
+                            <td>@string.Join(", ", row.Row.Alerts.Select(a => a.IsSevere ? $"{a.Name} (severe)" : a.Name))</td>
+                            <td data-testid="import-row-state">
+                                @switch (row.State)
+                                {
+                                    case RowState.Ready:
+                                        <span>Will be added</span>
+                                        break;
+                                    case RowState.AlreadyHere:
+                                        <span>Already here, skipped</span>
+                                        break;
+                                    default:
+                                        <ul class="problems">
+                                            @foreach (var problem in row.Problems)
+                                            {
+                                                <li>@problem</li>
+                                            }
+                                        </ul>
+                                        break;
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+}
+
+@code {
+    private List<CentreChildren>? centres;
+    private Guid centreId;
+    private byte[]? file;
+    private string? fileName;
+    private ImportPreview? preview;
+    private string? result;
+    private string? error;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        centres = (await ChildrenData.LoadListAsync()).Where(c => c.CanManage).ToList();
+        if (centres.Count > 0)
+        {
+            centreId = centres[0].CentreId;
+        }
+    }
+
+    private async Task ChooseAsync(InputFileChangeEventArgs e)
+    {
+        Reset();
+        if (e.File.Size > ChildImportFile.MaxBytes)
+        {
+            error = $"The file is larger than {ChildImportFile.MaxBytes / 1024 / 1024} MB. Split it into smaller files.";
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            using var stream = new MemoryStream();
+            await e.File.OpenReadStream(ChildImportFile.MaxBytes).CopyToAsync(stream);
+            file = stream.ToArray();
+            fileName = e.File.Name;
+            await PreviewAsync();
+        }
+        catch (IOException)
+        {
+            error = "The file couldn't be read. Choose it again.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task PreviewAsync()
+    {
+        if (file is null)
+        {
+            return;
+        }
+        try
+        {
+            var checkedFile = await Importer.PreviewAsync(centreId, file);
+            if (checkedFile.Error is not null)
+            {
+                error = checkedFile.Error;
+                preview = null;
+            }
+            else
+            {
+                preview = checkedFile;
+            }
+        }
+        catch (ChildrenRefusedException refused)
+        {
+            error = refused.Message;
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        if (file is null)
+        {
+            return;
+        }
+        busy = true;
+        error = null;
+        try
+        {
+            var done = await Importer.ImportAsync(centreId, file);
+            var centreName = preview?.CentreName;
+            result = $"Imported {Plural(done.ChildrenAdded, "child", "children")} into {centreName}, with {Plural(done.ContactsAdded, "new guardian or contact", "new guardians and contacts")}."
+                + (done.ContactsReused > 0 ? $" {Plural(done.ContactsReused, "contact was", "contacts were")} already in Alaga and linked." : "")
+                + (done.AlreadyHere + done.Skipped > 0 ? $" Skipped {done.AlreadyHere + done.Skipped}." : "");
+            preview = null;
+            file = null;
+        }
+        catch (ChildrenRefusedException refused)
+        {
+            error = refused.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Reset()
+    {
+        file = null;
+        fileName = null;
+        preview = null;
+        result = null;
+        error = null;
+    }
+
+    private static string RowClass(RowState state) => state switch
+    {
+        RowState.Ready => "ready",
+        RowState.AlreadyHere => "skipped",
+        _ => "problem",
+    };
+
+    private static string SummaryOf(ImportPreview preview)
+    {
+        var parts = new List<string> { $"{Plural(preview.Ready, "child", "children")} ready to import into {preview.CentreName}." };
+        if (preview.AlreadyHere > 0)
+        {
+            parts.Add($"{Plural(preview.AlreadyHere, "child is", "children are")} already here and will be skipped.");
+        }
+        if (preview.WithProblems > 0)
+        {
+            parts.Add($"{Plural(preview.WithProblems, "row has", "rows have")} problems and will be skipped; fix them in the file and import it again.");
+        }
+        return string.Join(" ", parts);
+    }
+
+    private static string Plural(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
+}
