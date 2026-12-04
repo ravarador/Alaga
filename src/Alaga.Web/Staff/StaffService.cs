@@ -25,7 +25,7 @@ public static class StaffAccess
 public sealed record StaffRow(
     Guid Id, Guid CentreId, string FullName, string? Phone, string? Email,
     StaffKind Kind, StaffQualification Qualification, string? QualificationReference,
-    DateOnly? StartDate, DateOnly? EndDate, bool IsCurrent);
+    DateOnly? StartDate, DateOnly? EndDate, bool IsCurrent, bool HasPin = false);
 
 public sealed record CentreStaff(Guid CentreId, string CentreName, IReadOnlyList<StaffRow> Current, IReadOnlyList<StaffRow> Former)
 {
@@ -58,7 +58,7 @@ public sealed class StaffService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             .OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
             .Select(s => new StaffRow(
                 s.Id, s.CentreId, s.FullName, s.Phone, s.Email, s.Kind, s.Qualification, s.QualificationReference,
-                s.StartDate, s.EndDate, s.IsCurrent(today)))
+                s.StartDate, s.EndDate, s.IsCurrent(today), s.PinHash != null))
             .ToList();
 
         return centres

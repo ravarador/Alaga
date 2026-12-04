@@ -1,0 +1,296 @@
+@page "/app/tablets"
+@attribute [Authorize(Policy = AppAreas.TabletsPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Data.Entities
+@using Alaga.Web.Tablets
+@using Microsoft.AspNetCore.Identity
+@inject TabletService TabletData
+@inject Alaga.Web.Staff.StaffService StaffData
+@inject SignInManager<AlagaUser> SignInManager
+@inject NavigationManager Navigation
+@inject TimeProvider Time
+
+@* Milestone 1.2, task 4 (docs/design/phase-1-spike.md, section 5). Server-rendered with plain
+   forms, because registering a tablet sets a cookie on this device and ends the director's own
+   sign-in here, which only a full request can do. *@
+
+<PageTitle>Tablets · @Product.Name</PageTitle>
+<h1>Classroom tablets</h1>
+<p class="lead">
+    Staff unlock a classroom tablet with their own PIN. A PIN works only on a registered tablet at
+    the staff member's centre. Five wrong PINs lock that person out on that tablet for
+    @TabletRules.LockoutLength.TotalMinutes.ToString("0") minutes, or until you clear it here.
+</p>
+
+@if (status is not null)
+{
+    <p class="notice" role="status" data-testid="tablets-status">@status</p>
+}
+@if (error is not null)
+{
+    <p class="error" role="alert" data-testid="tablets-error">@error</p>
+}
+
+@if (centres.Count == 0)
+{
+    <p data-testid="no-centres">There are no centres you manage tablets for.</p>
+}
+
+@foreach (var centre in centres)
+{
+    <section aria-labelledby="@($"tablets-{centre.CentreId}")" data-testid="centre-tablets">
+        <h2 id="@($"tablets-{centre.CentreId}")">@centre.CentreName</h2>
+
+        @if (centre.Lockouts.Count > 0)
+        {
+            <h3>Locked out</h3>
+            <ul class="lockouts">
+                @foreach (var lockout in centre.Lockouts)
+                {
+                    <li data-testid="lockout">
+                        <span><strong>@lockout.StaffName</strong> on @lockout.TabletName, until @Alaga.Shared.DisplayTime.Format(lockout.LockedUntilUtc)</span>
+                        <form method="post" @formname="@($"clear-{lockout.TabletId}-{lockout.StaffMemberId}")" @onsubmit="() => ClearAsync(lockout)">
+                            <AntiforgeryToken />
+                            <button type="submit" class="secondary">Clear lockout</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (centre.Tablets.Count == 0)
+        {
+            <p data-testid="no-tablets">No tablets registered yet.</p>
+        }
+        else
+        {
+            <table class="tablets">
+                <thead>
+                    <tr><th scope="col">Tablet</th><th scope="col">Registered</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var tablet in centre.Tablets)
+                    {
+                        <tr data-testid="tablet-row">
+                            <td>@tablet.Name</td>
+                            <td>@Alaga.Shared.DisplayTime.Format(tablet.RegisteredAtUtc)</td>
+                            <td data-testid="tablet-status">@(tablet.RevokedAtUtc is { } revoked ? $"Revoked {Alaga.Shared.DisplayTime.Format(revoked)}" : "In use")</td>
+                            <td>
+                                @if (tablet.RevokedAtUtc is null)
+                                {
+                                    <form method="post" @formname="@($"revoke-{tablet.Id}")" @onsubmit="() => RevokeAsync(tablet)">
+                                        <AntiforgeryToken />
+                                        <button type="submit" class="secondary" aria-label="@($"Revoke {tablet.Name}")">Revoke</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+
+@if (centres.Count > 0)
+{
+    <section class="tablet-form" aria-labelledby="pin-heading">
+        <h2 id="pin-heading">Staff PINs</h2>
+        <p>
+            Choose a PIN of @TabletRules.MinPinLength to @TabletRules.MaxPinLength digits for a staff member and
+            tell them it in person. Only staff with a PIN appear on their centre's tablets.
+        </p>
+        @if (pinStaff.Count == 0)
+        {
+            <p data-testid="no-pin-staff">Add staff on the Staff page first.</p>
+        }
+        else
+        {
+            <ul class="pins" data-testid="pin-list">
+                @foreach (var member in pinStaff)
+                {
+                    <li data-testid="pin-row"><strong>@member.FullName</strong>, @member.CentreName: @(member.HasPin ? "PIN set" : "no PIN")</li>
+                }
+            </ul>
+            <form method="post" @formname="pin" @onsubmit="SetPinAsync" novalidate>
+                <AntiforgeryToken />
+                <label for="pin-staff">Staff member</label>
+                <select id="pin-staff" name="Pin.StaffMemberId">
+                    @foreach (var member in pinStaff)
+                    {
+                        <option value="@member.Id" selected="@(member.Id == Pin?.StaffMemberId)">@member.FullName (@member.CentreName)</option>
+                    }
+                </select>
+                <label for="pin-value">New PIN</label>
+                <input id="pin-value" name="Pin.Value" type="password" inputmode="numeric" autocomplete="off" maxlength="@TabletRules.MaxPinLength" />
+                <label for="pin-again">The same PIN again</label>
+                <input id="pin-again" name="Pin.Again" type="password" inputmode="numeric" autocomplete="off" maxlength="@TabletRules.MaxPinLength" />
+                <div class="buttons">
+                    <button type="submit" name="Pin.Action" value="set">Set PIN</button>
+                    <button type="submit" name="Pin.Action" value="remove" class="secondary">Remove PIN</button>
+                </div>
+            </form>
+        }
+    </section>
+
+    <section class="tablet-form" aria-labelledby="register-heading">
+        <h2 id="register-heading">Use this device as a classroom tablet</h2>
+        <p>
+            Do this on the tablet itself. You'll be signed out on this device, and from then on staff
+            unlock it with their PIN. You can revoke it here at any time.
+        </p>
+        <form method="post" @formname="register" @onsubmit="RegisterAsync" novalidate>
+            <AntiforgeryToken />
+            @if (centres.Count > 1)
+            {
+                <label for="register-centre">Centre</label>
+                <select id="register-centre" name="Register.CentreId">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.CentreId">@centre.CentreName</option>
+                    }
+                </select>
+            }
+            else
+            {
+                <input type="hidden" name="Register.CentreId" value="@centres[0].CentreId" />
+            }
+            <label for="register-name">Tablet name</label>
+            <input id="register-name" name="Register.Name" maxlength="@ClassroomTablet.MaxNameLength" placeholder="Busy Bees tablet" />
+            <button type="submit">Use this device as a tablet</button>
+        </form>
+    </section>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "register")]
+    private RegisterForm? Register { get; set; }
+
+    [SupplyParameterFromForm(FormName = "pin")]
+    private PinForm? Pin { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")]
+    private string? Done { get; set; }
+
+    private IReadOnlyList<CentreTablets> centres = [];
+    private IReadOnlyList<PinStaff> pinStaff = [];
+    private string? status;
+    private string? error;
+
+    private sealed record PinStaff(Guid Id, string FullName, string CentreName, bool HasPin);
+
+    protected override async Task OnInitializedAsync()
+    {
+        status = Done switch
+        {
+            "revoked" => "Tablet revoked. It can't be unlocked any more.",
+            "cleared" => "Lockout cleared. They can try their PIN again now.",
+            "pin-set" => "PIN set.",
+            "pin-removed" => "PIN removed.",
+            _ => null,
+        };
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        centres = await TabletData.LoadAsync();
+        var staff = await StaffData.LoadAsync();
+        pinStaff = staff
+            .SelectMany(c => c.Current.Select(s => new PinStaff(s.Id, s.FullName, c.CentreName, s.HasPin)))
+            .ToList();
+    }
+
+    private async Task RegisterAsync()
+    {
+        TabletAuthentication.DeviceCredential credential;
+        try
+        {
+            credential = await TabletData.RegisterAsync(Register?.CentreId ?? Guid.Empty, Register?.Name);
+        }
+        catch (TabletRefusedException e)
+        {
+            error = e.Message;
+            return;
+        }
+        TabletAuthentication.WriteDeviceCredential(HttpContext, credential, Time.GetUtcNow());
+        // The tablet mustn't stay signed in as the director.
+        await SignInManager.SignOutAsync();
+        // Outside any try/catch: in a static page this redirect ends the request.
+        Navigation.NavigateTo(TabletAuthentication.UnlockPath + "?registered=true", forceLoad: true);
+    }
+
+    private async Task RevokeAsync(TabletRow tablet)
+    {
+        try
+        {
+            await TabletData.RevokeAsync(tablet.Id);
+        }
+        catch (TabletRefusedException e)
+        {
+            error = e.Message;
+            return;
+        }
+        Navigation.NavigateTo("/app/tablets?done=revoked");
+    }
+
+    private async Task ClearAsync(LockoutRow lockout)
+    {
+        try
+        {
+            await TabletData.ClearLockoutAsync(lockout.TabletId, lockout.StaffMemberId);
+        }
+        catch (TabletRefusedException e)
+        {
+            error = e.Message;
+            return;
+        }
+        Navigation.NavigateTo("/app/tablets?done=cleared");
+    }
+
+    private async Task SetPinAsync()
+    {
+        if (Pin?.StaffMemberId is not { } staffId)
+        {
+            error = "Choose a staff member.";
+            return;
+        }
+        var remove = Pin.Action == "remove";
+        if (!remove && Pin.Value != Pin.Again)
+        {
+            error = "The two PINs don't match. Type the same PIN twice.";
+            return;
+        }
+        try
+        {
+            await TabletData.SetPinAsync(staffId, remove ? null : Pin.Value ?? "");
+        }
+        catch (TabletRefusedException e)
+        {
+            error = e.Message;
+            return;
+        }
+        Navigation.NavigateTo($"/app/tablets?done={(remove ? "pin-removed" : "pin-set")}");
+    }
+
+    private sealed class RegisterForm
+    {
+        public Guid CentreId { get; set; }
+
+        public string? Name { get; set; }
+    }
+
+    private sealed class PinForm
+    {
+        public Guid? StaffMemberId { get; set; }
+
+        public string? Value { get; set; }
+
+        public string? Again { get; set; }
+
+        public string? Action { get; set; }
+    }
+}

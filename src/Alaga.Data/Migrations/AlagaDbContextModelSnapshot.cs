@@ -126,6 +126,9 @@ namespace Alaga.Data.Migrations
                     b.Property<DateTimeOffset>("ReceivedAtUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<Guid?>("RecordedByStaffMemberId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("RecordedByUserId")
                         .HasColumnType("uniqueidentifier");
 
@@ -133,6 +136,9 @@ namespace Alaga.Data.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("StaffMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TabletId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("UndoesEventId")
@@ -144,11 +150,15 @@ namespace Alaga.Data.Migrations
 
                     b.HasIndex("CentreId", "RoomId");
 
+                    b.HasIndex("CentreId", "TabletId");
+
                     b.HasIndex("CentreId", "UndoesEventId");
 
                     b.HasIndex("OrganisationId", "CentreId");
 
                     b.HasIndex("OrganisationId", "ChildId");
+
+                    b.HasIndex("OrganisationId", "RecordedByStaffMemberId");
 
                     b.HasIndex("OrganisationId", "StaffMemberId");
 
@@ -365,6 +375,50 @@ namespace Alaga.Data.Migrations
                     b.HasIndex("OrganisationId", "ContactId");
 
                     b.ToTable("ChildContacts", (string)null);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.ClassroomTablet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RegisteredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("RegisteredByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("RevokedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("RevokedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CentreId", "Name");
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.ToTable("ClassroomTablets", (string)null);
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.Contact", b =>
@@ -856,6 +910,9 @@ namespace Alaga.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("PinHash")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Qualification")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -875,6 +932,55 @@ namespace Alaga.Data.Migrations
                     b.HasIndex("OrganisationId", "CentreId");
 
                     b.ToTable("Staff", (string)null);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.TabletUnlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ClearedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("StaffMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TabletId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CentreId", "TabletId");
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.HasIndex("OrganisationId", "StaffMemberId");
+
+                    b.HasIndex("TabletId", "StaffMemberId", "OccurredAtUtc");
+
+                    b.ToTable("TabletUnlocks", null, t =>
+                        {
+                            t.HasTrigger("TR_TabletUnlocks_AppendOnly");
+
+                            t.HasCheckConstraint("CK_TabletUnlocks_ClearedBy", "([Outcome] = 'Cleared') OR [ClearedByUserId] IS NULL");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -975,6 +1081,12 @@ namespace Alaga.Data.Migrations
                         .HasPrincipalKey("CentreId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Alaga.Data.Entities.ClassroomTablet", null)
+                        .WithMany()
+                        .HasForeignKey("CentreId", "TabletId")
+                        .HasPrincipalKey("CentreId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Alaga.Data.Entities.AttendanceEvent", null)
                         .WithMany()
                         .HasForeignKey("CentreId", "UndoesEventId")
@@ -991,6 +1103,12 @@ namespace Alaga.Data.Migrations
                     b.HasOne("Alaga.Data.Entities.Child", null)
                         .WithMany()
                         .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Alaga.Data.Entities.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "RecordedByStaffMemberId")
                         .HasPrincipalKey("OrganisationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 
@@ -1057,6 +1175,24 @@ namespace Alaga.Data.Migrations
                     b.Navigation("Child");
 
                     b.Navigation("Contact");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.ClassroomTablet", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Centre", "Centre")
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Centre");
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.Contact", b =>
@@ -1161,6 +1297,36 @@ namespace Alaga.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Centre");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.TabletUnlock", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.ClassroomTablet", null)
+                        .WithMany()
+                        .HasForeignKey("CentreId", "TabletId")
+                        .HasPrincipalKey("CentreId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Centre", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "StaffMemberId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

@@ -49,6 +49,12 @@ public class AttendanceEvent : ITenantOwned
     /// <summary>The account signed in when it was recorded. No foreign key: the event outlives the account.</summary>
     public Guid? RecordedByUserId { get; set; }
 
+    /// <summary>The classroom tablet it was recorded on, if any (Milestone 1.2, task 4).</summary>
+    public Guid? TabletId { get; set; }
+
+    /// <summary>On a tablet, the staff member who unlocked it with their PIN.</summary>
+    public Guid? RecordedByStaffMemberId { get; set; }
+
     public AttendanceRecord ToRecord() =>
         new(Id, Kind, OccurredAtUtc, ReceivedAtUtc, ChildId, StaffMemberId, RoomId, UndoesEventId);
 }

@@ -1,5 +1,6 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Alaga.Data.Entities;
+using Alaga.Web.Tablets;
 using Microsoft.AspNetCore.Authorization;
 
 namespace Alaga.Web.Identity;
@@ -45,6 +46,8 @@ public static class AppAreas
 
     public const string StaffPolicy = "Area.Staff";
 
+    public const string TabletsPolicy = "Area.Tablets";
+
     public const string BillingPolicy = "Area.Billing";
 
     public const string PeoplePolicy = "Area.People";
@@ -75,6 +78,11 @@ public static class AppAreas
         StaffPolicy, "Staff", "/app/staff",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
+    /// <summary>Classroom tablets and staff PINs: owners, regional managers and directors (Milestone 1.2, task 4).</summary>
+    public static readonly AppArea Tablets = new(
+        TabletsPolicy, "Tablets", "/app/tablets",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
+
     public static readonly AppArea Billing = new(
         BillingPolicy, "Billing", "/app/billing",
         new HashSet<Role> { Role.Owner, Role.Director, Role.BillingAdmin });
@@ -91,7 +99,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Staff, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Staff, Tablets, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current
@@ -100,14 +108,22 @@ public static class AppAreas
     public static IReadOnlyList<AppArea> MenuFor(ClaimsPrincipal user) =>
         [Home, .. All.Where(a => a != Home && a.Allows(user))];
 
-    /// <summary>Adds one authorization policy per area.</summary>
+    /// <summary>
+    /// Adds one authorization policy per area, and makes the default policy (plain
+    /// <c>[Authorize]</c>) refuse a classroom tablet's session: a tablet unlocked with a PIN reaches
+    /// only the tablet screens, never the office ones (milestone 1.2, task 4).
+    /// </summary>
     public static AuthorizationBuilder AddAppAreaPolicies(this AuthorizationBuilder builder)
     {
+        builder.SetDefaultPolicy(new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => !TabletClaims.IsTablet(context.User))
+            .Build());
         foreach (var area in All)
         {
             builder.AddPolicy(area.Policy, policy => policy
                 .RequireAuthenticatedUser()
-                .RequireAssertion(context => area.Allows(context.User)));
+                .RequireAssertion(context => !TabletClaims.IsTablet(context.User) && area.Allows(context.User)));
         }
         return builder;
     }

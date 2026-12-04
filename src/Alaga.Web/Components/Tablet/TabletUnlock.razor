@@ -1,0 +1,131 @@
+@page "/tablet"
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Web.Tablets
+@using Microsoft.AspNetCore.Authentication
+@inject TabletService Tablets
+@inject NavigationManager Navigation
+@inject TimeProvider Time
+
+@* Milestone 1.2, task 4: a classroom tablet's lock screen. A staff member picks their name and
+   types their PIN. Server-rendered with a plain form, so unlocking works on a weak connection and
+   sets the tablet's session cookie (docs/design/phase-1-spike.md, section 5). *@
+
+<PageTitle>Unlock · @Product.Name</PageTitle>
+
+<AccountPage>
+    @if (tablet is null)
+    {
+        <h1>Not a classroom tablet</h1>
+        <p data-testid="not-a-tablet">
+            This device isn't registered as a classroom tablet, or its registration was revoked.
+            A director can register it: sign in, open Tablets, and choose "Use this device as a tablet".
+        </p>
+        <p><a href="/signin">Sign in</a></p>
+    }
+    else
+    {
+        <h1>@tablet.TabletName</h1>
+        <p class="muted" data-testid="tablet-centre">@tablet.CentreName</p>
+
+        @if (Registered && error is null)
+        {
+            <p class="notice" role="status" data-testid="tablet-registered">This device is now a classroom tablet. You've been signed out here.</p>
+        }
+        @if (Locked && error is null)
+        {
+            <p class="notice" role="status" data-testid="tablet-locked">Locked.</p>
+        }
+        @if (error is not null)
+        {
+            <p class="error" role="alert" data-testid="unlock-error">@error</p>
+        }
+
+        @if (staff.Count == 0)
+        {
+            <p data-testid="no-pins">No staff here have a PIN yet. A director sets PINs on the Tablets page.</p>
+        }
+        else
+        {
+            <form method="post" @formname="unlock" @onsubmit="UnlockAsync" novalidate>
+                <AntiforgeryToken />
+                <fieldset class="who">
+                    <legend>Who are you?</legend>
+                    @foreach (var member in staff)
+                    {
+                        <label class="person">
+                            <input type="radio" name="Input.StaffMemberId" value="@member.Id" checked="@(member.Id == Input?.StaffMemberId)" />
+                            @member.FullName
+                        </label>
+                    }
+                </fieldset>
+                <label for="pin">Your PIN</label>
+                <input id="pin" name="Input.Pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+                       maxlength="@TabletRules.MaxPinLength" />
+                <button type="submit">Unlock</button>
+            </form>
+        }
+    }
+</AccountPage>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "unlock")]
+    private UnlockForm? Input { get; set; }
+
+    [SupplyParameterFromQuery]
+    private bool Registered { get; set; }
+
+    [SupplyParameterFromQuery]
+    private bool Locked { get; set; }
+
+    private TabletIdentity? tablet;
+    private IReadOnlyList<TabletStaff> staff = [];
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        tablet = await Tablets.IdentifyAsync(TabletAuthentication.ReadDeviceCredential(HttpContext));
+        if (tablet is null)
+        {
+            return;
+        }
+        staff = await Tablets.StaffForAsync(tablet);
+    }
+
+    private async Task UnlockAsync()
+    {
+        if (tablet is null)
+        {
+            return;
+        }
+        if (Input?.StaffMemberId is not { } staffMemberId)
+        {
+            error = "Choose your name.";
+            return;
+        }
+
+        var result = await Tablets.UnlockAsync(tablet, staffMemberId, Input.Pin);
+        if (!result.Succeeded)
+        {
+            error = result.Message;
+            return;
+        }
+
+        await HttpContext.SignInAsync(TabletAuthentication.Scheme, result.Principal!, new AuthenticationProperties
+        {
+            IsPersistent = true,
+            ExpiresUtc = Time.GetUtcNow() + TabletAuthentication.SessionLength,
+        });
+        // Outside any try/catch: in a static page this redirect ends the request.
+        Navigation.NavigateTo(TabletAuthentication.HomePath, forceLoad: true);
+    }
+
+    private sealed class UnlockForm
+    {
+        public Guid? StaffMemberId { get; set; }
+
+        public string? Pin { get; set; }
+    }
+}

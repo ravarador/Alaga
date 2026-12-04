@@ -119,8 +119,8 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
 
     /// <summary>Milestone 0.2, task 5: each test login sees a different menu.</summary>
     [Theory]
-    [InlineData("owner@demo.alaga.test", "Today|Rooms|Children|Staff|Billing|People|Organisation|Audit log")]
-    [InlineData("director@demo.alaga.test", "Today|Rooms|Children|Staff|Billing|People|Audit log")]
+    [InlineData("owner@demo.alaga.test", "Today|Rooms|Children|Staff|Tablets|Billing|People|Organisation|Audit log")]
+    [InlineData("director@demo.alaga.test", "Today|Rooms|Children|Staff|Tablets|Billing|People|Audit log")]
     [InlineData("educator@demo.alaga.test", "Today|Rooms|Children")]
     [InlineData("billing@demo.alaga.test", "Today|Billing")]
     [InlineData("parent@demo.alaga.test", "Today|My children")]

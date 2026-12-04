@@ -48,6 +48,13 @@ public class StaffMember : ITenantOwned
     /// <summary>The last day of work, once they have left.</summary>
     public DateOnly? EndDate { get; set; }
 
+    /// <summary>
+    /// The staff member's tablet PIN, hashed with ASP.NET Core Identity's password hasher (salted
+    /// and slow), or null when none is set (Milestone 1.2, task 4). A PIN works only on a
+    /// registered classroom tablet of the staff member's centre.
+    /// </summary>
+    public string? PinHash { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public bool IsCurrent(DateOnly today) => EndDate is null || EndDate >= today;
