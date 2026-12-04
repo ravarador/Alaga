@@ -12,14 +12,22 @@ Standing instructions for every Claude session in this repository. Read this fil
   looks wrong, say so and ask.
 - The product and build plans live outside the repository, in the project's shared folder
   ("Alaga — Product & Build Plan.md" and "Build plan.md"), with the Dec 2, 2026 audit beside
-  them. Where the audit and the build plan disagree, `docs/DECISIONS.md` says which one applies.
+  them. Ravni accepted the audit's recommendations on Dec 4, 2026, so where the audit and the
+  build plan disagree, the audit applies unless `docs/DECISIONS.md` says otherwise.
 
 ## How to pick work
 
 1. Take the first task in `docs/STATUS.md` whose state is "Next" or "Not started", in order.
-   Don't start a later task, and don't add features the build plan doesn't ask for.
+   Skip a task whose state says "Needs from Ravni" and take the next one; come back to it once
+   Ravni has supplied what it needs (decision 2026-12-04). Don't add features that neither the
+   build plan nor the accepted audit asks for.
 2. Mark it "In progress" in the same branch as the work.
 3. When it is done, mark it "Merged" with the pull request number in the same pull request.
+4. Milestone checklists and gates don't stop work: keep building while Ravni's checks wait
+   (decision 2026-12-04). When Ravni reports a check that fails, fixing it becomes the next task.
+5. Work continuously: after a merge, take the next task without waiting to be asked, and post a
+   short summary of each merge in the project thread. Stop only for something that needs Ravni,
+   and say exactly what it is.
 
 ## Definition of done
 
