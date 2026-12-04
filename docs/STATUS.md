@@ -65,7 +65,7 @@ milestone's tasks are split into rows when it starts.
 | Task | State | Pull request |
 | --- | --- | --- |
 | 1. Design spike: offline scope (check-in, daily report entries and sleep checks, queued until the connection returns), render mode per audience (family site as server-rendered forms, office screens interactive, educators on the hybrid app early), app sign-in and tablet registration. One screen tried on a throttled connection. Written to `docs/design/phase-1-spike.md` (H5, H6, M1) | Merged | #20 |
-| 2. Ratio specification from the licensing manual and O. Reg. 137/15: rest-period and reduced ratios, who counts, minimum adults, mixed-age limits, family age groups (H3). The advisor's review is in "Waiting on Ravni" | Not started | |
+| 2. Ratio specification from the licensing manual and O. Reg. 137/15: rest-period and reduced ratios, who counts, minimum adults, mixed-age limits, family age groups (H3). Written to `docs/design/ratio-spec.md`. The advisor's review is in "Waiting on Ravni" | Merged | #21 |
 
 ### Milestones
 
@@ -94,6 +94,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
+| The advisor reviews `docs/design/ratio-spec.md`, especially the seven questions in section 5 and every UNVERIFIED value from Schedules 1 and 4 | #21 |
 | On a real tablet or phone, open Organisation, turn Wi-Fi off for a minute while typing, then on again; compare with `docs/design/phase-1-spike.md` section 1 | #20 |
 | After the staging setup: add `dbcreator` for the runner's account (`deploy/README.md` step 5), run **Actions → Back up staging → Run workflow**; the log ends with "Backed up and restored alagadb". Then restore one `.bak` to a copy in SSMS and open it (the 0.4 checklist item) | #19 |
 | From the accepted audit: your weekly hours (C2); director conversations, a shadow day, an advisor and pilot centres (C1); a one-page financial model (H9); incorporation, lawyer, agreements and insurance (M8); the domain and a sending domain (M1, L5); production hosting (M6); Google Play and Apple accounts before 1.7 (H7) | Decision 2026-12-04 |
