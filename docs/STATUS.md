@@ -4,7 +4,7 @@ The single source of truth for what is built. Update it in the same pull request
 States: **Merged** (on main), **In progress**, **Next** (the one to take), **Not started**.
 Milestone checklists are in the build plan; each milestone is done when its checklist passes.
 
-Last updated: 2026-12-02
+Last updated: 2026-12-04
 
 ## Phase 0 · Foundations
 
@@ -53,12 +53,40 @@ Application Insights" becomes "Your visit shows in the server's IIS log".
 | --- | --- | --- |
 | 1. Deploy on each green `main`: publish for Windows, then a runner on the server takes the sites offline, migrates, copies and checks the status pages | Merged | #17 |
 | 2. Public HTTPS address for the website, so phones and passkeys work | Not started. Needs from Ravni: the domain, and how the server is reached from the internet | |
-| 3. Nightly database backup, and a restore to a copy to prove it works | Not started | |
+| 3. Nightly database backup, and a restore to a copy to prove it works | Next | |
 
-## Phases 1 to 5
+## Phase 1 · Paperless centre, as re-cut by the audit (decision 2026-12-04)
 
-Not started. The audit proposes changes to Phase 1 that Ravni has not decided yet; see
-`DECISIONS.md`.
+Each milestone's checklist is in the build plan; the audit's changes are added to it. A
+milestone's tasks are split into rows when it starts.
+
+### Before 1.2
+
+| Task | State | Pull request |
+| --- | --- | --- |
+| 1. Design spike: offline scope (check-in, daily report entries and sleep checks, queued until the connection returns), render mode per audience (family site as server-rendered forms, office screens interactive, educators on the hybrid app early), app sign-in and tablet registration. One screen tried on a throttled connection. Written to `docs/design/` (H5, H6, M1) | Not started | |
+| 2. Ratio specification from the licensing manual and O. Reg. 137/15: rest-period and reduced ratios, who counts, minimum adults, mixed-age limits, family age groups (H3). The advisor's review is in "Waiting on Ravni" | Not started | |
+
+### Milestones
+
+| Milestone | State | Pull request |
+| --- | --- | --- |
+| 1.1 Children and families, plus a thin parent view, email delivery through an interface (development outbox until a provider exists), photo storage with profile photos, and a minimal staff record with a qualified flag (M7, H3) | Not started | |
+| 1.2 Check-in, check-out and live ratios, plus staff room sign-in, built to the spike's design and the ratio specification (H3, H5) | Not started | |
+| 1.3 Daily reports | Not started | |
+| 1.4 Photos and consent; photos only, no video (M5) | Not started | |
+| 1.5 Family web app, reduced to messaging and announcements (M7) | Not started | |
+| 1.6 Safety records, with PDF generation for signed incident reports (M7) | Not started | |
+| 1.7 Android app with offline mode and a TestFlight build, four to five weeks, starting on .NET 11 (H1, H5, H7). Store accounts are in "Waiting on Ravni" | Not started | |
+| 1.8 Pilot preparation, with a scoped external security test first (H8). Needs from Ravni: the pilot agreement, a security tester, production hosting | Not started. Needs from Ravni | |
+
+The audit also asks to reorder 1.3 to 1.6 by what directors rank as most painful (M2). Until
+Ravni has those conversations, the order above stands.
+
+## Phases 2 to 5
+
+Not started. The audit's changes to them (H4, M3, M4, H1, H8) are recorded in `DECISIONS.md` and
+are applied when each phase starts.
 
 ## Waiting on Ravni
 
@@ -66,6 +94,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
+| From the accepted audit: your weekly hours (C2); director conversations, a shadow day, an advisor and pilot centres (C1); a one-page financial model (H9); incorporation, lawyer, agreements and insurance (M8); the domain and a sending domain (M1, L5); production hosting (M6); Google Play and Apple accounts before 1.7 (H7) | Decision 2026-12-04 |
 | Staging setup on your server, `deploy/README.md` steps 1 to 7, then the first deploy from Actions: `http://localhost/status` on the server shows the API running in Staging with the database connected, and `owner@demo.alaga.test` signs in. Untested here: IIS, the Hosting Bundle, the app pools' and runner's Windows logins to SQL Server, folder permissions, the runner service, WebSockets through IIS | #17 |
 | After the #15 checks, open Audit log as `owner@demo.alaga.test` and as `director@demo.alaga.test`: each change shows who made it and when, in Ontario time; the director sees only Sunrise Main Street's changes | #16 |
 | Milestone 0.3 checklist: as `director@demo.alaga.test`, on Rooms add "Toddler 2" (toddler): it shows 1:5 and a maximum group of 15. Change its capacity to 20: a warning that the maximum group is 15. Sign in as `owner@maple.alaga.test`: Toddler 2 isn't there. As `owner@demo.alaga.test`, rename a centre on Organisation | #15 |

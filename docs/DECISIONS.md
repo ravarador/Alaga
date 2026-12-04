@@ -5,6 +5,8 @@ without asking. "Audit" refers to the plan audit of Dec 2, 2026 in the project's
 
 | Date | Decision | Why, or source |
 | --- | --- | --- |
+| 2026-12-04 | Accept the audit's recommendations: yearly .NET upgrade slot and .NET 11 before Milestone 1.7 (H1); a design spike before 1.2 that settles offline scope, render mode per audience, app sign-in and device registration, using the audit's recommended answers (H5, H6, M1); a written ratio specification before 1.2 (H3); Phase 1 re-cut as the audit lists it (M7, M5, H3, H7); a scoped external security test before 1.8 and the privacy assessment before Gate 2 (H8); hold the CWELCC fee design until a pilot centre shares its fee schedule (H4); the 2027 regulation changes (M3); the low issues L1 to L6. | Ravni, project thread: "accept the audit's recommendations, skip blocked tasks, keep building past checklists" |
+| 2026-12-04 | Skip a task that waits on Ravni and take the next one; keep building while milestone checklists and gates wait. This overrides the audit's hard Gate 0 (C1) for building: work continues without signed centres. Real children's records still need the pilot agreements of Milestone 1.8. | Same message. Claude's reading: "keep building past checklists" was said after Claude raised the cost of building without pilot feedback, so it wins over C1's "stop building" |
 | 2026-12-02 | Staging runs on Ravni's own Windows server with IIS, not Azure (settles audit M6 for staging). | Ravni, decision card in the project thread |
 | 2026-12-02 | Claude may merge its own pull requests, but only when CI is green. Hand checks are listed in the pull request and don't block the merge. | Ravni, project thread |
 | 2026-12-02 | Track work in `docs/STATUS.md`, this file and `CLAUDE.md`. | Ravni, project thread |
@@ -13,14 +15,14 @@ without asking. "Audit" refers to the plan audit of Dec 2, 2026 in the project's
 | 2026-11-04 | No centre of our own: two or three outside pilot centres act as design partners. | Product plan, Nov 4 revision |
 | 2026-11-01 | Stack: .NET 10, Blazor, .NET MAUI Blazor Hybrid, SQL Server (Azure SQL in production), Azure Canada Central. | Product plan |
 
-## Proposed in the audit, not yet decided
+## Audit items that need Ravni's own numbers or actions
 
-These change the plan beyond Phase 0. Don't act on them until Ravni decides.
+Accepted on 2026-12-04, but only Ravni can supply them. Listed in `STATUS.md` under "Waiting on
+Ravni".
 
-- Make Gate 0 a hard gate (audit C1).
-- Re-baseline all dates from real weekly hours (C2).
-- Yearly .NET upgrade slot; move to .NET 11 before Milestone 1.7 (H1).
-- Offline scope, render mode and app sign-in decided in a design spike before Milestone 1.2 (H5, H6).
-- Re-cut Phase 1 (M7, M5, H3, H7) and move the security test before Milestone 1.8 (H8).
-- Hold the CWELCC fee design until a pilot centre shares its templates (H4).
-- Hosting for production: Azure as planned, or an own server like staging (M6; staging decided 2026-12-02).
+- Real weekly hours, to re-baseline the dates with a 20% buffer (C2).
+- Director conversations, a shadow day, an advisor and pilot centres (C1).
+- A one-page financial model: price, monthly cost, runway, continue-or-stop rule per gate (H9).
+- Incorporation, lawyer, agreements, insurance, then store and Stripe accounts (M8, H7).
+- The domain and a verified sending domain (M1, L5).
+- Production hosting: Azure as planned, or an own server like staging (M6).
