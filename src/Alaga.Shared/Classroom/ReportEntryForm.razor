@@ -1,4 +1,4 @@
-@using System.Globalization
+﻿@using System.Globalization
 @using Alaga.Ratios
 @using Alaga.Shared.Reports
 @inject TimeProvider Time
@@ -23,7 +23,7 @@
     {
         case ReportEntryKind.Meal:
             <label for="@Id("meal")">Which meal</label>
-            <select id="@Id("meal")" @bind="meal">
+            <select id="@Id("meal")" value="@meal" @onchange="ChangeMeal">
                 @foreach (var option in Enum.GetValues<MealKind>())
                 {
                     <option value="@option">@ReportWords.Meal(option)</option>
@@ -39,6 +39,10 @@
             </select>
             <label for="@Id("text")">Food (optional)</label>
             <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            @if (prefilled is not null && text == prefilled)
+            {
+                <p class="hint" data-testid="menu-prefilled">From today's menu.</p>
+            }
             break;
         case ReportEntryKind.Drink:
             <label for="@Id("ml")">Amount (ml)</label>
@@ -141,6 +145,10 @@
     private Supply? supply;
     private string? error;
     private Guid? filledFrom;
+    private bool started;
+
+    /// <summary>The food the menu filled in, while the educator hasn't typed over it.</summary>
+    private string? prefilled;
 
     private string Id(string field) => $"{IdPrefix}-{field}";
 
@@ -149,6 +157,15 @@
 
     protected override void OnParametersSet()
     {
+        // A new entry starts on the meal it's likely to be, with today's menu filled in
+        // (Milestone 1.3, task 3), so for a meal the educator picks only how much was eaten.
+        if (Existing is null && !started)
+        {
+            started = true;
+            meal = State.MealAt(Time.GetUtcNow());
+            FillFromMenu();
+        }
+
         // A correction starts from the entry as it stands.
         if (Existing is { } entry && filledFrom != entry.Id)
         {
@@ -173,7 +190,40 @@
         {
             kind = chosen;
             error = null;
+            // The menu's food belongs to a meal, not to a note or an activity.
+            if (prefilled is not null && text == prefilled)
+            {
+                text = null;
+                prefilled = null;
+            }
+            if (kind == ReportEntryKind.Meal && Existing is null)
+            {
+                FillFromMenu();
+            }
         }
+    }
+
+    private void ChangeMeal(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<MealKind>(e.Value?.ToString(), out var chosen))
+        {
+            meal = chosen;
+            if (Existing is null)
+            {
+                FillFromMenu();
+            }
+        }
+    }
+
+    /// <summary>Puts the menu's food for the meal in, unless the educator typed something of their own.</summary>
+    private void FillFromMenu()
+    {
+        if (!string.IsNullOrWhiteSpace(text) && text != prefilled)
+        {
+            return;
+        }
+        prefilled = State.MenuFood(meal);
+        text = prefilled;
     }
 
     private async Task SaveAsync()

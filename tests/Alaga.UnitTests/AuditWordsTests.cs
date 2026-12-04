@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Alaga.Data.Entities;
 using Alaga.Web.Auditing;
 using Alaga.Web.Identity;
@@ -145,4 +145,23 @@ public class AuditWordsTests
                 .. roles.Select(r => new Claim(AlagaClaims.Role, AlagaClaims.RoleValue(r.Role, r.CentreId))),
             ],
             authenticationType: "Identity.Application"));
+
+    [Fact]
+    public void AMenuItem_IsNamedByItsFood_WithItsDayAndMeal()
+    {
+        // Milestone 1.3, task 3.
+        var added = $$$"""
+            {"CentreId":{"new":"{{{CentreId}}}"},"CreatedAtUtc":{"new":"2026-12-04T16:00:00+00:00"},"Date":{"new":"2026-12-07"},
+             "Food":{"new":"Chicken, rice and peas"},"Id":{"new":"aaaaaaaa-0000-4000-8000-000000000001"},"Meal":{"new":"AfternoonSnack"},
+             "OrganisationId":{"new":"22222222-2222-4222-8222-222222222222"}}
+            """;
+        var (summary, details) = AuditWords.Describe("MenuItem", AuditAction.Added, added, currentName: null);
+        Assert.Equal("Added menu item Chicken, rice and peas", summary);
+        Assert.Equal(["Day: Monday, December 7, 2026", "Meal: Afternoon snack"], details);
+
+        var changed = """{"Food":{"old":"Pasta","new":"Lentil soup"}}""";
+        (summary, details) = AuditWords.Describe("MenuItem", AuditAction.Modified, changed, currentName: null);
+        Assert.Equal("Changed menu item Lentil soup", summary);
+        Assert.Equal(["Food: Pasta → Lentil soup"], details);
+    }
 }

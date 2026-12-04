@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Alaga.Data.Entities;
 using Alaga.Web.Identity;
 
@@ -21,6 +21,9 @@ public static class SetupAccess
         AlagaClaims.RolesOf(user).Any(r => r.Role == Role.Owner);
 
     public static bool CanManageRooms(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
+
+    /// <summary>Who enters a centre's menu (Milestone 1.3, task 3): the same people who set up its rooms.</summary>
+    public static bool CanManageMenus(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
 
     public static bool CanSeeRooms(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomViewers, centreId);
 

@@ -6,6 +6,7 @@ using Alaga.Shared.Classroom;
 using Alaga.Web.Attendance;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
+using Alaga.Web.Menus;
 using Alaga.Web.Photos;
 using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
@@ -77,6 +78,7 @@ public sealed class ServerClassroomStore(
 
         var day = await attendance.DayAsync(centreId, today, cancellationToken);
         var reportEntries = reports is null ? [] : await reports.EntriesAsync(centreId, today, cancellationToken);
+        var menu = await MenuService.DayAsync(db, centreId, today, cancellationToken);
         return new ClassroomDay(
             centre.Id, centre.Name, today, centre.TimeZoneId,
             new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours),
@@ -104,7 +106,8 @@ public sealed class ServerClassroomStore(
             GuardRuleBook.ToGuardRules(pack, pack.RatioRules),
             TabletClaims.StaffMemberIdOf(currentUser.User),
             day.Events,
-            reportEntries);
+            reportEntries,
+            menu);
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)

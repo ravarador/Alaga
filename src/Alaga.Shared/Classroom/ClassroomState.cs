@@ -1,4 +1,4 @@
-using Alaga.Data.Entities;
+﻿using Alaga.Data.Entities;
 using Alaga.Ratios;
 
 namespace Alaga.Shared.Classroom;
@@ -325,6 +325,38 @@ public sealed class ClassroomState
 
     /// <summary>The tablet's own report entry not confirmed yet with this id, if any.</summary>
     public PendingEntry? PendingReport(Guid entryId) => pending.FirstOrDefault(p => p.Report?.Id == entryId);
+
+    /// <summary>What the day's menu serves for a meal, or null when the menu doesn't say (Milestone 1.3, task 3).</summary>
+    public string? MenuFood(MealKind meal) => Day.TodaysMenu.FirstOrDefault(m => m.Meal == meal)?.Food;
+
+    /// <summary>
+    /// The meal a new meal entry starts on, so the educator rarely has to choose it: of the meals
+    /// on today's menu, the last one whose usual time has begun, or the first on the menu before
+    /// then; with no menu, the meal whose usual time it is. The usual times are only for this
+    /// starting choice, not a rule: breakfast until 9:30, morning snack until 11:00, lunch until
+    /// 1:30 pm, afternoon snack until 4:30 pm, then dinner.
+    /// </summary>
+    public MealKind MealAt(DateTimeOffset nowUtc)
+    {
+        var local = LocalTime(nowUtc);
+        var started = MealStarts.Where(m => m.Starts <= local).Select(m => m.Meal).ToList();
+        var onMenu = Day.TodaysMenu.Select(m => m.Meal).ToHashSet();
+        if (onMenu.Count == 0)
+        {
+            return started[^1];
+        }
+        var begun = started.Where(onMenu.Contains).ToList();
+        return begun.Count > 0 ? begun[^1] : MealStarts.Select(m => m.Meal).First(onMenu.Contains);
+    }
+
+    private static readonly (MealKind Meal, TimeOnly Starts)[] MealStarts =
+    [
+        (MealKind.Breakfast, TimeOnly.MinValue),
+        (MealKind.MorningSnack, new TimeOnly(9, 30)),
+        (MealKind.Lunch, new TimeOnly(11, 0)),
+        (MealKind.AfternoonSnack, new TimeOnly(13, 30)),
+        (MealKind.Dinner, new TimeOnly(16, 30)),
+    ];
 
     /// <summary>The UTC instant of a local time on the day at the centre; a time skipped by the clocks going forward moves on an hour.</summary>
     public DateTimeOffset ToUtc(TimeOnly local)

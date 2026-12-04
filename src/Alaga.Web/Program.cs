@@ -1,4 +1,4 @@
-using Alaga.Data;
+﻿using Alaga.Data;
 using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
@@ -6,6 +6,7 @@ using Alaga.Shared;
 using Alaga.Shared.Status;
 using Alaga.Web;
 using Alaga.Web.Children.Import;
+using Alaga.Web.Menus;
 using Alaga.Web.Photos;
 using Alaga.Web.Tablets;
 using Alaga.Web.Components;
@@ -101,6 +102,7 @@ builder.Services.AddScoped<Alaga.Web.Staff.StaffService>();
 builder.Services.AddScoped<Alaga.Web.Family.FamilyService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
 builder.Services.AddScoped<Alaga.Web.Reports.ReportService>();
+builder.Services.AddScoped<Alaga.Web.Menus.MenuService>();
 builder.Services.AddScoped<Alaga.Web.Tablets.TabletService>();
 builder.Services.AddScoped<Alaga.Shared.Classroom.IClassroomStore, Alaga.Web.Classroom.ServerClassroomStore>();
 builder.Services.AddSingleton<Alaga.Web.Classroom.ClassroomChanges>();
@@ -156,6 +158,7 @@ app.MapTabletLockEndpoint();
 app.MapPasskeyEndpoints();
 app.MapOrganisationSwitchEndpoint();
 app.MapChildImportTemplate();
+app.MapMenuTemplate();
 app.MapPhotoEndpoint();
 if (app.Environment.IsDevelopment() && app.Services.GetService<DevelopmentOutbox>() is not null)
 {

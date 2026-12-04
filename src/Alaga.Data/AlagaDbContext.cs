@@ -1,4 +1,4 @@
-using Alaga.Data.Auditing;
+﻿using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Data.Tenancy;
@@ -83,6 +83,8 @@ public class AlagaDbContext(
     public DbSet<AttendanceEvent> AttendanceEvents => Set<AttendanceEvent>();
 
     public DbSet<ReportEntry> ReportEntries => Set<ReportEntry>();
+
+    public DbSet<MenuItem> MenuItems => Set<MenuItem>();
 
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
@@ -662,6 +664,28 @@ public class AlagaDbContext(
             // A centre's day, and one child's entries, read in the order they happened.
             entity.HasIndex(e => new { e.CentreId, e.OccurredAtUtc });
             entity.HasIndex(e => new { e.ChildId, e.OccurredAtUtc });
+        });
+
+        modelBuilder.Entity<MenuItem>(entity =>
+        {
+            entity.ToTable("MenuItems", t => t.HasCheckConstraint("CK_MenuItems_Food", "LEN([Food]) > 0"));
+            entity.Property(e => e.Meal).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Food).HasMaxLength(MenuItem.MaxFoodLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the item's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One lunch a day at a centre; also how a day's menu is read.
+            entity.HasIndex(e => new { e.CentreId, e.Date, e.Meal }).IsUnique();
         });
 
         modelBuilder.Entity<RulePack>(entity =>

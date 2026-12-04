@@ -320,6 +320,9 @@ public class RoomScreenTests : BunitContext
 
         Button(screen, "Add an entry").Click();
         Assert.Equal("Meal", screen.Find("[data-testid=report] [id$='-kind']").GetAttribute("value"));
+        // At 10:00 with no menu, a meal starts as the morning snack.
+        Assert.Equal("MorningSnack", screen.Find("[data-testid=report] [id$='-meal']").GetAttribute("value"));
+        screen.Find("[data-testid=report] [id$='-meal']").Change("Lunch");
         screen.Find("[data-testid=report] [id$='-eaten']").Change("Most");
         screen.Find("[data-testid=report] [id$='-text']").Change("  Rice and beans ");
         Button(screen, "Save").Click();
@@ -456,6 +459,44 @@ public class RoomScreenTests : BunitContext
         time.Tick();
         screen.WaitForAssertion(() => Assert.Equal(["check-in", "drink"], sent));
         screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=not-saved], [data-testid=saving]")));
+    }
+
+    [Fact]
+    public void TodaysMenu_PreFillsLunch_SoTheEducatorPicksOnlyHowMuchWasEaten()
+    {
+        // 1.3 checklist: "Upload this week's menu; lunch pre-fills and the educator only picks how much was eaten."
+        store.Day = store.Day with { Menu = [new MenuMeal(MealKind.Lunch, "Chicken, rice and peas"), new MenuMeal(MealKind.AfternoonSnack, "Apple slices")] };
+        time.Advance(TimeSpan.FromHours(2)); // 12:00 in Toronto
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        Button(screen, "Add an entry").Click();
+
+        Assert.Equal("Lunch", screen.Find("[data-testid=report] [id$='-meal']").GetAttribute("value"));
+        Assert.Equal("Chicken, rice and peas", screen.Find("[data-testid=report] [id$='-text']").GetAttribute("value"));
+        Assert.Equal("From today's menu.", screen.Find("[data-testid=menu-prefilled]").TextContent);
+        screen.Find("[data-testid=report] [id$='-eaten']").Change("Most");
+        Button(screen, "Save").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Lunch: Chicken, rice and peas. Ate most.", screen.Find("[data-testid=report-text]").TextContent));
+        var lunch = Assert.Single(store.SavedReports);
+        Assert.Equal((MealKind.Lunch, "Chicken, rice and peas", AmountEaten.Most), (lunch.Meal, lunch.Text, lunch.Eaten));
+
+        // Another meal brings its own food; a meal with nothing on the menu leaves the food empty.
+        Button(screen, "Add an entry").Click();
+        screen.Find("[data-testid=report] [id$='-meal']").Change("AfternoonSnack");
+        Assert.Equal("Apple slices", screen.Find("[data-testid=report] [id$='-text']").GetAttribute("value"));
+        screen.Find("[data-testid=report] [id$='-meal']").Change("Dinner");
+        Assert.Null(screen.Find("[data-testid=report] [id$='-text']").GetAttribute("value"));
+        Assert.Empty(screen.FindAll("[data-testid=menu-prefilled]"));
+
+        // What the educator types stays; and the menu's food doesn't follow into a note.
+        screen.Find("[data-testid=report] [id$='-text']").Change("Leftover pasta");
+        screen.Find("[data-testid=report] [id$='-meal']").Change("Lunch");
+        Assert.Equal("Leftover pasta", screen.Find("[data-testid=report] [id$='-text']").GetAttribute("value"));
+        Button(screen, "Cancel").Click();
+        Button(screen, "Add an entry").Click();
+        screen.Find("[data-testid=report] [id$='-kind']").Change("Note");
+        Assert.Null(screen.Find("[data-testid=report] [id$='-text']").GetAttribute("value"));
     }
 
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<RoomScreen> screen, string text) =>

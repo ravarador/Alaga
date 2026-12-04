@@ -364,6 +364,35 @@ public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task TheDay_CarriesTodaysMenu_ForMealEntries()
+    {
+        // Milestone 1.3, task 3: the menu of the centre's today, not tomorrow's, and not another centre's.
+        var place = await SavedPlaceAsync("Classroom menu");
+        var (_, _, grace) = await UnlockedAsync(place);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Toronto")).DateTime);
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id)))
+        {
+            MenuItem Item(Guid centreId, DateOnly date, MealKind meal, string food) => new()
+            {
+                Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, CentreId = centreId, Date = date, Meal = meal,
+                Food = food, CreatedAtUtc = DateTimeOffset.UtcNow,
+            };
+            db.MenuItems.AddRange(
+                Item(place.Centre.Id, today, MealKind.Lunch, "Chicken, rice and peas"),
+                Item(place.Centre.Id, today, MealKind.MorningSnack, "Banana"),
+                Item(place.Centre.Id, today.AddDays(1), MealKind.Lunch, "Pasta"),
+                Item(place.OtherCentreChild.CentreId, today, MealKind.Lunch, "West lunch"));
+            await db.SaveChangesAsync();
+        }
+
+        var day = await (await StoreForAsync(grace)).LoadDayAsync();
+
+        Assert.Equal(
+            [new MenuMeal(MealKind.MorningSnack, "Banana"), new MenuMeal(MealKind.Lunch, "Chicken, rice and peas")],
+            day.TodaysMenu);
+    }
+
+    [Fact]
     public async Task EntriesAboutAnotherCentreOrOrganisation_AreRefused()
     {
         var place = await SavedPlaceAsync("Classroom refused");
