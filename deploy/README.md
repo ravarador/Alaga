@@ -165,6 +165,23 @@ become `.json.txt`. If your SQL Server isn't `localhost\SQLEXPRESS`, change `Ser
 }
 ```
 
+### 6a. The photo folder
+
+Profile photos are kept as files, outside the site's folder so a deploy never replaces them, and
+only the website's app pool may read or change them. By default the website uses
+`C:\ProgramData\Alaga\photos`. PowerShell as admin:
+
+```powershell
+New-Item -ItemType Directory -Force C:\ProgramData\Alaga\photos
+# Only the website, administrators and Windows itself; not every user of the server.
+icacls C:\ProgramData\Alaga\photos /inheritance:r /grant "IIS AppPool\AlagaWeb:(OI)(CI)M" /grant "Administrators:(OI)(CI)F" /grant "SYSTEM:(OI)(CI)F"
+```
+
+To keep them somewhere else, create that folder with the same rights and add
+`"Photos": { "Root": "D:\\AlagaPhotos" }` to the website's `appsettings.Staging.json`. The nightly
+database backup doesn't include photos: copy this folder with the backups if staging photos matter.
+Not tested here: these commands and the app pool's rights were not run on Windows.
+
 ### 7. Turn on deploys
 
 On GitHub, open **Settings → Secrets and variables → Actions → Variables** and add two repository

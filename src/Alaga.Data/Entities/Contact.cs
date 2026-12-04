@@ -30,6 +30,9 @@ public class Contact : ITenantOwned
 
     public AlagaUser? User { get; set; }
 
+    /// <summary>The profile photo in the photo store, if there is one. Shown only through short-lived links.</summary>
+    public Guid? ProfilePhotoId { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public List<ChildContact> Children { get; } = [];

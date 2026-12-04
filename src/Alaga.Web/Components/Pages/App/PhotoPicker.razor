@@ -1,0 +1,51 @@
+@using Alaga.Web.Photos
+@using Microsoft.AspNetCore.Components.Forms
+
+@* Choose, replace or remove a profile photo (Milestone 1.1, task 5). The file is read here and
+   handed on; the service checks who may change it and turns it into the photo that is kept. *@
+
+<span class="photo-picker">
+    <label class="choose" for="@Id">
+        @(HasPhoto ? "Change photo" : "Add a photo")
+        <span class="visually-hidden"> for @Name</span>
+    </label>
+    <InputFile id="@Id" class="visually-hidden" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" data-testid="photo-input" />
+    @if (HasPhoto)
+    {
+        <ConfirmRemove What="@($"the photo of {Name}")" OnConfirmed="OnRemove" />
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>Whose photo it is, for the labels: "Change photo for Maya".</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    [Parameter] public bool HasPhoto { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback<byte[]> OnChosen { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback OnRemove { get; set; }
+
+    /// <summary>A message when the file can't even be sent, for example because it is too large.</summary>
+    [Parameter, EditorRequired] public EventCallback<string> OnRefused { get; set; }
+
+    private async Task ChosenAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file.Size > PhotoProcessor.MaxUploadBytes)
+        {
+            await OnRefused.InvokeAsync($"The photo is larger than {PhotoProcessor.MaxUploadBytes / 1024 / 1024} MB.");
+            return;
+        }
+        using var buffer = new MemoryStream();
+        await using (var stream = file.OpenReadStream(PhotoProcessor.MaxUploadBytes))
+        {
+            await stream.CopyToAsync(buffer);
+        }
+        await OnChosen.InvokeAsync(buffer.ToArray());
+    }
+}

@@ -122,7 +122,7 @@ public class StaffTests
     {
         var currentUser = new CurrentUser { User = user };
         var noDatabase = new NoDatabase();
-        return new(noDatabase, currentUser, new ChildrenService(noDatabase, currentUser, TimeProvider.System), TimeProvider.System);
+        return new(noDatabase, currentUser, new ChildrenService(noDatabase, currentUser, TimeProvider.System, TestPhotos.Links(), new TestPhotos.MemoryStore()), TimeProvider.System);
     }
 
     private sealed class NoDatabase : IDbContextFactory<AlagaDbContext>

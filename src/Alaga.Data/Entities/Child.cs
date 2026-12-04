@@ -35,6 +35,9 @@ public class Child : ITenantOwned
     /// <summary>The first day of care, as a date in the centre's time zone.</summary>
     public DateOnly? StartDate { get; set; }
 
+    /// <summary>The profile photo in the photo store, if there is one. Shown only through short-lived links.</summary>
+    public Guid? ProfilePhotoId { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public List<ChildContact> Contacts { get; } = [];

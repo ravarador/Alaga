@@ -212,7 +212,7 @@ public class ChildImportAccessTests
         var currentUser = new Alaga.Web.Identity.CurrentUser { User = user };
         var noDatabase = new NoDatabase();
         var importer = new ChildImportService(noDatabase, currentUser, TimeProvider.System,
-            new Alaga.Web.Children.ChildrenService(noDatabase, currentUser, TimeProvider.System));
+            new Alaga.Web.Children.ChildrenService(noDatabase, currentUser, TimeProvider.System, TestPhotos.Links(), new TestPhotos.MemoryStore()));
         var file = Encoding.UTF8.GetBytes(ChildImportFile.Template());
 
         await Assert.ThrowsAsync<Alaga.Web.Children.ChildrenRefusedException>(() => importer.PreviewAsync(CentreA, file));
