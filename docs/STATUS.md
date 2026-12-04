@@ -84,7 +84,7 @@ milestone's tasks are split into rows when it starts.
 
 | Task | State | Pull request |
 | --- | --- | --- |
-| 1. Children, contacts (guardians, emergency contacts, pickup people) and health alerts: tables, tenant isolation, audit | In progress | |
+| 1. Children, contacts (guardians, emergency contacts, pickup people) and health alerts: tables, tenant isolation, audit | Merged | #22 |
 | 2. Children screens: list by room with allergy badges and pickup flags, a child's page, add and edit a child, contacts and alerts; demo children | Not started | |
 | 3. Spreadsheet import: 40 children land in the right rooms | Not started | |
 | 4. Staff records with a qualified flag | Not started | |
