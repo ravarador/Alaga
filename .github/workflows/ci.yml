@@ -52,3 +52,23 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test the deploy script
         run: ./tests/Deploy/Deploy-Alaga.Tests.ps1
+
+  # The staging backup script (deploy/Backup-Alaga.ps1), run against SQL Server 2022 with only the
+  # rights the server's runner gets.
+  backup-script:
+    runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Ci-Backup-2026x!"
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the backup script
+        shell: pwsh
+        env:
+          ALAGA_TEST_SQL: "Server=localhost,1433;Database=master;User ID=sa;Password=Ci-Backup-2026x!;TrustServerCertificate=True"
+        run: ./tests/Deploy/Backup-Alaga.Tests.ps1

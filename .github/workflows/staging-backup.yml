@@ -1,0 +1,38 @@
+name: Back up staging
+
+# Each night, backs up the staging database on the staging server and proves the backup restores
+# (deploy/Backup-Alaga.ps1). Runs on the server's GitHub Actions runner, because SQL Server
+# Express has no SQL Server Agent to schedule backups. It can also be started by hand.
+#
+# Like the deploy, nothing runs until the repository variable STAGING_DEPLOY is "on".
+# STAGING_SQL_CONNECTION, an optional repository variable, overrides the default connection
+# (localhost\SQLEXPRESS with Windows authentication). It must not hold a password.
+
+on:
+  schedule:
+    # 07:30 UTC is 2:30 am in Toronto in winter and 3:30 am in summer.
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+
+# Shares the deploy's group, so a backup never runs during a deploy.
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    if: vars.STAGING_DEPLOY == 'on'
+    runs-on: [self-hosted, windows, alaga-staging]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Back up and check the restore
+        shell: powershell
+        env:
+          STAGING_SQL_CONNECTION: ${{ vars.STAGING_SQL_CONNECTION }}
+        run: |
+          if ($env:STAGING_SQL_CONNECTION) { .\deploy\Backup-Alaga.ps1 -ConnectionString $env:STAGING_SQL_CONNECTION }
+          else { .\deploy\Backup-Alaga.ps1 }

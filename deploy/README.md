@@ -11,7 +11,7 @@ or families' records on staging.
 
 ## What was tested, and what wasn't
 
-Tested in the pull request that added this, on Linux:
+Tested in the pull requests that added these (#17 for deploys, #19 for backups), on Linux:
 
 - The build publishes for Windows, and each site's `web.config` sets `ASPNETCORE_ENVIRONMENT` to
   `Staging`.
@@ -25,9 +25,15 @@ Tested in the pull request that added this, on Linux:
   created the schema and the test logins, the API and status page reported the database as
   connected, and a test login signed in, added a centre and saw it in the audit log.
 
+- The backup script (`Backup-Alaga.ps1`) against SQL Server 2022, as a login with only db_owner
+  on the database and dbcreator on the server: it backs up, restores to a copy that opens, drops
+  the copy, overwrites the same file on the next run, and fails when the database is missing or
+  the restored copy has no migrations (`tests/Deploy/Backup-Alaga.Tests.ps1`).
+
 **Not tested, because there is no Windows server or IIS here:** the IIS and Hosting Bundle install,
 the app pools, Windows logins to SQL Server for the app pools and the runner, folder permissions,
-the runner's install and service account, WebSockets through IIS, and HTTPS.
+the runner's install and service account, WebSockets through IIS, HTTPS, the scheduled backup
+workflow itself, and SQL Server Express's default backup folder.
 
 ## One-time setup
 
@@ -104,6 +110,8 @@ USE alagadb;
 -- The runner runs the migrator, which changes the schema.
 IF USER_ID(N'NT AUTHORITY\NETWORK SERVICE') IS NULL CREATE USER [NT AUTHORITY\NETWORK SERVICE] FOR LOGIN [NT AUTHORITY\NETWORK SERVICE];
 ALTER ROLE db_owner ADD MEMBER [NT AUTHORITY\NETWORK SERVICE];
+-- The nightly backup restores to a copy to prove it works, which needs dbcreator.
+ALTER SERVER ROLE dbcreator ADD MEMBER [NT AUTHORITY\NETWORK SERVICE];
 -- The API and the website read and write data, and nothing more.
 IF USER_ID(N'IIS APPPOOL\AlagaApi') IS NULL CREATE USER [IIS APPPOOL\AlagaApi] FOR LOGIN [IIS APPPOOL\AlagaApi];
 ALTER ROLE db_datareader ADD MEMBER [IIS APPPOOL\AlagaApi];
@@ -173,6 +181,33 @@ merge that passes CI deploys on its own. To pause deploys, set `STAGING_DEPLOY` 
 On the server, `http://localhost/status` should now say the API is running in Staging and the
 database is connected, and `http://localhost/signin` should accept `owner@demo.alaga.test` with
 the demo password.
+
+## Nightly backups
+
+Each night at 2:30 am Toronto time (3:30 am in summer), the **Back up staging** workflow runs on
+the server's runner. SQL Server Express has no SQL Server Agent to schedule backups, so the runner
+does it. It runs `deploy/Backup-Alaga.ps1`, which:
+
+1. backs up `alagadb` to SQL Server's default backup folder, to a file named after the day of the
+   week (`alagadb-Mon.bak` to `alagadb-Sun.bak`), so the last seven nights are kept;
+2. restores that backup to a copy, `alagadb_restorecheck`, reads its migrations and accounts, and
+   drops the copy. A backup that doesn't restore fails the run, and GitHub emails you about a
+   failed run.
+
+It starts with the deploys, when `STAGING_DEPLOY` is `on`. To run it now, open **Actions → Back up
+staging → Run workflow**; the log ends with "Backed up and restored alagadb". If your SQL Server
+isn't `localhost\SQLEXPRESS`, add a repository variable `STAGING_SQL_CONNECTION`, such as
+`Server=MYSERVER\SQL2022;Database=master;Integrated Security=True;TrustServerCertificate=True`.
+Don't put a password in it: repository variables aren't secret.
+
+The backups sit on the same machine as the database, so they don't survive a lost disk. Copy the
+backup folder somewhere else (another drive, or a synced folder) if staging data matters to you.
+The folder is SQL Server's default backup folder, which SSMS shows under the server's
+**Properties → Database Settings**.
+
+To open a backup yourself, in SSMS right-click **Databases → Restore Database**, choose
+**Device**, pick a `.bak` file, and give the database a new name, such as `alagadb_copy`, so it
+doesn't replace the real one.
 
 ## When a deploy fails
 
