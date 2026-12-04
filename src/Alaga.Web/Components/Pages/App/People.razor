@@ -173,6 +173,10 @@
         {
             error = "Email isn't set up on this server yet, so the invitation couldn't be sent.";
         }
+        catch (Alaga.Web.Email.EmailNotSentException notSent)
+        {
+            error = $"{notSent.Message} The invitation is saved, so sending it again is safe.";
+        }
         finally
         {
             busy = false;

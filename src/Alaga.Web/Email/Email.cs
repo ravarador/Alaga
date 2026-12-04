@@ -38,7 +38,7 @@ public sealed class DevelopmentOutbox : IEmailSender
 }
 
 /// <summary>
-/// Used outside development until a real email service is connected (Milestone 1.5). It refuses
+/// Used outside development when no SMTP server is configured (<see cref="SmtpOptions"/>). It refuses
 /// to send, so no screen can claim an email went out when none did.
 /// </summary>
 public sealed class EmailNotConfigured(ILogger<EmailNotConfigured> logger) : IEmailSender
@@ -50,8 +50,11 @@ public sealed class EmailNotConfigured(ILogger<EmailNotConfigured> logger) : IEm
     }
 }
 
+/// <summary>An email that didn't go out. The message is safe to show the person who asked for it.</summary>
+public class EmailNotSentException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
+
 public sealed class EmailNotConfiguredException()
-    : InvalidOperationException("Email isn't set up on this server yet.");
+    : EmailNotSentException("Email isn't set up on this server yet.");
 
 public static class DevelopmentOutboxEndpoints
 {
