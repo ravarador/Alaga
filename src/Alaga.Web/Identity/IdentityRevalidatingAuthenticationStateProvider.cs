@@ -10,7 +10,8 @@ namespace Alaga.Web.Identity;
 /// <summary>
 /// Checks every 30 minutes that the person behind an open page is still allowed in. If their
 /// account was changed in a way that ends sessions (Identity's security stamp), the page signs
-/// them out instead of carrying on with the old sign-in.
+/// them out instead of carrying on with the old sign-in. A classroom tablet's session is checked
+/// against its tablet and staff member instead.
 /// </summary>
 public sealed class IdentityRevalidatingAuthenticationStateProvider(
     ILoggerFactory loggerFactory,
@@ -24,6 +25,12 @@ public sealed class IdentityRevalidatingAuthenticationStateProvider(
         AuthenticationState authenticationState, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
+        if (Tablets.TabletClaims.IsTablet(authenticationState.User))
+        {
+            // A classroom tablet's session: the tablet not revoked, and the staff member still there with a PIN.
+            return await scope.ServiceProvider.GetRequiredService<Tablets.TabletService>()
+                .IsSessionValidAsync(authenticationState.User, cancellationToken);
+        }
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AlagaUser>>();
         return await ValidateSecurityStampAsync(userManager, authenticationState.User);
     }

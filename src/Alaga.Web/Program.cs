@@ -7,6 +7,7 @@ using Alaga.Shared.Status;
 using Alaga.Web;
 using Alaga.Web.Children.Import;
 using Alaga.Web.Photos;
+using Alaga.Web.Tablets;
 using Alaga.Web.Components;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
@@ -58,12 +59,15 @@ builder.Services.AddAlagaIdentitySchema();
 // Sign-in: ASP.NET Core Identity with a cookie.
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
-builder.Services.AddAuthentication(options =>
+// The default scheme picks, for each request, the account sign-in or a classroom tablet's
+// session (see TabletAuthentication).
+var authentication = builder.Services.AddAuthentication(options =>
     {
-        options.DefaultScheme = IdentityConstants.ApplicationScheme;
+        options.DefaultScheme = Alaga.Web.Tablets.TabletAuthentication.SelectorScheme;
         options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
-    })
-    .AddIdentityCookies();
+    });
+authentication.AddIdentityCookies();
+authentication.AddTabletAuthentication();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = SignInEndpoints.SignInPath;
@@ -84,6 +88,9 @@ builder.Services.AddScoped<Alaga.Web.Children.Import.ChildImportService>();
 builder.Services.AddScoped<Alaga.Web.Staff.StaffService>();
 builder.Services.AddScoped<Alaga.Web.Family.FamilyService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
+builder.Services.AddScoped<Alaga.Web.Tablets.TabletService>();
+// Staff PINs are hashed like passwords: salted and slow (Milestone 1.2, task 4).
+builder.Services.AddSingleton<IPasswordHasher<StaffMember>, PasswordHasher<StaffMember>>();
 builder.Services.AddSingleton<PhotoLinks>();
 builder.Services.AddSingleton<IPhotoStore>(services =>
 {
@@ -130,6 +137,7 @@ app.MapStaticAssets();
 
 app.MapDefaultEndpoints();
 app.MapSignOutEndpoint();
+app.MapTabletLockEndpoint();
 app.MapPasskeyEndpoints();
 app.MapOrganisationSwitchEndpoint();
 app.MapChildImportTemplate();

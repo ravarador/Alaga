@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Alaga.Data;
-using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Ratios;
@@ -55,29 +54,12 @@ public class AttendanceDatabaseTests(AspireAppFixture fixture)
         return place;
     }
 
-    private static ClaimsPrincipal Person(Place place, Role role, Guid? centreId = null) => new(new ClaimsIdentity(
-        [
-            new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
-            new Claim(AlagaClaims.DisplayName, $"Test {role}"),
-            new Claim(AlagaClaims.OrganisationId, place.Organisation.Id.ToString()),
-            new Claim(AlagaClaims.Role, AlagaClaims.RoleValue(role, centreId ?? (role == Role.Owner ? null : place.Centre.Id))),
-        ],
-        authenticationType: "Test"));
+    private static ClaimsPrincipal Person(Place place, Role role) =>
+        SignedInDatabase.Person(place.Organisation.Id, role, role == Role.Owner ? null : place.Centre.Id);
 
     /// <summary>The service as the web app builds it for a signed-in person: scoped to their organisation, audited as them.</summary>
     private AttendanceService ServiceFor(ClaimsPrincipal user, TimeProvider? time = null) =>
-        new(new Factory(fixture, user), new CurrentUser { User = user }, time ?? TimeProvider.System);
-
-    private sealed class Factory(AspireAppFixture fixture, ClaimsPrincipal user) : IDbContextFactory<AlagaDbContext>
-    {
-        public AlagaDbContext CreateDbContext() => CreateDbContextAsync().GetAwaiter().GetResult();
-
-        public Task<AlagaDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
-        {
-            var scope = AlagaClaims.OrganisationIdOf(user) is { } id ? TenantScope.ForOrganisation(id) : TenantScope.None;
-            return fixture.OpenDatabaseAsync(scope, new FixedAuditActor(AlagaClaims.UserIdOf(user), AlagaClaims.DisplayNameOf(user)));
-        }
-    }
+        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, time ?? TimeProvider.System);
 
     private static AttendanceInput CheckIn(Place place, Child child, Room room, DateTimeOffset at, Guid? id = null) =>
         new(id ?? Guid.NewGuid(), place.Centre.Id, AttendanceKind.ChildCheckedIn, at, ChildId: child.Id, RoomId: room.Id);

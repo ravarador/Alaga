@@ -79,6 +79,10 @@ public class AlagaDbContext(
 
     public DbSet<AttendanceEvent> AttendanceEvents => Set<AttendanceEvent>();
 
+    public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
+
+    public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
+
     /// <summary>Who this context's saves are recorded as in the audit log.</summary>
     public IAuditActor AuditActor { get; } = auditActor ?? FixedAuditActor.Unknown;
 
@@ -424,6 +428,65 @@ public class AlagaDbContext(
             entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
         });
 
+        modelBuilder.Entity<ClassroomTablet>(entity =>
+        {
+            entity.ToTable("ClassroomTablets");
+            entity.Property(e => e.Name).HasMaxLength(ClassroomTablet.MaxNameLength);
+            entity.Property(e => e.SecretHash).HasMaxLength(32).IsFixedLength();
+            entity.Ignore(e => e.IsRevoked);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Centre)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Lets unlocks and attendance point at "this tablet at this centre".
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+            entity.HasIndex(e => new { e.CentreId, e.Name });
+        });
+
+        modelBuilder.Entity<TabletUnlock>(entity =>
+        {
+            // Append-only, like the audit log; the trigger stops EF Core using OUTPUT on insert.
+            entity.ToTable("TabletUnlocks", t =>
+            {
+                t.HasTrigger("TR_TabletUnlocks_AppendOnly");
+                t.HasCheckConstraint("CK_TabletUnlocks_ClearedBy", "([Outcome] = 'Cleared') OR [ClearedByUserId] IS NULL");
+            });
+            entity.Property(e => e.Outcome).HasConversion<string>().HasMaxLength(20);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The tablet is at the same centre, and the staff member in the same organisation.
+            entity.HasOne<ClassroomTablet>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.TabletId })
+                .HasPrincipalKey(t => new { t.CentreId, t.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One person's tries on one tablet, in order, to work out a lockout.
+            entity.HasIndex(e => new { e.TabletId, e.StaffMemberId, e.OccurredAtUtc });
+        });
+
         modelBuilder.Entity<AttendanceEvent>(entity =>
         {
             // The trigger makes the table append-only, like the audit log. Declaring it stops EF
@@ -477,6 +540,17 @@ public class AlagaDbContext(
                 .WithMany()
                 .HasForeignKey(e => new { e.CentreId, e.UndoesEventId })
                 .HasPrincipalKey(e => new { e.CentreId, e.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<ClassroomTablet>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.TabletId })
+                .HasPrincipalKey(t => new { t.CentreId, t.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.RecordedByStaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
                 .OnDelete(DeleteBehavior.Restrict);
 
             // A day's events for a centre, read in the order they happened.

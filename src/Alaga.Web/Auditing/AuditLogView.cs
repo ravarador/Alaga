@@ -19,6 +19,7 @@ public static class AuditWords
     {
         "Id", "OrganisationId", "CreatedAtUtc", "CentreId", "UserId", "RulePackId",
         "RoomId", "ChildId", "ContactId",
+        "SecretHash", "RegisteredAtUtc", "RegisteredByUserId", "RevokedByUserId",
     };
 
     private static readonly Dictionary<string, string> Things = new(StringComparer.Ordinal)
@@ -32,6 +33,7 @@ public static class AuditWords
         ["ChildContact"] = "pickup and contact details for",
         ["HealthAlert"] = "health alert",
         ["StaffMember"] = "staff member",
+        ["ClassroomTablet"] = "classroom tablet",
     };
 
     // The field that names a row in a summary, where it isn't "Name".
@@ -49,6 +51,7 @@ public static class AuditWords
     private static readonly HashSet<string> QuietWhenEmpty = new(StringComparer.Ordinal)
     {
         "ProfilePhotoId", "RestPeriodStartsAt", "RestPeriodMinutes", "OpensAt", "ClosesAt",
+        "PinHash", "RevokedAtUtc",
     };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
@@ -98,6 +101,10 @@ public static class AuditWords
         {
             return DescribeAttendance(changes, currentName);
         }
+        if (entityType == "TabletUnlock")
+        {
+            return DescribeUnlock(changes, currentName);
+        }
         var thing = Things.GetValueOrDefault(entityType, entityType);
         var nameField = NameFields.GetValueOrDefault(entityType, "Name");
         var name = Value(changes, nameField, action == AuditAction.Deleted ? "old" : "new")
@@ -117,6 +124,22 @@ public static class AuditWords
             {
                 if (Hidden.Contains(field))
                 {
+                    continue;
+                }
+                if (field == "PinHash")
+                {
+                    // A PIN's hash means nothing to a reader, and shouldn't be shown.
+                    details.Add((values.GetValueOrDefault("old"), values.GetValueOrDefault("new")) switch
+                    {
+                        (null, _) => "Tablet PIN set",
+                        (_, null) => "Tablet PIN removed",
+                        _ => "Tablet PIN changed",
+                    });
+                    continue;
+                }
+                if (field == "RevokedAtUtc")
+                {
+                    details.Add(values.GetValueOrDefault("new") is null ? "Revoking undone" : "Revoked: it can no longer be used");
                     continue;
                 }
                 if (field == "ProfilePhotoId")
@@ -183,6 +206,28 @@ public static class AuditWords
             details.Add($"Note: {note}");
         }
         return (summary, details);
+    }
+
+    /// <summary>
+    /// A PIN try on a classroom tablet, or a director clearing a lockout: "Tablet: Grace Mensah
+    /// unlocked it". <paramref name="names"/> is the staff member's name and the tablet's, as
+    /// "Grace Mensah|Busy Bees tablet".
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeUnlock(
+        Dictionary<string, Dictionary<string, string?>> changes, string? names)
+    {
+        var parts = names?.Split('|', 2);
+        var person = parts?[0] ?? "someone";
+        var tablet = parts is { Length: 2 } ? parts[1] : "a classroom tablet";
+        var what = Value(changes, "Outcome", "new") switch
+        {
+            nameof(TabletUnlockOutcome.Unlocked) => $"{person} unlocked {tablet}",
+            nameof(TabletUnlockOutcome.WrongPin) => $"wrong PIN for {person} on {tablet}",
+            nameof(TabletUnlockOutcome.WhileLockedOut) => $"{person} tried {tablet} while locked out",
+            nameof(TabletUnlockOutcome.Cleared) => $"lockout cleared for {person} on {tablet}",
+            _ => $"{person} on {tablet}",
+        };
+        return ($"Tablet: {what}", []);
     }
 
     /// <summary>The centre id a change records, old or new, if it records one.</summary>
@@ -347,6 +392,30 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             names[("StaffMember", m.Id.ToString())] = m.FullName;
         }
 
+        foreach (var t in await db.ClassroomTablets.Where(t => ids.Contains(t.Id)).Select(t => new { t.Id, t.Name }).ToListAsync(cancellationToken))
+        {
+            names[("ClassroomTablet", t.Id.ToString())] = t.Name;
+        }
+
+        // A PIN try is named by its staff member and tablet.
+        var unlocks = batch.Where(e => e.EntityType == "TabletUnlock")
+            .Select(e => (e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId"), Tablet: AuditWords.IdIn(e.Changes, "TabletId")))
+            .ToList();
+        if (unlocks.Count > 0)
+        {
+            var staffIds = unlocks.Select(u => u.Staff).OfType<Guid>().Distinct().ToList();
+            var tabletIds = unlocks.Select(u => u.Tablet).OfType<Guid>().Distinct().ToList();
+            var staffNames = await db.Staff.Where(m => staffIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.FullName, cancellationToken);
+            var tabletNames = await db.ClassroomTablets.Where(t => tabletIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Name, cancellationToken);
+            foreach (var (entityId, staff, tablet) in unlocks)
+            {
+                if (staff is { } s && tablet is { } t && staffNames.TryGetValue(s, out var person) && tabletNames.TryGetValue(t, out var tabletName))
+                {
+                    names[("TabletUnlock", entityId)] = $"{person}|{tabletName}";
+                }
+            }
+        }
+
         // An attendance event is named by its child or staff member.
         var attendance = batch.Where(e => e.EntityType == "AttendanceEvent")
             .Select(e => (e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId"), Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
@@ -385,6 +454,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.RoleAssignments.Where(r => r.Id == id).Select(r => r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
             "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
+            "TabletUnlock" => AuditWords.CentreIn(entry.Changes),
+            "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")

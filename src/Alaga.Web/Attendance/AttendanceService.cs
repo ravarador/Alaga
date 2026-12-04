@@ -3,6 +3,7 @@ using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
+using Alaga.Web.Tablets;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -45,8 +46,8 @@ public sealed class AttendanceRefusedException(string message) : Exception(messa
 /// <summary>
 /// Stores attendance events and reads a centre's day (Milestone 1.2, task 3). Owners, regional
 /// managers, directors and educators record attendance for the centres their roles cover, the
-/// same people who see children (<see cref="ChildrenAccess"/>); tablets with staff PINs come in
-/// task 4. Events go through the tenant-scoped context, so they stay in the organisation and land
+/// same people who see children (<see cref="ChildrenAccess"/>), and classroom tablets of the
+/// centre once a staff member unlocks them, which record the tablet and who unlocked it. Events go through the tenant-scoped context, so they stay in the organisation and land
 /// in the audit log.
 /// </summary>
 public sealed class AttendanceService(IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time)
@@ -62,7 +63,7 @@ public sealed class AttendanceService(IDbContextFactory<AlagaDbContext> dbFactor
     public async Task<AttendanceResult> RecordAsync(AttendanceInput input, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (!ChildrenAccess.CanSee(currentUser.User, input.CentreId))
+        if (!MayUse(input.CentreId))
         {
             return AttendanceResult.Refuse("You can't record attendance at this centre.");
         }
@@ -95,6 +96,8 @@ public sealed class AttendanceService(IDbContextFactory<AlagaDbContext> dbFactor
             OccurredAtUtc = input.OccurredAtUtc.ToUniversalTime(),
             ReceivedAtUtc = time.GetUtcNow(),
             RecordedByUserId = AlagaClaims.UserIdOf(currentUser.User),
+            TabletId = TabletClaims.TabletIdOf(currentUser.User),
+            RecordedByStaffMemberId = TabletClaims.StaffMemberIdOf(currentUser.User),
         });
 
         try
@@ -120,7 +123,7 @@ public sealed class AttendanceService(IDbContextFactory<AlagaDbContext> dbFactor
     /// </summary>
     public async Task<AttendanceDay> DayAsync(Guid centreId, DateOnly date, CancellationToken cancellationToken = default)
     {
-        if (!ChildrenAccess.CanSee(currentUser.User, centreId))
+        if (!MayUse(centreId))
         {
             throw new AttendanceRefusedException("You can't see attendance at this centre.");
         }
@@ -157,6 +160,13 @@ public sealed class AttendanceService(IDbContextFactory<AlagaDbContext> dbFactor
             new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), zone), TimeSpan.Zero);
         return (Midnight(date), Midnight(date.AddDays(1)));
     }
+
+    /// <summary>
+    /// Staff who see children at the centre, or a classroom tablet of that centre unlocked with a
+    /// staff PIN (Milestone 1.2, task 4).
+    /// </summary>
+    private bool MayUse(Guid centreId) =>
+        ChildrenAccess.CanSee(currentUser.User, centreId) || TabletClaims.CentreIdOf(currentUser.User) == centreId;
 
     private static TimeZoneInfo ZoneOf(Centre centre) => TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
 

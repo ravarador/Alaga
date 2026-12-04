@@ -1,0 +1,79 @@
+.lead {
+    max-width: 44rem;
+}
+
+.tablets {
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+
+.tablets th,
+.tablets td {
+    text-align: left;
+    padding: 0.4rem 1rem 0.4rem 0;
+    border-bottom: 1px solid #d0d7de;
+}
+
+.lockouts {
+    list-style: none;
+    padding: 0;
+}
+
+.lockouts li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.tablet-form form {
+    display: grid;
+    grid-template-columns: max-content minmax(12rem, 24rem);
+    gap: 0.5rem 1rem;
+    align-items: center;
+    margin-bottom: 2rem;
+}
+
+.tablet-form .buttons,
+.tablet-form button[type=submit]:only-of-type {
+    grid-column: 2;
+}
+
+.buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+input,
+select {
+    font: inherit;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.45rem 0.9rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: transparent;
+    color: #0f5e5a;
+    border: 1px solid #0f5e5a;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}

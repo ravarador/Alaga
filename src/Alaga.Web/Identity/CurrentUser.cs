@@ -85,5 +85,8 @@ public sealed class SignedInAuditActor(CurrentUser currentUser) : IAuditActor
     public Guid? UserId => AlagaClaims.UserIdOf(currentUser.User);
 
     public string Name =>
-        UserId is null ? FixedAuditActor.Unknown.Name : AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } name ? name : FixedAuditActor.Unknown.Name;
+        Tablets.TabletClaims.IsTablet(currentUser.User)
+            // A classroom tablet: the staff member who unlocked it, and which tablet.
+            ? $"{AlagaClaims.DisplayNameOf(currentUser.User)} on tablet {Tablets.TabletClaims.TabletNameOf(currentUser.User)}"
+            : UserId is null ? FixedAuditActor.Unknown.Name : AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } name ? name : FixedAuditActor.Unknown.Name;
 }
