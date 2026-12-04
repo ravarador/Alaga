@@ -421,8 +421,22 @@ public class AlagaDbContext(
 
         modelBuilder.Entity<RulePack>(entity =>
         {
-            entity.ToTable("RulePacks", t => t.HasCheckConstraint(
-                "CK_RulePacks_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]"));
+            entity.ToTable("RulePacks", t =>
+            {
+                t.HasCheckConstraint("CK_RulePacks_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+                t.HasCheckConstraint("CK_RulePacks_TwoAdults", "[TwoAdultsFromChildren] > 1 AND [TwoAdultsFromInfants] > 1");
+                // A family age group rule is all there or not there at all. Each value is tested
+                // IS NOT NULL as well: in SQL a comparison with NULL is unknown, and a CHECK
+                // constraint lets unknown through.
+                t.HasCheckConstraint(
+                    "CK_RulePacks_Family",
+                    "([FamilyMaxChildren] IS NULL AND [FamilyMaxUnder24Months] IS NULL AND [FamilyOneStaffMaxChildren] IS NULL" +
+                    " AND [FamilyOneStaffMaxUnder24Months] IS NULL AND [FamilyThreeStaffAboveChildren] IS NULL AND [FamilyThreeStaffUnderMonths] IS NULL)" +
+                    " OR ([FamilyMaxChildren] IS NOT NULL AND [FamilyMaxUnder24Months] IS NOT NULL AND [FamilyOneStaffMaxChildren] IS NOT NULL" +
+                    " AND [FamilyOneStaffMaxUnder24Months] IS NOT NULL AND [FamilyThreeStaffAboveChildren] IS NOT NULL AND [FamilyThreeStaffUnderMonths] IS NOT NULL" +
+                    " AND [FamilyMaxChildren] > 0 AND [FamilyMaxUnder24Months] > 0 AND [FamilyOneStaffMaxChildren] > 0" +
+                    " AND [FamilyOneStaffMaxUnder24Months] > 0 AND [FamilyThreeStaffAboveChildren] > 0 AND [FamilyThreeStaffUnderMonths] > 0)");
+            });
             entity.Property(e => e.Province).HasMaxLength(2).IsFixedLength();
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Source).HasMaxLength(500);
@@ -437,6 +451,13 @@ public class AlagaDbContext(
                 t.HasCheckConstraint("CK_RatioRules_Ratio", "[Staff] > 0 AND [Children] > 0");
                 t.HasCheckConstraint("CK_RatioRules_MaxGroupSize", "[MaxGroupSize] > 0");
                 t.HasCheckConstraint("CK_RatioRules_Ages", "[MaxAgeMonths] > [MinAgeMonths]");
+                // A reduced ratio is both numbers or neither, and lets each staff member take more
+                // children, not fewer. IS NOT NULL for the same reason as CK_RulePacks_Family.
+                t.HasCheckConstraint(
+                    "CK_RatioRules_Reduced",
+                    "([ReducedStaff] IS NULL AND [ReducedChildren] IS NULL)" +
+                    " OR ([ReducedStaff] IS NOT NULL AND [ReducedChildren] IS NOT NULL AND [ReducedStaff] > 0 AND [ReducedChildren] > 0 AND [ReducedChildren] * [Staff] >= [Children] * [ReducedStaff])");
+                t.HasCheckConstraint("CK_RatioRules_MixedAge", "[MixedAgePercent] IS NULL OR [MixedAgePercent] BETWEEN 1 AND 100");
             });
             entity.Property(e => e.AgeGroup).HasConversion<string>().HasMaxLength(50);
             entity.Ignore(e => e.RatioText);

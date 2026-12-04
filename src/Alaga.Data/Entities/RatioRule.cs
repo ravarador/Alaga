@@ -43,6 +43,27 @@ public class RatioRule
     /// <summary>The staff count <see cref="QualifiedStaff"/> is out of: the 3 in "2 of 3".</summary>
     public int QualifiedStaffOf { get; set; }
 
+    /// <summary>
+    /// The staff side of the lowest reduced ratio the group may drop to in a reduced-ratio window
+    /// (O. Reg. 137/15, s. 8(4); ratio-spec R5), or null when the group is never reduced. The
+    /// manual gives toddler 1:8, preschool 1:12, kindergarten 1:20, primary/junior school age 1:23,
+    /// and none for infants and junior school age:
+    /// https://www.ontario.ca/document/child-care-centre-licensing-manual/part-3-ratios-and-group-size
+    /// (read Dec 4, 2026). UNVERIFIED against the regulation text; see docs/STATUS.md.
+    /// </summary>
+    public int? ReducedStaff { get; set; }
+
+    /// <summary>The children side of the lowest reduced ratio: the 8 in 1:8.</summary>
+    public int? ReducedChildren { get; set; }
+
+    /// <summary>
+    /// The share of the group's licensed capacity, in percent, that may be younger children with
+    /// the Ministry director's approval (s. 8(2), (3); ratio-spec R8), or null for none. The manual:
+    /// toddler 20 (infants), preschool 20, kindergarten 25, primary/junior school age 25, junior
+    /// school age 25 (same page and date; UNVERIFIED against the regulation text).
+    /// </summary>
+    public int? MixedAgePercent { get; set; }
+
     /// <summary>The ratio as people read it, for example "1:5".</summary>
     public string RatioText => $"{Staff}:{Children}";
 

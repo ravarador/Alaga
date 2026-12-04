@@ -5,6 +5,7 @@
     <Project Path="src/Alaga.Data/Alaga.Data.csproj" />
     <Project Path="src/Alaga.MigrationService/Alaga.MigrationService.csproj" />
     <Project Path="src/Alaga.Mobile/Alaga.Mobile.csproj" />
+    <Project Path="src/Alaga.Ratios/Alaga.Ratios.csproj" />
     <Project Path="src/Alaga.ServiceDefaults/Alaga.ServiceDefaults.csproj" />
     <Project Path="src/Alaga.Shared/Alaga.Shared.csproj" />
     <Project Path="src/Alaga.Web/Alaga.Web.csproj" />

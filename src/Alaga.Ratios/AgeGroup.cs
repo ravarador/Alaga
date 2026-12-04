@@ -2,7 +2,9 @@ namespace Alaga.Data.Entities;
 
 /// <summary>
 /// The age groups of Ontario's O. Reg. 137/15, Schedule 1. A room serves one of them.
-/// Stored by name, so the order can change without a migration.
+/// Stored by name, so the order can change without a migration. It lives in the ratio guard's
+/// library, which has no other dependencies, and keeps its original namespace so the data model
+/// and the guard share one type.
 /// </summary>
 public enum AgeGroup
 {
