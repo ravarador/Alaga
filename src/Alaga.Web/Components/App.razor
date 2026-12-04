@@ -15,12 +15,14 @@
 <body>
     @* The web app's own router (Components/Routes.razor), which checks sign-in. *@
     <Alaga.Web.Components.Routes @rendermode="PageRenderMode" />
-    <ReconnectModal />
+    <ReconnectModal ForTablet="@HttpContext.Request.Path.StartsWithSegments(TabletAuthentication.UnlockPath)" />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["Components/Account/Shared/PasskeySubmit.razor.js"]" type="module"></script>
 </body>
 
 </html>
+
+@using Alaga.Web.Tablets
 
 @code {
     [CascadingParameter]

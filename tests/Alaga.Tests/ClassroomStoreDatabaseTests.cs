@@ -91,11 +91,12 @@ public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
     private async Task<TabletService> TabletsForAsync(ClaimsPrincipal user) =>
         new(new SignedInDatabase(fixture, user), await fixture.DatabaseOptionsAsync(), new CurrentUser { User = user }, Hasher, TimeProvider.System);
 
-    private async Task<ServerClassroomStore> StoreForAsync(ClaimsPrincipal user)
+    private async Task<ServerClassroomStore> StoreForAsync(ClaimsPrincipal user, ClassroomChanges? changes = null)
     {
         var database = new SignedInDatabase(fixture, user);
         var currentUser = new CurrentUser { User = user };
-        return new ServerClassroomStore(database, currentUser, new AttendanceService(database, currentUser, TimeProvider.System), await TabletsForAsync(user));
+        return new ServerClassroomStore(
+            database, currentUser, new AttendanceService(database, currentUser, TimeProvider.System, changes), await TabletsForAsync(user), changes);
     }
 
     /// <summary>A director registers a tablet at the main centre and sets Grace's PIN; Grace unlocks it.</summary>
@@ -159,6 +160,42 @@ public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
         Assert.Equal((tabletId, place.Grace.Id, (Guid?)null), (stored.TabletId, stored.RecordedByStaffMemberId, stored.RecordedByUserId));
         var audit = await db.AuditLog.SingleAsync(a => a.EntityType == "AttendanceEvent" && a.EntityId == entry.Id.ToString());
         Assert.Equal("Grace Mensah on tablet Busy Bees tablet", audit.ActorName);
+    }
+
+    [Fact]
+    public async Task ASavedEntry_TellsTheCentresOtherScreens_OnlyWhenItIsNew()
+    {
+        // Milestone 1.2, task 6: two room screens at one centre, each with its own store, as two tablets have.
+        var place = await SavedPlaceAsync("Classroom live");
+        var (_, _, grace) = await UnlockedAsync(place);
+        var changes = new ClassroomChanges();
+        var first = await StoreForAsync(grace, changes);
+        var second = await StoreForAsync(grace, changes);
+        var told = 0;
+        var heard = new TaskCompletionSource();
+        using var watching = second.WatchChanges(() =>
+        {
+            Interlocked.Increment(ref told);
+            heard.TrySetResult();
+            return Task.CompletedTask;
+        });
+        var entry = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow, ChildId: place.Maya.Id, RoomId: place.BusyBees.Id);
+
+        Assert.Equal(ClassroomSaveResult.Ok, await first.SaveAsync(entry));
+        await heard.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, new ClassroomState(await second.LoadDayAsync()).ChildrenPresentIn(place.BusyBees.Id));
+
+        // Sending it again, or an entry refused, changes nothing, so nobody is told.
+        await first.SaveAsync(entry);
+        await first.SaveAsync(entry with { Id = Guid.NewGuid(), ChildId = place.OtherCentreChild.Id });
+        await Task.Delay(500);
+        Assert.Equal(1, told);
+        Assert.Equal(1, changes.WatcherCount(place.Centre.Id));
+
+        // An office sign-in has no centre to watch.
+        var office = await StoreForAsync(SignedInDatabase.Person(place.Organisation.Id, Role.Director, place.Centre.Id), changes);
+        office.WatchChanges(() => Task.CompletedTask).Dispose();
+        Assert.Equal(1, changes.WatcherCount(place.Centre.Id));
     }
 
     [Fact]

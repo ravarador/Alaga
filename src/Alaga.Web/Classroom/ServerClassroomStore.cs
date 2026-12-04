@@ -22,7 +22,8 @@ public sealed class ServerClassroomStore(
     IDbContextFactory<AlagaDbContext> dbFactory,
     CurrentUser currentUser,
     AttendanceService attendance,
-    TabletService tablets) : IClassroomStore
+    TabletService tablets,
+    ClassroomChanges? changes = null) : IClassroomStore
 {
     private const string LockedMessage = "This tablet was locked or is no longer registered.";
 
@@ -93,6 +94,23 @@ public sealed class ServerClassroomStore(
         return result.Outcome == AttendanceOutcome.Refused
             ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
             : ClassroomSaveResult.Ok;
+    }
+
+    public IDisposable WatchChanges(Func<Task> onChanged)
+    {
+        ArgumentNullException.ThrowIfNull(onChanged);
+        return changes is not null && TabletClaims.CentreIdOf(currentUser.User) is { } centreId
+            ? changes.Watch(centreId, onChanged)
+            : NoWatcher.Instance;
+    }
+
+    private sealed class NoWatcher : IDisposable
+    {
+        public static readonly NoWatcher Instance = new();
+
+        public void Dispose()
+        {
+        }
     }
 
     /// <summary>

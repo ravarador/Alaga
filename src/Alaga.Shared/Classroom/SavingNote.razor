@@ -1,16 +1,17 @@
 @* Where an entry stands while the store hasn't confirmed it (phase-1 spike, section 2, rule 3):
    "Saving…", then "Not saved yet" once it has taken longer than a few seconds or sending failed.
-   Nothing once it is saved. *@
+   Nothing once it is saved. data-waiting names the entry for the tablet's reconnect notice, which
+   lists what wasn't confirmed when the connection dropped (phase-1 spike, section 2, rule 4). *@
 
 @if (Entry is { Status: not EntryStatus.Refused } entry)
 {
     @if (entry.IsLate(Now))
     {
-        <span class="saving late" role="status" data-testid="not-saved">Not saved yet: waiting for the connection</span>
+        <span class="saving late" role="status" data-testid="not-saved" data-waiting="@Description">Not saved yet: waiting for the connection</span>
     }
     else
     {
-        <span class="saving" role="status" data-testid="saving">Saving…</span>
+        <span class="saving" role="status" data-testid="saving" data-waiting="@Description">Saving…</span>
     }
 }
 
@@ -18,4 +19,7 @@
     [Parameter] public PendingEntry? Entry { get; set; }
 
     [Parameter] public DateTimeOffset Now { get; set; }
+
+    /// <summary>The entry in words, such as "Maya Santos checked in to Busy Bees".</summary>
+    [Parameter] public string? Description { get; set; }
 }
