@@ -1,0 +1,151 @@
+::deep form.grid {
+    display: grid;
+    grid-template-columns: max-content minmax(12rem, 28rem);
+    gap: 0.5rem 1rem;
+    align-items: center;
+    margin-bottom: 2rem;
+}
+
+::deep form.grid .validation-message,
+::deep form.grid .actions {
+    grid-column: 2;
+}
+
+::deep input:not([type=checkbox]):not([type=radio]),
+::deep select,
+::deep textarea {
+    font: inherit;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+::deep button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.45rem 0.9rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+::deep button.secondary {
+    background: transparent;
+    color: #0f5e5a;
+    border: 1px solid #0f5e5a;
+}
+
+::deep .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.check {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+}
+
+.radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+}
+
+.optional,
+.kind {
+    color: #59636e;
+    font-weight: normal;
+}
+
+.alerts-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.3rem 1rem;
+}
+
+.details dt {
+    font-weight: 600;
+}
+
+.details dd {
+    margin: 0;
+}
+
+.cards {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+    max-width: 44rem;
+}
+
+.card {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.75rem;
+    align-items: center;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+}
+
+.card.severe,
+.card.restricted {
+    border-color: #cf222e;
+    background: #fff5f5;
+}
+
+.card p {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.reach {
+    display: flex;
+    gap: 1rem;
+}
+
+.tags {
+    display: inline-flex;
+    gap: 0.3rem;
+}
+
+.tag {
+    padding: 0.05rem 0.45rem;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    background: #eaeef2;
+}
+
+.tag.danger {
+    background: #cf222e;
+    color: #fff;
+    font-weight: 700;
+}
+
+.notice {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    color: #116329;
+}
+
+.error {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+}

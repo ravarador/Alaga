@@ -1,0 +1,391 @@
+using Alaga.Data;
+using Alaga.Data.Entities;
+using Alaga.Shared.Children;
+using Alaga.Web.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Children;
+
+public sealed record RoomChoice(Guid Id, string Name);
+
+/// <summary>One child on the children list.</summary>
+public sealed record ChildListRow(
+    Guid Id, string DisplayName, string AgeText,
+    IReadOnlyList<HealthBadge> Badges, IReadOnlyList<string> MayNotPickUp);
+
+/// <summary>A room on the children list, or the children with no room yet (<see cref="RoomId"/> null).</summary>
+public sealed record RoomChildren(Guid? RoomId, string Name, IReadOnlyList<ChildListRow> Children);
+
+public sealed record CentreChildren(
+    Guid CentreId, string CentreName, bool CanManage,
+    IReadOnlyList<RoomChoice> RoomChoices, IReadOnlyList<RoomChildren> Rooms);
+
+public sealed record ContactRow(
+    Guid LinkId, Guid ContactId, string FullName, string? Phone, string? Email,
+    string Relationship, bool IsGuardian, bool IsEmergencyContact,
+    PickupPermission Pickup, string? PickupNote);
+
+public sealed record AlertRow(Guid Id, HealthAlertKind Kind, string Name, bool IsSevere, string? Instructions);
+
+public sealed record ChildDetails(
+    Guid Id, Guid CentreId, string CentreName, Guid? RoomId, string? RoomName,
+    string FirstName, string LastName, string? PreferredName, DateOnly DateOfBirth, DateOnly? StartDate,
+    string DisplayName, string AgeText, bool CanManage,
+    IReadOnlyList<RoomChoice> RoomChoices, IReadOnlyList<ContactRow> Contacts, IReadOnlyList<AlertRow> Alerts)
+{
+    public IReadOnlyList<HealthBadge> Badges { get; } = ChildrenService.BadgesFor(Alerts.Select(a => (a.Name, a.IsSevere, a.Kind)));
+
+    public IReadOnlyList<string> MayNotPickUp { get; } =
+        Contacts.Where(c => c.Pickup == PickupPermission.MayNotPickUp).Select(c => c.FullName).ToList();
+}
+
+public sealed record ChildInput(
+    Guid CentreId, Guid? RoomId, string? FirstName, string? LastName, string? PreferredName,
+    DateOnly? DateOfBirth, DateOnly? StartDate);
+
+public sealed record ContactInput(
+    string? FullName, string? Phone, string? Email, string? Relationship,
+    bool IsGuardian, bool IsEmergencyContact, PickupPermission Pickup, string? PickupNote);
+
+public sealed record AlertInput(HealthAlertKind Kind, string? Name, bool IsSevere, string? Instructions);
+
+/// <summary>
+/// Reads and changes children, their contacts and their health alerts for the signed-in person
+/// (Milestone 1.1, task 2). Every change is checked against <see cref="ChildrenAccess"/> here,
+/// not only hidden on screen, and goes through the tenant-scoped context, so another
+/// organisation's rows can't be read and each change lands in the audit log under their name.
+/// </summary>
+public sealed class ChildrenService(IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time)
+{
+    // Ages are counted on today's date in Ontario. Centres don't store a time zone yet (it arrives
+    // with opening hours); Eastern time covers most of Ontario.
+    private static readonly TimeZoneInfo Ontario = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
+
+    public DateOnly Today() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Ontario).DateTime);
+
+    /// <summary>The centres this person may see children at, each with its children by room.</summary>
+    public async Task<IReadOnlyList<CentreChildren>> LoadListAsync(CancellationToken cancellationToken = default)
+    {
+        var user = currentUser.User;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centres = (await db.Centres.AsNoTracking()
+                .Include(c => c.Rooms)
+                .OrderBy(c => c.Name)
+                .ToListAsync(cancellationToken))
+            .Where(c => ChildrenAccess.CanSee(user, c.Id))
+            .ToList();
+        var centreIds = centres.Select(c => c.Id).ToList();
+
+        var children = await db.Children.AsNoTracking()
+            .Where(c => centreIds.Contains(c.CentreId))
+            .Include(c => c.HealthAlerts)
+            .Include(c => c.Contacts.Where(l => l.Pickup == PickupPermission.MayNotPickUp)).ThenInclude(l => l.Contact)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
+        var today = Today();
+        var result = new List<CentreChildren>();
+        foreach (var centre in centres)
+        {
+            var rooms = centre.Rooms
+                .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(r => new RoomChoice(r.Id, r.Name))
+                .ToList();
+            var atCentre = children.Where(c => c.CentreId == centre.Id).ToList();
+
+            var groups = rooms
+                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today)))
+                .ToList();
+            var noRoom = atCentre.Where(c => c.RoomId is null).ToList();
+            if (noRoom.Count > 0)
+            {
+                groups.Add(new RoomChildren(null, "No room yet", Rows(noRoom, today)));
+            }
+
+            result.Add(new CentreChildren(centre.Id, centre.Name, ChildrenAccess.CanManage(user, centre.Id), rooms, groups));
+        }
+        return result;
+    }
+
+    /// <summary>One child, or null when there is none this person may see.</summary>
+    public async Task<ChildDetails?> LoadChildAsync(Guid childId, CancellationToken cancellationToken = default)
+    {
+        var user = currentUser.User;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var child = await db.Children.AsNoTracking()
+            .Include(c => c.Centre).ThenInclude(c => c.Rooms)
+            .Include(c => c.Room)
+            .Include(c => c.HealthAlerts)
+            .Include(c => c.Contacts).ThenInclude(l => l.Contact)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(c => c.Id == childId, cancellationToken);
+        if (child is null || !ChildrenAccess.CanSee(user, child.CentreId))
+        {
+            return null;
+        }
+
+        var contacts = child.Contacts
+            .OrderByDescending(l => l.IsGuardian)
+            .ThenBy(l => l.Contact.FullName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(l => new ContactRow(
+                l.Id, l.ContactId, l.Contact.FullName, l.Contact.Phone, l.Contact.Email,
+                l.Relationship, l.IsGuardian, l.IsEmergencyContact, l.Pickup, l.PickupNote))
+            .ToList();
+        var alerts = child.HealthAlerts
+            .OrderByDescending(a => a.IsSevere)
+            .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(a => new AlertRow(a.Id, a.Kind, a.Name, a.IsSevere, a.Instructions))
+            .ToList();
+        var rooms = child.Centre.Rooms
+            .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(r => new RoomChoice(r.Id, r.Name))
+            .ToList();
+
+        return new ChildDetails(
+            child.Id, child.CentreId, child.Centre.Name, child.RoomId, child.Room?.Name,
+            child.FirstName, child.LastName, child.PreferredName, child.DateOfBirth, child.StartDate,
+            child.DisplayName, ChildRules.AgeText(child.DateOfBirth, Today()),
+            ChildrenAccess.CanManage(user, child.CentreId), rooms, contacts, alerts);
+    }
+
+    public async Task<Guid> AddChildAsync(ChildInput input, CancellationToken cancellationToken = default)
+    {
+        RequireManager(input.CentreId);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == input.CentreId, cancellationToken)
+            ?? throw new ChildrenRefusedException("That centre wasn't found.");
+
+        var child = new Child
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = centre.OrganisationId,
+            CentreId = centre.Id,
+            FirstName = "",
+            LastName = "",
+            CreatedAtUtc = time.GetUtcNow(),
+        };
+        await ApplyAsync(db, child, input, cancellationToken);
+        db.Children.Add(child);
+        await db.SaveChangesAsync(cancellationToken);
+        return child.Id;
+    }
+
+    public async Task UpdateChildAsync(Guid childId, ChildInput input, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var child = await FindChildAsync(db, childId, cancellationToken);
+        if (input.CentreId != child.CentreId)
+        {
+            // Moving a child between centres needs the right to change children at both.
+            RequireManager(input.CentreId);
+            if (!await db.Centres.AnyAsync(c => c.Id == input.CentreId, cancellationToken))
+            {
+                throw new ChildrenRefusedException("That centre wasn't found.");
+            }
+            child.CentreId = input.CentreId;
+        }
+        await ApplyAsync(db, child, input, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Adds a new contact and links them to the child.</summary>
+    public async Task<Guid> AddContactAsync(Guid childId, ContactInput input, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var child = await FindChildAsync(db, childId, cancellationToken);
+        var now = time.GetUtcNow();
+        var contact = new Contact
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = child.OrganisationId,
+            FullName = "",
+            CreatedAtUtc = now,
+        };
+        var link = new ChildContact
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = child.OrganisationId,
+            ChildId = child.Id,
+            ContactId = contact.Id,
+            Relationship = "",
+            CreatedAtUtc = now,
+        };
+        Apply(contact, link, input);
+        db.Contacts.Add(contact);
+        db.ChildContacts.Add(link);
+        await db.SaveChangesAsync(cancellationToken);
+        return link.Id;
+    }
+
+    /// <summary>Changes a contact's details and how they are linked to this child.</summary>
+    public async Task UpdateContactAsync(Guid linkId, ContactInput input, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var link = await FindLinkAsync(db, linkId, cancellationToken);
+        Apply(link.Contact, link, input);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Takes a contact off this child. A contact linked to no other child, and with no sign-in, is
+    /// removed too, so their details aren't kept for nothing.
+    /// </summary>
+    public async Task RemoveContactAsync(Guid linkId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var link = await FindLinkAsync(db, linkId, cancellationToken);
+        db.ChildContacts.Remove(link);
+        var otherLinks = await db.ChildContacts.AnyAsync(l => l.ContactId == link.ContactId && l.Id != link.Id, cancellationToken);
+        if (!otherLinks && link.Contact.UserId is null)
+        {
+            db.Contacts.Remove(link.Contact);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<Guid> AddAlertAsync(Guid childId, AlertInput input, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var child = await FindChildAsync(db, childId, cancellationToken);
+        var alert = new HealthAlert
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = child.OrganisationId,
+            ChildId = child.Id,
+            Kind = input.Kind,
+            Name = ChildRules.CleanName(input.Name, "what the alert is about", HealthAlert.MaxNameLength),
+            IsSevere = input.IsSevere,
+            Instructions = Optional(ChildRules.CleanName(input.Instructions, "the instructions", HealthAlert.MaxInstructionsLength, required: false)),
+            CreatedAtUtc = time.GetUtcNow(),
+        };
+        db.HealthAlerts.Add(alert);
+        await db.SaveChangesAsync(cancellationToken);
+        return alert.Id;
+    }
+
+    public async Task RemoveAlertAsync(Guid alertId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var alert = await db.HealthAlerts.Include(a => a.Child).SingleOrDefaultAsync(a => a.Id == alertId, cancellationToken)
+            ?? throw new ChildrenRefusedException("That health alert wasn't found.");
+        RequireManager(alert.Child.CentreId);
+        db.HealthAlerts.Remove(alert);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Badges for a child's alerts, severe first, then by name.</summary>
+    public static IReadOnlyList<HealthBadge> BadgesFor(IEnumerable<(string Name, bool IsSevere, HealthAlertKind Kind)> alerts) =>
+        alerts
+            .OrderByDescending(a => a.IsSevere)
+            .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(a => new HealthBadge(a.Name, a.IsSevere, KindText(a.Kind)))
+            .ToList();
+
+    public static string KindText(HealthAlertKind kind) => kind switch
+    {
+        HealthAlertKind.Allergy => "Allergy",
+        HealthAlertKind.MedicalCondition => "Medical condition",
+        HealthAlertKind.DietaryNeed => "Dietary need",
+        _ => kind.ToString(),
+    };
+
+    public static string PickupText(PickupPermission pickup) => pickup switch
+    {
+        PickupPermission.MayPickUp => "May pick up",
+        PickupPermission.NotOnPickupList => "Not on the pickup list",
+        PickupPermission.MayNotPickUp => "May not pick up",
+        _ => pickup.ToString(),
+    };
+
+    private static List<ChildListRow> Rows(IEnumerable<Child> children, DateOnly today) =>
+        children
+            .OrderBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(c => new ChildListRow(
+                c.Id, c.DisplayName, ChildRules.AgeText(c.DateOfBirth, today),
+                BadgesFor(c.HealthAlerts.Select(a => (a.Name, a.IsSevere, a.Kind))),
+                c.Contacts.Where(l => l.Pickup == PickupPermission.MayNotPickUp)
+                    .Select(l => l.Contact.FullName)
+                    .Order(StringComparer.CurrentCultureIgnoreCase)
+                    .ToList()))
+            .ToList();
+
+    private async Task ApplyAsync(AlagaDbContext db, Child child, ChildInput input, CancellationToken cancellationToken)
+    {
+        child.FirstName = ChildRules.CleanName(input.FirstName, "the child's first name", Child.MaxNameLength);
+        child.LastName = ChildRules.CleanName(input.LastName, "the child's last name", Child.MaxNameLength);
+        child.PreferredName = Optional(ChildRules.CleanName(input.PreferredName, "the preferred name", Child.MaxNameLength, required: false));
+        if (input.DateOfBirth is not { } dateOfBirth)
+        {
+            throw new ChildrenRefusedException("Enter the child's date of birth.");
+        }
+        ChildRules.CheckDateOfBirth(dateOfBirth, Today());
+        child.DateOfBirth = dateOfBirth;
+        if (input.StartDate is { } start && start < dateOfBirth)
+        {
+            throw new ChildrenRefusedException("The start date can't be before the date of birth.");
+        }
+        child.StartDate = input.StartDate;
+
+        if (input.RoomId is { } roomId
+            && !await db.Rooms.AnyAsync(r => r.Id == roomId && r.CentreId == child.CentreId, cancellationToken))
+        {
+            throw new ChildrenRefusedException("That room isn't at this centre.");
+        }
+        child.RoomId = input.RoomId;
+    }
+
+    private static void Apply(Contact contact, ChildContact link, ContactInput input)
+    {
+        contact.FullName = ChildRules.CleanName(input.FullName, "the contact's name", Contact.MaxNameLength);
+        contact.Phone = Optional(ChildRules.CleanName(input.Phone, "the phone number", Contact.MaxPhoneLength, required: false));
+        var email = ChildRules.CleanName(input.Email, "the email address", Contact.MaxEmailLength, required: false);
+        if (email.Length > 0 && !System.Net.Mail.MailAddress.TryCreate(email, out _))
+        {
+            throw new ChildrenRefusedException("Check the email address.");
+        }
+        contact.Email = Optional(email);
+
+        link.Relationship = ChildRules.CleanName(input.Relationship, "the relationship to the child", ChildContact.MaxRelationshipLength);
+        link.IsGuardian = input.IsGuardian;
+        link.IsEmergencyContact = input.IsEmergencyContact;
+        link.Pickup = input.Pickup;
+        link.PickupNote = Optional(ChildRules.CleanName(input.PickupNote, "the pickup note", ChildContact.MaxNoteLength, required: false));
+        if (link.IsGuardian && link.Pickup == PickupPermission.MayNotPickUp && link.PickupNote is null)
+        {
+            // A guardian who may not collect their own child is unusual enough that staff need the reason.
+            throw new ChildrenRefusedException("Add a note saying why this guardian may not pick up, for example the court order.");
+        }
+    }
+
+    private async Task<Child> FindChildAsync(AlagaDbContext db, Guid childId, CancellationToken cancellationToken)
+    {
+        var child = await db.Children.SingleOrDefaultAsync(c => c.Id == childId, cancellationToken);
+        if (child is null || !ChildrenAccess.CanSee(currentUser.User, child.CentreId))
+        {
+            throw new ChildrenRefusedException("That child wasn't found.");
+        }
+        RequireManager(child.CentreId);
+        return child;
+    }
+
+    private async Task<ChildContact> FindLinkAsync(AlagaDbContext db, Guid linkId, CancellationToken cancellationToken)
+    {
+        var link = await db.ChildContacts
+            .Include(l => l.Contact)
+            .Include(l => l.Child)
+            .SingleOrDefaultAsync(l => l.Id == linkId, cancellationToken)
+            ?? throw new ChildrenRefusedException("That contact wasn't found.");
+        RequireManager(link.Child.CentreId);
+        return link;
+    }
+
+    private void RequireManager(Guid centreId)
+    {
+        if (!ChildrenAccess.CanManage(currentUser.User, centreId))
+        {
+            throw new ChildrenRefusedException("You can't change children's records at that centre.");
+        }
+    }
+
+    private static string? Optional(string value) => value.Length == 0 ? null : value;
+}

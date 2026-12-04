@@ -18,6 +18,7 @@ public static class AuditWords
     private static readonly HashSet<string> Hidden = new(StringComparer.Ordinal)
     {
         "Id", "OrganisationId", "CreatedAtUtc", "CentreId", "UserId", "RulePackId",
+        "RoomId", "ChildId", "ContactId",
     };
 
     private static readonly Dictionary<string, string> Things = new(StringComparer.Ordinal)
@@ -26,6 +27,20 @@ public static class AuditWords
         ["Centre"] = "centre",
         ["Room"] = "room",
         ["RoleAssignment"] = "role",
+        ["Child"] = "child",
+        ["Contact"] = "contact",
+        ["ChildContact"] = "pickup and contact details for",
+        ["HealthAlert"] = "health alert",
+    };
+
+    // The field that names a row in a summary, where it isn't "Name".
+    private static readonly Dictionary<string, string> NameFields = new(StringComparer.Ordinal)
+    {
+        ["RoleAssignment"] = "Role",
+        ["Child"] = "FirstName",
+        ["Contact"] = "FullName",
+        // A link is named by its contact, from the row as it is now.
+        ["ChildContact"] = "",
     };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
@@ -35,6 +50,22 @@ public static class AuditWords
         ["AgeGroup"] = "Age group",
         ["Province"] = "Province",
         ["Role"] = "Role",
+        ["FirstName"] = "First name",
+        ["LastName"] = "Last name",
+        ["PreferredName"] = "Goes by",
+        ["DateOfBirth"] = "Date of birth",
+        ["StartDate"] = "First day",
+        ["FullName"] = "Name",
+        ["Phone"] = "Phone",
+        ["Email"] = "Email",
+        ["Relationship"] = "Relationship",
+        ["IsGuardian"] = "Guardian",
+        ["IsEmergencyContact"] = "Emergency contact",
+        ["Pickup"] = "Pickup",
+        ["PickupNote"] = "Pickup note",
+        ["Kind"] = "Kind",
+        ["IsSevere"] = "Severe",
+        ["Instructions"] = "What staff do",
     };
 
     /// <summary>
@@ -46,7 +77,8 @@ public static class AuditWords
     {
         var changes = Parse(changesJson);
         var thing = Things.GetValueOrDefault(entityType, entityType);
-        var name = Value(changes, entityType == "RoleAssignment" ? "Role" : "Name", action == AuditAction.Deleted ? "old" : "new")
+        var nameField = NameFields.GetValueOrDefault(entityType, "Name");
+        var name = Value(changes, nameField, action == AuditAction.Deleted ? "old" : "new")
             ?? currentName;
         var verb = action switch
         {
@@ -54,7 +86,7 @@ public static class AuditWords
             AuditAction.Deleted => "Removed",
             _ => "Changed",
         };
-        var summary = name is null ? $"{verb} {thing}" : $"{verb} {thing} {Show(name, entityType == "RoleAssignment" ? "Role" : "Name")}";
+        var summary = name is null ? $"{verb} {thing}" : $"{verb} {thing} {Show(name, nameField)}";
 
         var details = new List<string>();
         if (action == AuditAction.Modified)
@@ -73,7 +105,7 @@ public static class AuditWords
         {
             foreach (var (field, values) in changes)
             {
-                if (Hidden.Contains(field) || field == "Name" || (entityType == "RoleAssignment" && field == "Role"))
+                if (Hidden.Contains(field) || field == nameField)
                 {
                     continue;
                 }
@@ -86,10 +118,13 @@ public static class AuditWords
     }
 
     /// <summary>The centre id a change records, old or new, if it records one.</summary>
-    public static Guid? CentreIn(string changesJson)
+    public static Guid? CentreIn(string changesJson) => IdIn(changesJson, "CentreId");
+
+    /// <summary>The value of an id field a change records, new or old, if it records one.</summary>
+    public static Guid? IdIn(string changesJson, string field)
     {
         var changes = Parse(changesJson);
-        var value = Value(changes, "CentreId", "new") ?? Value(changes, "CentreId", "old");
+        var value = Value(changes, field, "new") ?? Value(changes, field, "old");
         return Guid.TryParse(value, out var id) ? id : null;
     }
 
@@ -99,6 +134,10 @@ public static class AuditWords
         _ when field == "AgeGroup" && Enum.TryParse<AgeGroup>(value, out var ageGroup) => AgeGroupNames.Describe(ageGroup),
         _ when field == "Role" && Enum.TryParse<Role>(value, out var role) => RoleNames.Of(role),
         _ when field == "Province" && value.Trim() == Provinces.Ontario => "Ontario",
+        _ when field == "Kind" && Enum.TryParse<HealthAlertKind>(value, out var kind) => Children.ChildrenService.KindText(kind),
+        _ when field == "Pickup" && Enum.TryParse<PickupPermission>(value, out var pickup) => Children.ChildrenService.PickupText(pickup),
+        "true" when field.StartsWith("Is", StringComparison.Ordinal) => "yes",
+        "false" when field.StartsWith("Is", StringComparison.Ordinal) => "no",
         _ => value,
     };
 
@@ -180,7 +219,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             var names = await NamesAsync(db, batch, cancellationToken);
             foreach (var entry in batch)
             {
-                if (centres is not null && !(await CentreOfAsync(db, entry, cancellationToken) is { } centre && centres.Contains(centre)))
+                if (centres is not null && !(await CentreOfAsync(db, entry, centres, cancellationToken) is { } centre && centres.Contains(centre)))
                 {
                     continue;
                 }
@@ -213,11 +252,28 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("Room", r.Id.ToString())] = r.Name;
         }
+        foreach (var c in await db.Children.Where(c => ids.Contains(c.Id)).Select(c => new { c.Id, c.FirstName, c.LastName }).ToListAsync(cancellationToken))
+        {
+            names[("Child", c.Id.ToString())] = $"{c.FirstName} {c.LastName}";
+        }
+        foreach (var c in await db.Contacts.Where(c => ids.Contains(c.Id)).Select(c => new { c.Id, c.FullName }).ToListAsync(cancellationToken))
+        {
+            names[("Contact", c.Id.ToString())] = c.FullName;
+        }
+        foreach (var l in await db.ChildContacts.Where(l => ids.Contains(l.Id)).Select(l => new { l.Id, l.Contact.FullName }).ToListAsync(cancellationToken))
+        {
+            names[("ChildContact", l.Id.ToString())] = l.FullName;
+        }
+        foreach (var a in await db.HealthAlerts.Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, a.Name }).ToListAsync(cancellationToken))
+        {
+            names[("HealthAlert", a.Id.ToString())] = a.Name;
+        }
         return names;
     }
 
     /// <summary>The centre an entry is about, if any: from the change itself, or from the row as it is now.</summary>
-    private static async Task<Guid?> CentreOfAsync(AlagaDbContext db, AuditEntry entry, CancellationToken cancellationToken)
+    private static async Task<Guid?> CentreOfAsync(
+        AlagaDbContext db, AuditEntry entry, IReadOnlySet<Guid> centres, CancellationToken cancellationToken)
     {
         if (!Guid.TryParse(entry.EntityId, out var id))
         {
@@ -230,7 +286,21 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.Rooms.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "RoleAssignment" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.RoleAssignments.Where(r => r.Id == id).Select(r => r.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
+            "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
+                ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
+            "HealthAlert" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
+                ?? await db.HealthAlerts.Where(a => a.Id == id).Select(a => (Guid?)a.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
+            // A contact can be linked to children at several centres; a director sees the changes
+            // to a contact of any child at one of their centres.
+            "Contact" => (await db.ChildContacts.Where(l => l.ContactId == id).Select(l => l.Child.CentreId).Distinct().ToListAsync(cancellationToken))
+                .Select(c => (Guid?)c).FirstOrDefault(c => centres.Contains(c!.Value)),
             _ => null,
         };
     }
+
+    private static async Task<Guid?> CentreOfChildAsync(AlagaDbContext db, Guid? childId, CancellationToken cancellationToken) =>
+        childId is null
+            ? null
+            : await db.Children.Where(c => c.Id == childId).Select(c => (Guid?)c.CentreId).SingleOrDefaultAsync(cancellationToken);
 }

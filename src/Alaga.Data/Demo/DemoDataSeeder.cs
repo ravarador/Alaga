@@ -24,6 +24,7 @@ public class DemoDataSeeder(
         added += await SeedOrganisationAsync(
             DemoData.SecondOrganisationId, DemoData.SecondOrganisationName, DemoData.SecondCentreId, DemoData.SecondCentreName,
             DemoData.SecondOrganisationLogins, cancellationToken);
+        await SeedRoomsAndChildrenAsync(cancellationToken);
 
         logger.LogInformation("Demo data is in place; added {Count} test logins", added);
     }
@@ -98,5 +99,121 @@ public class DemoDataSeeder(
 
         await db.SaveChangesAsync(cancellationToken);
         return added;
+    }
+
+    /// <summary>
+    /// The demo centre's rooms and children, with a severe peanut allergy and a contact who may not
+    /// pick up, so the children screens show both on a fresh database (Milestone 1.1, task 2).
+    /// Each row is added only if its id is missing; rooms or children changed on screen are kept.
+    /// </summary>
+    private async Task SeedRoomsAndChildrenAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+
+        foreach (var room in DemoData.Rooms)
+        {
+            if (await db.Rooms.FindAsync([room.Id], cancellationToken) is null)
+            {
+                db.Rooms.Add(new Room
+                {
+                    Id = room.Id,
+                    OrganisationId = DemoData.OrganisationId,
+                    CentreId = DemoData.CentreId,
+                    Name = room.Name,
+                    AgeGroup = room.AgeGroup,
+                    LicensedCapacity = room.LicensedCapacity,
+                    CreatedAtUtc = now,
+                });
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        foreach (var child in DemoData.Children)
+        {
+            if (await db.Children.FindAsync([child.Id], cancellationToken) is null)
+            {
+                db.Children.Add(new Child
+                {
+                    Id = child.Id,
+                    OrganisationId = DemoData.OrganisationId,
+                    CentreId = DemoData.CentreId,
+                    RoomId = await db.Rooms.AnyAsync(r => r.Id == child.RoomId, cancellationToken) ? child.RoomId : null,
+                    FirstName = child.FirstName,
+                    LastName = child.LastName,
+                    DateOfBirth = today.AddMonths(-child.AgeInMonths),
+                    StartDate = today.AddMonths(-6),
+                    CreatedAtUtc = now,
+                });
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        AddAlertIfMissing(DemoData.MayaPeanutAllergyId, DemoData.Maya.Id, HealthAlertKind.Allergy, "Peanuts", isSevere: true,
+            "Anaphylactic. EpiPen in the red bag on the Busy Bees coat hook; call 911, then her mother.");
+        AddAlertIfMissing(DemoData.NoahAsthmaId, DemoData.Noah.Id, HealthAlertKind.MedicalCondition, "Asthma", isSevere: false,
+            "Blue inhaler in his cubby before outdoor play if he is wheezing.");
+
+        var parent = await db.Users.SingleOrDefaultAsync(u => u.Email == "parent@demo.alaga.test", cancellationToken);
+        AddContactIfMissing(DemoData.DemoParentContactId, "Demo Parent", "416-555-0101", parent?.Email, parent?.Id,
+            DemoData.Maya.Id, "Mother", isGuardian: true, isEmergencyContact: true, PickupPermission.MayPickUp, note: null);
+        AddContactIfMissing(DemoData.RestrictedContactId, DemoData.RestrictedContactName, null, null, null,
+            DemoData.Maya.Id, "Father", isGuardian: true, isEmergencyContact: false, PickupPermission.MayNotPickUp,
+            "Court order of March 3, 2026 (demo). Copy in the office file. Call the director if he arrives.");
+        AddContactIfMissing(DemoData.GrandmotherContactId, "Grace Okafor", "647-555-0144", null, null,
+            DemoData.Leo.Id, "Grandmother", isGuardian: false, isEmergencyContact: true, PickupPermission.MayPickUp, note: null);
+        await db.SaveChangesAsync(cancellationToken);
+
+        void AddAlertIfMissing(Guid id, Guid childId, HealthAlertKind kind, string name, bool isSevere, string instructions)
+        {
+            if (db.HealthAlerts.Any(a => a.Id == id) || !db.Children.Any(c => c.Id == childId))
+            {
+                return;
+            }
+            db.HealthAlerts.Add(new HealthAlert
+            {
+                Id = id,
+                OrganisationId = DemoData.OrganisationId,
+                ChildId = childId,
+                Kind = kind,
+                Name = name,
+                IsSevere = isSevere,
+                Instructions = instructions,
+                CreatedAtUtc = now,
+            });
+        }
+
+        void AddContactIfMissing(
+            Guid id, string fullName, string? phone, string? email, Guid? userId,
+            Guid childId, string relationship, bool isGuardian, bool isEmergencyContact, PickupPermission pickup, string? note)
+        {
+            if (db.Contacts.Any(c => c.Id == id) || !db.Children.Any(c => c.Id == childId))
+            {
+                return;
+            }
+            db.Contacts.Add(new Contact
+            {
+                Id = id,
+                OrganisationId = DemoData.OrganisationId,
+                FullName = fullName,
+                Phone = phone,
+                Email = email,
+                UserId = userId,
+                CreatedAtUtc = now,
+            });
+            db.ChildContacts.Add(new ChildContact
+            {
+                Id = Guid.NewGuid(),
+                OrganisationId = DemoData.OrganisationId,
+                ChildId = childId,
+                ContactId = id,
+                Relationship = relationship,
+                IsGuardian = isGuardian,
+                IsEmergencyContact = isEmergencyContact,
+                Pickup = pickup,
+                PickupNote = note,
+                CreatedAtUtc = now,
+            });
+        }
     }
 }

@@ -1,6 +1,190 @@
 @page "/app/children"
 @attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@using Alaga.Web.Children
+@inject ChildrenService ChildrenData
+@inject CurrentUser CurrentUser
+@inject NavigationManager Navigation
+
+@* Milestone 1.1, task 2. Children by centre and room, each with their health badges and a red
+   flag for anyone who may not pick them up. Educators see their centres' children; owners,
+   regional managers and directors also add them. A parent's own page arrives in task 6. *@
 
 <PageTitle>Children · @Product.Name</PageTitle>
 <h1>Children</h1>
-<ComingLater What="Child and family profiles" Milestone="1.1" />
+
+@if (onlyParent)
+{
+    <ComingLater What="Your children's pages" Milestone="1.1" />
+}
+else if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="no-centres">There are no centres you can see children at.</p>
+}
+else
+{
+    @foreach (var centre in centres)
+    {
+        <section class="centre" aria-labelledby="@($"centre-{centre.CentreId}")" data-testid="centre-children">
+            <h2 id="@($"centre-{centre.CentreId}")">@centre.CentreName</h2>
+            @if (centre.Rooms.All(r => r.Children.Count == 0))
+            {
+                <p data-testid="no-children">No children yet.</p>
+            }
+            @foreach (var room in centre.Rooms.Where(r => r.Children.Count > 0))
+            {
+                <section class="room" data-testid="room-children">
+                    <h3>@room.Name <span class="count">(@room.Children.Count)</span></h3>
+                    <ul class="children">
+                        @foreach (var child in room.Children)
+                        {
+                            <li data-testid="child">
+                                <a href="@($"app/children/{child.Id}")" data-testid="child-link">@child.DisplayName</a>
+                                <span class="age">@child.AgeText</span>
+                                <HealthBadges Badges="child.Badges" />
+                                <PickupFlags Names="child.MayNotPickUp" />
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </section>
+    }
+
+    @if (manageable.Count > 0)
+    {
+        <section class="child-form">
+            <h2>Add a child</h2>
+            @if (error is not null)
+            {
+                <p class="error" role="alert" data-testid="child-error">@error</p>
+            }
+            <EditForm Model="Input" OnValidSubmit="AddAsync" FormName="add-child" novalidate>
+                <DataAnnotationsValidator />
+
+                @if (manageable.Count > 1)
+                {
+                    <label for="child-centre">Centre</label>
+                    <InputSelect id="child-centre" Value="Input.CentreId" ValueChanged="(Guid id) => ChooseCentre(id)" ValueExpression="() => Input.CentreId">
+                        @foreach (var centre in manageable)
+                        {
+                            <option value="@centre.CentreId">@centre.CentreName</option>
+                        }
+                    </InputSelect>
+                }
+
+                <label for="child-room">Room</label>
+                <InputSelect id="child-room" @bind-Value="Input.RoomId">
+                    <option value="">No room yet</option>
+                    @foreach (var room in RoomsOfChosenCentre)
+                    {
+                        <option value="@room.Id">@room.Name</option>
+                    }
+                </InputSelect>
+
+                <label for="child-first-name">First name</label>
+                <InputText id="child-first-name" @bind-Value="Input.FirstName" autocomplete="off" />
+                <ValidationMessage For="() => Input.FirstName" />
+
+                <label for="child-last-name">Last name</label>
+                <InputText id="child-last-name" @bind-Value="Input.LastName" autocomplete="off" />
+                <ValidationMessage For="() => Input.LastName" />
+
+                <label for="child-preferred-name">Goes by <span class="optional">(optional)</span></label>
+                <InputText id="child-preferred-name" @bind-Value="Input.PreferredName" autocomplete="off" />
+
+                <label for="child-dob">Date of birth</label>
+                <InputDate id="child-dob" @bind-Value="Input.DateOfBirth" />
+                <ValidationMessage For="() => Input.DateOfBirth" />
+
+                <label for="child-start">First day <span class="optional">(optional)</span></label>
+                <InputDate id="child-start" @bind-Value="Input.StartDate" />
+
+                <div class="actions">
+                    <button type="submit" disabled="@busy">Add child</button>
+                </div>
+            </EditForm>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<CentreChildren>? centres;
+    private List<CentreChildren> manageable = [];
+    private bool onlyParent;
+    private string? error;
+    private bool busy;
+
+    private ChildForm Input { get; set; } = new();
+
+    private IReadOnlyList<RoomChoice> RoomsOfChosenCentre =>
+        manageable.FirstOrDefault(c => c.CentreId == Input.CentreId)?.RoomChoices ?? [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        onlyParent = ChildrenAccess.IsOnlyParent(CurrentUser.User);
+        if (onlyParent)
+        {
+            return;
+        }
+        centres = await ChildrenData.LoadListAsync();
+        manageable = centres.Where(c => c.CanManage).ToList();
+        if (manageable.Count > 0)
+        {
+            Input.CentreId = manageable[0].CentreId;
+        }
+    }
+
+    private void ChooseCentre(Guid centreId)
+    {
+        Input.CentreId = centreId;
+        Input.RoomId = null;
+    }
+
+    private async Task AddAsync()
+    {
+        error = null;
+        busy = true;
+        try
+        {
+            var id = await ChildrenData.AddChildAsync(new ChildInput(
+                Input.CentreId, Input.RoomId, Input.FirstName, Input.LastName, Input.PreferredName,
+                Input.DateOfBirth, Input.StartDate));
+            Navigation.NavigateTo($"app/children/{id}?added=1");
+        }
+        catch (ChildrenRefusedException refused)
+        {
+            error = refused.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed class ChildForm
+    {
+        public Guid CentreId { get; set; }
+
+        public Guid? RoomId { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's first name.")]
+        [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
+        public string FirstName { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's last name.")]
+        [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
+        public string LastName { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
+        public string? PreferredName { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's date of birth.")]
+        public DateOnly? DateOfBirth { get; set; }
+
+        public DateOnly? StartDate { get; set; }
+    }
+}

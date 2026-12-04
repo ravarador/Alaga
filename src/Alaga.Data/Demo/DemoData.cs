@@ -33,6 +33,52 @@ public static class DemoData
         new("parent@demo.alaga.test", "Demo Parent", Role.Parent, WholeOrganisation: false),
     ];
 
+    /// <summary>A room at the demo centre.</summary>
+    public sealed record DemoRoom(Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity);
+
+    public static readonly DemoRoom ToddlerRoom = new(new("0a1a6a00-0000-4000-8000-000000000111"), "Busy Bees", AgeGroup.Toddler, 15);
+
+    public static readonly DemoRoom PreschoolRoom = new(new("0a1a6a00-0000-4000-8000-000000000112"), "Little Explorers", AgeGroup.Preschool, 24);
+
+    public static readonly IReadOnlyList<DemoRoom> Rooms = [ToddlerRoom, PreschoolRoom];
+
+    /// <summary>
+    /// A child at the demo centre. The age is in months on the day the demo data is first added,
+    /// so the children are the right age for their rooms on a fresh database.
+    /// </summary>
+    public sealed record DemoChild(Guid Id, string FirstName, string LastName, int AgeInMonths, Guid RoomId);
+
+    public static readonly DemoChild Maya = new(new("0a1a6a00-0000-4000-8000-000000001001"), "Maya", "Santos", 22, ToddlerRoom.Id);
+
+    public static readonly DemoChild Leo = new(new("0a1a6a00-0000-4000-8000-000000001002"), "Leo", "Okafor", 26, ToddlerRoom.Id);
+
+    public static readonly DemoChild Aria = new(new("0a1a6a00-0000-4000-8000-000000001003"), "Aria", "Chen", 20, ToddlerRoom.Id);
+
+    public static readonly DemoChild Noah = new(new("0a1a6a00-0000-4000-8000-000000001004"), "Noah", "Tremblay", 40, PreschoolRoom.Id);
+
+    public static readonly DemoChild Zara = new(new("0a1a6a00-0000-4000-8000-000000001005"), "Zara", "Ahmed", 48, PreschoolRoom.Id);
+
+    public static readonly DemoChild Ethan = new(new("0a1a6a00-0000-4000-8000-000000001006"), "Ethan", "Singh", 36, PreschoolRoom.Id);
+
+    public static readonly IReadOnlyList<DemoChild> Children = [Maya, Leo, Aria, Noah, Zara, Ethan];
+
+    /// <summary>Maya's severe peanut allergy, the badge the Milestone 1.1 checklist looks for.</summary>
+    public static readonly Guid MayaPeanutAllergyId = new("0a1a6a00-0000-4000-8000-000000002001");
+
+    /// <summary>Noah's asthma, a medical condition that isn't severe.</summary>
+    public static readonly Guid NoahAsthmaId = new("0a1a6a00-0000-4000-8000-000000002002");
+
+    /// <summary>The demo parent login, as Maya's mother and guardian.</summary>
+    public static readonly Guid DemoParentContactId = new("0a1a6a00-0000-4000-8000-000000003001");
+
+    /// <summary>Maya's father, who may not pick her up: the red flag in the Milestone 1.1 checklist.</summary>
+    public static readonly Guid RestrictedContactId = new("0a1a6a00-0000-4000-8000-000000003002");
+
+    public const string RestrictedContactName = "Daniel Santos";
+
+    /// <summary>Leo's grandmother, an emergency contact who may pick him up.</summary>
+    public static readonly Guid GrandmotherContactId = new("0a1a6a00-0000-4000-8000-000000003003");
+
     /// <summary>
     /// A second, separate organisation, so a tester can check that one organisation never sees
     /// another's data (Milestone 0.3 checklist). It has one centre and one owner login.

@@ -124,6 +124,63 @@ public class DemoDataTests(AspireAppFixture fixture)
         Assert.Equal(before, after);
     }
 
+    [Fact]
+    public async Task FreshStart_HasDemoChildren_WithAPeanutAllergyAndARestrictedContact()
+    {
+        await using var services = await CreateServicesAsync();
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+
+        var rooms = await db.Rooms.Where(r => r.CentreId == DemoData.CentreId).Select(r => r.Id).ToListAsync();
+        Assert.Superset(DemoData.Rooms.Select(r => r.Id).ToHashSet(), rooms.ToHashSet());
+        var maya = await db.Children
+            .Include(c => c.HealthAlerts)
+            .Include(c => c.Contacts).ThenInclude(l => l.Contact)
+            .SingleAsync(c => c.Id == DemoData.Maya.Id);
+        Assert.Equal(DemoData.ToddlerRoom.Id, maya.RoomId);
+        var allergy = Assert.Single(maya.HealthAlerts);
+        Assert.Equal(("Peanuts", true, HealthAlertKind.Allergy), (allergy.Name, allergy.IsSevere, allergy.Kind));
+        var restricted = Assert.Single(maya.Contacts, l => l.Pickup == PickupPermission.MayNotPickUp);
+        Assert.Equal(DemoData.RestrictedContactName, restricted.Contact.FullName);
+        Assert.NotNull(restricted.PickupNote);
+
+        // The demo parent login is Maya's guardian, ready for the parent's own page (task 6).
+        var parent = Assert.Single(maya.Contacts, l => l.Contact.Email == "parent@demo.alaga.test");
+        Assert.True(parent.IsGuardian);
+        Assert.NotNull(parent.Contact.UserId);
+    }
+
+    [Fact]
+    public async Task SeedingAgain_AddsNoRoomsChildrenOrContacts()
+    {
+        await using var services = await CreateServicesAsync();
+
+        var before = await CountChildrenAsync(services);
+        using (var scope = services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+        var after = await CountChildrenAsync(services);
+
+        Assert.Equal((DemoData.Rooms.Count, DemoData.Children.Count, 3, 3, 2), before);
+        Assert.Equal(before, after);
+    }
+
+    private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts)> CountChildrenAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        var roomIds = DemoData.Rooms.Select(r => r.Id).ToList();
+        var childIds = DemoData.Children.Select(c => c.Id).ToList();
+        Guid[] contactIds = [DemoData.DemoParentContactId, DemoData.RestrictedContactId, DemoData.GrandmotherContactId];
+        return (
+            await db.Rooms.CountAsync(r => roomIds.Contains(r.Id)),
+            await db.Children.CountAsync(c => childIds.Contains(c.Id)),
+            await db.Contacts.CountAsync(c => contactIds.Contains(c.Id)),
+            await db.ChildContacts.CountAsync(l => contactIds.Contains(l.ContactId)),
+            await db.HealthAlerts.CountAsync(a => childIds.Contains(a.ChildId)));
+    }
+
     private static async Task<(int Organisations, int Centres, int Users, int Roles)> CountAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
