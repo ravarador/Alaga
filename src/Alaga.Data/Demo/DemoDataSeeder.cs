@@ -45,15 +45,24 @@ public class DemoDataSeeder(
             db.Organisations.Add(new Organisation { Id = organisationId, Name = organisationName, CreatedAtUtc = now });
         }
 
-        if (await db.Centres.FindAsync([centreId], cancellationToken) is null)
+        var centre = await db.Centres.FindAsync([centreId], cancellationToken);
+        if (centre is null)
         {
-            db.Centres.Add(new Centre
+            centre = new Centre
             {
                 Id = centreId,
                 OrganisationId = organisationId,
                 Name = centreName,
                 CreatedAtUtc = now,
-            });
+            };
+            db.Centres.Add(centre);
+        }
+        // Demo hours for the Milestone 1.2 checklist ("a program that opens at 7:00"), only where
+        // none are set, so hours someone changed on staging are kept.
+        if (centre.OpensAt is null && !centre.IsOpen24Hours)
+        {
+            centre.OpensAt = DemoData.OpensAt;
+            centre.ClosesAt = DemoData.ClosesAt;
         }
 
         await db.SaveChangesAsync(cancellationToken);

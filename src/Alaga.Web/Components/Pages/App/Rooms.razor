@@ -46,7 +46,7 @@ else
                     <thead>
                         <tr>
                             <th>Room</th><th>Age group</th><th>Ratio</th><th>Maximum group</th>
-                            <th>Qualified staff</th><th>Licensed capacity</th>
+                            <th>Qualified staff</th><th>Licensed capacity</th><th>Rest period</th>
                             @if (centre.CanManage)
                             {
                                 <th><span class="visually-hidden">Change</span></th>
@@ -63,6 +63,7 @@ else
                                 <td>@(room.Rule?.MaxGroupSize.ToString() ?? "–")</td>
                                 <td>@(room.Rule?.QualifiedStaffText ?? "–")</td>
                                 <td>@room.LicensedCapacity</td>
+                                <td data-testid="room-rest-period">@(room.RestPeriodText ?? "None")</td>
                                 @if (centre.CanManage)
                                 {
                                     <td><button type="button" class="secondary" @onclick="() => StartEditing(centre, room)" aria-label="@($"Change {room.Name}")">Change</button></td>
@@ -71,7 +72,7 @@ else
                             @foreach (var warning in room.Warnings)
                             {
                                 <tr class="warning-row">
-                                    <td colspan="7"><span class="warning" data-testid="room-warning">@warning</span></td>
+                                    <td colspan="8"><span class="warning" data-testid="room-warning">@warning</span></td>
                                 </tr>
                             }
                         }
@@ -115,6 +116,16 @@ else
                 <InputNumber id="room-capacity" @bind-Value="Input.LicensedCapacity" min="1" max="@SetupService.MaxLicensedCapacity" />
                 <ValidationMessage For="() => Input.LicensedCapacity" />
 
+                @if (OpeningHours.RestPeriodAgeGroups.Contains(Input.AgeGroup))
+                {
+                    <label for="room-rest-start">Rest period starts <span class="optional">(optional)</span></label>
+                    <InputDate id="room-rest-start" Type="InputDateType.Time" @bind-Value="Input.RestStartsAt" />
+
+                    <label for="room-rest-minutes">Rest period lasts <span class="optional">(minutes, up to @OpeningHours.MaxRestPeriodMinutes)</span></label>
+                    <InputNumber id="room-rest-minutes" @bind-Value="Input.RestMinutes" min="1" max="@OpeningHours.MaxRestPeriodMinutes" />
+                    <p class="hint">During the rest period, a toddler or preschool room may run at a reduced ratio.</p>
+                }
+
                 <div class="actions">
                     <button type="submit" disabled="@busy">@(editingRoomId is null ? "Add room" : "Save changes")</button>
                     @if (editingRoomId is not null)
@@ -156,7 +167,11 @@ else
         editingName = room.Name;
         status = null;
         error = null;
-        Input = new() { CentreId = centre.CentreId, Name = room.Name, AgeGroup = room.AgeGroup, LicensedCapacity = room.LicensedCapacity };
+        Input = new()
+        {
+            CentreId = centre.CentreId, Name = room.Name, AgeGroup = room.AgeGroup, LicensedCapacity = room.LicensedCapacity,
+            RestStartsAt = room.RestPeriodStartsAt, RestMinutes = room.RestPeriodMinutes,
+        };
     }
 
     private void StopEditing()
@@ -174,15 +189,19 @@ else
         try
         {
             var capacity = Input.LicensedCapacity ?? 0;
+            // A room whose age group can't have a rest period has none, whatever the hidden fields held.
+            var restAllowed = OpeningHours.RestPeriodAgeGroups.Contains(Input.AgeGroup);
+            var restStartsAt = restAllowed ? Input.RestStartsAt : null;
+            var restMinutes = restAllowed ? Input.RestMinutes : null;
             Guid roomId;
             if (editingRoomId is { } id)
             {
-                await Setup.UpdateRoomAsync(id, Input.Name, Input.AgeGroup, capacity);
+                await Setup.UpdateRoomAsync(id, Input.Name, Input.AgeGroup, capacity, restStartsAt, restMinutes);
                 roomId = id;
             }
             else
             {
-                roomId = await Setup.AddRoomAsync(Input.CentreId, Input.Name, Input.AgeGroup, capacity);
+                roomId = await Setup.AddRoomAsync(Input.CentreId, Input.Name, Input.AgeGroup, capacity, restStartsAt, restMinutes);
             }
 
             var centreId = Input.CentreId;
@@ -223,5 +242,9 @@ else
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the licensed capacity.")]
         [System.ComponentModel.DataAnnotations.Range(1, SetupService.MaxLicensedCapacity, ErrorMessage = "Enter the licensed capacity, from 1 to 500.")]
         public int? LicensedCapacity { get; set; }
+
+        public TimeOnly? RestStartsAt { get; set; }
+
+        public int? RestMinutes { get; set; }
     }
 }

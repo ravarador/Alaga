@@ -158,13 +158,22 @@ namespace Alaga.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<TimeOnly?>("ClosesAt")
+                        .HasColumnType("time");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsOpen24Hours")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<TimeOnly?>("OpensAt")
+                        .HasColumnType("time");
 
                     b.Property<Guid>("OrganisationId")
                         .HasColumnType("uniqueidentifier");
@@ -176,6 +185,13 @@ namespace Alaga.Data.Migrations
                         .HasColumnType("nchar(2)")
                         .HasDefaultValue("ON")
                         .IsFixedLength();
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)")
+                        .HasDefaultValue("America/Toronto");
 
                     b.HasKey("Id");
 
@@ -606,6 +622,12 @@ namespace Alaga.Data.Migrations
 
                     b.Property<Guid>("OrganisationId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("RestPeriodMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly?>("RestPeriodStartsAt")
+                        .HasColumnType("time");
 
                     b.HasKey("Id");
 

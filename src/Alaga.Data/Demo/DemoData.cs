@@ -18,6 +18,11 @@ public static class DemoData
     public const string OrganisationName = "Sunrise Childcare (demo)";
 
     public static readonly Guid CentreId = new("0a1a6a00-0000-4000-8000-000000000101");
+
+    /// <summary>The demo centres' hours: an 11-hour program, so the longer reduced-ratio windows apply.</summary>
+    public static readonly TimeOnly OpensAt = new(7, 0);
+
+    public static readonly TimeOnly ClosesAt = new(18, 0);
     public const string CentreName = "Sunrise Main Street";
 
     /// <summary>One test login: who it is, and the role it holds.</summary>

@@ -1,10 +1,12 @@
+using Alaga.Data.Rules;
 using Alaga.Data.Tenancy;
 
 namespace Alaga.Data.Entities;
 
 /// <summary>
 /// One licensed childcare centre belonging to an organisation. Its province picks the rule pack
-/// that sets its rooms' ratios. Later Milestone 0.3 tasks add its address and licence.
+/// that sets its rooms' ratios. Its opening hours (Milestone 1.2, task 1) set when reduced ratios
+/// may apply.
 /// </summary>
 public class Centre : ITenantOwned
 {
@@ -18,6 +20,21 @@ public class Centre : ITenantOwned
 
     /// <summary>The two-letter province code whose rules apply, for example "ON".</summary>
     public string Province { get; set; } = Provinces.Ontario;
+
+    /// <summary>
+    /// The centre's time zone, as an IANA id such as "America/Toronto". Opening and closing times
+    /// are local times in it, so they stay right across daylight saving changes.
+    /// </summary>
+    public string TimeZoneId { get; set; } = OpeningHours.DefaultTimeZoneId;
+
+    /// <summary>When the centre opens each day it runs, local time. Null until the owner sets it.</summary>
+    public TimeOnly? OpensAt { get; set; }
+
+    /// <summary>When it closes, local time, later the same day.</summary>
+    public TimeOnly? ClosesAt { get; set; }
+
+    /// <summary>A 24-hour centre: no opening or closing time, and reduced ratios only at rest (s. 8(4)).</summary>
+    public bool IsOpen24Hours { get; set; }
 
     public DateTimeOffset CreatedAtUtc { get; set; }
 
