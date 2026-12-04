@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 
@@ -39,6 +40,18 @@ public static class TabletAuthentication
 
     /// <summary>How long the device credential lasts in the browser before the tablet must be registered again.</summary>
     public static readonly TimeSpan DeviceCredentialLength = TimeSpan.FromDays(365);
+
+    /// <summary>The policy for the tablet's own screens: an unlocked tablet session, read from its own cookie.</summary>
+    public const string Policy = "Tablet";
+
+    public static AuthorizationBuilder AddTabletPolicy(this AuthorizationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.AddPolicy(Policy, policy => policy
+            .AddAuthenticationSchemes(Scheme)
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => TabletClaims.IsTablet(context.User)));
+    }
 
     public static AuthenticationBuilder AddTabletAuthentication(this AuthenticationBuilder builder)
     {

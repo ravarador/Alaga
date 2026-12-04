@@ -92,7 +92,7 @@ public class TabletScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await device.WaitForURLAsync(url => url.EndsWith("/tablet?locked=true"));
         await Assertions.Expect(device.GetByTestId("tablet-locked")).ToBeVisibleAsync();
         await device.GotoAsync(WebUrl("/tablet/home"));
-        await device.WaitForURLAsync(url => url.EndsWith("/tablet"));
+        await device.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/tablet");
 
         // Five wrong PINs lock Grace out on this tablet; even her right PIN is refused then.
         for (var i = 0; i < TabletRules.MaxWrongPins; i++)
@@ -120,7 +120,7 @@ public class TabletScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(office.GetByTestId("tablets-status")).ToHaveTextAsync("Tablet revoked. It can't be unlocked any more.");
         await Assertions.Expect(office.GetByTestId("tablet-status")).ToContainTextAsync("Revoked");
         await device.ReloadAsync();
-        await device.WaitForURLAsync(url => url.EndsWith("/tablet"));
+        await device.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/tablet");
         await Assertions.Expect(device.GetByTestId("not-a-tablet")).ToBeVisibleAsync();
 
         // The audit log tells the story in plain words.
@@ -143,7 +143,7 @@ public class TabletScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GotoAsync(WebUrl("/tablet"));
         await Assertions.Expect(page.GetByTestId("not-a-tablet")).ToBeVisibleAsync();
         await page.GotoAsync(WebUrl("/tablet/home"));
-        await page.WaitForURLAsync(url => url.EndsWith("/tablet"));
+        await page.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/tablet");
         await Assertions.Expect(page.GetByTestId("not-a-tablet")).ToBeVisibleAsync();
     }
 

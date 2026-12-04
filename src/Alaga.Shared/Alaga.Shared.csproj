@@ -14,4 +14,9 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The classroom screens work out ratios with the plain ratio guard, here and in the app (phase-1 spike, section 2, rule 5). -->
+    <ProjectReference Include="..\Alaga.Ratios\Alaga.Ratios.csproj" />
+  </ItemGroup>
+
 </Project>

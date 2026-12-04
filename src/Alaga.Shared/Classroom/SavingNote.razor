@@ -1,0 +1,21 @@
+@* Where an entry stands while the store hasn't confirmed it (phase-1 spike, section 2, rule 3):
+   "Saving…", then "Not saved yet" once it has taken longer than a few seconds or sending failed.
+   Nothing once it is saved. *@
+
+@if (Entry is { Status: not EntryStatus.Refused } entry)
+{
+    @if (entry.IsLate(Now))
+    {
+        <span class="saving late" role="status" data-testid="not-saved">Not saved yet: waiting for the connection</span>
+    }
+    else
+    {
+        <span class="saving" role="status" data-testid="saving">Saving…</span>
+    }
+}
+
+@code {
+    [Parameter] public PendingEntry? Entry { get; set; }
+
+    [Parameter] public DateTimeOffset Now { get; set; }
+}

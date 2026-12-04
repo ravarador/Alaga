@@ -1,0 +1,252 @@
+using Alaga.Data.Entities;
+using Alaga.Data.Rules;
+using Alaga.Ratios;
+using Alaga.Shared.Classroom;
+using Bunit.TestDoubles;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Alaga.UnitTests;
+
+/// <summary>
+/// Milestone 1.2, task 5: the room screen against a store that answers as the test says, so
+/// "Saving…", "Not saved yet", a refusal and a locked tablet can each be seen.
+/// </summary>
+public class RoomScreenTests : BunitContext
+{
+    private static readonly GuardRules Ontario = GuardRuleBook.ToGuardRules(OntarioRules.Pack2015, OntarioRules.Ratios2015);
+    private static readonly ClassroomRoom BusyBees = new(Guid.NewGuid(), "Busy Bees", AgeGroup.Toddler, 15);
+    private static readonly ClassroomRoom TinySteps = new(Guid.NewGuid(), "Tiny Steps", AgeGroup.Infant, 10);
+    private static readonly ClassroomStaff Grace = new(Guid.NewGuid(), "Grace Mensah", AdultKind.Employee, true);
+    private static readonly List<ClassroomChild> Toddlers = Enumerable.Range(1, 7)
+        .Select(i => new ClassroomChild(Guid.NewGuid(), $"Toddler {i}", BusyBees.Id, new DateOnly(2025, 4, i),
+            i == 1 ? [new Alaga.Shared.Children.HealthBadge("Peanuts", true, "Allergy")] : []))
+        .ToList();
+
+    private readonly ManualTime time = new(new DateTimeOffset(2026, 12, 4, 15, 0, 0, TimeSpan.Zero)); // 10:00 in Toronto
+    private readonly FakeStore store = new();
+
+    public RoomScreenTests()
+    {
+        store.Day = new ClassroomDay(
+            Guid.NewGuid(), "Sunrise Main Street", new DateOnly(2026, 12, 4), "America/Toronto",
+            new ProgramDay(new TimeOnly(7, 0), new TimeOnly(18, 0)),
+            [BusyBees, TinySteps], Toddlers, [Grace], Ontario, Grace.Id, []);
+        Services.AddSingleton<IClassroomStore>(store);
+        Services.AddSingleton<TimeProvider>(time);
+    }
+
+    [Fact]
+    public void SigningIn_ThenCheckingInFive_IsWithinRatio_AndTheSixthShowsTheWarning()
+    {
+        var screen = Render<RoomScreen>();
+        Assert.Equal(["BusyBees0", "TinySteps0"], screen.FindAll("[data-testid=room-tab]").Select(t => Squash(t.TextContent)));
+        Assert.Equal(Grace.Id.ToString(), screen.Find("#staff-sign-in").GetAttribute("value"));
+
+        Button(screen, "Sign in to Busy Bees").Click();
+        screen.WaitForAssertion(() => Assert.Single(screen.FindAll("[data-testid=staff-in-room]")));
+        for (var i = 1; i <= 5; i++)
+        {
+            screen.Find($"button[aria-label='Check in Toddler {i}']").Click();
+        }
+        screen.WaitForAssertion(() => Assert.Equal("5 children here · 1 staff member counting · 1 needed", screen.Find("[data-testid=ratio-summary]").TextContent.Trim()));
+        Assert.Empty(screen.FindAll("[data-testid=ratio-warning]"));
+        Assert.Equal("Toddler ratio 1:5, groups of up to 15", screen.Find("[data-testid=ratio-rule]").TextContent);
+        Assert.Equal(6, store.Saved.Count);
+
+        screen.Find("button[aria-label='Check in Toddler 6']").Click();
+        screen.WaitForAssertion(() => Assert.Contains(
+            "Busy Bees needs 2 staff for 6 children; 1 signed in. O. Reg. 137/15, s. 8(1) and Schedule 1.",
+            screen.Find("[data-testid=ratio-warning]").TextContent));
+        Assert.Contains("Here since 10:00 AM", screen.FindAll("[data-testid=child-status]")[0].TextContent);
+        Assert.Equal("⚠ Severe: Peanuts", Squash(screen.Find("[data-testid=health-badge]").TextContent, keepSpaces: true));
+    }
+
+    [Fact]
+    public void AnEntryShowsSaving_ThenNotSavedYet_ThenNothingOnceSaved()
+    {
+        var answer = new TaskCompletionSource<ClassroomSaveResult>();
+        store.Next = _ => answer.Task;
+        var screen = Render<RoomScreen>();
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        var row = screen.FindAll("[data-testid=child-row]")[0];
+        Assert.Equal("Saving…", screen.Find("[data-testid=saving]").TextContent);
+        // It counts already: the child is in the room.
+        Assert.Equal("1", screen.FindAll("[data-testid=room-count]")[0].TextContent);
+
+        time.Advance(TimeSpan.FromSeconds(3));
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Not saved yet: waiting for the connection", screen.Find("[data-testid=not-saved]").TextContent));
+
+        answer.SetResult(ClassroomSaveResult.Ok);
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=not-saved], [data-testid=saving]")));
+        Assert.Single(store.Saved);
+    }
+
+    [Fact]
+    public void WhenSendingFails_TheEntryWaits_AndIsSentAgainInOrderLater()
+    {
+        store.Next = _ => throw new HttpRequestException("No connection");
+        var screen = Render<RoomScreen>();
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.WaitForAssertion(() => Assert.Equal(2, screen.FindAll("[data-testid=not-saved]").Count));
+        Assert.Empty(store.Saved);
+
+        store.Next = null;
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=not-saved]")));
+        Assert.Equal([Toddlers[0].Id, Toddlers[1].Id], store.Saved.Select(e => e.ChildId!.Value));
+        // The entry keeps the time it was made, not the time it was finally sent.
+        Assert.All(store.Saved, e => Assert.Equal(new DateTimeOffset(2026, 12, 4, 15, 0, 0, TimeSpan.Zero), e.OccurredAtUtc));
+    }
+
+    [Fact]
+    public void ARefusedEntry_SaysWhy_AndStopsCounting()
+    {
+        store.Next = _ => Task.FromResult(ClassroomSaveResult.Refuse("That child isn't at this centre."));
+        var screen = Render<RoomScreen>();
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Not saved: Toddler 1 checked in to Busy Bees. That child isn't at this centre.",
+            screen.Find("[data-testid=entry-refused] span").TextContent));
+        Assert.Equal("0", screen.FindAll("[data-testid=room-count]")[0].TextContent);
+        Assert.Equal("Not here yet", screen.FindAll("[data-testid=child-status]")[0].TextContent);
+        screen.Find("[data-testid=entry-refused] button").Click();
+        Assert.Empty(screen.FindAll("[data-testid=entry-refused]"));
+    }
+
+    [Fact]
+    public void GroupActions_MarkSeveralAbsent_AndMoveAChild()
+    {
+        var screen = Render<RoomScreen>();
+        for (var i = 1; i <= 5; i++)
+        {
+            screen.Find($"input[aria-label='Select Toddler {i}']").Change(true);
+        }
+        Assert.Equal("5 selected", screen.Find("[data-testid=selected-count]").TextContent);
+        screen.Find("#absent-reason").Change("Flu going around");
+        Button(screen, "Mark selected absent").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Marked absent: 5 children.", screen.Find("[data-testid=room-message]").TextContent));
+        Assert.Equal(5, screen.FindAll("[data-testid=child-status]").Count(s => s.TextContent == "Absent today"));
+        Assert.All(store.Saved, e => Assert.Equal(("Flu going around", AttendanceKind.ChildAbsent), (e.Note, e.Kind)));
+
+        screen.Find("button[aria-label='Check in Toddler 6']").Click();
+        screen.Find("input[aria-label='Select Toddler 6']").Change(true);
+        screen.Find("input[aria-label='Select Toddler 7']").Change(true);
+        screen.Find("#move-to").Change(TinySteps.Id.ToString());
+        Button(screen, "Move selected").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Moved to Tiny Steps: 1 child. 1 child was not checked in, so not moved.", screen.Find("[data-testid=room-message]").TextContent));
+        Assert.Equal(["BusyBees0", "TinySteps1,overratio"], screen.FindAll("[data-testid=room-tab]").Select(t => Squash(t.TextContent)));
+        Assert.Contains(screen.FindAll("[data-testid=child-status]"), s => s.TextContent == "In Tiny Steps since 10:00 AM");
+    }
+
+    [Fact]
+    public void ALockedTablet_GoesBackToTheLockScreen()
+    {
+        var screen = Render<RoomScreen>(p => p.Add(s => s.LockedUrl, "/tablet"));
+        store.Next = _ => throw new ClassroomLockedException("Locked.");
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        screen.WaitForAssertion(() => Assert.EndsWith("/tablet", navigation.Uri));
+    }
+
+    [Fact]
+    public void WhenTheDayCantLoad_TheScreenSaysSo_AndTriesAgain()
+    {
+        store.FailLoads = 1;
+        var screen = Render<RoomScreen>();
+        Assert.Equal(
+            "Today's attendance couldn't be loaded. Check the connection, then try again.",
+            screen.Find("[data-testid=room-load-error] p").TextContent);
+
+        screen.Find("[data-testid=room-load-error] button").Click();
+        screen.WaitForAssertion(() => Assert.Equal(2, screen.FindAll("[data-testid=room-tab]").Count));
+    }
+
+    private static AngleSharp.Dom.IElement Button(IRenderedComponent<RoomScreen> screen, string text) =>
+        screen.FindAll("button").Single(b => b.TextContent.Trim() == text);
+
+    private static string Squash(string text, bool keepSpaces = false) =>
+        keepSpaces
+            ? string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            : string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+
+    private sealed class FakeStore : IClassroomStore
+    {
+        public ClassroomDay Day { get; set; } = null!;
+
+        public List<ClassroomEntry> Saved { get; } = [];
+
+        /// <summary>How the next saves answer; null saves at once.</summary>
+        public Func<ClassroomEntry, Task<ClassroomSaveResult>>? Next { get; set; }
+
+        public int FailLoads { get; set; }
+
+        public Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default)
+        {
+            if (FailLoads > 0)
+            {
+                FailLoads--;
+                throw new HttpRequestException("No connection");
+            }
+            // Received in the order sent, as the server would stamp them.
+            return Task.FromResult(Day with { Events = [.. Saved.Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))] });
+        }
+
+        public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
+        {
+            var result = Next is null ? ClassroomSaveResult.Ok : await Next(entry);
+            if (result.Saved && Saved.All(e => e.Id != entry.Id))
+            {
+                Saved.Add(entry);
+            }
+            return result;
+        }
+    }
+
+    /// <summary>A clock the test moves, whose timers fire only when the test says.</summary>
+    private sealed class ManualTime(DateTimeOffset start) : TimeProvider
+    {
+        private readonly List<(TimerCallback Callback, object? State)> timers = [];
+        private DateTimeOffset now = start;
+
+        public override DateTimeOffset GetUtcNow() => now;
+
+        public void Advance(TimeSpan by) => now += by;
+
+        public void Tick()
+        {
+            foreach (var (callback, state) in timers.ToList())
+            {
+                callback(state);
+            }
+        }
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            timers.Add((callback, state));
+            return new NoTimer();
+        }
+
+        private sealed class NoTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+            public void Dispose()
+            {
+            }
+
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+}
