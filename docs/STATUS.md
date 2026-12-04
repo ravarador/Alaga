@@ -86,7 +86,7 @@ milestone's tasks are split into rows when it starts.
 | --- | --- | --- |
 | 1. Children, contacts (guardians, emergency contacts, pickup people) and health alerts: tables, tenant isolation, audit | Merged | #22 |
 | 2. Children screens: list by room with allergy badges and pickup flags, a child's page, add and edit a child, contacts and alerts; demo children | Merged | #23 |
-| 3. Spreadsheet import: 40 children land in the right rooms | In progress | |
+| 3. Spreadsheet import: 40 children land in the right rooms | Merged | #24 |
 | 4. Staff records with a qualified flag | Not started | |
 | 5. Profile photos in private storage with short-lived links | Not started | |
 | 6. Thin parent view: a parent's login sees only their own children (server-rendered) | Not started | |
@@ -106,7 +106,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
-| Milestone 1.1 checklist, import item: as `director@demo.alaga.test`, open Children, then "Import children from a spreadsheet". Choose `sample-children-40.csv` (in the project's shared folder, `milestone-1.1`, and in `tests/Alaga.Tests/TestData`): the preview says 40 children are ready; import them; each is in the room its row names (Tiny Steps 8, Busy Bees 10 more, Little Explorers 12 more, Kinder Club 10). Also: open the downloaded template in your own Excel, add a child, save as "CSV UTF-8" and import it. Untested here: real Excel, and Excel's plain "CSV" on Windows (read as Windows-1252, tested only with bytes made in code) | PR for 1.1 task 3 |
+| Milestone 1.1 checklist, import item: as `director@demo.alaga.test`, open Children, then "Import children from a spreadsheet". Choose `sample-children-40.csv` (in the project's shared folder, `milestone-1.1`, and in `tests/Alaga.Tests/TestData`): the preview says 40 children are ready; import them; each is in the room its row names (Tiny Steps 8, Busy Bees 10 more, Little Explorers 12 more, Kinder Club 10). Also: open the downloaded template in your own Excel, add a child, save as "CSV UTF-8" and import it. Untested here: real Excel, and Excel's plain "CSV" on Windows (read as Windows-1252, tested only with bytes made in code) | #24 |
 | Milestone 1.1 checklist, two of four items: as `director@demo.alaga.test`, open Children. Maya Santos in Busy Bees shows a red "Peanuts" badge and "May not pick up: Daniel Santos". Open Maya, add a guardian marked "May not pick up" (with a note): the red flag shows at the top of her page and on the list. Add a peanut allergy to another child: the badge shows on the list and on their page. Sign in as `educator@demo.alaga.test`: you can read but not change. On a phone, the list and Maya's page are readable without zooming | #23 |
 | The advisor reviews `docs/design/ratio-spec.md`, especially the seven questions in section 5 and every UNVERIFIED value from Schedules 1 and 4 | #21 |
 | On a real tablet or phone, open Organisation, turn Wi-Fi off for a minute while typing, then on again; compare with `docs/design/phase-1-spike.md` section 1 | #20 |
