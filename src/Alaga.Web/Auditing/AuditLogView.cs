@@ -193,10 +193,16 @@ public static class AuditWords
             Alaga.Ratios.AttendanceKind.StaffSignedOut => "signed out of their room",
             _ => null,
         };
+        // A check-out names the person as "Maya Santos|Ana Santos": the child, and who they went home with.
+        var (name, releasedTo) = person?.Split('|') is [var child, var contact] ? (child, contact) : (person, null);
         var summary = kind == Alaga.Ratios.AttendanceKind.Undone || what is null
             ? "Attendance: an earlier entry undone"
-            : $"Attendance: {person ?? "someone"} {what}";
+            : $"Attendance: {name ?? "someone"} {what}";
         var details = new List<string>();
+        if (releasedTo is not null)
+        {
+            details.Add($"Released to: {releasedTo}");
+        }
         if (DateTimeOffset.TryParse(Value(changes, "OccurredAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var occurred))
         {
             details.Add($"Happened: {Alaga.Shared.DisplayTime.Format(occurred)}");
@@ -416,21 +422,29 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
 
-        // An attendance event is named by its child or staff member.
+        // An attendance event is named by its child or staff member, and a check-out also by who
+        // the child was released to, as "Maya Santos|Ana Santos".
         var attendance = batch.Where(e => e.EntityType == "AttendanceEvent")
-            .Select(e => (e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId"), Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
+            .Select(e => (e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId"), Staff: AuditWords.IdIn(e.Changes, "StaffMemberId"),
+                PickedUpBy: AuditWords.IdIn(e.Changes, "PickedUpByContactId")))
             .ToList();
+        var pickupIds = attendance.Select(a => a.PickedUpBy).OfType<Guid>().Distinct().ToList();
+        var pickupNames = pickupIds.Count == 0
+            ? []
+            : await db.Contacts.Where(c => pickupIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.FullName, cancellationToken);
         var people = attendance.SelectMany(a => new[] { a.Child, a.Staff }).OfType<Guid>().Distinct().ToList();
         if (people.Count > 0)
         {
             var who = (await db.Children.Where(c => people.Contains(c.Id)).Select(c => new { c.Id, Name = c.FirstName + " " + c.LastName }).ToListAsync(cancellationToken))
                 .Concat(await db.Staff.Where(m => people.Contains(m.Id)).Select(m => new { m.Id, Name = m.FullName }).ToListAsync(cancellationToken))
                 .ToDictionary(p => p.Id, p => p.Name);
-            foreach (var (entityId, child, staff) in attendance)
+            foreach (var (entityId, child, staff, pickedUpBy) in attendance)
             {
                 if ((child ?? staff) is { } person && who.TryGetValue(person, out var name))
                 {
-                    names[("AttendanceEvent", entityId)] = name;
+                    names[("AttendanceEvent", entityId)] = pickedUpBy is { } contact && pickupNames.TryGetValue(contact, out var contactName)
+                        ? $"{name}|{contactName}"
+                        : name;
                 }
             }
         }

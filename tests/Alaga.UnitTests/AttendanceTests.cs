@@ -194,6 +194,17 @@ public class AttendanceTests
     }
 
     [Fact]
+    public void AuditLog_ACheckOut_SaysWhoTheChildWasReleasedTo()
+    {
+        var checkOut = """{"Kind":{"new":"ChildCheckedOut"},"OccurredAtUtc":{"new":"2026-12-04T21:10:00+00:00"}}""";
+
+        var (summary, details) = AuditWords.Describe("AttendanceEvent", AuditAction.Added, checkOut, "Maya Santos|Ana Santos");
+        Assert.Equal("Attendance: Maya Santos checked out", summary);
+        Assert.Equal(["Released to: Ana Santos", "Happened: December 4, 2026 at 4:10 PM EST"], details);
+        Assert.Equal("Attendance: Maya Santos checked out", AuditWords.Describe("AttendanceEvent", AuditAction.Added, checkOut, "Maya Santos").Summary);
+    }
+
+    [Fact]
     public void AuditLog_AbsenceShowsItsNote_AndAnUndoSaysSo()
     {
         var absence = """{"Kind":{"new":"ChildAbsent"},"Note":{"new":"Fever"},"OccurredAtUtc":{"new":"2026-12-04T13:00:00+00:00"}}""";

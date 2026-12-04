@@ -503,6 +503,7 @@ public class AlagaDbContext(
                     " OR ([Kind] = 'StaffSignedOut' AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NULL)" +
                     " OR ([Kind] = 'Undone' AND [ChildId] IS NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NOT NULL)");
                 t.HasCheckConstraint("CK_AttendanceEvents_Note", "[Note] IS NULL OR [Kind] = 'ChildAbsent'");
+                t.HasCheckConstraint("CK_AttendanceEvents_PickedUpBy", "[PickedUpByContactId] IS NULL OR [Kind] = 'ChildCheckedOut'");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
@@ -551,6 +552,11 @@ public class AlagaDbContext(
                 .WithMany()
                 .HasForeignKey(e => new { e.OrganisationId, e.RecordedByStaffMemberId })
                 .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Contact>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.PickedUpByContactId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
                 .OnDelete(DeleteBehavior.Restrict);
 
             // A day's events for a centre, read in the order they happened.

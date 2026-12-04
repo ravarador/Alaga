@@ -3,6 +3,7 @@ using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
+using SkiaSharp;
 
 namespace Alaga.Tests;
 
@@ -177,6 +178,104 @@ public class ClassroomScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         var page = await office.NewPageAsync();
         await page.GotoAsync(WebUrl("/signin"));
         await Assertions.Expect(page.Locator("#tablet-waiting")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task CheckingOut_ShowsThePickupListWithPhotos_BlocksTheRestrictedParent_AndReleasesToTheMother()
+    {
+        // 1.2 checklist: "Check a child out; the pickup list with photos appears, and the restricted guardian is blocked with an alert."
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Classroom");
+        var directorEmail = await TestAccounts.CreateAccountAsync(fixture, "classroom-pickup-director", Role.Director, organisation.Id, organisation.CentreId);
+        await AddRoomsChildrenAndStaffAsync(organisation);
+        var avaId = await AddAvasFamilyAsync(organisation);
+
+        // The director adds Ana's photo on Ava's page.
+        var office = await SignedInPageAsync(directorEmail);
+        await office.GotoAsync(WebUrl($"/app/children/{avaId}"));
+        await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+        await office.GetByTestId("contact").Filter(new() { HasText = "Ana Tester" }).GetByTestId("photo-input").SetInputFilesAsync(new FilePayload
+        {
+            Name = "ana.png", MimeType = "image/png", Buffer = Png(300, 300, SKColors.Teal),
+        });
+        await Assertions.Expect(office.GetByTestId("child-status")).ToHaveTextAsync("Saved the photo of Ana Tester.");
+
+        var tablet = await UnlockedTabletAsync(directorEmail);
+        var ava = tablet.GetByTestId("child-row").Filter(new() { HasText = "Ava Tester" });
+        await Assertions.Expect(ava.GetByTestId("pickup-flag")).ToHaveTextAsync("⛔ May not pick up: Daniel Tester");
+        await tablet.GetByRole(AriaRole.Button, new() { Name = "Check in Ava Tester" }).ClickAsync();
+        await tablet.GetByRole(AriaRole.Button, new() { Name = "Check out Ava Tester" }).ClickAsync();
+
+        var panel = tablet.GetByTestId("check-out");
+        await Assertions.Expect(panel.GetByTestId("pickup-restricted")).ToContainTextAsync("Never release Ava Tester to Daniel Tester (Father). Court order of March 3, 2026.");
+        await Assertions.Expect(panel.GetByTestId("pickup-name")).ToHaveTextAsync(["Ana Tester", "Daniel Tester"]);
+        var photo = panel.GetByTestId("pickup-person").Filter(new() { HasText = "Ana Tester" }).GetByTestId("avatar-photo");
+        await Assertions.Expect(photo).ToHaveAttributeAsync("alt", "Photo of Ana Tester");
+        await Assertions.Expect(photo).ToHaveJSPropertyAsync("complete", true);
+        Assert.True(await photo.EvaluateAsync<int>("i => i.naturalWidth") > 0, "Ana's photo didn't load on the tablet.");
+
+        // Daniel has come: blocked, with an alert, and Ava stays checked in.
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Daniel Tester is here" }).ClickAsync();
+        await Assertions.Expect(panel.GetByTestId("pickup-alert")).ToHaveTextAsync(
+            "Do not release Ava Tester to Daniel Tester. Daniel Tester may not pick up Ava Tester: Court order of March 3, 2026. Keep Ava Tester with you and tell the director now.");
+        await Assertions.Expect(ava.GetByTestId("child-status")).ToContainTextAsync("Here since");
+
+        // Ana has come: Ava goes home with her.
+        await panel.GetByRole(AriaRole.Button, new() { Name = "Release Ava Tester to Ana Tester" }).ClickAsync();
+        await Assertions.Expect(tablet.GetByTestId("room-message")).ToHaveTextAsync("Ava Tester released to Ana Tester.");
+        await Assertions.Expect(ava.GetByTestId("child-status")).ToContainTextAsync("Gone home at");
+        await Assertions.Expect(tablet.GetByTestId("check-out")).ToHaveCountAsync(0);
+        await Assertions.Expect(tablet.GetByTestId("saving")).ToHaveCountAsync(0);
+
+        // The office's audit log says who Ava went home with.
+        await office.GotoAsync(WebUrl("/app/audit"));
+        await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+        var log = office.GetByTestId("audit-log");
+        await Assertions.Expect(log).ToContainTextAsync("Attendance: Ava Tester checked out");
+        await Assertions.Expect(log).ToContainTextAsync("Released to: Ana Tester");
+    }
+
+    /// <summary>Ava's mother may pick her up; her father may not, by court order. Returns Ava's id.</summary>
+    private async Task<Guid> AddAvasFamilyAsync(TestOrganisation organisation)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
+        var ava = await db.Children.SingleAsync(c => c.OrganisationId == organisation.Id && c.FirstName == "Ava");
+        foreach (var (name, relationship, pickup, note) in new[]
+        {
+            ("Ana Tester", "Mother", PickupPermission.MayPickUp, (string?)null),
+            ("Daniel Tester", "Father", PickupPermission.MayNotPickUp, "Court order of March 3, 2026."),
+        })
+        {
+            var contact = new Contact { Id = Guid.NewGuid(), OrganisationId = organisation.Id, FullName = name, CreatedAtUtc = now };
+            db.AddRange(contact, new ChildContact
+            {
+                Id = Guid.NewGuid(), OrganisationId = organisation.Id, ChildId = ava.Id, ContactId = contact.Id,
+                Relationship = relationship, IsGuardian = true, Pickup = pickup, PickupNote = note, CreatedAtUtc = now,
+            });
+        }
+        await db.SaveChangesAsync();
+        return ava.Id;
+    }
+
+    private async Task<IPage> SignedInPageAsync(string email)
+    {
+        var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
+        var page = await context.NewPageAsync();
+        await page.GotoAsync(WebUrl("/signin"));
+        await page.GetByLabel("Email").FillAsync(email);
+        await page.GetByLabel("Password").FillAsync(DemoData.Password);
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
+        await page.WaitForURLAsync(WebUrl("/app"));
+        return page;
+    }
+
+    private static byte[] Png(int width, int height, SKColor colour)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(colour);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
     }
 
     /// <summary>Busy Bees (toddlers) with eleven toddlers, Tiny Steps (infants) with none; Grace and Sam on staff.</summary>
