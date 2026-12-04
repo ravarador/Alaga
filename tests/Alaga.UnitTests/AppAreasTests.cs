@@ -38,6 +38,18 @@ public class AppAreasTests
     }
 
     [Fact]
+    public void AParentsMenu_TakesThemToTheirOwnServerRenderedPages()
+    {
+        Assert.Equal("/app/family", AppAreas.Children.PathFor(WithRoles(Role.Parent)));
+        Assert.Equal("/app/children", AppAreas.Children.PathFor(WithRoles(Role.Director)));
+        Assert.Equal("/app/children", AppAreas.Children.PathFor(WithRoles(Role.Educator)));
+        // Staff who are also parents keep the centre's children in the menu; the Children page
+        // links them to their own children.
+        Assert.Equal("/app/children", AppAreas.Children.PathFor(WithRoles(Role.Educator, Role.Parent)));
+        Assert.Equal("/app/rooms", AppAreas.Rooms.PathFor(WithRoles(Role.Educator)));
+    }
+
+    [Fact]
     public void TheFiveTestLoginRoles_EachSeeADifferentMenu()
     {
         Role[] roles = [Role.Owner, Role.Director, Role.Educator, Role.BillingAdmin, Role.Parent];

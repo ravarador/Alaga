@@ -1,0 +1,47 @@
+@page "/app/family"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Web.Family
+@inject FamilyService FamilyData
+
+@* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
+   works the same on a weak phone signal (docs/design/phase-1-spike.md, section 2). *@
+
+<PageTitle>My children · @Product.Name</PageTitle>
+<h1>My children</h1>
+
+@if (children.Count == 0)
+{
+    <p data-testid="no-family-children">
+        No children are linked to your account here yet. If your child attends this centre, ask the
+        director to add you as their guardian with this email address.
+    </p>
+}
+else
+{
+    <ul class="family-children">
+        @foreach (var child in children)
+        {
+            <li data-testid="family-child">
+                <a href="@($"app/family/{child.Id}")" class="family-card">
+                    <Avatar Name="@child.DisplayName" PhotoUrl="@child.PhotoUrl" Size="large" />
+                    <span class="summary">
+                        <strong data-testid="family-child-name">@child.DisplayName</strong>
+                        <span class="muted">@child.AgeText</span>
+                        <span class="muted">@child.CentreName@(child.RoomName is null ? "" : $", {child.RoomName}")</span>
+                    </span>
+                </a>
+                <HealthBadges Badges="child.Badges" />
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<FamilyChild> children = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        children = await FamilyData.LoadMyChildrenAsync();
+    }
+}

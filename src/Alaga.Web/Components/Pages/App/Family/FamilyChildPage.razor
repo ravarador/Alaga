@@ -1,0 +1,75 @@
+@page "/app/family/{ChildId:guid}"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Web.Children
+@using Alaga.Web.Family
+@inject FamilyService FamilyData
+
+@* Milestone 1.1, task 6: one of a parent's children, read only. Other contacts, the pickup list
+   and staff notes about pickups are deliberately not shown here. *@
+
+<PageTitle>@(child?.DisplayName ?? "Child") · @Product.Name</PageTitle>
+<p class="back"><a href="app/family">← My children</a></p>
+
+@if (child is null)
+{
+    <h1>Child not found</h1>
+    <p data-testid="child-not-found">There's no child here that you can see.</p>
+}
+else
+{
+    <div class="heading">
+        <Avatar Name="@child.DisplayName" PhotoUrl="@child.PhotoUrl" Size="large" />
+        <h1 data-testid="child-name">@child.DisplayName</h1>
+    </div>
+
+    <section aria-labelledby="details-heading">
+        <h2 id="details-heading">Details</h2>
+        <dl class="details" data-testid="family-child-details">
+            <dt>Full name</dt><dd>@child.FirstName @child.LastName</dd>
+            <dt>Date of birth</dt><dd>@child.DateOfBirth.ToString("MMMM d, yyyy") (@child.AgeText)</dd>
+            <dt>Centre</dt><dd>@child.CentreName</dd>
+            <dt>Room</dt><dd data-testid="child-room">@(child.RoomName ?? "Not in a room yet")</dd>
+            <dt>First day</dt><dd>@(child.StartDate?.ToString("MMMM d, yyyy") ?? "Not set")</dd>
+            <dt>Your relationship</dt><dd>@child.Relationship</dd>
+        </dl>
+    </section>
+
+    <section aria-labelledby="health-heading">
+        <h2 id="health-heading">Health</h2>
+        @if (child.Alerts.Count == 0)
+        {
+            <p data-testid="no-alerts">The centre has no allergies, medical conditions or dietary needs on file.</p>
+        }
+        else
+        {
+            <p>What the centre has on file. Staff follow these instructions.</p>
+            <ul class="alerts">
+                @foreach (var alert in child.Alerts)
+                {
+                    <li class="@(alert.IsSevere ? "alert severe" : "alert")" data-testid="alert">
+                        <strong>@alert.Name</strong>
+                        <span class="muted">@ChildrenService.KindText(alert.Kind)@(alert.IsSevere ? ", severe" : "")</span>
+                        @if (alert.Instructions is not null)
+                        {
+                            <p>@alert.Instructions</p>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+
+    <p class="muted" data-testid="family-change-note">Something wrong or missing? Tell the centre's director, who can change it.</p>
+}
+
+@code {
+    [Parameter] public Guid ChildId { get; set; }
+
+    private FamilyChild? child;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        child = await FamilyData.LoadMyChildAsync(ChildId);
+    }
+}

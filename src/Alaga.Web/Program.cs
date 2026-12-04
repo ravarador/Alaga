@@ -82,6 +82,7 @@ builder.Services.AddScoped<Alaga.Web.Setup.SetupService>();
 builder.Services.AddScoped<Alaga.Web.Children.ChildrenService>();
 builder.Services.AddScoped<Alaga.Web.Children.Import.ChildImportService>();
 builder.Services.AddScoped<Alaga.Web.Staff.StaffService>();
+builder.Services.AddScoped<Alaga.Web.Family.FamilyService>();
 builder.Services.AddSingleton<PhotoLinks>();
 builder.Services.AddSingleton<IPhotoStore>(services =>
 {
