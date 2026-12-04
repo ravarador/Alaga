@@ -16,7 +16,7 @@
         <nav class="app-menu" aria-label="Main menu" data-testid="menu">
             @foreach (var area in AppAreas.MenuFor(context.User))
             {
-                <NavLink href="@area.Path" Match="@(area == AppAreas.Home ? NavLinkMatch.All : NavLinkMatch.Prefix)">@area.LabelFor(context.User)</NavLink>
+                <NavLink href="@area.PathFor(context.User)" Match="@(area == AppAreas.Home ? NavLinkMatch.All : NavLinkMatch.Prefix)">@area.LabelFor(context.User)</NavLink>
             }
         </nav>
     </AuthorizeView>

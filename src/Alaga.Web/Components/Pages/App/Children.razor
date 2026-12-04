@@ -11,10 +11,15 @@
 
 <PageTitle>Children · @Product.Name</PageTitle>
 <h1>Children</h1>
+@if (!onlyParent && alsoParent)
+{
+    <p data-testid="own-children-link"><a href="@AppAreas.FamilyPath.TrimStart('/')">Your own children's pages</a></p>
+}
 
 @if (onlyParent)
 {
-    <ComingLater What="Your children's pages" Milestone="1.1" />
+    @* A parent's own pages are server-rendered (task 6); the redirect in OnInitializedAsync takes them there. *@
+    <p><a href="@AppAreas.FamilyPath.TrimStart('/')">Your children</a></p>
 }
 else if (centres is null)
 {
@@ -119,6 +124,7 @@ else
     private bool onlyParent;
     private string? error;
     private bool busy;
+    private bool alsoParent;
 
     private ChildForm Input { get; set; } = new();
 
@@ -128,8 +134,10 @@ else
     protected override async Task OnInitializedAsync()
     {
         onlyParent = ChildrenAccess.IsOnlyParent(CurrentUser.User);
+        alsoParent = AlagaClaims.RolesOf(CurrentUser.User).Any(r => r.Role == Alaga.Data.Entities.Role.Parent);
         if (onlyParent)
         {
+            Navigation.NavigateTo(AppAreas.FamilyPath, forceLoad: true, replace: true);
             return;
         }
         centres = await ChildrenData.LoadListAsync();

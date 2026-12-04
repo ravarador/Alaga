@@ -209,12 +209,13 @@ public class ChildrenScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Parent_SeesTheirOwnPageComingLater_NotTheCentresChildren()
+    public async Task Parent_IsSentToTheirOwnPage_NotTheCentresChildren()
     {
         var page = await SignedInPageAsync("parent@demo.alaga.test");
-        await OpenAsync(page, "/app/children");
+        await page.GotoAsync(WebUrl("/app/children"));
 
-        await Assertions.Expect(page.GetByTestId("coming-later")).ToBeVisibleAsync();
+        // Their own pages arrived in task 6 (FamilyScreenTests).
+        await page.WaitForURLAsync(WebUrl("/app/family"));
         await Assertions.Expect(page.Locator("main")).Not.ToContainTextAsync("Leo");
 
         await OpenAsync(page, $"/app/children/{DemoData.Leo.Id}");

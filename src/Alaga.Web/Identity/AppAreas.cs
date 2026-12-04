@@ -10,21 +10,25 @@ namespace Alaga.Web.Identity;
 /// </summary>
 /// <param name="Policy">The authorization policy name pages use in <c>[Authorize(Policy = …)]</c>.</param>
 /// <param name="ParentLabel">The menu label for a parent, when it differs (for example "My children").</param>
+/// <param name="ParentPath">Where the menu takes a parent, when it differs (their own server-rendered pages).</param>
 public sealed record AppArea(
     string Policy,
     string Label,
     string Path,
     IReadOnlySet<Role> Roles,
-    string? ParentLabel = null)
+    string? ParentLabel = null,
+    string? ParentPath = null)
 {
     public bool Allows(ClaimsPrincipal user) => AlagaClaims.RolesOf(user).Any(r => Roles.Contains(r.Role));
 
     /// <summary>The label this person sees: <see cref="ParentLabel"/> when parenting is their only role here.</summary>
-    public string LabelFor(ClaimsPrincipal user)
-    {
-        var roles = AlagaClaims.RolesOf(user).Select(r => r.Role).Where(Roles.Contains).ToHashSet();
-        return ParentLabel is not null && roles.SetEquals([Role.Parent]) ? ParentLabel : Label;
-    }
+    public string LabelFor(ClaimsPrincipal user) => ParentLabel is not null && OnlyParent(user) ? ParentLabel : Label;
+
+    /// <summary>The path this person's menu links to: <see cref="ParentPath"/> when parenting is their only role here.</summary>
+    public string PathFor(ClaimsPrincipal user) => ParentPath is not null && OnlyParent(user) ? ParentPath : Path;
+
+    private bool OnlyParent(ClaimsPrincipal user) =>
+        AlagaClaims.RolesOf(user).Select(r => r.Role).Where(Roles.Contains).ToHashSet().SetEquals([Role.Parent]);
 }
 
 /// <summary>
@@ -60,7 +64,11 @@ public static class AppAreas
     public static readonly AppArea Children = new(
         ChildrenPolicy, "Children", "/app/children",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director, Role.Educator, Role.Parent },
-        ParentLabel: "My children");
+        ParentLabel: "My children",
+        ParentPath: FamilyPath);
+
+    /// <summary>A parent's own pages (Milestone 1.1, task 6), server-rendered for their phone.</summary>
+    public const string FamilyPath = "/app/family";
 
     /// <summary>Staff records: owners, regional managers and directors (Milestone 1.1, task 4).</summary>
     public static readonly AppArea Staff = new(
