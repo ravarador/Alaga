@@ -152,9 +152,20 @@ manual:
 | Primary/junior school age | Kindergarten age, up to 25% | 8 of 30 |
 | Junior school age | Ages 7 to 9, up to 25% | 5 of 20 |
 
-The share is of the children in the group, and X.5 or higher rounds up (the manual's example: a
-toddler room of 13 may hold 3 infants, since 20% of 13 is 2.6). Past the limit, the youngest
-child's age group sets the ratio and maximum for the whole room (s. 7(2)).
+The share is of the room's licensed capacity, and X.5 or higher rounds up (the manual's example:
+a toddler room licensed for 13 may hold 3 infants, since 20% of 13 is 2.6). Past the limit, the
+youngest child's age group sets the ratio and maximum for the whole room (s. 7(2)).
+
+Corrected Dec 4, 2026, while building the guard: this section first said the share is of the
+children in the group. Re-reading the manual, the limit is "up to 20% of the licensed capacity",
+while the sentence on what happens past it speaks of "the children in the toddler age group". The
+guard uses the licensed capacity, as the manual's example does (question 8).
+
+**Interpretation:** the kindergarten limit's conditions (children turning 3 that year, care from
+the first day of school) aren't checked: the guard knows each child's age, not the school
+calendar. Any child younger than the group's lowest age counts as a younger child. Of the age
+groups whose ranges hold a child's age, the one that starts latest is the child's (a 50-month-old
+is kindergarten age in a primary/junior room).
 
 ### R9. Family age groups
 
@@ -223,3 +234,5 @@ kept from the attendance events, so it can be shown to an inspector later (Miles
 5. R7: is the qualified share a live requirement or a staffing one?
 6. R9: the staffing lines at exactly 6 children.
 7. Does the January 1, 2027 amendment (supervision and counting policy) change any of this?
+8. R8: is the mixed-age limit a share of the room's licensed capacity (as the manual's example
+   works it) or of the children present (as its next sentence reads)?

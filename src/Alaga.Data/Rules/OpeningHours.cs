@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 
 namespace Alaga.Data.Rules;
 
@@ -24,18 +25,17 @@ public static class OpeningHours
         ("America/Winnipeg", "Central time (part of northwestern Ontario)"),
     ];
 
-    /// <summary>
-    /// A program that runs this long or longer gets the longer reduced-ratio windows: O. Reg. 137/15
-    /// s. 8(4), as the Ministry's licensing manual, Part 3, sets them out (ratio-spec R5;
-    /// UNVERIFIED against the regulation text, which couldn't be read past s. 61 on Dec 4, 2026).
-    /// </summary>
-    public static readonly TimeSpan LongProgram = TimeSpan.FromHours(6);
+    // The reduced-ratio windows' values live with the ratio guard, so the setup screens and the
+    // guard can't disagree (ratio-spec R5; sources and UNVERIFIED note in ReducedRatioWindows).
 
-    /// <summary>The longest rest period during which a reduced ratio may apply (same source, UNVERIFIED).</summary>
-    public const int MaxRestPeriodMinutes = 120;
+    /// <summary>A program that runs this long or longer gets the longer reduced-ratio windows.</summary>
+    public static TimeSpan LongProgram => ReducedRatioWindows.LongProgram;
 
-    /// <summary>Age groups whose rooms may have a rest period with a reduced ratio (same source, UNVERIFIED).</summary>
-    public static readonly IReadOnlySet<AgeGroup> RestPeriodAgeGroups = new HashSet<AgeGroup> { AgeGroup.Toddler, AgeGroup.Preschool };
+    /// <summary>The longest rest period during which a reduced ratio may apply.</summary>
+    public const int MaxRestPeriodMinutes = ReducedRatioWindows.MaxRestPeriodMinutes;
+
+    /// <summary>Age groups whose rooms may have a rest period with a reduced ratio.</summary>
+    public static IReadOnlySet<AgeGroup> RestPeriodAgeGroups => ReducedRatioWindows.RestPeriodAgeGroups;
 
     public static string? CheckHours(TimeOnly? opensAt, TimeOnly? closesAt, bool isOpen24Hours, string? timeZoneId)
     {
@@ -60,7 +60,7 @@ public static class OpeningHours
     }
 
     /// <summary>Whether a program with these hours runs six hours a day or more (s. 8(4)).</summary>
-    public static bool RunsSixHoursOrMore(TimeOnly opensAt, TimeOnly closesAt) => closesAt - opensAt >= LongProgram;
+    public static bool RunsSixHoursOrMore(TimeOnly opensAt, TimeOnly closesAt) => ReducedRatioWindows.RunsSixHoursOrMore(opensAt, closesAt);
 
     /// <summary>
     /// Checks a room's rest period. A rest period needs both a start and a length, or neither; is

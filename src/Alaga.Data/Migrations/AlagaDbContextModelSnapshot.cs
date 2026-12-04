@@ -448,10 +448,19 @@ namespace Alaga.Data.Migrations
                     b.Property<int>("MinAgeMonths")
                         .HasColumnType("int");
 
+                    b.Property<int?>("MixedAgePercent")
+                        .HasColumnType("int");
+
                     b.Property<int>("QualifiedStaff")
                         .HasColumnType("int");
 
                     b.Property<int>("QualifiedStaffOf")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReducedChildren")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReducedStaff")
                         .HasColumnType("int");
 
                     b.Property<Guid>("RulePackId")
@@ -471,7 +480,11 @@ namespace Alaga.Data.Migrations
 
                             t.HasCheckConstraint("CK_RatioRules_MaxGroupSize", "[MaxGroupSize] > 0");
 
+                            t.HasCheckConstraint("CK_RatioRules_MixedAge", "[MixedAgePercent] IS NULL OR [MixedAgePercent] BETWEEN 1 AND 100");
+
                             t.HasCheckConstraint("CK_RatioRules_Ratio", "[Staff] > 0 AND [Children] > 0");
+
+                            t.HasCheckConstraint("CK_RatioRules_Reduced", "([ReducedStaff] IS NULL AND [ReducedChildren] IS NULL) OR ([ReducedStaff] IS NOT NULL AND [ReducedChildren] IS NOT NULL AND [ReducedStaff] > 0 AND [ReducedChildren] > 0 AND [ReducedChildren] * [Staff] >= [Children] * [ReducedStaff])");
                         });
 
                     b.HasData(
@@ -496,8 +509,11 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 30,
                             MaxGroupSize = 15,
                             MinAgeMonths = 18,
+                            MixedAgePercent = 20,
                             QualifiedStaff = 1,
                             QualifiedStaffOf = 3,
+                            ReducedChildren = 8,
+                            ReducedStaff = 1,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 1
                         },
@@ -509,8 +525,11 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 72,
                             MaxGroupSize = 24,
                             MinAgeMonths = 30,
+                            MixedAgePercent = 20,
                             QualifiedStaff = 2,
                             QualifiedStaffOf = 3,
+                            ReducedChildren = 12,
+                            ReducedStaff = 1,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 1
                         },
@@ -522,8 +541,11 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 84,
                             MaxGroupSize = 26,
                             MinAgeMonths = 44,
+                            MixedAgePercent = 25,
                             QualifiedStaff = 1,
                             QualifiedStaffOf = 2,
+                            ReducedChildren = 20,
+                            ReducedStaff = 1,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 1
                         },
@@ -535,8 +557,11 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 156,
                             MaxGroupSize = 30,
                             MinAgeMonths = 68,
+                            MixedAgePercent = 25,
                             QualifiedStaff = 1,
                             QualifiedStaffOf = 2,
+                            ReducedChildren = 23,
+                            ReducedStaff = 1,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             Staff = 1
                         },
@@ -548,6 +573,7 @@ namespace Alaga.Data.Migrations
                             MaxAgeMonths = 156,
                             MaxGroupSize = 20,
                             MinAgeMonths = 108,
+                            MixedAgePercent = 25,
                             QualifiedStaff = 1,
                             QualifiedStaffOf = 1,
                             RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
@@ -654,6 +680,24 @@ namespace Alaga.Data.Migrations
                     b.Property<DateOnly?>("EffectiveTo")
                         .HasColumnType("date");
 
+                    b.Property<int?>("FamilyMaxChildren")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FamilyMaxUnder24Months")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FamilyOneStaffMaxChildren")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FamilyOneStaffMaxUnder24Months")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FamilyThreeStaffAboveChildren")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FamilyThreeStaffUnderMonths")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -670,6 +714,12 @@ namespace Alaga.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int>("TwoAdultsFromChildren")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TwoAdultsFromInfants")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Province", "EffectiveFrom")
@@ -678,6 +728,10 @@ namespace Alaga.Data.Migrations
                     b.ToTable("RulePacks", null, t =>
                         {
                             t.HasCheckConstraint("CK_RulePacks_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
+
+                            t.HasCheckConstraint("CK_RulePacks_Family", "([FamilyMaxChildren] IS NULL AND [FamilyMaxUnder24Months] IS NULL AND [FamilyOneStaffMaxChildren] IS NULL AND [FamilyOneStaffMaxUnder24Months] IS NULL AND [FamilyThreeStaffAboveChildren] IS NULL AND [FamilyThreeStaffUnderMonths] IS NULL) OR ([FamilyMaxChildren] IS NOT NULL AND [FamilyMaxUnder24Months] IS NOT NULL AND [FamilyOneStaffMaxChildren] IS NOT NULL AND [FamilyOneStaffMaxUnder24Months] IS NOT NULL AND [FamilyThreeStaffAboveChildren] IS NOT NULL AND [FamilyThreeStaffUnderMonths] IS NOT NULL AND [FamilyMaxChildren] > 0 AND [FamilyMaxUnder24Months] > 0 AND [FamilyOneStaffMaxChildren] > 0 AND [FamilyOneStaffMaxUnder24Months] > 0 AND [FamilyThreeStaffAboveChildren] > 0 AND [FamilyThreeStaffUnderMonths] > 0)");
+
+                            t.HasCheckConstraint("CK_RulePacks_TwoAdults", "[TwoAdultsFromChildren] > 1 AND [TwoAdultsFromInfants] > 1");
                         });
 
                     b.HasData(
@@ -685,9 +739,17 @@ namespace Alaga.Data.Migrations
                         {
                             Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
                             EffectiveFrom = new DateOnly(2015, 8, 31),
+                            FamilyMaxChildren = 15,
+                            FamilyMaxUnder24Months = 6,
+                            FamilyOneStaffMaxChildren = 6,
+                            FamilyOneStaffMaxUnder24Months = 3,
+                            FamilyThreeStaffAboveChildren = 10,
+                            FamilyThreeStaffUnderMonths = 12,
                             Name = "Ontario O. Reg. 137/15, Schedule 1",
                             Province = "ON",
-                            Source = "https://www.ontario.ca/laws/regulation/150137"
+                            Source = "https://www.ontario.ca/laws/regulation/150137",
+                            TwoAdultsFromChildren = 6,
+                            TwoAdultsFromInfants = 4
                         });
                 });
 

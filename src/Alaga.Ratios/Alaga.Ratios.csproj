@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The ratio guard (Milestone 1.2, task 2): plain C# with no database, web or device code, so the
+    web app checks ratios with it now and the tablet app can check them offline in 1.7
+    (docs/design/phase-1-spike.md, section 6).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

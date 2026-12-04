@@ -6,6 +6,7 @@
       "src/Alaga.AppHost/Alaga.AppHost.csproj",
       "src/Alaga.Data/Alaga.Data.csproj",
       "src/Alaga.MigrationService/Alaga.MigrationService.csproj",
+      "src/Alaga.Ratios/Alaga.Ratios.csproj",
       "src/Alaga.ServiceDefaults/Alaga.ServiceDefaults.csproj",
       "src/Alaga.Shared/Alaga.Shared.csproj",
       "src/Alaga.Web/Alaga.Web.csproj",
