@@ -1,0 +1,88 @@
+.check-out {
+    flex-basis: 100%;
+    border: 2px solid #0969da;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0;
+    background: #fff;
+}
+
+.check-out h3 {
+    margin: 0 0 0.5rem;
+}
+
+button {
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}
+
+.pickup-restricted,
+.pickup-alert.blocked {
+    border: 2px solid #cf222e;
+    background: #ffebe9;
+    color: #82071e;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    margin: 0.5rem 0;
+}
+
+.pickup-alert {
+    border: 2px solid #d4a72c;
+    background: #fff8c5;
+    color: #6b4700;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    margin: 0.5rem 0;
+    font-weight: 600;
+}
+
+.pickup-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 0.75rem;
+}
+
+.pickup-person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #eaeef2;
+}
+
+.pickup-person .who {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 12rem;
+}
+
+.pickup-person .name {
+    font-weight: 600;
+    font-size: 1.15rem;
+}
+
+.pickup-person .relationship,
+.pickup-person .phone {
+    color: #57606a;
+}
+
+.pickup-person.may .pickup-status {
+    color: #1a7f37;
+    font-weight: 600;
+}
+
+.pickup-person.may-not .pickup-status {
+    color: #cf222e;
+    font-weight: 700;
+}
+
+.pickup-person.not-listed .pickup-status {
+    color: #6b4700;
+}
+
+.pickup-person button {
+    margin-left: auto;
+}

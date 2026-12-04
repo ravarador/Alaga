@@ -6,6 +6,7 @@ using Alaga.Shared.Classroom;
 using Alaga.Web.Attendance;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
+using Alaga.Web.Photos;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,7 +24,8 @@ public sealed class ServerClassroomStore(
     CurrentUser currentUser,
     AttendanceService attendance,
     TabletService tablets,
-    ClassroomChanges? changes = null) : IClassroomStore
+    ClassroomChanges? changes = null,
+    PhotoLinks? photos = null) : IClassroomStore
 {
     private const string LockedMessage = "This tablet was locked or is no longer registered.";
 
@@ -44,10 +46,20 @@ public sealed class ServerClassroomStore(
             .Where(c => c.CentreId == centreId)
             .Select(c => new
             {
-                c.Id, c.FirstName, c.LastName, c.PreferredName, c.RoomId, c.DateOfBirth,
+                c.Id, c.FirstName, c.LastName, c.PreferredName, c.RoomId, c.DateOfBirth, c.ProfilePhotoId,
                 Alerts = c.HealthAlerts.Select(a => new { a.Name, a.IsSevere, a.Kind }).ToList(),
             })
             .ToListAsync(cancellationToken);
+        // The pickup list, for check-out (task 7): who may, who isn't on the list, and who may not.
+        var pickup = (await db.ChildContacts.AsNoTracking()
+            .Where(l => l.Child.CentreId == centreId)
+            .Select(l => new
+            {
+                l.ChildId, l.ContactId, l.Relationship, l.IsGuardian, l.Pickup, l.PickupNote,
+                l.Contact.FullName, l.Contact.Phone, l.Contact.ProfilePhotoId,
+            })
+            .ToListAsync(cancellationToken))
+            .ToLookup(l => l.ChildId);
         // Other staff, such as a cook, don't sign in to a room (a known gap for R6).
         var staff = await db.Staff.AsNoTracking()
             .Where(s => s.CentreId == centreId && s.Kind != StaffKind.Other && (s.EndDate == null || s.EndDate >= today))
@@ -73,7 +85,16 @@ public sealed class ServerClassroomStore(
                     c.Id,
                     $"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}",
                     c.RoomId, c.DateOfBirth,
-                    ChildrenService.BadgesFor(c.Alerts.Select(a => (a.Name, a.IsSevere, a.Kind)))))
+                    ChildrenService.BadgesFor(c.Alerts.Select(a => (a.Name, a.IsSevere, a.Kind))),
+                    PhotoFor(centre.OrganisationId, c.ProfilePhotoId),
+                    pickup[c.Id]
+                        .OrderBy(l => l.Pickup)
+                        .ThenByDescending(l => l.IsGuardian)
+                        .ThenBy(l => l.FullName, StringComparer.CurrentCultureIgnoreCase)
+                        .Select(l => new PickupPerson(
+                            l.ContactId, l.FullName, l.Relationship, StatusOf(l.Pickup), l.PickupNote, l.Phone,
+                            PhotoFor(centre.OrganisationId, l.ProfilePhotoId)))
+                        .ToList()))
                 .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList(),
             staff.Select(s => new ClassroomStaff(s.Id, s.FullName, AdultKindOf(s.Kind), s.Qualification != StaffQualification.None)).ToList(),
@@ -89,7 +110,7 @@ public sealed class ServerClassroomStore(
         var result = await attendance.RecordAsync(
             new AttendanceInput(
                 entry.Id, centreId, entry.Kind, entry.OccurredAtUtc,
-                entry.ChildId, entry.StaffMemberId, entry.RoomId, entry.Note),
+                entry.ChildId, entry.StaffMemberId, entry.RoomId, entry.Note, PickedUpByContactId: entry.PickedUpBy),
             cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
             ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
@@ -112,6 +133,17 @@ public sealed class ServerClassroomStore(
         {
         }
     }
+
+    /// <summary>A photo link made for this tablet, which works for 15 minutes; the screen reloads well before then.</summary>
+    private string? PhotoFor(Guid organisationId, Guid? photoId) =>
+        photos?.For(currentUser.User, organisationId, photoId);
+
+    public static PickupStatus StatusOf(PickupPermission permission) => permission switch
+    {
+        PickupPermission.MayPickUp => PickupStatus.MayPickUp,
+        PickupPermission.MayNotPickUp => PickupStatus.MayNotPickUp,
+        _ => PickupStatus.NotOnPickupList,
+    };
 
     /// <summary>
     /// What a staff member is for counting (ratio-spec R3). The staff record has one kind for a

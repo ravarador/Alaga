@@ -50,8 +50,36 @@ public sealed record ClassroomDay(
 public sealed record ClassroomRoom(Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity, RestPeriod? RestPeriod = null);
 
 /// <param name="RoomId">The child's own room, or null when none is set.</param>
+/// <param name="Pickup">The people linked to the child for pickup: who may, who isn't on the list, and who may not.</param>
 public sealed record ClassroomChild(
-    Guid Id, string Name, Guid? RoomId, DateOnly DateOfBirth, IReadOnlyList<HealthBadge> Badges, string? PhotoUrl = null);
+    Guid Id, string Name, Guid? RoomId, DateOnly DateOfBirth, IReadOnlyList<HealthBadge> Badges, string? PhotoUrl = null,
+    IReadOnlyList<PickupPerson>? Pickup = null)
+{
+    public IReadOnlyList<PickupPerson> PickupList => Pickup ?? [];
+
+    /// <summary>The names of anyone who must never be given the child, for the red flag.</summary>
+    public IReadOnlyList<string> MayNotPickUp => PickupList.Where(p => p.Status == PickupStatus.MayNotPickUp).Select(p => p.Name).ToList();
+}
+
+/// <summary>Whether a person may collect a child (Milestone 1.1's pickup list).</summary>
+public enum PickupStatus
+{
+    /// <summary>Staff may release the child to this person.</summary>
+    MayPickUp,
+
+    /// <summary>Linked to the child but not on the pickup list: staff check with a guardian first.</summary>
+    NotOnPickupList,
+
+    /// <summary>Must never be given the child, for example by court order.</summary>
+    MayNotPickUp,
+}
+
+/// <summary>One person on a child's pickup list, as the check-out panel shows them.</summary>
+/// <param name="Note">Why, for a restriction: for example "Court order of March 3, 2026".</param>
+/// <param name="PhotoUrl">A short-lived link to their photo, made for this tablet, or null.</param>
+public sealed record PickupPerson(
+    Guid ContactId, string Name, string Relationship, PickupStatus Status,
+    string? Note = null, string? Phone = null, string? PhotoUrl = null);
 
 /// <param name="Kind">What the person is for counting (ratio-spec R3).</param>
 public sealed record ClassroomStaff(Guid Id, string Name, AdultKind Kind, bool IsQualified);
@@ -61,9 +89,10 @@ public sealed record ClassroomStaff(Guid Id, string Name, AdultKind Kind, bool I
 /// keeps it while it retries, and <paramref name="OccurredAtUtc"/> is the tablet's clock when it
 /// happened (phase-1 spike, section 2, rule 2).
 /// </summary>
+/// <param name="PickedUpBy">For a check-out, the contact the child was released to.</param>
 public sealed record ClassroomEntry(
     Guid Id, AttendanceKind Kind, DateTimeOffset OccurredAtUtc,
-    Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null, string? Note = null)
+    Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null, string? Note = null, Guid? PickedUpBy = null)
 {
     public AttendanceRecord ToRecord(DateTimeOffset receivedAtUtc) =>
         new(Id, Kind, OccurredAtUtc, receivedAtUtc, ChildId, StaffMemberId, RoomId);

@@ -7,7 +7,9 @@ using Alaga.Shared.Classroom;
 using Alaga.Web.Attendance;
 using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
+using Alaga.Web.Photos;
 using Alaga.Web.Tablets;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -91,12 +93,111 @@ public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
     private async Task<TabletService> TabletsForAsync(ClaimsPrincipal user) =>
         new(new SignedInDatabase(fixture, user), await fixture.DatabaseOptionsAsync(), new CurrentUser { User = user }, Hasher, TimeProvider.System);
 
+    private static readonly PhotoLinks Photos = new(new EphemeralDataProtectionProvider(), TimeProvider.System);
+
     private async Task<ServerClassroomStore> StoreForAsync(ClaimsPrincipal user, ClassroomChanges? changes = null)
     {
         var database = new SignedInDatabase(fixture, user);
         var currentUser = new CurrentUser { User = user };
         return new ServerClassroomStore(
-            database, currentUser, new AttendanceService(database, currentUser, TimeProvider.System, changes), await TabletsForAsync(user), changes);
+            database, currentUser, new AttendanceService(database, currentUser, TimeProvider.System, changes), await TabletsForAsync(user), changes, Photos);
+    }
+
+    private sealed record Family(Contact Ana, Contact Ben, Contact Daniel, Contact LeosDad);
+
+    /// <summary>Maya's pickup list: her mother may, a neighbour isn't on it, her father may not (court order). Leo's dad is linked to Leo only.</summary>
+    private async Task<Family> AddFamilyAsync(Place place)
+    {
+        var now = DateTimeOffset.UtcNow;
+        Contact Person(string name, Guid? photo = null) => new()
+        {
+            Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, FullName = name, Phone = "416-555-0101",
+            ProfilePhotoId = photo, CreatedAtUtc = now,
+        };
+        var family = new Family(Person("Ana Santos", Guid.NewGuid()), Person("Ben Okafor"), Person("Daniel Santos"), Person("Femi Okafor"));
+        ChildContact Link(Child child, Contact contact, string relationship, PickupPermission pickup, bool guardian, string? note = null) => new()
+        {
+            Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, ChildId = child.Id, ContactId = contact.Id,
+            Relationship = relationship, IsGuardian = guardian, Pickup = pickup, PickupNote = note, CreatedAtUtc = now,
+        };
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
+        db.AddRange(family.Ana, family.Ben, family.Daniel, family.LeosDad,
+            Link(place.Maya, family.Daniel, "Father", PickupPermission.MayNotPickUp, guardian: true, "Court order of March 3, 2026."),
+            Link(place.Maya, family.Ben, "Neighbour", PickupPermission.NotOnPickupList, guardian: false),
+            Link(place.Maya, family.Ana, "Mother", PickupPermission.MayPickUp, guardian: true),
+            Link(place.Leo, family.LeosDad, "Father", PickupPermission.MayPickUp, guardian: true));
+        await db.SaveChangesAsync();
+        return family;
+    }
+
+    [Fact]
+    public async Task TheDay_CarriesEachChildsPickupList_WithPhotoLinksMadeForTheTablet()
+    {
+        var place = await SavedPlaceAsync("Classroom pickup list");
+        var family = await AddFamilyAsync(place);
+        var (_, _, grace) = await UnlockedAsync(place);
+
+        var maya = (await (await StoreForAsync(grace)).LoadDayAsync()).Children.Single(c => c.Id == place.Maya.Id);
+
+        Assert.Equal(
+            [("Ana Santos", "Mother", PickupStatus.MayPickUp, (string?)null),
+             ("Ben Okafor", "Neighbour", PickupStatus.NotOnPickupList, null),
+             ("Daniel Santos", "Father", PickupStatus.MayNotPickUp, "Court order of March 3, 2026.")],
+            maya.PickupList.Select(p => (p.Name, p.Relationship, p.Status, p.Note)));
+        Assert.Equal(["Daniel Santos"], maya.MayNotPickUp);
+        // Only Ana has a photo; its link works for this tablet and nobody else.
+        var link = maya.PickupList[0].PhotoUrl!;
+        Assert.Null(maya.PickupList[1].PhotoUrl);
+        Assert.Equal(family.Ana.ProfilePhotoId, Photos.ReadFor(link["app/photos/".Length..], grace)!.PhotoId);
+        Assert.Null(Photos.ReadFor(link["app/photos/".Length..], SignedInDatabase.Person(place.Organisation.Id, Role.Director, place.Centre.Id)));
+    }
+
+    [Fact]
+    public async Task ACheckOut_IsReleasedOnlyToSomeoneOnThePickupList()
+    {
+        // 1.2 checklist: "the restricted guardian is blocked". The server blocks it too, whatever the device sends.
+        var place = await SavedPlaceAsync("Classroom release");
+        var family = await AddFamilyAsync(place);
+        var (_, _, grace) = await UnlockedAsync(place);
+        var store = await StoreForAsync(grace);
+        await store.SaveAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow.AddMinutes(-1), ChildId: place.Maya.Id, RoomId: place.BusyBees.Id));
+        ClassroomEntry CheckOut(Contact contact) =>
+            new(Guid.NewGuid(), AttendanceKind.ChildCheckedOut, DateTimeOffset.UtcNow, ChildId: place.Maya.Id, PickedUpBy: contact.Id);
+
+        Assert.Equal(ClassroomSaveResult.Refuse("Daniel Santos may not pick up Maya Santos."), await store.SaveAsync(CheckOut(family.Daniel)));
+        Assert.Equal(ClassroomSaveResult.Refuse("Ben Okafor isn't on Maya Santos's pickup list."), await store.SaveAsync(CheckOut(family.Ben)));
+        Assert.Equal(ClassroomSaveResult.Refuse("That person isn't on this child's pickup list."), await store.SaveAsync(CheckOut(family.LeosDad)));
+        Assert.Equal(
+            ClassroomSaveResult.Refuse("Only a check-out names who picked the child up."),
+            await store.SaveAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildAbsent, DateTimeOffset.UtcNow, ChildId: place.Leo.Id, PickedUpBy: family.LeosDad.Id)));
+        Assert.Equal(1, new ClassroomState(await store.LoadDayAsync()).ChildrenPresentIn(place.BusyBees.Id));
+
+        var release = CheckOut(family.Ana);
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(release));
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(release));
+        // The same id with another person is another event, refused.
+        Assert.Equal(ClassroomSaveResult.Refuse("Another event was already stored with this id."), await store.SaveAsync(release with { PickedUpBy = family.Ben.Id }));
+        Assert.Equal(0, new ClassroomState(await store.LoadDayAsync()).ChildrenPresentIn(place.BusyBees.Id));
+
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
+        Assert.Equal(family.Ana.Id, (await db.AttendanceEvents.SingleAsync(e => e.Id == release.Id)).PickedUpByContactId);
+    }
+
+    [Fact]
+    public async Task OnlyACheckOut_CanNameWhoPickedUp_InTheDatabaseToo()
+    {
+        var place = await SavedPlaceAsync("Classroom pickup constraint");
+        var family = await AddFamilyAsync(place);
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
+        db.AttendanceEvents.Add(new AttendanceEvent
+        {
+            Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, CentreId = place.Centre.Id, Kind = AttendanceKind.ChildCheckedIn,
+            ChildId = place.Maya.Id, RoomId = place.BusyBees.Id, PickedUpByContactId = family.Ana.Id,
+            OccurredAtUtc = DateTimeOffset.UtcNow, ReceivedAtUtc = DateTimeOffset.UtcNow,
+        });
+
+        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains("CK_AttendanceEvents_PickedUpBy", error.InnerException!.Message);
     }
 
     /// <summary>A director registers a tablet at the main centre and sets Grace's PIN; Grace unlocks it.</summary>

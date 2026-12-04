@@ -18,7 +18,7 @@ namespace Alaga.Web.Attendance;
 public sealed record AttendanceInput(
     Guid EventId, Guid CentreId, AttendanceKind Kind, DateTimeOffset OccurredAtUtc,
     Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null,
-    string? Note = null, Guid? UndoesEventId = null);
+    string? Note = null, Guid? UndoesEventId = null, Guid? PickedUpByContactId = null);
 
 public enum AttendanceOutcome
 {
@@ -96,6 +96,7 @@ public sealed class AttendanceService(
             RoomId = input.RoomId,
             Note = input.Kind == AttendanceKind.ChildAbsent && !string.IsNullOrWhiteSpace(input.Note) ? input.Note.Trim() : null,
             UndoesEventId = input.UndoesEventId,
+            PickedUpByContactId = input.PickedUpByContactId,
             OccurredAtUtc = input.OccurredAtUtc.ToUniversalTime(),
             ReceivedAtUtc = time.GetUtcNow(),
             RecordedByUserId = AlagaClaims.UserIdOf(currentUser.User),
@@ -181,6 +182,7 @@ public sealed class AttendanceService(
         && stored.StaffMemberId == input.StaffMemberId
         && stored.RoomId == input.RoomId
         && stored.UndoesEventId == input.UndoesEventId
+        && stored.PickedUpByContactId == input.PickedUpByContactId
         && stored.OccurredAtUtc == input.OccurredAtUtc;
 
     /// <summary>What is wrong with an event, in words, or null when it can be stored.</summary>
@@ -228,6 +230,28 @@ public sealed class AttendanceService(
             && !await db.Rooms.AnyAsync(r => r.Id == roomId && r.CentreId == input.CentreId, cancellationToken))
         {
             return "That room isn't at this centre.";
+        }
+        if (input.PickedUpByContactId is { } contactId)
+        {
+            if (input.Kind != AttendanceKind.ChildCheckedOut)
+            {
+                return "Only a check-out names who picked the child up.";
+            }
+            // The pickup list is checked here too, so no device can release a child to someone
+            // who may not pick them up (Milestone 1.2, task 7).
+            var link = await db.ChildContacts.AsNoTracking()
+                .Where(l => l.ChildId == input.ChildId && l.ContactId == contactId)
+                .Select(l => new { l.Pickup, Contact = l.Contact.FullName, Child = l.Child.FirstName + " " + l.Child.LastName })
+                .SingleOrDefaultAsync(cancellationToken);
+            switch (link?.Pickup)
+            {
+                case null:
+                    return "That person isn't on this child's pickup list.";
+                case PickupPermission.MayNotPickUp:
+                    return $"{link.Contact} may not pick up {link.Child}.";
+                case PickupPermission.NotOnPickupList:
+                    return $"{link.Contact} isn't on {link.Child}'s pickup list.";
+            }
         }
         if (input.UndoesEventId is { } undoneId)
         {

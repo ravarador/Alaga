@@ -40,6 +40,12 @@ public static class AppAreas
 {
     public const string HomePolicy = "Area.Home";
 
+    /// <summary>
+    /// Anyone signed in, an unlocked classroom tablet included: for the few endpoints both use,
+    /// such as photo links, which check the viewer themselves.
+    /// </summary>
+    public const string SignedInOrTabletPolicy = "SignedInOrTablet";
+
     public const string RoomsPolicy = "Area.Rooms";
 
     public const string ChildrenPolicy = "Area.Children";
@@ -115,6 +121,7 @@ public static class AppAreas
     /// </summary>
     public static AuthorizationBuilder AddAppAreaPolicies(this AuthorizationBuilder builder)
     {
+        builder.AddPolicy(SignedInOrTabletPolicy, policy => policy.RequireAuthenticatedUser());
         builder.SetDefaultPolicy(new AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser()
             .RequireAssertion(context => !TabletClaims.IsTablet(context.User))

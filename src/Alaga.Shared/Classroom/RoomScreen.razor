@@ -181,11 +181,21 @@ else
                         <Avatar Name="@child.Name" PhotoUrl="@child.PhotoUrl" />
                         <span class="child-name" data-testid="child-name">@child.Name</span>
                         <HealthBadges Badges="child.Badges" />
+                        <PickupFlags Names="child.MayNotPickUp" />
                         <span class="child-status" data-testid="child-status">@StatusText(row, room)</span>
                         <SavingNote Entry="row.Pending" Now="now" Description="@(row.Pending is null ? null : Describe(row.Pending.Entry))" />
                         @if (!row.IsPresent)
                         {
                             <button type="button" aria-label="@($"Check in {child.Name}")" @onclick="() => CheckIn(child, room)">Check in</button>
+                        }
+                        else if (row.Presence!.RoomId == room.Id)
+                        {
+                            <button type="button" class="secondary" aria-label="@($"Check out {child.Name}")" aria-expanded="@(checkingOut == child.Id ? "true" : "false")"
+                                    @onclick="() => ToggleCheckOut(child.Id)">Check out</button>
+                        }
+                        @if (checkingOut == child.Id && row.IsPresent)
+                        {
+                            <CheckOutPanel Child="child" OnRelease="person => Release(child, person)" OnCancel="() => checkingOut = null" />
                         }
                     </li>
                 }
@@ -206,6 +216,8 @@ else
     private string? absentReason;
     private Guid? moveTo;
     private string? message;
+    private Guid? checkingOut;
+    private DateTimeOffset loadedAt;
     private ITimer? ticker;
     private IDisposable? watcher;
     private bool sending;
@@ -245,6 +257,7 @@ else
                 state.Replace(day);
             }
             loadError = null;
+            loadedAt = Time.GetUtcNow();
             SetStaffDefault();
         }
         catch (ClassroomLockedException)
@@ -333,6 +346,21 @@ else
     {
         Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, Time.GetUtcNow(), ChildId: child.Id, RoomId: room.Id));
         message = null;
+    }
+
+    private void ToggleCheckOut(Guid childId)
+    {
+        checkingOut = checkingOut == childId ? null : childId;
+        message = null;
+    }
+
+    /// <summary>The child goes home with someone on their pickup list (task 7).</summary>
+    private void Release(ClassroomChild child, PickupPerson person)
+    {
+        Record(new ClassroomEntry(
+            Guid.NewGuid(), AttendanceKind.ChildCheckedOut, Time.GetUtcNow(), ChildId: child.Id, PickedUpBy: person.ContactId));
+        checkingOut = null;
+        message = $"{child.Name} released to {person.Name}.";
     }
 
     private void CheckInSelected(ClassroomRoom room)
@@ -470,8 +498,19 @@ else
         StateHasChanged();
     }
 
+    /// <summary>
+    /// How often the screen loads the day again on its own: photo links last 15 minutes, and this
+    /// also picks up changes made in the office, which don't tell the tablets.
+    /// </summary>
+    public static readonly TimeSpan ReloadEvery = TimeSpan.FromMinutes(10);
+
     private async Task TickAsync()
     {
+        if (state is not null && !sending && !state.ToSend.Any() && Time.GetUtcNow() - loadedAt >= ReloadEvery)
+        {
+            await RefreshAsync();
+            return;
+        }
         if (state is null || !state.ToSend.Any())
         {
             return;
@@ -530,6 +569,8 @@ else
             AttendanceKind.ChildCheckedIn => $"{who} checked in to {room}",
             AttendanceKind.ChildAbsent => $"{who} marked absent",
             AttendanceKind.ChildMoved => $"{who} moved to {room}",
+            AttendanceKind.ChildCheckedOut when entry.PickedUpBy is { } contact && entry.ChildId is { } childId
+                => $"{who} released to {state!.Child(childId)?.PickupList.FirstOrDefault(p => p.ContactId == contact)?.Name ?? "someone on the pickup list"}",
             AttendanceKind.ChildCheckedOut => $"{who} checked out",
             AttendanceKind.StaffSignedIn => $"{who} signed in to {room}",
             AttendanceKind.StaffSignedOut => $"{who} signed out",

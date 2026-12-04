@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Alaga.Web.Identity;
+using Alaga.Web.Tablets;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace Alaga.Web.Photos;
@@ -22,12 +23,20 @@ public sealed class PhotoLinks(IDataProtectionProvider dataProtection, TimeProvi
 
     private readonly IDataProtector protector = dataProtection.CreateProtector("Alaga.Photos.v1");
 
-    public sealed record PhotoKey(Guid UserId, Guid OrganisationId, Guid PhotoId);
+    /// <param name="ViewerId">The account the link was made for, or on a classroom tablet the tablet.</param>
+    public sealed record PhotoKey(Guid ViewerId, Guid OrganisationId, Guid PhotoId);
+
+    /// <summary>
+    /// Who a link is for: the signed-in account, or an unlocked classroom tablet, which shows the
+    /// pickup list's photos (Milestone 1.2, task 7). A tablet has no account, and its id never
+    /// equals an account's.
+    /// </summary>
+    public static Guid? ViewerIdOf(ClaimsPrincipal viewer) => AlagaClaims.UserIdOf(viewer) ?? TabletClaims.TabletIdOf(viewer);
 
     /// <summary>A link for this viewer, or null when there is no photo or no signed-in viewer.</summary>
     public string? For(ClaimsPrincipal viewer, Guid organisationId, Guid? photoId)
     {
-        if (photoId is not { } id || AlagaClaims.UserIdOf(viewer) is not { } userId)
+        if (photoId is not { } id || ViewerIdOf(viewer) is not { } userId)
         {
             return null;
         }
@@ -42,7 +51,7 @@ public sealed class PhotoLinks(IDataProtectionProvider dataProtection, TimeProvi
     /// </summary>
     public PhotoKey? ReadFor(string token, ClaimsPrincipal viewer) =>
         Read(token) is { } key
-            && AlagaClaims.UserIdOf(viewer) == key.UserId
+            && ViewerIdOf(viewer) == key.ViewerId
             && AlagaClaims.OrganisationIdOf(viewer) == key.OrganisationId
                 ? key
                 : null;

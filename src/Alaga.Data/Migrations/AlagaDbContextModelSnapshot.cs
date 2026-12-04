@@ -123,6 +123,9 @@ namespace Alaga.Data.Migrations
                     b.Property<Guid>("OrganisationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("PickedUpByContactId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("ReceivedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -158,6 +161,8 @@ namespace Alaga.Data.Migrations
 
                     b.HasIndex("OrganisationId", "ChildId");
 
+                    b.HasIndex("OrganisationId", "PickedUpByContactId");
+
                     b.HasIndex("OrganisationId", "RecordedByStaffMemberId");
 
                     b.HasIndex("OrganisationId", "StaffMemberId");
@@ -167,6 +172,8 @@ namespace Alaga.Data.Migrations
                             t.HasTrigger("TR_AttendanceEvents_AppendOnly");
 
                             t.HasCheckConstraint("CK_AttendanceEvents_Note", "[Note] IS NULL OR [Kind] = 'ChildAbsent'");
+
+                            t.HasCheckConstraint("CK_AttendanceEvents_PickedUpBy", "[PickedUpByContactId] IS NULL OR [Kind] = 'ChildCheckedOut'");
 
                             t.HasCheckConstraint("CK_AttendanceEvents_Shape", "([Kind] IN ('ChildCheckedIn', 'ChildMoved') AND [ChildId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NOT NULL AND [UndoesEventId] IS NULL) OR ([Kind] IN ('ChildCheckedOut', 'ChildAbsent') AND [ChildId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NULL) OR ([Kind] = 'StaffSignedIn' AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL AND [RoomId] IS NOT NULL AND [UndoesEventId] IS NULL) OR ([Kind] = 'StaffSignedOut' AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NULL) OR ([Kind] = 'Undone' AND [ChildId] IS NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NOT NULL)");
                         });
@@ -1103,6 +1110,12 @@ namespace Alaga.Data.Migrations
                     b.HasOne("Alaga.Data.Entities.Child", null)
                         .WithMany()
                         .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Alaga.Data.Entities.Contact", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "PickedUpByContactId")
                         .HasPrincipalKey("OrganisationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 

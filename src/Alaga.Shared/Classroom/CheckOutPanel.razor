@@ -1,0 +1,99 @@
+@* Milestone 1.2, task 7: checking a child out. The pickup list shows with photos; the educator taps
+   the person who has come. Someone on the list is released to; anyone else is not, and the panel
+   says why in an alert. A person who must never be given the child, for example under a court
+   order, is shown in red at the top before anyone is chosen. The server checks the list again, so
+   a release to someone who may not pick up is refused there too. *@
+
+<section class="check-out" aria-label="@($"Check out {Child.Name}")" data-testid="check-out">
+    <h3>Check out @Child.Name</h3>
+
+    @foreach (var restricted in Child.PickupList.Where(p => p.Status == PickupStatus.MayNotPickUp))
+    {
+        <div class="pickup-restricted" role="note" data-testid="pickup-restricted">
+            <span aria-hidden="true">⛔ </span><strong>Never release @Child.Name to @restricted.Name</strong>
+            (@restricted.Relationship).@(string.IsNullOrWhiteSpace(restricted.Note) ? "" : $" {restricted.Note}")
+        </div>
+    }
+
+    @if (alert is not null)
+    {
+        <div class="@(alertIsBlock ? "pickup-alert blocked" : "pickup-alert")" role="alert" data-testid="pickup-alert">@alert</div>
+    }
+
+    @if (Child.PickupList.All(p => p.Status != PickupStatus.MayPickUp))
+    {
+        <p class="no-pickup" data-testid="no-pickup">
+            No one is on @(Child.Name)'s pickup list. Don't release @Child.Name until a director or a guardian confirms who may.
+        </p>
+    }
+
+    @if (Child.PickupList.Count > 0)
+    {
+        <p>Who has come for @Child.Name?</p>
+        <ul class="pickup-list">
+            @foreach (var person in Child.PickupList)
+            {
+                <li class="@($"pickup-person {Css(person.Status)}")" data-testid="pickup-person">
+                    <Avatar Name="@person.Name" PhotoUrl="@person.PhotoUrl" Size="large" />
+                    <div class="who">
+                        <span class="name" data-testid="pickup-name">@person.Name</span>
+                        <span class="relationship">@person.Relationship</span>
+                        <span class="pickup-status" data-testid="pickup-status">@StatusText(person.Status)</span>
+                        @if (!string.IsNullOrWhiteSpace(person.Phone))
+                        {
+                            <span class="phone">@person.Phone</span>
+                        }
+                    </div>
+                    @if (person.Status == PickupStatus.MayPickUp)
+                    {
+                        <button type="button" aria-label="@($"Release {Child.Name} to {person.Name}")" @onclick="() => OnRelease.InvokeAsync(person)">
+                            Release to @person.Name
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="secondary" @onclick="() => Refuse(person)">@person.Name is here</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    <button type="button" class="secondary" @onclick="OnCancel">Cancel</button>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ClassroomChild Child { get; set; } = null!;
+
+    [Parameter] public EventCallback<PickupPerson> OnRelease { get; set; }
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private string? alert;
+    private bool alertIsBlock;
+
+    /// <summary>Someone not allowed has come: the child isn't released, and the alert says what to do.</summary>
+    private void Refuse(PickupPerson person)
+    {
+        alertIsBlock = person.Status == PickupStatus.MayNotPickUp;
+        alert = alertIsBlock
+            ? $"Do not release {Child.Name} to {person.Name}. {person.Name} may not pick up {Child.Name}"
+              + (string.IsNullOrWhiteSpace(person.Note) ? "." : $": {person.Note.Trim().TrimEnd('.')}.")
+              + $" Keep {Child.Name} with you and tell the director now."
+            : $"{person.Name} isn't on {Child.Name}'s pickup list. Don't release {Child.Name} until a guardian confirms; a director can add {person.Name} to the list.";
+    }
+
+    private static string StatusText(PickupStatus status) => status switch
+    {
+        PickupStatus.MayPickUp => "On the pickup list",
+        PickupStatus.MayNotPickUp => "May not pick up",
+        _ => "Not on the pickup list",
+    };
+
+    private static string Css(PickupStatus status) => status switch
+    {
+        PickupStatus.MayPickUp => "may",
+        PickupStatus.MayNotPickUp => "may-not",
+        _ => "not-listed",
+    };
+}

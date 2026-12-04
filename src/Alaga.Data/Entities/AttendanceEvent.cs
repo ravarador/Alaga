@@ -55,6 +55,12 @@ public class AttendanceEvent : ITenantOwned
     /// <summary>On a tablet, the staff member who unlocked it with their PIN.</summary>
     public Guid? RecordedByStaffMemberId { get; set; }
 
+    /// <summary>
+    /// For a check-out, the contact the child was released to, who was on the child's pickup list
+    /// at the time (Milestone 1.2, task 7).
+    /// </summary>
+    public Guid? PickedUpByContactId { get; set; }
+
     public AttendanceRecord ToRecord() =>
         new(Id, Kind, OccurredAtUtc, ReceivedAtUtc, ChildId, StaffMemberId, RoomId, UndoesEventId);
 }

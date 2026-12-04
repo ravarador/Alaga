@@ -36,6 +36,21 @@ public class PhotoLinksTests
     }
 
     [Fact]
+    public void AClassroomTablet_GetsLinksOfItsOwn_ThatNoAccountCanUse()
+    {
+        // Milestone 1.2, task 7: the pickup list's photos on an unlocked tablet.
+        var tabletId = Guid.NewGuid();
+        var tablet = Alaga.Web.Tablets.TabletClaims.Principal(OrganisationA, Guid.NewGuid(), tabletId, "Busy Bees tablet", Guid.NewGuid(), "Grace Mensah");
+        var link = links.For(tablet, OrganisationA, Photo)!;
+
+        Assert.Equal(new PhotoLinks.PhotoKey(tabletId, OrganisationA, Photo), links.ReadFor(TokenOf(link), tablet));
+        Assert.Null(links.ReadFor(TokenOf(link), Viewer(UserA, OrganisationA)));
+        Assert.Null(links.ReadFor(TokenOf(links.For(Viewer(UserA, OrganisationA), OrganisationA, Photo)!), tablet));
+        var otherTablet = Alaga.Web.Tablets.TabletClaims.Principal(OrganisationA, Guid.NewGuid(), Guid.NewGuid(), "Tiny Steps tablet", Guid.NewGuid(), "Grace Mensah");
+        Assert.Null(links.ReadFor(TokenOf(link), otherTablet));
+    }
+
+    [Fact]
     public void NoPhoto_OrNoSignedInViewer_GivesNoLink()
     {
         Assert.Null(links.For(Viewer(UserA, OrganisationA), OrganisationA, null));

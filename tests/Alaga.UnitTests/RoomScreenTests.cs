@@ -18,9 +18,14 @@ public class RoomScreenTests : BunitContext
     private static readonly ClassroomRoom BusyBees = new(Guid.NewGuid(), "Busy Bees", AgeGroup.Toddler, 15);
     private static readonly ClassroomRoom TinySteps = new(Guid.NewGuid(), "Tiny Steps", AgeGroup.Infant, 10);
     private static readonly ClassroomStaff Grace = new(Guid.NewGuid(), "Grace Mensah", AdultKind.Employee, true);
+    private static readonly PickupPerson Ana = new(Guid.NewGuid(), "Ana Santos", "Mother", PickupStatus.MayPickUp, Phone: "416-555-0101", PhotoUrl: "app/photos/ana");
+    private static readonly PickupPerson Ben = new(Guid.NewGuid(), "Ben Okafor", "Neighbour", PickupStatus.NotOnPickupList);
+    private static readonly PickupPerson Daniel = new(Guid.NewGuid(), "Daniel Santos", "Father", PickupStatus.MayNotPickUp, Note: "Court order of March 3, 2026.");
+
     private static readonly List<ClassroomChild> Toddlers = Enumerable.Range(1, 7)
         .Select(i => new ClassroomChild(Guid.NewGuid(), $"Toddler {i}", BusyBees.Id, new DateOnly(2025, 4, i),
-            i == 1 ? [new Alaga.Shared.Children.HealthBadge("Peanuts", true, "Allergy")] : []))
+            i == 1 ? [new Alaga.Shared.Children.HealthBadge("Peanuts", true, "Allergy")] : [],
+            Pickup: i == 1 ? [Ana, Ben, Daniel] : null))
         .ToList();
 
     private readonly ManualTime time = new(new DateTimeOffset(2026, 12, 4, 15, 0, 0, TimeSpan.Zero)); // 10:00 in Toronto
@@ -176,6 +181,92 @@ public class RoomScreenTests : BunitContext
         Assert.Equal(
             ["Grace Mensah signed in to Busy Bees", "Toddler 1 checked in to Busy Bees"],
             screen.FindAll("[data-waiting]").Select(e => e.GetAttribute("data-waiting")));
+    }
+
+    [Fact]
+    public void CheckingOut_ShowsThePickupList_BlocksTheRestrictedParent_AndReleasesToTheMother()
+    {
+        // 1.2 checklist: "Check a child out; the pickup list with photos appears, and the restricted guardian is blocked with an alert."
+        var screen = Render<RoomScreen>();
+        var row = () => screen.FindAll("[data-testid=child-row]")[0];
+        Assert.Equal("⛔ May not pick up: Daniel Santos", Squash(row().QuerySelector("[data-testid=pickup-flag]")!.TextContent, keepSpaces: true));
+        Assert.Empty(screen.FindAll("button[aria-label='Check out Toddler 1']"));
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+
+        screen.Find("button[aria-label='Check out Toddler 1']").Click();
+        Assert.Single(screen.FindAll("[data-testid=check-out]"));
+        Assert.Equal(
+            "⛔ Never release Toddler 1 to Daniel Santos (Father). Court order of March 3, 2026.",
+            Squash(screen.Find("[data-testid=pickup-restricted]").TextContent, keepSpaces: true));
+        Assert.Equal(["Ana Santos", "Ben Okafor", "Daniel Santos"], screen.FindAll("[data-testid=pickup-name]").Select(n => n.TextContent));
+        Assert.Equal(["On the pickup list", "Not on the pickup list", "May not pick up"], screen.FindAll("[data-testid=pickup-status]").Select(n => n.TextContent));
+        Assert.Equal("app/photos/ana", screen.Find("[data-testid=pickup-person] img").GetAttribute("src"));
+
+        // Daniel has come: nothing is recorded and the alert says what to do.
+        Button(screen, "Daniel Santos is here").Click();
+        Assert.Equal(
+            "Do not release Toddler 1 to Daniel Santos. Daniel Santos may not pick up Toddler 1: Court order of March 3, 2026. Keep Toddler 1 with you and tell the director now.",
+            screen.Find("[data-testid=pickup-alert]").TextContent);
+        Assert.Contains("blocked", screen.Find("[data-testid=pickup-alert]").ClassList);
+        Button(screen, "Ben Okafor is here").Click();
+        Assert.StartsWith("Ben Okafor isn't on Toddler 1's pickup list.", screen.Find("[data-testid=pickup-alert]").TextContent);
+        Assert.DoesNotContain(store.Saved, e => e.Kind == AttendanceKind.ChildCheckedOut);
+
+        // Ana has come: Toddler 1 goes home with her.
+        screen.Find("button[aria-label='Release Toddler 1 to Ana Santos']").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Toddler 1 released to Ana Santos.", screen.Find("[data-testid=room-message]").TextContent));
+        Assert.Empty(screen.FindAll("[data-testid=check-out]"));
+        Assert.Equal("Gone home at 10:00 AM", screen.FindAll("[data-testid=child-status]")[0].TextContent);
+        var checkOut = Assert.Single(store.Saved, e => e.Kind == AttendanceKind.ChildCheckedOut);
+        Assert.Equal((Toddlers[0].Id, Ana.ContactId), (checkOut.ChildId!.Value, checkOut.PickedUpBy!.Value));
+        Assert.Equal("0", screen.FindAll("[data-testid=room-count]")[0].TextContent);
+    }
+
+    [Fact]
+    public void ACheckOutTheServerRefuses_SaysWhy_AndTheChildStaysIn()
+    {
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        store.Next = _ => Task.FromResult(ClassroomSaveResult.Refuse("Ana Santos may not pick up Toddler 1."));
+
+        screen.Find("button[aria-label='Check out Toddler 1']").Click();
+        screen.Find("button[aria-label='Release Toddler 1 to Ana Santos']").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Not saved: Toddler 1 released to Ana Santos. Ana Santos may not pick up Toddler 1.",
+            screen.Find("[data-testid=entry-refused] span").TextContent));
+        Assert.Equal("1", screen.FindAll("[data-testid=room-count]")[0].TextContent);
+        Assert.StartsWith("Here since", screen.FindAll("[data-testid=child-status]")[0].TextContent);
+    }
+
+    [Fact]
+    public void AChildWithNobodyOnThePickupList_CantBeReleasedFromTheTablet()
+    {
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.Find("button[aria-label='Check out Toddler 2']").Click();
+
+        Assert.Equal(
+            "No one is on Toddler 2's pickup list. Don't release Toddler 2 until a director or a guardian confirms who may.",
+            Squash(screen.Find("[data-testid=no-pickup]").TextContent, keepSpaces: true));
+        Assert.Empty(screen.FindAll("button[aria-label^='Release']"));
+        Button(screen, "Cancel").Click();
+        Assert.Empty(screen.FindAll("[data-testid=check-out]"));
+    }
+
+    [Fact]
+    public void TheScreen_LoadsTheDayAgainEveryTenMinutes_SoPhotoLinksStayFresh()
+    {
+        var screen = Render<RoomScreen>();
+        store.SavedElsewhere.Add(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow(), ChildId: Toddlers[3].Id, RoomId: BusyBees.Id));
+
+        time.Advance(TimeSpan.FromMinutes(9));
+        time.Tick();
+        Assert.Equal("0", screen.FindAll("[data-testid=room-count]")[0].TextContent);
+
+        time.Advance(RoomScreen.ReloadEvery - TimeSpan.FromMinutes(9));
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal("1", screen.FindAll("[data-testid=room-count]")[0].TextContent));
     }
 
     [Fact]
