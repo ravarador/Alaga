@@ -73,7 +73,7 @@ milestone's tasks are split into rows when it starts.
 | --- | --- | --- |
 | 1.1 Children and families, plus a thin parent view, email delivery through an interface (development outbox until a provider exists), photo storage with profile photos, and a minimal staff record with a qualified flag (M7, H3). Tasks below | Merged; checklist waiting on Ravni | #22 to #28 |
 | 1.2 Check-in, check-out and live ratios, plus staff room sign-in, built to the spike's design and the ratio specification (H3, H5). Tasks below | Merged; checklist waiting on Ravni | #29 to #36 |
-| 1.3 Daily reports | Not started | |
+| 1.3 Daily reports. Tasks below | In progress | |
 | 1.4 Photos and consent; photos only, no video (M5) | Not started | |
 | 1.5 Family web app, reduced to messaging and announcements (M7) | Not started | |
 | 1.6 Safety records, with PDF generation for signed incident reports (M7) | Not started | |
@@ -111,6 +111,20 @@ on meanwhile (decision 2026-12-04).
 
 The audit also asks to reorder 1.3 to 1.6 by what directors rank as most painful (M2). Until
 Ravni has those conversations, the order above stands.
+
+### 1.3 Daily reports
+
+Entries follow the same event rules as attendance (docs/design/phase-1-spike.md, sections 2 and 6):
+an id made on the device, never edited, a correction is a new entry.
+
+| Task | State | Pull request |
+| --- | --- | --- |
+| 1. Report entries: food, fluids, naps, diapers and toileting, mood, activities, health and temperature, notes and supply alerts, each an entry with an id made on the device; a correction replaces an entry; a child's report opens at check-in; tenant isolation; audit | Merged | #37 |
+| 2. The report on the tablet room screen in `Alaga.Shared`: a child's report, adding entries, bulk entries for selected children (a nap for five at once), and changing an entry (one child's wake time) | Not started | |
+| 3. Menus: a director enters or uploads a week's menu for a centre; the meals pre-fill and the educator picks only how much was eaten | Not started | |
+| 4. Sending: a centre's send time (local time and time zone), a scheduled send that follows the demo clock, a one-tap send; the parent sees the report on their page and gets it by email | Not started | |
+| 5. Supply alerts reach the parent right away | Not started | |
+| 6. Demo data for walking through the 1.3 checklist | Not started | |
 
 ## Phases 2 to 5
 

@@ -100,6 +100,7 @@ builder.Services.AddScoped<Alaga.Web.Children.Import.ChildImportService>();
 builder.Services.AddScoped<Alaga.Web.Staff.StaffService>();
 builder.Services.AddScoped<Alaga.Web.Family.FamilyService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
+builder.Services.AddScoped<Alaga.Web.Reports.ReportService>();
 builder.Services.AddScoped<Alaga.Web.Tablets.TabletService>();
 builder.Services.AddScoped<Alaga.Shared.Classroom.IClassroomStore, Alaga.Web.Classroom.ServerClassroomStore>();
 builder.Services.AddSingleton<Alaga.Web.Classroom.ClassroomChanges>();
