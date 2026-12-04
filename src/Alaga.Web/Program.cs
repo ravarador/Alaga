@@ -80,6 +80,7 @@ builder.Services.AddScoped<InvitationService>();
 builder.Services.AddScoped<Alaga.Web.Setup.SetupService>();
 builder.Services.AddScoped<Alaga.Web.Children.ChildrenService>();
 builder.Services.AddScoped<Alaga.Web.Children.Import.ChildImportService>();
+builder.Services.AddScoped<Alaga.Web.Staff.StaffService>();
 builder.Services.AddScoped<Alaga.Web.Auditing.AuditLogReader>();
 
 // Reset links stop working after a few hours (see PasswordResetLinks).

@@ -1,0 +1,63 @@
+@using Alaga.Data.Entities
+@using Alaga.Web.Staff
+
+@* One centre's staff as a table, for the Staff page's current and former lists. *@
+
+<table data-testid="staff">
+    <thead>
+        <tr>
+            <th>Name</th><th>Kind of staff</th><th>Counts toward ratios</th><th>Qualification</th><th>Contact</th><th>Dates</th>
+            <th><span class="visually-hidden">Change</span></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var row in Rows)
+        {
+            <tr data-testid="staff-row">
+                <td>@row.FullName</td>
+                <td>@StaffService.KindText(row.Kind)</td>
+                <td>@(StaffService.CountsTowardRatios(row.Kind) ? "Yes" : "No")</td>
+                <td data-testid="staff-qualification">
+                    @if (row.Qualification == StaffQualification.None)
+                    {
+                        <span class="muted">Not qualified</span>
+                    }
+                    else
+                    {
+                        <span class="qualified">✓ @StaffService.QualificationText(row.Qualification)</span>
+                        @if (row.QualificationReference is not null)
+                        {
+                            <span class="muted"> · @row.QualificationReference</span>
+                        }
+                    }
+                </td>
+                <td>
+                    @if (row.Phone is not null)
+                    {
+                        <a href="@($"tel:{row.Phone}")">@row.Phone</a>
+                    }
+                    @if (row.Email is not null)
+                    {
+                        <a href="@($"mailto:{row.Email}")">@row.Email</a>
+                    }
+                </td>
+                <td>@DatesOf(row)</td>
+                <td><button type="button" class="secondary" @onclick="() => OnChange.InvokeAsync(row)" aria-label="@($"Change {row.FullName}")">Change</button></td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<StaffRow> Rows { get; set; } = [];
+
+    [Parameter, EditorRequired] public EventCallback<StaffRow> OnChange { get; set; }
+
+    private static string DatesOf(StaffRow row) => (row.StartDate, row.EndDate) switch
+    {
+        ({ } start, { } end) => $"{start:MMM d, yyyy} to {end:MMM d, yyyy}",
+        ({ } start, null) => $"Since {start:MMM d, yyyy}",
+        (null, { } end) => $"Until {end:MMM d, yyyy}",
+        _ => "",
+    };
+}

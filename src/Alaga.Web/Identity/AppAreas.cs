@@ -39,6 +39,8 @@ public static class AppAreas
 
     public const string ChildrenPolicy = "Area.Children";
 
+    public const string StaffPolicy = "Area.Staff";
+
     public const string BillingPolicy = "Area.Billing";
 
     public const string PeoplePolicy = "Area.People";
@@ -60,6 +62,11 @@ public static class AppAreas
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director, Role.Educator, Role.Parent },
         ParentLabel: "My children");
 
+    /// <summary>Staff records: owners, regional managers and directors (Milestone 1.1, task 4).</summary>
+    public static readonly AppArea Staff = new(
+        StaffPolicy, "Staff", "/app/staff",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
+
     public static readonly AppArea Billing = new(
         BillingPolicy, "Billing", "/app/billing",
         new HashSet<Role> { Role.Owner, Role.Director, Role.BillingAdmin });
@@ -76,7 +83,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Staff, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

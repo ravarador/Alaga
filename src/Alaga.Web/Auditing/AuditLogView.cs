@@ -31,6 +31,7 @@ public static class AuditWords
         ["Contact"] = "contact",
         ["ChildContact"] = "pickup and contact details for",
         ["HealthAlert"] = "health alert",
+        ["StaffMember"] = "staff member",
     };
 
     // The field that names a row in a summary, where it isn't "Name".
@@ -41,6 +42,7 @@ public static class AuditWords
         ["Contact"] = "FullName",
         // A link is named by its contact, from the row as it is now.
         ["ChildContact"] = "",
+        ["StaffMember"] = "FullName",
     };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
@@ -66,6 +68,9 @@ public static class AuditWords
         ["Kind"] = "Kind",
         ["IsSevere"] = "Severe",
         ["Instructions"] = "What staff do",
+        ["Qualification"] = "Qualification",
+        ["QualificationReference"] = "Registration number or reference",
+        ["EndDate"] = "Last day",
     };
 
     /// <summary>
@@ -135,6 +140,8 @@ public static class AuditWords
         _ when field == "Role" && Enum.TryParse<Role>(value, out var role) => RoleNames.Of(role),
         _ when field == "Province" && value.Trim() == Provinces.Ontario => "Ontario",
         _ when field == "Kind" && Enum.TryParse<HealthAlertKind>(value, out var kind) => Children.ChildrenService.KindText(kind),
+        _ when field == "Kind" && Enum.TryParse<StaffKind>(value, out var staffKind) => Staff.StaffService.KindText(staffKind),
+        _ when field == "Qualification" && Enum.TryParse<StaffQualification>(value, out var qualification) => Staff.StaffService.QualificationText(qualification),
         _ when field == "Pickup" && Enum.TryParse<PickupPermission>(value, out var pickup) => Children.ChildrenService.PickupText(pickup),
         "true" when field.StartsWith("Is", StringComparison.Ordinal) => "yes",
         "false" when field.StartsWith("Is", StringComparison.Ordinal) => "no",
@@ -268,6 +275,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("HealthAlert", a.Id.ToString())] = a.Name;
         }
+        foreach (var m in await db.Staff.Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, m.FullName }).ToListAsync(cancellationToken))
+        {
+            names[("StaffMember", m.Id.ToString())] = m.FullName;
+        }
         return names;
     }
 
@@ -287,6 +298,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "RoleAssignment" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.RoleAssignments.Where(r => r.Id == id).Select(r => r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
+            "StaffMember" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
             "HealthAlert" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
