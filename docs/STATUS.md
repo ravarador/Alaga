@@ -85,7 +85,7 @@ milestone's tasks are split into rows when it starts.
 | Task | State | Pull request |
 | --- | --- | --- |
 | 1. Children, contacts (guardians, emergency contacts, pickup people) and health alerts: tables, tenant isolation, audit | Merged | #22 |
-| 2. Children screens: list by room with allergy badges and pickup flags, a child's page, add and edit a child, contacts and alerts; demo children | In progress | |
+| 2. Children screens: list by room with allergy badges and pickup flags, a child's page, add and edit a child, contacts and alerts; demo children | Merged | #23 |
 | 3. Spreadsheet import: 40 children land in the right rooms | Not started | |
 | 4. Staff records with a qualified flag | Not started | |
 | 5. Profile photos in private storage with short-lived links | Not started | |
@@ -106,7 +106,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
-| Milestone 1.1 checklist, two of four items: as `director@demo.alaga.test`, open Children. Maya Santos in Busy Bees shows a red "Peanuts" badge and "May not pick up: Daniel Santos". Open Maya, add a guardian marked "May not pick up" (with a note): the red flag shows at the top of her page and on the list. Add a peanut allergy to another child: the badge shows on the list and on their page. Sign in as `educator@demo.alaga.test`: you can read but not change. On a phone, the list and Maya's page are readable without zooming | PR for 1.1 task 2 |
+| Milestone 1.1 checklist, two of four items: as `director@demo.alaga.test`, open Children. Maya Santos in Busy Bees shows a red "Peanuts" badge and "May not pick up: Daniel Santos". Open Maya, add a guardian marked "May not pick up" (with a note): the red flag shows at the top of her page and on the list. Add a peanut allergy to another child: the badge shows on the list and on their page. Sign in as `educator@demo.alaga.test`: you can read but not change. On a phone, the list and Maya's page are readable without zooming | #23 |
 | The advisor reviews `docs/design/ratio-spec.md`, especially the seven questions in section 5 and every UNVERIFIED value from Schedules 1 and 4 | #21 |
 | On a real tablet or phone, open Organisation, turn Wi-Fi off for a minute while typing, then on again; compare with `docs/design/phase-1-spike.md` section 1 | #20 |
 | After the staging setup: add `dbcreator` for the runner's account (`deploy/README.md` step 5), run **Actions → Back up staging → Run workflow**; the log ends with "Backed up and restored alagadb". Then restore one `.bak` to a copy in SSMS and open it (the 0.4 checklist item) | #19 |
