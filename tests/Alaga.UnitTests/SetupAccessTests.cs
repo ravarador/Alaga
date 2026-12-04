@@ -109,6 +109,28 @@ public class SetupAccessTests
         await Assert.ThrowsAsync<SetupRefusedException>(() => setup.RenameCentreAsync(CentreA, "Renamed"));
     }
 
+    [Fact]
+    public async Task OnlyTheOwner_SetsOpeningHours()
+    {
+        var setup = Service(WithRoles((Role.Director, CentreA)));
+
+        var refused = await Assert.ThrowsAsync<SetupRefusedException>(() =>
+            setup.SetCentreHoursAsync(CentreA, "America/Toronto", new TimeOnly(7, 0), new TimeOnly(18, 0), isOpen24Hours: false));
+
+        Assert.Equal("Only the organisation's owner can change this.", refused.Message);
+    }
+
+    [Fact]
+    public async Task HoursThatCantWork_AreRefused_BeforeTheDatabase()
+    {
+        var setup = Service(WithRoles((Role.Owner, null)));
+
+        var refused = await Assert.ThrowsAsync<SetupRefusedException>(() =>
+            setup.SetCentreHoursAsync(CentreA, "America/Toronto", new TimeOnly(18, 0), new TimeOnly(7, 0), isOpen24Hours: false));
+
+        Assert.Equal("The closing time must be later the same day than the opening time.", refused.Message);
+    }
+
     [Theory]
     [InlineData("", 10, "Enter a name for the room.")]
     [InlineData("   ", 10, "Enter a name for the room.")]

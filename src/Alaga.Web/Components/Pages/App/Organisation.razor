@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = AppAreas.OrganisationPolicy)]
 @using System.ComponentModel.DataAnnotations
 @using Alaga.Data.Entities
+@using Alaga.Data.Rules
 @using Alaga.Web.Setup
 @inject SetupService Setup
 
@@ -40,14 +41,14 @@ else
     <section>
         <h2>Centres</h2>
         <table data-testid="centres-setup">
-            <thead><tr><th>Centre</th><th>Province</th><th><span class="visually-hidden">Change</span></th></tr></thead>
+            <thead><tr><th>Centre</th><th>Province</th><th>Hours</th><th><span class="visually-hidden">Change</span></th></tr></thead>
             <tbody>
                 @foreach (var centre in organisation.Centres)
                 {
                     <tr data-testid="centre">
                         @if (renamingCentreId == centre.Id)
                         {
-                            <td colspan="3">
+                            <td colspan="4">
                                 <EditForm Model="CentreRename" OnValidSubmit="RenameCentreAsync" FormName="centre-rename" novalidate class="inline">
                                     <DataAnnotationsValidator />
                                     <label for="centre-rename-input" class="visually-hidden">New name for @centre.Name</label>
@@ -62,9 +63,46 @@ else
                         {
                             <td>@centre.Name</td>
                             <td>@(centre.Province == Provinces.Ontario ? "Ontario" : centre.Province)</td>
-                            <td><button type="button" class="secondary" @onclick="() => StartRenaming(centre)" aria-label="@($"Rename {centre.Name}")">Rename</button></td>
+                            <td data-testid="centre-hours">@centre.HoursText</td>
+                            <td class="row-actions">
+                                <button type="button" class="secondary" @onclick="() => StartRenaming(centre)" aria-label="@($"Rename {centre.Name}")">Rename</button>
+                                <button type="button" class="secondary" @onclick="() => StartChangingHours(centre)" aria-label="@($"Change hours for {centre.Name}")">Change hours</button>
+                            </td>
                         }
                     </tr>
+                    @if (hoursCentreId == centre.Id)
+                    {
+                        <tr data-testid="centre-hours-form">
+                            <td colspan="4">
+                                <EditForm Model="Hours" OnValidSubmit="SaveHoursAsync" FormName="centre-hours" novalidate class="hours">
+                                    <fieldset>
+                                        <legend>Opening hours for @centre.Name</legend>
+                                        <label for="hours-zone">Time zone</label>
+                                        <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
+                                            @foreach (var zone in OpeningHours.TimeZones)
+                                            {
+                                                <option value="@zone.Id">@zone.Name</option>
+                                            }
+                                        </InputSelect>
+                                        <span></span>
+                                        <label class="check"><InputCheckbox id="hours-24" @bind-Value="Hours.IsOpen24Hours" /> Open 24 hours</label>
+                                        @if (!Hours.IsOpen24Hours)
+                                        {
+                                            <label for="hours-opens">Opens</label>
+                                            <InputDate id="hours-opens" Type="InputDateType.Time" @bind-Value="Hours.OpensAt" />
+                                            <label for="hours-closes">Closes</label>
+                                            <InputDate id="hours-closes" Type="InputDateType.Time" @bind-Value="Hours.ClosesAt" />
+                                        }
+                                        <p class="hint">The same hours every day the centre is open. Reduced ratios at arrival and departure follow them.</p>
+                                        <div class="actions">
+                                            <button type="submit" disabled="@busy">Save hours</button>
+                                            <button type="button" class="secondary" @onclick="() => hoursCentreId = null">Cancel</button>
+                                        </div>
+                                    </fieldset>
+                                </EditForm>
+                            </td>
+                        </tr>
+                    }
                 }
             </tbody>
         </table>
@@ -86,6 +124,7 @@ else
 @code {
     private OrganisationSetup? organisation;
     private Guid? renamingCentreId;
+    private Guid? hoursCentreId;
     private string? status;
     private string? error;
     private bool busy;
@@ -93,6 +132,7 @@ else
     private NameForm NameInput { get; set; } = new();
     private NameForm CentreRename { get; set; } = new();
     private NameForm NewCentre { get; set; } = new();
+    private HoursForm Hours { get; set; } = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -107,6 +147,25 @@ else
         renamingCentreId = centre.Id;
         CentreRename = new() { Name = centre.Name };
     }
+
+    private void StartChangingHours(CentreSetup centre)
+    {
+        hoursCentreId = centre.Id;
+        Hours = new()
+        {
+            TimeZoneId = centre.TimeZoneId,
+            OpensAt = centre.OpensAt,
+            ClosesAt = centre.ClosesAt,
+            IsOpen24Hours = centre.IsOpen24Hours,
+        };
+    }
+
+    private Task SaveHoursAsync() => RunAsync(async () =>
+    {
+        await Setup.SetCentreHoursAsync(hoursCentreId!.Value, Hours.TimeZoneId, Hours.OpensAt, Hours.ClosesAt, Hours.IsOpen24Hours);
+        hoursCentreId = null;
+        return "Saved the opening hours.";
+    });
 
     private Task RenameOrganisationAsync() => RunAsync(async () =>
     {
@@ -149,6 +208,17 @@ else
         {
             busy = false;
         }
+    }
+
+    private sealed class HoursForm
+    {
+        public string TimeZoneId { get; set; } = OpeningHours.DefaultTimeZoneId;
+
+        public TimeOnly? OpensAt { get; set; }
+
+        public TimeOnly? ClosesAt { get; set; }
+
+        public bool IsOpen24Hours { get; set; }
     }
 
     private sealed class NameForm

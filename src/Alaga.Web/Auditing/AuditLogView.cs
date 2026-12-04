@@ -45,6 +45,12 @@ public static class AuditWords
         ["StaffMember"] = "FullName",
     };
 
+    // Optional settings that most rows never have: an added row without one says nothing about it.
+    private static readonly HashSet<string> QuietWhenEmpty = new(StringComparer.Ordinal)
+    {
+        "ProfilePhotoId", "RestPeriodStartsAt", "RestPeriodMinutes", "OpensAt", "ClosesAt",
+    };
+
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
     {
         ["Name"] = "Name",
@@ -72,6 +78,12 @@ public static class AuditWords
         ["QualificationReference"] = "Registration number or reference",
         ["EndDate"] = "Last day",
         ["ProfilePhotoId"] = "Photo",
+        ["TimeZoneId"] = "Time zone",
+        ["OpensAt"] = "Opens",
+        ["ClosesAt"] = "Closes",
+        ["IsOpen24Hours"] = "Open 24 hours",
+        ["RestPeriodStartsAt"] = "Rest period starts",
+        ["RestPeriodMinutes"] = "Rest period (minutes)",
     };
 
     /// <summary>
@@ -122,7 +134,8 @@ public static class AuditWords
         {
             foreach (var (field, values) in changes)
             {
-                if (Hidden.Contains(field) || field == nameField)
+                if (Hidden.Contains(field) || field == nameField
+                    || (QuietWhenEmpty.Contains(field) && values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new") is null))
                 {
                     continue;
                 }
@@ -150,6 +163,8 @@ public static class AuditWords
         null => "none",
         // The id names a file only staff can open; the log says a photo was set, not which.
         _ when field == "ProfilePhotoId" => "a photo",
+        _ when field == "TimeZoneId" => OpeningHours.TimeZones.FirstOrDefault(z => z.Id == value).Name ?? value,
+        _ when field is "OpensAt" or "ClosesAt" or "RestPeriodStartsAt" && TimeOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var time) => time.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture),
         _ when field == "AgeGroup" && Enum.TryParse<AgeGroup>(value, out var ageGroup) => AgeGroupNames.Describe(ageGroup),
         _ when field == "Role" && Enum.TryParse<Role>(value, out var role) => RoleNames.Of(role),
         _ when field == "Province" && value.Trim() == Provinces.Ontario => "Ontario",

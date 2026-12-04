@@ -106,6 +106,32 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void AnAddedRoomWithoutARestPeriod_DoesntMentionIt()
+    {
+        var changes = """{"AgeGroup":{"new":"Toddler"},"LicensedCapacity":{"new":12},"Name":{"new":"Toddler 2"},"RestPeriodMinutes":{"new":null},"RestPeriodStartsAt":{"new":null}}""";
+
+        var (_, details) = AuditWords.Describe("Room", AuditAction.Added, changes, currentName: null);
+
+        Assert.Equal(["Age group: toddler", "Licensed capacity: 12"], details);
+    }
+
+    [Fact]
+    public void OpeningHours_AreSaidInWords()
+    {
+        var changes = """{"ClosesAt":{"old":null,"new":"18:00:00"},"IsOpen24Hours":{"old":true,"new":false},"OpensAt":{"old":null,"new":"07:00:00"},"TimeZoneId":{"old":"America/Toronto","new":"America/Winnipeg"}}""";
+
+        var (_, details) = AuditWords.Describe("Centre", AuditAction.Modified, changes, currentName: "Main Street");
+
+        Assert.Equal(
+        [
+            "Closes: none → 6:00 PM",
+            "Open 24 hours: yes → no",
+            "Opens: none → 7:00 AM",
+            "Time zone: Eastern time (most of Ontario) → Central time (part of northwestern Ontario)",
+        ], details);
+    }
+
+    [Fact]
     public void Owner_SeesEverything_DirectorTheirCentres()
     {
         Assert.Null(AuditLogAccess.CentresFor(WithRoles((Role.Owner, null))));

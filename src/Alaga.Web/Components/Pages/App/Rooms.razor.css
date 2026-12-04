@@ -11,7 +11,8 @@
 .room-form ::deep .validation-message,
 .setup-form ::deep .actions,
 .room-form ::deep .actions,
-.setup-form ::deep .hint {
+.setup-form ::deep .hint,
+.room-form ::deep .hint {
     grid-column: 2;
 }
 
@@ -103,4 +104,9 @@ th, td {
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+}
+
+.optional {
+    color: #59636e;
+    font-weight: normal;
 }

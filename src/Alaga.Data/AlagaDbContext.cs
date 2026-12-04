@@ -221,6 +221,7 @@ public class AlagaDbContext(
             entity.ToTable("Centres");
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Province).HasMaxLength(2).IsFixedLength().HasDefaultValue(Provinces.Ontario);
+            entity.Property(e => e.TimeZoneId).HasMaxLength(64).HasDefaultValue(OpeningHours.DefaultTimeZoneId);
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
             entity.HasOne(e => e.Organisation)
                 .WithMany(o => o.Centres)

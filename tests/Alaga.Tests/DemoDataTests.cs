@@ -45,6 +45,8 @@ public class DemoDataTests(AspireAppFixture fixture)
         Assert.Equal(DemoData.CentreName, centre.Name);
         Assert.Equal(DemoData.OrganisationId, centre.OrganisationId);
         Assert.Equal(DemoData.OrganisationName, centre.Organisation.Name);
+        // Milestone 1.2: an 11-hour program opening at 7:00, in Eastern time.
+        Assert.Equal(("America/Toronto", (TimeOnly?)new TimeOnly(7, 0), (TimeOnly?)new TimeOnly(18, 0)), (centre.TimeZoneId, centre.OpensAt, centre.ClosesAt));
     }
 
     [Theory]

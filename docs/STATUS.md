@@ -72,7 +72,7 @@ milestone's tasks are split into rows when it starts.
 | Milestone | State | Pull request |
 | --- | --- | --- |
 | 1.1 Children and families, plus a thin parent view, email delivery through an interface (development outbox until a provider exists), photo storage with profile photos, and a minimal staff record with a qualified flag (M7, H3). Tasks below | Merged; checklist waiting on Ravni | #22 to #28 |
-| 1.2 Check-in, check-out and live ratios, plus staff room sign-in, built to the spike's design and the ratio specification (H3, H5) | Not started | |
+| 1.2 Check-in, check-out and live ratios, plus staff room sign-in, built to the spike's design and the ratio specification (H3, H5). Tasks below | In progress | |
 | 1.3 Daily reports | Not started | |
 | 1.4 Photos and consent; photos only, no video (M5) | Not started | |
 | 1.5 Family web app, reduced to messaging and announcements (M7) | Not started | |
@@ -91,6 +91,23 @@ milestone's tasks are split into rows when it starts.
 | 5. Profile photos in private storage with short-lived links | Merged | #26 |
 | 6. Thin parent view: a parent's login sees only their own children (server-rendered) | Merged | #27 |
 | 7. Email through a configurable SMTP sender, the development outbox in development. Real delivery needs from Ravni: an email provider and a verified sending domain | Merged | #28 |
+
+### 1.2 Check-in, check-out and live ratios
+
+Built to `docs/design/phase-1-spike.md` and `docs/design/ratio-spec.md`. The spec's values from
+Schedules 1 and 4 stay UNVERIFIED until the advisor's review ("Waiting on Ravni"); building goes
+on meanwhile (decision 2026-12-04).
+
+| Task | State | Pull request |
+| --- | --- | --- |
+| 1. Centre opening hours and time zone, and room rest periods (the reduced-ratio windows' inputs, R5) | Merged | #29 |
+| 2. The ratio guard: a plain library for R1 to R10 with the spec's 18 examples as unit tests; reduced ratios and minimum adults as rule-pack data | Not started | |
+| 3. Attendance events: child check-in, check-out, absence and room move, and staff signing in to a room, each an event with an id made on the device so sending twice is safe; tenant isolation; audit | Not started | |
+| 4. Classroom tablets: a director registers a tablet for a centre; staff PINs of 4 to 6 digits that work only on registered tablets, with lockout; revoking a tablet; all audited | Not started | |
+| 5. The tablet room screen in `Alaga.Shared` behind `IClassroomStore`: individual and group check-in, marking several children absent, moving a child to another room, the live ratio state, "Saving…" and "Not saved yet" | Not started | |
+| 6. Live updates: a check-in on one device shows on another within seconds | Not started | |
+| 7. Check-out: the pickup list with photos; a restricted guardian is blocked with an alert | Not started | |
+| 8. A demo clock and demo data for walking through the 1.2 checklist | Not started | |
 
 The audit also asks to reorder 1.3 to 1.6 by what directors rank as most painful (M2). Until
 Ravni has those conversations, the order above stands.
@@ -144,5 +161,6 @@ Hand checks Claude can't do here. They don't block merging.
 
 | Fact | Where | Why unverified |
 | --- | --- | --- |
+| Reduced-ratio inputs from s. 8(4) of O. Reg. 137/15 as the licensing manual, Part 3, gives them: programs of six hours or more get the longer windows; a rest period lasts at most 2 hours and only toddler and preschool groups may have one | `src/Alaga.Data/Rules/OpeningHours.cs` | Read from the manual, not the regulation text (see ratio-spec R5); part of the advisor's review |
 | Schedule 1 of O. Reg. 137/15 (ratios, group sizes, qualified staff) taken from the Ministry's licensing manual, not the regulation text | `src/Alaga.Data/Rules/OntarioRules.cs` | The e-Laws page could not be read past section 61 on Dec 2, 2026 |
 | Schedule 1, column 4 read as the share of staff who must be qualified (1 of 3, 1 of 3, 2 of 3, 1 of 2, 1 of 2, 1 of 1). The licensing manual (Part 3.2) agrees for preschool: 2 qualified staff for a group of 17 or more. The other rows aren't cross-checked. | `src/Alaga.Data/Entities/RatioRule.cs` | Same: Schedule 1 itself could not be read. Ask the advisor to confirm |

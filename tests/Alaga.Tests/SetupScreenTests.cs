@@ -47,7 +47,7 @@ public class SetupScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByRole(AriaRole.Button, new() { Name = "Add room" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("room-status")).ToHaveTextAsync("Saved Toddler 2.");
         var row = page.GetByTestId("room").Filter(new() { HasText = "Toddler 2" });
-        await Assertions.Expect(row.Locator("td")).ToHaveTextAsync(["Toddler 2", "Toddler", "1:5", "15", "1 of 3 staff", "12", "Change"]);
+        await Assertions.Expect(row.Locator("td")).ToHaveTextAsync(["Toddler 2", "Toddler", "1:5", "15", "1 of 3 staff", "12", "None", "Change"]);
         await Assertions.Expect(page.GetByTestId("room-warning")).ToHaveCountAsync(0);
 
         // Set that room's capacity to 20: a warning that the maximum group is 15. It still saves.
@@ -175,6 +175,74 @@ public class SetupScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("room-error")).ToHaveTextAsync("This centre already has a room called \"Sunbeams\".");
         await Assertions.Expect(page.GetByTestId("room")).ToHaveCountAsync(1);
         Assert.Single(await AuditLogAsync(organisation.Id, "Room"));
+    }
+
+    [Fact]
+    public async Task Owner_SetsOpeningHours_AndADirector_SetsAToddlerRoomsRestPeriodWithinThem()
+    {
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Hours");
+        var directorEmail = await TestAccounts.CreateAccountAsync(fixture, "hours-director", Role.Director, organisation.Id, organisation.CentreId);
+        var director = await SignedInPageAsync(directorEmail);
+
+        // No hours yet: a rest period can't be placed.
+        await OpenAsync(director, "/app/rooms");
+        await FillRoomAsync(director, "Busy Bees", "Toddler", 15);
+        await director.GetByLabel("Rest period starts").FillAsync("13:00");
+        await director.GetByLabel("Rest period lasts").FillAsync("120");
+        await director.GetByRole(AriaRole.Button, new() { Name = "Add room" }).ClickAsync();
+        await Assertions.Expect(director.GetByTestId("room-error")).ToHaveTextAsync("Set the centre's opening hours first, on the Organisation page.");
+
+        var owner = await SignedInPageAsync(organisation.OwnerEmail);
+        await OpenAsync(owner, "/app/organisation");
+        await Assertions.Expect(owner.GetByTestId("centre-hours")).ToHaveTextAsync("Not set");
+        await owner.GetByRole(AriaRole.Button, new() { Name = $"Change hours for {organisation.CentreName}" }).ClickAsync();
+        await owner.GetByLabel("Opens").FillAsync("07:00");
+        await owner.GetByLabel("Closes").FillAsync("18:00");
+        await owner.GetByRole(AriaRole.Button, new() { Name = "Save hours" }).ClickAsync();
+        await Assertions.Expect(owner.GetByTestId("setup-status")).ToHaveTextAsync("Saved the opening hours.");
+        await Assertions.Expect(owner.GetByTestId("centre-hours")).ToHaveTextAsync("7:00 AM to 6:00 PM, Eastern time");
+
+        // Now the toddler room takes a two-hour rest period; longer is refused.
+        await OpenAsync(director, "/app/rooms");
+        await FillRoomAsync(director, "Busy Bees", "Toddler", 15);
+        await director.GetByLabel("Rest period starts").FillAsync("13:00");
+        await director.GetByLabel("Rest period lasts").FillAsync("150");
+        await director.GetByRole(AriaRole.Button, new() { Name = "Add room" }).ClickAsync();
+        await Assertions.Expect(director.GetByTestId("room-error")).ToHaveTextAsync("A rest period lasts at most 2 hours (O. Reg. 137/15, s. 8(4)).");
+        await director.GetByLabel("Rest period lasts").FillAsync("120");
+        await director.GetByRole(AriaRole.Button, new() { Name = "Add room" }).ClickAsync();
+        await Assertions.Expect(director.GetByTestId("room-status")).ToHaveTextAsync("Saved Busy Bees.");
+        await Assertions.Expect(director.GetByTestId("room-rest-period")).ToHaveTextAsync("1:00 PM to 3:00 PM");
+
+        // An infant room isn't offered one.
+        await director.GetByLabel("Age group").SelectOptionAsync(new SelectOptionValue { Label = "Infant" });
+        await Assertions.Expect(director.GetByLabel("Rest period starts")).ToHaveCountAsync(0);
+
+        // Hours that would leave the rest period outside them are refused, naming the room.
+        await OpenAsync(owner, "/app/organisation");
+        await owner.GetByRole(AriaRole.Button, new() { Name = $"Change hours for {organisation.CentreName}" }).ClickAsync();
+        await owner.GetByLabel("Closes").FillAsync("14:00");
+        await owner.GetByRole(AriaRole.Button, new() { Name = "Save hours" }).ClickAsync();
+        await Assertions.Expect(owner.GetByTestId("setup-error")).ToHaveTextAsync("Busy Bees's rest period would fall outside these hours. Change it on the Rooms page first.");
+
+        // A 24-hour centre has no opening or closing time.
+        await owner.GetByLabel("Open 24 hours").CheckAsync();
+        await Assertions.Expect(owner.GetByLabel("Opens")).ToHaveCountAsync(0);
+        await owner.GetByRole(AriaRole.Button, new() { Name = "Save hours" }).ClickAsync();
+        await Assertions.Expect(owner.GetByTestId("centre-hours")).ToHaveTextAsync("Open 24 hours, Eastern time");
+
+        // Stored as local times plus the time zone, and in the audit log in words.
+        await using var services = await TestAccounts.ServicesAsync(fixture);
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        var centre = await db.Centres.AsNoTracking().SingleAsync(c => c.Id == organisation.CentreId);
+        Assert.Equal(("America/Toronto", (TimeOnly?)null, (TimeOnly?)null, true), (centre.TimeZoneId, centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours));
+        var room = await db.Rooms.AsNoTracking().SingleAsync(r => r.CentreId == organisation.CentreId);
+        Assert.Equal((new TimeOnly(13, 0), 120), (room.RestPeriodStartsAt, room.RestPeriodMinutes));
+        var hoursChange = (await AuditLogAsync(organisation.Id, "Centre")).First(e => e.Action == AuditAction.Modified && e.Changes.Contains("OpensAt"));
+        // The audit log screen reads these values as times (AuditWordsTests.OpeningHours_AreSaidInWords).
+        Assert.Contains("\"OpensAt\":{\"old\":null,\"new\":\"07:00:00\"}", hoursChange.Changes);
+        Assert.Contains("\"ClosesAt\":{\"old\":null,\"new\":\"18:00:00\"}", hoursChange.Changes);
     }
 
     private static async Task FillRoomAsync(IPage page, string name, string ageGroup, int capacity)

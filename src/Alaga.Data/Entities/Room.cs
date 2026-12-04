@@ -26,5 +26,14 @@ public class Room : ITenantOwned
     /// <summary>The number of children the room is licensed for.</summary>
     public int LicensedCapacity { get; set; }
 
+    /// <summary>
+    /// When the room's rest period starts each day, local time in the centre's time zone, if it
+    /// has one. Only toddler and preschool rooms may have one (<see cref="Rules.OpeningHours"/>).
+    /// </summary>
+    public TimeOnly? RestPeriodStartsAt { get; set; }
+
+    /// <summary>How long the rest period lasts, at most 2 hours.</summary>
+    public int? RestPeriodMinutes { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 }

@@ -10,14 +10,27 @@ namespace Alaga.Web.Setup;
 /// <summary>A change the signed-in person may not make, or one the data refuses, with a message for them.</summary>
 public sealed class SetupRefusedException(string message) : Exception(message);
 
-public sealed record CentreSetup(Guid Id, string Name, string Province);
+public sealed record CentreSetup(
+    Guid Id, string Name, string Province,
+    string TimeZoneId = OpeningHours.DefaultTimeZoneId, TimeOnly? OpensAt = null, TimeOnly? ClosesAt = null, bool IsOpen24Hours = false)
+{
+    /// <summary>The hours in words: "7:00 AM to 6:00 PM, Eastern time", "Open 24 hours", or "Not set".</summary>
+    public string HoursText => SetupService.HoursText(OpensAt, ClosesAt, IsOpen24Hours, TimeZoneId);
+}
 
 public sealed record OrganisationSetup(string Name, IReadOnlyList<CentreSetup> Centres);
 
 /// <summary>A room as the Rooms page shows it, with its age group's rule from the centre's rule pack.</summary>
 public sealed record RoomRow(
     Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity,
-    RatioRule? Rule, IReadOnlyList<string> Warnings);
+    RatioRule? Rule, IReadOnlyList<string> Warnings,
+    TimeOnly? RestPeriodStartsAt = null, int? RestPeriodMinutes = null)
+{
+    /// <summary>"1:00 PM to 3:00 PM", or null when the room has no rest period.</summary>
+    public string? RestPeriodText => RestPeriodStartsAt is { } start && RestPeriodMinutes is { } minutes
+        ? $"{start:h:mm tt} to {start.AddMinutes(minutes):h:mm tt}"
+        : null;
+}
 
 public sealed record CentreRooms(Guid CentreId, string CentreName, bool CanManage, IReadOnlyList<RoomRow> Rooms);
 
@@ -46,7 +59,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         var organisation = await db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
         var centres = await db.Centres.AsNoTracking()
             .OrderBy(c => c.Name)
-            .Select(c => new CentreSetup(c.Id, c.Name, c.Province))
+            .Select(c => new CentreSetup(c.Id, c.Name, c.Province, c.TimeZoneId, c.OpensAt, c.ClosesAt, c.IsOpen24Hours))
             .ToListAsync(cancellationToken);
         return new OrganisationSetup(organisation.Name, centres);
     }
@@ -101,6 +114,50 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         await db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Sets a centre's opening hours and time zone (Milestone 1.2, task 1). Refused when a room's
+    /// rest period would fall outside the new hours, so the two never disagree.
+    /// </summary>
+    public async Task SetCentreHoursAsync(
+        Guid centreId, string? timeZoneId, TimeOnly? opensAt, TimeOnly? closesAt, bool isOpen24Hours,
+        CancellationToken cancellationToken = default)
+    {
+        RequireOwner();
+        if (isOpen24Hours)
+        {
+            opensAt = null;
+            closesAt = null;
+        }
+        if (OpeningHours.CheckHours(opensAt, closesAt, isOpen24Hours, timeZoneId) is { } problem)
+        {
+            throw new SetupRefusedException(problem);
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await db.Centres.Include(c => c.Rooms).SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
+            ?? throw new SetupRefusedException("That centre wasn't found.");
+        foreach (var room in centre.Rooms.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            if (OpeningHours.CheckRestPeriod(room.AgeGroup, room.RestPeriodStartsAt, room.RestPeriodMinutes, opensAt, closesAt, isOpen24Hours) is not null)
+            {
+                throw new SetupRefusedException($"{room.Name}'s rest period would fall outside these hours. Change it on the Rooms page first.");
+            }
+        }
+        centre.TimeZoneId = timeZoneId!;
+        centre.OpensAt = opensAt;
+        centre.ClosesAt = closesAt;
+        centre.IsOpen24Hours = isOpen24Hours;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public static string HoursText(TimeOnly? opensAt, TimeOnly? closesAt, bool isOpen24Hours, string timeZoneId)
+    {
+        var zone = OpeningHours.TimeZones.FirstOrDefault(z => z.Id == timeZoneId).Name ?? timeZoneId;
+        var shortZone = zone.Split(" (")[0];
+        return isOpen24Hours ? $"Open 24 hours, {shortZone}"
+            : opensAt is { } opens && closesAt is { } closes ? $"{opens:h:mm tt} to {closes:h:mm tt}, {shortZone}"
+            : "Not set";
+    }
+
     /// <summary>The centres this person may see rooms for, each with its rooms and their rules.</summary>
     public async Task<IReadOnlyList<CentreRooms>> LoadRoomsAsync(CancellationToken cancellationToken = default)
     {
@@ -122,7 +179,9 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             foreach (var room in centre.Rooms.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
             {
                 var rule = await rules.FindAsync(centre.Province, room.AgeGroup, today, cancellationToken);
-                rows.Add(new RoomRow(room.Id, room.Name, room.AgeGroup, room.LicensedCapacity, rule, WarningsFor(room.LicensedCapacity, rule)));
+                rows.Add(new RoomRow(
+                    room.Id, room.Name, room.AgeGroup, room.LicensedCapacity, rule, WarningsFor(room.LicensedCapacity, rule),
+                    room.RestPeriodStartsAt, room.RestPeriodMinutes));
             }
             result.Add(new CentreRooms(centre.Id, centre.Name, SetupAccess.CanManageRooms(user, centre.Id), rows));
         }
@@ -143,8 +202,13 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         return province is null ? null : await new RatioRuleBook(db).FindAsync(province, ageGroup, Today(), cancellationToken);
     }
 
+    /// <summary>
+    /// Adds a room. A toddler or preschool room may have a rest period (start and length, both or
+    /// neither), which must fall within the centre's hours (Milestone 1.2, task 1).
+    /// </summary>
     public async Task<Guid> AddRoomAsync(
-        Guid centreId, string name, AgeGroup ageGroup, int licensedCapacity, CancellationToken cancellationToken = default)
+        Guid centreId, string name, AgeGroup ageGroup, int licensedCapacity,
+        TimeOnly? restPeriodStartsAt = null, int? restPeriodMinutes = null, CancellationToken cancellationToken = default)
     {
         RequireRoomManager(centreId);
         var cleaned = CleanName(name, "the room");
@@ -152,6 +216,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
             ?? throw new SetupRefusedException("That centre wasn't found.");
+        CheckRestPeriod(centre, ageGroup, restPeriodStartsAt, restPeriodMinutes);
 
         var room = new Room
         {
@@ -161,6 +226,8 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             Name = cleaned,
             AgeGroup = ageGroup,
             LicensedCapacity = licensedCapacity,
+            RestPeriodStartsAt = restPeriodStartsAt,
+            RestPeriodMinutes = restPeriodMinutes,
             CreatedAtUtc = time.GetUtcNow(),
         };
         db.Rooms.Add(room);
@@ -168,19 +235,24 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         return room.Id;
     }
 
+    /// <summary>Changes a room, its rest period included: nulls for both clear it.</summary>
     public async Task UpdateRoomAsync(
-        Guid roomId, string name, AgeGroup ageGroup, int licensedCapacity, CancellationToken cancellationToken = default)
+        Guid roomId, string name, AgeGroup ageGroup, int licensedCapacity,
+        TimeOnly? restPeriodStartsAt = null, int? restPeriodMinutes = null, CancellationToken cancellationToken = default)
     {
         var cleaned = CleanName(name, "the room");
         CheckCapacity(licensedCapacity);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var room = await db.Rooms.SingleOrDefaultAsync(r => r.Id == roomId, cancellationToken)
+        var room = await db.Rooms.Include(r => r.Centre).SingleOrDefaultAsync(r => r.Id == roomId, cancellationToken)
             ?? throw new SetupRefusedException("That room wasn't found.");
         RequireRoomManager(room.CentreId);
+        CheckRestPeriod(room.Centre, ageGroup, restPeriodStartsAt, restPeriodMinutes);
 
         room.Name = cleaned;
         room.AgeGroup = ageGroup;
         room.LicensedCapacity = licensedCapacity;
+        room.RestPeriodStartsAt = restPeriodStartsAt;
+        room.RestPeriodMinutes = restPeriodMinutes;
         await SaveRoomAsync(db, cleaned, cancellationToken);
     }
 
@@ -212,6 +284,14 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         if (!SetupAccess.CanManageRooms(currentUser.User, centreId))
         {
             throw new SetupRefusedException("You can't change rooms at that centre.");
+        }
+    }
+
+    private static void CheckRestPeriod(Centre centre, AgeGroup ageGroup, TimeOnly? startsAt, int? minutes)
+    {
+        if (OpeningHours.CheckRestPeriod(ageGroup, startsAt, minutes, centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours) is { } problem)
+        {
+            throw new SetupRefusedException(problem);
         }
     }
 
