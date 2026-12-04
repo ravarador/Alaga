@@ -1,42 +1,31 @@
 @page "/tablet/home"
-@attribute [ExcludeFromInteractiveRouting]
+@attribute [Authorize(Policy = TabletAuthentication.Policy)]
+@using Alaga.Shared.Classroom
+@using Alaga.Web.Identity
 @using Alaga.Web.Tablets
-@using Microsoft.AspNetCore.Authentication
-@inject NavigationManager Navigation
+@using Microsoft.AspNetCore.Authorization
 
-@* Milestone 1.2, task 4: what an unlocked tablet shows. The room screen comes in task 5. The
-   session is read from the tablet's own scheme, so it is checked against the tablet and the staff
-   member on every request (TabletAuthentication). *@
+@* Milestone 1.2, task 5: an unlocked classroom tablet's screen. Interactive Server, as the phase-1
+   spike settles for the web until the app in 1.7 (docs/design/phase-1-spike.md, section 2). The
+   room screen itself lives in Alaga.Shared and talks only to IClassroomStore. Lock is a plain form
+   post, because ending the tablet session clears a cookie. *@
 
-<PageTitle>Unlocked · @Product.Name</PageTitle>
+<PageTitle>Classroom · @Product.Name</PageTitle>
 
-<AccountPage>
-    @if (user is not null)
-    {
-        <h1 data-testid="tablet-unlocked-as">@Alaga.Web.Identity.AlagaClaims.DisplayNameOf(user)</h1>
-        <p class="muted" data-testid="tablet-name">Unlocked on @TabletClaims.TabletNameOf(user)</p>
-        <p>The room screen for check-in and ratios opens here once it's built (Milestone 1.2, task 5).</p>
-        <form method="post" action="/tablet/lock">
-            <AntiforgeryToken />
-            <button type="submit">Lock</button>
-        </form>
-    }
-</AccountPage>
-
-@code {
-    [CascadingParameter]
-    private HttpContext HttpContext { get; set; } = default!;
-
-    private System.Security.Claims.ClaimsPrincipal? user;
-
-    protected override async Task OnInitializedAsync()
-    {
-        var result = await HttpContext.AuthenticateAsync(TabletAuthentication.Scheme);
-        if (!result.Succeeded || !TabletClaims.IsTablet(result.Principal))
-        {
-            Navigation.NavigateTo(TabletAuthentication.UnlockPath);
-            return;
-        }
-        user = result.Principal;
-    }
-}
+<AuthorizeView Policy="@TabletAuthentication.Policy">
+    <Authorized>
+        <header class="tablet-header">
+            <div>
+                <h1 data-testid="tablet-unlocked-as">@AlagaClaims.DisplayNameOf(context.User)</h1>
+                <p class="muted" data-testid="tablet-name">Unlocked on @TabletClaims.TabletNameOf(context.User)</p>
+            </div>
+            <form method="post" action="/tablet/lock">
+                <AntiforgeryToken />
+                <button type="submit">Lock</button>
+            </form>
+        </header>
+        <main class="tablet-main" data-render-mode="@(RendererInfo.IsInteractive ? "interactive" : "static")">
+            <RoomScreen LockedUrl="@TabletAuthentication.UnlockPath" />
+        </main>
+    </Authorized>
+</AuthorizeView>

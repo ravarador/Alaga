@@ -1,0 +1,9 @@
+.saving {
+    font-size: 0.9rem;
+    color: #57606a;
+}
+
+.saving.late {
+    color: #82071e;
+    font-weight: 600;
+}

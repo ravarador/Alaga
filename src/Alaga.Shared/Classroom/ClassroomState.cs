@@ -1,0 +1,291 @@
+using Alaga.Data.Entities;
+using Alaga.Ratios;
+
+namespace Alaga.Shared.Classroom;
+
+/// <summary>Where an entry the tablet made stands with the store.</summary>
+public enum EntryStatus
+{
+    /// <summary>Sent, or about to be; the store hasn't answered yet.</summary>
+    Saving,
+
+    /// <summary>Sending failed; it is sent again when the connection allows.</summary>
+    Waiting,
+
+    /// <summary>The store refused it. It no longer counts; the educator sees why.</summary>
+    Refused,
+}
+
+/// <summary>An entry the tablet made that the store hasn't confirmed.</summary>
+public sealed class PendingEntry(ClassroomEntry entry, DateTimeOffset addedAtUtc)
+{
+    public ClassroomEntry Entry { get; } = entry;
+
+    public DateTimeOffset AddedAtUtc { get; } = addedAtUtc;
+
+    public EntryStatus Status { get; internal set; } = EntryStatus.Saving;
+
+    public string? Reason { get; internal set; }
+
+    /// <summary>
+    /// True once the entry has waited too long to call it "Saving…": the screen then says it isn't
+    /// saved yet (phase-1 spike, section 2, rule 3).
+    /// </summary>
+    public bool IsLate(DateTimeOffset nowUtc) =>
+        Status == EntryStatus.Waiting || (Status == EntryStatus.Saving && nowUtc - AddedAtUtc >= ClassroomState.NotSavedAfter);
+}
+
+/// <summary>One child as a room's list shows them.</summary>
+/// <param name="Presence">Where they are now, or null when they haven't arrived.</param>
+public sealed record ChildRow(ClassroomChild Child, ChildPresence? Presence, PendingEntry? Pending)
+{
+    public bool IsPresent => Presence?.Status == ChildStatus.Present;
+}
+
+/// <summary>
+/// A centre's day on a classroom tablet: the stored events plus the tablet's own entries that
+/// aren't confirmed yet, and the live state worked out from them with the ratio guard (Milestone
+/// 1.2, task 5). Plain code with no server, so the app in 1.7 can use it offline (phase-1 spike,
+/// sections 2 and 3). An entry counts as soon as it is made: the child is in the room whatever the
+/// connection is doing.
+/// </summary>
+public sealed class ClassroomState
+{
+    /// <summary>How long "Saving…" shows before the screen says an entry isn't saved yet.</summary>
+    public static readonly TimeSpan NotSavedAfter = TimeSpan.FromSeconds(3);
+
+    private readonly List<PendingEntry> pending = [];
+    private Dictionary<Guid, ClassroomChild> children = [];
+    private Dictionary<Guid, ClassroomStaff> staff = [];
+
+    public ClassroomState(ClassroomDay day)
+    {
+        Day = day;
+        Index();
+    }
+
+    public ClassroomDay Day { get; private set; }
+
+    public TimeZoneInfo TimeZone { get; private set; } = TimeZoneInfo.Utc;
+
+    /// <summary>Entries not confirmed yet, in the order they were made, refused ones included.</summary>
+    public IReadOnlyList<PendingEntry> Pending => pending;
+
+    /// <summary>Entries still to send, in order.</summary>
+    public IEnumerable<PendingEntry> ToSend => pending.Where(p => p.Status != EntryStatus.Refused);
+
+    /// <summary>
+    /// Takes a fresh copy of the day from the store. Entries the store now holds leave the pending
+    /// list; the rest stay and still count.
+    /// </summary>
+    public void Replace(ClassroomDay day)
+    {
+        ArgumentNullException.ThrowIfNull(day);
+        Day = day;
+        var stored = day.Events.Select(e => e.Id).ToHashSet();
+        pending.RemoveAll(p => stored.Contains(p.Entry.Id));
+        Index();
+    }
+
+    public PendingEntry Add(ClassroomEntry entry, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var item = new PendingEntry(entry, nowUtc);
+        pending.Add(item);
+        return item;
+    }
+
+    /// <summary>The store confirmed the entry: it joins the day's events.</summary>
+    public void MarkSaved(PendingEntry item, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (pending.Remove(item) && Day.Events.All(e => e.Id != item.Entry.Id))
+        {
+            Day = Day with { Events = [.. Day.Events, item.Entry.ToRecord(nowUtc)] };
+        }
+    }
+
+    public static void MarkWaiting(PendingEntry item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        item.Status = EntryStatus.Waiting;
+    }
+
+    public static void MarkSaving(PendingEntry item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.Status == EntryStatus.Waiting)
+        {
+            item.Status = EntryStatus.Saving;
+        }
+    }
+
+    public static void MarkRefused(PendingEntry item, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        item.Status = EntryStatus.Refused;
+        item.Reason = reason;
+    }
+
+    /// <summary>The educator has read why an entry was refused.</summary>
+    public void Dismiss(PendingEntry item) => pending.Remove(item);
+
+    /// <summary>
+    /// The stored events and the tablet's entries still counting, as the replay takes them. The
+    /// store hasn't received the tablet's entries yet, so they sort after stored events made at
+    /// the same moment, in the order they were made.
+    /// </summary>
+    public IEnumerable<AttendanceRecord> Events
+    {
+        get
+        {
+            var toSend = ToSend.ToList();
+            return Day.Events.Concat(toSend.Select((p, i) => p.Entry.ToRecord(DateTimeOffset.MaxValue.AddTicks(i - toSend.Count))));
+        }
+    }
+
+    /// <summary>Who is where, counting the tablet's own entries.</summary>
+    public Presence Presence => AttendanceReplay.Replay(Events);
+
+    public ClassroomChild? Child(Guid id) => children.GetValueOrDefault(id);
+
+    public ClassroomStaff? Staff(Guid id) => staff.GetValueOrDefault(id);
+
+    public ClassroomRoom? Room(Guid id) => Day.Rooms.FirstOrDefault(r => r.Id == id);
+
+    /// <summary>
+    /// A room's list: the children whose own room it is, and any other child who is in it now,
+    /// by name.
+    /// </summary>
+    public IReadOnlyList<ChildRow> ChildrenFor(Guid roomId)
+    {
+        var presence = Presence;
+        return Day.Children
+            .Where(c => c.RoomId == roomId || presence.Children.GetValueOrDefault(c.Id) is { Status: ChildStatus.Present } p && p.RoomId == roomId)
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(c => new ChildRow(c, presence.Children.GetValueOrDefault(c.Id), LatestPending(c.Id)))
+            .ToList();
+    }
+
+    /// <summary>The staff signed in to a room now, by name.</summary>
+    public IReadOnlyList<ClassroomStaff> StaffIn(Guid roomId) =>
+        Presence.StaffIn(roomId).Select(Staff).OfType<ClassroomStaff>()
+            .OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>The room a staff member is signed in to, or null.</summary>
+    public Guid? RoomOf(Guid staffMemberId) => Presence.Staff.GetValueOrDefault(staffMemberId)?.RoomId;
+
+    /// <summary>The latest entry about a staff member that isn't confirmed yet.</summary>
+    public PendingEntry? PendingForStaff(Guid staffMemberId) =>
+        pending.LastOrDefault(p => p.Entry.StaffMemberId == staffMemberId);
+
+    /// <summary>Children present in a room now.</summary>
+    public int ChildrenPresentIn(Guid roomId) => Presence.ChildrenIn(roomId).Count(children.ContainsKey);
+
+    /// <summary>The time now at the centre.</summary>
+    public TimeOnly LocalTime(DateTimeOffset nowUtc) => TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowUtc, TimeZone).DateTime);
+
+    /// <summary>The ratio guard's verdict for a room now (ratio-spec R1 to R5 and R8).</summary>
+    public RoomVerdict Verdict(ClassroomRoom room, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        var presence = Presence;
+        var inRoom = presence.ChildrenIn(room.Id).Select(Child).OfType<ClassroomChild>()
+            .Select(c => new ChildInRoom(c.Name, AgeInMonths(c.DateOfBirth, Day.Date)))
+            .ToList();
+        var adults = presence.StaffIn(room.Id).Select(Staff).OfType<ClassroomStaff>().ToList();
+        var supervisorCounts = adults
+            .Where(a => a.Kind == AdultKind.Supervisor)
+            .All(a => SupervisorCounts(a.Id, nowUtc));
+        return RatioGuard.Check(
+            new RoomNow(
+                room.Name, room.AgeGroup, room.LicensedCapacity, inRoom,
+                adults.Select(a => new AdultInRoom(a.Name, a.Kind, a.IsQualified)).ToList(),
+                LocalTime(nowUtc), Day.Program, room.RestPeriod, SupervisorCounts: supervisorCounts),
+            Day.Rules);
+    }
+
+    /// <summary>
+    /// R6, the minimum adults on the whole premises: everyone signed in to a room counts as an
+    /// adult here. Staff who aren't in a room, such as a cook, aren't counted (a known gap).
+    /// </summary>
+    public PremisesVerdict Premises()
+    {
+        var presence = Presence;
+        var infantRooms = Day.Rooms.Where(r => r.AgeGroup == AgeGroup.Infant).Select(r => r.Id).ToHashSet();
+        var present = presence.Children
+            .Where(c => c.Value.Status == ChildStatus.Present && children.ContainsKey(c.Key))
+            .ToList();
+        var infants = present.Count(c => c.Value.RoomId is { } room && infantRooms.Contains(room));
+        return RatioGuard.CheckPremises(infants, present.Count - infants, presence.Staff.Count, Day.Rules);
+    }
+
+    /// <summary>
+    /// R4 for one supervisor now: from the full-time staff the centre's rooms need, the minutes the
+    /// supervisor has been signed in to a room today, and the day's opening minutes. With no opening
+    /// hours set, the day counts as 0 minutes, so a supervisor counts only where the centre needs
+    /// fewer than 5 full-time staff: the stricter reading.
+    /// </summary>
+    public bool SupervisorCounts(Guid staffMemberId, DateTimeOffset nowUtc)
+    {
+        var needed = RatioGuard.FullTimeStaffNeeded(Day.Rooms.Select(r => (Day.Rules.For(r.AgeGroup), r.LicensedCapacity)));
+        var openMinutes = Day.Program switch
+        {
+            { IsOpen24Hours: true } => 24 * 60,
+            { OpensAt: { } opens, ClosesAt: { } closes } when closes > opens => (int)(closes - opens).TotalMinutes,
+            _ => 0,
+        };
+        return RatioGuard.SupervisorCounts(needed, MinutesSignedIn(staffMemberId, nowUtc), openMinutes);
+    }
+
+    /// <summary>How many minutes a staff member has been signed in to a room today, up to now.</summary>
+    public int MinutesSignedIn(Guid staffMemberId, DateTimeOffset nowUtc)
+    {
+        var events = Events.ToList();
+        var undone = events.Where(e => e.Kind == AttendanceKind.Undone && e.UndoesEventId is not null)
+            .Select(e => e.UndoesEventId!.Value).ToHashSet();
+        var total = TimeSpan.Zero;
+        DateTimeOffset? since = null;
+        foreach (var e in events
+            .Where(e => e.StaffMemberId == staffMemberId && e.Kind != AttendanceKind.Undone && !undone.Contains(e.Id))
+            .OrderBy(e => e.OccurredAtUtc).ThenBy(e => e.ReceivedAtUtc).ThenBy(e => e.Id))
+        {
+            if (e.Kind == AttendanceKind.StaffSignedIn)
+            {
+                since ??= e.OccurredAtUtc;
+            }
+            else if (e.Kind == AttendanceKind.StaffSignedOut && since is { } start)
+            {
+                total += e.OccurredAtUtc - start;
+                since = null;
+            }
+        }
+        if (since is { } open && nowUtc > open)
+        {
+            total += nowUtc - open;
+        }
+        return (int)total.TotalMinutes;
+    }
+
+    /// <summary>A child's age in whole months on a day: 14 months the day before their 15-month birthday, 15 on it.</summary>
+    public static int AgeInMonths(DateOnly dateOfBirth, DateOnly on)
+    {
+        var months = (on.Year - dateOfBirth.Year) * 12 + on.Month - dateOfBirth.Month;
+        // Born on the 31st: the month's birthday falls on its last day when the month is shorter.
+        var birthdayThisMonth = Math.Min(dateOfBirth.Day, DateTime.DaysInMonth(on.Year, on.Month));
+        if (on.Day < birthdayThisMonth)
+        {
+            months--;
+        }
+        return Math.Max(0, months);
+    }
+
+    private PendingEntry? LatestPending(Guid childId) => pending.LastOrDefault(p => p.Entry.ChildId == childId);
+
+    private void Index()
+    {
+        children = Day.Children.ToDictionary(c => c.Id);
+        staff = Day.Staff.ToDictionary(s => s.Id);
+        TimeZone = TimeZoneInfo.TryFindSystemTimeZoneById(Day.TimeZoneId, out var zone) ? zone : DisplayTime.DefaultTimeZone;
+    }
+}

@@ -1,0 +1,244 @@
+using Alaga.Data.Entities;
+using Alaga.Data.Rules;
+using Alaga.Ratios;
+using Alaga.Shared.Classroom;
+
+namespace Alaga.UnitTests;
+
+/// <summary>
+/// Milestone 1.2, task 5: the room state a classroom tablet works out from the day's events and its
+/// own unconfirmed entries, with the ratio guard. Includes the 1.2 checklist's ratio items.
+/// </summary>
+public class ClassroomStateTests
+{
+    private static readonly GuardRules Ontario = GuardRuleBook.ToGuardRules(OntarioRules.Pack2015, OntarioRules.Ratios2015);
+    private static readonly DateOnly Today = new(2026, 12, 4);
+
+    // Toronto is UTC-5 on Dec 4.
+    private static DateTimeOffset At(int hour, int minute = 0) => new(2026, 12, 4, hour + 5, minute, 0, TimeSpan.Zero);
+
+    private static readonly ClassroomRoom BusyBees = new(Guid.NewGuid(), "Busy Bees", AgeGroup.Toddler, 15);
+    private static readonly ClassroomRoom TinySteps = new(Guid.NewGuid(), "Tiny Steps", AgeGroup.Infant, 10);
+    private static readonly ClassroomStaff Grace = new(Guid.NewGuid(), "Grace Mensah", AdultKind.Employee, true);
+    private static readonly ClassroomStaff Sam = new(Guid.NewGuid(), "Sam Rivera", AdultKind.Supervisor, true);
+
+    private static readonly List<ClassroomChild> Toddlers = Enumerable.Range(1, 8)
+        .Select(i => new ClassroomChild(Guid.NewGuid(), $"Toddler {i}", BusyBees.Id, new DateOnly(2025, 4, i), []))
+        .ToList();
+
+    private static readonly List<ClassroomChild> Infants = Enumerable.Range(1, 5)
+        .Select(i => new ClassroomChild(Guid.NewGuid(), $"Infant {i}", TinySteps.Id, new DateOnly(2026, 6, i), []))
+        .ToList();
+
+    private static ClassroomState NewState(params AttendanceRecord[] events) =>
+        new(new ClassroomDay(
+            Guid.NewGuid(), "Sunrise Main Street", Today, "America/Toronto",
+            new ProgramDay(new TimeOnly(7, 0), new TimeOnly(18, 0)),
+            [BusyBees, TinySteps], [.. Toddlers, .. Infants], [Grace, Sam],
+            Ontario, Grace.Id, events));
+
+    private static ClassroomEntry CheckIn(ClassroomChild child, ClassroomRoom room, DateTimeOffset at) =>
+        new(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, at, ChildId: child.Id, RoomId: room.Id);
+
+    private static ClassroomEntry SignIn(ClassroomStaff staff, ClassroomRoom room, DateTimeOffset at) =>
+        new(Guid.NewGuid(), AttendanceKind.StaffSignedIn, at, StaffMemberId: staff.Id, RoomId: room.Id);
+
+    private static AttendanceRecord Stored(ClassroomEntry entry) => entry.ToRecord(entry.OccurredAtUtc);
+
+    [Fact]
+    public void ToddlerRoomWithOneEducator_FiveChildrenAreFine_TheSixthIsOverRatio()
+    {
+        // 1.2 checklist: "In a toddler room with one educator, check in 5 children with no warning; the 6th triggers a ratio warning."
+        var state = NewState(Stored(SignIn(Grace, BusyBees, At(9))));
+        foreach (var toddler in Toddlers.Take(5))
+        {
+            state.Add(CheckIn(toddler, BusyBees, At(10)), At(10));
+        }
+
+        var five = state.Verdict(BusyBees, At(10, 5));
+        Assert.NotEqual(RoomState.Over, five.State);
+        Assert.DoesNotContain(five.Findings, f => f.IsBreach);
+        Assert.Equal((5, 1, 1), (five.Children, five.CountingStaff, five.StaffRequired));
+        Assert.Equal(RoomState.AtTheLimit, five.State);
+
+        state.Add(CheckIn(Toddlers[5], BusyBees, At(10, 6)), At(10, 6));
+        var six = state.Verdict(BusyBees, At(10, 7));
+        Assert.Equal(RoomState.Over, six.State);
+        var finding = Assert.Single(six.Findings, f => f.IsBreach);
+        Assert.Equal("Busy Bees needs 2 staff for 6 children; 1 signed in.", finding.Message);
+        Assert.False(six.IsReduced);
+    }
+
+    [Fact]
+    public void At715InAProgramOpeningAt7_TheToddlerRoomMayUseTheReducedRatio_TheInfantRoomNever()
+    {
+        // 1.2 checklist: "Set the demo clock to 7:15 am in a program that opens at 7:00; the toddler
+        // room allows the reduced two-thirds ratio, the infant room never does."
+        var state = NewState(
+            Stored(SignIn(Grace, BusyBees, At(7))),
+            Stored(SignIn(Sam, TinySteps, At(7))));
+        foreach (var toddler in Toddlers.Take(6))
+        {
+            state.Add(CheckIn(toddler, BusyBees, At(7, 10)), At(7, 10));
+        }
+        foreach (var infant in Infants.Take(4))
+        {
+            state.Add(CheckIn(infant, TinySteps, At(7, 10)), At(7, 10));
+        }
+
+        var toddlers = state.Verdict(BusyBees, At(7, 15));
+        Assert.True(toddlers.IsReduced);
+        Assert.Equal(new TimeOnly(8, 30), toddlers.ReducedUntil);
+        Assert.NotEqual(RoomState.Over, toddlers.State);
+        Assert.Equal(1, toddlers.StaffRequired);
+
+        var infants = state.Verdict(TinySteps, At(7, 15));
+        Assert.False(infants.IsReduced);
+        Assert.Equal(RoomState.Over, infants.State);
+        Assert.Equal(2, infants.StaffRequired);
+
+        // At 8:30 the window has ended: six toddlers need two staff again.
+        Assert.Equal(RoomState.Over, state.Verdict(BusyBees, At(8, 30)).State);
+    }
+
+    [Fact]
+    public void AnEntryCountsAtOnce_ARefusedOneStopsCounting_AndASavedOneJoinsTheDay()
+    {
+        var state = NewState();
+        var maya = Toddlers[0];
+        var entry = state.Add(CheckIn(maya, BusyBees, At(9)), At(9));
+
+        Assert.Equal(1, state.ChildrenPresentIn(BusyBees.Id));
+        var row = Assert.Single(state.ChildrenFor(BusyBees.Id), r => r.Child.Id == maya.Id);
+        Assert.Same(entry, row.Pending);
+        Assert.True(row.IsPresent);
+
+        ClassroomState.MarkRefused(entry, "That child isn't at this centre.");
+        Assert.Equal(0, state.ChildrenPresentIn(BusyBees.Id));
+        Assert.Empty(state.ToSend);
+        state.Dismiss(entry);
+        Assert.Empty(state.Pending);
+
+        var again = state.Add(CheckIn(maya, BusyBees, At(9, 1)), At(9, 1));
+        state.MarkSaved(again, At(9, 1));
+        Assert.Empty(state.Pending);
+        Assert.Equal(again.Entry.Id, Assert.Single(state.Day.Events).Id);
+        Assert.Equal(1, state.ChildrenPresentIn(BusyBees.Id));
+    }
+
+    [Fact]
+    public void AFreshDayFromTheStore_KeepsEntriesItDoesntHoldYet()
+    {
+        var state = NewState();
+        var first = state.Add(CheckIn(Toddlers[0], BusyBees, At(9)), At(9));
+        var second = state.Add(CheckIn(Toddlers[1], BusyBees, At(9)), At(9));
+        var otherTablet = CheckIn(Toddlers[2], BusyBees, At(9, 2));
+
+        state.Replace(state.Day with { Events = [Stored(first.Entry), Stored(otherTablet)] });
+
+        Assert.Equal([second], state.Pending);
+        Assert.Equal(3, state.ChildrenPresentIn(BusyBees.Id));
+    }
+
+    [Fact]
+    public void MarkingSeveralAbsent_AndMovingAChild_UpdateBothRooms()
+    {
+        // 1.2 checklist: "Mark 5 children absent at once" and "Move a child to another room; both rooms' counts update."
+        var state = NewState();
+        foreach (var toddler in Toddlers.Take(5))
+        {
+            state.Add(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildAbsent, At(8), ChildId: toddler.Id, Note: "Flu"), At(8));
+        }
+        state.Add(CheckIn(Toddlers[5], BusyBees, At(8, 10)), At(8, 10));
+        state.Add(CheckIn(Toddlers[6], BusyBees, At(8, 10)), At(8, 10));
+
+        var rows = state.ChildrenFor(BusyBees.Id);
+        Assert.Equal(5, rows.Count(r => r.Presence?.Status == ChildStatus.Absent));
+        Assert.Equal(2, state.ChildrenPresentIn(BusyBees.Id));
+
+        state.Add(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildMoved, At(9), ChildId: Toddlers[6].Id, RoomId: TinySteps.Id), At(9));
+
+        Assert.Equal(1, state.ChildrenPresentIn(BusyBees.Id));
+        Assert.Equal(1, state.ChildrenPresentIn(TinySteps.Id));
+        // The moved child shows in the room they're in, and still in their own room's list.
+        Assert.Contains(state.ChildrenFor(TinySteps.Id), r => r.Child.Id == Toddlers[6].Id && r.IsPresent);
+        Assert.Contains(state.ChildrenFor(BusyBees.Id), r => r.Child.Id == Toddlers[6].Id && r.Presence!.RoomId == TinySteps.Id);
+        // A 20-month-old in the infant room is past the infant age range: the guard applies the mixed-age rule.
+        Assert.Equal(1, state.Verdict(TinySteps, At(9, 1)).Children);
+    }
+
+    [Fact]
+    public void MinutesSignedIn_AddsEachStretchUpToNow()
+    {
+        var state = NewState(
+            Stored(SignIn(Grace, BusyBees, At(7))),
+            Stored(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedOut, At(9), StaffMemberId: Grace.Id)),
+            Stored(SignIn(Grace, BusyBees, At(13))),
+            // Moving to another room doesn't restart the clock.
+            Stored(SignIn(Grace, TinySteps, At(14))));
+
+        Assert.Equal(120 + 90, state.MinutesSignedIn(Grace.Id, At(14, 30)));
+        Assert.Equal(0, state.MinutesSignedIn(Sam.Id, At(14, 30)));
+        Assert.Equal(TinySteps.Id, state.RoomOf(Grace.Id));
+    }
+
+    [Fact]
+    public void TheSupervisor_StopsCountingAfterHalfTheDay_WhenTheCentreNeedsFiveOrSixFullTimeStaff()
+    {
+        // Busy Bees (15 toddlers at 1:5) needs 3 and Tiny Steps (10 infants at 3:10) needs 3: 6 in all.
+        // Open 7:00 to 18:00 is 660 minutes, so the supervisor counts for less than 330 of them (R4).
+        var state = NewState(Stored(SignIn(Sam, BusyBees, At(7))));
+
+        Assert.True(state.SupervisorCounts(Sam.Id, At(12, 29)));
+        Assert.False(state.SupervisorCounts(Sam.Id, At(12, 30)));
+
+        state.Add(CheckIn(Toddlers[0], BusyBees, At(12, 40)), At(12, 40));
+        var verdict = state.Verdict(BusyBees, At(12, 45));
+        Assert.Equal(0, verdict.CountingStaff);
+        Assert.Equal(RoomState.Over, verdict.State);
+        Assert.Contains(verdict.Findings, f => f.Message == "The supervisor doesn't count toward the ratio right now.");
+    }
+
+    [Fact]
+    public void FourInfantsWithOneAdultOnThePremises_BreakTheMinimumAdults()
+    {
+        var state = NewState(Stored(SignIn(Grace, TinySteps, At(9))));
+        foreach (var infant in Infants.Take(3))
+        {
+            state.Add(CheckIn(infant, TinySteps, At(9)), At(9));
+        }
+        Assert.Null(state.Premises().Finding);
+
+        state.Add(CheckIn(Infants[3], TinySteps, At(9)), At(9));
+        var premises = state.Premises();
+        Assert.Equal(RoomState.Over, premises.State);
+        Assert.Equal("The centre needs at least 2 adults on the premises for 4 children; 1 is here.", premises.Finding!.Message);
+    }
+
+    [Theory]
+    [InlineData("2025-01-15", "2025-02-14", 0)]
+    [InlineData("2025-01-15", "2025-02-15", 1)]
+    [InlineData("2025-01-31", "2025-02-28", 1)] // Born on the 31st: a short month's last day is the birthday.
+    [InlineData("2025-01-31", "2025-03-30", 1)]
+    [InlineData("2025-01-31", "2025-03-31", 2)]
+    [InlineData("2024-02-29", "2026-02-28", 24)]
+    [InlineData("2027-01-01", "2026-12-04", 0)] // Not born yet: never negative.
+    public void AgeInMonths_CountsWholeMonths(string born, string on, int months) =>
+        Assert.Equal(months, ClassroomState.AgeInMonths(DateOnly.Parse(born), DateOnly.Parse(on)));
+
+    [Fact]
+    public void AnEntry_ShowsAsLateAfterThreeSeconds_OrAsSoonAsSendingFails()
+    {
+        var state = NewState();
+        var entry = state.Add(CheckIn(Toddlers[0], BusyBees, At(9)), At(9));
+
+        Assert.False(entry.IsLate(At(9).AddSeconds(2.9)));
+        Assert.True(entry.IsLate(At(9).AddSeconds(3)));
+
+        var other = state.Add(CheckIn(Toddlers[1], BusyBees, At(9)), At(9));
+        ClassroomState.MarkWaiting(other);
+        Assert.True(other.IsLate(At(9)));
+        ClassroomState.MarkSaving(other);
+        Assert.Equal(EntryStatus.Saving, other.Status);
+    }
+}

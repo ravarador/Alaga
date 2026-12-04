@@ -1,0 +1,222 @@
+using System.Security.Claims;
+using Alaga.Data.Entities;
+using Alaga.Data.Tenancy;
+using Alaga.Ratios;
+using Alaga.Shared.Children;
+using Alaga.Shared.Classroom;
+using Alaga.Web.Attendance;
+using Alaga.Web.Classroom;
+using Alaga.Web.Identity;
+using Alaga.Web.Tablets;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Tests;
+
+/// <summary>
+/// Milestone 1.2, task 5: the web's classroom store against SQL Server. An unlocked tablet loads
+/// only its own centre's day and saves entries under the tablet and staff member; sending twice
+/// keeps one; a revoked tablet or removed PIN stops it at the next call; nothing from another
+/// centre or organisation comes through.
+/// </summary>
+[Collection(AspireAppCollection.Name)]
+public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
+{
+    private const string Pin = "2468";
+    private static readonly IPasswordHasher<StaffMember> Hasher = new PasswordHasher<StaffMember>();
+
+    private sealed record Place(
+        Organisation Organisation, Centre Centre, Room BusyBees, Room TinySteps, Room Elsewhere,
+        Child Maya, Child Leo, Child OtherCentreChild, Child OtherOrganisationChild,
+        StaffMember Grace, StaffMember Sam, StaffMember Cook, StaffMember Left);
+
+    private async Task<Place> SavedPlaceAsync(string name)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var organisation = new Organisation { Id = Guid.NewGuid(), Name = name, CreatedAtUtc = now };
+        var otherOrganisation = new Organisation { Id = Guid.NewGuid(), Name = $"{name} other", CreatedAtUtc = now };
+        Centre Centre(Organisation o, string centreName) => new()
+        {
+            Id = Guid.NewGuid(), OrganisationId = o.Id, Name = centreName, CreatedAtUtc = now,
+            OpensAt = new TimeOnly(7, 0), ClosesAt = new TimeOnly(18, 0),
+        };
+        var centre = Centre(organisation, $"{name} main");
+        var west = Centre(organisation, $"{name} west");
+        var elsewhereCentre = Centre(otherOrganisation, $"{name} elsewhere");
+        Room Room(Centre at, string roomName, AgeGroup ageGroup, int capacity) => new()
+        {
+            Id = Guid.NewGuid(), OrganisationId = at.OrganisationId, CentreId = at.Id, Name = roomName,
+            AgeGroup = ageGroup, LicensedCapacity = capacity, CreatedAtUtc = now,
+        };
+        var busyBees = Room(centre, "Busy Bees", AgeGroup.Toddler, 15);
+        busyBees.RestPeriodStartsAt = new TimeOnly(12, 30);
+        busyBees.RestPeriodMinutes = 90;
+        var tinySteps = Room(centre, "Tiny Steps", AgeGroup.Infant, 10);
+        var westRoom = Room(west, "West room", AgeGroup.Preschool, 16);
+        var elsewhereRoom = Room(elsewhereCentre, "Elsewhere room", AgeGroup.Toddler, 15);
+        Child Child(Room room, string first, string last) => new()
+        {
+            Id = Guid.NewGuid(), OrganisationId = room.OrganisationId, CentreId = room.CentreId, RoomId = room.Id,
+            FirstName = first, LastName = last, DateOfBirth = new DateOnly(2025, 3, 14), CreatedAtUtc = now,
+        };
+        var maya = Child(busyBees, "Maya", "Santos");
+        maya.HealthAlerts.Add(new HealthAlert
+        {
+            Id = Guid.NewGuid(), OrganisationId = organisation.Id, Kind = HealthAlertKind.Allergy, Name = "Peanuts",
+            IsSevere = true, CreatedAtUtc = now,
+        });
+        var leo = Child(busyBees, "Leonardo", "Okafor");
+        leo.PreferredName = "Leo";
+        var westChild = Child(westRoom, "Ava", "Chen");
+        var elsewhereChild = Child(elsewhereRoom, "Noah", "Martin");
+        StaffMember Member(string fullName, StaffKind kind, StaffQualification qualification = StaffQualification.None, DateOnly? endDate = null) => new()
+        {
+            Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = centre.Id, FullName = fullName,
+            Kind = kind, Qualification = qualification, EndDate = endDate, CreatedAtUtc = now,
+        };
+        var place = new Place(
+            organisation, centre, busyBees, tinySteps, elsewhereRoom, maya, leo, westChild, elsewhereChild,
+            Member("Grace Mensah", StaffKind.Employee, StaffQualification.RegisteredEarlyChildhoodEducator),
+            Member("Sam Rivera", StaffKind.Supervisor),
+            Member("Pat Cook", StaffKind.Other),
+            Member("Jordan Lee", StaffKind.Employee, endDate: new DateOnly(2025, 1, 31)));
+
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
+        db.AddRange(organisation, otherOrganisation, centre, west, elsewhereCentre, busyBees, tinySteps, westRoom, elsewhereRoom,
+            maya, leo, westChild, elsewhereChild, place.Grace, place.Sam, place.Cook, place.Left);
+        await db.SaveChangesAsync();
+        return place;
+    }
+
+    private async Task<TabletService> TabletsForAsync(ClaimsPrincipal user) =>
+        new(new SignedInDatabase(fixture, user), await fixture.DatabaseOptionsAsync(), new CurrentUser { User = user }, Hasher, TimeProvider.System);
+
+    private async Task<ServerClassroomStore> StoreForAsync(ClaimsPrincipal user)
+    {
+        var database = new SignedInDatabase(fixture, user);
+        var currentUser = new CurrentUser { User = user };
+        return new ServerClassroomStore(database, currentUser, new AttendanceService(database, currentUser, TimeProvider.System), await TabletsForAsync(user));
+    }
+
+    /// <summary>A director registers a tablet at the main centre and sets Grace's PIN; Grace unlocks it.</summary>
+    private async Task<(TabletService Director, Guid TabletId, ClaimsPrincipal Grace)> UnlockedAsync(Place place)
+    {
+        var director = await TabletsForAsync(SignedInDatabase.Person(place.Organisation.Id, Role.Director, centreId: null, "Test director"));
+        var credential = await director.RegisterAsync(place.Centre.Id, "Busy Bees tablet");
+        await director.SetPinAsync(place.Grace.Id, Pin);
+        var tablet = (await director.IdentifyAsync(credential))!;
+        var unlocked = await director.UnlockAsync(tablet, place.Grace.Id, Pin);
+        Assert.True(unlocked.Succeeded);
+        return (director, tablet.TabletId, unlocked.Principal!);
+    }
+
+    [Fact]
+    public async Task TheDay_HoldsOnlyTheTabletsCentre_WithBadgesStaffKindsAndRules()
+    {
+        var place = await SavedPlaceAsync("Classroom day");
+        var (_, _, grace) = await UnlockedAsync(place);
+        var store = await StoreForAsync(grace);
+
+        var day = await store.LoadDayAsync();
+
+        Assert.Equal((place.Centre.Id, "Classroom day main", "America/Toronto", place.Grace.Id), (day.CentreId, day.CentreName, day.TimeZoneId, day.UnlockedBy));
+        Assert.Equal(new ProgramDay(new TimeOnly(7, 0), new TimeOnly(18, 0)), day.Program);
+        Assert.Equal(
+            [new ClassroomRoom(place.BusyBees.Id, "Busy Bees", AgeGroup.Toddler, 15, new RestPeriod(new TimeOnly(12, 30), 90)),
+             new ClassroomRoom(place.TinySteps.Id, "Tiny Steps", AgeGroup.Infant, 10)],
+            day.Rooms);
+        Assert.Equal(["Leo Okafor", "Maya Santos"], day.Children.Select(c => c.Name));
+        var maya = day.Children.Single(c => c.Id == place.Maya.Id);
+        Assert.Equal((place.BusyBees.Id, new DateOnly(2025, 3, 14)), (maya.RoomId, maya.DateOfBirth));
+        Assert.Equal([new HealthBadge("Peanuts", true, "Allergy")], maya.Badges);
+        // The cook doesn't sign in to a room, and Jordan has left.
+        Assert.Equal(
+            [new ClassroomStaff(place.Grace.Id, "Grace Mensah", AdultKind.Employee, true),
+             new ClassroomStaff(place.Sam.Id, "Sam Rivera", AdultKind.Supervisor, false)],
+            day.Staff);
+        Assert.Equal((1, 5), (day.Rules.For(AgeGroup.Toddler).Staff, day.Rules.For(AgeGroup.Toddler).Children));
+        Assert.Empty(day.Events);
+    }
+
+    [Fact]
+    public async Task AnEntry_IsSavedOnce_UnderTheTabletAndStaffMember_AndComesBackInTheDay()
+    {
+        var place = await SavedPlaceAsync("Classroom save");
+        var (_, tabletId, grace) = await UnlockedAsync(place);
+        var store = await StoreForAsync(grace);
+        var entry = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow.AddSeconds(-30), ChildId: place.Maya.Id, RoomId: place.BusyBees.Id);
+
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(entry));
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(entry));
+
+        var day = await store.LoadDayAsync();
+        var record = Assert.Single(day.Events);
+        Assert.Equal((entry.Id, AttendanceKind.ChildCheckedIn, place.Maya.Id, place.BusyBees.Id), (record.Id, record.Kind, record.ChildId, record.RoomId));
+        Assert.Equal(1, new ClassroomState(day).ChildrenPresentIn(place.BusyBees.Id));
+
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
+        var stored = await db.AttendanceEvents.SingleAsync(e => e.Id == entry.Id);
+        Assert.Equal((tabletId, place.Grace.Id, (Guid?)null), (stored.TabletId, stored.RecordedByStaffMemberId, stored.RecordedByUserId));
+        var audit = await db.AuditLog.SingleAsync(a => a.EntityType == "AttendanceEvent" && a.EntityId == entry.Id.ToString());
+        Assert.Equal("Grace Mensah on tablet Busy Bees tablet", audit.ActorName);
+    }
+
+    [Fact]
+    public async Task EntriesAboutAnotherCentreOrOrganisation_AreRefused()
+    {
+        var place = await SavedPlaceAsync("Classroom refused");
+        var (_, _, grace) = await UnlockedAsync(place);
+        var store = await StoreForAsync(grace);
+        ClassroomEntry CheckIn(Child child, Room room) =>
+            new(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow, ChildId: child.Id, RoomId: room.Id);
+
+        Assert.Equal(ClassroomSaveResult.Refuse("That child isn't at this centre."), await store.SaveAsync(CheckIn(place.OtherCentreChild, place.BusyBees)));
+        Assert.Equal(ClassroomSaveResult.Refuse("That child isn't at this centre."), await store.SaveAsync(CheckIn(place.OtherOrganisationChild, place.BusyBees)));
+        Assert.Equal(ClassroomSaveResult.Refuse("That room isn't at this centre."), await store.SaveAsync(CheckIn(place.Maya, place.Elsewhere)));
+        Assert.Equal(
+            ClassroomSaveResult.Refuse("That staff member isn't at this centre."),
+            await store.SaveAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedOut, DateTimeOffset.UtcNow, StaffMemberId: Guid.NewGuid())));
+        Assert.Empty((await store.LoadDayAsync()).Events);
+    }
+
+    [Fact]
+    public async Task RevokingTheTabletOrRemovingThePin_StopsTheStoreAtTheNextCall()
+    {
+        var place = await SavedPlaceAsync("Classroom revoke");
+        var (director, tabletId, grace) = await UnlockedAsync(place);
+        var store = await StoreForAsync(grace);
+        Assert.NotNull(await store.LoadDayAsync());
+
+        await director.SetPinAsync(place.Grace.Id, null);
+        await Assert.ThrowsAsync<ClassroomLockedException>(() => store.LoadDayAsync());
+
+        await director.SetPinAsync(place.Grace.Id, Pin);
+        Assert.NotNull(await store.LoadDayAsync());
+        await director.RevokeAsync(tabletId);
+        await Assert.ThrowsAsync<ClassroomLockedException>(() => store.LoadDayAsync());
+        var entry = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow, ChildId: place.Maya.Id, RoomId: place.BusyBees.Id);
+        await Assert.ThrowsAsync<ClassroomLockedException>(() => store.SaveAsync(entry));
+
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
+        Assert.False(await db.AttendanceEvents.AnyAsync(e => e.Id == entry.Id));
+    }
+
+    [Fact]
+    public async Task AnOfficeSignIn_IsNotAClassroomTablet()
+    {
+        var place = await SavedPlaceAsync("Classroom office");
+        var store = await StoreForAsync(SignedInDatabase.Person(place.Organisation.Id, Role.Director, place.Centre.Id));
+
+        await Assert.ThrowsAsync<ClassroomLockedException>(() => store.LoadDayAsync());
+    }
+
+    [Theory]
+    [InlineData(StaffKind.Employee, AdultKind.Employee)]
+    [InlineData(StaffKind.Supervisor, AdultKind.Supervisor)]
+    [InlineData(StaffKind.StudentEmployee, AdultKind.EmployeeStudent)]
+    [InlineData(StaffKind.DutyParent, AdultKind.DutyParent)]
+    [InlineData(StaffKind.ResourceConsultant, AdultKind.ResourceConsultant)]
+    [InlineData(StaffKind.StudentOrVolunteer, AdultKind.Volunteer)]
+    public void StaffKinds_MapToWhoCounts(StaffKind kind, AdultKind adult) =>
+        Assert.Equal(adult, ServerClassroomStore.AdultKindOf(kind));
+}

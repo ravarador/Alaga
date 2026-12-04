@@ -74,7 +74,7 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LogoutPath = SignInEndpoints.SignOutPath;
     options.AccessDeniedPath = SignInEndpoints.NotAllowedPath;
 });
-builder.Services.AddAuthorizationBuilder().AddAppAreaPolicies();
+builder.Services.AddAuthorizationBuilder().AddAppAreaPolicies().AddTabletPolicy();
 builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options.Lockout))
     .AddEntityFrameworkStores<AlagaDbContext>()
     .AddSignInManager()
@@ -89,6 +89,7 @@ builder.Services.AddScoped<Alaga.Web.Staff.StaffService>();
 builder.Services.AddScoped<Alaga.Web.Family.FamilyService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
 builder.Services.AddScoped<Alaga.Web.Tablets.TabletService>();
+builder.Services.AddScoped<Alaga.Shared.Classroom.IClassroomStore, Alaga.Web.Classroom.ServerClassroomStore>();
 // Staff PINs are hashed like passwords: salted and slow (Milestone 1.2, task 4).
 builder.Services.AddSingleton<IPasswordHasher<StaffMember>, PasswordHasher<StaffMember>>();
 builder.Services.AddSingleton<PhotoLinks>();

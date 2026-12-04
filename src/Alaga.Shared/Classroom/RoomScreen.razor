@@ -1,0 +1,513 @@
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Data.Rules
+@using Alaga.Ratios
+@implements IDisposable
+@inject IClassroomStore Store
+@inject TimeProvider Time
+@inject NavigationManager Navigation
+
+@* Milestone 1.2, task 5: a classroom tablet's room screen. It talks only to IClassroomStore, so the
+   app in 1.7 hosts it unchanged over a local store (docs/design/phase-1-spike.md, section 2). Each
+   tap is an entry with its own id and the tablet's time; it counts at once, shows "Saving…" until
+   the store confirms it, and "Not saved yet" if that takes longer than a few seconds. *@
+
+@if (loadError is not null)
+{
+    <div class="load-error" role="alert" data-testid="room-load-error">
+        <p>@loadError</p>
+        <button type="button" @onclick="LoadAsync">Try again</button>
+    </div>
+}
+else if (state is null)
+{
+    <p data-testid="room-loading">Loading today's attendance…</p>
+}
+else if (state.Day.Rooms.Count == 0)
+{
+    <p data-testid="no-rooms">@state.Day.CentreName has no rooms yet. A director adds them on the Rooms page.</p>
+}
+else
+{
+    var now = Time.GetUtcNow();
+    var room = state.Room(selectedRoomId) ?? state.Day.Rooms[0];
+    var verdict = state.Verdict(room, now);
+    var premises = state.Premises();
+    var rows = state.ChildrenFor(room.Id);
+    var inRoom = state.StaffIn(room.Id);
+
+    <nav class="room-tabs" aria-label="Rooms">
+        @foreach (var tab in state.Day.Rooms)
+        {
+            var tabVerdict = tab.Id == room.Id ? verdict : state.Verdict(tab, now);
+            <button type="button" class="@($"room-tab {StateClass(tabVerdict.State)}")" aria-pressed="@(tab.Id == room.Id ? "true" : "false")"
+                    data-testid="room-tab" @onclick="() => SelectRoom(tab.Id)">
+                <span class="room-name">@tab.Name</span>
+                <span class="room-count" data-testid="room-count">@state.ChildrenPresentIn(tab.Id)</span>
+                @if (tabVerdict.State == RoomState.Over)
+                {
+                    <span class="visually-hidden">, over ratio</span>
+                }
+            </button>
+        }
+    </nav>
+
+    @foreach (var refused in state.Pending.Where(p => p.Status == EntryStatus.Refused).ToList())
+    {
+        <div class="refused" role="alert" data-testid="entry-refused">
+            <span>Not saved: @Describe(refused.Entry). @refused.Reason</span>
+            <button type="button" class="secondary" @onclick="() => state.Dismiss(refused)">OK</button>
+        </div>
+    }
+
+    @if (premises.Finding is { } premisesFinding)
+    {
+        <div class="ratio-warning" role="alert" data-testid="premises-warning">@premisesFinding.Text</div>
+    }
+
+    <section class="ratio" aria-labelledby="room-heading" data-testid="ratio">
+        <h2 id="room-heading">@room.Name</h2>
+        <p class="ratio-summary" data-testid="ratio-summary">
+            @Count(verdict.Children, "child", "children") here · @Count(verdict.CountingStaff, "staff member counting", "staff counting") · @verdict.StaffRequired needed
+        </p>
+        <p class="ratio-rule" data-testid="ratio-rule">@RuleText(verdict)</p>
+        @switch (verdict.State)
+        {
+            case RoomState.Over:
+                <div class="ratio-warning" role="alert" data-testid="ratio-warning">
+                    <strong>Over ratio.</strong>
+                    @foreach (var finding in verdict.Findings.Where(f => f.IsBreach))
+                    {
+                        <p>@finding.Text</p>
+                    }
+                </div>
+                break;
+            case RoomState.AtTheLimit:
+                <p class="ratio-full" role="status" data-testid="ratio-full">At the limit: one more child needs another staff member or a smaller group.</p>
+                break;
+            default:
+                <p class="ratio-ok" role="status" data-testid="ratio-ok">Within ratio.</p>
+                break;
+        }
+        @foreach (var note in verdict.Findings.Where(f => !f.IsBreach))
+        {
+            <p class="ratio-note" data-testid="ratio-note">@note.Text</p>
+        }
+    </section>
+
+    <section class="room-staff" aria-labelledby="staff-heading" data-testid="room-staff">
+        <h3 id="staff-heading">Staff in @room.Name</h3>
+        @if (inRoom.Count == 0)
+        {
+            <p data-testid="no-staff-in-room">Nobody is signed in to this room.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var member in inRoom)
+                {
+                    var pendingStaff = state.PendingForStaff(member.Id);
+                    <li data-testid="staff-in-room">
+                        <span>@member.Name</span>
+                        @if (!RatioGuard.Counts(member.Kind, member.Kind != AdultKind.Supervisor || state.SupervisorCounts(member.Id, now)))
+                        {
+                            <span class="muted"> (doesn't count toward the ratio)</span>
+                        }
+                        <SavingNote Entry="pendingStaff" Now="now" />
+                        <button type="button" class="secondary" aria-label="@($"Sign out {member.Name}")" @onclick="() => SignOut(member)">Sign out</button>
+                    </li>
+                }
+            </ul>
+        }
+        @{
+            var others = state.Day.Staff.Where(s => state.RoomOf(s.Id) != room.Id).ToList();
+        }
+        @if (others.Count > 0)
+        {
+            <div class="sign-in">
+                <label for="staff-sign-in">Staff member</label>
+                <select id="staff-sign-in" @bind="staffToSignIn">
+                    @foreach (var member in others)
+                    {
+                        <option value="@member.Id">@member.Name@(state.RoomOf(member.Id) is { } elsewhere ? $" (in {state.Room(elsewhere)?.Name})" : "")</option>
+                    }
+                </select>
+                <button type="button" @onclick="() => SignIn(room)">Sign in to @room.Name</button>
+            </div>
+        }
+    </section>
+
+    <section class="children" aria-labelledby="children-heading">
+        <h3 id="children-heading">Children</h3>
+        @if (message is not null)
+        {
+            <p class="room-message" role="status" data-testid="room-message">@message</p>
+        }
+
+        @if (rows.Count == 0)
+        {
+            <p data-testid="no-children">No children belong to @room.Name.</p>
+        }
+        else
+        {
+            <div class="group-actions" data-testid="group-actions">
+                <span data-testid="selected-count">@selected.Count selected</span>
+                <button type="button" disabled="@(selected.Count == 0)" @onclick="() => CheckInSelected(room)">Check in selected</button>
+                <label for="absent-reason">Reason for absence (optional)</label>
+                <input id="absent-reason" @bind="absentReason" maxlength="200" />
+                <button type="button" disabled="@(selected.Count == 0)" @onclick="MarkSelectedAbsent">Mark selected absent</button>
+                @if (state.Day.Rooms.Count > 1)
+                {
+                    <label for="move-to">Move to</label>
+                    <select id="move-to" @bind="moveTo">
+                        <option value="">Choose a room</option>
+                        @foreach (var target in state.Day.Rooms.Where(r => r.Id != room.Id))
+                        {
+                            <option value="@target.Id">@target.Name</option>
+                        }
+                    </select>
+                    <button type="button" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">Move selected</button>
+                }
+            </div>
+
+            <ul class="child-list">
+                @foreach (var row in rows)
+                {
+                    var child = row.Child;
+                    var checkboxId = $"select-{child.Id:N}";
+                    <li class="@(row.IsPresent && row.Presence!.RoomId == room.Id ? "child-row here" : "child-row")" data-testid="child-row">
+                        <input type="checkbox" id="@checkboxId" checked="@selected.Contains(child.Id)"
+                               aria-label="@($"Select {child.Name}")" @onchange="e => Toggle(child.Id, e)" />
+                        <Avatar Name="@child.Name" PhotoUrl="@child.PhotoUrl" />
+                        <span class="child-name" data-testid="child-name">@child.Name</span>
+                        <HealthBadges Badges="child.Badges" />
+                        <span class="child-status" data-testid="child-status">@StatusText(row, room)</span>
+                        <SavingNote Entry="row.Pending" Now="now" />
+                        @if (!row.IsPresent)
+                        {
+                            <button type="button" aria-label="@($"Check in {child.Name}")" @onclick="() => CheckIn(child, room)">Check in</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>Where the screen goes when the tablet is locked or revoked.</summary>
+    [Parameter] public string LockedUrl { get; set; } = "/tablet";
+
+    private ClassroomState? state;
+    private string? loadError;
+    private Guid selectedRoomId;
+    private readonly HashSet<Guid> selected = [];
+    private Guid? staffToSignIn;
+    private string? absentReason;
+    private Guid? moveTo;
+    private string? message;
+    private ITimer? ticker;
+    private bool sending;
+    private DateTimeOffset retryAt;
+
+    /// <summary>How long the screen waits before sending an entry again after sending failed.</summary>
+    public static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(5);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Only once interactive: the ticker refreshes "Saving…" into "Not saved yet" and sends again.
+        if (firstRender)
+        {
+            ticker = Time.CreateTimer(_ => _ = InvokeAsync(TickAsync), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var day = await Store.LoadDayAsync();
+            if (state is null)
+            {
+                state = new ClassroomState(day);
+                selectedRoomId = (day.UnlockedBy is { } me ? state.RoomOf(me) : null)
+                    ?? day.Rooms.FirstOrDefault()?.Id ?? Guid.Empty;
+            }
+            else
+            {
+                state.Replace(day);
+            }
+            loadError = null;
+            SetStaffDefault();
+        }
+        catch (ClassroomLockedException)
+        {
+            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+        }
+        catch (Exception) when (state is null)
+        {
+            loadError = "Today's attendance couldn't be loaded. Check the connection, then try again.";
+        }
+    }
+
+    private void SelectRoom(Guid roomId)
+    {
+        selectedRoomId = roomId;
+        selected.Clear();
+        message = null;
+        moveTo = null;
+        SetStaffDefault();
+    }
+
+    /// <summary>The staff list offers the person who unlocked the tablet first, when they aren't in this room.</summary>
+    private void SetStaffDefault()
+    {
+        if (state is null)
+        {
+            return;
+        }
+        var others = state.Day.Staff.Where(s => state.RoomOf(s.Id) != selectedRoomId).Select(s => s.Id).ToList();
+        if (staffToSignIn is { } chosen && others.Contains(chosen))
+        {
+            return;
+        }
+        staffToSignIn = state.Day.UnlockedBy is { } me && others.Contains(me) ? me : others.FirstOrDefault();
+        if (staffToSignIn == Guid.Empty)
+        {
+            staffToSignIn = null;
+        }
+    }
+
+    private void Toggle(Guid childId, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            selected.Add(childId);
+        }
+        else
+        {
+            selected.Remove(childId);
+        }
+    }
+
+    private void CheckIn(ClassroomChild child, ClassroomRoom room)
+    {
+        Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, Time.GetUtcNow(), ChildId: child.Id, RoomId: room.Id));
+        message = null;
+    }
+
+    private void CheckInSelected(ClassroomRoom room)
+    {
+        var (todo, skipped) = Split(row => !row.IsPresent, room);
+        foreach (var row in todo)
+        {
+            Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, Time.GetUtcNow(), ChildId: row.Child.Id, RoomId: room.Id));
+        }
+        message = Summary("Checked in", todo.Count, skipped, "already here");
+    }
+
+    private void MarkSelectedAbsent()
+    {
+        var room = state!.Room(selectedRoomId)!;
+        var (todo, skipped) = Split(row => !row.IsPresent, room);
+        var note = string.IsNullOrWhiteSpace(absentReason) ? null : absentReason.Trim();
+        foreach (var row in todo)
+        {
+            Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildAbsent, Time.GetUtcNow(), ChildId: row.Child.Id, Note: note));
+        }
+        absentReason = null;
+        message = Summary("Marked absent", todo.Count, skipped, "checked in, so not marked absent");
+    }
+
+    private void MoveSelected(ClassroomRoom room)
+    {
+        if (moveTo is not { } targetId || state!.Room(targetId) is not { } target)
+        {
+            message = "Choose the room to move them to.";
+            return;
+        }
+        var (todo, skipped) = Split(row => row.IsPresent, room);
+        foreach (var row in todo)
+        {
+            Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildMoved, Time.GetUtcNow(), ChildId: row.Child.Id, RoomId: target.Id));
+        }
+        message = Summary($"Moved to {target.Name}", todo.Count, skipped, "not checked in, so not moved");
+    }
+
+    private void SignIn(ClassroomRoom room)
+    {
+        if (staffToSignIn is not { } staffId)
+        {
+            return;
+        }
+        Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedIn, Time.GetUtcNow(), StaffMemberId: staffId, RoomId: room.Id));
+        staffToSignIn = null;
+        SetStaffDefault();
+    }
+
+    private void SignOut(ClassroomStaff member)
+    {
+        Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedOut, Time.GetUtcNow(), StaffMemberId: member.Id));
+        SetStaffDefault();
+    }
+
+    /// <summary>The selected children an action applies to, and how many it skips; the selection then clears.</summary>
+    private (List<ChildRow> Todo, int Skipped) Split(Func<ChildRow, bool> applies, ClassroomRoom room)
+    {
+        var rows = state!.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
+        selected.Clear();
+        var todo = rows.Where(applies).ToList();
+        return (todo, rows.Count - todo.Count);
+    }
+
+    private static string Summary(string done, int count, int skipped, string why) =>
+        skipped == 0
+            ? $"{done}: {Count(count, "child", "children")}."
+            : $"{done}: {Count(count, "child", "children")}. {Count(skipped, "child was", "children were")} {why}.";
+
+    private void Record(ClassroomEntry entry)
+    {
+        state!.Add(entry, Time.GetUtcNow());
+        _ = InvokeAsync(SendAsync);
+    }
+
+    /// <summary>
+    /// Sends waiting entries in the order they were made. When one fails, the rest wait behind it
+    /// so the store gets them in order, and the ticker tries again after <see cref="RetryAfter"/>.
+    /// </summary>
+    private async Task SendAsync()
+    {
+        if (sending || state is null)
+        {
+            return;
+        }
+        sending = true;
+        var failed = false;
+        try
+        {
+            while (state.ToSend.FirstOrDefault() is { } item)
+            {
+                ClassroomState.MarkSaving(item);
+                try
+                {
+                    var result = await Store.SaveAsync(item.Entry);
+                    if (result.Saved)
+                    {
+                        state.MarkSaved(item, Time.GetUtcNow());
+                    }
+                    else
+                    {
+                        ClassroomState.MarkRefused(item, result.Reason ?? "The server refused it.");
+                    }
+                }
+                catch (ClassroomLockedException)
+                {
+                    Navigation.NavigateTo(LockedUrl, forceLoad: true);
+                    return;
+                }
+                catch (Exception)
+                {
+                    foreach (var waiting in state.ToSend)
+                    {
+                        ClassroomState.MarkWaiting(waiting);
+                    }
+                    retryAt = Time.GetUtcNow() + RetryAfter;
+                    failed = true;
+                    break;
+                }
+                StateHasChanged();
+            }
+        }
+        finally
+        {
+            sending = false;
+        }
+
+        if (!failed)
+        {
+            // Everything is saved: take a fresh copy, which brings in other tablets' entries too.
+            await LoadAsync();
+        }
+        StateHasChanged();
+    }
+
+    private async Task TickAsync()
+    {
+        if (state is null || !state.ToSend.Any())
+        {
+            return;
+        }
+        if (!sending && state.ToSend.Any(p => p.Status == EntryStatus.Waiting) && Time.GetUtcNow() >= retryAt)
+        {
+            await SendAsync();
+            return;
+        }
+        StateHasChanged();
+    }
+
+    private string StatusText(ChildRow row, ClassroomRoom room)
+    {
+        var presence = row.Presence;
+        if (presence is null)
+        {
+            return "Not here yet";
+        }
+        var at = LocalTimeText(presence.SinceUtc);
+        return presence.Status switch
+        {
+            ChildStatus.Present when presence.RoomId == room.Id && row.Child.RoomId is { } own && own != room.Id
+                => $"Here since {at}, from {state!.Room(own)?.Name ?? "another room"}",
+            ChildStatus.Present when presence.RoomId == room.Id => $"Here since {at}",
+            ChildStatus.Present => $"In {state!.Room(presence.RoomId!.Value)?.Name ?? "another room"} since {at}",
+            ChildStatus.Absent => "Absent today",
+            _ => $"Gone home at {at}",
+        };
+    }
+
+    private string LocalTimeText(DateTimeOffset utc)
+    {
+        var local = TimeZoneInfo.ConvertTime(utc, state!.TimeZone);
+        return local.ToString("h:mm tt", CultureInfo.InvariantCulture);
+    }
+
+    private string RuleText(RoomVerdict verdict)
+    {
+        var rule = state!.Day.Rules.For(verdict.RuleApplied);
+        var group = AgeGroupNames.Describe(verdict.RuleApplied);
+        var name = char.ToUpperInvariant(group[0]) + group[1..];
+        if (verdict.IsReduced && verdict.ReducedUntil is { } until)
+        {
+            return $"Reduced {group} ratio {rule.ReducedStaff}:{rule.ReducedChildren} until {until.ToString("h:mm tt", CultureInfo.InvariantCulture)}, groups of up to {verdict.MaxGroupSize}";
+        }
+        return $"{name} ratio {rule.Staff}:{rule.Children}, groups of up to {verdict.MaxGroupSize}";
+    }
+
+    private string Describe(ClassroomEntry entry)
+    {
+        var who = entry.ChildId is { } c ? state!.Child(c)?.Name : entry.StaffMemberId is { } s ? state!.Staff(s)?.Name : null;
+        var room = entry.RoomId is { } r ? state!.Room(r)?.Name : null;
+        return entry.Kind switch
+        {
+            AttendanceKind.ChildCheckedIn => $"{who} checked in to {room}",
+            AttendanceKind.ChildAbsent => $"{who} marked absent",
+            AttendanceKind.ChildMoved => $"{who} moved to {room}",
+            AttendanceKind.ChildCheckedOut => $"{who} checked out",
+            AttendanceKind.StaffSignedIn => $"{who} signed in to {room}",
+            AttendanceKind.StaffSignedOut => $"{who} signed out",
+            _ => "An entry",
+        };
+    }
+
+    private static string StateClass(RoomState state) => state switch
+    {
+        RoomState.Over => "over",
+        RoomState.AtTheLimit => "full",
+        _ => "ok",
+    };
+
+    private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+
+    public void Dispose() => ticker?.Dispose();
+}
