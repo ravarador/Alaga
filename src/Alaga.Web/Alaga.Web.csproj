@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="13.6.4" />
+    <!-- Email over SMTP. Microsoft recommends MailKit over System.Net.Mail.SmtpClient for new code (SmtpClient API page, Remarks). MIT licence. -->
+    <PackageReference Include="MailKit" Version="5.0.0" />
     <!-- Profile photos: decode, turn upright, resize and re-encode, which drops their metadata (MIT licence). -->
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />

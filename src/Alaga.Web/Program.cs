@@ -100,16 +100,9 @@ builder.Services.AddScoped<Alaga.Web.Auditing.AuditLogReader>();
 // Reset links stop working after a few hours (see PasswordResetLinks).
 builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = PasswordResetLinks.Lifespan);
 
-// Email: kept in an in-memory outbox in development; refused elsewhere until Milestone 1.5.
-if (builder.Environment.IsDevelopment())
-{
-    builder.Services.AddSingleton<DevelopmentOutbox>();
-    builder.Services.AddSingleton<IEmailSender>(services => services.GetRequiredService<DevelopmentOutbox>());
-}
-else
-{
-    builder.Services.AddSingleton<IEmailSender, EmailNotConfigured>();
-}
+// Email: through the SMTP server in "Email:Smtp" when one is set; otherwise the in-memory outbox
+// in development, and refused elsewhere (EmailSetup).
+builder.Services.AddAlagaEmail(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
 
@@ -140,7 +133,7 @@ app.MapPasskeyEndpoints();
 app.MapOrganisationSwitchEndpoint();
 app.MapChildImportTemplate();
 app.MapPhotoEndpoint();
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() && app.Services.GetService<DevelopmentOutbox>() is not null)
 {
     app.MapDevelopmentOutbox();
 }

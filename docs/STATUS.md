@@ -71,7 +71,7 @@ milestone's tasks are split into rows when it starts.
 
 | Milestone | State | Pull request |
 | --- | --- | --- |
-| 1.1 Children and families, plus a thin parent view, email delivery through an interface (development outbox until a provider exists), photo storage with profile photos, and a minimal staff record with a qualified flag (M7, H3). Tasks below | In progress | |
+| 1.1 Children and families, plus a thin parent view, email delivery through an interface (development outbox until a provider exists), photo storage with profile photos, and a minimal staff record with a qualified flag (M7, H3). Tasks below | Merged; checklist waiting on Ravni | #22 to #28 |
 | 1.2 Check-in, check-out and live ratios, plus staff room sign-in, built to the spike's design and the ratio specification (H3, H5) | Not started | |
 | 1.3 Daily reports | Not started | |
 | 1.4 Photos and consent; photos only, no video (M5) | Not started | |
@@ -90,7 +90,7 @@ milestone's tasks are split into rows when it starts.
 | 4. Staff records with a qualified flag | Merged | #25 |
 | 5. Profile photos in private storage with short-lived links | Merged | #26 |
 | 6. Thin parent view: a parent's login sees only their own children (server-rendered) | Merged | #27 |
-| 7. Email through a configurable SMTP sender, the development outbox in development. Real delivery needs from Ravni: an email provider and a verified sending domain | Not started | |
+| 7. Email through a configurable SMTP sender, the development outbox in development. Real delivery needs from Ravni: an email provider and a verified sending domain | Merged | #28 |
 
 The audit also asks to reorder 1.3 to 1.6 by what directors rank as most painful (M2). Until
 Ravni has those conversations, the order above stands.
@@ -106,6 +106,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
+| Real email: choose an email provider that offers SMTP and verify a sending domain with it (SPF and DKIM records), then put its settings in the website's `appsettings.Staging.json` as in `deploy/README.md` step 6b. On staging, use "Forgot your password?" for your own test login: the email arrives, from your sending address, with a working link. Invite someone from People and check the same. Untested here: any real provider, TLS against a real server, and delivery to real inboxes | #28 |
 | Milestone 1.1 checklist, parent item: on your phone, sign in as `parent@demo.alaga.test` and open "My children": only Maya Santos, with her Peanuts badge; her page shows her room and the EpiPen instructions, and nothing about Daniel Santos or the court order. Open `/app/family/0a1a6a00-0000-4000-8000-000000001002` (Leo Okafor, another family's child): "Child not found". Also decide: a guardian marked "may not pick up" (for example under a court order) currently sees none of that child's pages; say if some should see them | #27 |
 | Profile photos: as `director@demo.alaga.test`, open Maya Santos and "Add a photo" with a real phone photo taken upright and one taken sideways (portrait), with location on: both show upright. Download the photo from the page (right-click, save) and check its properties: no camera, date or location. Add a photo for "Demo Parent" on their card. Copy the photo's address into another browser where `educator@demo.alaga.test` is signed in: "not found". Wait 15 minutes, then open the copied address in the director's browser: "not found". On staging, after `deploy/README.md` step 6a, photos survive a deploy. Untested here: real phone photos, an iPhone (HEIC photos are refused; whether the phone converts them to JPEG when uploading was not checked), the Windows folder rights | #26 |
 | As `director@demo.alaga.test`, open Staff: 6 current staff, 3 qualified. Add yourself as a registered early childhood educator with your real College number format, set a last day on someone, and check they move to "Former staff". `educator@demo.alaga.test` has no Staff menu | #25 |
@@ -133,7 +134,7 @@ Hand checks Claude can't do here. They don't block merging.
 | Gap | Planned in |
 | --- | --- |
 | The API has no sign-in, so it sees no organisation data. The web app reads the database directly. | Milestone 1.7, when the mobile app calls the API |
-| Email is only kept in the development outbox. Outside development the app refuses to send, and says so. | Milestone 1.5 (real email) |
+| Email goes out only once an SMTP server is set in `Email:Smtp` (`deploy/README.md` step 6b). Without one, development keeps it in the outbox and other environments refuse to send, and say so. Each email is sent while the person waits; there is no queue or retry yet. | A queue with retries in Milestone 1.5, when messages and announcements send email |
 | Sending an invitation from People still uses Identity's database context for the whole circuit (Identity's `UserManager` needs one). Other interactive pages open a context per operation. | Fix if it shows up in logs; the pilot will tell |
 | A role added or removed applies at the person's next sign-in, organisation switch, or Identity's claim refresh (every 30 minutes by default). Removing someone doesn't end their open session at once. | Not planned yet; Ravni to decide |
 | Profile photos are files on the web server (`Photos:Root`), not in the database, so the nightly database backup doesn't include them. Staff records have no photo yet. | Photo storage moves with production hosting (M6); staff photos when a screen needs them |

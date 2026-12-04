@@ -182,6 +182,31 @@ To keep them somewhere else, create that folder with the same rights and add
 database backup doesn't include photos: copy this folder with the backups if staging photos matter.
 Not tested here: these commands and the app pool's rights were not run on Windows.
 
+### 6b. Email
+
+Until this is set, staging refuses to send email and says so on screen. Any provider that offers
+SMTP works. First verify your sending domain with the provider (it gives you SPF and DKIM records
+to add at your domain's DNS), then add this to the website's `appsettings.Staging.json`, with the
+host, user name and password the provider gives you:
+
+```json
+"Email": {
+  "Smtp": {
+    "Host": "smtp.your-provider.example",
+    "Port": 587,
+    "Security": "StartTls",
+    "Username": "the provider's SMTP user name",
+    "Password": "the provider's SMTP password",
+    "FromAddress": "noreply@your-domain.example",
+    "FromName": "Alaga"
+  }
+}
+```
+
+`Security` is `StartTls` (port 587) or `SslOnConnect` (port 465). The file stays on the server and
+the password never goes in the repository. If a setting can't work (for example no `FromAddress`),
+the website doesn't start, and the error says which setting. Not tested here: a real provider.
+
 ### 7. Turn on deploys
 
 On GitHub, open **Settings → Secrets and variables → Actions → Variables** and add two repository
