@@ -1,0 +1,322 @@
+namespace Alaga.Ratios;
+
+/// <summary>
+/// What a daily report entry records (Milestone 1.3, task 1; build plan, "1.3 Daily reports").
+/// Entries follow the attendance event rules (docs/design/phase-1-spike.md, section 2): the device
+/// makes the id, an entry is never edited, and a correction is a new entry that replaces the old
+/// one. Stored by name.
+/// </summary>
+public enum ReportEntryKind
+{
+    /// <summary>A meal or snack, and how much of it was eaten.</summary>
+    Meal,
+
+    /// <summary>A drink, and how much, in millilitres.</summary>
+    Drink,
+
+    /// <summary>A nap: when the child fell asleep and, once they wake, when they woke.</summary>
+    Nap,
+
+    /// <summary>A diaper change.</summary>
+    Diaper,
+
+    /// <summary>A visit to the toilet.</summary>
+    Toilet,
+
+    /// <summary>How the child seems.</summary>
+    Mood,
+
+    /// <summary>Something the child did.</summary>
+    Activity,
+
+    /// <summary>A temperature taken, or a health note.</summary>
+    Health,
+
+    /// <summary>A note for the family.</summary>
+    Note,
+
+    /// <summary>Something the family should bring, such as diapers running low.</summary>
+    SupplyAlert,
+
+    /// <summary>Takes out an entry made by mistake.</summary>
+    Removed,
+}
+
+public enum MealKind
+{
+    Breakfast,
+    MorningSnack,
+    Lunch,
+    AfternoonSnack,
+    Dinner,
+}
+
+/// <summary>How much of a meal was eaten.</summary>
+public enum AmountEaten
+{
+    None,
+    Little,
+    Half,
+    Most,
+    All,
+}
+
+/// <summary>What a diaper change or toilet visit found.</summary>
+public enum BathroomResult
+{
+    /// <summary>A diaper that was dry.</summary>
+    Dry,
+
+    Wet,
+
+    BowelMovement,
+
+    WetAndBowelMovement,
+
+    /// <summary>On the toilet, nothing came.</summary>
+    Tried,
+
+    /// <summary>An accident, not on the toilet.</summary>
+    Accident,
+}
+
+public enum Mood
+{
+    Happy,
+    Calm,
+    Tired,
+    Fussy,
+    Upset,
+}
+
+/// <summary>What a supply alert asks the family to bring.</summary>
+public enum Supply
+{
+    Diapers,
+    Wipes,
+    Cream,
+    Formula,
+    Clothes,
+    Other,
+}
+
+/// <summary>
+/// One daily report entry for one child. Each kind carries what it needs and nothing else
+/// (<see cref="ReportEntryRules.Check"/>).
+/// </summary>
+/// <param name="OccurredAtUtc">When it was recorded, by the device's clock.</param>
+/// <param name="ReceivedAtUtc">When the server stored it: breaks ties between entries with the same time.</param>
+/// <param name="ReplacesEntryId">The entry this one corrects, or for <see cref="ReportEntryKind.Removed"/> takes out.</param>
+/// <param name="Text">The food, the drink, the activity, the note; or a health or supply note.</param>
+/// <param name="StartedAtUtc">For a nap, when the child fell asleep.</param>
+/// <param name="EndedAtUtc">For a nap, when the child woke, once they have.</param>
+/// <param name="RecordedBy">Who recorded it, for the report.</param>
+public sealed record ReportEntryRecord(
+    Guid Id,
+    Guid ChildId,
+    ReportEntryKind Kind,
+    DateTimeOffset OccurredAtUtc,
+    DateTimeOffset ReceivedAtUtc,
+    Guid? ReplacesEntryId = null,
+    MealKind? Meal = null,
+    AmountEaten? Eaten = null,
+    string? Text = null,
+    int? AmountMl = null,
+    DateTimeOffset? StartedAtUtc = null,
+    DateTimeOffset? EndedAtUtc = null,
+    BathroomResult? Bathroom = null,
+    Mood? Mood = null,
+    decimal? TemperatureC = null,
+    Supply? Supply = null,
+    string? RecordedBy = null)
+{
+    /// <summary>When the entry sits in the day: a nap when it started, everything else when it was recorded.</summary>
+    public DateTimeOffset ShownAtUtc => Kind == ReportEntryKind.Nap && StartedAtUtc is { } started ? started : OccurredAtUtc;
+}
+
+/// <summary>
+/// The shape of a report entry, checked the same way on the device and on the server. The limits
+/// on amounts and temperatures catch typing mistakes; they are this app's, not a regulation's.
+/// </summary>
+public static class ReportEntryRules
+{
+    public const int MaxTextLength = 500;
+
+    public const int MaxDrinkMl = 2000;
+
+    /// <summary>The lowest and highest temperature taken that the report accepts, in °C.</summary>
+    public const decimal MinTemperatureC = 34.0m;
+
+    public const decimal MaxTemperatureC = 43.0m;
+
+    /// <summary>The longest nap the report accepts: longer is almost surely a mistyped time.</summary>
+    public static readonly TimeSpan MaxNap = TimeSpan.FromHours(6);
+
+    /// <summary>What a diaper change can find.</summary>
+    public static readonly IReadOnlySet<BathroomResult> DiaperResults =
+        new HashSet<BathroomResult> { BathroomResult.Dry, BathroomResult.Wet, BathroomResult.BowelMovement, BathroomResult.WetAndBowelMovement };
+
+    /// <summary>What a toilet visit can find.</summary>
+    public static readonly IReadOnlySet<BathroomResult> ToiletResults =
+        new HashSet<BathroomResult> { BathroomResult.Wet, BathroomResult.BowelMovement, BathroomResult.WetAndBowelMovement, BathroomResult.Tried, BathroomResult.Accident };
+
+    /// <summary>What is wrong with an entry, in words for the educator, or null when it can be stored.</summary>
+    public static string? Check(ReportEntryRecord entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (entry.Id == Guid.Empty)
+        {
+            return "The entry has no id.";
+        }
+        if (entry.Text is { Length: > MaxTextLength })
+        {
+            return $"The text is longer than {MaxTextLength} characters.";
+        }
+        if (entry.Text is { } text && string.IsNullOrWhiteSpace(text))
+        {
+            return "The text is empty.";
+        }
+        if (entry.ReplacesEntryId == entry.Id)
+        {
+            return "An entry can't replace itself.";
+        }
+
+        var has = new Fields(entry);
+        return entry.Kind switch
+        {
+            ReportEntryKind.Meal => has.Only(Field.Meal | Field.Eaten | Field.Text) ?? (entry.Meal is null || entry.Eaten is null
+                ? "A meal needs which meal it was and how much was eaten."
+                : null),
+            ReportEntryKind.Drink => has.Only(Field.AmountMl | Field.Text) ?? entry.AmountMl switch
+            {
+                null => "A drink needs how much, in millilitres.",
+                < 1 or > MaxDrinkMl => $"A drink is between 1 and {MaxDrinkMl} ml.",
+                _ => null,
+            },
+            ReportEntryKind.Nap => has.Only(Field.Started | Field.Ended) ?? CheckNap(entry),
+            ReportEntryKind.Diaper => has.Only(Field.Bathroom) ?? (entry.Bathroom is { } diaper && DiaperResults.Contains(diaper)
+                ? null
+                : "A diaper change needs what it found: dry, wet, a bowel movement, or both."),
+            ReportEntryKind.Toilet => has.Only(Field.Bathroom) ?? (entry.Bathroom is { } toilet && ToiletResults.Contains(toilet)
+                ? null
+                : "A toilet visit needs what happened: wet, a bowel movement, both, tried, or an accident."),
+            ReportEntryKind.Mood => has.Only(Field.Mood) ?? (entry.Mood is null ? "A mood entry needs the mood." : null),
+            ReportEntryKind.Activity => has.Only(Field.Text) ?? (entry.Text is null ? "An activity needs what the child did." : null),
+            ReportEntryKind.Health => has.Only(Field.Temperature | Field.Text) ?? CheckHealth(entry),
+            ReportEntryKind.Note => has.Only(Field.Text) ?? (entry.Text is null ? "A note needs its text." : null),
+            ReportEntryKind.SupplyAlert => has.Only(Field.Supply | Field.Text) ?? entry.Supply switch
+            {
+                null => "A supply alert needs what to bring.",
+                Supply.Other when entry.Text is null => "Say what to bring.",
+                _ => null,
+            },
+            ReportEntryKind.Removed => has.Only(Field.None) ?? (entry.ReplacesEntryId is null ? "Say which entry to take out." : null),
+            _ => "Unknown kind of entry.",
+        };
+    }
+
+    private static string? CheckNap(ReportEntryRecord entry)
+    {
+        if (entry.StartedAtUtc is not { } started)
+        {
+            return "A nap needs when the child fell asleep.";
+        }
+        if (entry.EndedAtUtc is { } woke && woke <= started)
+        {
+            return "The child woke before they fell asleep. Check the times.";
+        }
+        if (started > entry.OccurredAtUtc)
+        {
+            return "A nap can't start later than now.";
+        }
+        if (entry.EndedAtUtc is { } ended)
+        {
+            if (ended - started > MaxNap)
+            {
+                return $"A nap of more than {MaxNap.TotalHours:0} hours is almost surely a mistyped time. Check the times.";
+            }
+            if (ended > entry.OccurredAtUtc)
+            {
+                return "A nap can't end later than now.";
+            }
+        }
+        return null;
+    }
+
+    private static string? CheckHealth(ReportEntryRecord entry) => entry.TemperatureC switch
+    {
+        null when entry.Text is null => "A health entry needs a temperature or a note.",
+        < MinTemperatureC or > MaxTemperatureC => $"A temperature is between {MinTemperatureC:0.0} and {MaxTemperatureC:0.0} °C. Check it was typed right.",
+        _ => null,
+    };
+
+    [Flags]
+    private enum Field
+    {
+        None = 0,
+        Meal = 1,
+        Eaten = 2,
+        Text = 4,
+        AmountMl = 8,
+        Started = 16,
+        Ended = 32,
+        Bathroom = 64,
+        Mood = 128,
+        Temperature = 256,
+        Supply = 512,
+    }
+
+    private readonly struct Fields(ReportEntryRecord entry)
+    {
+        private Field Present =>
+            (entry.Meal is null ? 0 : Field.Meal)
+            | (entry.Eaten is null ? 0 : Field.Eaten)
+            | (entry.Text is null ? 0 : Field.Text)
+            | (entry.AmountMl is null ? 0 : Field.AmountMl)
+            | (entry.StartedAtUtc is null ? 0 : Field.Started)
+            | (entry.EndedAtUtc is null ? 0 : Field.Ended)
+            | (entry.Bathroom is null ? 0 : Field.Bathroom)
+            | (entry.Mood is null ? 0 : Field.Mood)
+            | (entry.TemperatureC is null ? 0 : Field.Temperature)
+            | (entry.Supply is null ? 0 : Field.Supply);
+
+        /// <summary>A refusal when the entry carries anything beyond <paramref name="allowed"/>.</summary>
+        public string? Only(Field allowed) =>
+            (Present & ~allowed) == 0 ? null : $"A {Describe(entry.Kind)} entry carries something it doesn't use.";
+
+        private static string Describe(ReportEntryKind kind) => kind switch
+        {
+            ReportEntryKind.SupplyAlert => "supply alert",
+            ReportEntryKind.Removed => "removal",
+            _ => kind.ToString().ToLowerInvariant(),
+        };
+    }
+}
+
+/// <summary>
+/// A child's report as it stands: the entries in the order they happened, with each correction in
+/// place of the entry it replaces and removed entries taken out. When two devices correct the same
+/// entry, the later correction stands.
+/// </summary>
+public static class DailyReport
+{
+    public static IReadOnlyList<ReportEntryRecord> Current(IEnumerable<ReportEntryRecord> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var all = entries.ToList();
+        var hidden = new HashSet<Guid>();
+        foreach (var corrections in all.Where(e => e.ReplacesEntryId is not null).GroupBy(e => e.ReplacesEntryId!.Value))
+        {
+            hidden.Add(corrections.Key);
+            // Only the last correction of an entry stands; a removal always does.
+            var ordered = corrections.OrderBy(e => e.OccurredAtUtc).ThenBy(e => e.ReceivedAtUtc).ThenBy(e => e.Id).ToList();
+            var standing = ordered.LastOrDefault(e => e.Kind == ReportEntryKind.Removed) ?? ordered[^1];
+            hidden.UnionWith(ordered.Where(e => e != standing).Select(e => e.Id));
+        }
+
+        return all
+            .Where(e => e.Kind != ReportEntryKind.Removed && !hidden.Contains(e.Id))
+            .OrderBy(e => e.ShownAtUtc).ThenBy(e => e.ReceivedAtUtc).ThenBy(e => e.Id)
+            .ToList();
+    }
+}

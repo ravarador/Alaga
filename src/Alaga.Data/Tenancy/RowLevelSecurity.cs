@@ -39,5 +39,6 @@ public static class RowLevelSecurity
         ("AttendanceEvents", "OrganisationId"),
         ("ClassroomTablets", "OrganisationId"),
         ("TabletUnlocks", "OrganisationId"),
+        ("ReportEntries", "OrganisationId"),
     ];
 }

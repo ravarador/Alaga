@@ -2,6 +2,7 @@ using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Data.Tenancy;
+using Alaga.Ratios;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -81,6 +82,8 @@ public class AlagaDbContext(
 
     public DbSet<AttendanceEvent> AttendanceEvents => Set<AttendanceEvent>();
 
+    public DbSet<ReportEntry> ReportEntries => Set<ReportEntry>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -152,6 +155,31 @@ public class AlagaDbContext(
     }
 
     /// <summary>Refuses to save a new, changed or deleted row that belongs to another organisation.</summary>
+    /// <summary>
+    /// The SQL check that each report entry kind carries what it needs and nothing else
+    /// (Milestone 1.3, task 1), the same rules as <see cref="ReportEntryRules.Check"/>.
+    /// </summary>
+    internal static string ReportEntryShape()
+    {
+        string[] columns = ["Meal", "Eaten", "Text", "AmountMl", "StartedAtUtc", "EndedAtUtc", "Bathroom", "Mood", "TemperatureC", "Supply"];
+        static string In(IEnumerable<BathroomResult> results) => string.Join(", ", results.Select(r => $"'{r}'"));
+        string Shape(ReportEntryKind kind, string required, params string[] allowed) =>
+            $"([Kind] = '{kind}' AND {required}" +
+            string.Concat(columns.Except(allowed).Select(c => $" AND [{c}] IS NULL")) + ")";
+        return string.Join(" OR ",
+            Shape(ReportEntryKind.Meal, "[Meal] IS NOT NULL AND [Eaten] IS NOT NULL", "Meal", "Eaten", "Text"),
+            Shape(ReportEntryKind.Drink, $"[AmountMl] IS NOT NULL AND [AmountMl] BETWEEN 1 AND {ReportEntryRules.MaxDrinkMl}", "AmountMl", "Text"),
+            Shape(ReportEntryKind.Nap, "[StartedAtUtc] IS NOT NULL AND ([EndedAtUtc] IS NULL OR [EndedAtUtc] > [StartedAtUtc])", "StartedAtUtc", "EndedAtUtc"),
+            Shape(ReportEntryKind.Diaper, $"[Bathroom] IS NOT NULL AND [Bathroom] IN ({In(ReportEntryRules.DiaperResults)})", "Bathroom"),
+            Shape(ReportEntryKind.Toilet, $"[Bathroom] IS NOT NULL AND [Bathroom] IN ({In(ReportEntryRules.ToiletResults)})", "Bathroom"),
+            Shape(ReportEntryKind.Mood, "[Mood] IS NOT NULL", "Mood"),
+            Shape(ReportEntryKind.Activity, "[Text] IS NOT NULL", "Text"),
+            Shape(ReportEntryKind.Health, "([TemperatureC] IS NOT NULL OR [Text] IS NOT NULL)", "TemperatureC", "Text"),
+            Shape(ReportEntryKind.Note, "[Text] IS NOT NULL", "Text"),
+            Shape(ReportEntryKind.SupplyAlert, "[Supply] IS NOT NULL", "Supply", "Text"),
+            Shape(ReportEntryKind.Removed, "[ReplacesEntryId] IS NOT NULL"));
+    }
+
     private void CheckChangesStayInScope()
     {
         if (TenantScope.IsSystem)
@@ -574,6 +602,66 @@ public class AlagaDbContext(
             entity.HasIndex(e => new { e.CentreId, e.OccurredAtUtc });
             entity.HasIndex(e => new { e.OrganisationId, e.ChildId });
             entity.HasIndex(e => new { e.OrganisationId, e.StaffMemberId });
+        });
+
+        modelBuilder.Entity<ReportEntry>(entity =>
+        {
+            // Append-only, like attendance events; declaring the trigger stops EF Core using OUTPUT
+            // on insert, which SQL Server refuses on a table with triggers.
+            entity.ToTable("ReportEntries", t =>
+            {
+                t.HasTrigger("TR_ReportEntries_AppendOnly");
+                // Each kind carries what it needs and nothing else, as ReportEntryRules checks
+                // before saving. Each required value is tested IS NOT NULL as well: a comparison
+                // with NULL is unknown, and a CHECK constraint lets unknown through.
+                t.HasCheckConstraint("CK_ReportEntries_Shape", ReportEntryShape());
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Meal).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Eaten).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Bathroom).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Mood).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Supply).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Text).HasMaxLength(ReportEntryRules.MaxTextLength);
+            entity.Property(e => e.TemperatureC).HasPrecision(4, 1);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // Every foreign key includes the organisation, the centre or the child, so an entry
+            // can't point at another organisation's child or correct another child's entry.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ReportEntry>()
+                .WithMany()
+                .HasForeignKey(e => new { e.ChildId, e.ReplacesEntryId })
+                .HasPrincipalKey(e => new { e.ChildId, e.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ClassroomTablet>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.TabletId })
+                .HasPrincipalKey(t => new { t.CentreId, t.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.RecordedByStaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A centre's day, and one child's entries, read in the order they happened.
+            entity.HasIndex(e => new { e.CentreId, e.OccurredAtUtc });
+            entity.HasIndex(e => new { e.ChildId, e.OccurredAtUtc });
         });
 
         modelBuilder.Entity<RulePack>(entity =>

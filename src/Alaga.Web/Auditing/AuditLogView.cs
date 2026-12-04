@@ -105,6 +105,10 @@ public static class AuditWords
         {
             return DescribeUnlock(changes, currentName);
         }
+        if (entityType == "ReportEntry")
+        {
+            return DescribeReportEntry(changes, currentName);
+        }
         var thing = Things.GetValueOrDefault(entityType, entityType);
         var nameField = NameFields.GetValueOrDefault(entityType, "Name");
         var name = Value(changes, nameField, action == AuditAction.Deleted ? "old" : "new")
@@ -212,6 +216,56 @@ public static class AuditWords
             details.Add($"Note: {note}");
         }
         return (summary, details);
+    }
+
+    /// <summary>
+    /// A daily report entry (Milestone 1.3, task 1): "Daily report: Maya Santos, meal", with the
+    /// entry in words. <paramref name="child"/> is the child's name.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeReportEntry(
+        Dictionary<string, Dictionary<string, string?>> changes, string? child)
+    {
+        var kind = Enum.TryParse<Alaga.Ratios.ReportEntryKind>(Value(changes, "Kind", "new"), out var k) ? k : (Alaga.Ratios.ReportEntryKind?)null;
+        var who = child ?? "a child";
+        var corrects = Value(changes, "ReplacesEntryId", "new") is not null;
+        var summary = kind switch
+        {
+            null => $"Daily report: an entry for {who}",
+            Alaga.Ratios.ReportEntryKind.Removed => $"Daily report: an entry for {who} removed",
+            { } entryKind when corrects => $"Daily report: {who}, {Alaga.Shared.Reports.ReportWords.Kind(entryKind).ToLowerInvariant()} corrected",
+            { } entryKind => $"Daily report: {who}, {Alaga.Shared.Reports.ReportWords.Kind(entryKind).ToLowerInvariant()}",
+        };
+        var details = new List<string>();
+        if (kind is { } known and not Alaga.Ratios.ReportEntryKind.Removed && ReportEntryFrom(changes, known) is { } entry)
+        {
+            details.Add($"Entry: {Alaga.Shared.Reports.ReportWords.Describe(entry, Alaga.Shared.DisplayTime.DefaultTimeZone)}");
+        }
+        if (DateTimeOffset.TryParse(Value(changes, "OccurredAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var occurred))
+        {
+            details.Add($"Recorded: {Alaga.Shared.DisplayTime.Format(occurred)}");
+        }
+        return (summary, details);
+    }
+
+    /// <summary>The entry as the audit log stored it, rebuilt to put into words.</summary>
+    private static Alaga.Ratios.ReportEntryRecord? ReportEntryFrom(Dictionary<string, Dictionary<string, string?>> changes, Alaga.Ratios.ReportEntryKind kind)
+    {
+        string? New(string field) => Value(changes, field, "new");
+        T? EnumOf<T>(string field) where T : struct, Enum => Enum.TryParse<T>(New(field), out var v) ? v : null;
+        DateTimeOffset? TimeOf(string field) =>
+            DateTimeOffset.TryParse(New(field), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t) ? t : null;
+        return new Alaga.Ratios.ReportEntryRecord(
+            Guid.Empty, Guid.Empty, kind, TimeOf("OccurredAtUtc") ?? default, default,
+            Meal: EnumOf<Alaga.Ratios.MealKind>("Meal"),
+            Eaten: EnumOf<Alaga.Ratios.AmountEaten>("Eaten"),
+            Text: New("Text"),
+            AmountMl: int.TryParse(New("AmountMl"), System.Globalization.CultureInfo.InvariantCulture, out var ml) ? ml : null,
+            StartedAtUtc: TimeOf("StartedAtUtc"),
+            EndedAtUtc: TimeOf("EndedAtUtc"),
+            Bathroom: EnumOf<Alaga.Ratios.BathroomResult>("Bathroom"),
+            Mood: EnumOf<Alaga.Ratios.Mood>("Mood"),
+            TemperatureC: decimal.TryParse(New("TemperatureC"), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : null,
+            Supply: EnumOf<Alaga.Ratios.Supply>("Supply"));
     }
 
     /// <summary>
@@ -448,6 +502,23 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 }
             }
         }
+        // A daily report entry is named by its child.
+        var reportChildren = batch.Where(e => e.EntityType == "ReportEntry")
+            .Select(e => (e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
+            .ToList();
+        var reportChildIds = reportChildren.Select(r => r.Child).OfType<Guid>().Distinct().ToList();
+        if (reportChildIds.Count > 0)
+        {
+            var childNames = await db.Children.Where(c => reportChildIds.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.FirstName + " " + c.LastName, cancellationToken);
+            foreach (var (entityId, child) in reportChildren)
+            {
+                if (child is { } c && childNames.TryGetValue(c, out var name))
+                {
+                    names[("ReportEntry", entityId)] = name;
+                }
+            }
+        }
         return names;
     }
 
@@ -468,6 +539,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.RoleAssignments.Where(r => r.Id == id).Select(r => r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
             "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
+            "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "TabletUnlock" => AuditWords.CentreIn(entry.Changes),
             "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
