@@ -83,6 +83,28 @@ public class AuditWordsTests
         Assert.Null(AuditWords.CentreIn("""{"Name":{"new":"x"}}"""));
     }
 
+    [Theory]
+    [InlineData("""{"ProfilePhotoId":{"old":null,"new":"aaaaaaaa-0000-4000-8000-000000000001"}}""", "Photo added")]
+    [InlineData("""{"ProfilePhotoId":{"old":"aaaaaaaa-0000-4000-8000-000000000001","new":"aaaaaaaa-0000-4000-8000-000000000002"}}""", "Photo replaced")]
+    [InlineData("""{"ProfilePhotoId":{"old":"aaaaaaaa-0000-4000-8000-000000000001","new":null}}""", "Photo removed")]
+    public void APhotoChange_IsSaidInWords_WithoutTheFileId(string changes, string expected)
+    {
+        var (summary, details) = AuditWords.Describe("Child", AuditAction.Modified, changes, currentName: "Maya");
+
+        Assert.Equal("Changed child Maya", summary);
+        Assert.Equal([expected], details);
+    }
+
+    [Fact]
+    public void AContactAddedWithAPhoto_SaysAPhoto_NotItsId()
+    {
+        var changes = """{"FullName":{"new":"Ana Santos"},"ProfilePhotoId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"}}""";
+
+        var (_, details) = AuditWords.Describe("Contact", AuditAction.Added, changes, currentName: null);
+
+        Assert.Equal(["Photo: a photo"], details);
+    }
+
     [Fact]
     public void Owner_SeesEverything_DirectorTheirCentres()
     {

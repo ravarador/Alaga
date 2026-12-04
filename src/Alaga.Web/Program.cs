@@ -6,6 +6,7 @@ using Alaga.Shared;
 using Alaga.Shared.Status;
 using Alaga.Web;
 using Alaga.Web.Children.Import;
+using Alaga.Web.Photos;
 using Alaga.Web.Components;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
@@ -81,6 +82,18 @@ builder.Services.AddScoped<Alaga.Web.Setup.SetupService>();
 builder.Services.AddScoped<Alaga.Web.Children.ChildrenService>();
 builder.Services.AddScoped<Alaga.Web.Children.Import.ChildImportService>();
 builder.Services.AddScoped<Alaga.Web.Staff.StaffService>();
+builder.Services.AddSingleton<PhotoLinks>();
+builder.Services.AddSingleton<IPhotoStore>(services =>
+{
+    var root = builder.Configuration[$"{PhotoStoreOptions.Section}:Root"];
+    if (string.IsNullOrWhiteSpace(root))
+    {
+        root = builder.Environment.IsDevelopment()
+            ? Path.Combine(builder.Environment.ContentRootPath, "App_Data", "photos")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Alaga", "photos");
+    }
+    return new FileSystemPhotoStore(root);
+});
 builder.Services.AddScoped<Alaga.Web.Auditing.AuditLogReader>();
 
 // Reset links stop working after a few hours (see PasswordResetLinks).
@@ -125,6 +138,7 @@ app.MapSignOutEndpoint();
 app.MapPasskeyEndpoints();
 app.MapOrganisationSwitchEndpoint();
 app.MapChildImportTemplate();
+app.MapPhotoEndpoint();
 if (app.Environment.IsDevelopment())
 {
     app.MapDevelopmentOutbox();

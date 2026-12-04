@@ -1,0 +1,38 @@
+@* A person's photo, or their initials when there is none (Milestone 1.1, task 5). The photo
+   comes through a short-lived link made for the viewer, so it is never cached for anyone else. *@
+
+@if (PhotoUrl is not null)
+{
+    <img class="@($"avatar {Size}")" src="@PhotoUrl" alt="@($"Photo of {Name}")" data-testid="avatar-photo" />
+}
+else
+{
+    <span class="@($"avatar initials {Size}")" aria-hidden="true" data-testid="avatar-initials">@InitialsOf(Name)</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    [Parameter] public string? PhotoUrl { get; set; }
+
+    /// <summary>"small" for lists, "large" for a person's own page.</summary>
+    [Parameter] public string Size { get; set; } = "small";
+
+    /// <summary>The first letter of the first and last words: "Maya Santos" is "MS".</summary>
+    public static string InitialsOf(string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length == 0)
+        {
+            return "?";
+        }
+        var first = FirstLetter(words[0]);
+        return words.Length == 1 ? first : first + FirstLetter(words[^1]);
+    }
+
+    private static string FirstLetter(string word)
+    {
+        var enumerator = System.Globalization.StringInfo.GetTextElementEnumerator(word);
+        return enumerator.MoveNext() ? ((string)enumerator.Current).ToUpperInvariant() : "";
+    }
+}

@@ -2,6 +2,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Shared.Children;
 using Alaga.Web.Identity;
+using Alaga.Web.Photos;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.Web.Children;
@@ -11,7 +12,7 @@ public sealed record RoomChoice(Guid Id, string Name);
 /// <summary>One child on the children list.</summary>
 public sealed record ChildListRow(
     Guid Id, string DisplayName, string AgeText,
-    IReadOnlyList<HealthBadge> Badges, IReadOnlyList<string> MayNotPickUp);
+    IReadOnlyList<HealthBadge> Badges, IReadOnlyList<string> MayNotPickUp, string? PhotoUrl = null);
 
 /// <summary>A room on the children list, or the children with no room yet (<see cref="RoomId"/> null).</summary>
 public sealed record RoomChildren(Guid? RoomId, string Name, IReadOnlyList<ChildListRow> Children);
@@ -23,7 +24,7 @@ public sealed record CentreChildren(
 public sealed record ContactRow(
     Guid LinkId, Guid ContactId, string FullName, string? Phone, string? Email,
     string Relationship, bool IsGuardian, bool IsEmergencyContact,
-    PickupPermission Pickup, string? PickupNote);
+    PickupPermission Pickup, string? PickupNote, string? PhotoUrl = null);
 
 public sealed record AlertRow(Guid Id, HealthAlertKind Kind, string Name, bool IsSevere, string? Instructions);
 
@@ -31,7 +32,8 @@ public sealed record ChildDetails(
     Guid Id, Guid CentreId, string CentreName, Guid? RoomId, string? RoomName,
     string FirstName, string LastName, string? PreferredName, DateOnly DateOfBirth, DateOnly? StartDate,
     string DisplayName, string AgeText, bool CanManage,
-    IReadOnlyList<RoomChoice> RoomChoices, IReadOnlyList<ContactRow> Contacts, IReadOnlyList<AlertRow> Alerts)
+    IReadOnlyList<RoomChoice> RoomChoices, IReadOnlyList<ContactRow> Contacts, IReadOnlyList<AlertRow> Alerts,
+    string? PhotoUrl = null)
 {
     public IReadOnlyList<HealthBadge> Badges { get; } = ChildrenService.BadgesFor(Alerts.Select(a => (a.Name, a.IsSevere, a.Kind)));
 
@@ -55,7 +57,9 @@ public sealed record AlertInput(HealthAlertKind Kind, string? Name, bool IsSever
 /// not only hidden on screen, and goes through the tenant-scoped context, so another
 /// organisation's rows can't be read and each change lands in the audit log under their name.
 /// </summary>
-public sealed class ChildrenService(IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time)
+public sealed class ChildrenService(
+    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time,
+    PhotoLinks photoLinks, IPhotoStore photoStore)
 {
     // Ages are counted on today's date in Ontario. Centres don't store a time zone yet (it arrives
     // with opening hours); Eastern time covers most of Ontario.
@@ -94,12 +98,12 @@ public sealed class ChildrenService(IDbContextFactory<AlagaDbContext> dbFactory,
             var atCentre = children.Where(c => c.CentreId == centre.Id).ToList();
 
             var groups = rooms
-                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today)))
+                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today, user)))
                 .ToList();
             var noRoom = atCentre.Where(c => c.RoomId is null).ToList();
             if (noRoom.Count > 0)
             {
-                groups.Add(new RoomChildren(null, "No room yet", Rows(noRoom, today)));
+                groups.Add(new RoomChildren(null, "No room yet", Rows(noRoom, today, user)));
             }
 
             result.Add(new CentreChildren(centre.Id, centre.Name, ChildrenAccess.CanManage(user, centre.Id), rooms, groups));
@@ -129,7 +133,8 @@ public sealed class ChildrenService(IDbContextFactory<AlagaDbContext> dbFactory,
             .ThenBy(l => l.Contact.FullName, StringComparer.CurrentCultureIgnoreCase)
             .Select(l => new ContactRow(
                 l.Id, l.ContactId, l.Contact.FullName, l.Contact.Phone, l.Contact.Email,
-                l.Relationship, l.IsGuardian, l.IsEmergencyContact, l.Pickup, l.PickupNote))
+                l.Relationship, l.IsGuardian, l.IsEmergencyContact, l.Pickup, l.PickupNote,
+                photoLinks.For(user, l.OrganisationId, l.Contact.ProfilePhotoId)))
             .ToList();
         var alerts = child.HealthAlerts
             .OrderByDescending(a => a.IsSevere)
@@ -145,7 +150,89 @@ public sealed class ChildrenService(IDbContextFactory<AlagaDbContext> dbFactory,
             child.Id, child.CentreId, child.Centre.Name, child.RoomId, child.Room?.Name,
             child.FirstName, child.LastName, child.PreferredName, child.DateOfBirth, child.StartDate,
             child.DisplayName, ChildRules.AgeText(child.DateOfBirth, Today()),
-            ChildrenAccess.CanManage(user, child.CentreId), rooms, contacts, alerts);
+            ChildrenAccess.CanManage(user, child.CentreId), rooms, contacts, alerts,
+            photoLinks.For(user, child.OrganisationId, child.ProfilePhotoId));
+    }
+
+    /// <summary>
+    /// Sets the child's profile photo from an uploaded file (task 5). The upload is turned into a
+    /// small JPEG with no camera metadata before it is kept; the photo it replaces is deleted.
+    /// </summary>
+    public async Task SetChildPhotoAsync(Guid childId, byte[] upload, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var child = await FindChildAsync(db, childId, cancellationToken);
+        var photoId = await SavePhotoAsync(child.OrganisationId, upload, cancellationToken);
+        await ReplacePhotoAsync(db, child.OrganisationId, child.ProfilePhotoId, photoId, id => child.ProfilePhotoId = id, cancellationToken);
+    }
+
+    public async Task RemoveChildPhotoAsync(Guid childId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var child = await FindChildAsync(db, childId, cancellationToken);
+        await ReplacePhotoAsync(db, child.OrganisationId, child.ProfilePhotoId, null, id => child.ProfilePhotoId = id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Sets a contact's photo, through their link to a child the person may change, so staff can
+    /// see who is collecting. A contact linked to several children has one photo.
+    /// </summary>
+    public async Task SetContactPhotoAsync(Guid linkId, byte[] upload, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var contact = (await FindLinkAsync(db, linkId, cancellationToken)).Contact;
+        var photoId = await SavePhotoAsync(contact.OrganisationId, upload, cancellationToken);
+        await ReplacePhotoAsync(db, contact.OrganisationId, contact.ProfilePhotoId, photoId, id => contact.ProfilePhotoId = id, cancellationToken);
+    }
+
+    public async Task RemoveContactPhotoAsync(Guid linkId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var contact = (await FindLinkAsync(db, linkId, cancellationToken)).Contact;
+        await ReplacePhotoAsync(db, contact.OrganisationId, contact.ProfilePhotoId, null, id => contact.ProfilePhotoId = id, cancellationToken);
+    }
+
+    private async Task<Guid> SavePhotoAsync(Guid organisationId, byte[] upload, CancellationToken cancellationToken)
+    {
+        byte[] jpeg;
+        try
+        {
+            jpeg = PhotoProcessor.Process(upload);
+        }
+        catch (PhotoRefusedException refused)
+        {
+            throw new ChildrenRefusedException(refused.Message);
+        }
+        var photoId = Guid.NewGuid();
+        await photoStore.SaveAsync(organisationId, photoId, jpeg, cancellationToken);
+        return photoId;
+    }
+
+    /// <summary>
+    /// Points the row at the new photo and saves; only then is the old file deleted, so a failed
+    /// save never leaves a row naming a missing file. If the save fails, the new file goes instead.
+    /// </summary>
+    private async Task ReplacePhotoAsync(
+        AlagaDbContext db, Guid organisationId, Guid? oldPhotoId, Guid? newPhotoId, Action<Guid?> set,
+        CancellationToken cancellationToken)
+    {
+        set(newPhotoId);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            if (newPhotoId is { } added)
+            {
+                await photoStore.DeleteAsync(organisationId, added, CancellationToken.None);
+            }
+            throw;
+        }
+        if (oldPhotoId is { } old)
+        {
+            await photoStore.DeleteAsync(organisationId, old, CancellationToken.None);
+        }
     }
 
     public async Task<Guid> AddChildAsync(ChildInput input, CancellationToken cancellationToken = default)
@@ -297,7 +384,7 @@ public sealed class ChildrenService(IDbContextFactory<AlagaDbContext> dbFactory,
         _ => pickup.ToString(),
     };
 
-    private static List<ChildListRow> Rows(IEnumerable<Child> children, DateOnly today) =>
+    private List<ChildListRow> Rows(IEnumerable<Child> children, DateOnly today, System.Security.Claims.ClaimsPrincipal viewer) =>
         children
             .OrderBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .Select(c => new ChildListRow(
@@ -306,7 +393,8 @@ public sealed class ChildrenService(IDbContextFactory<AlagaDbContext> dbFactory,
                 c.Contacts.Where(l => l.Pickup == PickupPermission.MayNotPickUp)
                     .Select(l => l.Contact.FullName)
                     .Order(StringComparer.CurrentCultureIgnoreCase)
-                    .ToList()))
+                    .ToList(),
+                photoLinks.For(viewer, c.OrganisationId, c.ProfilePhotoId)))
             .ToList();
 
     private async Task ApplyAsync(AlagaDbContext db, Child child, ChildInput input, CancellationToken cancellationToken)

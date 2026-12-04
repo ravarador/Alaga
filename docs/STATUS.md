@@ -88,7 +88,7 @@ milestone's tasks are split into rows when it starts.
 | 2. Children screens: list by room with allergy badges and pickup flags, a child's page, add and edit a child, contacts and alerts; demo children | Merged | #23 |
 | 3. Spreadsheet import: 40 children land in the right rooms | Merged | #24 |
 | 4. Staff records with a qualified flag | Merged | #25 |
-| 5. Profile photos in private storage with short-lived links | Not started | |
+| 5. Profile photos in private storage with short-lived links | Merged | #26 |
 | 6. Thin parent view: a parent's login sees only their own children (server-rendered) | Not started | |
 | 7. Email through a configurable SMTP sender, the development outbox in development. Real delivery needs from Ravni: an email provider and a verified sending domain | Not started | |
 
@@ -106,6 +106,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | What to check | From |
 | --- | --- |
+| Profile photos: as `director@demo.alaga.test`, open Maya Santos and "Add a photo" with a real phone photo taken upright and one taken sideways (portrait), with location on: both show upright. Download the photo from the page (right-click, save) and check its properties: no camera, date or location. Add a photo for "Demo Parent" on their card. Copy the photo's address into another browser where `educator@demo.alaga.test` is signed in: "not found". Wait 15 minutes, then open the copied address in the director's browser: "not found". On staging, after `deploy/README.md` step 6a, photos survive a deploy. Untested here: real phone photos, an iPhone (HEIC photos are refused; whether the phone converts them to JPEG when uploading was not checked), the Windows folder rights | #26 |
 | As `director@demo.alaga.test`, open Staff: 6 current staff, 3 qualified. Add yourself as a registered early childhood educator with your real College number format, set a last day on someone, and check they move to "Former staff". `educator@demo.alaga.test` has no Staff menu | #25 |
 | Milestone 1.1 checklist, import item: as `director@demo.alaga.test`, open Children, then "Import children from a spreadsheet". Choose `sample-children-40.csv` (in the project's shared folder, `milestone-1.1`, and in `tests/Alaga.Tests/TestData`): the preview says 40 children are ready; import them; each is in the room its row names (Tiny Steps 8, Busy Bees 10 more, Little Explorers 12 more, Kinder Club 10). Also: open the downloaded template in your own Excel, add a child, save as "CSV UTF-8" and import it. Untested here: real Excel, and Excel's plain "CSV" on Windows (read as Windows-1252, tested only with bytes made in code) | #24 |
 | Milestone 1.1 checklist, two of four items: as `director@demo.alaga.test`, open Children. Maya Santos in Busy Bees shows a red "Peanuts" badge and "May not pick up: Daniel Santos". Open Maya, add a guardian marked "May not pick up" (with a note): the red flag shows at the top of her page and on the list. Add a peanut allergy to another child: the badge shows on the list and on their page. Sign in as `educator@demo.alaga.test`: you can read but not change. On a phone, the list and Maya's page are readable without zooming | #23 |
@@ -134,6 +135,7 @@ Hand checks Claude can't do here. They don't block merging.
 | Email is only kept in the development outbox. Outside development the app refuses to send, and says so. | Milestone 1.5 (real email) |
 | Sending an invitation from People still uses Identity's database context for the whole circuit (Identity's `UserManager` needs one). Other interactive pages open a context per operation. | Fix if it shows up in logs; the pilot will tell |
 | A role added or removed applies at the person's next sign-in, organisation switch, or Identity's claim refresh (every 30 minutes by default). Removing someone doesn't end their open session at once. | Not planned yet; Ravni to decide |
+| Profile photos are files on the web server (`Photos:Root`), not in the database, so the nightly database backup doesn't include them. Staff records have no photo yet. | Photo storage moves with production hosting (M6); staff photos when a screen needs them |
 | Interactive pages arrive prerendered, then render again when Blazor starts. A choice made in the organisation menu in that first moment is put back. | Not planned; noted for the pilot |
 
 ## Unverified facts in code

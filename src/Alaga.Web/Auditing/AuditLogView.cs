@@ -71,6 +71,7 @@ public static class AuditWords
         ["Qualification"] = "Qualification",
         ["QualificationReference"] = "Registration number or reference",
         ["EndDate"] = "Last day",
+        ["ProfilePhotoId"] = "Photo",
     };
 
     /// <summary>
@@ -100,6 +101,17 @@ public static class AuditWords
             {
                 if (Hidden.Contains(field))
                 {
+                    continue;
+                }
+                if (field == "ProfilePhotoId")
+                {
+                    // Two photo ids side by side would mean nothing to a reader.
+                    details.Add((values.GetValueOrDefault("old"), values.GetValueOrDefault("new")) switch
+                    {
+                        (null, _) => "Photo added",
+                        (_, null) => "Photo removed",
+                        _ => "Photo replaced",
+                    });
                     continue;
                 }
                 var label = Fields.GetValueOrDefault(field, field);
@@ -136,6 +148,8 @@ public static class AuditWords
     private static string Show(string? value, string field) => value switch
     {
         null => "none",
+        // The id names a file only staff can open; the log says a photo was set, not which.
+        _ when field == "ProfilePhotoId" => "a photo",
         _ when field == "AgeGroup" && Enum.TryParse<AgeGroup>(value, out var ageGroup) => AgeGroupNames.Describe(ageGroup),
         _ when field == "Role" && Enum.TryParse<Role>(value, out var role) => RoleNames.Of(role),
         _ when field == "Province" && value.Trim() == Provinces.Ontario => "Ontario",

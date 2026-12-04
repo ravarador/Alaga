@@ -22,7 +22,17 @@ else if (child is null)
 }
 else
 {
-    <h1 data-testid="child-name">@child.DisplayName</h1>
+    <div class="heading">
+        <Avatar Name="@child.DisplayName" PhotoUrl="@child.PhotoUrl" Size="large" />
+        <div>
+            <h1 data-testid="child-name">@child.DisplayName</h1>
+            @if (child.CanManage)
+            {
+                <PhotoPicker Id="child-photo" Name="@child.DisplayName" HasPhoto="child.PhotoUrl is not null" Busy="busy"
+                             OnChosen="SetChildPhotoAsync" OnRemove="RemoveChildPhotoAsync" OnRefused="Refused" />
+            }
+        </div>
+    </div>
     @if (child.MayNotPickUp.Count > 0 || child.Badges.Count > 0)
     {
         <div class="alerts-bar" data-testid="child-alerts">
@@ -167,8 +177,13 @@ else
                 @foreach (var contact in child.Contacts)
                 {
                     <li class="@(contact.Pickup == PickupPermission.MayNotPickUp ? "card restricted" : "card")" data-testid="contact">
-                        <strong>@contact.FullName</strong>
-                        <span class="kind">@contact.Relationship</span>
+                        <span class="who">
+                            <Avatar Name="@contact.FullName" PhotoUrl="@contact.PhotoUrl" />
+                            <span>
+                                <strong>@contact.FullName</strong>
+                                <span class="kind">@contact.Relationship</span>
+                            </span>
+                        </span>
                         <span class="tags">
                             @if (contact.IsGuardian)
                             {
@@ -202,6 +217,9 @@ else
                             <div class="actions">
                                 <button type="button" class="secondary" @onclick="() => StartEditingContact(contact)" aria-label="@($"Change {contact.FullName}")">Change</button>
                                 <ConfirmRemove What="@contact.FullName" OnConfirmed="() => RemoveContactAsync(contact)" />
+                                <PhotoPicker Id="@($"contact-photo-{contact.LinkId}")" Name="@contact.FullName" HasPhoto="contact.PhotoUrl is not null" Busy="busy"
+                                             OnChosen="(byte[] upload) => SetContactPhotoAsync(contact, upload)"
+                                             OnRemove="() => RemoveContactPhotoAsync(contact)" OnRefused="Refused" />
                             </div>
                         }
                     </li>
@@ -388,6 +406,36 @@ else
         }
         return $"Removed {contact.FullName} from this child.";
     });
+
+    private Task SetChildPhotoAsync(byte[] upload) => RunAsync(async () =>
+    {
+        await ChildrenData.SetChildPhotoAsync(ChildId, upload);
+        return $"Saved the photo of {child!.DisplayName}.";
+    });
+
+    private Task RemoveChildPhotoAsync() => RunAsync(async () =>
+    {
+        await ChildrenData.RemoveChildPhotoAsync(ChildId);
+        return $"Removed the photo of {child!.DisplayName}.";
+    });
+
+    private Task SetContactPhotoAsync(ContactRow contact, byte[] upload) => RunAsync(async () =>
+    {
+        await ChildrenData.SetContactPhotoAsync(contact.LinkId, upload);
+        return $"Saved the photo of {contact.FullName}.";
+    });
+
+    private Task RemoveContactPhotoAsync(ContactRow contact) => RunAsync(async () =>
+    {
+        await ChildrenData.RemoveContactPhotoAsync(contact.LinkId);
+        return $"Removed the photo of {contact.FullName}.";
+    });
+
+    private void Refused(string message)
+    {
+        status = null;
+        error = message;
+    }
 
     private async Task RunAsync(Func<Task<string>> change)
     {

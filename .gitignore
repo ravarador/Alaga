@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Website preview build (python site/build.py preview)
 site/out/
+
+# Profile photos kept by the development web app (Photos:Root defaults here)
+src/Alaga.Web/App_Data/

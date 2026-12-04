@@ -42,6 +42,7 @@ else
                         @foreach (var child in room.Children)
                         {
                             <li data-testid="child">
+                                <Avatar Name="@child.DisplayName" PhotoUrl="@child.PhotoUrl" />
                                 <a href="@($"app/children/{child.Id}")" data-testid="child-link">@child.DisplayName</a>
                                 <span class="age">@child.AgeText</span>
                                 <HealthBadges Badges="child.Badges" />
