@@ -53,6 +53,8 @@ public class AlagaDbContext(
 
     public DbSet<PlatformStart> PlatformStarts => Set<PlatformStart>();
 
+    public DbSet<DemoClockSetting> DemoClock => Set<DemoClockSetting>();
+
     public DbSet<Organisation> Organisations => Set<Organisation>();
 
     public DbSet<Centre> Centres => Set<Centre>();
@@ -208,6 +210,15 @@ public class AlagaDbContext(
             entity.ToTable("PlatformStarts");
             entity.Property(e => e.BuildVersion).HasMaxLength(200);
             entity.HasIndex(e => e.StartedAtUtc);
+        });
+
+        modelBuilder.Entity<DemoClockSetting>(entity =>
+        {
+            entity.ToTable("DemoClock", table => table.HasCheckConstraint(
+                "CK_DemoClock_SingleRow", $"[Id] = {DemoClockSetting.SingleId}"));
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SetBy).HasMaxLength(200);
+            entity.Ignore(e => e.Offset);
         });
 
         modelBuilder.Entity<AlagaUser>(entity =>

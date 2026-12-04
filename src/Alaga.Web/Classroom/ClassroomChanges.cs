@@ -53,6 +53,15 @@ public sealed class ClassroomChanges
         }
     }
 
+    /// <summary>Tells every centre's watchers, for a change that touches all of them: the demo clock moving.</summary>
+    public void PublishAll()
+    {
+        foreach (var centreId in watchers.Keys)
+        {
+            Publish(centreId);
+        }
+    }
+
     /// <summary>How many screens watch a centre now. For tests.</summary>
     public int WatcherCount(Guid centreId) => watchers.TryGetValue(centreId, out var centre) ? centre.Count : 0;
 

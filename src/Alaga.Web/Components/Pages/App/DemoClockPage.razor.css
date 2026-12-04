@@ -1,0 +1,25 @@
+.lead {
+    max-width: 44rem;
+}
+
+.demo-clock-now {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 1rem;
+}
+
+.demo-clock-now dt {
+    font-weight: 600;
+}
+
+.demo-clock-now dd {
+    margin: 0;
+}
+
+.demo-clock-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 1rem;
+}

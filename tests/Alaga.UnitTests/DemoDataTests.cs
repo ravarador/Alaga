@@ -37,4 +37,23 @@ public class DemoDataTests
         var firstEmails = DemoData.Logins.Select(l => l.Email.ToUpperInvariant()).ToHashSet();
         Assert.DoesNotContain(DemoData.SecondOrganisationLogins, l => firstEmails.Contains(l.Email.ToUpperInvariant()));
     }
+
+    [Fact]
+    public void TheDemoCentre_HasEnoughChildren_ForTheRatioChecksInTheMilestone12Checklist()
+    {
+        // A 6th toddler with one educator is over ratio; 8 are within the reduced ratio at 7:15 and
+        // a 9th is over it; 4 infants with one educator are over at any time
+        // (docs/design/ratio-spec.md, section 4, examples 1 to 5). And 5 to mark absent at once.
+        Assert.Equal(9, DemoData.Children.Count(c => c.RoomId == DemoData.ToddlerRoom.Id));
+        Assert.Equal(4, DemoData.Children.Count(c => c.RoomId == DemoData.InfantRoom.Id));
+    }
+
+    [Fact]
+    public void DemoPins_AreValidAndDistinct_AndTheCookHasNone()
+    {
+        var pins = DemoData.Staff.Where(s => s.Pin is not null).Select(s => s.Pin!).ToList();
+        Assert.All(pins, pin => Assert.Null(Alaga.Web.Tablets.TabletRules.CheckPin(pin)));
+        Assert.Equal(pins.Count, pins.Distinct().Count());
+        Assert.All(DemoData.Staff, s => Assert.Equal(s.Kind != StaffKind.Other, s.Pin is not null));
+    }
 }

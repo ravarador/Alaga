@@ -70,7 +70,33 @@ public static class DemoData
 
     public static readonly DemoChild Ethan = new(new("0a1a6a00-0000-4000-8000-000000001006"), "Ethan", "Singh", 36, PreschoolRoom.Id);
 
-    public static readonly IReadOnlyList<DemoChild> Children = [Maya, Leo, Aria, Noah, Zara, Ethan];
+    // Milestone 1.2, task 8: enough toddlers and infants to walk through the 1.2 checklist with
+    // the demo data alone. Busy Bees has 9 toddlers: the 6th checked in with one educator is over
+    // ratio, 8 are within the reduced ratio at 7:15 and the 9th is over it (docs/design/ratio-spec.md,
+    // section 4, examples 1 to 3). Tiny Steps has 4 infants: over with one educator at any time,
+    // because infants never have a reduced ratio (example 5).
+    public static readonly DemoChild Olivia = new(new("0a1a6a00-0000-4000-8000-000000001007"), "Olivia", "Martin", 24, ToddlerRoom.Id);
+
+    public static readonly DemoChild Kai = new(new("0a1a6a00-0000-4000-8000-000000001008"), "Kai", "Nakamura", 21, ToddlerRoom.Id);
+
+    public static readonly DemoChild Sofia = new(new("0a1a6a00-0000-4000-8000-000000001009"), "Sofia", "Rossi", 27, ToddlerRoom.Id);
+
+    public static readonly DemoChild Amir = new(new("0a1a6a00-0000-4000-8000-000000001010"), "Amir", "Haddad", 19, ToddlerRoom.Id);
+
+    public static readonly DemoChild Chloe = new(new("0a1a6a00-0000-4000-8000-000000001011"), "Chloe", "Gagnon", 25, ToddlerRoom.Id);
+
+    public static readonly DemoChild Mateo = new(new("0a1a6a00-0000-4000-8000-000000001012"), "Mateo", "Reyes", 23, ToddlerRoom.Id);
+
+    public static readonly DemoChild Isla = new(new("0a1a6a00-0000-4000-8000-000000001013"), "Isla", "Campbell", 9, InfantRoom.Id);
+
+    public static readonly DemoChild Arjun = new(new("0a1a6a00-0000-4000-8000-000000001014"), "Arjun", "Patel", 12, InfantRoom.Id);
+
+    public static readonly DemoChild Lily = new(new("0a1a6a00-0000-4000-8000-000000001015"), "Lily", "Nguyen", 7, InfantRoom.Id);
+
+    public static readonly DemoChild Owen = new(new("0a1a6a00-0000-4000-8000-000000001016"), "Owen", "Kowalski", 14, InfantRoom.Id);
+
+    public static readonly IReadOnlyList<DemoChild> Children =
+        [Maya, Leo, Aria, Noah, Zara, Ethan, Olivia, Kai, Sofia, Amir, Chloe, Mateo, Isla, Arjun, Lily, Owen];
 
     /// <summary>Maya's severe peanut allergy, the badge the Milestone 1.1 checklist looks for.</summary>
     public static readonly Guid MayaPeanutAllergyId = new("0a1a6a00-0000-4000-8000-000000002001");
@@ -90,20 +116,26 @@ public static class DemoData
     public static readonly Guid GrandmotherContactId = new("0a1a6a00-0000-4000-8000-000000003003");
 
     /// <summary>A staff member at the demo centre.</summary>
-    public sealed record DemoStaff(Guid Id, string FullName, StaffKind Kind, StaffQualification Qualification, string? Reference);
+    /// <param name="Pin">
+    /// Their classroom tablet PIN in the demo (Milestone 1.2, task 8), so the 1.2 checklist needs no
+    /// PINs set first. Public on purpose, like <see cref="Password"/>; a PIN still works only on a
+    /// tablet a director registered.
+    /// </param>
+    public sealed record DemoStaff(Guid Id, string FullName, StaffKind Kind, StaffQualification Qualification, string? Reference, string? Pin = null);
 
     /// <summary>
     /// The demo centre's staff (Milestone 1.1, task 4): three registered early childhood
     /// educators, one of them the supervisor, an educator who isn't qualified, a student on
-    /// placement who isn't an employee, and a cook. The registration numbers are made up.
+    /// placement who isn't an employee, and a cook. The registration numbers are made up. The cook has
+    /// no PIN: staff of the kind "Other" don't sign in to rooms.
     /// </summary>
     public static readonly IReadOnlyList<DemoStaff> Staff =
     [
-        new(new("0a1a6a00-0000-4000-8000-000000004001"), "Grace Mensah", StaffKind.Supervisor, StaffQualification.RegisteredEarlyChildhoodEducator, "DEMO-10001"),
-        new(new("0a1a6a00-0000-4000-8000-000000004002"), "Liam Fraser", StaffKind.Employee, StaffQualification.RegisteredEarlyChildhoodEducator, "DEMO-10002"),
-        new(new("0a1a6a00-0000-4000-8000-000000004003"), "Amara Osei", StaffKind.Employee, StaffQualification.RegisteredEarlyChildhoodEducator, "DEMO-10003"),
-        new(new("0a1a6a00-0000-4000-8000-000000004004"), "Jordan Lee", StaffKind.Employee, StaffQualification.None, null),
-        new(new("0a1a6a00-0000-4000-8000-000000004005"), "Sam Rivera", StaffKind.StudentOrVolunteer, StaffQualification.None, null),
+        new(new("0a1a6a00-0000-4000-8000-000000004001"), "Grace Mensah", StaffKind.Supervisor, StaffQualification.RegisteredEarlyChildhoodEducator, "DEMO-10001", Pin: "2580"),
+        new(new("0a1a6a00-0000-4000-8000-000000004002"), "Liam Fraser", StaffKind.Employee, StaffQualification.RegisteredEarlyChildhoodEducator, "DEMO-10002", Pin: "1357"),
+        new(new("0a1a6a00-0000-4000-8000-000000004003"), "Amara Osei", StaffKind.Employee, StaffQualification.RegisteredEarlyChildhoodEducator, "DEMO-10003", Pin: "2468"),
+        new(new("0a1a6a00-0000-4000-8000-000000004004"), "Jordan Lee", StaffKind.Employee, StaffQualification.None, null, Pin: "3690"),
+        new(new("0a1a6a00-0000-4000-8000-000000004005"), "Sam Rivera", StaffKind.StudentOrVolunteer, StaffQualification.None, null, Pin: "1470"),
         new(new("0a1a6a00-0000-4000-8000-000000004006"), "Rosa Bianchi", StaffKind.Other, StaffQualification.None, null),
     ];
 

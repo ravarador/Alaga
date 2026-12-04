@@ -470,6 +470,30 @@ namespace Alaga.Data.Migrations
                     b.ToTable("Contacts", (string)null);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.DemoClockSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("SetAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SetBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("ShowedUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DemoClock", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DemoClock_SingleRow", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.HealthAlert", b =>
                 {
                     b.Property<Guid>("Id")

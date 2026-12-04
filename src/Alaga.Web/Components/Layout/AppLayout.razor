@@ -3,6 +3,14 @@
 
 @* The layout of every signed-in page: product name, organisation, the person's menu, sign out. *@
 <div class="app-shell">
+    <AuthorizeView Policy="@AppAreas.TabletsPolicy">
+        <Authorized>
+            <DemoClockBanner Link="true" />
+        </Authorized>
+        <NotAuthorized>
+            <DemoClockBanner />
+        </NotAuthorized>
+    </AuthorizeView>
     <header class="app-header">
         <a class="product" href="/app">@Product.Name</a>
         <AuthorizeView>

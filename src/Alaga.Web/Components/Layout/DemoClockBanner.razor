@@ -1,0 +1,24 @@
+@using Alaga.Web.Demo
+@inject IServiceProvider Services
+
+@* Milestone 1.2, task 8: says so on every page and tablet while the demo clock is moved, so no
+   one mistakes the moved time for the real one. Development and staging only. *@
+
+@if (Services.GetService<DemoClock>() is { IsMoved: true } clock)
+{
+    <p class="demo-clock-banner" role="note" data-testid="demo-clock-banner">
+        <strong>Demo clock:</strong> @Alaga.Shared.DisplayTime.Format(clock.GetUtcNow()), @DemoClock.DescribeOffset(clock.Offset).
+        @if (Link)
+        {
+            <a href="@DemoClockPath">Change it</a>
+        }
+    </p>
+}
+
+@code {
+    public const string DemoClockPath = "/app/demo-clock";
+
+    /// <summary>Whether to link to the demo clock page; not on a classroom tablet, which can't open it.</summary>
+    [Parameter]
+    public bool Link { get; set; }
+}
