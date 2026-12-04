@@ -1,0 +1,12 @@
+@* The red flag for anyone who must never be given the child, for example by court order. *@
+
+@foreach (var name in Names)
+{
+    <span class="pickup-flag" data-testid="pickup-flag" role="note">
+        <span aria-hidden="true">⛔ </span>May not pick up: @name
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Names { get; set; } = [];
+}

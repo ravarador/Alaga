@@ -1,0 +1,70 @@
+namespace Alaga.Web.Children;
+
+/// <summary>A change to a child's record that is refused, with a message for the person making it.</summary>
+public sealed class ChildrenRefusedException(string message) : Exception(message);
+
+/// <summary>The checks and wording for children's records that need no database.</summary>
+public static class ChildRules
+{
+    /// <summary>
+    /// A "child" is a person younger than 13 years old (Child Care and Early Years Act, 2014,
+    /// s. 2(1), definition of "child"; checked on e-Laws, Dec 4, 2026).
+    /// </summary>
+    public const int ChildUnderYears = 13;
+
+    public static string CleanName(string? name, string what, int maxLength, bool required = true)
+    {
+        var cleaned = name?.Trim() ?? "";
+        if (cleaned.Length == 0)
+        {
+            return required ? throw new ChildrenRefusedException($"Enter {what}.") : "";
+        }
+        if (cleaned.Length > maxLength)
+        {
+            throw new ChildrenRefusedException($"{char.ToUpperInvariant(what[0])}{what[1..]} is too long. Keep it under {maxLength} characters.");
+        }
+        return cleaned;
+    }
+
+    /// <summary>Refuses a birth date in the future, or one that makes the child 13 or older.</summary>
+    public static void CheckDateOfBirth(DateOnly dateOfBirth, DateOnly today)
+    {
+        if (dateOfBirth > today)
+        {
+            throw new ChildrenRefusedException("The date of birth can't be in the future.");
+        }
+        if (dateOfBirth <= today.AddYears(-ChildUnderYears))
+        {
+            throw new ChildrenRefusedException($"Child care is for children under {ChildUnderYears}. Check the date of birth.");
+        }
+    }
+
+    /// <summary>
+    /// A child's age as staff say it: in months up to two years ("18 months"), then in years and
+    /// months ("3 years 2 months").
+    /// </summary>
+    public static string AgeText(DateOnly dateOfBirth, DateOnly today)
+    {
+        var months = (today.Year - dateOfBirth.Year) * 12 + today.Month - dateOfBirth.Month;
+        if (today.Day < dateOfBirth.Day)
+        {
+            months--;
+        }
+        months = Math.Max(months, 0);
+
+        if (months < 1)
+        {
+            var days = today.DayNumber - dateOfBirth.DayNumber;
+            return days == 1 ? "1 day" : $"{Math.Max(days, 0)} days";
+        }
+        if (months < 24)
+        {
+            return months == 1 ? "1 month" : $"{months} months";
+        }
+
+        var years = months / 12;
+        var rest = months % 12;
+        var yearText = $"{years} years";
+        return rest == 0 ? yearText : rest == 1 ? $"{yearText} 1 month" : $"{yearText} {rest} months";
+    }
+}

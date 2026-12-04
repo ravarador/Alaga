@@ -1,0 +1,26 @@
+.confirm {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: transparent;
+    color: #0f5e5a;
+    border: 1px solid #0f5e5a;
+}
+
+button.danger {
+    background: #cf222e;
+    color: #fff;
+    border: 0;
+}

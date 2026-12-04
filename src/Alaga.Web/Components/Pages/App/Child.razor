@@ -1,10 +1,470 @@
 @page "/app/children/{ChildId:guid}"
 @attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@using Alaga.Data.Entities
+@using Alaga.Web.Children
+@inject ChildrenService ChildrenData
+@inject CurrentUser CurrentUser
 
-<PageTitle>Child · @Product.Name</PageTitle>
-<h1>Child</h1>
-<ComingLater What="Child profiles" Milestone="1.1" />
+@* Milestone 1.1, task 2. A child's page: their health alerts and pickup flags at the top, their
+   details, their contacts and their alerts. Managers change them here; educators read them. *@
+
+<PageTitle>@(child?.DisplayName ?? "Child") · @Product.Name</PageTitle>
+<p class="back"><a href="app/children">← Children</a></p>
+
+@if (notFound)
+{
+    <h1>Child not found</h1>
+    <p data-testid="child-not-found">There's no child here that you can see.</p>
+}
+else if (child is null)
+{
+    <p>Loading…</p>
+}
+else
+{
+    <h1 data-testid="child-name">@child.DisplayName</h1>
+    @if (child.MayNotPickUp.Count > 0 || child.Badges.Count > 0)
+    {
+        <div class="alerts-bar" data-testid="child-alerts">
+            <PickupFlags Names="child.MayNotPickUp" />
+            <HealthBadges Badges="child.Badges" />
+        </div>
+    }
+
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="child-status">@status</p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="child-error">@error</p>
+    }
+
+    <section aria-labelledby="details-heading">
+        <h2 id="details-heading">Details</h2>
+        @if (editingDetails)
+        {
+            <EditForm Model="Details" OnValidSubmit="SaveDetailsAsync" FormName="child-details" class="grid" novalidate>
+                <DataAnnotationsValidator />
+                <label for="details-first-name">First name</label>
+                <InputText id="details-first-name" @bind-Value="Details.FirstName" autocomplete="off" />
+                <ValidationMessage For="() => Details.FirstName" />
+
+                <label for="details-last-name">Last name</label>
+                <InputText id="details-last-name" @bind-Value="Details.LastName" autocomplete="off" />
+                <ValidationMessage For="() => Details.LastName" />
+
+                <label for="details-preferred-name">Goes by <span class="optional">(optional)</span></label>
+                <InputText id="details-preferred-name" @bind-Value="Details.PreferredName" autocomplete="off" />
+
+                <label for="details-room">Room</label>
+                <InputSelect id="details-room" @bind-Value="Details.RoomId">
+                    <option value="">No room yet</option>
+                    @foreach (var room in child.RoomChoices)
+                    {
+                        <option value="@room.Id">@room.Name</option>
+                    }
+                </InputSelect>
+
+                <label for="details-dob">Date of birth</label>
+                <InputDate id="details-dob" @bind-Value="Details.DateOfBirth" />
+                <ValidationMessage For="() => Details.DateOfBirth" />
+
+                <label for="details-start">First day <span class="optional">(optional)</span></label>
+                <InputDate id="details-start" @bind-Value="Details.StartDate" />
+
+                <div class="actions">
+                    <button type="submit" disabled="@busy">Save details</button>
+                    <button type="button" class="secondary" @onclick="() => editingDetails = false">Cancel</button>
+                </div>
+            </EditForm>
+        }
+        else
+        {
+            <dl class="details" data-testid="child-details">
+                <dt>Centre</dt><dd>@child.CentreName</dd>
+                <dt>Room</dt><dd data-testid="child-room">@(child.RoomName ?? "No room yet")</dd>
+                <dt>Date of birth</dt><dd>@child.DateOfBirth.ToString("MMMM d, yyyy") (@child.AgeText)</dd>
+                @if (child.PreferredName is not null)
+                {
+                    <dt>Full name</dt><dd>@child.FirstName @child.LastName</dd>
+                }
+                <dt>First day</dt><dd>@(child.StartDate?.ToString("MMMM d, yyyy") ?? "Not set")</dd>
+            </dl>
+            @if (child.CanManage)
+            {
+                <button type="button" class="secondary" @onclick="StartEditingDetails">Change details</button>
+            }
+        }
+    </section>
+
+    <section aria-labelledby="alerts-heading">
+        <h2 id="alerts-heading">Health alerts</h2>
+        @if (child.Alerts.Count == 0)
+        {
+            <p data-testid="no-alerts">No allergies, medical conditions or dietary needs recorded.</p>
+        }
+        else
+        {
+            <ul class="cards">
+                @foreach (var alert in child.Alerts)
+                {
+                    <li class="@(alert.IsSevere ? "card severe" : "card")" data-testid="alert">
+                        <strong>@alert.Name</strong>
+                        <span class="kind">@ChildrenService.KindText(alert.Kind)@(alert.IsSevere ? ", severe" : "")</span>
+                        @if (alert.Instructions is not null)
+                        {
+                            <p class="instructions">@alert.Instructions</p>
+                        }
+                        @if (child.CanManage)
+                        {
+                            <ConfirmRemove What="@alert.Name" OnConfirmed="() => RemoveAlertAsync(alert)" />
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (child.CanManage)
+        {
+            <h3>Add a health alert</h3>
+            <EditForm Model="Alert" OnValidSubmit="AddAlertAsync" FormName="add-alert" class="grid" novalidate>
+                <DataAnnotationsValidator />
+                <label for="alert-kind">Kind</label>
+                <InputSelect id="alert-kind" @bind-Value="Alert.Kind">
+                    @foreach (var kind in Enum.GetValues<HealthAlertKind>())
+                    {
+                        <option value="@kind">@ChildrenService.KindText(kind)</option>
+                    }
+                </InputSelect>
+
+                <label for="alert-name">What it is</label>
+                <InputText id="alert-name" @bind-Value="Alert.Name" autocomplete="off" placeholder="For example, peanuts" />
+                <ValidationMessage For="() => Alert.Name" />
+
+                <span></span>
+                <label class="check"><InputCheckbox id="alert-severe" @bind-Value="Alert.IsSevere" /> Severe, for example anaphylaxis</label>
+
+                <label for="alert-instructions">What staff do <span class="optional">(optional)</span></label>
+                <InputTextArea id="alert-instructions" @bind-Value="Alert.Instructions" rows="2" />
+
+                <div class="actions">
+                    <button type="submit" disabled="@busy">Add alert</button>
+                </div>
+            </EditForm>
+        }
+    </section>
+
+    <section aria-labelledby="contacts-heading">
+        <h2 id="contacts-heading">Guardians and contacts</h2>
+        @if (child.Contacts.Count == 0)
+        {
+            <p data-testid="no-contacts">No guardians or contacts yet.</p>
+        }
+        else
+        {
+            <ul class="cards">
+                @foreach (var contact in child.Contacts)
+                {
+                    <li class="@(contact.Pickup == PickupPermission.MayNotPickUp ? "card restricted" : "card")" data-testid="contact">
+                        <strong>@contact.FullName</strong>
+                        <span class="kind">@contact.Relationship</span>
+                        <span class="tags">
+                            @if (contact.IsGuardian)
+                            {
+                                <span class="tag">Guardian</span>
+                            }
+                            @if (contact.IsEmergencyContact)
+                            {
+                                <span class="tag">Emergency contact</span>
+                            }
+                            <span class="@(contact.Pickup == PickupPermission.MayNotPickUp ? "tag danger" : "tag")" data-testid="contact-pickup">@ChildrenService.PickupText(contact.Pickup)</span>
+                        </span>
+                        @if (contact.Phone is not null || contact.Email is not null)
+                        {
+                            <p class="reach">
+                                @if (contact.Phone is not null)
+                                {
+                                    <a href="@($"tel:{contact.Phone}")">@contact.Phone</a>
+                                }
+                                @if (contact.Email is not null)
+                                {
+                                    <a href="@($"mailto:{contact.Email}")">@contact.Email</a>
+                                }
+                            </p>
+                        }
+                        @if (contact.PickupNote is not null)
+                        {
+                            <p class="instructions">@contact.PickupNote</p>
+                        }
+                        @if (child.CanManage)
+                        {
+                            <div class="actions">
+                                <button type="button" class="secondary" @onclick="() => StartEditingContact(contact)" aria-label="@($"Change {contact.FullName}")">Change</button>
+                                <ConfirmRemove What="@contact.FullName" OnConfirmed="() => RemoveContactAsync(contact)" />
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (child.CanManage)
+        {
+            <h3>@(editingLinkId is null ? "Add a guardian or contact" : $"Change {editingContactName}")</h3>
+            <EditForm Model="Contact" OnValidSubmit="SaveContactAsync" FormName="contact" class="grid" novalidate>
+                <DataAnnotationsValidator />
+                <label for="contact-name">Full name</label>
+                <InputText id="contact-name" @bind-Value="Contact.FullName" autocomplete="off" />
+                <ValidationMessage For="() => Contact.FullName" />
+
+                <label for="contact-relationship">Relationship</label>
+                <InputText id="contact-relationship" @bind-Value="Contact.Relationship" autocomplete="off" placeholder="For example, mother" />
+                <ValidationMessage For="() => Contact.Relationship" />
+
+                <label for="contact-phone">Phone <span class="optional">(optional)</span></label>
+                <InputText id="contact-phone" type="tel" @bind-Value="Contact.Phone" autocomplete="off" />
+
+                <label for="contact-email">Email <span class="optional">(optional)</span></label>
+                <InputText id="contact-email" type="email" @bind-Value="Contact.Email" autocomplete="off" />
+
+                <span></span>
+                <label class="check"><InputCheckbox id="contact-guardian" @bind-Value="Contact.IsGuardian" /> Parent or legal guardian</label>
+
+                <span></span>
+                <label class="check"><InputCheckbox id="contact-emergency" @bind-Value="Contact.IsEmergencyContact" /> Emergency contact</label>
+
+                <span class="label">Pickup</span>
+                <InputRadioGroup @bind-Value="Contact.Pickup">
+                    <div class="radios">
+                        @foreach (var pickup in Enum.GetValues<PickupPermission>())
+                        {
+                            <label class="check"><InputRadio Value="pickup" id="@($"contact-pickup-{pickup}")" /> @ChildrenService.PickupText(pickup)</label>
+                        }
+                    </div>
+                </InputRadioGroup>
+
+                <label for="contact-note">Pickup note <span class="optional">(optional)</span></label>
+                <InputTextArea id="contact-note" @bind-Value="Contact.PickupNote" rows="2" placeholder="For example, the court order and where the copy is kept" />
+
+                <div class="actions">
+                    <button type="submit" disabled="@busy">@(editingLinkId is null ? "Add contact" : "Save contact")</button>
+                    @if (editingLinkId is not null)
+                    {
+                        <button type="button" class="secondary" @onclick="StopEditingContact">Cancel</button>
+                    }
+                </div>
+            </EditForm>
+        }
+    </section>
+}
 
 @code {
     [Parameter] public Guid ChildId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "added")] public int? Added { get; set; }
+
+    private ChildDetails? child;
+    private bool notFound;
+    private bool editingDetails;
+    private Guid? editingLinkId;
+    private string? editingContactName;
+    private string? status;
+    private string? error;
+    private bool busy;
+
+    private DetailsForm Details { get; set; } = new();
+
+    private AlertForm Alert { get; set; } = new();
+
+    private ContactForm Contact { get; set; } = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+        if (Added == 1 && child is not null)
+        {
+            status = $"Added {child.DisplayName}. Add their guardians and any health alerts below.";
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        child = ChildrenAccess.IsOnlyParent(CurrentUser.User) ? null : await ChildrenData.LoadChildAsync(ChildId);
+        notFound = child is null;
+    }
+
+    private void StartEditingDetails()
+    {
+        if (child is null)
+        {
+            return;
+        }
+        Details = new()
+        {
+            FirstName = child.FirstName,
+            LastName = child.LastName,
+            PreferredName = child.PreferredName,
+            RoomId = child.RoomId,
+            DateOfBirth = child.DateOfBirth,
+            StartDate = child.StartDate,
+        };
+        editingDetails = true;
+    }
+
+    private Task SaveDetailsAsync() => RunAsync(async () =>
+    {
+        await ChildrenData.UpdateChildAsync(ChildId, new ChildInput(
+            child!.CentreId, Details.RoomId, Details.FirstName, Details.LastName, Details.PreferredName,
+            Details.DateOfBirth, Details.StartDate));
+        editingDetails = false;
+        return "Saved the details.";
+    });
+
+    private Task AddAlertAsync() => RunAsync(async () =>
+    {
+        await ChildrenData.AddAlertAsync(ChildId, new AlertInput(Alert.Kind, Alert.Name, Alert.IsSevere, Alert.Instructions));
+        var name = Alert.Name.Trim();
+        Alert = new();
+        return $"Added the alert for {name}.";
+    });
+
+    private Task RemoveAlertAsync(AlertRow alert) => RunAsync(async () =>
+    {
+        await ChildrenData.RemoveAlertAsync(alert.Id);
+        return $"Removed the alert for {alert.Name}.";
+    });
+
+    private void StartEditingContact(ContactRow contact)
+    {
+        editingLinkId = contact.LinkId;
+        editingContactName = contact.FullName;
+        status = null;
+        error = null;
+        Contact = new()
+        {
+            FullName = contact.FullName,
+            Relationship = contact.Relationship,
+            Phone = contact.Phone,
+            Email = contact.Email,
+            IsGuardian = contact.IsGuardian,
+            IsEmergencyContact = contact.IsEmergencyContact,
+            Pickup = contact.Pickup,
+            PickupNote = contact.PickupNote,
+        };
+    }
+
+    private void StopEditingContact()
+    {
+        editingLinkId = null;
+        editingContactName = null;
+        Contact = new();
+    }
+
+    private Task SaveContactAsync() => RunAsync(async () =>
+    {
+        var input = new ContactInput(
+            Contact.FullName, Contact.Phone, Contact.Email, Contact.Relationship,
+            Contact.IsGuardian, Contact.IsEmergencyContact, Contact.Pickup, Contact.PickupNote);
+        if (editingLinkId is { } linkId)
+        {
+            await ChildrenData.UpdateContactAsync(linkId, input);
+        }
+        else
+        {
+            await ChildrenData.AddContactAsync(ChildId, input);
+        }
+        var name = Contact.FullName.Trim();
+        StopEditingContact();
+        return $"Saved {name}.";
+    });
+
+    private Task RemoveContactAsync(ContactRow contact) => RunAsync(async () =>
+    {
+        await ChildrenData.RemoveContactAsync(contact.LinkId);
+        if (editingLinkId == contact.LinkId)
+        {
+            StopEditingContact();
+        }
+        return $"Removed {contact.FullName} from this child.";
+    });
+
+    private async Task RunAsync(Func<Task<string>> change)
+    {
+        status = null;
+        error = null;
+        busy = true;
+        try
+        {
+            var done = await change();
+            await LoadAsync();
+            status = done;
+        }
+        catch (ChildrenRefusedException refused)
+        {
+            error = refused.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed class DetailsForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's first name.")]
+        [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
+        public string FirstName { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's last name.")]
+        [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
+        public string LastName { get; set; } = "";
+
+        public string? PreferredName { get; set; }
+
+        public Guid? RoomId { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's date of birth.")]
+        public DateOnly? DateOfBirth { get; set; }
+
+        public DateOnly? StartDate { get; set; }
+    }
+
+    private sealed class AlertForm
+    {
+        public HealthAlertKind Kind { get; set; } = HealthAlertKind.Allergy;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter what the alert is about.")]
+        [System.ComponentModel.DataAnnotations.StringLength(HealthAlert.MaxNameLength)]
+        public string Name { get; set; } = "";
+
+        public bool IsSevere { get; set; }
+
+        [System.ComponentModel.DataAnnotations.StringLength(HealthAlert.MaxInstructionsLength)]
+        public string? Instructions { get; set; }
+    }
+
+    private sealed class ContactForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the contact's name.")]
+        [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Contact.MaxNameLength)]
+        public string FullName { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the relationship to the child.")]
+        [System.ComponentModel.DataAnnotations.StringLength(ChildContact.MaxRelationshipLength)]
+        public string Relationship { get; set; } = "";
+
+        public string? Phone { get; set; }
+
+        public string? Email { get; set; }
+
+        public bool IsGuardian { get; set; }
+
+        public bool IsEmergencyContact { get; set; }
+
+        public PickupPermission Pickup { get; set; } = PickupPermission.MayPickUp;
+
+        [System.ComponentModel.DataAnnotations.StringLength(ChildContact.MaxNoteLength)]
+        public string? PickupNote { get; set; }
+    }
 }

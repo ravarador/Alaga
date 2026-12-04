@@ -1,0 +1,22 @@
+.health-badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.health-badge {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: #fff8c5;
+    color: #6b4700;
+    border: 1px solid #d4a72c;
+}
+
+.health-badge.severe {
+    background: #ffebe9;
+    color: #a40e26;
+    border-color: #cf222e;
+}

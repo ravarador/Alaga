@@ -1,0 +1,23 @@
+@* A child's health alerts as badges, severe first. Used on every screen that shows a child, so an
+   allergy can't be missed on one of them (Milestone 1.1 checklist). *@
+
+@if (Badges.Count > 0)
+{
+    <span class="health-badges" data-testid="health-badges">
+        @foreach (var badge in Badges.OrderByDescending(b => b.IsSevere).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            <span class="@(badge.IsSevere ? "health-badge severe" : "health-badge")" data-testid="health-badge"
+                  title="@($"{badge.Kind}{(badge.IsSevere ? ", severe" : "")}")">
+                @if (badge.IsSevere)
+                {
+                    <span aria-hidden="true">⚠ </span><span class="visually-hidden">Severe: </span>
+                }
+                @badge.Name
+            </span>
+        }
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<HealthBadge> Badges { get; set; } = [];
+}
