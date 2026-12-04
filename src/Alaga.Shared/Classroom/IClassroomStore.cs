@@ -25,6 +25,13 @@ public interface IClassroomStore
     /// exception when the entry couldn't be sent and should be tried again.
     /// </summary>
     Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Calls <paramref name="onChanged"/> when the centre's attendance changes on another device,
+    /// until the result is disposed (Milestone 1.2, task 6). The screen then loads the day again.
+    /// A store that can't tell returns a watcher that never calls.
+    /// </summary>
+    IDisposable WatchChanges(Func<Task> onChanged);
 }
 
 /// <summary>The tablet was locked or revoked: the screen goes back to the lock screen.</summary>

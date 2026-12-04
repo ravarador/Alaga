@@ -1,23 +1,58 @@
-﻿<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+﻿@* Blazor's notice while the connection to the server is lost. On a classroom tablet it says
+   plainly what that means for check-ins and lists the entries that weren't confirmed when the
+   connection dropped (docs/design/phase-1-spike.md, section 2, rule 4; Milestone 1.2, task 6).
+   ReconnectModal.razor.js needs both buttons by their ids in either version. *@
 
-<dialog id="components-reconnect-modal" data-nosnippet>
+<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+@if (ForTablet)
+{
+    <script type="module" src="@Assets["js/tablet-reconnect.js"]"></script>
+}
+
+<dialog id="components-reconnect-modal" data-nosnippet data-testid="reconnect-notice">
     <div class="components-reconnect-container">
         <div class="components-rejoining-animation" aria-hidden="true">
             <div></div>
             <div></div>
         </div>
-        <p class="components-reconnect-first-attempt-visible">
-            Rejoining the server...
-        </p>
-        <p class="components-reconnect-repeated-attempt-visible">
-            Rejoin failed... trying again in <span id="components-seconds-to-next-attempt"></span> seconds.
-        </p>
-        <p class="components-reconnect-failed-visible">
-            Failed to rejoin.<br />Please retry or reload the page.
-        </p>
-        <button id="components-reconnect-button" class="components-reconnect-failed-visible">
-            Retry
-        </button>
+        @if (ForTablet)
+        {
+            <p class="components-reconnect-first-attempt-visible">
+                <strong>No connection to the server.</strong> Wait for this message to go away
+                before you tap anything: taps made now aren't sent.
+            </p>
+            <p class="components-reconnect-repeated-attempt-visible">
+                <strong>Still no connection.</strong> Trying again in
+                <span id="components-seconds-to-next-attempt"></span> seconds. Taps made now aren't sent.
+            </p>
+            <div id="tablet-waiting" class="tablet-waiting" hidden>
+                <p>Not confirmed when the connection dropped:</p>
+                <ul id="tablet-waiting-list" data-testid="reconnect-waiting"></ul>
+                <p>Check these once the connection is back.</p>
+            </div>
+            <p class="components-reconnect-failed-visible">
+                <strong>The connection didn't come back.</strong> Reload, then check today's list:
+                anything above that it doesn't show wasn't saved.
+            </p>
+            <button id="components-reconnect-button" class="components-reconnect-failed-visible">
+                Reload
+            </button>
+        }
+        else
+        {
+            <p class="components-reconnect-first-attempt-visible">
+                Rejoining the server...
+            </p>
+            <p class="components-reconnect-repeated-attempt-visible">
+                Rejoin failed... trying again in <span id="components-seconds-to-next-attempt"></span> seconds.
+            </p>
+            <p class="components-reconnect-failed-visible">
+                Failed to rejoin.<br />Please retry or reload the page.
+            </p>
+            <button id="components-reconnect-button" class="components-reconnect-failed-visible">
+                Retry
+            </button>
+        }
         <p class="components-pause-visible">
             The session has been paused by the server.
         </p>
@@ -29,3 +64,8 @@
         </p>
     </div>
 </dialog>
+
+@code {
+    /// <summary>True on a classroom tablet's pages.</summary>
+    [Parameter] public bool ForTablet { get; set; }
+}

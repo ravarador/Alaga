@@ -1,0 +1,71 @@
+using System.Collections.Concurrent;
+
+namespace Alaga.Web.Classroom;
+
+/// <summary>
+/// Tells the open classroom screens of a centre that its attendance changed, so a check-in on one
+/// tablet shows on the others within seconds (Milestone 1.2, task 6). In memory, in this web
+/// server: the screens are Interactive Server circuits on the same server. A second web server
+/// would need a backplane (a known gap in docs/STATUS.md).
+/// </summary>
+public sealed class ClassroomChanges
+{
+    private readonly ConcurrentDictionary<Guid, ConcurrentDictionary<Guid, Func<Task>>> watchers = new();
+
+    /// <summary>Calls <paramref name="onChanged"/> after each change at the centre until the result is disposed.</summary>
+    public IDisposable Watch(Guid centreId, Func<Task> onChanged)
+    {
+        ArgumentNullException.ThrowIfNull(onChanged);
+        var id = Guid.NewGuid();
+        watchers.GetOrAdd(centreId, _ => new()).TryAdd(id, onChanged);
+        return new Watcher(() =>
+        {
+            if (watchers.TryGetValue(centreId, out var centre))
+            {
+                centre.TryRemove(id, out _);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Tells the centre's watchers. Each runs on its own, and one that fails (a circuit that has
+    /// gone) doesn't stop the others or the caller.
+    /// </summary>
+    public void Publish(Guid centreId)
+    {
+        if (!watchers.TryGetValue(centreId, out var centre))
+        {
+            return;
+        }
+        foreach (var onChanged in centre.Values)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await onChanged();
+                }
+                catch (Exception)
+                {
+                    // The screen reloads on its next change or tap; nothing to do here.
+                }
+            });
+        }
+    }
+
+    /// <summary>How many screens watch a centre now. For tests.</summary>
+    public int WatcherCount(Guid centreId) => watchers.TryGetValue(centreId, out var centre) ? centre.Count : 0;
+
+    private sealed class Watcher(Action dispose) : IDisposable
+    {
+        private int disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref disposed, 1) == 0)
+            {
+                dispose();
+            }
+        }
+    }
+}

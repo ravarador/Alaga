@@ -113,7 +113,7 @@ else
                         {
                             <span class="muted"> (doesn't count toward the ratio)</span>
                         }
-                        <SavingNote Entry="pendingStaff" Now="now" />
+                        <SavingNote Entry="pendingStaff" Now="now" Description="@(pendingStaff is null ? null : Describe(pendingStaff.Entry))" />
                         <button type="button" class="secondary" aria-label="@($"Sign out {member.Name}")" @onclick="() => SignOut(member)">Sign out</button>
                     </li>
                 }
@@ -182,7 +182,7 @@ else
                         <span class="child-name" data-testid="child-name">@child.Name</span>
                         <HealthBadges Badges="child.Badges" />
                         <span class="child-status" data-testid="child-status">@StatusText(row, room)</span>
-                        <SavingNote Entry="row.Pending" Now="now" />
+                        <SavingNote Entry="row.Pending" Now="now" Description="@(row.Pending is null ? null : Describe(row.Pending.Entry))" />
                         @if (!row.IsPresent)
                         {
                             <button type="button" aria-label="@($"Check in {child.Name}")" @onclick="() => CheckIn(child, room)">Check in</button>
@@ -207,7 +207,10 @@ else
     private Guid? moveTo;
     private string? message;
     private ITimer? ticker;
+    private IDisposable? watcher;
     private bool sending;
+    private bool reloading;
+    private bool reloadAgain;
     private DateTimeOffset retryAt;
 
     /// <summary>How long the screen waits before sending an entry again after sending failed.</summary>
@@ -221,6 +224,8 @@ else
         if (firstRender)
         {
             ticker = Time.CreateTimer(_ => _ = InvokeAsync(TickAsync), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+            // Another tablet's entry: load the day again (task 6).
+            watcher = Store.WatchChanges(() => InvokeAsync(RefreshAsync));
         }
     }
 
@@ -250,6 +255,38 @@ else
         {
             loadError = "Today's attendance couldn't be loaded. Check the connection, then try again.";
         }
+        catch (Exception)
+        {
+            // The screen keeps the day it has; the next change or tap loads it again.
+        }
+    }
+
+    /// <summary>
+    /// Loads the day again after a change elsewhere. Changes that arrive while it loads are taken
+    /// in one more load, not one each.
+    /// </summary>
+    private async Task RefreshAsync()
+    {
+        if (reloading)
+        {
+            reloadAgain = true;
+            return;
+        }
+        reloading = true;
+        try
+        {
+            do
+            {
+                reloadAgain = false;
+                await LoadAsync();
+            }
+            while (reloadAgain);
+        }
+        finally
+        {
+            reloading = false;
+        }
+        StateHasChanged();
     }
 
     private void SelectRoom(Guid roomId)
@@ -428,7 +465,7 @@ else
         if (!failed)
         {
             // Everything is saved: take a fresh copy, which brings in other tablets' entries too.
-            await LoadAsync();
+            await RefreshAsync();
         }
         StateHasChanged();
     }
@@ -509,5 +546,9 @@ else
 
     private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 
-    public void Dispose() => ticker?.Dispose();
+    public void Dispose()
+    {
+        ticker?.Dispose();
+        watcher?.Dispose();
+    }
 }

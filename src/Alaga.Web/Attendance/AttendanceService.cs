@@ -2,6 +2,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Web.Children;
+using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
 using Alaga.Web.Tablets;
 using Microsoft.Data.SqlClient;
@@ -50,7 +51,9 @@ public sealed class AttendanceRefusedException(string message) : Exception(messa
 /// centre once a staff member unlocks them, which record the tablet and who unlocked it. Events go through the tenant-scoped context, so they stay in the organisation and land
 /// in the audit log.
 /// </summary>
-public sealed class AttendanceService(IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time)
+/// <remarks>Each event stored is announced through <see cref="ClassroomChanges"/>, so open room screens at the centre refresh (task 6).</remarks>
+public sealed class AttendanceService(
+    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, ClassroomChanges? changes = null)
 {
     /// <summary>
     /// How far ahead of the server's clock a device's clock may be. An event "from the future"
@@ -103,6 +106,7 @@ public sealed class AttendanceService(IDbContextFactory<AlagaDbContext> dbFactor
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            changes?.Publish(input.CentreId);
             return new AttendanceResult(AttendanceOutcome.Stored);
         }
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2627 })

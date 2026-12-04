@@ -108,6 +108,77 @@ public class ClassroomScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         Assert.Contains(events, e => e.Kind == Alaga.Ratios.AttendanceKind.StaffSignedIn && e.RoomId == busyBees);
     }
 
+    [Fact]
+    public async Task ACheckInOnOneTablet_ShowsOnAnotherWithinSeconds()
+    {
+        // 1.2 checklist: "Open the same room on two devices; a check-in on one shows on the other within seconds."
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Classroom");
+        var directorEmail = await TestAccounts.CreateAccountAsync(fixture, "classroom-live-director", Role.Director, organisation.Id, organisation.CentreId);
+        await AddRoomsChildrenAndStaffAsync(organisation);
+        var first = await UnlockedTabletAsync(directorEmail, "Busy Bees tablet", setPin: true);
+        var second = await UnlockedTabletAsync(directorEmail, "Front door tablet", setPin: false);
+        await Assertions.Expect(second.GetByTestId("tablet-name")).ToHaveTextAsync("Unlocked on Front door tablet");
+        foreach (var tablet in new[] { first, second })
+        {
+            await Assertions.Expect(Tab(tablet, "Busy Bees")).ToHaveAttributeAsync("aria-pressed", "true");
+            await Assertions.Expect(tablet.GetByTestId("room-count")).ToHaveTextAsync(["0", "0"]);
+        }
+
+        // A check-in on the first shows on the second without anyone touching it (5 seconds at most).
+        await first.GetByRole(AriaRole.Button, new() { Name = "Check in Ava Tester" }).ClickAsync();
+        await Assertions.Expect(second.GetByTestId("room-count")).ToHaveTextAsync(["1", "0"], new() { Timeout = 5_000 });
+        await Assertions.Expect(second.GetByTestId("child-row").Filter(new() { HasText = "Ava Tester" }).GetByTestId("child-status"))
+            .ToContainTextAsync("Here since");
+
+        // And the other way: staff signed in and a move on the second show on the first.
+        await second.GetByRole(AriaRole.Button, new() { Name = "Sign in to Busy Bees" }).ClickAsync();
+        await Assertions.Expect(first.GetByTestId("staff-in-room")).ToContainTextAsync("Grace Mensah", new() { Timeout = 5_000 });
+        await Assertions.Expect(first.GetByTestId("ratio-summary")).ToHaveTextAsync("1 child here · 1 staff member counting · 1 needed");
+        await second.GetByLabel("Select Ava Tester").CheckAsync();
+        await second.GetByLabel("Move to").SelectOptionAsync(new SelectOptionValue { Label = "Tiny Steps" });
+        await second.GetByRole(AriaRole.Button, new() { Name = "Move selected" }).ClickAsync();
+        await Assertions.Expect(first.GetByTestId("room-count")).ToHaveTextAsync(["0", "1"], new() { Timeout = 5_000 });
+    }
+
+    [Fact]
+    public async Task WhenTheConnectionDrops_TheTabletsNotice_ListsWhatWasntConfirmed()
+    {
+        // Phase-1 spike, section 2, rule 4. The browser can't cut Blazor's connection on cue, so the
+        // test raises Blazor's own "connection lost" event on the notice, as Blazor does.
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Classroom");
+        var directorEmail = await TestAccounts.CreateAccountAsync(fixture, "classroom-notice-director", Role.Director, organisation.Id, organisation.CentreId);
+        await AddRoomsChildrenAndStaffAsync(organisation);
+        var tablet = await UnlockedTabletAsync(directorEmail);
+        var notice = tablet.GetByTestId("reconnect-notice");
+        await Assertions.Expect(notice).Not.ToBeVisibleAsync();
+
+        // One entry still showing "Saving…" when the connection goes.
+        await tablet.EvaluateAsync("""
+            () => {
+                const note = document.createElement("span");
+                note.setAttribute("data-waiting", "Ben Tester checked in to Busy Bees");
+                document.querySelector("main").appendChild(note);
+                document.getElementById("components-reconnect-modal").dispatchEvent(
+                    new CustomEvent("components-reconnect-state-changed", { detail: { state: "show" } }));
+            }
+            """);
+
+        await Assertions.Expect(notice).ToBeVisibleAsync();
+        await Assertions.Expect(notice).ToContainTextAsync("No connection to the server.");
+        await Assertions.Expect(notice.GetByTestId("reconnect-waiting").Locator("li")).ToHaveTextAsync(["Ben Tester checked in to Busy Bees"]);
+        await tablet.EvaluateAsync("""
+            () => document.getElementById("components-reconnect-modal").dispatchEvent(
+                new CustomEvent("components-reconnect-state-changed", { detail: { state: "hide" } }))
+            """);
+        await Assertions.Expect(notice).Not.ToBeVisibleAsync();
+
+        // The office keeps Blazor's own notice.
+        var office = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
+        var page = await office.NewPageAsync();
+        await page.GotoAsync(WebUrl("/signin"));
+        await Assertions.Expect(page.Locator("#tablet-waiting")).ToHaveCountAsync(0);
+    }
+
     /// <summary>Busy Bees (toddlers) with eleven toddlers, Tiny Steps (infants) with none; Grace and Sam on staff.</summary>
     private async Task<(Guid BusyBees, Guid TinySteps)> AddRoomsChildrenAndStaffAsync(TestOrganisation organisation)
     {
@@ -152,8 +223,8 @@ public class ClassroomScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         return (busyBees.Id, tinySteps.Id);
     }
 
-    /// <summary>The director sets Grace's PIN and registers this browser as a tablet; Grace unlocks it.</summary>
-    private async Task<IPage> UnlockedTabletAsync(string directorEmail)
+    /// <summary>The director sets Grace's PIN (the first time) and registers a new browser as a tablet; Grace unlocks it.</summary>
+    private async Task<IPage> UnlockedTabletAsync(string directorEmail, string tabletName = "Busy Bees tablet", bool setPin = true)
     {
         var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
         var page = await context.NewPageAsync();
@@ -164,12 +235,15 @@ public class ClassroomScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.WaitForURLAsync(WebUrl("/app"));
 
         await page.GotoAsync(WebUrl("/app/tablets"));
-        await page.GetByLabel("Staff member").SelectOptionAsync(new SelectOptionValue { Label = "Grace Mensah (Classroom Main)" });
-        await page.GetByLabel("New PIN").FillAsync("2468");
-        await page.GetByLabel("The same PIN again").FillAsync("2468");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Set PIN" }).ClickAsync();
-        await Assertions.Expect(page.GetByTestId("tablets-status")).ToHaveTextAsync("PIN set.");
-        await page.GetByLabel("Tablet name").FillAsync("Busy Bees tablet");
+        if (setPin)
+        {
+            await page.GetByLabel("Staff member").SelectOptionAsync(new SelectOptionValue { Label = "Grace Mensah (Classroom Main)" });
+            await page.GetByLabel("New PIN").FillAsync("2468");
+            await page.GetByLabel("The same PIN again").FillAsync("2468");
+            await page.GetByRole(AriaRole.Button, new() { Name = "Set PIN" }).ClickAsync();
+            await Assertions.Expect(page.GetByTestId("tablets-status")).ToHaveTextAsync("PIN set.");
+        }
+        await page.GetByLabel("Tablet name").FillAsync(tabletName);
         await page.GetByRole(AriaRole.Button, new() { Name = "Use this device as a tablet" }).ClickAsync();
         await page.WaitForURLAsync(url => url.EndsWith("/tablet?registered=true"));
 

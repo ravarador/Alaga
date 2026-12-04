@@ -149,6 +149,36 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public async Task AnEntryFromAnotherTablet_ShowsWithoutATap_AndTheScreenStopsWatchingWhenClosed()
+    {
+        var screen = Render<RoomScreen>();
+        Assert.Single(store.Watchers);
+
+        await store.ChangedElsewhereAsync(new ClassroomEntry(
+            Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow(), ChildId: Toddlers[2].Id, RoomId: BusyBees.Id));
+
+        screen.WaitForAssertion(() => Assert.Equal("1", screen.FindAll("[data-testid=room-count]")[0].TextContent));
+        Assert.Equal("Here since 10:00 AM", screen.FindAll("[data-testid=child-status]")[2].TextContent);
+
+        await DisposeComponentsAsync();
+        Assert.Empty(store.Watchers);
+    }
+
+    [Fact]
+    public void AnUnconfirmedEntry_IsNamedForTheReconnectNotice()
+    {
+        store.Next = _ => new TaskCompletionSource<ClassroomSaveResult>().Task;
+        var screen = Render<RoomScreen>();
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        Button(screen, "Sign in to Busy Bees").Click();
+
+        Assert.Equal(
+            ["Grace Mensah signed in to Busy Bees", "Toddler 1 checked in to Busy Bees"],
+            screen.FindAll("[data-waiting]").Select(e => e.GetAttribute("data-waiting")));
+    }
+
+    [Fact]
     public void ALockedTablet_GoesBackToTheLockScreen()
     {
         var screen = Render<RoomScreen>(p => p.Add(s => s.LockedUrl, "/tablet"));
@@ -192,6 +222,32 @@ public class RoomScreenTests : BunitContext
 
         public int FailLoads { get; set; }
 
+        public List<Func<Task>> Watchers { get; } = [];
+
+        /// <summary>Entries another tablet saved, which this screen hasn't seen.</summary>
+        public List<ClassroomEntry> SavedElsewhere { get; } = [];
+
+        public IDisposable WatchChanges(Func<Task> onChanged)
+        {
+            Watchers.Add(onChanged);
+            return new Unwatch(() => Watchers.Remove(onChanged));
+        }
+
+        /// <summary>Another device saved an entry: tell the screens watching.</summary>
+        public async Task ChangedElsewhereAsync(ClassroomEntry entry)
+        {
+            SavedElsewhere.Add(entry);
+            foreach (var watcher in Watchers.ToList())
+            {
+                await watcher();
+            }
+        }
+
+        private sealed class Unwatch(Action action) : IDisposable
+        {
+            public void Dispose() => action();
+        }
+
         public Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default)
         {
             if (FailLoads > 0)
@@ -200,7 +256,7 @@ public class RoomScreenTests : BunitContext
                 throw new HttpRequestException("No connection");
             }
             // Received in the order sent, as the server would stamp them.
-            return Task.FromResult(Day with { Events = [.. Saved.Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))] });
+            return Task.FromResult(Day with { Events = [.. Saved.Concat(SavedElsewhere).Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))] });
         }
 
         public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
