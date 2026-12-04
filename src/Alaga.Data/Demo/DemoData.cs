@@ -40,7 +40,12 @@ public static class DemoData
 
     public static readonly DemoRoom PreschoolRoom = new(new("0a1a6a00-0000-4000-8000-000000000112"), "Little Explorers", AgeGroup.Preschool, 24);
 
-    public static readonly IReadOnlyList<DemoRoom> Rooms = [ToddlerRoom, PreschoolRoom];
+    public static readonly DemoRoom InfantRoom = new(new("0a1a6a00-0000-4000-8000-000000000113"), "Tiny Steps", AgeGroup.Infant, 10);
+
+    public static readonly DemoRoom KindergartenRoom = new(new("0a1a6a00-0000-4000-8000-000000000114"), "Kinder Club", AgeGroup.Kindergarten, 26);
+
+    /// <summary>One room per age group up to kindergarten, so the sample spreadsheet's 40 children each have a room.</summary>
+    public static readonly IReadOnlyList<DemoRoom> Rooms = [ToddlerRoom, PreschoolRoom, InfantRoom, KindergartenRoom];
 
     /// <summary>
     /// A child at the demo centre. The age is in months on the day the demo data is first added,

@@ -5,6 +5,7 @@ using Alaga.Data.Tenancy;
 using Alaga.Shared;
 using Alaga.Shared.Status;
 using Alaga.Web;
+using Alaga.Web.Children.Import;
 using Alaga.Web.Components;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
@@ -78,6 +79,7 @@ builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options
 builder.Services.AddScoped<InvitationService>();
 builder.Services.AddScoped<Alaga.Web.Setup.SetupService>();
 builder.Services.AddScoped<Alaga.Web.Children.ChildrenService>();
+builder.Services.AddScoped<Alaga.Web.Children.Import.ChildImportService>();
 builder.Services.AddScoped<Alaga.Web.Auditing.AuditLogReader>();
 
 // Reset links stop working after a few hours (see PasswordResetLinks).
@@ -121,6 +123,7 @@ app.MapDefaultEndpoints();
 app.MapSignOutEndpoint();
 app.MapPasskeyEndpoints();
 app.MapOrganisationSwitchEndpoint();
+app.MapChildImportTemplate();
 if (app.Environment.IsDevelopment())
 {
     app.MapDevelopmentOutbox();
