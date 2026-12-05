@@ -1,0 +1,29 @@
+@using System.Globalization
+@using Alaga.Web.Announcements
+
+@* Milestone 1.5, task 2: announcements that reached a family, newest first. *@
+
+<section aria-labelledby="announcements-heading" data-testid="family-announcements">
+    <h2 id="announcements-heading">Announcements</h2>
+    @if (Items.Count == 0)
+    {
+        <p data-testid="no-family-announcements">No announcements from the centre in the last @((int)AnnouncementService.ShownFor.TotalDays) days.</p>
+    }
+    else
+    {
+        <ul class="announcements">
+            @foreach (var item in Items)
+            {
+                <li data-testid="family-announcement">
+                    <strong data-testid="family-announcement-title">@item.Title</strong>
+                    <span class="muted">@item.From, @item.CentreName@(item.RoomName is null ? "" : $", to the families in {item.RoomName}") · @item.SentAt.ToString("dddd, MMMM d, h:mm tt", CultureInfo.InvariantCulture)</span>
+                    <p data-testid="family-announcement-text">@item.Text</p>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FamilyAnnouncement> Items { get; set; } = [];
+}

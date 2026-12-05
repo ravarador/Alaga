@@ -97,6 +97,112 @@ namespace Alaga.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Announcement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CancelledAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CancelledByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("EmailCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("SendAtLocal")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTimeOffset?>("SentAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("TimeZoneId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CentreId", "CreatedAtUtc");
+
+                    b.HasIndex("CentreId", "RoomId");
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.HasIndex("SentAtUtc", "CancelledAtUtc");
+
+                    b.ToTable("Announcements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Announcements_SentOrCancelled", "[SentAtUtc] IS NULL OR [CancelledAtUtc] IS NULL");
+
+                            t.HasCheckConstraint("CK_Announcements_Text", "LEN([Text]) > 0");
+
+                            t.HasCheckConstraint("CK_Announcements_Title", "LEN([Title]) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.AnnouncementRecipient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AnnouncementId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId");
+
+                    b.HasIndex("AnnouncementId", "ChildId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganisationId", "AnnouncementId");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.ToTable("AnnouncementRecipients", (string)null);
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.AttendanceEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1616,6 +1722,47 @@ namespace Alaga.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Announcement", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Room", null)
+                        .WithMany()
+                        .HasForeignKey("CentreId", "RoomId")
+                        .HasPrincipalKey("CentreId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Alaga.Data.Entities.Centre", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.AnnouncementRecipient", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Announcement", "Announcement")
+                        .WithMany("Recipients")
+                        .HasForeignKey("OrganisationId", "AnnouncementId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Announcement");
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.AttendanceEvent", b =>
                 {
                     b.HasOne("Alaga.Data.Entities.Organisation", null)
@@ -2217,6 +2364,11 @@ namespace Alaga.Data.Migrations
             modelBuilder.Entity("Alaga.Data.Entities.AlagaUser", b =>
                 {
                     b.Navigation("RoleAssignments");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.Announcement", b =>
+                {
+                    b.Navigation("Recipients");
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.Centre", b =>

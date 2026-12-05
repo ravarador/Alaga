@@ -119,8 +119,8 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
 
     /// <summary>Milestone 0.2, task 5: each test login sees a different menu.</summary>
     [Theory]
-    [InlineData("owner@demo.alaga.test", "Today|Rooms|Children|Staff|Tablets|Menus|Daily reports|Billing|People|Organisation|Audit log")]
-    [InlineData("director@demo.alaga.test", "Today|Rooms|Children|Staff|Tablets|Menus|Daily reports|Billing|People|Audit log")]
+    [InlineData("owner@demo.alaga.test", "Today|Rooms|Children|Staff|Tablets|Menus|Daily reports|Announcements|Billing|People|Organisation|Audit log")]
+    [InlineData("director@demo.alaga.test", "Today|Rooms|Children|Staff|Tablets|Menus|Daily reports|Announcements|Billing|People|Audit log")]
     [InlineData("educator@demo.alaga.test", "Today|Rooms|Children")]
     [InlineData("billing@demo.alaga.test", "Today|Billing")]
     [InlineData("parent@demo.alaga.test", "Today|My children")]
@@ -145,6 +145,7 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
     [InlineData("director@demo.alaga.test", "/app/organisation")]
     [InlineData("educator@demo.alaga.test", "/app/people")]
     [InlineData("educator@demo.alaga.test", "/app/staff")]
+    [InlineData("educator@demo.alaga.test", "/app/announcements")]
     [InlineData("billing@demo.alaga.test", "/app/staff")]
     public async Task PageOutsideTheMenu_IsNotAllowed(string email, string address)
     {

@@ -174,6 +174,39 @@ public static class AuditWords
             }
             return ($"Message {(fromFamily ? "from the family" : "to the family")}: {currentName ?? "a child"}", messageDetails);
         }
+        if (entityType == "Announcement")
+        {
+            // Milestone 1.5, task 2: "Announcement scheduled: Closed Monday", then "sent" or "cancelled".
+            var announcementTitle = Value(changes, "Title", "new") ?? currentName ?? "an announcement";
+            if (action == AuditAction.Added)
+            {
+                var announcementDetails = new List<string>();
+                if (Value(changes, "SendAtLocal", "new") is { } at
+                    && DateTime.TryParse(at, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var sendAt))
+                {
+                    announcementDetails.Add($"To go: {Alaga.Web.Announcements.AnnouncementService.Describe(sendAt)}");
+                }
+                if (Value(changes, "Text", "new") is { } words)
+                {
+                    announcementDetails.Add($"Announcement: {words}");
+                }
+                return ($"Announcement written: {announcementTitle}", announcementDetails);
+            }
+            if (Value(changes, "SentAtUtc", "new") is not null)
+            {
+                var emailCount = Value(changes, "EmailCount", "new");
+                return ($"Announcement sent: {announcementTitle}", emailCount is null ? [] : [$"Emails: {emailCount}"]);
+            }
+            if (Value(changes, "CancelledAtUtc", "new") is not null)
+            {
+                return ($"Announcement cancelled: {announcementTitle}", []);
+            }
+            return ($"Announcement changed: {announcementTitle}", []);
+        }
+        if (entityType == "AnnouncementRecipient")
+        {
+            return ($"Announcement reached the family of: {currentName ?? "a child"}", []);
+        }
         if (entityType == "MessageThread")
         {
             return (action == AuditAction.Added
@@ -569,6 +602,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("HealthAlert", a.Id.ToString())] = a.Name;
         }
+        foreach (var a in await db.Announcements.Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, a.Title }).ToListAsync(cancellationToken))
+        {
+            names[("Announcement", a.Id.ToString())] = a.Title;
+        }
         foreach (var m in await db.Staff.Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, m.FullName }).ToListAsync(cancellationToken))
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
@@ -625,7 +662,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread")
+        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         // A message is named by its conversation's child (Milestone 1.5, task 1).
@@ -694,6 +731,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "Photo" => AuditWords.CentreIn(entry.Changes),
             "MessageThread" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.MessageThreads.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "Announcement" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.Announcements.Where(a => a.Id == id).Select(a => (Guid?)a.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "AnnouncementRecipient" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
             "Message" => await db.MessageThreads.Where(t => t.Id == AuditWords.IdIn(entry.Changes, "ThreadId")).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "HealthAlert" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.HealthAlerts.Where(a => a.Id == id).Select(a => (Guid?)a.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),

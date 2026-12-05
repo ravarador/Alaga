@@ -3,6 +3,7 @@
 @attribute [ExcludeFromInteractiveRouting]
 @using Alaga.Web.Family
 @inject FamilyService FamilyData
+@inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
 
 @* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
    works the same on a weak phone signal (docs/design/phase-1-spike.md, section 2). *@
@@ -35,13 +36,17 @@ else
             </li>
         }
     </ul>
+
+    <FamilyAnnouncements Items="announcements" />
 }
 
 @code {
     private IReadOnlyList<FamilyChild> children = [];
+    private IReadOnlyList<Alaga.Web.Announcements.FamilyAnnouncement> announcements = [];
 
     protected override async Task OnInitializedAsync()
     {
         children = await FamilyData.LoadMyChildrenAsync();
+        announcements = children.Count == 0 ? [] : await AnnouncementData.ForFamilyAsync();
     }
 }

@@ -1,0 +1,24 @@
+.announcements {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+    max-width: 40rem;
+}
+
+.announcements li {
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #d0d7de;
+    border-left: 4px solid #0f5e5a;
+    border-radius: 8px;
+}
+
+.announcements .muted {
+    display: block;
+    color: #59636e;
+}
+
+.announcements p {
+    margin: 0.3rem 0 0;
+    white-space: pre-wrap;
+}
