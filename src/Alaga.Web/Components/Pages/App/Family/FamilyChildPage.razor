@@ -40,6 +40,18 @@ else
         </section>
     }
 
+    <section aria-labelledby="photos-heading">
+        <h2 id="photos-heading">Photos</h2>
+        @if (photos.Count == 0)
+        {
+            <p data-testid="no-family-photos">No photos of @child.FirstName were shared in the last @((int)FamilyService.PhotosShownFor.TotalDays) days.</p>
+        }
+        else
+        {
+            <FamilyPhotos Photos="photos" ShowDay="true" />
+        }
+    </section>
+
     <section aria-labelledby="details-heading">
         <h2 id="details-heading">Details</h2>
         <dl class="details" data-testid="family-child-details">
@@ -105,6 +117,7 @@ else
     private IReadOnlyList<DateOnly> reportDays = [];
     private IReadOnlyList<FamilySupplyAlert> supplyAlerts = [];
     private string? photoConsent;
+    private IReadOnlyList<FamilyPhoto> photos = [];
 
     protected override async Task OnParametersSetAsync()
     {
@@ -112,5 +125,6 @@ else
         reportDays = child is null ? [] : await FamilyData.SentReportDaysAsync(ChildId);
         supplyAlerts = child is null ? [] : await FamilyData.SupplyAlertsAsync(ChildId);
         photoConsent = child is null ? null : await FamilyData.PhotoConsentTextAsync(ChildId);
+        photos = child is null ? [] : await FamilyData.RecentPhotosAsync(ChildId);
     }
 }

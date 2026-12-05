@@ -1,0 +1,28 @@
+@using System.Globalization
+@using Alaga.Web.Family
+
+@* Milestone 1.4, task 3: room photos a family may see, on the child's page and in a sent report.
+   Each link works for 15 minutes and only for the signed-in parent it was made for; reloading the
+   page makes new ones. The other children in a photo aren't named. *@
+
+<ul class="family-photos" data-testid="family-photos">
+    @foreach (var photo in Photos)
+    {
+        var when = photo.TakenAt.ToString(ShowDay ? "dddd, MMMM d, h:mm tt" : "h:mm tt", CultureInfo.InvariantCulture);
+        <li data-testid="family-photo">
+            @if (photo.Url is not null)
+            {
+                <img src="@photo.Url" alt="@($"{photo.Caption ?? "Photo"}, {when}")" loading="lazy" />
+            }
+            <span class="caption" data-testid="family-photo-caption">@(photo.Caption ?? "Photo")</span>
+            <span class="muted" data-testid="family-photo-time">@when</span>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<FamilyPhoto> Photos { get; set; } = [];
+
+    /// <summary>Show the day as well as the time: on the child's page, not in one day's report.</summary>
+    [Parameter] public bool ShowDay { get; set; }
+}
