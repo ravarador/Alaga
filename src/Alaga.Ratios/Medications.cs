@@ -1,0 +1,149 @@
+using System.Globalization;
+
+namespace Alaga.Ratios;
+
+/// <summary>
+/// A guardian's written authorization for the centre to give their child a medication (Milestone
+/// 1.6, task 4), as the family's form sends it: the medication, the amount, the times of day to give
+/// it and the dates it covers.
+/// </summary>
+/// <remarks>
+/// O. Reg. 137/15, s. 40(1)(d), read on e-Laws on Dec 5, 2026: a drug or medication is given to a
+/// child only where a parent gives written authorization, with "a schedule that sets out the times
+/// the drug or medication is to be given and amounts to be administered". So an authorization always
+/// has at least one time and an amount; "as needed" isn't offered.
+/// </remarks>
+/// <param name="Medication">The medication's name, as on the pharmacy label, for example "Amoxicillin 250 mg/5 mL".</param>
+/// <param name="Amount">How much to give each time, for example "5 mL".</param>
+/// <param name="Times">The times of day to give it, in the centre's local time.</param>
+/// <param name="Instructions">Anything else staff should know, for example "with food"; optional.</param>
+/// <param name="StartsOn">The first day it may be given, in the centre's calendar.</param>
+/// <param name="EndsOn">The last day it may be given.</param>
+public sealed record MedicationAuthorizationInput(
+    string Medication, string Amount, IReadOnlyList<TimeOnly> Times, string? Instructions, DateOnly StartsOn, DateOnly EndsOn);
+
+/// <summary>
+/// The shape of a medication authorization. The lengths, the number of times a day and how long one
+/// may run are this app's limits, to catch typing mistakes, not a regulation's.
+/// </summary>
+public static class MedicationRules
+{
+    public const int MaxMedicationLength = 200;
+
+    public const int MaxAmountLength = 100;
+
+    public const int MaxInstructionsLength = 1000;
+
+    /// <summary>The most times a day one authorization lists.</summary>
+    public const int MaxTimes = 4;
+
+    /// <summary>The longest one authorization may run, first day to last, in days.</summary>
+    public const int MaxDays = 366;
+
+    /// <summary>The authorization with its text trimmed, its times in order without repeats, and empty instructions taken out.</summary>
+    public static MedicationAuthorizationInput Tidy(MedicationAuthorizationInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return input with
+        {
+            Medication = input.Medication?.Trim() ?? "",
+            Amount = input.Amount?.Trim() ?? "",
+            Times = (input.Times ?? []).Select(t => new TimeOnly(t.Hour, t.Minute)).Distinct().Order().ToList(),
+            Instructions = string.IsNullOrWhiteSpace(input.Instructions) ? null : input.Instructions.Trim(),
+        };
+    }
+
+    /// <summary>
+    /// What is wrong with an authorization, in words for the guardian, or null when it can be stored.
+    /// <paramref name="today"/> is the centre's day. Check it tidied.
+    /// </summary>
+    public static string? Check(MedicationAuthorizationInput input, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (string.IsNullOrWhiteSpace(input.Medication))
+        {
+            return "Say which medication, as on its label.";
+        }
+        if (input.Medication.Length > MaxMedicationLength)
+        {
+            return $"The medication's name is longer than {MaxMedicationLength} characters.";
+        }
+        if (string.IsNullOrWhiteSpace(input.Amount))
+        {
+            return "Say how much to give each time, for example 5 mL.";
+        }
+        if (input.Amount.Length > MaxAmountLength)
+        {
+            return $"The amount is longer than {MaxAmountLength} characters.";
+        }
+        if (input.Times.Count == 0)
+        {
+            return "Give at least one time of day to give it.";
+        }
+        if (input.Times.Count > MaxTimes)
+        {
+            return $"Give at most {MaxTimes} times a day.";
+        }
+        if (input.Instructions is { Length: > MaxInstructionsLength })
+        {
+            return $"The instructions are longer than {MaxInstructionsLength} characters.";
+        }
+        if (input.StartsOn < today)
+        {
+            return "The first day can't be in the past.";
+        }
+        if (input.EndsOn < input.StartsOn)
+        {
+            return "The last day can't be before the first day.";
+        }
+        if (input.EndsOn.DayNumber - input.StartsOn.DayNumber + 1 > MaxDays)
+        {
+            return $"An authorization covers at most {MaxDays} days. Give a new one after that.";
+        }
+        return null;
+    }
+
+    /// <summary>The times as stored: "09:00,13:30".</summary>
+    public static string FormatTimes(IEnumerable<TimeOnly> times) =>
+        string.Join(",", times.Select(t => t.ToString("HH:mm", CultureInfo.InvariantCulture)));
+
+    /// <summary>The times as stored, read back.</summary>
+    public static IReadOnlyList<TimeOnly> ParseTimes(string? stored) =>
+        string.IsNullOrWhiteSpace(stored)
+            ? []
+            : stored.Split(',').Select(t => TimeOnly.ParseExact(t, "HH:mm", CultureInfo.InvariantCulture)).ToList();
+
+    /// <summary>"9:00 AM and 1:30 PM", for people.</summary>
+    public static string TimesText(IReadOnlyList<TimeOnly> times)
+    {
+        ArgumentNullException.ThrowIfNull(times);
+        var words = times.Select(t => t.ToString("h:mm tt", CultureInfo.InvariantCulture)).ToList();
+        return words.Count switch
+        {
+            0 => "no times",
+            1 => words[0],
+            _ => string.Join(", ", words[..^1]) + " and " + words[^1],
+        };
+    }
+
+    /// <summary>"December 7 to 14, 2026", "December 28, 2026 to January 4, 2027", or one day.</summary>
+    public static string DatesText(DateOnly startsOn, DateOnly endsOn)
+    {
+        var c = CultureInfo.InvariantCulture;
+        if (startsOn == endsOn)
+        {
+            return startsOn.ToString("MMMM d, yyyy", c);
+        }
+        if (startsOn.Year != endsOn.Year)
+        {
+            return $"{startsOn.ToString("MMMM d, yyyy", c)} to {endsOn.ToString("MMMM d, yyyy", c)}";
+        }
+        return startsOn.Month == endsOn.Month
+            ? $"{startsOn.ToString("MMMM d", c)} to {endsOn.ToString("d, yyyy", c)}"
+            : $"{startsOn.ToString("MMMM d", c)} to {endsOn.ToString("MMMM d, yyyy", c)}";
+    }
+
+    /// <summary>Whether an authorization lets staff give the medication on <paramref name="day"/>: within its dates and not ended.</summary>
+    public static bool CoversDay(DateOnly startsOn, DateOnly endsOn, bool ended, DateOnly day) =>
+        !ended && day >= startsOn && day <= endsOn;
+}

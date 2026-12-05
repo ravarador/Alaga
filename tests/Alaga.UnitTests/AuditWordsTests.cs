@@ -398,4 +398,28 @@ public class AuditWordsTests
             """{"AgeGroup":{"new":"Toddler"},"LicensedCapacity":{"new":12},"Name":{"new":"Toddler 2"},"SleepCheckMinutes":{"new":null}}""", currentName: null);
         Assert.Equal(["Age group: toddler", "Licensed capacity: 12"], details);
     }
+
+    [Fact]
+    public void AMedicationAuthorization_AndItsEnd_AreInWords()
+    {
+        // Milestone 1.6, task 4.
+        var added = """
+            {"Medication":{"new":"Amoxicillin"},"Amount":{"new":"5 mL"},"Times":{"new":"09:00,13:30"},"Instructions":{"new":"With food"},
+             "StartsOn":{"new":"2026-12-07"},"EndsOn":{"new":"2026-12-13"},"AuthorizedByName":{"new":"Ana Santos"},
+             "AuthorizedByRelationship":{"new":"Mother"},"ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"}}
+            """;
+        var (summary, details) = AuditWords.Describe("MedicationAuthorization", AuditAction.Added, added, currentName: "Maya Santos|Amoxicillin");
+        Assert.Equal("Medication authorized: Maya Santos, Amoxicillin", summary);
+        Assert.Equal(
+            ["How much and when: 5 mL at 9:00 AM and 1:30 PM", "Dates: December 7 to 13, 2026", "Instructions: With food", "Authorized by: Ana Santos (Mother)"],
+            details);
+
+        (summary, details) = AuditWords.Describe("MedicationAuthorization", AuditAction.Modified,
+            """{"EndedAtUtc":{"old":null,"new":"2026-12-09T15:00:00+00:00"},"EndedByName":{"old":null,"new":"Dana Director"}}""", "Maya Santos|Amoxicillin");
+        Assert.Equal("Medication authorization ended: Maya Santos, Amoxicillin", summary);
+        Assert.Equal(["Ended by: Dana Director"], details);
+
+        Assert.Equal("Medication authorization ended: a child", AuditWords.Describe("MedicationAuthorization", AuditAction.Modified,
+            """{"EndedAtUtc":{"old":null,"new":"2026-12-09T15:00:00+00:00"}}""", currentName: null).Summary);
+    }
 }

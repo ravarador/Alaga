@@ -103,6 +103,7 @@ builder.Services.AddScoped<Alaga.Web.Family.FamilyService>();
 builder.Services.AddScoped<Alaga.Web.Family.FamilyEmailSettingsService>();
 builder.Services.AddScoped<Alaga.Web.Messages.MessageService>();
 builder.Services.AddScoped<Alaga.Web.Incidents.IncidentService>();
+builder.Services.AddScoped<Alaga.Web.Medications.MedicationService>();
 builder.Services.AddScoped<Alaga.Web.Announcements.AnnouncementService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
 builder.Services.AddScoped<Alaga.Web.Reports.ReportService>();

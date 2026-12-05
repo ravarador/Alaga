@@ -114,6 +114,8 @@ public class AlagaDbContext(
 
     public DbSet<IncidentPdf> IncidentPdfs => Set<IncidentPdf>();
 
+    public DbSet<MedicationAuthorization> MedicationAuthorizations => Set<MedicationAuthorization>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -1040,8 +1042,9 @@ public class AlagaDbContext(
                 t.HasCheckConstraint("CK_Incidents_WhatHappened", "LEN([WhatHappened]) > 0");
                 // An injury always says what first aid was given (IncidentRules).
                 t.HasCheckConstraint("CK_Incidents_FirstAid", "[Injury] IS NULL OR [FirstAid] IS NOT NULL");
-                // A signature has its time and the name typed, or neither.
-                t.HasCheckConstraint("CK_Incidents_Signed", "([SignedAtUtc] IS NULL AND [SignedByName] IS NULL) OR ([SignedAtUtc] IS NOT NULL AND LEN([SignedByName]) > 0)");
+                // A signature has its time and the name typed, or neither. LEN of a null name is
+                // unknown, which a check lets through, so the name is also checked for null.
+                t.HasCheckConstraint("CK_Incidents_Signed", "([SignedAtUtc] IS NULL AND [SignedByName] IS NULL) OR ([SignedAtUtc] IS NOT NULL AND [SignedByName] IS NOT NULL AND LEN([SignedByName]) > 0)");
                 // A signed report is never changed (task 2).
                 t.HasTrigger("TR_Incidents_SignedStays");
             });
@@ -1102,6 +1105,52 @@ public class AlagaDbContext(
 
             // One PDF per report.
             entity.HasIndex(e => e.IncidentId).IsUnique();
+        });
+
+        modelBuilder.Entity<MedicationAuthorization>(entity =>
+        {
+            entity.ToTable("MedicationAuthorizations", t =>
+            {
+                t.HasCheckConstraint("CK_MedicationAuthorizations_Medication", "LEN([Medication]) > 0");
+                t.HasCheckConstraint("CK_MedicationAuthorizations_Amount", "LEN([Amount]) > 0");
+                // At least one time of day (O. Reg. 137/15, s. 40(1)(d)), as "HH:mm" separated by commas.
+                t.HasCheckConstraint("CK_MedicationAuthorizations_Times", "LEN([Times]) >= 5");
+                t.HasCheckConstraint("CK_MedicationAuthorizations_Dates", "[EndsOn] >= [StartsOn]");
+                t.HasCheckConstraint("CK_MedicationAuthorizations_Signed", "LEN([AuthorizedByName]) > 0");
+                // An end has its time and who ended it, or neither.
+                t.HasCheckConstraint("CK_MedicationAuthorizations_Ended", "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND [EndedByName] IS NOT NULL AND LEN([EndedByName]) > 0)");
+                // Never changed or deleted: it can only be ended, once.
+                t.HasTrigger("TR_MedicationAuthorizations_Kept");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Medication).HasMaxLength(MedicationRules.MaxMedicationLength);
+            entity.Property(e => e.Amount).HasMaxLength(MedicationRules.MaxAmountLength);
+            entity.Property(e => e.Times).HasMaxLength(6 * MedicationRules.MaxTimes);
+            entity.Property(e => e.Instructions).HasMaxLength(MedicationRules.MaxInstructionsLength);
+            entity.Property(e => e.AuthorizedByName).HasMaxLength(MedicationAuthorization.MaxNameLength);
+            entity.Property(e => e.AuthorizedByRelationship).HasMaxLength(MedicationAuthorization.MaxNameLength);
+            entity.Property(e => e.EndedByName).HasMaxLength(MedicationAuthorization.MaxNameLength);
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the child must be the authorization's own organisation's.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A child's authorizations, latest first.
+            entity.HasIndex(e => new { e.ChildId, e.StartsOn });
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

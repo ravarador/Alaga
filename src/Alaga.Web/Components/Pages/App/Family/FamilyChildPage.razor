@@ -6,6 +6,7 @@
 @inject FamilyService FamilyData
 @inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
 @inject Alaga.Web.Incidents.IncidentService IncidentData
+@inject Alaga.Web.Medications.MedicationService MedicationData
 
 @* Milestone 1.1, task 6: one of a parent's children, read only. Other contacts, the pickup list
    and staff notes about pickups are deliberately not shown here. *@
@@ -65,6 +66,28 @@ else
             </ul>
         </section>
     }
+
+    @* Milestone 1.6, task 4: the medication the family authorized the centre to give, and where to authorize more. *@
+    <section aria-labelledby="medication-heading" data-testid="family-medication-summary">
+        <h2 id="medication-heading">Medication</h2>
+        @{
+            var current = medications?.Authorizations.Where(m => m.StateOn(medications.Today) is Alaga.Web.Medications.MedicationState.Current or Alaga.Web.Medications.MedicationState.Upcoming).ToList() ?? [];
+        }
+        @if (current.Count == 0)
+        {
+            <p data-testid="no-current-medication">The centre has no medication to give @child.FirstName.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var m in current)
+                {
+                    <li data-testid="family-current-medication"><strong>@m.Medication</strong>: @m.ScheduleText, @m.DatesText</li>
+                }
+            </ul>
+        }
+        <p><a href="@Alaga.Web.Medications.MedicationService.FamilyMedicationsPath(child.Id).TrimStart('/')" data-testid="family-medications-link">Authorize a medication, or see past ones</a></p>
+    </section>
 
     <FamilyAnnouncements Items="announcements" />
 
@@ -153,6 +176,7 @@ else
     private IReadOnlyList<FamilyPhoto> photos = [];
     private IReadOnlyList<Alaga.Web.Announcements.FamilyAnnouncement> announcements = [];
     private IReadOnlyList<Alaga.Web.Incidents.FamilyIncident> incidents = [];
+    private Alaga.Web.Medications.FamilyMedications? medications;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -163,5 +187,6 @@ else
         photos = child is null ? [] : await FamilyData.RecentPhotosAsync(ChildId);
         announcements = child is null ? [] : await AnnouncementData.ForFamilyAsync(ChildId);
         incidents = child is null ? [] : await IncidentData.ForFamilyAsync(ChildId) ?? [];
+        medications = child is null ? null : await MedicationData.ForFamilyAsync(ChildId);
     }
 }

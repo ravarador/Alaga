@@ -381,6 +381,12 @@ public class IncidentSignatureDatabaseTests(AspireAppFixture fixture)
             await db.SaveChangesAsync();
         }
         Assert.Equal(51000, (await RefusedAsync($"DELETE FROM [Incidents] WHERE [Id] = '{bare}'")).Number);
+        // A signature needs the name typed: a time alone is refused (547, a check constraint).
+        var unnamed = await RefusedAsync(
+            $"INSERT INTO [Incidents] ([Id], [OrganisationId], [CentreId], [ChildId], [OccurredAtUtc], [Location], [WhatHappened], [RecordedAtUtc], [RecordedByName], [SignedAtUtc]) " +
+            $"VALUES ('{Guid.NewGuid()}', '{place.Organisation.Id}', '{place.Centre.Id}', '{place.Maya.Id}', SYSDATETIMEOFFSET(), 'Hall', 'Tripped', SYSDATETIMEOFFSET(), 'Grace Mensah', SYSDATETIMEOFFSET())");
+        Assert.Equal(547, unnamed.Number);
+        Assert.Contains("CK_Incidents_Signed", unnamed.Message);
         // A second PDF for the report isn't kept either.
         await using (var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id)))
         {

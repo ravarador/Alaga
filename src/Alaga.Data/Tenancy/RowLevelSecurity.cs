@@ -55,5 +55,6 @@ public static class RowLevelSecurity
         ("PhotoEmailSends", "OrganisationId"),
         ("Incidents", "OrganisationId"),
         ("IncidentPdfs", "OrganisationId"),
+        ("MedicationAuthorizations", "OrganisationId"),
     ];
 }

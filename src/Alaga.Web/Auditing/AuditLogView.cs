@@ -131,6 +131,10 @@ public static class AuditWords
         {
             return DescribeIncident(action, changes, currentName);
         }
+        if (entityType == "MedicationAuthorization")
+        {
+            return DescribeMedication(action, changes, currentName);
+        }
         if (entityType == "IncidentPdf")
         {
             return ($"Signed incident report kept as a PDF: {currentName ?? "a child"}", []);
@@ -463,6 +467,51 @@ public static class AuditWords
     }
 
     /// <summary>
+    /// A medication authorization (Milestone 1.6, task 4): "Medication authorized: Maya Santos,
+    /// Amoxicillin" with what the guardian authorized, or "Medication authorization ended".
+    /// <paramref name="current"/> is "child|medication", from the row as it is now.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeMedication(
+        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? current)
+    {
+        var parts = current?.Split('|', 2);
+        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : "a child";
+        var medication = Value(changes, "Medication", "new") ?? (parts is { Length: 2 } ? parts[1] : null);
+        var what = medication is null ? child : $"{child}, {medication}";
+        if (action == AuditAction.Modified && Value(changes, "EndedAtUtc", "new") is not null)
+        {
+            return ($"Medication authorization ended: {what}",
+                Value(changes, "EndedByName", "new") is { } by ? [$"Ended by: {by}"] : []);
+        }
+        if (action != AuditAction.Added)
+        {
+            return ($"Medication authorization changed: {what}", []);
+        }
+        var details = new List<string>();
+        var times = Alaga.Ratios.MedicationRules.ParseTimes(Value(changes, "Times", "new"));
+        if (Value(changes, "Amount", "new") is { } amount)
+        {
+            details.Add($"How much and when: {amount} at {Alaga.Ratios.MedicationRules.TimesText(times)}");
+        }
+        if (DateOnly.TryParse(Value(changes, "StartsOn", "new"), System.Globalization.CultureInfo.InvariantCulture, out var starts)
+            && DateOnly.TryParse(Value(changes, "EndsOn", "new"), System.Globalization.CultureInfo.InvariantCulture, out var ends))
+        {
+            details.Add($"Dates: {Alaga.Ratios.MedicationRules.DatesText(starts, ends)}");
+        }
+        if (Value(changes, "Instructions", "new") is { } instructions)
+        {
+            details.Add($"Instructions: {instructions}");
+        }
+        if (Value(changes, "AuthorizedByName", "new") is { } signer)
+        {
+            details.Add(Value(changes, "AuthorizedByRelationship", "new") is { Length: > 0 } relationship
+                ? $"Authorized by: {signer} ({relationship})"
+                : $"Authorized by: {signer}");
+        }
+        return ($"Medication authorized: {what}", details);
+    }
+
+    /// <summary>
     /// A daily report sent to a family (Milestone 1.3, task 4): "Daily report sent: Maya Santos,
     /// Monday, December 7, 2026". <paramref name="child"/> is the child's name.
     /// </summary>
@@ -786,6 +835,29 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 .Select(e => ("IncidentPdf", e.EntityId,
                     AuditWords.IdIn(e.Changes, "IncidentId") is { } incident && incidentChildren.TryGetValue(incident, out var child) ? (Guid?)child : null)));
         }
+        // A medication authorization is named by its child and medication, from the row, which is
+        // never deleted (Milestone 1.6, task 4).
+        var medicationEntries = batch.Where(e => e.EntityType == "MedicationAuthorization")
+            .Select(e => (e.EntityId, Id: Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null))
+            .ToList();
+        var medicationIds = medicationEntries.Select(e => e.Id).OfType<Guid>().Distinct().ToList();
+        if (medicationIds.Count > 0)
+        {
+            var medications = await db.MedicationAuthorizations.Where(m => medicationIds.Contains(m.Id))
+                .Select(m => new { m.Id, Child = m.ChildId, m.Medication })
+                .ToListAsync(cancellationToken);
+            var medicationChildren = medications.Select(m => m.Child).Distinct().ToList();
+            var medicationChildNames = await db.Children.Where(c => medicationChildren.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.FirstName + " " + c.LastName, cancellationToken);
+            var byId = medications.ToDictionary(m => m.Id);
+            foreach (var (entityId, id) in medicationEntries)
+            {
+                if (id is { } key && byId.TryGetValue(key, out var m))
+                {
+                    names[("MedicationAuthorization", entityId)] = $"{medicationChildNames.GetValueOrDefault(m.Child)}|{m.Medication}";
+                }
+            }
+        }
         // A message is named by its conversation's child (Milestone 1.5, task 1).
         var messageThreads = batch.Where(e => e.EntityType == "Message")
             .Select(e => (e.EntityId, Thread: AuditWords.IdIn(e.Changes, "ThreadId")))
@@ -833,6 +905,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "Incident" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "MedicationAuthorization" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.MedicationAuthorizations.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "IncidentPdf" => await db.Incidents.Where(i => i.Id == AuditWords.IdIn(entry.Changes, "IncidentId")).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ReportSend" => AuditWords.CentreIn(entry.Changes),
             "SupplyAlertSend" => AuditWords.CentreIn(entry.Changes),
