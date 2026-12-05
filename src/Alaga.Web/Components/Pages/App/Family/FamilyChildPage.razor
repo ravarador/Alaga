@@ -40,6 +40,11 @@ else
         </section>
     }
 
+    <section aria-labelledby="messages-heading">
+        <h2 id="messages-heading">Messages</h2>
+        <p><a href="@Alaga.Web.Messages.MessageService.FamilyMessagesPath(child.Id).TrimStart('/')" data-testid="family-messages-link">Messages with @child.CentreName about @child.FirstName</a></p>
+    </section>
+
     <section aria-labelledby="photos-heading">
         <h2 id="photos-heading">Photos</h2>
         @if (photos.Count == 0)

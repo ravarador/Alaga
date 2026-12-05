@@ -44,6 +44,15 @@ public interface IClassroomStore
     Task<ClassroomSaveResult> RemovePhotoAsync(Guid photoId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// A child's conversation with their family, oldest first (Milestone 1.5, task 1). Opening it
+    /// marks the family's messages read for the centre. Messages need a connection.
+    /// </summary>
+    Task<IReadOnlyList<ConversationMessage>> LoadMessagesAsync(Guid childId, CancellationToken cancellationToken = default);
+
+    /// <summary>Sends a reply to a child's family (Milestone 1.5, task 1); they get it by email too.</summary>
+    Task<ClassroomSaveResult> SendMessageAsync(Guid childId, string text, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Calls <paramref name="onChanged"/> when the centre's attendance changes on another device,
     /// until the result is disposed (Milestone 1.2, task 6). The screen then loads the day again.
     /// A store that can't tell returns a watcher that never calls.
@@ -62,13 +71,18 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="Reports">The day's stored daily report entries, corrections included (Milestone 1.3, task 2).</param>
 /// <param name="Menu">The centre's menu for the day, which pre-fills meal entries (Milestone 1.3, task 3).</param>
 /// <param name="DayPhotos">The day's photos, in the order they were taken (Milestone 1.4, task 2).</param>
+/// <param name="Unread">How many messages from each child's family the centre hasn't opened (Milestone 1.5, task 1).</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
     GuardRules Rules, Guid? UnlockedBy, IReadOnlyList<AttendanceRecord> Events,
     IReadOnlyList<ReportEntryRecord>? Reports = null, IReadOnlyList<MenuMeal>? Menu = null,
-    IReadOnlyList<ClassroomPhoto>? DayPhotos = null)
+    IReadOnlyList<ClassroomPhoto>? DayPhotos = null, IReadOnlyDictionary<Guid, int>? Unread = null)
 {
+    private static readonly IReadOnlyDictionary<Guid, int> NoneUnread = new Dictionary<Guid, int>();
+
+    public IReadOnlyDictionary<Guid, int> UnreadMessages => Unread ?? NoneUnread;
+
     public IReadOnlyList<ReportEntryRecord> ReportEntries => Reports ?? [];
 
     public IReadOnlyList<MenuMeal> TodaysMenu => Menu ?? [];
@@ -82,6 +96,12 @@ public sealed record ClassroomDay(
 /// </summary>
 public sealed record ClassroomPhotoUpload(
     Guid Id, DateTimeOffset TakenAtUtc, Guid? RoomId, IReadOnlyList<Guid> ChildIds, string? Caption, byte[] Image);
+
+/// <summary>
+/// One message in a child's conversation with their family (Milestone 1.5, task 1): from a guardian
+/// or from the centre, with who wrote it as the other side sees it.
+/// </summary>
+public sealed record ConversationMessage(Guid Id, DateTimeOffset SentAtUtc, bool FromFamily, string SenderName, string Text);
 
 /// <summary>One of the day's photos as the classroom screens show it.</summary>
 /// <param name="Url">A short-lived link to the image, made for this device.</param>

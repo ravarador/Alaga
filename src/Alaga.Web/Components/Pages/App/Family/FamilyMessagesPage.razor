@@ -1,0 +1,83 @@
+﻿@page "/app/family/{ChildId:guid}/messages"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Web.Messages
+@inject MessageService Messages
+@inject NavigationManager Navigation
+
+@* Milestone 1.5, task 1: a guardian's conversation with the centre about one child. Every guardian
+   of the child sees the same conversation; the centre's staff read it on the office pages and the
+   classroom tablets. The page is static, so sending is a form that posts and loads the page again
+   at the newest message. *@
+
+<PageTitle>Messages · @(conversation?.ChildName ?? "Child") · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(conversation?.ChildName ?? "Back")</a></p>
+
+@if (conversation is null)
+{
+    <h1>Child not found</h1>
+    <p data-testid="child-not-found">There's no child here that you can see.</p>
+}
+else
+{
+    <h1>Messages about @conversation.ChildName</h1>
+    <p class="muted">With @conversation.CentreName. The centre's staff and @(conversation.ChildName)'s guardians see these messages. For anything urgent, call the centre.</p>
+
+    @if (conversation.Messages.Count == 0)
+    {
+        <p data-testid="no-family-messages">No messages yet. Write below and the centre's staff will see it on their tablets and office pages.</p>
+    }
+    else
+    {
+        <ol class="conversation" data-testid="family-messages">
+            @for (var i = 0; i < conversation.Messages.Count; i++)
+            {
+                var m = conversation.Messages[i];
+                <li id="@(i == conversation.Messages.Count - 1 ? "latest" : null)" class="@(m.FromFamily ? "from-family" : "from-centre")" data-testid="family-message">
+                    <strong>@(m.IsMine ? "You" : m.FromFamily ? m.SenderName : $"{m.SenderName}, {conversation.CentreName}")</strong>
+                    <span class="muted">@m.At.ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)</span>
+                    <p>@m.Text</p>
+                </li>
+            }
+        </ol>
+    }
+
+    <form method="post" @formname="send-message" @onsubmit="SendAsync" class="send">
+        <AntiforgeryToken />
+        <label for="message-text">Write to @conversation.CentreName</label>
+        <textarea id="message-text" name="MessageText" rows="4" maxlength="@Alaga.Data.Entities.Message.MaxTextLength">@entered</textarea>
+        @if (problem is not null)
+        {
+            <p class="error" role="alert" data-testid="family-message-problem">@problem</p>
+        }
+        <button type="submit">Send</button>
+    </form>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [Parameter] public Guid ChildId { get; set; }
+
+    private FamilyConversation? conversation;
+    private string? problem;
+    private string? entered;
+
+    protected override async Task OnParametersSetAsync() =>
+        conversation = await Messages.ForFamilyAsync(ChildId);
+
+    private async Task SendAsync()
+    {
+        var text = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form["MessageText"].ToString() : null;
+        var refused = await Messages.SendFromFamilyAsync(ChildId, text);
+        if (refused is not null)
+        {
+            problem = refused;
+            entered = text;
+            return;
+        }
+        // Outside any try/catch: in a static page the redirect ends the request.
+        Navigation.NavigateTo($"{MessageService.FamilyMessagesPath(ChildId).TrimStart('/')}#latest");
+    }
+}

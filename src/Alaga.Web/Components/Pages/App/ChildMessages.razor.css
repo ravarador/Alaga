@@ -1,0 +1,77 @@
+.conversation {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+    max-width: 40rem;
+}
+
+.conversation li {
+    padding: 0.6rem 0.8rem;
+    border-radius: 0.5rem;
+    border: 1px solid #d0d7de;
+}
+
+.conversation li.from-family {
+    background: #eef1f4;
+}
+
+.conversation li.from-centre {
+    margin-left: 2rem;
+}
+
+.conversation p {
+    margin: 0.3rem 0 0;
+    white-space: pre-wrap;
+}
+
+.conversation .muted {
+    margin-left: 0.5rem;
+}
+
+.muted {
+    color: #59636e;
+}
+
+::deep .grid {
+    display: grid;
+    gap: 0.4rem;
+    max-width: 40rem;
+}
+
+.actions button {
+    justify-self: start;
+}
+
+.error {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.45rem 0.9rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+::deep textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}

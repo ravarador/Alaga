@@ -325,6 +325,13 @@ public sealed class FamilyService(
             .ToList();
     }
 
+    /// <summary>
+    /// The signed-in parent's guardian link to the child, with the child and their centre, or null
+    /// when the child isn't theirs to see (the rule in this class's summary).
+    /// </summary>
+    internal async Task<ChildContact?> MyLinkAsync(Guid childId, CancellationToken cancellationToken) =>
+        (await MyLinksAsync(childId, cancellationToken)).FirstOrDefault();
+
     private async Task<List<ChildContact>> MyLinksAsync(Guid? childId, CancellationToken cancellationToken)
     {
         var user = currentUser.User;

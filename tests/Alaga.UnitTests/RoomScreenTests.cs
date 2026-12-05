@@ -607,6 +607,83 @@ public class RoomScreenTests : BunitContext
         Assert.Null(screen.Find("[data-testid=report] [id$='-text']").GetAttribute("value"));
     }
 
+    [Fact]
+    public void AFamilysNewMessages_ShowAsACount_AndOpeningThemShowsTheConversation_AndMarksThemRead()
+    {
+        // Milestone 1.5, task 1: the tablet shows how many messages each family sent that nobody opened.
+        var child = Toddlers[0];
+        var at = new DateTimeOffset(2026, 12, 4, 13, 5, 0, TimeSpan.Zero); // 8:05 AM in Toronto
+        store.Messages[child.Id] =
+        [
+            new(Guid.NewGuid(), at, true, "Ana Santos", "Toddler 1 slept badly last night."),
+            new(Guid.NewGuid(), at.AddMinutes(2), true, "Ana Santos", "Pickup is at 4 today."),
+        ];
+        store.Day = store.Day with { Unread = new Dictionary<Guid, int> { [child.Id] = 2 } };
+        var screen = Render<RoomScreen>();
+
+        var button = screen.Find("button[aria-label='Messages for Toddler 1 (2 new)']");
+        Assert.Equal("✉ 2", button.TextContent.Trim());
+        Assert.Contains("unread", button.ClassList);
+        Assert.Equal("✉", screen.Find("button[aria-label='Messages for Toddler 2']").TextContent.Trim());
+
+        button.Click();
+        screen.WaitForAssertion(() => Assert.Equal(2, screen.FindAll("[data-testid=message]").Count));
+        Assert.Equal("Messages with Toddler 1's family", screen.Find("[data-testid=messages] h4").TextContent);
+        Assert.Equal(
+            "Ana Santos (family) Dec 4, 8:05 AM Toddler 1 slept badly last night.",
+            Squash(screen.FindAll("[data-testid=message]")[0].TextContent, keepSpaces: true));
+        Assert.Equal([child.Id], store.Opened);
+
+        // The server marks them read and tells the screens: the count goes.
+        store.Watchers.Single()().GetAwaiter().GetResult();
+        screen.WaitForAssertion(() => Assert.Equal("✉", screen.Find("button[aria-label='Messages for Toddler 1']").TextContent.Trim()));
+        // The conversation stays open, loaded again with the day.
+        Assert.Equal(2, screen.FindAll("[data-testid=message]").Count);
+
+        Button(screen, "Close the messages").Click();
+        Assert.Empty(screen.FindAll("[data-testid=messages]"));
+    }
+
+    [Fact]
+    public void AReply_IsSent_AndShows_OrSaysWhyNot()
+    {
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Messages for Toddler 2']").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "No messages yet. A reply here goes to Toddler 2's family by email too.",
+            screen.Find("[data-testid=no-messages]").TextContent));
+
+        Button(screen, "Send the reply").Click();
+        Assert.Equal("Write a message first.", screen.Find("[data-testid=message-problem]").TextContent);
+
+        var answer = new TaskCompletionSource<ClassroomSaveResult>();
+        store.NextMessage = _ => answer.Task;
+        screen.Find("textarea").Input("  Toddler 2 ate all of lunch.  ");
+        Button(screen, "Send the reply").Click();
+        Assert.Equal("Sending…", screen.Find("[data-testid=messages] .actions button").TextContent);
+        Assert.True(screen.Find("textarea").HasAttribute("disabled"));
+        answer.SetResult(ClassroomSaveResult.Ok);
+        screen.WaitForAssertion(() => Assert.Equal("Toddler 2 ate all of lunch.", screen.Find("[data-testid=message-text]").TextContent));
+        Assert.Equal("Grace Mensah", screen.Find("[data-testid=message] .who").TextContent);
+        Assert.True(string.IsNullOrEmpty(screen.Find("textarea").GetAttribute("value")));
+
+        store.NextMessage = _ => Task.FromResult(ClassroomSaveResult.Refuse("That child's messages aren't yours to see."));
+        screen.Find("textarea").Input("Another");
+        Button(screen, "Send the reply").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The reply wasn't sent: That child's messages aren't yours to see.",
+            screen.Find("[data-testid=message-problem]").TextContent));
+
+        store.NextMessage = _ => throw new HttpRequestException("No connection");
+        Button(screen, "Send the reply").Click();
+        screen.WaitForAssertion(() => Assert.StartsWith(
+            "The reply wasn't sent: no connection to the server.",
+            screen.Find("[data-testid=message-problem]").TextContent));
+        // What was typed stays, to send again.
+        Assert.Equal("Another", screen.Find("textarea").GetAttribute("value"));
+        Assert.Single(screen.FindAll("[data-testid=message]"));
+    }
+
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<RoomScreen> screen, string text) =>
         screen.FindAll("button").Single(b => b.TextContent.Trim() == text);
 
@@ -643,6 +720,40 @@ public class RoomScreenTests : BunitContext
             if (result.Saved && SavedPhotos.All(p => p.Id != photo.Id))
             {
                 SavedPhotos.Add(photo);
+            }
+            return result;
+        }
+
+        /// <summary>Each child's conversation with their family, oldest first.</summary>
+        public Dictionary<Guid, List<ConversationMessage>> Messages { get; } = [];
+
+        /// <summary>How the next reply answers; null sends it.</summary>
+        public Func<string, Task<ClassroomSaveResult>>? NextMessage { get; set; }
+
+        /// <summary>How many times a conversation was opened, so the read mark can be seen.</summary>
+        public List<Guid> Opened { get; } = [];
+
+        public Task<IReadOnlyList<ConversationMessage>> LoadMessagesAsync(Guid childId, CancellationToken cancellationToken = default)
+        {
+            Opened.Add(childId);
+            // Opening marks the family's messages read, as the server does.
+            if (Day.UnreadMessages.ContainsKey(childId))
+            {
+                Day = Day with { Unread = Day.UnreadMessages.Where(u => u.Key != childId).ToDictionary() };
+            }
+            return Task.FromResult<IReadOnlyList<ConversationMessage>>([.. Messages.GetValueOrDefault(childId) ?? []]);
+        }
+
+        public async Task<ClassroomSaveResult> SendMessageAsync(Guid childId, string text, CancellationToken cancellationToken = default)
+        {
+            var result = NextMessage is null ? ClassroomSaveResult.Ok : await NextMessage(text);
+            if (result.Saved)
+            {
+                if (!Messages.TryGetValue(childId, out var list))
+                {
+                    Messages[childId] = list = [];
+                }
+                list.Add(new ConversationMessage(Guid.NewGuid(), DateTimeOffset.UtcNow, false, "Grace Mensah", text));
             }
             return result;
         }

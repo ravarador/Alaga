@@ -1,0 +1,123 @@
+@using System.Globalization
+@inject IClassroomStore Store
+
+@* Milestone 1.5, task 1: a child's conversation with their family, on the tablet. Opening it marks
+   the family's messages read. Messages need a connection (docs/design/phase-1-spike.md, section 3),
+   so a reply waits for the server's answer. A new message from the family shows when the room
+   screen loads the day again, which it does as soon as one arrives. *@
+
+<section class="messages-panel" data-testid="messages" aria-label="@($"Messages with {Child.Name}'s family")">
+    <h4>Messages with @(Child.Name)'s family</h4>
+    @if (messages is null)
+    {
+        <p class="muted">Loading the messages…</p>
+    }
+    else if (messages.Count == 0)
+    {
+        <p class="muted" data-testid="no-messages">No messages yet. A reply here goes to @(Child.Name)'s family by email too.</p>
+    }
+    else
+    {
+        <ol class="conversation">
+            @foreach (var m in messages)
+            {
+                <li class="@(m.FromFamily ? "from-family" : "from-centre")" data-testid="message">
+                    <span class="who">@m.SenderName@(m.FromFamily ? " (family)" : "")</span>
+                    <span class="when muted">@TimeZoneInfo.ConvertTime(m.SentAtUtc, Zone).ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)</span>
+                    <p class="text" data-testid="message-text">@m.Text</p>
+                </li>
+            }
+        </ol>
+    }
+    <label for="@($"reply-{Child.Id:N}")">Reply to @(Child.Name)'s family</label>
+    <textarea id="@($"reply-{Child.Id:N}")" rows="3" maxlength="@MaxLength" @bind="reply" @bind:event="oninput" disabled="@sending"></textarea>
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="message-problem">@problem</p>
+    }
+    <div class="actions">
+        <button type="button" @onclick="SendAsync" disabled="@sending">@(sending ? "Sending…" : "Send the reply")</button>
+        <button type="button" class="secondary" @onclick="OnClose">Close the messages</button>
+    </div>
+</section>
+
+@code {
+    /// <summary>As <c>Message.MaxTextLength</c> on the server.</summary>
+    public const int MaxLength = 2000;
+
+    [Parameter, EditorRequired] public ClassroomChild Child { get; set; } = null!;
+
+    [Parameter, EditorRequired] public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+
+    /// <summary>The room screen's day: when it is loaded again, so are the messages.</summary>
+    [Parameter, EditorRequired] public ClassroomDay Day { get; set; } = null!;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<ConversationMessage>? messages;
+    private ClassroomDay? loadedFor;
+    private string? reply;
+    private string? problem;
+    private bool sending;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!ReferenceEquals(loadedFor, Day))
+        {
+            loadedFor = Day;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            messages = await Store.LoadMessagesAsync(Child.Id);
+        }
+        catch (ClassroomLockedException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            messages ??= [];
+            problem = "The messages couldn't be loaded: no connection to the server. Try again when it's back.";
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        problem = null;
+        var text = reply?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            problem = "Write a message first.";
+            return;
+        }
+        sending = true;
+        try
+        {
+            var result = await Store.SendMessageAsync(Child.Id, text);
+            if (!result.Saved)
+            {
+                problem = $"The reply wasn't sent: {result.Reason}";
+                return;
+            }
+            reply = null;
+            await LoadAsync();
+        }
+        catch (ClassroomLockedException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            problem = "The reply wasn't sent: no connection to the server. Messages need a connection; try again when it's back.";
+        }
+        finally
+        {
+            sending = false;
+        }
+    }
+}

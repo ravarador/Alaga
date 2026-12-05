@@ -1,4 +1,4 @@
-@page "/app/children/{ChildId:guid}"
+﻿@page "/app/children/{ChildId:guid}"
 @attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
 @using Alaga.Data.Entities
 @using Alaga.Web.Children
@@ -316,6 +316,8 @@ else
             </EditForm>
         }
     </section>
+
+    <ChildMessages ChildId="child.Id" ChildName="@child.FirstName" />
 }
 
 @code {

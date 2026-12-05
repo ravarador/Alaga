@@ -100,6 +100,10 @@ public class AlagaDbContext(
 
     public DbSet<PhotoComment> PhotoComments => Set<PhotoComment>();
 
+    public DbSet<MessageThread> MessageThreads => Set<MessageThread>();
+
+    public DbSet<Message> Messages => Set<Message>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -868,6 +872,56 @@ public class AlagaDbContext(
 
             // A photo's comments, in order.
             entity.HasIndex(e => new { e.PhotoId, e.CommentedAtUtc });
+        });
+
+        modelBuilder.Entity<MessageThread>(entity =>
+        {
+            entity.ToTable("MessageThreads");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the child must be the conversation's own organisation's.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One conversation per child.
+            entity.HasIndex(e => e.ChildId).IsUnique();
+        });
+
+        modelBuilder.Entity<Message>(entity =>
+        {
+            // Append-only: a message is never changed or deleted once sent.
+            entity.ToTable("Messages", t =>
+            {
+                t.HasTrigger("TR_Messages_AppendOnly");
+                t.HasCheckConstraint("CK_Messages_Text", "LEN([Text]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SenderName).HasMaxLength(Message.MaxNameLength);
+            entity.Property(e => e.Text).HasMaxLength(Message.MaxTextLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne(e => e.Thread)
+                .WithMany(t => t.Messages)
+                .HasForeignKey(e => new { e.OrganisationId, e.ThreadId })
+                .HasPrincipalKey(t => new { t.OrganisationId, t.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A conversation's messages, in order.
+            entity.HasIndex(e => new { e.ThreadId, e.SentAtUtc });
         });
 
         modelBuilder.Entity<MenuItem>(entity =>
