@@ -147,3 +147,46 @@ public static class MedicationRules
     public static bool CoversDay(DateOnly startsOn, DateOnly endsOn, bool ended, DateOnly day) =>
         !ended && day >= startsOn && day <= endsOn;
 }
+
+/// <summary>
+/// One dose given to a child, as the tablet sends it (Milestone 1.6, task 5): against one of the
+/// child's medication authorizations, which says the medication and the amount. The device makes
+/// <paramref name="Id"/> and keeps it while it retries, so sending twice is safe.
+/// </summary>
+/// <param name="GivenAtUtc">When it was given.</param>
+/// <param name="Note">Anything staff should add, for example "Spat some out"; optional.</param>
+/// <param name="RecordedBy">Who gave it, as the screens show it.</param>
+public sealed record MedicationDoseRecord(
+    Guid Id, Guid ChildId, Guid AuthorizationId, DateTimeOffset GivenAtUtc, string? Note = null, string? RecordedBy = null);
+
+/// <summary>The shape of a dose, checked the same way on the tablet and on the server.</summary>
+public static class MedicationDoseRules
+{
+    public const int MaxNoteLength = 500;
+
+    /// <summary>The dose with its note trimmed, an empty note taken out, and its time in UTC.</summary>
+    public static MedicationDoseRecord Tidy(MedicationDoseRecord dose)
+    {
+        ArgumentNullException.ThrowIfNull(dose);
+        return dose with
+        {
+            GivenAtUtc = dose.GivenAtUtc.ToUniversalTime(),
+            Note = string.IsNullOrWhiteSpace(dose.Note) ? null : dose.Note.Trim(),
+        };
+    }
+
+    /// <summary>What is wrong with a dose's own shape, or null. Whether it is authorized is the server's to say. Check it tidied.</summary>
+    public static string? Check(MedicationDoseRecord dose)
+    {
+        ArgumentNullException.ThrowIfNull(dose);
+        if (dose.Id == Guid.Empty)
+        {
+            return "The dose has no id.";
+        }
+        if (dose.AuthorizationId == Guid.Empty)
+        {
+            return "Choose which medication was given.";
+        }
+        return dose.Note is { Length: > MaxNoteLength } ? $"The note is longer than {MaxNoteLength} characters." : null;
+    }
+}

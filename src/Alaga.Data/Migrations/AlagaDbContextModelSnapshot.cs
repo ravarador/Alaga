@@ -868,8 +868,6 @@ namespace Alaga.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("OrganisationId", "Id");
-
                     b.HasIndex("ChildId", "StartsOn");
 
                     b.HasIndex("OrganisationId", "CentreId");
@@ -891,6 +889,69 @@ namespace Alaga.Data.Migrations
                             t.HasCheckConstraint("CK_MedicationAuthorizations_Signed", "LEN([AuthorizedByName]) > 0");
 
                             t.HasCheckConstraint("CK_MedicationAuthorizations_Times", "LEN([Times]) >= 5");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.MedicationDose", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuthorizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("GivenAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RecordedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("RecordedByStaffMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TabletId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorizationId", "GivenAtUtc");
+
+                    b.HasIndex("CentreId", "GivenAtUtc");
+
+                    b.HasIndex("OrganisationId", "AuthorizationId");
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.ToTable("MedicationDoses", null, t =>
+                        {
+                            t.HasTrigger("TR_MedicationDoses_AppendOnly");
+
+                            t.HasCheckConstraint("CK_MedicationDoses_RecordedBy", "LEN([RecordedByName]) > 0");
                         });
 
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -2273,6 +2334,36 @@ namespace Alaga.Data.Migrations
                     b.HasOne("Alaga.Data.Entities.Organisation", null)
                         .WithMany()
                         .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Centre", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.MedicationDose", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.MedicationAuthorization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "AuthorizationId")
+                        .HasPrincipalKey("OrganisationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 

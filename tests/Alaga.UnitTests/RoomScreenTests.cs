@@ -860,6 +860,83 @@ public class RoomScreenTests : BunitContext
         Assert.Equal((ids[0], (string?)null, (string?)null), (store.SavedIncidents[0].Id, store.SavedIncidents[0].Injury, store.SavedIncidents[0].FirstAid));
     }
 
+    [Fact]
+    public void Medication_IsGivenOnlyAgainstAnAuthorization_ChosenWhenThereAreTwo_AndShowsOnceSaved()
+    {
+        // Milestone 1.6, task 5. Toddler 2's family authorized two medications; Toddler 1's none.
+        var amoxicillin = new ClassroomMedication(Guid.NewGuid(), Toddlers[1].Id, "Amoxicillin", "5 mL", [new TimeOnly(9, 0), new TimeOnly(13, 30)], "With food");
+        var salbutamol = new ClassroomMedication(Guid.NewGuid(), Toddlers[1].Id, "Salbutamol inhaler", "2 puffs", [new TimeOnly(12, 0)], null);
+        store.Day = store.Day with { DayMedications = [amoxicillin, salbutamol] };
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("button[aria-label='Medication for Toddler 1']"));
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Medication for Toddler 1']").Click();
+        Assert.Equal(
+            "No medication is authorized for Toddler 1 today, so none can be given. A guardian authorizes medication on the family pages.",
+            screen.Find("[data-testid=no-medication]").TextContent);
+        Assert.DoesNotContain(screen.FindAll("button"), b => b.TextContent.Trim() == "Record the dose");
+        Button(screen, "Close").Click();
+        Assert.Empty(screen.FindAll("[data-testid=medication-form]"));
+
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.Find("button[aria-label='Medication for Toddler 2']").Click();
+        Assert.Equal(
+            ["Amoxicillin: 5 mL at 9:00 AM and 1:30 PM", "Salbutamol inhaler: 2 puffs at 12:00 PM"],
+            screen.FindAll("[data-testid=medication-authorization] label").Select(l => Squash(l.TextContent, keepSpaces: true)));
+        Assert.Equal("10:00", screen.Find("[data-testid=medication-form] [id$='-time']").GetAttribute("value"));
+        Button(screen, "Record the dose").Click();
+        Assert.Equal("Choose which medication was given.", screen.Find("[data-testid=medication-form-problem]").TextContent);
+        screen.FindAll("[data-testid=medication-authorization] input[type=radio]")[0].Change(true);
+        screen.Find("[data-testid=medication-form] [id$='-time']").Change("10:30");
+        Button(screen, "Record the dose").Click();
+        Assert.Equal("That time is later than now. Choose when it was given.", screen.Find("[data-testid=medication-form-problem]").TextContent);
+        screen.Find("[data-testid=medication-form] [id$='-time']").Change("09:05");
+        screen.Find("[data-testid=medication-form] [id$='-note']").Change("  Took it all ");
+
+        var ids = new List<Guid>();
+        store.NextDose = dose =>
+        {
+            ids.Add(dose.Id);
+            return Task.FromResult(ClassroomSaveResult.Refuse("No medication is authorized for Toddler 2 on December 4: give medication only with a guardian's written authorization."));
+        };
+        Button(screen, "Record the dose").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The dose wasn't saved: No medication is authorized for Toddler 2 on December 4: give medication only with a guardian's written authorization.",
+            screen.Find("[data-testid=medication-form-problem]").TextContent));
+        store.NextDose = dose =>
+        {
+            ids.Add(dose.Id);
+            throw new HttpRequestException("No connection");
+        };
+        Button(screen, "Record the dose").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The dose wasn't saved: no connection to the server. Medication needs a connection; try again when it's back.",
+            screen.Find("[data-testid=medication-form-problem]").TextContent));
+        Assert.Empty(store.SavedDoses);
+
+        var answer = new TaskCompletionSource<ClassroomSaveResult>();
+        store.NextDose = dose =>
+        {
+            ids.Add(dose.Id);
+            return answer.Task;
+        };
+        Button(screen, "Record the dose").Click();
+        Assert.Equal("Saving…", screen.Find("[data-testid=medication-form] .actions button").TextContent);
+        answer.SetResult(ClassroomSaveResult.Ok);
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=medication-form]")));
+        Assert.Equal("Dose saved for Toddler 2: Amoxicillin, 5 mL at 9:05 AM.", screen.Find("[data-testid=room-message]").TextContent);
+        var saved = Assert.Single(store.SavedDoses);
+        Assert.Equal((Toddlers[1].Id, amoxicillin.Id, new DateTimeOffset(2026, 12, 4, 14, 5, 0, TimeSpan.Zero), "Took it all"),
+            (saved.ChildId, saved.AuthorizationId, saved.GivenAtUtc, saved.Note));
+        // The same dose, sent three times, kept one id.
+        Assert.Equal(3, ids.Count);
+        Assert.Single(ids.Distinct());
+
+        // Opened again, the form shows what was given today, to not give it twice.
+        screen.Find("button[aria-label='Medication for Toddler 2']").Click();
+        Assert.Equal("Given at 9:05 AM by Grace Mensah: Took it all", Squash(screen.Find("[data-testid=dose-today]").TextContent, keepSpaces: true));
+    }
+
     private static AngleSharp.Dom.IElement Field(IRenderedComponent<RoomScreen> screen, string part) =>
         screen.Find($"[data-testid=incident-form] [id$='-{part}']");
 
@@ -916,6 +993,21 @@ public class RoomScreenTests : BunitContext
             {
                 SavedIncidents.Add(incident);
                 Day = Day with { DayIncidents = [.. Day.Incidents, incident with { RecordedBy = "Grace Mensah" }] };
+            }
+            return result;
+        }
+
+        public List<MedicationDoseRecord> SavedDoses { get; } = [];
+
+        public Func<MedicationDoseRecord, Task<ClassroomSaveResult>>? NextDose { get; set; }
+
+        public async Task<ClassroomSaveResult> SaveDoseAsync(MedicationDoseRecord dose, CancellationToken cancellationToken = default)
+        {
+            var result = NextDose is null ? ClassroomSaveResult.Ok : await NextDose(dose);
+            if (result.Saved && SavedDoses.All(d => d.Id != dose.Id))
+            {
+                SavedDoses.Add(dose);
+                Day = Day with { DayDoses = [.. Day.Doses, dose with { RecordedBy = "Grace Mensah" }] };
             }
             return result;
         }

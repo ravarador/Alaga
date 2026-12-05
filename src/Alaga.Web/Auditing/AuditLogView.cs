@@ -135,6 +135,10 @@ public static class AuditWords
         {
             return DescribeMedication(action, changes, currentName);
         }
+        if (entityType == "MedicationDose")
+        {
+            return DescribeDose(changes, currentName);
+        }
         if (entityType == "IncidentPdf")
         {
             return ($"Signed incident report kept as a PDF: {currentName ?? "a child"}", []);
@@ -512,6 +516,28 @@ public static class AuditWords
     }
 
     /// <summary>
+    /// A dose given (Milestone 1.6, task 5): "Medication given: Maya Santos, Amoxicillin", with when
+    /// and any note. <paramref name="current"/> is "child|medication", from its authorization.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeDose(
+        Dictionary<string, Dictionary<string, string?>> changes, string? current)
+    {
+        var parts = current?.Split('|', 2);
+        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : "a child";
+        var what = parts is { Length: 2 } ? $"{child}, {parts[1]}" : child;
+        var details = new List<string>();
+        if (DateTimeOffset.TryParse(Value(changes, "GivenAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var given))
+        {
+            details.Add($"Given: {Alaga.Shared.DisplayTime.Format(given)}");
+        }
+        if (Value(changes, "Note", "new") is { } note)
+        {
+            details.Add($"Note: {note}");
+        }
+        return ($"Medication given: {what}", details);
+    }
+
+    /// <summary>
     /// A daily report sent to a family (Milestone 1.3, task 4): "Daily report sent: Maya Santos,
     /// Monday, December 7, 2026". <paramref name="child"/> is the child's name.
     /// </summary>
@@ -835,10 +861,11 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 .Select(e => ("IncidentPdf", e.EntityId,
                     AuditWords.IdIn(e.Changes, "IncidentId") is { } incident && incidentChildren.TryGetValue(incident, out var child) ? (Guid?)child : null)));
         }
-        // A medication authorization is named by its child and medication, from the row, which is
-        // never deleted (Milestone 1.6, task 4).
-        var medicationEntries = batch.Where(e => e.EntityType == "MedicationAuthorization")
-            .Select(e => (e.EntityId, Id: Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null))
+        // A medication authorization, and a dose given under it, is named by its child and
+        // medication, from the authorization, which is never deleted (Milestone 1.6, tasks 4 and 5).
+        var medicationEntries = batch.Where(e => e.EntityType is "MedicationAuthorization" or "MedicationDose")
+            .Select(e => (e.EntityType, e.EntityId,
+                Id: e.EntityType == "MedicationDose" ? AuditWords.IdIn(e.Changes, "AuthorizationId") : Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null))
             .ToList();
         var medicationIds = medicationEntries.Select(e => e.Id).OfType<Guid>().Distinct().ToList();
         if (medicationIds.Count > 0)
@@ -850,11 +877,11 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             var medicationChildNames = await db.Children.Where(c => medicationChildren.Contains(c.Id))
                 .ToDictionaryAsync(c => c.Id, c => c.FirstName + " " + c.LastName, cancellationToken);
             var byId = medications.ToDictionary(m => m.Id);
-            foreach (var (entityId, id) in medicationEntries)
+            foreach (var (entityType, entityId, id) in medicationEntries)
             {
                 if (id is { } key && byId.TryGetValue(key, out var m))
                 {
-                    names[("MedicationAuthorization", entityId)] = $"{medicationChildNames.GetValueOrDefault(m.Child)}|{m.Medication}";
+                    names[(entityType, entityId)] = $"{medicationChildNames.GetValueOrDefault(m.Child)}|{m.Medication}";
                 }
             }
         }
@@ -905,6 +932,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "Incident" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "MedicationDose" => AuditWords.CentreIn(entry.Changes),
             "MedicationAuthorization" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.MedicationAuthorizations.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "IncidentPdf" => await db.Incidents.Where(i => i.Id == AuditWords.IdIn(entry.Changes, "IncidentId")).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),

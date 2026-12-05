@@ -1,0 +1,133 @@
+@using System.Globalization
+@using Alaga.Ratios
+@inject TimeProvider Time
+
+@* Milestone 1.6, task 5: a dose of medication given to one child, on the tablet, against one of the
+   guardian's authorizations for the day, which says the medication and the amount. With none, the
+   form says so and has nothing to save: medication is given only with a parent's written
+   authorization (O. Reg. 137/15, s. 40(1)(d)). Medication needs a connection
+   (docs/design/phase-1-spike.md, section 3), so the room screen sends the dose and the form waits
+   for the answer. The dose keeps one id while it is sent again, so sending twice stores it once. *@
+
+<section class="medication-form" data-testid="medication-form" aria-label="@($"Medication for {Child.Name}")">
+    <h4>Medication for @Child.Name</h4>
+    @if (Authorizations.Count == 0)
+    {
+        <p data-testid="no-medication">No medication is authorized for @Child.Name today, so none can be given. A guardian authorizes medication on the family pages.</p>
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="OnCancel">Close</button>
+        </div>
+    }
+    else
+    {
+        <fieldset>
+            <legend>Which medication</legend>
+            @foreach (var m in Authorizations)
+            {
+                var given = State.Day.Doses.Where(d => d.AuthorizationId == m.Id).ToList();
+                <div class="authorization" data-testid="medication-authorization">
+                    <label class="choice">
+                        <input type="radio" name="@Id("which")" value="@m.Id" checked="@(chosen == m.Id)" @onchange="() => chosen = m.Id" disabled="@busy" />
+                        <span><strong>@m.Medication</strong>: @m.Amount at @MedicationRules.TimesText(m.Times)</span>
+                    </label>
+                    @if (m.Instructions is not null)
+                    {
+                        <p class="muted">@m.Instructions</p>
+                    }
+                    @if (given.Count > 0)
+                    {
+                        <ul class="given" data-testid="doses-today">
+                            @foreach (var dose in given)
+                            {
+                                <li data-testid="dose-today">Given at @State.LocalTime(dose.GivenAtUtc).ToString("h:mm tt", CultureInfo.InvariantCulture)@(dose.RecordedBy is null ? "" : $" by {dose.RecordedBy}")@(dose.Note is null ? "" : $": {dose.Note}")</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
+        </fieldset>
+
+        <label for="@Id("time")">Given at</label>
+        <input id="@Id("time")" type="time" value="@when" @onchange="e => when = e.Value?.ToString()" disabled="@busy" />
+
+        <label for="@Id("note")">Note (optional)</label>
+        <input id="@Id("note")" @bind="note" maxlength="@MedicationDoseRules.MaxNoteLength" disabled="@busy" />
+
+        @if (problem is not null)
+        {
+            <p class="error" role="alert" data-testid="medication-form-problem">@problem</p>
+        }
+        <div class="actions">
+            <button type="button" @onclick="SaveAsync" disabled="@busy">@(busy ? "Saving…" : "Record the dose")</button>
+            <button type="button" class="secondary" @onclick="OnCancel" disabled="@busy">Cancel</button>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ClassroomChild Child { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ClassroomState State { get; set; } = null!;
+
+    /// <summary>Sends the dose; the answer is null when it was stored, otherwise why not.</summary>
+    [Parameter, EditorRequired] public Func<MedicationDoseRecord, ClassroomMedication, Task<string?>> OnSave { get; set; } = null!;
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>One id for this dose, kept while it is sent again.</summary>
+    private readonly Guid id = Guid.NewGuid();
+    private Guid? chosen;
+    private string? when;
+    private string? note;
+    private string? problem;
+    private bool busy;
+
+    private IReadOnlyList<ClassroomMedication> Authorizations => State.Day.Medications.Where(m => m.ChildId == Child.Id).ToList();
+
+    protected override void OnInitialized()
+    {
+        when = State.LocalTime(Time.GetUtcNow()).ToString("HH:mm", CultureInfo.InvariantCulture);
+        if (Authorizations.Count == 1)
+        {
+            chosen = Authorizations[0].Id;
+        }
+    }
+
+    private string Id(string part) => $"medication-{Child.Id:N}-{part}";
+
+    private async Task SaveAsync()
+    {
+        problem = null;
+        if (Authorizations.FirstOrDefault(m => m.Id == chosen) is not { } authorization)
+        {
+            problem = "Choose which medication was given.";
+            return;
+        }
+        if (!TimeOnly.TryParseExact(when, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+        {
+            problem = "Choose when it was given.";
+            return;
+        }
+        var given = State.ToUtc(local);
+        if (given > Time.GetUtcNow())
+        {
+            problem = "That time is later than now. Choose when it was given.";
+            return;
+        }
+        var dose = MedicationDoseRules.Tidy(new MedicationDoseRecord(id, Child.Id, authorization.Id, given, note));
+        if (MedicationDoseRules.Check(dose) is { } wrong)
+        {
+            problem = wrong;
+            return;
+        }
+        busy = true;
+        try
+        {
+            problem = await OnSave(dose, authorization);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

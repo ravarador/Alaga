@@ -116,6 +116,8 @@ public class AlagaDbContext(
 
     public DbSet<MedicationAuthorization> MedicationAuthorizations => Set<MedicationAuthorization>();
 
+    public DbSet<MedicationDose> MedicationDoses => Set<MedicationDose>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -1151,6 +1153,45 @@ public class AlagaDbContext(
 
             // A child's authorizations, latest first.
             entity.HasIndex(e => new { e.ChildId, e.StartsOn });
+        });
+
+        modelBuilder.Entity<MedicationDose>(entity =>
+        {
+            // Append-only: a dose given is never changed or deleted.
+            entity.ToTable("MedicationDoses", t =>
+            {
+                t.HasTrigger("TR_MedicationDoses_AppendOnly");
+                t.HasCheckConstraint("CK_MedicationDoses_RecordedBy", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Note).HasMaxLength(MedicationDoseRules.MaxNoteLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(MedicationDose.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre, the child and the authorization must be the dose's own organisation's.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<MedicationAuthorization>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.AuthorizationId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // An authorization's doses, and a centre's day of them for the tablet.
+            entity.HasIndex(e => new { e.AuthorizationId, e.GivenAtUtc });
+            entity.HasIndex(e => new { e.CentreId, e.GivenAtUtc });
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

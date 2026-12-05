@@ -249,6 +249,8 @@ else
                         {
                             <button type="button" class="secondary" aria-label="@($"Log an incident for {child.Name}")" aria-expanded="@(incidentFor == child.Id ? "true" : "false")"
                                     data-testid="incident-button" @onclick="() => ToggleIncident(child.Id)">Incident</button>
+                            <button type="button" class="secondary" aria-label="@($"Medication for {child.Name}")" aria-expanded="@(medicationFor == child.Id ? "true" : "false")"
+                                    data-testid="medication-button" @onclick="() => ToggleMedication(child.Id)">Medication</button>
                         }
                         @if (checkingOut == child.Id && row.IsPresent)
                         {
@@ -270,6 +272,11 @@ else
                         {
                             <IncidentForm Child="child" State="state" RoomName="@room.Name" OnSave="incident => SaveIncidentAsync(incident, child)"
                                           OnCancel="() => incidentFor = null" />
+                        }
+                        @if (medicationFor == child.Id && state.ReportIsOpen(child.Id))
+                        {
+                            <MedicationForm Child="child" State="state" OnSave="(dose, medication) => SaveDoseAsync(dose, medication, child)"
+                                            OnCancel="() => medicationFor = null" />
                         }
                         @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
                         {
@@ -304,6 +311,7 @@ else
     private Guid? reportFor;
     private Guid? messagesFor;
     private Guid? incidentFor;
+    private Guid? medicationFor;
     private bool bulkReport;
     private bool photoForm;
     private bool savingPhoto;
@@ -335,6 +343,7 @@ else
     {
         try
         {
+            var loadStarted = state?.LoadStarting();
             var day = await Store.LoadDayAsync();
             if (state is null)
             {
@@ -344,7 +353,7 @@ else
             }
             else
             {
-                state.Replace(day);
+                state.Replace(day, loadStarted);
             }
             loadError = null;
             loadedAt = Time.GetUtcNow();
@@ -400,6 +409,7 @@ else
         photoForm = false;
         reportFor = null;
         incidentFor = null;
+        medicationFor = null;
         message = null;
         moveTo = null;
         SetStaffDefault();
@@ -483,6 +493,43 @@ else
         catch (Exception)
         {
             return "The incident report wasn't saved: no connection to the server. Incident reports need a connection; try again when it's back.";
+        }
+    }
+
+    /// <summary>Opens or closes the medication form for a child (Milestone 1.6, task 5).</summary>
+    private void ToggleMedication(Guid childId)
+    {
+        medicationFor = medicationFor == childId ? null : childId;
+        message = null;
+    }
+
+    /// <summary>
+    /// Sends a dose and waits for the answer: medication needs a connection. Once stored, the form
+    /// closes and the day is loaded again to show it. The answer is why it wasn't stored.
+    /// </summary>
+    private async Task<string?> SaveDoseAsync(MedicationDoseRecord dose, ClassroomMedication medication, ClassroomChild child)
+    {
+        try
+        {
+            var result = await Store.SaveDoseAsync(dose);
+            if (!result.Saved)
+            {
+                return $"The dose wasn't saved: {result.Reason}";
+            }
+            medicationFor = null;
+            message = $"Dose saved for {child.Name}: {medication.Medication}, {medication.Amount} at {state!.LocalTime(dose.GivenAtUtc).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture)}.";
+            await LoadAsync();
+            StateHasChanged();
+            return null;
+        }
+        catch (ClassroomLockedException)
+        {
+            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+            return null;
+        }
+        catch (Exception)
+        {
+            return "The dose wasn't saved: no connection to the server. Medication needs a connection; try again when it's back.";
         }
     }
 

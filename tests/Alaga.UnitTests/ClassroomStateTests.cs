@@ -141,6 +141,36 @@ public class ClassroomStateTests
     }
 
     [Fact]
+    public void ADayLoadedBeforeAnEntryWasSaved_DoesntUndoIt_UntilALaterLoadHoldsIt()
+    {
+        // The full browser suite found this: a reload starts, the educator checks a child in and the
+        // store confirms it, then the reload comes back with the day as it was before. The child
+        // must stay checked in, or a photo, incident or dose taken at once is refused.
+        var state = NewState();
+        var maya = Toddlers[0];
+        var report = new ReportEntryRecord(Guid.NewGuid(), maya.Id, ReportEntryKind.Note, At(9, 1), At(9, 1), Text: "Painting");
+        var before = state.Day;
+        var loadStarted = state.LoadStarting();
+        var checkIn = state.Add(CheckIn(maya, BusyBees, At(9)), At(9));
+        state.MarkSaved(checkIn, At(9));
+        var note = state.AddReport(report, At(9, 1));
+        state.MarkSaved(note, At(9, 1));
+
+        state.Replace(before, loadStarted);
+        Assert.True(state.ReportIsOpen(maya.Id));
+        Assert.Equal(1, state.ChildrenPresentIn(BusyBees.Id));
+        Assert.Equal(report.Id, Assert.Single(state.ReportFor(maya.Id)).Id);
+        Assert.Empty(state.Pending);
+
+        // A load that started after the saves holds them; one that doesn't (none should) drops them.
+        var later = state.LoadStarting();
+        state.Replace(before with { Events = [Stored(checkIn.Entry!)] }, later);
+        Assert.True(state.ReportIsOpen(maya.Id));
+        Assert.Empty(state.ReportFor(maya.Id));
+        Assert.Single(state.Day.Events);
+    }
+
+    [Fact]
     public void MarkingSeveralAbsent_AndMovingAChild_UpdateBothRooms()
     {
         // 1.2 checklist: "Mark 5 children absent at once" and "Move a child to another room; both rooms' counts update."

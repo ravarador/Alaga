@@ -31,7 +31,8 @@ public sealed class ServerClassroomStore(
     ReportService? reports = null,
     ClassroomPhotoService? classroomPhotos = null,
     Messages.MessageService? messages = null,
-    Incidents.IncidentService? incidents = null) : IClassroomStore
+    Incidents.IncidentService? incidents = null,
+    Medications.MedicationService? medications = null) : IClassroomStore
 {
     private const string LockedMessage = "This tablet was locked or is no longer registered.";
 
@@ -92,6 +93,7 @@ public sealed class ServerClassroomStore(
                     .OrderBy(r => r.AtUtc)
                     .ToList()))
             .ToList();
+        var (dayMedications, dayDoses) = await Medications.MedicationService.DayAsync(db, centreId, today, dayFrom, dayUntil, cancellationToken);
         return new ClassroomDay(
             centre.Id, centre.Name, today, centre.TimeZoneId,
             new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours),
@@ -125,7 +127,9 @@ public sealed class ServerClassroomStore(
             menu,
             dayPhotos,
             await Messages.MessageService.UnreadAsync(db, centreId, cancellationToken),
-            await Incidents.IncidentService.IncidentsInAsync(db, centreId, dayFrom, dayUntil, cancellationToken));
+            await Incidents.IncidentService.IncidentsInAsync(db, centreId, dayFrom, dayUntil, cancellationToken),
+            dayMedications,
+            dayDoses);
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
@@ -219,6 +223,20 @@ public sealed class ServerClassroomStore(
             return ClassroomSaveResult.Refuse("Incident reports aren't available here.");
         }
         return await incidents.RecordAsync(centreId, incident, cancellationToken) is { } problem
+            ? ClassroomSaveResult.Refuse(problem)
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>A dose of medication (Milestone 1.6, task 5), through <see cref="Medications.MedicationService"/>.</summary>
+    public async Task<ClassroomSaveResult> SaveDoseAsync(MedicationDoseRecord dose, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dose);
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (medications is null)
+        {
+            return ClassroomSaveResult.Refuse("Medication isn't available here.");
+        }
+        return await medications.RecordDoseAsync(centreId, dose, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)
             : ClassroomSaveResult.Ok;
     }

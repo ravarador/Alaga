@@ -76,6 +76,13 @@ public sealed class ClassroomState
     public static readonly TimeSpan NotSavedAfter = TimeSpan.FromSeconds(3);
 
     private readonly List<PendingEntry> pending = [];
+
+    /// <summary>
+    /// Entries the store confirmed, each with its place in the order of saves, until a day loaded
+    /// after it was saved replaces the day: a load that started earlier may not hold it.
+    /// </summary>
+    private readonly List<(long Save, AttendanceRecord? Event, ReportEntryRecord? Report)> confirmed = [];
+    private long saves;
     private Dictionary<Guid, ClassroomChild> children = [];
     private Dictionary<Guid, ClassroomStaff> staff = [];
 
@@ -96,15 +103,30 @@ public sealed class ClassroomState
     public IEnumerable<PendingEntry> ToSend => pending.Where(p => p.Status != EntryStatus.Refused);
 
     /// <summary>
-    /// Takes a fresh copy of the day from the store. Entries the store now holds leave the pending
-    /// list; the rest stay and still count.
+    /// Call just before asking the store for the day; give the answer to <see cref="Replace"/>, so
+    /// entries confirmed while the day was on its way aren't lost.
     /// </summary>
-    public void Replace(ClassroomDay day)
+    public long LoadStarting() => saves;
+
+    /// <summary>
+    /// Takes a fresh copy of the day from the store. Entries the store now holds leave the pending
+    /// list; the rest stay and still count. Entries the store confirmed after
+    /// <paramref name="loadStarted"/> (from <see cref="LoadStarting"/>) stay too when the copy
+    /// doesn't hold them: it may have been read before they were saved. Without it, the copy is
+    /// taken to hold every entry confirmed so far.
+    /// </summary>
+    public void Replace(ClassroomDay day, long? loadStarted = null)
     {
         ArgumentNullException.ThrowIfNull(day);
-        Day = day;
         var stored = day.Events.Select(e => e.Id).Concat(day.ReportEntries.Select(e => e.Id)).ToHashSet();
         pending.RemoveAll(p => stored.Contains(p.Id));
+        var after = loadStarted ?? saves;
+        confirmed.RemoveAll(c => c.Save <= after || stored.Contains(c.Event?.Id ?? c.Report!.Id));
+        Day = confirmed.Count == 0 ? day : day with
+        {
+            Events = [.. day.Events, .. confirmed.Where(c => c.Event is not null).Select(c => c.Event!)],
+            Reports = [.. day.ReportEntries, .. confirmed.Where(c => c.Report is not null).Select(c => c.Report!)],
+        };
         Index();
     }
 
@@ -133,13 +155,18 @@ public sealed class ClassroomState
         {
             return;
         }
+        saves++;
         if (item.Entry is { } entry && Day.Events.All(e => e.Id != entry.Id))
         {
-            Day = Day with { Events = [.. Day.Events, entry.ToRecord(nowUtc)] };
+            var record = entry.ToRecord(nowUtc);
+            Day = Day with { Events = [.. Day.Events, record] };
+            confirmed.Add((saves, record, null));
         }
         if (item.Report is { } report && Day.ReportEntries.All(e => e.Id != report.Id))
         {
-            Day = Day with { Reports = [.. Day.ReportEntries, report with { ReceivedAtUtc = nowUtc }] };
+            var record = report with { ReceivedAtUtc = nowUtc };
+            Day = Day with { Reports = [.. Day.ReportEntries, record] };
+            confirmed.Add((saves, null, record));
         }
     }
 

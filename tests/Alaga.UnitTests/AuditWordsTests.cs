@@ -422,4 +422,18 @@ public class AuditWordsTests
         Assert.Equal("Medication authorization ended: a child", AuditWords.Describe("MedicationAuthorization", AuditAction.Modified,
             """{"EndedAtUtc":{"old":null,"new":"2026-12-09T15:00:00+00:00"}}""", currentName: null).Summary);
     }
+
+    [Fact]
+    public void ADose_IsNamedByItsChildAndMedication_WithWhenAndTheNote()
+    {
+        // Milestone 1.6, task 5.
+        var changes = """
+            {"AuthorizationId":{"new":"aaaaaaaa-0000-4000-8000-000000000002"},"GivenAtUtc":{"new":"2026-12-07T14:05:00+00:00"},"Note":{"new":"Took it all"},
+             "RecordedByName":{"new":"Liam Fraser"}}
+            """;
+        var (summary, details) = AuditWords.Describe("MedicationDose", AuditAction.Added, changes, currentName: "Maya Santos|Amoxicillin");
+        Assert.Equal("Medication given: Maya Santos, Amoxicillin", summary);
+        Assert.Equal(["Given: December 7, 2026 at 9:05 AM EST", "Note: Took it all"], details);
+        Assert.Equal("Medication given: a child", AuditWords.Describe("MedicationDose", AuditAction.Added, "{}", currentName: null).Summary);
+    }
 }

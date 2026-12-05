@@ -60,6 +60,14 @@ public interface IClassroomStore
     Task<ClassroomSaveResult> SaveIncidentAsync(IncidentRecord incident, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sends a dose of medication given to a child (Milestone 1.6, task 5), against one of the
+    /// child's authorizations for the day. Medication needs a connection
+    /// (docs/design/phase-1-spike.md, section 3): the screen waits for the answer. Sending the same
+    /// dose again is safe.
+    /// </summary>
+    Task<ClassroomSaveResult> SaveDoseAsync(MedicationDoseRecord dose, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Calls <paramref name="onChanged"/> when the centre's attendance changes on another device,
     /// until the result is disposed (Milestone 1.2, task 6). The screen then loads the day again.
     /// A store that can't tell returns a watcher that never calls.
@@ -80,15 +88,22 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="DayPhotos">The day's photos, in the order they were taken (Milestone 1.4, task 2).</param>
 /// <param name="Unread">How many messages from each child's family the centre hasn't opened (Milestone 1.5, task 1).</param>
 /// <param name="DayIncidents">The incident reports of the day, in the order they happened (Milestone 1.6, task 1).</param>
+/// <param name="DayMedications">Each child's medication authorizations that cover the day and aren't ended (Milestone 1.6, task 5).</param>
+/// <param name="DayDoses">The doses given that day, in the order they were given (Milestone 1.6, task 5).</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
     GuardRules Rules, Guid? UnlockedBy, IReadOnlyList<AttendanceRecord> Events,
     IReadOnlyList<ReportEntryRecord>? Reports = null, IReadOnlyList<MenuMeal>? Menu = null,
     IReadOnlyList<ClassroomPhoto>? DayPhotos = null, IReadOnlyDictionary<Guid, int>? Unread = null,
-    IReadOnlyList<IncidentRecord>? DayIncidents = null)
+    IReadOnlyList<IncidentRecord>? DayIncidents = null, IReadOnlyList<ClassroomMedication>? DayMedications = null,
+    IReadOnlyList<MedicationDoseRecord>? DayDoses = null)
 {
     public IReadOnlyList<IncidentRecord> Incidents => DayIncidents ?? [];
+
+    public IReadOnlyList<ClassroomMedication> Medications => DayMedications ?? [];
+
+    public IReadOnlyList<MedicationDoseRecord> Doses => DayDoses ?? [];
 
     private static readonly IReadOnlyDictionary<Guid, int> NoneUnread = new Dictionary<Guid, int>();
 
@@ -125,6 +140,13 @@ public sealed record ClassroomPhoto(
 /// family it came from. The centre's staff see every family's; families see only their own.
 /// </summary>
 public sealed record ClassroomPhotoReaction(Guid ChildId, string Name, string? Text, DateTimeOffset AtUtc);
+
+/// <summary>
+/// A guardian's authorization to give a child a medication on the day (Milestone 1.6, task 5):
+/// what, how much, and the times of day, in the centre's local time.
+/// </summary>
+public sealed record ClassroomMedication(
+    Guid Id, Guid ChildId, string Medication, string Amount, IReadOnlyList<TimeOnly> Times, string? Instructions);
 
 /// <summary>One meal on the day's menu: what is served for lunch, for example.</summary>
 public sealed record MenuMeal(MealKind Meal, string Food);

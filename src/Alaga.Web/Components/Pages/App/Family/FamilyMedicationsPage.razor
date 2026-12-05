@@ -53,6 +53,21 @@ else
                             <dt>Ended</dt><dd data-testid="family-medication-ended">By @m.EndedByName on @ended.ToString("MMMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)</dd>
                         }
                     </dl>
+                    @* Task 5: each dose the centre gave, latest first. *@
+                    @if (m.Doses.Count == 0)
+                    {
+                        <p class="muted" data-testid="family-no-doses">Not given yet.</p>
+                    }
+                    else
+                    {
+                        <h3 class="doses-heading">Given</h3>
+                        <ul class="doses" data-testid="family-doses">
+                            @foreach (var dose in m.Doses)
+                            {
+                                <li data-testid="family-dose">@dose.Text@(dose.Note is null ? "" : $": {dose.Note}")</li>
+                            }
+                        </ul>
+                    }
                 </li>
             }
         </ul>

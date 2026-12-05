@@ -82,7 +82,7 @@ else
             <ul>
                 @foreach (var m in current)
                 {
-                    <li data-testid="family-current-medication"><strong>@m.Medication</strong>: @m.ScheduleText, @m.DatesText</li>
+                    <li data-testid="family-current-medication"><strong>@m.Medication</strong>: @m.ScheduleText, @m.DatesText@(m.Doses.Count == 0 ? "" : $". Last given {m.Doses[0].Text}")</li>
                 }
             </ul>
         }

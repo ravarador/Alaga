@@ -85,4 +85,20 @@ public class MedicationRulesTests
         Assert.Equal("Ana Santos", (view with { AuthorizedByRelationship = null }).AuthorizedByText);
         Assert.Equal(["Current", "Starts later", "Finished", "Ended"], Enum.GetValues<MedicationState>().Select(MedicationView.StateText));
     }
+
+    [Fact]
+    public void ADose_NamesItsAuthorization_TrimsItsNote_AndReadsInWords()
+    {
+        var dose = MedicationDoseRules.Tidy(new MedicationDoseRecord(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), new DateTimeOffset(2026, 12, 7, 9, 5, 0, TimeSpan.FromHours(-5)), "  Took it all "));
+        Assert.Equal(("Took it all", new DateTimeOffset(2026, 12, 7, 14, 5, 0, TimeSpan.Zero), TimeSpan.Zero), (dose.Note, dose.GivenAtUtc, dose.GivenAtUtc.Offset));
+        Assert.Null(MedicationDoseRules.Check(dose));
+        Assert.Null(MedicationDoseRules.Tidy(dose with { Note = "  " }).Note);
+        Assert.Equal("The dose has no id.", MedicationDoseRules.Check(dose with { Id = Guid.Empty }));
+        Assert.Equal("Choose which medication was given.", MedicationDoseRules.Check(dose with { AuthorizationId = Guid.Empty }));
+        Assert.Equal("The note is longer than 500 characters.", MedicationDoseRules.Check(dose with { Note = new string('a', 501) }));
+
+        var given = new DoseView(Guid.NewGuid(), new DateTimeOffset(2026, 12, 7, 9, 5, 0, TimeSpan.FromHours(-5)), "Liam Fraser", null);
+        Assert.Equal("Monday, December 7 at 9:05 AM, by Liam Fraser", given.Text);
+    }
 }

@@ -1,0 +1,88 @@
+.medication-form {
+    flex-basis: 100%;
+    border: 2px solid #0f5e5a;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0;
+    background: #fff;
+    display: grid;
+    gap: 0.4rem;
+}
+
+.medication-form h4 {
+    margin: 0;
+}
+
+.given {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.when {
+    font-weight: 600;
+    margin-right: 0.4rem;
+}
+
+input,
+textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+input[type=time] {
+    width: auto;
+}
+
+/* Touch-sized, as the other classroom panels. */
+button {
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}
+
+.actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.muted {
+    color: #59636e;
+    margin: 0;
+}
+
+.error {
+    color: #cf222e;
+    margin: 0;
+}
+
+fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+legend {
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+}
+
+.authorization {
+    display: grid;
+    gap: 0.2rem;
+}
+
+.choice {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    min-height: 2.75rem;
+}
+
+.choice input {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: none;
+}

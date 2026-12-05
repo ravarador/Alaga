@@ -143,3 +143,17 @@ button {
     background: #ffebe9;
     color: #a40e26;
 }
+
+.doses-heading {
+    margin: 0.6rem 0 0.2rem;
+    font-size: 1rem;
+}
+
+.doses {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.medication > .muted {
+    margin: 0.5rem 0 0;
+}

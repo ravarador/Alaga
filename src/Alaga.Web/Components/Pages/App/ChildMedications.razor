@@ -43,6 +43,18 @@
                             <dt>Instructions</dt><dd data-testid="medication-instructions">@m.Instructions</dd>
                         }
                     </dl>
+                    @if (m.Doses.Count > 0)
+                    {
+                        <details class="doses" data-testid="medication-doses">
+                            <summary>Given @(m.Doses.Count == 1 ? "once" : $"{m.Doses.Count} times"), last on @Alaga.Shared.DisplayTime.Format(m.Doses[0].GivenAt, list.TimeZone)</summary>
+                            <ul>
+                                @foreach (var dose in m.Doses)
+                                {
+                                    <li data-testid="medication-dose">@dose.Text@(dose.Note is null ? "" : $": {dose.Note}")</li>
+                                }
+                            </ul>
+                        </details>
+                    }
                     <p class="muted" data-testid="medication-authorized">
                         Authorized by @m.AuthorizedByText on @Alaga.Shared.DisplayTime.Format(m.AuthorizedAt, list.TimeZone).@if (m.EndedAt is { } ended)
                         {
