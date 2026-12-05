@@ -674,6 +674,12 @@ namespace Alaga.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int?>("FamilyEmailCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("FamilyEmailedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("FirstAid")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
@@ -707,6 +713,19 @@ namespace Alaga.Data.Migrations
                     b.Property<Guid?>("RecordedByUserId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("SignedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("SignedByContactId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SignedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("SignedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("TabletId")
                         .HasColumnType("uniqueidentifier");
 
@@ -721,8 +740,6 @@ namespace Alaga.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("OrganisationId", "Id");
-
                     b.HasIndex("CentreId", "OccurredAtUtc");
 
                     b.HasIndex("ChildId", "OccurredAtUtc");
@@ -733,12 +750,53 @@ namespace Alaga.Data.Migrations
 
                     b.ToTable("Incidents", null, t =>
                         {
+                            t.HasTrigger("TR_Incidents_SignedStays");
+
                             t.HasCheckConstraint("CK_Incidents_FirstAid", "[Injury] IS NULL OR [FirstAid] IS NOT NULL");
 
                             t.HasCheckConstraint("CK_Incidents_Location", "LEN([Location]) > 0");
 
+                            t.HasCheckConstraint("CK_Incidents_Signed", "([SignedAtUtc] IS NULL AND [SignedByName] IS NULL) OR ([SignedAtUtc] IS NOT NULL AND LEN([SignedByName]) > 0)");
+
                             t.HasCheckConstraint("CK_Incidents_WhatHappened", "LEN([WhatHappened]) > 0");
                         });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.IncidentPdf", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncidentId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganisationId", "IncidentId");
+
+                    b.ToTable("IncidentPdfs", null, t =>
+                        {
+                            t.HasTrigger("TR_IncidentPdfs_AppendOnly");
+
+                            t.HasCheckConstraint("CK_IncidentPdfs_Content", "DATALENGTH([Content]) > 0");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.MenuItem", b =>
@@ -2083,6 +2141,22 @@ namespace Alaga.Data.Migrations
                     b.HasOne("Alaga.Data.Entities.Child", null)
                         .WithMany()
                         .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.IncidentPdf", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Incident", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "IncidentId")
                         .HasPrincipalKey("OrganisationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

@@ -112,6 +112,8 @@ public class AlagaDbContext(
 
     public DbSet<Incident> Incidents => Set<Incident>();
 
+    public DbSet<IncidentPdf> IncidentPdfs => Set<IncidentPdf>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -1032,6 +1034,10 @@ public class AlagaDbContext(
                 t.HasCheckConstraint("CK_Incidents_WhatHappened", "LEN([WhatHappened]) > 0");
                 // An injury always says what first aid was given (IncidentRules).
                 t.HasCheckConstraint("CK_Incidents_FirstAid", "[Injury] IS NULL OR [FirstAid] IS NOT NULL");
+                // A signature has its time and the name typed, or neither.
+                t.HasCheckConstraint("CK_Incidents_Signed", "([SignedAtUtc] IS NULL AND [SignedByName] IS NULL) OR ([SignedAtUtc] IS NOT NULL AND LEN([SignedByName]) > 0)");
+                // A signed report is never changed (task 2).
+                t.HasTrigger("TR_Incidents_SignedStays");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Location).HasMaxLength(IncidentRules.MaxLocationLength);
@@ -1041,6 +1047,7 @@ public class AlagaDbContext(
             entity.Property(e => e.WhoWasTold).HasMaxLength(IncidentRules.MaxWhoWasToldLength);
             entity.Property(e => e.RecordedByName).HasMaxLength(Incident.MaxNameLength);
             entity.Property(e => e.CorrectedByName).HasMaxLength(Incident.MaxNameLength);
+            entity.Property(e => e.SignedByName).HasMaxLength(Incident.MaxNameLength);
             entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
 
@@ -1063,6 +1070,32 @@ public class AlagaDbContext(
             // A child's reports, newest first, and a centre's day of them for the tablet.
             entity.HasIndex(e => new { e.ChildId, e.OccurredAtUtc });
             entity.HasIndex(e => new { e.CentreId, e.OccurredAtUtc });
+        });
+
+        modelBuilder.Entity<IncidentPdf>(entity =>
+        {
+            // Append-only: the signed PDF is never changed or deleted.
+            entity.ToTable("IncidentPdfs", t =>
+            {
+                t.HasTrigger("TR_IncidentPdfs_AppendOnly");
+                t.HasCheckConstraint("CK_IncidentPdfs_Content", "DATALENGTH([Content]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The report must be the PDF's own organisation's.
+            entity.HasOne<Incident>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.IncidentId })
+                .HasPrincipalKey(i => new { i.OrganisationId, i.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One PDF per report.
+            entity.HasIndex(e => e.IncidentId).IsUnique();
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

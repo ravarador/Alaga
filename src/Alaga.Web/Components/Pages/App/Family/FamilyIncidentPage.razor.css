@@ -1,0 +1,86 @@
+.back {
+    margin: 0 0 1rem;
+}
+
+.details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.4rem 1rem;
+    max-width: 40rem;
+}
+
+.details dt {
+    font-weight: 600;
+}
+
+.details dd {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.sign {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 30rem;
+    margin-top: 1.5rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+}
+
+.sign h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.sign p {
+    margin: 0;
+}
+
+.check {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.check input {
+    width: 1.3rem;
+    height: 1.3rem;
+}
+
+input:not([type=checkbox]) {
+    font: inherit;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+button {
+    justify-self: start;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.55rem 1rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+.muted {
+    color: #59636e;
+}
+
+.notice {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    max-width: 40rem;
+}
+
+.error {
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+}

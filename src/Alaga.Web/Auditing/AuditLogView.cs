@@ -130,6 +130,10 @@ public static class AuditWords
         {
             return DescribeIncident(action, changes, currentName);
         }
+        if (entityType == "IncidentPdf")
+        {
+            return ($"Signed incident report kept as a PDF: {currentName ?? "a child"}", []);
+        }
         if (entityType == "ReportSend")
         {
             return DescribeReportSend(changes, currentName);
@@ -419,6 +423,21 @@ public static class AuditWords
                 : value;
         var who = child ?? "a child";
         var details = new List<string>();
+        if (action == AuditAction.Modified && Value(changes, "SignedAtUtc", "new") is not null)
+        {
+            // Milestone 1.6, task 2: a guardian signed it.
+            return ($"Incident report signed by the family: {who}",
+                Value(changes, "SignedByName", "new") is { } signer ? [$"Signed by: {signer}"] : []);
+        }
+        if (action == AuditAction.Modified && int.TryParse(Value(changes, "FamilyEmailCount", "new"), out var emailed))
+        {
+            return ($"Incident report sent to the family: {who}", [emailed switch
+            {
+                0 => "Not emailed (no guardian email on file): on their page only",
+                1 => "Emailed to 1 guardian",
+                _ => $"Emailed to {emailed} guardians",
+            }]);
+        }
         if (action == AuditAction.Modified)
         {
             foreach (var (field, label) in IncidentParts)
@@ -746,16 +765,24 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
-        // A correction of an incident report records only what changed: its child is the row's (Milestone 1.6, task 1).
-        var correctedIncidents = reportChildren.Where(r => r.EntityType == "Incident" && r.Child is null)
-            .Select(r => Guid.TryParse(r.EntityId, out var id) ? id : Guid.Empty)
+        // A change to an incident report records only what changed, so its child is the row's
+        // (Milestone 1.6, task 1); a signed report's PDF is named by its report's child (task 2).
+        var incidentIds = batch.Where(e => e.EntityType == "Incident" || e.EntityType == "IncidentPdf")
+            .Select(e => e.EntityType == "IncidentPdf" ? AuditWords.IdIn(e.Changes, "IncidentId") : Guid.TryParse(e.EntityId, out var id) ? id : null)
+            .OfType<Guid>()
+            .Distinct()
             .ToList();
-        if (correctedIncidents.Count > 0)
+        if (incidentIds.Count > 0)
         {
-            var incidentChildren = await db.Incidents.Where(i => correctedIncidents.Contains(i.Id)).ToDictionaryAsync(i => i.Id.ToString(), i => i.ChildId, cancellationToken);
+            var incidentChildren = await db.Incidents.Where(i => incidentIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.ChildId, cancellationToken);
             reportChildren = reportChildren
-                .Select(r => r.EntityType == "Incident" && r.Child is null && incidentChildren.TryGetValue(r.EntityId, out var child) ? (r.EntityType, r.EntityId, (Guid?)child) : r)
+                .Select(r => r.EntityType == "Incident" && r.Child is null && Guid.TryParse(r.EntityId, out var id) && incidentChildren.TryGetValue(id, out var child)
+                    ? (r.EntityType, r.EntityId, (Guid?)child)
+                    : r)
                 .ToList();
+            reportChildren.AddRange(batch.Where(e => e.EntityType == "IncidentPdf")
+                .Select(e => ("IncidentPdf", e.EntityId,
+                    AuditWords.IdIn(e.Changes, "IncidentId") is { } incident && incidentChildren.TryGetValue(incident, out var child) ? (Guid?)child : null)));
         }
         // A message is named by its conversation's child (Milestone 1.5, task 1).
         var messageThreads = batch.Where(e => e.EntityType == "Message")
@@ -804,6 +831,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "Incident" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "IncidentPdf" => await db.Incidents.Where(i => i.Id == AuditWords.IdIn(entry.Changes, "IncidentId")).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ReportSend" => AuditWords.CentreIn(entry.Changes),
             "SupplyAlertSend" => AuditWords.CentreIn(entry.Changes),
             "PhotoEmailSend" => AuditWords.CentreIn(entry.Changes),

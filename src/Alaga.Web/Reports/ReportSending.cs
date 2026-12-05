@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
@@ -130,7 +130,7 @@ public static class ReportSending
         (await db.ChildContacts.AsNoTracking()
             .Where(l => childIds.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
                 && l.Contact.Email != null && l.Contact.Email != "")
-            .Where(l => kind == FamilyEmail.SupplyAlert
+            .Where(l => kind == FamilyEmail.SupplyAlert || kind == FamilyEmail.Incident
                 || (kind == FamilyEmail.DailyReport && !l.Contact.ReportEmailsOff)
                 || (kind == FamilyEmail.Message && !l.Contact.MessageEmailsOff)
                 || (kind == FamilyEmail.Announcement && !l.Contact.AnnouncementEmailsOff)
@@ -171,4 +171,7 @@ public enum FamilyEmail
     Announcement,
 
     Photos,
+
+    /// <summary>Always sent: the family is told of an incident and asked to sign the report (Milestone 1.6, task 2).</summary>
+    Incident,
 }

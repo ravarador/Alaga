@@ -4,7 +4,8 @@
 
 @* Milestone 1.6, task 1: the child's incident reports on the office child page, newest first.
    Staff who see children at the centre read them; a director corrects one until the family signs
-   it (task 2). The audit log keeps what each report said before a correction. *@
+   it. The audit log keeps what each report said before a correction. Task 2: whether the family
+   was emailed, who signed and when, and the signed PDF. *@
 
 <section aria-labelledby="incidents-heading" data-testid="office-incidents">
     <h2 id="incidents-heading">Incident reports</h2>
@@ -72,7 +73,28 @@
                                 <text> Corrected by @incident.CorrectedByName on @Alaga.Shared.DisplayTime.Format(corrected, incidents.TimeZone).</text>
                             }
                         </p>
-                        @if (incidents.CanCorrect)
+                        <p class="family" data-testid="incident-family">
+                            @if (incident.SignedAtUtc is { } signed)
+                            {
+                                <strong>Signed by @incident.SignedByName on @Alaga.Shared.DisplayTime.Format(signed, incidents.TimeZone).</strong>
+                                @if (incident.HasPdf)
+                                {
+                                    <a href="@IncidentService.OfficePdfPath(incident.Id).TrimStart('/')" data-testid="incident-pdf" target="_blank">Signed report (PDF)</a>
+                                }
+                            }
+                            else
+                            {
+                                <span>Not signed by the family yet.</span>
+                                <span class="muted">@(incident.FamilyEmailCount switch
+                                {
+                                    null => "",
+                                    0 => "No guardian was emailed (no email address on file): the family sees it on their page.",
+                                    1 => "Emailed to 1 guardian.",
+                                    var n => $"Emailed to {n} guardians.",
+                                })</span>
+                            }
+                        </p>
+                        @if (incidents.CanCorrect && incident.SignedAtUtc is null)
                         {
                             <button type="button" class="secondary" aria-label="@($"Correct this report, of {Alaga.Shared.DisplayTime.Format(incident.OccurredAtUtc, incidents.TimeZone)}")"
                                     @onclick="() => StartCorrecting(incident)">Correct this report</button>

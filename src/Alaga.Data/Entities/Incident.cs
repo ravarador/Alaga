@@ -60,6 +60,24 @@ public class Incident : ITenantOwned
     /// <summary>Who last corrected it, kept as it was.</summary>
     public string? CorrectedByName { get; set; }
 
+    /// <summary>When the child's guardians were emailed about it (task 2), once tried.</summary>
+    public DateTimeOffset? FamilyEmailedAtUtc { get; set; }
+
+    /// <summary>How many guardians it was emailed to: none when no guardian has an email address.</summary>
+    public int? FamilyEmailCount { get; set; }
+
+    /// <summary>When a guardian signed it (task 2). Once signed, the report is never changed, which the database enforces.</summary>
+    public DateTimeOffset? SignedAtUtc { get; set; }
+
+    /// <summary>The name the guardian typed to sign, kept as typed.</summary>
+    public string? SignedByName { get; set; }
+
+    /// <summary>The guardian's contact record. No foreign key: the signature outlives the contact.</summary>
+    public Guid? SignedByContactId { get; set; }
+
+    /// <summary>The guardian's account. No foreign key: the signature outlives the account.</summary>
+    public Guid? SignedByUserId { get; set; }
+
     public IncidentRecord ToRecord() =>
         new(Id, ChildId, OccurredAtUtc, Location, WhatHappened, Injury, FirstAid, WhoWasTold, RecordedByName);
 }

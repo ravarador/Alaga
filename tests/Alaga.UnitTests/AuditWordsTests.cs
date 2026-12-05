@@ -248,6 +248,33 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void AnIncidentReport_SentToTheFamily_Signed_AndKeptAsAPdf()
+    {
+        // Milestone 1.6, task 2.
+        var (summary, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"FamilyEmailedAtUtc":{"old":null,"new":"2026-12-07T15:20:00+00:00"},"FamilyEmailCount":{"old":null,"new":2}}""", currentName: "Maya Santos");
+        Assert.Equal("Incident report sent to the family: Maya Santos", summary);
+        Assert.Equal(["Emailed to 2 guardians"], details);
+        (_, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"FamilyEmailedAtUtc":{"old":null,"new":"2026-12-07T15:20:00+00:00"},"FamilyEmailCount":{"old":null,"new":1}}""", currentName: "Maya Santos");
+        Assert.Equal(["Emailed to 1 guardian"], details);
+        (_, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"FamilyEmailedAtUtc":{"old":null,"new":"2026-12-07T15:20:00+00:00"},"FamilyEmailCount":{"old":null,"new":0}}""", currentName: "Maya Santos");
+        Assert.Equal(["Not emailed (no guardian email on file): on their page only"], details);
+
+        (summary, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"SignedAtUtc":{"old":null,"new":"2026-12-07T22:30:00+00:00"},"SignedByName":{"old":null,"new":"Ana Santos"},"SignedByContactId":{"old":null,"new":"aaaaaaaa-0000-4000-8000-000000000009"}}""",
+            currentName: null);
+        Assert.Equal("Incident report signed by the family: a child", summary);
+        Assert.Equal(["Signed by: Ana Santos"], details);
+
+        (summary, details) = AuditWords.Describe("IncidentPdf", AuditAction.Added,
+            """{"IncidentId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"},"Content":{"new":"SHA-256 00ff, 2048 bytes"}}""", currentName: "Maya Santos");
+        Assert.Equal("Signed incident report kept as a PDF: Maya Santos", summary);
+        Assert.Empty(details);
+    }
+
+    [Fact]
     public void AGuardiansEmailSettings_ReadOnOrOff_AndANewContactSaysNothingOfThem()
     {
         // Milestone 1.5, task 3.

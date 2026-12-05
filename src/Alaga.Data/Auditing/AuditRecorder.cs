@@ -82,17 +82,25 @@ internal static class AuditRecorder
             switch (action)
             {
                 case AuditAction.Added:
-                    changes[name] = new() { ["new"] = property.CurrentValue };
+                    changes[name] = new() { ["new"] = Shown(property.CurrentValue) };
                     break;
                 case AuditAction.Deleted:
-                    changes[name] = new() { ["old"] = property.OriginalValue };
+                    changes[name] = new() { ["old"] = Shown(property.OriginalValue) };
                     break;
                 case AuditAction.Modified when property.IsModified && !Equals(property.OriginalValue, property.CurrentValue):
-                    changes[name] = new() { ["old"] = property.OriginalValue, ["new"] = property.CurrentValue };
+                    changes[name] = new() { ["old"] = Shown(property.OriginalValue), ["new"] = Shown(property.CurrentValue) };
                     break;
             }
         }
 
         return changes;
     }
+
+    /// <summary>
+    /// A value as the log keeps it. Bytes, such as a signed report's PDF (Milestone 1.6, task 2),
+    /// are kept as their SHA-256 and length: the log says which file it was without holding a copy.
+    /// </summary>
+    private static object? Shown(object? value) => value is byte[] bytes
+        ? $"SHA-256 {Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes))}, {bytes.Length} bytes"
+        : value;
 }

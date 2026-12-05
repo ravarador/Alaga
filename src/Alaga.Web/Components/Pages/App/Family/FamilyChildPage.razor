@@ -5,6 +5,7 @@
 @using Alaga.Web.Family
 @inject FamilyService FamilyData
 @inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
+@inject Alaga.Web.Incidents.IncidentService IncidentData
 
 @* Milestone 1.1, task 6: one of a parent's children, read only. Other contacts, the pickup list
    and staff notes about pickups are deliberately not shown here. *@
@@ -35,6 +36,30 @@ else
                     <li data-testid="supply-alert">
                         <span>@alert.Text</span>
                         <span class="muted">Asked @alert.AskedAt.ToString("dddd, MMMM d, h:mm tt", System.Globalization.CultureInfo.InvariantCulture)</span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (incidents.Count > 0)
+    {
+        @* Milestone 1.6, task 2: incident reports, those waiting for a signature first, then the rest, newest first. *@
+        <section class="incidents" aria-labelledby="incidents-heading" data-testid="family-incidents">
+            <h2 id="incidents-heading">Incident reports</h2>
+            <ul>
+                @foreach (var incident in incidents.OrderBy(i => i.SignedAt is not null).ThenByDescending(i => i.OccurredAt))
+                {
+                    <li data-testid="family-incident">
+                        <a href="@Alaga.Web.Incidents.IncidentService.FamilyIncidentPath(child.Id, incident.Id).TrimStart('/')">@incident.OccurredAt.ToString("dddd, MMMM d, h:mm tt", System.Globalization.CultureInfo.InvariantCulture): @incident.Location</a>
+                        @if (incident.SignedAt is { } signed)
+                        {
+                            <span class="muted" data-testid="family-incident-state">Signed by @incident.SignedByName on @signed.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)</span>
+                        }
+                        else
+                        {
+                            <span class="to-sign" data-testid="family-incident-state">Please read and sign</span>
+                        }
                     </li>
                 }
             </ul>
@@ -127,6 +152,7 @@ else
     private string? photoConsent;
     private IReadOnlyList<FamilyPhoto> photos = [];
     private IReadOnlyList<Alaga.Web.Announcements.FamilyAnnouncement> announcements = [];
+    private IReadOnlyList<Alaga.Web.Incidents.FamilyIncident> incidents = [];
 
     protected override async Task OnParametersSetAsync()
     {
@@ -136,5 +162,6 @@ else
         photoConsent = child is null ? null : await FamilyData.PhotoConsentTextAsync(ChildId);
         photos = child is null ? [] : await FamilyData.RecentPhotosAsync(ChildId);
         announcements = child is null ? [] : await AnnouncementData.ForFamilyAsync(ChildId);
+        incidents = child is null ? [] : await IncidentData.ForFamilyAsync(ChildId) ?? [];
     }
 }

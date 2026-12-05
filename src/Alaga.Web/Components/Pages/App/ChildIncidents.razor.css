@@ -104,3 +104,10 @@ button:disabled {
     opacity: 0.6;
     cursor: default;
 }
+
+.family {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.75rem;
+    margin: 0 0 0.4rem;
+}
