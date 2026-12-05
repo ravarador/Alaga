@@ -55,8 +55,10 @@ All JSON. Errors are a status code and a sentence the app shows as it is.
 
 - Offline unlock keeps the centre's PIN hashes on the tablet, as the spike planned (section 5,
   point 3). They are salted and slow to check, but a PIN has only 10,000 to 1,000,000 values, so
-  someone who gets the app's data off the device could work the PINs out. Recommended for task 3:
-  encrypt what the app keeps with a key held in the device's secure storage. Not built yet.
+  someone who gets the app's data off the device could work the PINs out. Built in task 3, as
+  recommended: every file the app keeps is encrypted with AES-GCM under a 256-bit key held in the
+  device's secure storage (`FileClassroomDeviceCopy`, `DeviceCopyKey`), and Android backup is off
+  for the app, so the files don't leave the device in a backup.
 
 - A director whose account has only a passkey can't register an app tablet until they add a
   password, or until passkeys come to the app in 2.6. Registering on the web doesn't help: it

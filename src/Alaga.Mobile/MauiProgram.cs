@@ -1,4 +1,5 @@
-﻿using Alaga.Shared.Status;
+using System.Reflection;
+using Alaga.Shared.Classroom;
 using Microsoft.Extensions.Logging;
 
 namespace Alaga.Mobile;
@@ -17,8 +18,27 @@ public static class MauiProgram
 
         builder.Services.AddMauiBlazorWebView();
 
-        // The mobile app connects to the API in Milestone 1.7; until then the home page shows "API not reachable".
-        builder.Services.AddSingleton<IPlatformStatusClient, OfflinePlatformStatusClient>();
+        // Milestone 1.7, task 3: the classroom tablet. The device credential and the copy's key are in
+        // SecureStorage; the day, the unsent entries and the PINs for offline unlock are files in the
+        // app's data folder, encrypted with that key.
+        IDeviceSecrets secrets = new SecureStorageSecrets();
+        builder.Services.AddSingleton(secrets);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<IClassroomDeviceCopy>(new FileClassroomDeviceCopy(
+            Path.Combine(FileSystem.AppDataDirectory, "classroom"),
+            _ => DeviceCopyKey.GetOrCreateAsync(secrets)));
+        builder.Services.AddSingleton(services => new AppDevice(
+            secrets,
+            services.GetRequiredService<IClassroomDeviceCopy>(),
+            TimeProvider.System,
+            site => new HttpClient { BaseAddress = site, Timeout = TimeSpan.FromSeconds(30) },
+            TabletSetup.ParseSite(DefaultSite())));
+        // The room screen is made after an unlock, when the device has its website's client.
+        builder.Services.AddTransient<IClassroomStore>(services =>
+        {
+            var device = services.GetRequiredService<AppDevice>();
+            return new ApiClassroomStore(device.Http ?? throw new InvalidOperationException("The tablet isn't set up."), device);
+        });
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
@@ -27,4 +47,9 @@ public static class MauiProgram
 
         return builder.Build();
     }
+
+    /// <summary>The website the setup screen offers: the build's AlagaSite property, if one was given.</summary>
+    private static string? DefaultSite() =>
+        typeof(MauiProgram).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "AlagaSite")?.Value;
 }

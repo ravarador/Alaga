@@ -19,7 +19,7 @@ The product name shown in the apps is kept in one place, `src/Alaga.Shared/Produ
 | `src/Alaga.MigrationService` | Runs at each start: brings the database up to date, records the start, then exits. The API waits for it. |
 | `src/Alaga.Web` | Blazor Web App for owners, directors and billing. It also serves the public website (`wwwroot/site`) at `/`, `/day`, `/rules`, `/billing` and `/start`. |
 | `src/Alaga.Shared` | Razor class library of pages and components shared by Web and Mobile. |
-| `src/Alaga.Mobile` | .NET MAUI Blazor Hybrid app (educator and family modes) for Android, iOS and Windows. |
+| `src/Alaga.Mobile` | .NET MAUI Blazor Hybrid app: the classroom tablet for Android (Milestone 1.7). iOS comes with the TestFlight build. |
 | `site` | Source of the public website: five pages, their shared look (`site.css`) and script (`site.js`), and `build.py`, which writes them into the web app. |
 | `tests/Alaga.UnitTests` | Fast tests with no Docker: formatting rules, the status page component (bUnit), the website's pages and links, and the API contract. |
 | `tests/Alaga.Tests` | Integration and browser tests. Starts the whole Aspire app with a real SQL Server container and clicks through it in Chromium (Playwright). |
@@ -39,9 +39,28 @@ The product name shown in the apps is kept in one place, `src/Alaga.Shared/Produ
 dotnet run --project src/Alaga.AppHost
 ```
 
-Or open `Alaga.slnx` in Visual Studio, set `Alaga.AppHost` as the startup project, and press F5. The console prints a link to the Aspire dashboard, which lists the `sql` server, the `alagadb` database, `migrations` (it shows Finished once the database is up to date), `api` and `web`. Open the `web` link to see the website; the **System status** link in its footer (`/status`) shows the build version and the API and database status. The mobile app opens straight on the status page.
+Or open `Alaga.slnx` in Visual Studio, set `Alaga.AppHost` as the startup project, and press F5. The console prints a link to the Aspire dashboard, which lists the `sql` server, the `alagadb` database, `migrations` (it shows Finished once the database is up to date), `api` and `web`. Open the `web` link to see the website; the **System status** link in its footer (`/status`) shows the build version and the API and database status.
 
 The database keeps its data in a Docker volume, so stopping and restarting keeps it: the status page's "Started N times" count goes up by one each start. Aspire creates the SQL Server password on the first run and saves it in the AppHost's user secrets; if you delete those secrets, also delete the `alaga.apphost-…-sql-data` volume in Docker Desktop so they match again.
+
+## The Android app
+
+The app is the classroom tablet: a director sets it up once with the website's address, their
+email and password, and the centre; staff then unlock it with their PIN, with or without a
+connection. It needs the MAUI workload and the Android SDK:
+
+```bash
+dotnet workload install maui-android
+dotnet build src/Alaga.Mobile -f net11.0-android -t:InstallAndroidDependencies -p:AndroidSdkDirectory=<folder> -p:AcceptAndroidSdkLicenses=True   # once
+dotnet build src/Alaga.Mobile -f net11.0-android -p:AlagaSite=https://<your website>
+```
+
+`AlagaSite` is only the address the setup screen offers; a director can type another. The website
+must be on HTTPS with a certificate the tablet trusts (staging, for example): the app refuses
+plain HTTP, since the director's password and the tablet's credential go to it. Android doesn't
+trust your PC's self-signed development certificate (Microsoft Learn, "Connect to local web
+services from Android emulators and iOS simulators"), and the app doesn't bypass that check, so
+try it against staging.
 
 ## Test logins
 

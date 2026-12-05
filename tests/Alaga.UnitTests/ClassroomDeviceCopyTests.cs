@@ -158,4 +158,110 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
         Assert.Single(forgotten.Queue);
         Assert.Equal([tryMade], forgotten.Tries);
     }
+
+    // Milestone 1.7, task 3: the app's copy is encrypted with a key kept in secure storage.
+
+    private static readonly byte[] Key = Enumerable.Range(1, DeviceCopyKey.Size).Select(i => (byte)i).ToArray();
+
+    private FileClassroomDeviceCopy Encrypted(byte[]? key = null) => new(folder, _ => Task.FromResult(key ?? Key));
+
+    [Fact]
+    public async Task AnEncryptedCopy_ComesBackAsItWasKept_AndItsFilesDontShowWhatIsInThem()
+    {
+        var day = FullDay();
+        var pins = new KeptPins(Now, [new KeptPin(Guid.NewGuid(), "Liam Fraser", "AQAAAAIAAYagAAAAEJ-liams-hash", [])], "Sunrise Main Street", "Busy Bees tablet");
+        var entry = new QueuedEntry(Now, new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, Now, ChildId: day.Children[0].Id, RoomId: day.Rooms[0].Id));
+        var tryMade = new LocalTry(Guid.NewGuid(), pins.Staff[0].Id, TabletUnlockOutcome.WrongPin, Now);
+        var copy = Encrypted();
+        await copy.SaveDayAsync(day, Now);
+        await copy.SaveQueueAsync([entry]);
+        await copy.SavePinsAsync(pins);
+        await copy.SaveTriesAsync([tryMade]);
+
+        var saved = await Encrypted().ReadAsync();
+
+        Assert.Equal(JsonSerializer.Serialize(day, Json), JsonSerializer.Serialize(saved.Day, Json));
+        Assert.Equal(Now, saved.LoadedAtUtc);
+        Assert.Equal(JsonSerializer.Serialize(entry, Json), JsonSerializer.Serialize(saved.Queue.Single(), Json));
+        Assert.Equal(JsonSerializer.Serialize(pins, Json), JsonSerializer.Serialize(saved.Pins, Json));
+        Assert.Equal([tryMade], saved.Tries);
+        foreach (var file in Directory.GetFiles(folder))
+        {
+            var text = System.Text.Encoding.Latin1.GetString(await File.ReadAllBytesAsync(file));
+            Assert.DoesNotContain("Maya", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("liams-hash", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Liam", text, StringComparison.Ordinal);
+            Assert.NotEqual('{', text[0]);
+        }
+    }
+
+    [Fact]
+    public async Task WithAnotherKey_TheFilesCantBeRead_AndAreSetAside()
+    {
+        await Encrypted().SavePinsAsync(new KeptPins(Now, [], "Sunrise Main Street", "Busy Bees tablet"));
+        await Encrypted().SaveQueueAsync([new(Now, new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildAbsent, Now, ChildId: Guid.NewGuid()))]);
+        var otherKey = Key.Select(b => (byte)(b ^ 0xFF)).ToArray();
+
+        var saved = await Encrypted(otherKey).ReadAsync();
+
+        Assert.Null(saved.Pins);
+        Assert.Empty(saved.Queue);
+        var files = Directory.GetFiles(folder).Select(Path.GetFileName).ToList();
+        Assert.Contains(files, f => f!.StartsWith(FileClassroomDeviceCopy.PinsFile + ".unreadable-", StringComparison.Ordinal));
+        Assert.Contains(files, f => f!.StartsWith(FileClassroomDeviceCopy.QueueFile + ".unreadable-", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnEncryptedFile_MovedInPlaceOfAnother_OrChanged_CantBeRead()
+    {
+        var copy = Encrypted();
+        await copy.SaveTriesAsync([new LocalTry(Guid.NewGuid(), Guid.NewGuid(), TabletUnlockOutcome.WrongPin, Now)]);
+        await copy.SaveQueueAsync([new(Now, new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildAbsent, Now, ChildId: Guid.NewGuid()))]);
+        // The queue's file put in place of the tries' file: the name is bound into each file's encryption.
+        File.Copy(Path.Combine(folder, FileClassroomDeviceCopy.QueueFile), Path.Combine(folder, FileClassroomDeviceCopy.TriesFile), overwrite: true);
+        // And one byte of the queue's file changed.
+        var queuePath = Path.Combine(folder, FileClassroomDeviceCopy.QueueFile);
+        var bytes = await File.ReadAllBytesAsync(queuePath);
+        bytes[^1] ^= 1;
+        await File.WriteAllBytesAsync(queuePath, bytes);
+
+        var saved = await Encrypted().ReadAsync();
+
+        Assert.Empty(saved.Tries);
+        Assert.Empty(saved.Queue);
+    }
+
+    [Fact]
+    public async Task APlainFile_IsntReadByAnEncryptedCopy()
+    {
+        await new FileClassroomDeviceCopy(folder).SavePinsAsync(new KeptPins(Now, [], "Sunrise Main Street", "Busy Bees tablet"));
+
+        Assert.Null((await Encrypted().ReadAsync()).Pins);
+    }
+
+    [Fact]
+    public async Task AKeyOfTheWrongSize_IsRefused()
+    {
+        var copy = Encrypted(new byte[16]);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => copy.SaveQueueAsync([]));
+    }
+
+    [Fact]
+    public async Task TheKey_IsMadeOnce_InSecureStorage_AndABadOneIsReplaced()
+    {
+        var secrets = new MemorySecrets();
+
+        var first = await DeviceCopyKey.GetOrCreateAsync(secrets);
+        var again = await DeviceCopyKey.GetOrCreateAsync(secrets);
+
+        Assert.Equal(DeviceCopyKey.Size, first.Length);
+        Assert.Equal(first, again);
+        Assert.Equal(Convert.ToBase64String(first), secrets.Values[DeviceCopyKey.SecretKey]);
+
+        secrets.Values[DeviceCopyKey.SecretKey] = "not base64!";
+        var replaced = await DeviceCopyKey.GetOrCreateAsync(secrets);
+        Assert.Equal(DeviceCopyKey.Size, replaced.Length);
+        Assert.NotEqual(first, replaced);
+    }
 }
