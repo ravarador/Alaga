@@ -80,3 +80,12 @@ button {
     color: #6639ba;
     font-size: 0.85rem;
 }
+
+.photo-reactions {
+    list-style: none;
+    padding: 0;
+    margin: 0.2rem 0 0;
+    flex-basis: 100%;
+    display: grid;
+    gap: 0.2rem;
+}

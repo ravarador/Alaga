@@ -85,7 +85,15 @@ public sealed record ClassroomPhotoUpload(
 
 /// <summary>One of the day's photos as the classroom screens show it.</summary>
 /// <param name="Url">A short-lived link to the image, made for this device.</param>
-public sealed record ClassroomPhoto(Guid Id, DateTimeOffset TakenAtUtc, string? Caption, IReadOnlyList<Guid> ChildIds, string? Url);
+public sealed record ClassroomPhoto(
+    Guid Id, DateTimeOffset TakenAtUtc, string? Caption, IReadOnlyList<Guid> ChildIds, string? Url,
+    IReadOnlyList<ClassroomPhotoReaction>? Reactions = null);
+
+/// <summary>
+/// A guardian's like (no text) or comment on a photo (Milestone 1.4, task 4), and the child whose
+/// family it came from. The centre's staff see every family's; families see only their own.
+/// </summary>
+public sealed record ClassroomPhotoReaction(Guid ChildId, string Name, string? Text, DateTimeOffset AtUtc);
 
 /// <summary>One meal on the day's menu: what is served for lunch, for example.</summary>
 public sealed record MenuMeal(MealKind Meal, string Food);

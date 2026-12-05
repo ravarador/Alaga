@@ -83,7 +83,12 @@ public sealed class ServerClassroomStore(
         var menu = await MenuService.DayAsync(db, centreId, today, cancellationToken);
         var (dayFrom, dayUntil) = AttendanceService.DayInUtc(today, TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId));
         var dayPhotos = (await ClassroomPhotoService.PhotosInAsync(db, centreId, dayFrom, dayUntil, cancellationToken))
-            .Select(p => new ClassroomPhoto(p.Id, p.TakenAtUtc, p.Caption, p.Tags.Select(t => t.ChildId).ToList(), PhotoFor(p.OrganisationId, p.Id)))
+            .Select(p => new ClassroomPhoto(
+                p.Id, p.TakenAtUtc, p.Caption, p.Tags.Select(t => t.ChildId).ToList(), PhotoFor(p.OrganisationId, p.Id),
+                p.Likes.Select(l => new ClassroomPhotoReaction(l.ChildId, l.Name, null, l.LikedAtUtc))
+                    .Concat(p.Comments.Select(c => new ClassroomPhotoReaction(c.ChildId, c.Name, c.Text, c.CommentedAtUtc)))
+                    .OrderBy(r => r.AtUtc)
+                    .ToList()))
             .ToList();
         return new ClassroomDay(
             centre.Id, centre.Name, today, centre.TimeZoneId,

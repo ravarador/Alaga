@@ -39,6 +39,10 @@ public class Photo : ITenantOwned
     public Guid? RecordedByStaffMemberId { get; set; }
 
     public List<PhotoTag> Tags { get; set; } = [];
+
+    public List<PhotoLike> Likes { get; set; } = [];
+
+    public List<PhotoComment> Comments { get; set; } = [];
 }
 
 /// <summary>One child in a photo.</summary>
@@ -53,4 +57,61 @@ public class PhotoTag : ITenantOwned
     public Photo Photo { get; set; } = null!;
 
     public Guid ChildId { get; set; }
+}
+
+/// <summary>
+/// A guardian's like on a photo of their child (Milestone 1.4, task 4). It belongs to the child's
+/// family: the centre's staff and that child's guardians see it, other families in the photo don't.
+/// </summary>
+public class PhotoLike : ITenantOwned
+{
+    public const int MaxNameLength = 200;
+
+    public Guid Id { get; set; }
+
+    public Guid OrganisationId { get; set; }
+
+    public Guid PhotoId { get; set; }
+
+    public Photo Photo { get; set; } = null!;
+
+    /// <summary>The child whose photo the guardian liked: whose family it belongs to.</summary>
+    public Guid ChildId { get; set; }
+
+    /// <summary>The guardian's account. One like per account, photo and child.</summary>
+    public Guid UserId { get; set; }
+
+    /// <summary>The guardian's name as the centre knows them, kept as it was.</summary>
+    public required string Name { get; set; }
+
+    public DateTimeOffset LikedAtUtc { get; set; }
+}
+
+/// <summary>
+/// A guardian's comment on a photo of their child (Milestone 1.4, task 4). Seen, like a
+/// <see cref="PhotoLike"/>, by the centre's staff and that child's guardians only.
+/// </summary>
+public class PhotoComment : ITenantOwned
+{
+    public const int MaxTextLength = 500;
+
+    public Guid Id { get; set; }
+
+    public Guid OrganisationId { get; set; }
+
+    public Guid PhotoId { get; set; }
+
+    public Photo Photo { get; set; } = null!;
+
+    /// <summary>The child whose photo the guardian commented on: whose family it belongs to.</summary>
+    public Guid ChildId { get; set; }
+
+    public Guid UserId { get; set; }
+
+    /// <summary>The guardian's name as the centre knows them, kept as it was.</summary>
+    public required string Name { get; set; }
+
+    public required string Text { get; set; }
+
+    public DateTimeOffset CommentedAtUtc { get; set; }
 }

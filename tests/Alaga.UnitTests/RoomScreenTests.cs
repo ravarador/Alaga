@@ -234,6 +234,26 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void FamiliesLikesAndComments_ShowUnderThePhoto_WithWhoseFamily()
+    {
+        // Milestone 1.4, task 4: staff see every family's likes and comments.
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        var photoId = Guid.NewGuid();
+        store.SavedPhotos.Add(new ClassroomPhotoUpload(photoId, time.GetUtcNow(), BusyBees.Id, [Toddlers[0].Id, Toddlers[1].Id], "Painting", [0xFF, 0xD8]));
+        store.Reactions.Add((photoId, new ClassroomPhotoReaction(Toddlers[0].Id, "Ana Santos", null, time.GetUtcNow().AddMinutes(1))));
+        store.Reactions.Add((photoId, new ClassroomPhotoReaction(Toddlers[1].Id, "Tunde Okafor", "Lovely colours!", time.GetUtcNow().AddMinutes(2))));
+        // A change comes in (a family liked it): the screen loads the day again.
+        store.Watchers.Single()().GetAwaiter().GetResult();
+
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        screen.WaitForAssertion(() => Assert.Single(screen.FindAll("[data-testid=report-photo]")));
+        Assert.Equal("♥ Ana Santos (Toddler 1's family) liked it", Squash(screen.Find("[data-testid=photo-like]").TextContent, keepSpaces: true));
+        Assert.Equal("💬 Tunde Okafor (Toddler 2's family): Lovely colours!", Squash(screen.Find("[data-testid=photo-comment]").TextContent, keepSpaces: true));
+    }
+
+    [Fact]
     public void APhotoTheServerRefuses_OrThatCantBeSent_SaysSo_AndKeepsTheForm()
     {
         var screen = Render<RoomScreen>();
@@ -605,6 +625,9 @@ public class RoomScreenTests : BunitContext
 
         public List<ClassroomPhotoUpload> SavedPhotos { get; } = [];
 
+        /// <summary>Families' likes and comments on saved photos.</summary>
+        public List<(Guid PhotoId, ClassroomPhotoReaction Reaction)> Reactions { get; } = [];
+
         /// <summary>How the next photo answers; null saves it.</summary>
         public Func<ClassroomPhotoUpload, Task<ClassroomSaveResult>>? NextPhoto { get; set; }
 
@@ -670,7 +693,8 @@ public class RoomScreenTests : BunitContext
             {
                 Events = [.. Saved.Concat(SavedElsewhere).Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))],
                 Reports = [.. SavedReports.Select((e, i) => e with { ReceivedAtUtc = e.OccurredAtUtc.AddTicks(i) })],
-                DayPhotos = [.. SavedPhotos.Select(p => new ClassroomPhoto(p.Id, p.TakenAtUtc, p.Caption, p.ChildIds, $"app/photos/{p.Id:N}"))],
+                DayPhotos = [.. SavedPhotos.Select(p => new ClassroomPhoto(p.Id, p.TakenAtUtc, p.Caption, p.ChildIds, $"app/photos/{p.Id:N}",
+                    Reactions.Where(r => r.PhotoId == p.Id).Select(r => r.Reaction).ToList()))],
             });
         }
 

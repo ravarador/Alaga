@@ -46,5 +46,7 @@ public static class RowLevelSecurity
         ("PhotoConsents", "OrganisationId"),
         ("Photos", "OrganisationId"),
         ("PhotoTags", "OrganisationId"),
+        ("PhotoLikes", "OrganisationId"),
+        ("PhotoComments", "OrganisationId"),
     ];
 }

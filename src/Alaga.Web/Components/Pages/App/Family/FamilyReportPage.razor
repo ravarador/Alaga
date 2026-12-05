@@ -41,7 +41,7 @@ else
     @if (report.Photos.Count > 0)
     {
         <h2>Photos</h2>
-        <FamilyPhotos Photos="report.Photos" />
+        <FamilyPhotos ChildId="report.ChildId" ChildName="@report.ChildName" Photos="report.Photos" />
     }
 }
 
