@@ -7,6 +7,7 @@ using Alaga.Web.Classroom;
 using Alaga.Web.Email;
 using Alaga.Web.Family;
 using Alaga.Web.Identity;
+using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
@@ -18,8 +19,9 @@ namespace Alaga.Web.Messages;
 /// conversation per child. A guardian who may see the child (<see cref="FamilyService"/>) writes
 /// from the family pages; the centre's staff who see children at the centre, or a classroom tablet
 /// of that centre, read and reply. A reply from the centre goes to the child's guardians by email
-/// too. Open tablets are told at once, so a family's message shows without a reload. Messages are
-/// never changed or deleted (the database refuses), and every change is in the audit log.
+/// too. Open tablets are told at once, so a family's message shows without a reload, and app tablets
+/// get a push notification. Messages are never changed or deleted (the database refuses), and
+/// every change is in the audit log.
 /// </summary>
 public sealed class MessageService(
     IDbContextFactory<AlagaDbContext> dbFactory,
@@ -29,7 +31,8 @@ public sealed class MessageService(
     IEmailSender email,
     IConfiguration configuration,
     ILogger<MessageService> logger,
-    ClassroomChanges? changes = null)
+    ClassroomChanges? changes = null,
+    TabletPushQueue? push = null)
 {
     public const string CantSee = "That child's messages aren't yours to see.";
 
@@ -77,6 +80,8 @@ public sealed class MessageService(
             SenderName = Shorten(link.Contact.FullName), Text = text!.Trim(),
         }, cancellationToken);
         changes?.Publish(link.Child.CentreId);
+        // App tablets that are closed or locked hear it as a push notification (Milestone 1.7, task 6).
+        push?.Enqueue(new CentrePush(link.OrganisationId, link.Child.CentreId, TabletPushing.FamilyMessage));
         return null;
     }
 

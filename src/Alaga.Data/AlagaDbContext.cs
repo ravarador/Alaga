@@ -511,6 +511,7 @@ public class AlagaDbContext(
             entity.ToTable("ClassroomTablets");
             entity.Property(e => e.Name).HasMaxLength(ClassroomTablet.MaxNameLength);
             entity.Property(e => e.SecretHash).HasMaxLength(32).IsFixedLength();
+            entity.Property(e => e.PushId).HasMaxLength(ClassroomTablet.MaxPushIdLength);
             entity.Ignore(e => e.IsRevoked);
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
 

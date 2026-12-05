@@ -434,6 +434,63 @@ public sealed class TabletService(
     }
 
     /// <summary>A context scoped to one organisation, for the tablet side, which has no signed-in account.</summary>
+    /// <summary>
+    /// Keeps the app tablet's push ID (Milestone 1.7, task 6), its Firebase installation ID, so the
+    /// centre's messages reach it as notifications. Null or empty stops them. Sending the same ID
+    /// again changes nothing. The change is in the audit log as the tablet's.
+    /// </summary>
+    public async Task SetPushIdAsync(TabletIdentity tablet, string? pushId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(tablet);
+        var id = string.IsNullOrWhiteSpace(pushId) ? null : pushId.Trim();
+        if (id is not null && (id.Length > ClassroomTablet.MaxPushIdLength || !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ':' or '.')))
+        {
+            throw new TabletRefusedException("That push ID isn't one Firebase gives.");
+        }
+        await using var db = TabletContext(tablet.OrganisationId, new FixedAuditActor(null, tablet.TabletName));
+        var row = await db.ClassroomTablets.SingleAsync(t => t.Id == tablet.TabletId, cancellationToken);
+        if (row.PushId == id)
+        {
+            return;
+        }
+        row.PushId = id;
+        row.PushIdUpdatedAtUtc = time.GetUtcNow();
+        await db.SaveChangesAsync(cancellationToken);
+        if (id is not null)
+        {
+            await DropPushIdElsewhereAsync(tablet, id, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// A push ID belongs to one install of the app. When the install is registered again (in this
+    /// organisation or another), the tablet it was registered as before stops getting its pushes.
+    /// </summary>
+    private async Task DropPushIdElsewhereAsync(TabletIdentity tablet, string pushId, CancellationToken cancellationToken)
+    {
+        List<(Guid OrganisationId, Guid TabletId)> others;
+        await using (var system = new AlagaDbContext(options, new FixedTenantContext(TenantScope.System), FixedAuditActor.System, time))
+        {
+            others = (await system.ClassroomTablets.AsNoTracking()
+                .Where(t => t.PushId == pushId && t.Id != tablet.TabletId)
+                .Select(t => new { t.OrganisationId, t.Id })
+                .ToListAsync(cancellationToken))
+                .Select(t => (t.OrganisationId, t.Id)).ToList();
+        }
+        foreach (var organisation in others.GroupBy(o => o.OrganisationId))
+        {
+            var ids = organisation.Select(o => o.TabletId).ToList();
+            // Named as the push service, not this tablet: the other tablet may be another organisation's.
+            await using var db = TabletContext(organisation.Key, new FixedAuditActor(null, Push.TabletPushing.ActorName));
+            foreach (var other in await db.ClassroomTablets.Where(t => ids.Contains(t.Id) && t.PushId == pushId).ToListAsync(cancellationToken))
+            {
+                other.PushId = null;
+                other.PushIdUpdatedAtUtc = time.GetUtcNow();
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
     private AlagaDbContext TabletContext(Guid organisationId, IAuditActor actor) =>
         new(options, new FixedTenantContext(TenantScope.ForOrganisation(organisationId)), actor, time);
 

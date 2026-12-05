@@ -33,11 +33,15 @@ public static class MauiProgram
             TimeProvider.System,
             site => new HttpClient { BaseAddress = site, Timeout = TimeSpan.FromSeconds(30) },
             TabletSetup.ParseSite(DefaultSite())));
+        // Task 6: push notifications that reach the open app tell the room screen to load again.
+        builder.Services.AddSingleton<ClassroomPushes>();
         // The room screen is made after an unlock, when the device has its website's client.
         builder.Services.AddTransient<IClassroomStore>(services =>
         {
             var device = services.GetRequiredService<AppDevice>();
-            return new ApiClassroomStore(device.Http ?? throw new InvalidOperationException("The tablet isn't set up."), device);
+            return new ApiClassroomStore(
+                device.Http ?? throw new InvalidOperationException("The tablet isn't set up."), device,
+                services.GetRequiredService<ClassroomPushes>());
         });
 
 #if DEBUG

@@ -399,6 +399,25 @@ public sealed class AppTablet : ApiClassroomStore.ISession
         }
     }
 
+    private sealed record PushIdRequest(string? PushId);
+
+    /// <summary>
+    /// Gives the website this tablet's push ID (task 6), so it can notify the tablet when a family
+    /// writes. It needs no unlocked session: the device credential is enough. True when the website
+    /// kept it; false when it refused (a tablet it doesn't know, or an ID that isn't Firebase's).
+    /// Connection problems go to the caller.
+    /// </summary>
+    public async Task<bool> SendPushIdAsync(string? pushId, CancellationToken cancellationToken = default)
+    {
+        using var response = await SendAsync(HttpMethod.Put, "/push", new PushIdRequest(pushId), null, cancellationToken);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.BadRequest)
+        {
+            return false;
+        }
+        response.EnsureSuccessStatusCode();
+        return true;
+    }
+
     /// <summary>Keeps a fresh copy of the PINs, for an online session only.</summary>
     public async Task RefreshPinsAsync(CancellationToken cancellationToken = default)
     {

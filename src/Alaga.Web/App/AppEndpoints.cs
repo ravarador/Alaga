@@ -88,6 +88,7 @@ public static class AppEndpoints
         app.MapGet("/session", SessionAsync).RequireAuthorization(TabletPolicy);
         app.MapGet("/pins", PinsAsync).RequireAuthorization(TabletPolicy);
         app.MapPost("/unlocks", OfflineTriesAsync).AllowAnonymous();
+        app.MapPut("/push", PushIdAsync).AllowAnonymous();
         return endpoints;
     }
 
@@ -108,6 +109,9 @@ public static class AppEndpoints
     public sealed record SessionAnswer(string StaffName, string TabletName, string CentreName);
 
     public sealed record Problem(string Message);
+
+    /// <summary>Task 6: the app's Firebase installation ID, or null to stop notifications.</summary>
+    public sealed record PushIdRequest(string? PushId);
 
     /// <summary>The PINs the app keeps to unlock with no connection, and when the server gave them (task 5).</summary>
     public sealed record PinsAnswer(DateTimeOffset IssuedAtUtc, IReadOnlyList<OfflinePin> Staff);
@@ -235,6 +239,27 @@ public static class AppEndpoints
         try
         {
             return TypedResults.Ok(await tablets.RecordOfflineTriesAsync(tablet, tries, context.RequestAborted));
+        }
+        catch (TabletRefusedException refused)
+        {
+            return Refused(StatusCodes.Status400BadRequest, refused.Message);
+        }
+    }
+
+    /// <summary>
+    /// Task 6: the app gives its push ID whenever Firebase gives it one, locked or not, so only the
+    /// device credential is needed.
+    /// </summary>
+    private static async Task<IResult> PushIdAsync(PushIdRequest request, HttpContext context, TabletService tablets)
+    {
+        if (await IdentifyAsync(context, tablets) is not { } tablet)
+        {
+            return Refused(StatusCodes.Status401Unauthorized, UnknownTablet);
+        }
+        try
+        {
+            await tablets.SetPushIdAsync(tablet, request.PushId, context.RequestAborted);
+            return TypedResults.NoContent();
         }
         catch (TabletRefusedException refused)
         {

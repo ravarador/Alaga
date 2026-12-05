@@ -47,6 +47,7 @@ public sealed class ApiClassroomStore : IClassroomStore
 
     private readonly HttpClient http;
     private readonly ISession session;
+    private readonly ClassroomPushes? pushes;
 
     /// <summary>A store with fixed credentials: an online session only.</summary>
     public ApiClassroomStore(HttpClient http, Credentials credentials)
@@ -54,12 +55,14 @@ public sealed class ApiClassroomStore : IClassroomStore
     {
     }
 
-    public ApiClassroomStore(HttpClient http, ISession session)
+    /// <param name="pushes">Push notifications reaching the app, which tell the room screen to load again (task 6).</param>
+    public ApiClassroomStore(HttpClient http, ISession session, ClassroomPushes? pushes = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(session);
         this.http = http;
         this.session = session;
+        this.pushes = pushes;
     }
 
     private sealed record Problem(string Message);
@@ -98,10 +101,11 @@ public sealed class ApiClassroomStore : IClassroomStore
         SaveAsync(HttpMethod.Post, "/doses", dose, cancellationToken);
 
     /// <summary>
-    /// The app can't hear of other tablets' changes yet (no push channel until task 6), so it never
-    /// calls: the room screen loads the day again after each send and every ten minutes.
+    /// Calls when a push notification reaches the app (task 6): today, a family's message. Other
+    /// tablets' check-ins send no push, so the room screen also loads the day again after each send
+    /// and every ten minutes. Without <see cref="ClassroomPushes"/> it never calls.
     /// </summary>
-    public IDisposable WatchChanges(Func<Task> onChanged) => NoWatcher.Instance;
+    public IDisposable WatchChanges(Func<Task> onChanged) => pushes?.Watch(onChanged) ?? NoWatcher.Instance;
 
     private sealed class NoWatcher : IDisposable
     {

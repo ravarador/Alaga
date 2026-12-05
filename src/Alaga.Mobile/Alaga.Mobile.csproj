@@ -73,6 +73,18 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
   </ItemGroup>
 
+  <!-- Push notifications through Firebase Cloud Messaging (Milestone 1.7, task 6). -->
+  <ItemGroup Condition="$(TargetFramework.Contains('-android'))">
+    <PackageReference Include="Xamarin.Firebase.Messaging" Version="126.0.1" />
+    <!-- Firebase brings older -ktx packages than MAUI's AndroidX ones; at the older versions the same
+         Kotlin classes are in two jars and the Android build stops ("FragmentKt" defined twice). -->
+    <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.9.1" />
+    <PackageReference Include="Xamarin.AndroidX.Collection.Ktx" Version="1.7.0" />
+    <!-- The Firebase project's Android app settings (project alaga-cfbd1, package ca.alaga.app). Not secret:
+         Firebase's documentation says API keys for Firebase services aren't secret. -->
+    <GoogleServicesJson Include="Platforms\Android\google-services.json" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Alaga.Shared\Alaga.Shared.csproj" />
   </ItemGroup>

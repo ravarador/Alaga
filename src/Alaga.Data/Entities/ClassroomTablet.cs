@@ -36,5 +36,16 @@ public class ClassroomTablet : ITenantOwned
 
     public Guid? RevokedByUserId { get; set; }
 
+    public const int MaxPushIdLength = 256;
+
+    /// <summary>
+    /// The app tablet's Firebase installation ID, which push notifications are sent to (Milestone 1.7,
+    /// task 6), or null when the tablet hasn't given one (a web tablet never does).
+    /// </summary>
+    public string? PushId { get; set; }
+
+    /// <summary>When the app last gave its push ID.</summary>
+    public DateTimeOffset? PushIdUpdatedAtUtc { get; set; }
+
     public bool IsRevoked => RevokedAtUtc is not null;
 }

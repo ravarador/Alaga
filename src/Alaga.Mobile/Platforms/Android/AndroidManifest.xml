@@ -2,7 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- No Android backup: the tablet's files hold children's details and PIN hashes, and SecureStorage
          values restored from a backup can't be decrypted (MAUI's SecureStorage documentation). -->
-    <application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true"></application>
+    <application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true">
+        <!-- Milestone 1.7, task 6: Firebase Cloud Messaging by the app's Firebase installation ID
+             ("Set up a Firebase Cloud Messaging client app on Android"), and the channel its
+             notifications use while the app is closed (AlagaMessagingService). -->
+        <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="alaga-messages" />
+    </application>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>
