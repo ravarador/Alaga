@@ -59,6 +59,17 @@ public class AppAreasTests
         Assert.Equal(roles.Length, menus.Distinct().Count());
     }
 
+    [Theory]
+    [InlineData(new[] { Role.Parent }, "/app/family")]
+    [InlineData(new[] { Role.Director }, "/app")]
+    [InlineData(new[] { Role.Parent, Role.Educator }, "/app")]
+    [InlineData(new Role[0], "/app")]
+    public void TheHomeScreenApp_OpensAParentsChildren_AndStaffsToday(Role[] roles, string expected)
+    {
+        // Milestone 1.5, task 4.
+        Assert.Equal(expected, Alaga.Web.Family.FamilyAppEndpoints.StartFor(WithRoles(roles)));
+    }
+
     [Fact]
     public void NoRole_SeesOnlyToday()
     {

@@ -5,6 +5,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+    @if (!ForTablet)
+    {
+        @* Milestone 1.5, task 4: the family pages can be added to a phone's home screen (FamilyAppEndpoints). *@
+        <link rel="manifest" href="app.webmanifest" />
+        <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+        <meta name="apple-mobile-web-app-title" content="@Product.Name" />
+        <meta name="theme-color" content="#0f5e5a" />
+    }
     <ResourcePreloader />
     <link rel="stylesheet" href="_content/Alaga.Shared/app.css" />
     <link rel="stylesheet" href="Alaga.Web.styles.css" />
@@ -15,7 +24,7 @@
 <body>
     @* The web app's own router (Components/Routes.razor), which checks sign-in. *@
     <Alaga.Web.Components.Routes @rendermode="PageRenderMode" />
-    <ReconnectModal ForTablet="@HttpContext.Request.Path.StartsWithSegments(TabletAuthentication.UnlockPath)" />
+    <ReconnectModal ForTablet="@ForTablet" />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
     <script src="@Assets["Components/Account/Shared/PasskeySubmit.razor.js"]" type="module"></script>
 </body>
@@ -30,6 +39,8 @@
 
     // Pages marked [ExcludeFromInteractiveRouting], such as sign-in, render as plain HTML forms:
     // signing in has to set a cookie, which only a full HTTP request can do.
+    private bool ForTablet => HttpContext.Request.Path.StartsWithSegments(TabletAuthentication.UnlockPath);
+
     private IComponentRenderMode? PageRenderMode =>
         HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
 }
