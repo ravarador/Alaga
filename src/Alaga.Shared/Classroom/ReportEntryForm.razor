@@ -130,7 +130,9 @@
 
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    private static readonly ReportEntryKind[] Kinds = Enum.GetValues<ReportEntryKind>().Where(k => k != ReportEntryKind.Removed).ToArray();
+    // A sleep check has its own button on a sleeping child's row (Milestone 1.6, task 3).
+    private static readonly ReportEntryKind[] Kinds = Enum.GetValues<ReportEntryKind>()
+        .Where(k => k is not ReportEntryKind.Removed and not ReportEntryKind.SleepCheck).ToArray();
 
     private ReportEntryKind kind = ReportEntryKind.Meal;
     private MealKind meal = MealKind.Lunch;

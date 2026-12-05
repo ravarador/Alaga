@@ -1,4 +1,4 @@
-# Phase 1 design spike: offline, render modes, app sign-in, tablets
+﻿# Phase 1 design spike: offline, render modes, app sign-in, tablets
 
 Dec 4, 2026. Settles the four questions the audit asked to decide before Milestone 1.2 (H5, H6,
 M1). Ravni accepted the audit's recommended answers on Dec 4, 2026 (`DECISIONS.md`); this page
@@ -89,6 +89,12 @@ authorizations and doses, photos (they upload when online), setup, billing.
 Ratios while offline are worked out from the device's own events. Another tablet's check-ins
 arrive only when both are online, so an offline tablet shows "ratio based on this tablet only".
 
+Built in 1.7, task 4: the room screen keeps the day from each load and the unsent entries on the
+device through `IClassroomDeviceCopy` (`FileClassroomDeviceCopy` in the app), takes them back
+when it starts, and works from today's copy with no connection. The copy is refreshed at every
+load (every 10 minutes and after each send), not only at the start of a shift. Staff PIN hashes
+join it in task 5.
+
 ## 4. Sign-in in the app
 
 - **Parents and staff on their own phones** sign in on the web in Phase 1, with passwords or
@@ -97,8 +103,9 @@ arrive only when both are online, so an offline tablet shows "ratio based on thi
   `SecureStorage` (Microsoft Learn, "Secure a .NET MAUI Blazor Hybrid app and a Blazor Web App
   using ASP.NET Core Identity"). That page doesn't cover passkeys, so passkeys in the app wait for
   the family app in 2.6.
-- **The API** has no sign-in today (a known gap in `STATUS.md`). It gets the Identity API
-  endpoints in 1.7, when the app first calls it.
+- **The API** has no sign-in today (a known gap in `STATUS.md`). ~~It gets the Identity API
+  endpoints in 1.7, when the app first calls it.~~ Changed on Dec 5, 2026 (`DECISIONS.md`): the
+  app calls the website's endpoints under `/api/app` instead; see `app-sign-in.md`.
 
 ## 5. Classroom tablets
 

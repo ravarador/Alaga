@@ -1,0 +1,99 @@
+@page "/app/family/{ChildId:guid}/incidents/{IncidentId:guid}"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Web.Incidents
+@inject IncidentService Incidents
+@inject NavigationManager Navigation
+
+@* Milestone 1.6, task 2: a guardian reads an incident report about their child and signs it, on
+   their phone. Signing is typing their name and ticking that they have read it; a PDF of the report
+   as signed is then kept in the child's file, and the report isn't changed afterwards. The page is
+   static, so signing is a form that posts and loads the page again. *@
+
+<PageTitle>Incident report · @(incident?.ChildName ?? "Child") · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(incident?.ChildName ?? "Back")</a></p>
+
+@if (incident is null)
+{
+    <h1>Incident report not found</h1>
+    <p data-testid="incident-not-found">There's no incident report here that you can see.</p>
+}
+else
+{
+    <h1>Incident report for @incident.ChildName</h1>
+    @if (Signed && incident.SignedAt is not null)
+    {
+        <p class="notice" role="status" data-testid="family-incident-signed-now">Thank you. Your signature is saved, and a copy of the signed report is kept in @(incident.ChildName)'s file.</p>
+    }
+    <dl class="details" data-testid="family-incident-details">
+        <dt>When</dt><dd>@incident.OccurredAt.ToString("dddd, MMMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)</dd>
+        <dt>Where</dt><dd>@incident.Location</dd>
+        <dt>What happened</dt><dd>@incident.WhatHappened</dd>
+        <dt>Injury</dt><dd>@(incident.Injury ?? "None")</dd>
+        @if (incident.FirstAid is not null)
+        {
+            <dt>First aid given</dt><dd>@incident.FirstAid</dd>
+        }
+        <dt>Who at the centre was told</dt><dd>@(incident.WhoWasTold ?? "Not recorded")</dd>
+        <dt>Logged by</dt><dd>@incident.RecordedByName</dd>
+    </dl>
+
+    @if (incident.SignedAt is { } signedAt)
+    {
+        <p data-testid="family-incident-signature">Signed by @incident.SignedByName on @signedAt.ToString("MMMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture).</p>
+        @if (incident.HasPdf)
+        {
+            <p><a href="@IncidentService.FamilyPdfPath(ChildId, incident.Id).TrimStart('/')" data-testid="family-incident-pdf">Download the signed report (PDF)</a></p>
+        }
+    }
+    else
+    {
+        <form method="post" @formname="sign-incident" @onsubmit="SignAsync" class="sign" data-testid="sign-incident">
+            <AntiforgeryToken />
+            <h2>Sign the report</h2>
+            <p class="muted">Signing says you have read this report. It doesn't say you agree with it: if something is wrong, tell the centre's director.</p>
+            <label class="check"><input type="checkbox" id="have-read" name="HaveRead" value="true" checked="@haveRead" /> I have read this incident report</label>
+            <label for="signed-name">Type your full name to sign</label>
+            <input id="signed-name" name="SignedName" value="@typedName" maxlength="@Alaga.Data.Entities.Incident.MaxNameLength" autocomplete="name" />
+            @if (problem is not null)
+            {
+                <p class="error" role="alert" data-testid="sign-problem">@problem</p>
+            }
+            <button type="submit">Sign the report</button>
+        </form>
+    }
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [Parameter] public Guid ChildId { get; set; }
+
+    [Parameter] public Guid IncidentId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "signed")] public bool Signed { get; set; }
+
+    private FamilyIncident? incident;
+    private string? problem;
+    private string? typedName;
+    private bool haveRead;
+
+    protected override async Task OnParametersSetAsync() =>
+        incident = await Incidents.ForFamilyAsync(ChildId, IncidentId);
+
+    private async Task SignAsync()
+    {
+        var form = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form : null;
+        typedName = form?["SignedName"].ToString();
+        haveRead = form?["HaveRead"].ToString() == "true";
+        problem = await Incidents.SignAsync(ChildId, IncidentId, typedName, haveRead);
+        if (problem is not null)
+        {
+            incident = await Incidents.ForFamilyAsync(ChildId, IncidentId);
+            return;
+        }
+        // Outside any try/catch: in a static page the redirect ends the request.
+        Navigation.NavigateTo($"{IncidentService.FamilyIncidentPath(ChildId, IncidentId).TrimStart('/')}?signed=true");
+    }
+}

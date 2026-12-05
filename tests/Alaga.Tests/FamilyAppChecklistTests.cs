@@ -136,7 +136,13 @@ public class FamilyAppChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
             await SetPhotoEmailsAsync(parent, on: false);
             await tablet.GetByRole(AriaRole.Button, new() { Name = "Sign in to Busy Bees" }).ClickAsync();
             await tablet.GetByRole(AriaRole.Button, new() { Name = "Check in Maya Santos" }).ClickAsync();
+            // As an educator would, wait until the check-in shows as saved before choosing her for a
+            // photo: chosen in the moment before, the photo was refused now and then in the full suite
+            // ("None of the selected children is checked in today"). Ravni to check on a real tablet.
+            await Assertions.Expect(tablet.GetByRole(AriaRole.Button, new() { Name = "Check out Maya Santos" })).ToBeVisibleAsync();
+            await Assertions.Expect(tablet.GetByTestId("saving")).ToHaveCountAsync(0);
             await tablet.GetByLabel("Select Maya Santos").SetCheckedAsync(true);
+            await Assertions.Expect(tablet.GetByTestId("selected-count")).ToHaveTextAsync("1 selected");
             await tablet.GetByRole(AriaRole.Button, new() { Name = "Add a photo of selected" }).ClickAsync();
             var form = tablet.GetByTestId("photo-form");
             await ChoosePhotoAsync(form);

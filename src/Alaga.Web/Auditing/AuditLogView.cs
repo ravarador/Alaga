@@ -53,7 +53,7 @@ public static class AuditWords
     private static readonly HashSet<string> QuietWhenEmpty = new(StringComparer.Ordinal)
     {
         "ProfilePhotoId", "RestPeriodStartsAt", "RestPeriodMinutes", "OpensAt", "ClosesAt",
-        "PinHash", "RevokedAtUtc", "ReportSendTime",
+        "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes",
     };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
@@ -90,6 +90,7 @@ public static class AuditWords
         ["RestPeriodStartsAt"] = "Rest period starts",
         ["RestPeriodMinutes"] = "Rest period (minutes)",
         ["ReportSendTime"] = "Daily report send time",
+        ["SleepCheckMinutes"] = "Sleep checks every (minutes)",
         ["Date"] = "Day",
         ["Meal"] = "Meal",
         ["Food"] = "Food",
@@ -125,6 +126,22 @@ public static class AuditWords
         if (entityType == "ReportEntry")
         {
             return DescribeReportEntry(changes, currentName);
+        }
+        if (entityType == "Incident")
+        {
+            return DescribeIncident(action, changes, currentName);
+        }
+        if (entityType == "MedicationAuthorization")
+        {
+            return DescribeMedication(action, changes, currentName);
+        }
+        if (entityType == "MedicationDose")
+        {
+            return DescribeDose(changes, currentName);
+        }
+        if (entityType == "IncidentPdf")
+        {
+            return ($"Signed incident report kept as a PDF: {currentName ?? "a child"}", []);
         }
         if (entityType == "ReportSend")
         {
@@ -389,6 +406,137 @@ public static class AuditWords
         return (summary, details);
     }
 
+    // An incident report's parts, in the order the report shows them (Milestone 1.6, task 1).
+    private static readonly (string Field, string Label)[] IncidentParts =
+    [
+        ("OccurredAtUtc", "Happened"),
+        ("Location", "Where"),
+        ("WhatHappened", "What happened"),
+        ("Injury", "Injury"),
+        ("FirstAid", "First aid given"),
+        ("WhoWasTold", "Who at the centre was told"),
+    ];
+
+    /// <summary>
+    /// An incident report (Milestone 1.6, task 1): "Incident report logged: Maya Santos" with the
+    /// report, or "Incident report corrected: Maya Santos" with each part that changed, before and
+    /// after. <paramref name="child"/> is the child's name.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeIncident(
+        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? child)
+    {
+        string Part(string field, string? value) =>
+            value is null ? "none"
+            : field == "OccurredAtUtc" && DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at)
+                ? Alaga.Shared.DisplayTime.Format(at)
+                : value;
+        var who = child ?? "a child";
+        var details = new List<string>();
+        if (action == AuditAction.Modified && Value(changes, "SignedAtUtc", "new") is not null)
+        {
+            // Milestone 1.6, task 2: a guardian signed it.
+            return ($"Incident report signed by the family: {who}",
+                Value(changes, "SignedByName", "new") is { } signer ? [$"Signed by: {signer}"] : []);
+        }
+        if (action == AuditAction.Modified && int.TryParse(Value(changes, "FamilyEmailCount", "new"), out var emailed))
+        {
+            return ($"Incident report sent to the family: {who}", [emailed switch
+            {
+                0 => "Not emailed (no guardian email on file): on their page only",
+                1 => "Emailed to 1 guardian",
+                _ => $"Emailed to {emailed} guardians",
+            }]);
+        }
+        if (action == AuditAction.Modified)
+        {
+            foreach (var (field, label) in IncidentParts)
+            {
+                if (changes.TryGetValue(field, out var values))
+                {
+                    details.Add($"{label}: {Part(field, values.GetValueOrDefault("old"))} → {Part(field, values.GetValueOrDefault("new"))}");
+                }
+            }
+            return ($"Incident report corrected: {who}", details);
+        }
+        var side = action == AuditAction.Deleted ? "old" : "new";
+        foreach (var (field, label) in IncidentParts)
+        {
+            var value = Value(changes, field, side);
+            if (value is not null || field == "Injury")
+            {
+                details.Add($"{label}: {Part(field, value)}");
+            }
+        }
+        return (action == AuditAction.Deleted ? $"Incident report removed: {who}" : $"Incident report logged: {who}", details);
+    }
+
+    /// <summary>
+    /// A medication authorization (Milestone 1.6, task 4): "Medication authorized: Maya Santos,
+    /// Amoxicillin" with what the guardian authorized, or "Medication authorization ended".
+    /// <paramref name="current"/> is "child|medication", from the row as it is now.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeMedication(
+        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? current)
+    {
+        var parts = current?.Split('|', 2);
+        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : "a child";
+        var medication = Value(changes, "Medication", "new") ?? (parts is { Length: 2 } ? parts[1] : null);
+        var what = medication is null ? child : $"{child}, {medication}";
+        if (action == AuditAction.Modified && Value(changes, "EndedAtUtc", "new") is not null)
+        {
+            return ($"Medication authorization ended: {what}",
+                Value(changes, "EndedByName", "new") is { } by ? [$"Ended by: {by}"] : []);
+        }
+        if (action != AuditAction.Added)
+        {
+            return ($"Medication authorization changed: {what}", []);
+        }
+        var details = new List<string>();
+        var times = Alaga.Ratios.MedicationRules.ParseTimes(Value(changes, "Times", "new"));
+        if (Value(changes, "Amount", "new") is { } amount)
+        {
+            details.Add($"How much and when: {amount} at {Alaga.Ratios.MedicationRules.TimesText(times)}");
+        }
+        if (DateOnly.TryParse(Value(changes, "StartsOn", "new"), System.Globalization.CultureInfo.InvariantCulture, out var starts)
+            && DateOnly.TryParse(Value(changes, "EndsOn", "new"), System.Globalization.CultureInfo.InvariantCulture, out var ends))
+        {
+            details.Add($"Dates: {Alaga.Ratios.MedicationRules.DatesText(starts, ends)}");
+        }
+        if (Value(changes, "Instructions", "new") is { } instructions)
+        {
+            details.Add($"Instructions: {instructions}");
+        }
+        if (Value(changes, "AuthorizedByName", "new") is { } signer)
+        {
+            details.Add(Value(changes, "AuthorizedByRelationship", "new") is { Length: > 0 } relationship
+                ? $"Authorized by: {signer} ({relationship})"
+                : $"Authorized by: {signer}");
+        }
+        return ($"Medication authorized: {what}", details);
+    }
+
+    /// <summary>
+    /// A dose given (Milestone 1.6, task 5): "Medication given: Maya Santos, Amoxicillin", with when
+    /// and any note. <paramref name="current"/> is "child|medication", from its authorization.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeDose(
+        Dictionary<string, Dictionary<string, string?>> changes, string? current)
+    {
+        var parts = current?.Split('|', 2);
+        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : "a child";
+        var what = parts is { Length: 2 } ? $"{child}, {parts[1]}" : child;
+        var details = new List<string>();
+        if (DateTimeOffset.TryParse(Value(changes, "GivenAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var given))
+        {
+            details.Add($"Given: {Alaga.Shared.DisplayTime.Format(given)}");
+        }
+        if (Value(changes, "Note", "new") is { } note)
+        {
+            details.Add($"Note: {note}");
+        }
+        return ($"Medication given: {what}", details);
+    }
+
     /// <summary>
     /// A daily report sent to a family (Milestone 1.3, task 4): "Daily report sent: Maya Santos,
     /// Monday, December 7, 2026". <paramref name="child"/> is the child's name.
@@ -444,7 +592,8 @@ public static class AuditWords
             Bathroom: EnumOf<Alaga.Ratios.BathroomResult>("Bathroom"),
             Mood: EnumOf<Alaga.Ratios.Mood>("Mood"),
             TemperatureC: decimal.TryParse(New("TemperatureC"), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : null,
-            Supply: EnumOf<Alaga.Ratios.Supply>("Supply"));
+            Supply: EnumOf<Alaga.Ratios.Supply>("Supply"),
+            Position: EnumOf<Alaga.Ratios.SleepPosition>("Position"));
     }
 
     /// <summary>
@@ -466,7 +615,9 @@ public static class AuditWords
             nameof(TabletUnlockOutcome.Cleared) => $"lockout cleared for {person} on {tablet}",
             _ => $"{person} on {tablet}",
         };
-        return ($"Tablet: {what}", []);
+        // Milestone 1.7, task 5: checked on the tablet with no connection, and sent when it reconnected.
+        var offline = Value(changes, "Offline", "new") == "true" ? " with no connection (sent later)" : "";
+        return ($"Tablet: {what}{offline}", []);
     }
 
     /// <summary>The centre id a change records, old or new, if it records one.</summary>
@@ -690,9 +841,52 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend")
+        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
+        // A change to an incident report records only what changed, so its child is the row's
+        // (Milestone 1.6, task 1); a signed report's PDF is named by its report's child (task 2).
+        var incidentIds = batch.Where(e => e.EntityType == "Incident" || e.EntityType == "IncidentPdf")
+            .Select(e => e.EntityType == "IncidentPdf" ? AuditWords.IdIn(e.Changes, "IncidentId") : Guid.TryParse(e.EntityId, out var id) ? id : null)
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+        if (incidentIds.Count > 0)
+        {
+            var incidentChildren = await db.Incidents.Where(i => incidentIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.ChildId, cancellationToken);
+            reportChildren = reportChildren
+                .Select(r => r.EntityType == "Incident" && r.Child is null && Guid.TryParse(r.EntityId, out var id) && incidentChildren.TryGetValue(id, out var child)
+                    ? (r.EntityType, r.EntityId, (Guid?)child)
+                    : r)
+                .ToList();
+            reportChildren.AddRange(batch.Where(e => e.EntityType == "IncidentPdf")
+                .Select(e => ("IncidentPdf", e.EntityId,
+                    AuditWords.IdIn(e.Changes, "IncidentId") is { } incident && incidentChildren.TryGetValue(incident, out var child) ? (Guid?)child : null)));
+        }
+        // A medication authorization, and a dose given under it, is named by its child and
+        // medication, from the authorization, which is never deleted (Milestone 1.6, tasks 4 and 5).
+        var medicationEntries = batch.Where(e => e.EntityType is "MedicationAuthorization" or "MedicationDose")
+            .Select(e => (e.EntityType, e.EntityId,
+                Id: e.EntityType == "MedicationDose" ? AuditWords.IdIn(e.Changes, "AuthorizationId") : Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null))
+            .ToList();
+        var medicationIds = medicationEntries.Select(e => e.Id).OfType<Guid>().Distinct().ToList();
+        if (medicationIds.Count > 0)
+        {
+            var medications = await db.MedicationAuthorizations.Where(m => medicationIds.Contains(m.Id))
+                .Select(m => new { m.Id, Child = m.ChildId, m.Medication })
+                .ToListAsync(cancellationToken);
+            var medicationChildren = medications.Select(m => m.Child).Distinct().ToList();
+            var medicationChildNames = await db.Children.Where(c => medicationChildren.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.FirstName + " " + c.LastName, cancellationToken);
+            var byId = medications.ToDictionary(m => m.Id);
+            foreach (var (entityType, entityId, id) in medicationEntries)
+            {
+                if (id is { } key && byId.TryGetValue(key, out var m))
+                {
+                    names[(entityType, entityId)] = $"{medicationChildNames.GetValueOrDefault(m.Child)}|{m.Medication}";
+                }
+            }
+        }
         // A message is named by its conversation's child (Milestone 1.5, task 1).
         var messageThreads = batch.Where(e => e.EntityType == "Message")
             .Select(e => (e.EntityId, Thread: AuditWords.IdIn(e.Changes, "ThreadId")))
@@ -738,6 +932,12 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
             "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
+            "Incident" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "MedicationDose" => AuditWords.CentreIn(entry.Changes),
+            "MedicationAuthorization" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.MedicationAuthorizations.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "IncidentPdf" => await db.Incidents.Where(i => i.Id == AuditWords.IdIn(entry.Changes, "IncidentId")).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ReportSend" => AuditWords.CentreIn(entry.Changes),
             "SupplyAlertSend" => AuditWords.CentreIn(entry.Changes),
             "PhotoEmailSend" => AuditWords.CentreIn(entry.Changes),

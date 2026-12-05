@@ -24,8 +24,11 @@ public sealed record OrganisationSetup(string Name, IReadOnlyList<CentreSetup> C
 public sealed record RoomRow(
     Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity,
     RatioRule? Rule, IReadOnlyList<string> Warnings,
-    TimeOnly? RestPeriodStartsAt = null, int? RestPeriodMinutes = null)
+    TimeOnly? RestPeriodStartsAt = null, int? RestPeriodMinutes = null, int? SleepCheckMinutes = null)
 {
+    /// <summary>"Every 15 minutes", or null when the room has no timed sleep checks (Milestone 1.6, task 3).</summary>
+    public string? SleepCheckText => SleepCheckMinutes is { } minutes ? $"Every {minutes} minutes" : null;
+
     /// <summary>"1:00 PM to 3:00 PM", or null when the room has no rest period.</summary>
     public string? RestPeriodText => RestPeriodStartsAt is { } start && RestPeriodMinutes is { } minutes
         ? $"{start:h:mm tt} to {start.AddMinutes(minutes):h:mm tt}"
@@ -181,7 +184,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
                 var rule = await rules.FindAsync(centre.Province, room.AgeGroup, today, cancellationToken);
                 rows.Add(new RoomRow(
                     room.Id, room.Name, room.AgeGroup, room.LicensedCapacity, rule, WarningsFor(room.LicensedCapacity, rule),
-                    room.RestPeriodStartsAt, room.RestPeriodMinutes));
+                    room.RestPeriodStartsAt, room.RestPeriodMinutes, room.SleepCheckMinutes));
             }
             result.Add(new CentreRooms(centre.Id, centre.Name, SetupAccess.CanManageRooms(user, centre.Id), rows));
         }
@@ -204,12 +207,15 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
 
     /// <summary>
     /// Adds a room. A toddler or preschool room may have a rest period (start and length, both or
-    /// neither), which must fall within the centre's hours (Milestone 1.2, task 1).
+    /// neither), which must fall within the centre's hours (Milestone 1.2, task 1). Any room may
+    /// have a sleep-check interval from the centre's sleep policy (Milestone 1.6, task 3).
     /// </summary>
     public async Task<Guid> AddRoomAsync(
         Guid centreId, string name, AgeGroup ageGroup, int licensedCapacity,
-        TimeOnly? restPeriodStartsAt = null, int? restPeriodMinutes = null, CancellationToken cancellationToken = default)
+        TimeOnly? restPeriodStartsAt = null, int? restPeriodMinutes = null, CancellationToken cancellationToken = default,
+        int? sleepCheckMinutes = null)
     {
+        CheckSleepChecks(sleepCheckMinutes);
         RequireRoomManager(centreId);
         var cleaned = CleanName(name, "the room");
         CheckCapacity(licensedCapacity);
@@ -228,6 +234,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             LicensedCapacity = licensedCapacity,
             RestPeriodStartsAt = restPeriodStartsAt,
             RestPeriodMinutes = restPeriodMinutes,
+            SleepCheckMinutes = sleepCheckMinutes,
             CreatedAtUtc = time.GetUtcNow(),
         };
         db.Rooms.Add(room);
@@ -235,11 +242,13 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         return room.Id;
     }
 
-    /// <summary>Changes a room, its rest period included: nulls for both clear it.</summary>
+    /// <summary>Changes a room, its rest period and sleep-check interval included: nulls clear them.</summary>
     public async Task UpdateRoomAsync(
         Guid roomId, string name, AgeGroup ageGroup, int licensedCapacity,
-        TimeOnly? restPeriodStartsAt = null, int? restPeriodMinutes = null, CancellationToken cancellationToken = default)
+        TimeOnly? restPeriodStartsAt = null, int? restPeriodMinutes = null, CancellationToken cancellationToken = default,
+        int? sleepCheckMinutes = null)
     {
+        CheckSleepChecks(sleepCheckMinutes);
         var cleaned = CleanName(name, "the room");
         CheckCapacity(licensedCapacity);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -253,6 +262,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         room.LicensedCapacity = licensedCapacity;
         room.RestPeriodStartsAt = restPeriodStartsAt;
         room.RestPeriodMinutes = restPeriodMinutes;
+        room.SleepCheckMinutes = sleepCheckMinutes;
         await SaveRoomAsync(db, cleaned, cancellationToken);
     }
 
@@ -284,6 +294,14 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         if (!SetupAccess.CanManageRooms(currentUser.User, centreId))
         {
             throw new SetupRefusedException("You can't change rooms at that centre.");
+        }
+    }
+
+    private static void CheckSleepChecks(int? minutes)
+    {
+        if (Alaga.Ratios.SleepChecks.CheckInterval(minutes) is { } problem)
+        {
+            throw new SetupRefusedException(problem);
         }
     }
 

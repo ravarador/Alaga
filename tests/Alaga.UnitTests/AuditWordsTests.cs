@@ -218,6 +218,63 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void AnIncidentReport_ReadsAsTheReport_AndACorrectionAsEachPartBeforeAndAfter()
+    {
+        // Milestone 1.6, task 1. 15:15 UTC is 10:15 AM in Toronto in December.
+        var added = """
+            {"CentreId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"},"ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000002"},
+             "OccurredAtUtc":{"new":"2026-12-07T15:15:00+00:00"},"Location":{"new":"Playground"},"WhatHappened":{"new":"Fell off the slide."},
+             "Injury":{"new":null},"FirstAid":{"new":null},"WhoWasTold":{"new":"The director"},"RecordedByName":{"new":"Grace Mensah"},
+             "RecordedAtUtc":{"new":"2026-12-07T15:20:00+00:00"},"TabletId":{"new":"aaaaaaaa-0000-4000-8000-000000000003"}}
+            """;
+        var (summary, details) = AuditWords.Describe("Incident", AuditAction.Added, added, currentName: "Maya Santos");
+        Assert.Equal("Incident report logged: Maya Santos", summary);
+        Assert.Equal(
+            ["Happened: December 7, 2026 at 10:15 AM EST", "Where: Playground", "What happened: Fell off the slide.", "Injury: none",
+             "Who at the centre was told: The director"],
+            details);
+
+        var corrected = """
+            {"Location":{"old":"Playground","new":"Gym"},"Injury":{"old":null,"new":"Bumped knee"},"FirstAid":{"old":null,"new":"Cold pack"},
+             "CorrectedAtUtc":{"old":null,"new":"2026-12-07T16:00:00+00:00"},"CorrectedByName":{"old":null,"new":"Dana Director"}}
+            """;
+        (summary, details) = AuditWords.Describe("Incident", AuditAction.Modified, corrected, currentName: null);
+        Assert.Equal("Incident report corrected: a child", summary);
+        Assert.Equal(["Where: Playground → Gym", "Injury: none → Bumped knee", "First aid given: none → Cold pack"], details);
+
+        (_, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"OccurredAtUtc":{"old":"2026-12-07T15:15:00+00:00","new":"2026-12-07T15:05:00+00:00"}}""", currentName: "Maya Santos");
+        Assert.Equal(["Happened: December 7, 2026 at 10:15 AM EST → December 7, 2026 at 10:05 AM EST"], details);
+    }
+
+    [Fact]
+    public void AnIncidentReport_SentToTheFamily_Signed_AndKeptAsAPdf()
+    {
+        // Milestone 1.6, task 2.
+        var (summary, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"FamilyEmailedAtUtc":{"old":null,"new":"2026-12-07T15:20:00+00:00"},"FamilyEmailCount":{"old":null,"new":2}}""", currentName: "Maya Santos");
+        Assert.Equal("Incident report sent to the family: Maya Santos", summary);
+        Assert.Equal(["Emailed to 2 guardians"], details);
+        (_, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"FamilyEmailedAtUtc":{"old":null,"new":"2026-12-07T15:20:00+00:00"},"FamilyEmailCount":{"old":null,"new":1}}""", currentName: "Maya Santos");
+        Assert.Equal(["Emailed to 1 guardian"], details);
+        (_, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"FamilyEmailedAtUtc":{"old":null,"new":"2026-12-07T15:20:00+00:00"},"FamilyEmailCount":{"old":null,"new":0}}""", currentName: "Maya Santos");
+        Assert.Equal(["Not emailed (no guardian email on file): on their page only"], details);
+
+        (summary, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"SignedAtUtc":{"old":null,"new":"2026-12-07T22:30:00+00:00"},"SignedByName":{"old":null,"new":"Ana Santos"},"SignedByContactId":{"old":null,"new":"aaaaaaaa-0000-4000-8000-000000000009"}}""",
+            currentName: null);
+        Assert.Equal("Incident report signed by the family: a child", summary);
+        Assert.Equal(["Signed by: Ana Santos"], details);
+
+        (summary, details) = AuditWords.Describe("IncidentPdf", AuditAction.Added,
+            """{"IncidentId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"},"Content":{"new":"SHA-256 00ff, 2048 bytes"}}""", currentName: "Maya Santos");
+        Assert.Equal("Signed incident report kept as a PDF: Maya Santos", summary);
+        Assert.Empty(details);
+    }
+
+    [Fact]
     public void AGuardiansEmailSettings_ReadOnOrOff_AndANewContactSaysNothingOfThem()
     {
         // Milestone 1.5, task 3.
@@ -318,5 +375,65 @@ public class AuditWordsTests
         var changes = """{"ReportSendTime":{"old":null,"new":"17:30:00"}}""";
         var (_, details) = AuditWords.Describe("Centre", AuditAction.Modified, changes, currentName: "Main Street");
         Assert.Equal(["Daily report send time: none → 5:30 PM"], details);
+    }
+
+    [Fact]
+    public void ASleepCheck_AndARoomsSleepCheckInterval_AreInWords()
+    {
+        // Milestone 1.6, task 3.
+        var check = """
+            {"Kind":{"new":"SleepCheck"},"Position":{"new":"Back"},"OccurredAtUtc":{"new":"2026-12-07T18:15:00+00:00"},
+             "ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"}}
+            """;
+        var (summary, details) = AuditWords.Describe("ReportEntry", AuditAction.Added, check, currentName: "Maya Santos");
+        Assert.Equal("Daily report: Maya Santos, sleep check", summary);
+        Assert.Equal("Entry: Sleep check: on their back.", details[0]);
+
+        (summary, details) = AuditWords.Describe("Room", AuditAction.Modified,
+            """{"SleepCheckMinutes":{"old":null,"new":15}}""", currentName: "Infants");
+        Assert.Equal("Changed room Infants", summary);
+        Assert.Equal(["Sleep checks every (minutes): none → 15"], details);
+
+        (_, details) = AuditWords.Describe("Room", AuditAction.Added,
+            """{"AgeGroup":{"new":"Toddler"},"LicensedCapacity":{"new":12},"Name":{"new":"Toddler 2"},"SleepCheckMinutes":{"new":null}}""", currentName: null);
+        Assert.Equal(["Age group: toddler", "Licensed capacity: 12"], details);
+    }
+
+    [Fact]
+    public void AMedicationAuthorization_AndItsEnd_AreInWords()
+    {
+        // Milestone 1.6, task 4.
+        var added = """
+            {"Medication":{"new":"Amoxicillin"},"Amount":{"new":"5 mL"},"Times":{"new":"09:00,13:30"},"Instructions":{"new":"With food"},
+             "StartsOn":{"new":"2026-12-07"},"EndsOn":{"new":"2026-12-13"},"AuthorizedByName":{"new":"Ana Santos"},
+             "AuthorizedByRelationship":{"new":"Mother"},"ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"}}
+            """;
+        var (summary, details) = AuditWords.Describe("MedicationAuthorization", AuditAction.Added, added, currentName: "Maya Santos|Amoxicillin");
+        Assert.Equal("Medication authorized: Maya Santos, Amoxicillin", summary);
+        Assert.Equal(
+            ["How much and when: 5 mL at 9:00 AM and 1:30 PM", "Dates: December 7 to 13, 2026", "Instructions: With food", "Authorized by: Ana Santos (Mother)"],
+            details);
+
+        (summary, details) = AuditWords.Describe("MedicationAuthorization", AuditAction.Modified,
+            """{"EndedAtUtc":{"old":null,"new":"2026-12-09T15:00:00+00:00"},"EndedByName":{"old":null,"new":"Dana Director"}}""", "Maya Santos|Amoxicillin");
+        Assert.Equal("Medication authorization ended: Maya Santos, Amoxicillin", summary);
+        Assert.Equal(["Ended by: Dana Director"], details);
+
+        Assert.Equal("Medication authorization ended: a child", AuditWords.Describe("MedicationAuthorization", AuditAction.Modified,
+            """{"EndedAtUtc":{"old":null,"new":"2026-12-09T15:00:00+00:00"}}""", currentName: null).Summary);
+    }
+
+    [Fact]
+    public void ADose_IsNamedByItsChildAndMedication_WithWhenAndTheNote()
+    {
+        // Milestone 1.6, task 5.
+        var changes = """
+            {"AuthorizationId":{"new":"aaaaaaaa-0000-4000-8000-000000000002"},"GivenAtUtc":{"new":"2026-12-07T14:05:00+00:00"},"Note":{"new":"Took it all"},
+             "RecordedByName":{"new":"Liam Fraser"}}
+            """;
+        var (summary, details) = AuditWords.Describe("MedicationDose", AuditAction.Added, changes, currentName: "Maya Santos|Amoxicillin");
+        Assert.Equal("Medication given: Maya Santos, Amoxicillin", summary);
+        Assert.Equal(["Given: December 7, 2026 at 9:05 AM EST", "Note: Took it all"], details);
+        Assert.Equal("Medication given: a child", AuditWords.Describe("MedicationDose", AuditAction.Added, "{}", currentName: null).Summary);
     }
 }

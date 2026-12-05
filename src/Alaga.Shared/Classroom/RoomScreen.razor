@@ -7,6 +7,7 @@
 @inject IClassroomStore Store
 @inject TimeProvider Time
 @inject NavigationManager Navigation
+@inject IServiceProvider Services
 
 @* Milestone 1.2, task 5: a classroom tablet's room screen. It talks only to IClassroomStore, so the
    app in 1.7 hosts it unchanged over a local store (docs/design/phase-1-spike.md, section 2). Each
@@ -72,6 +73,13 @@ else
             @Count(verdict.Children, "child", "children") here · @Count(verdict.CountingStaff, "staff member counting", "staff counting") · @verdict.StaffRequired needed
         </p>
         <p class="ratio-rule" data-testid="ratio-rule">@RuleText(verdict)</p>
+        @if (offline)
+        {
+            @* docs/design/phase-1-spike.md, section 3: offline, the ratio comes from this tablet's own entries. *@
+            <p class="ratio-offline" role="status" data-testid="ratio-offline">
+                No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since @LocalTimeText(loadedAt) aren't counted.
+            </p>
+        }
         @switch (verdict.State)
         {
             case RoomState.Over:
@@ -216,6 +224,42 @@ else
                             <button type="button" class="secondary" aria-label="@($"Report for {child.Name}")" aria-expanded="@(reportFor == child.Id ? "true" : "false")"
                                     @onclick="() => ToggleReport(child.Id)">Report</button>
                         }
+                        @if (SleepCheckFor(child, room) is { } sleep)
+                        {
+                            @* Milestone 1.6, task 3: a sleeping child's next check, and the button to record one. *@
+                            <span class="@(sleep.Due.IsLate ? "sleep-check late" : "sleep-check")" data-testid="sleep-check-due" role="@(sleep.Due.IsLate ? "alert" : null)">
+                                @(sleep.Due.IsLate ? "Sleep check late: was due at " : "Sleep check due at ")@LocalTimeText(sleep.Due.DueAtUtc)
+                            </span>
+                            @if (state.ReportFor(child.Id).LastOrDefault(e => e.Kind == ReportEntryKind.SleepCheck) is { } lastCheck)
+                            {
+                                @* The check just made, until the store confirms it, as for any other entry. *@
+                                <SavingNote Entry="state.PendingReport(lastCheck.Id)" Now="now"
+                                            Description="@($"{child.Name}: {ReportWords.Describe(lastCheck, state.TimeZone).TrimEnd('.')}")" />
+                            }
+                            @if (sleep.AsksPosition && choosingPosition == child.Id)
+                            {
+                                <span role="group" aria-label="@($"How is {child.Name} lying?")" class="positions">
+                                    @foreach (var position in Enum.GetValues<SleepPosition>())
+                                    {
+                                        <button type="button" aria-label="@($"{child.Name} is {ReportWords.Position(position)}")"
+                                                @onclick="() => RecordSleepCheck(child, position)">@char.ToUpperInvariant(ReportWords.Position(position)[0])@ReportWords.Position(position)[1..]</button>
+                                    }
+                                    <button type="button" class="secondary" @onclick="() => choosingPosition = null">Cancel</button>
+                                </span>
+                            }
+                            else
+                            {
+                                <button type="button" aria-label="@($"Sleep check for {child.Name}")" data-testid="sleep-check-button"
+                                        @onclick="() => StartSleepCheck(child, sleep.AsksPosition)">Sleep check</button>
+                            }
+                        }
+                        @if (state.ReportIsOpen(child.Id))
+                        {
+                            <button type="button" class="secondary" aria-label="@($"Log an incident for {child.Name}")" aria-expanded="@(incidentFor == child.Id ? "true" : "false")"
+                                    data-testid="incident-button" @onclick="() => ToggleIncident(child.Id)">Incident</button>
+                            <button type="button" class="secondary" aria-label="@($"Medication for {child.Name}")" aria-expanded="@(medicationFor == child.Id ? "true" : "false")"
+                                    data-testid="medication-button" @onclick="() => ToggleMedication(child.Id)">Medication</button>
+                        }
                         @if (checkingOut == child.Id && row.IsPresent)
                         {
                             <CheckOutPanel Child="child" OnRelease="person => Release(child, person)" OnCancel="() => checkingOut = null" />
@@ -232,9 +276,19 @@ else
                         {
                             <MessagesPanel Child="child" Zone="state.TimeZone" Day="state.Day" OnClose="() => messagesFor = null" />
                         }
+                        @if (incidentFor == child.Id && state.ReportIsOpen(child.Id))
+                        {
+                            <IncidentForm Child="child" State="state" RoomName="@room.Name" OnSave="incident => SaveIncidentAsync(incident, child)"
+                                          OnCancel="() => incidentFor = null" />
+                        }
+                        @if (medicationFor == child.Id && state.ReportIsOpen(child.Id))
+                        {
+                            <MedicationForm Child="child" State="state" OnSave="(dose, medication) => SaveDoseAsync(dose, medication, child)"
+                                            OnCancel="() => medicationFor = null" />
+                        }
                         @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
                         {
-                            <ReportPanel State="state" Child="child" Now="now" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
+                            <ReportPanel State="state" Child="child" Now="now" SleepCheckMinutes="RoomFor(child, room).SleepCheckMinutes" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
                                          OnRemovePhoto="RemovePhotoAsync" />
                         }
                     </li>
@@ -256,9 +310,16 @@ else
     private string? absentReason;
     private Guid? moveTo;
     private string? message;
+    private Guid? choosingPosition;
+    private DateTimeOffset sleepChecksShownAt;
+
+    /// <summary>How often an idle screen shows sleep checks again, so one falling due or late shows by itself.</summary>
+    private static readonly TimeSpan SleepCheckRefresh = TimeSpan.FromSeconds(15);
     private Guid? checkingOut;
     private Guid? reportFor;
     private Guid? messagesFor;
+    private Guid? incidentFor;
+    private Guid? medicationFor;
     private bool bulkReport;
     private bool photoForm;
     private bool savingPhoto;
@@ -269,11 +330,21 @@ else
     private bool reloading;
     private bool reloadAgain;
     private DateTimeOffset retryAt;
+    private IClassroomDeviceCopy? deviceCopy;
+    private bool offline;
+    private bool writingQueue;
+    private bool queueChanged;
+    private bool sendRestored;
 
     /// <summary>How long the screen waits before sending an entry again after sending failed.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(5);
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        // The app keeps the day and the unsent entries on the device (Milestone 1.7, task 4); the web tablet doesn't.
+        deviceCopy = (IClassroomDeviceCopy?)Services.GetService(typeof(IClassroomDeviceCopy));
+        return LoadAsync();
+    }
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -288,22 +359,28 @@ else
 
     private async Task LoadAsync()
     {
+        // The first load takes back what the device kept: entries not sent before the app stopped,
+        // and the day to work from if there is no connection.
+        var saved = state is null ? await ReadDeviceCopyAsync() : null;
         try
         {
+            var loadStarted = state?.LoadStarting();
             var day = await Store.LoadDayAsync();
+            var now = Time.GetUtcNow();
             if (state is null)
             {
-                state = new ClassroomState(day);
-                selectedRoomId = (day.UnlockedBy is { } me ? state.RoomOf(me) : null)
-                    ?? day.Rooms.FirstOrDefault()?.Id ?? Guid.Empty;
+                Start(day, saved);
             }
             else
             {
-                state.Replace(day);
+                state.Replace(day, loadStarted);
             }
             loadError = null;
-            loadedAt = Time.GetUtcNow();
+            offline = false;
+            loadedAt = now;
             SetStaffDefault();
+            await SaveDayCopyAsync(day, now);
+            QueueChanged();
         }
         catch (ClassroomLockedException)
         {
@@ -311,11 +388,120 @@ else
         }
         catch (Exception) when (state is null)
         {
-            loadError = "Today's attendance couldn't be loaded. Check the connection, then try again.";
+            if (saved?.Day is { } copy && new ClassroomState(copy).IsToday(Time.GetUtcNow()))
+            {
+                // No connection: today's copy on the device, with the ratio from this tablet's entries.
+                Start(copy, saved);
+                loadError = null;
+                loadedAt = saved.LoadedAtUtc ?? Time.GetUtcNow();
+                SetStaffDefault();
+                Offline();
+            }
+            else
+            {
+                var kept = saved?.Queue.Count ?? 0;
+                loadError = "Today's attendance couldn't be loaded. Check the connection, then try again."
+                    + (kept == 0 ? "" : $" {Count(kept, "entry", "entries")} made on this tablet {(kept == 1 ? "is" : "are")} kept on it and sent when the connection is back.");
+            }
         }
         catch (Exception)
         {
-            // The screen keeps the day it has; the next change or tap loads it again.
+            // The screen keeps the day it has, and tries again shortly.
+            Offline();
+        }
+        if (sendRestored)
+        {
+            // Once the screen has its day: the entries kept on the device go first, in their order.
+            sendRestored = false;
+            _ = InvokeAsync(SendAsync);
+        }
+    }
+
+    /// <summary>The first day the screen shows, with the entries the device kept still to send.</summary>
+    private void Start(ClassroomDay day, SavedClassroom? saved)
+    {
+        state = new ClassroomState(day);
+        selectedRoomId = (day.UnlockedBy is { } me ? state.RoomOf(me) : null)
+            ?? day.Rooms.FirstOrDefault()?.Id ?? Guid.Empty;
+        sendRestored = saved is not null && state.Restore(saved.Queue) > 0;
+    }
+
+    /// <summary>The connection is down: the ratio notice says so, and the screen tries again after <see cref="RetryAfter"/>.</summary>
+    private void Offline()
+    {
+        offline = true;
+        retryAt = Time.GetUtcNow() + RetryAfter;
+    }
+
+    private async Task<SavedClassroom?> ReadDeviceCopyAsync()
+    {
+        if (deviceCopy is null)
+        {
+            return null;
+        }
+        try
+        {
+            return await deviceCopy.ReadAsync();
+        }
+        catch (Exception)
+        {
+            // A copy that can't be read is the same as none: the screen loads from the server.
+            return null;
+        }
+    }
+
+    private async Task SaveDayCopyAsync(ClassroomDay day, DateTimeOffset loadedAtUtc)
+    {
+        if (deviceCopy is null)
+        {
+            return;
+        }
+        try
+        {
+            await deviceCopy.SaveDayAsync(day, loadedAtUtc);
+        }
+        catch (Exception)
+        {
+            // The screen works on; the device keeps the copy from the last load that could be written.
+        }
+    }
+
+    /// <summary>
+    /// Keeps the entries still to send on the device after each change. Writes go one at a time,
+    /// each with the queue as it stands then, so the last one written is always the latest.
+    /// </summary>
+    private void QueueChanged() => _ = SaveQueueAsync();
+
+    private async Task SaveQueueAsync()
+    {
+        if (deviceCopy is null || state is null)
+        {
+            return;
+        }
+        queueChanged = true;
+        if (writingQueue)
+        {
+            return;
+        }
+        writingQueue = true;
+        try
+        {
+            while (queueChanged)
+            {
+                queueChanged = false;
+                try
+                {
+                    await deviceCopy.SaveQueueAsync(state.Queue);
+                }
+                catch (Exception)
+                {
+                    // The entries are still in memory and still sent; the next change writes them again.
+                }
+            }
+        }
+        finally
+        {
+            writingQueue = false;
         }
     }
 
@@ -354,6 +540,8 @@ else
         bulkReport = false;
         photoForm = false;
         reportFor = null;
+        incidentFor = null;
+        medicationFor = null;
         message = null;
         moveTo = null;
         SetStaffDefault();
@@ -403,6 +591,80 @@ else
         message = null;
     }
 
+    /// <summary>Opens or closes the incident report form for a child (Milestone 1.6, task 1).</summary>
+    private void ToggleIncident(Guid childId)
+    {
+        incidentFor = incidentFor == childId ? null : childId;
+        message = null;
+    }
+
+    /// <summary>
+    /// Sends an incident report and waits for the answer: reports need a connection. Once stored,
+    /// the form closes and the day is loaded again to show it. The answer is why it wasn't stored.
+    /// </summary>
+    private async Task<string?> SaveIncidentAsync(IncidentRecord incident, ClassroomChild child)
+    {
+        try
+        {
+            var result = await Store.SaveIncidentAsync(incident);
+            if (!result.Saved)
+            {
+                return $"The incident report wasn't saved: {result.Reason}";
+            }
+            incidentFor = null;
+            message = $"Incident report saved for {child.Name}. A director can see it on {child.Name}'s page in the office.";
+            await LoadAsync();
+            StateHasChanged();
+            return null;
+        }
+        catch (ClassroomLockedException)
+        {
+            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+            return null;
+        }
+        catch (Exception)
+        {
+            return "The incident report wasn't saved: no connection to the server. Incident reports need a connection; try again when it's back.";
+        }
+    }
+
+    /// <summary>Opens or closes the medication form for a child (Milestone 1.6, task 5).</summary>
+    private void ToggleMedication(Guid childId)
+    {
+        medicationFor = medicationFor == childId ? null : childId;
+        message = null;
+    }
+
+    /// <summary>
+    /// Sends a dose and waits for the answer: medication needs a connection. Once stored, the form
+    /// closes and the day is loaded again to show it. The answer is why it wasn't stored.
+    /// </summary>
+    private async Task<string?> SaveDoseAsync(MedicationDoseRecord dose, ClassroomMedication medication, ClassroomChild child)
+    {
+        try
+        {
+            var result = await Store.SaveDoseAsync(dose);
+            if (!result.Saved)
+            {
+                return $"The dose wasn't saved: {result.Reason}";
+            }
+            medicationFor = null;
+            message = $"Dose saved for {child.Name}: {medication.Medication}, {medication.Amount} at {state!.LocalTime(dose.GivenAtUtc).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture)}.";
+            await LoadAsync();
+            StateHasChanged();
+            return null;
+        }
+        catch (ClassroomLockedException)
+        {
+            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+            return null;
+        }
+        catch (Exception)
+        {
+            return "The dose wasn't saved: no connection to the server. Medication needs a connection; try again when it's back.";
+        }
+    }
+
     private void ToggleReport(Guid childId)
     {
         reportFor = reportFor == childId ? null : childId;
@@ -414,10 +676,51 @@ else
     /// tablet's time now, and waits in the same queue as attendance, so it reaches the store after
     /// the child's check-in.
     /// </summary>
+    /// <summary>
+    /// The room whose sleep policy covers a child: their own room, or the room shown when they
+    /// have none. The server asks an infant room's checks for the position the same way.
+    /// </summary>
+    private ClassroomRoom RoomFor(ClassroomChild child, ClassroomRoom shown) =>
+        state!.Day.Rooms.FirstOrDefault(r => r.Id == child.RoomId) ?? shown;
+
+    /// <summary>A sleeping child's next check, while their room has a sleep-check interval (Milestone 1.6, task 3).</summary>
+    private (SleepCheckDue Due, bool AsksPosition)? SleepCheckFor(ClassroomChild child, ClassroomRoom shown)
+    {
+        if (!state!.ReportIsOpen(child.Id))
+        {
+            return null;
+        }
+        var room = RoomFor(child, shown);
+        return SleepChecks.Due(state.ReportFor(child.Id), Time.GetUtcNow(), room.SleepCheckMinutes) is { } due
+            ? (due, room.AgeGroup == AgeGroup.Infant)
+            : null;
+    }
+
+    private void StartSleepCheck(ClassroomChild child, bool asksPosition)
+    {
+        if (asksPosition)
+        {
+            choosingPosition = child.Id;
+            return;
+        }
+        RecordSleepCheck(child, null);
+    }
+
+    private void RecordSleepCheck(ClassroomChild child, SleepPosition? position)
+    {
+        choosingPosition = null;
+        var now = Time.GetUtcNow();
+        RecordReport(new ReportEntryRecord(Guid.Empty, child.Id, ReportEntryKind.SleepCheck, now, now, Position: position), child.Id);
+        message = position is { } p
+            ? $"Sleep check saved for {child.Name}: {ReportWords.Position(p)}."
+            : $"Sleep check saved for {child.Name}.";
+    }
+
     private void RecordReport(ReportEntryRecord entry, Guid childId)
     {
         var now = Time.GetUtcNow();
         state!.AddReport(entry with { Id = Guid.NewGuid(), ChildId = childId, OccurredAtUtc = now, ReceivedAtUtc = now }, now);
+        QueueChanged();
         _ = InvokeAsync(SendAsync);
     }
 
@@ -592,6 +895,7 @@ else
     private void Record(ClassroomEntry entry)
     {
         state!.Add(entry, Time.GetUtcNow());
+        QueueChanged();
         _ = InvokeAsync(SendAsync);
     }
 
@@ -625,6 +929,7 @@ else
                     {
                         ClassroomState.MarkRefused(item, result.Reason ?? "The server refused it.");
                     }
+                    QueueChanged();
                 }
                 catch (ClassroomLockedException)
                 {
@@ -637,7 +942,7 @@ else
                     {
                         ClassroomState.MarkWaiting(waiting);
                     }
-                    retryAt = Time.GetUtcNow() + RetryAfter;
+                    Offline();
                     failed = true;
                     break;
                 }
@@ -666,10 +971,23 @@ else
 
     private async Task TickAsync()
     {
-        var sinceLoaded = Time.GetUtcNow() - loadedAt;
-        if (state is not null && !sending && !state.ToSend.Any() && (sinceLoaded >= ReloadEvery || sinceLoaded < TimeSpan.Zero))
+        var now = Time.GetUtcNow();
+        var sinceLoaded = now - loadedAt;
+        // Offline, the screen tries the connection again every few seconds (a clock that went back doesn't hold it up).
+        var reloadDue = offline
+            ? now >= retryAt || retryAt - now > RetryAfter
+            : sinceLoaded >= ReloadEvery || sinceLoaded < TimeSpan.Zero;
+        if (state is not null && !sending && !state.ToSend.Any() && reloadDue)
         {
             await RefreshAsync();
+            return;
+        }
+        if (state is not null && !state.ToSend.Any() && state.Day.Rooms.Any(r => r.SleepCheckMinutes is not null)
+            && Time.GetUtcNow() - sleepChecksShownAt >= SleepCheckRefresh)
+        {
+            // A sleep check falls due, or late, with nobody touching the screen (Milestone 1.6, task 3).
+            sleepChecksShownAt = Time.GetUtcNow();
+            StateHasChanged();
             return;
         }
         if (state is null || !state.ToSend.Any())

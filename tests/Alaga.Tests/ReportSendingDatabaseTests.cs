@@ -208,6 +208,39 @@ public class ReportSendingDatabaseTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task SleepChecks_StayAtTheCentre_SoTheyArentSentOrShownToTheFamily()
+    {
+        // Milestone 1.6, task 3: sleep checks are the centre's supervision record, not the family's report.
+        var place = await SavedPlaceAsync("Sending sleep checks");
+        await CheckInAsync(place, place.Maya);
+        await CheckInAsync(place, place.Leo);
+        await LunchAsync(place, place.Maya, "Soup");
+        var educator = Person(place, Role.Educator);
+        var reports = new ReportService(new SignedInDatabase(fixture, educator), new CurrentUser { User = educator }, TimeProvider.System);
+        foreach (var child in new[] { place.Maya, place.Leo })
+        {
+            Assert.Equal(AttendanceOutcome.Stored, (await reports.RecordAsync(new ReportEntryInput(
+                Guid.NewGuid(), place.Centre.Id, child.Id, ReportEntryKind.SleepCheck, At(13, 15), Position: SleepPosition.Back))).Outcome);
+        }
+        var outbox = new DevelopmentOutbox();
+        var sender = SenderFor(Person(place, Role.Director), outbox, new FixedTime(At(17)));
+
+        Assert.Equal(
+            [new ReportRow(place.Leo.Id, "Leo Okafor", 0, null, false, 0), new ReportRow(place.Maya.Id, "Maya Santos", 1, null, false, 1)],
+            await sender.TodayAsync(place.Centre.Id));
+        var result = await sender.SendTodayAsync(place.Centre.Id, childId: null, "https://alaga.test/");
+
+        Assert.Equal((1, 1), (result.Sent, result.Emails));
+        var email = Assert.Single(outbox.Newest(), m => m.Body.Contains("Sending sleep checks centre", StringComparison.Ordinal));
+        Assert.DoesNotContain("Sleep check", email.Body, StringComparison.Ordinal);
+        var report = await FamilyFor(Person(place, Role.Parent, userId: place.MayasMother.Id)).ReportAsync(place.Maya.Id, Day);
+        Assert.Equal([ReportEntryKind.Meal], report!.Entries.Select(e => e.Kind));
+        // The centre's own view of the day still has them.
+        Assert.All((await reports.DayAsync(place.Centre.Id, Day)).Reports,
+            r => Assert.Contains(r.Entries, e => e.Kind == ReportEntryKind.SleepCheck));
+    }
+
+    [Fact]
     public async Task TheScheduledSend_GoesAtTheCentresLocalSendTime_OnceADay()
     {
         var place = await SavedPlaceAsync("Sending scheduled");

@@ -1,0 +1,116 @@
+@using Alaga.Web.Medications
+@inject MedicationService MedicationData
+
+@* Milestone 1.6, task 4: the medication the child's family authorized the centre to give, on the
+   office child page, current first. Staff who see children at the centre read them; a director
+   ends one, after which staff may give no more of it. Nothing else about one changes: the family
+   authorizes a new one for a different amount, schedule or dates. *@
+
+<section aria-labelledby="medications-heading" data-testid="office-medications">
+    <h2 id="medications-heading">Medication authorizations</h2>
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="medication-status">@status</p>
+    }
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="medication-problem">@problem</p>
+    }
+    @if (list is null)
+    {
+        <p class="muted">Loading the medication authorizations…</p>
+    }
+    else if (list.Authorizations.Count == 0)
+    {
+        <p data-testid="no-medications">No medication authorized. A guardian authorizes medication on the family pages.</p>
+    }
+    else
+    {
+        <ul class="medications">
+            @foreach (var m in list.Authorizations)
+            {
+                var state = m.StateOn(list.Today);
+                <li class="@(state is MedicationState.Current or MedicationState.Upcoming ? "medication" : "medication past")" data-testid="medication">
+                    <p class="medication-heading">
+                        <strong data-testid="medication-name">@m.Medication</strong>
+                        <span class="state" data-testid="medication-state">@MedicationView.StateText(state)</span>
+                    </p>
+                    <dl class="details">
+                        <dt>How much and when</dt><dd data-testid="medication-schedule">@m.ScheduleText</dd>
+                        <dt>Dates</dt><dd data-testid="medication-dates">@m.DatesText</dd>
+                        @if (m.Instructions is not null)
+                        {
+                            <dt>Instructions</dt><dd data-testid="medication-instructions">@m.Instructions</dd>
+                        }
+                    </dl>
+                    @if (m.Doses.Count > 0)
+                    {
+                        <details class="doses" data-testid="medication-doses">
+                            <summary>Given @(m.Doses.Count == 1 ? "once" : $"{m.Doses.Count} times"), last on @Alaga.Shared.DisplayTime.Format(m.Doses[0].GivenAt, list.TimeZone)</summary>
+                            <ul>
+                                @foreach (var dose in m.Doses)
+                                {
+                                    <li data-testid="medication-dose">@dose.Text@(dose.Note is null ? "" : $": {dose.Note}")</li>
+                                }
+                            </ul>
+                        </details>
+                    }
+                    <p class="muted" data-testid="medication-authorized">
+                        Authorized by @m.AuthorizedByText on @Alaga.Shared.DisplayTime.Format(m.AuthorizedAt, list.TimeZone).@if (m.EndedAt is { } ended)
+                        {
+                            <text> Ended by @m.EndedByName on @Alaga.Shared.DisplayTime.Format(ended, list.TimeZone).</text>
+                        }
+                    </p>
+                    @if (list.CanEnd && m.EndedAt is null && state is not MedicationState.Finished)
+                    {
+                        @if (confirming == m.Id)
+                        {
+                            <span class="confirm" role="group" aria-label="@($"End the authorization for {m.Medication}?")">
+                                <span>Staff will give no more @m.Medication. End it?</span>
+                                <button type="button" class="danger" disabled="@busy" @onclick="() => EndAsync(m.Id)">Yes, end it</button>
+                                <button type="button" class="secondary" disabled="@busy" @onclick="() => confirming = null">Keep it</button>
+                            </span>
+                        }
+                        else
+                        {
+                            <button type="button" class="secondary" aria-label="@($"End the authorization for {m.Medication}")"
+                                    @onclick="() => { confirming = m.Id; status = null; problem = null; }">End this authorization</button>
+                        }
+                    }
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ChildId { get; set; }
+
+    private MedicationList? list;
+    private Guid? confirming;
+    private string? status;
+    private string? problem;
+    private bool busy;
+
+    protected override async Task OnParametersSetAsync() =>
+        list = await MedicationData.ForChildAsync(ChildId) ?? new MedicationList(false, default, TimeZoneInfo.Utc, []);
+
+    private async Task EndAsync(Guid authorizationId)
+    {
+        busy = true;
+        try
+        {
+            problem = await MedicationData.EndAsync(authorizationId);
+            confirming = null;
+            if (problem is null)
+            {
+                status = "The authorization is ended. Staff will give no more of it.";
+                list = await MedicationData.ForChildAsync(ChildId) ?? list;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

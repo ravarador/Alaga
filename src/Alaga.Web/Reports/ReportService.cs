@@ -21,13 +21,15 @@ public sealed record ReportEntryInput(
     Guid EntryId, Guid CentreId, Guid ChildId, ReportEntryKind Kind, DateTimeOffset OccurredAtUtc,
     Guid? ReplacesEntryId = null, MealKind? Meal = null, AmountEaten? Eaten = null, string? Text = null,
     int? AmountMl = null, DateTimeOffset? StartedAtUtc = null, DateTimeOffset? EndedAtUtc = null,
-    BathroomResult? Bathroom = null, Mood? Mood = null, decimal? TemperatureC = null, Supply? Supply = null)
+    BathroomResult? Bathroom = null, Mood? Mood = null, decimal? TemperatureC = null, Supply? Supply = null,
+    SleepPosition? Position = null)
 {
     /// <summary>The entry as the rules see it, with its text trimmed and its temperature to one decimal place.</summary>
     public ReportEntryRecord ToRecord(DateTimeOffset receivedAtUtc) =>
         new(EntryId, ChildId, Kind, OccurredAtUtc.ToUniversalTime(), receivedAtUtc, ReplacesEntryId, Meal, Eaten,
             Text is null ? null : Text.Trim(), AmountMl, StartedAtUtc?.ToUniversalTime(), EndedAtUtc?.ToUniversalTime(),
-            Bathroom, Mood, TemperatureC is { } t ? Math.Round(t, 1, MidpointRounding.AwayFromZero) : null, Supply);
+            Bathroom, Mood, TemperatureC is { } t ? Math.Round(t, 1, MidpointRounding.AwayFromZero) : null, Supply,
+            Position: Position);
 }
 
 /// <summary>One child's report on one day: their entries as they stand, in the order they happened.</summary>
@@ -91,6 +93,7 @@ public sealed class ReportService(
             Mood = record.Mood,
             TemperatureC = record.TemperatureC,
             Supply = record.Supply,
+            Position = record.Position,
             OccurredAtUtc = record.OccurredAtUtc,
             ReceivedAtUtc = now,
             RecordedByUserId = AlagaClaims.UserIdOf(currentUser.User),
@@ -264,11 +267,21 @@ public sealed class ReportService(
 
         var child = await db.Children.AsNoTracking()
             .Where(c => c.Id == entry.ChildId && c.CentreId == centreId)
-            .Select(c => new { Name = string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName, Centre = c.Centre.TimeZoneId })
+            .Select(c => new
+            {
+                Name = string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName,
+                Centre = c.Centre.TimeZoneId,
+                InInfantRoom = c.Room != null && c.Room.AgeGroup == AgeGroup.Infant,
+            })
             .SingleOrDefaultAsync(cancellationToken);
         if (child is null)
         {
             return "That child isn't at this centre.";
+        }
+        // Milestone 1.6, task 3: an infant's sleep check says how they were lying (see SleepChecks).
+        if (entry.Kind == ReportEntryKind.SleepCheck && entry.ReplacesEntryId is null && entry.Position is null && child.InInfantRoom)
+        {
+            return $"Say how {child.Name} was lying: on their back, side or front.";
         }
 
         // The report opens at check-in: only a child checked in on the entry's day has one.

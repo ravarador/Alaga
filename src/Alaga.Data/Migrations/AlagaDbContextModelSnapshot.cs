@@ -656,6 +656,307 @@ namespace Alaga.Data.Migrations
                     b.ToTable("HealthAlerts", (string)null);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Incident", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CorrectedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CorrectedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("FamilyEmailCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("FamilyEmailedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("FirstAid")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Injury")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RecordedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("RecordedByStaffMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("SignedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("SignedByContactId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SignedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("SignedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TabletId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WhatHappened")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("WhoWasTold")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CentreId", "OccurredAtUtc");
+
+                    b.HasIndex("ChildId", "OccurredAtUtc");
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.ToTable("Incidents", null, t =>
+                        {
+                            t.HasTrigger("TR_Incidents_SignedStays");
+
+                            t.HasCheckConstraint("CK_Incidents_FirstAid", "[Injury] IS NULL OR [FirstAid] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Incidents_Location", "LEN([Location]) > 0");
+
+                            t.HasCheckConstraint("CK_Incidents_Signed", "([SignedAtUtc] IS NULL AND [SignedByName] IS NULL) OR ([SignedAtUtc] IS NOT NULL AND [SignedByName] IS NOT NULL AND LEN([SignedByName]) > 0)");
+
+                            t.HasCheckConstraint("CK_Incidents_WhatHappened", "LEN([WhatHappened]) > 0");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.IncidentPdf", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("IncidentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncidentId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganisationId", "IncidentId");
+
+                    b.ToTable("IncidentPdfs", null, t =>
+                        {
+                            t.HasTrigger("TR_IncidentPdfs_AppendOnly");
+
+                            t.HasCheckConstraint("CK_IncidentPdfs_Content", "DATALENGTH([Content]) > 0");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.MedicationAuthorization", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Amount")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("AuthorizedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("AuthorizedByContactId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuthorizedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("AuthorizedByRelationship")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("AuthorizedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("EndedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EndedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("EndedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EndsOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Instructions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Medication")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Times")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId", "StartsOn");
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.ToTable("MedicationAuthorizations", null, t =>
+                        {
+                            t.HasTrigger("TR_MedicationAuthorizations_Kept");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Amount", "LEN([Amount]) > 0");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Dates", "[EndsOn] >= [StartsOn]");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Ended", "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND [EndedByName] IS NOT NULL AND LEN([EndedByName]) > 0)");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Medication", "LEN([Medication]) > 0");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Signed", "LEN([AuthorizedByName]) > 0");
+
+                            t.HasCheckConstraint("CK_MedicationAuthorizations_Times", "LEN([Times]) >= 5");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.MedicationDose", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuthorizationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("GivenAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RecordedByName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("RecordedByStaffMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TabletId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorizationId", "GivenAtUtc");
+
+                    b.HasIndex("CentreId", "GivenAtUtc");
+
+                    b.HasIndex("OrganisationId", "AuthorizationId");
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.ToTable("MedicationDoses", null, t =>
+                        {
+                            t.HasTrigger("TR_MedicationDoses_AppendOnly");
+
+                            t.HasCheckConstraint("CK_MedicationDoses_RecordedBy", "LEN([RecordedByName]) > 0");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.MenuItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1267,6 +1568,10 @@ namespace Alaga.Data.Migrations
                     b.Property<Guid>("OrganisationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Position")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<DateTimeOffset>("ReceivedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -1317,7 +1622,7 @@ namespace Alaga.Data.Migrations
                         {
                             t.HasTrigger("TR_ReportEntries_AppendOnly");
 
-                            t.HasCheckConstraint("CK_ReportEntries_Shape", "([Kind] = 'Meal' AND [Meal] IS NOT NULL AND [Eaten] IS NOT NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL) OR ([Kind] = 'Drink' AND [AmountMl] IS NOT NULL AND [AmountMl] BETWEEN 1 AND 2000 AND [Meal] IS NULL AND [Eaten] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL) OR ([Kind] = 'Nap' AND [StartedAtUtc] IS NOT NULL AND ([EndedAtUtc] IS NULL OR [EndedAtUtc] > [StartedAtUtc]) AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL) OR ([Kind] = 'Diaper' AND [Bathroom] IS NOT NULL AND [Bathroom] IN ('Dry', 'Wet', 'BowelMovement', 'WetAndBowelMovement') AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL) OR ([Kind] = 'Toilet' AND [Bathroom] IS NOT NULL AND [Bathroom] IN ('Wet', 'BowelMovement', 'WetAndBowelMovement', 'Tried', 'Accident') AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL) OR ([Kind] = 'Mood' AND [Mood] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL) OR ([Kind] = 'Activity' AND [Text] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL) OR ([Kind] = 'Health' AND ([TemperatureC] IS NOT NULL OR [Text] IS NOT NULL) AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [Supply] IS NULL) OR ([Kind] = 'Note' AND [Text] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL) OR ([Kind] = 'SupplyAlert' AND [Supply] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL) OR ([Kind] = 'Removed' AND [ReplacesEntryId] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL)");
+                            t.HasCheckConstraint("CK_ReportEntries_Shape", "([Kind] = 'Meal' AND [Meal] IS NOT NULL AND [Eaten] IS NOT NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Drink' AND [AmountMl] IS NOT NULL AND [AmountMl] BETWEEN 1 AND 2000 AND [Meal] IS NULL AND [Eaten] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Nap' AND [StartedAtUtc] IS NOT NULL AND ([EndedAtUtc] IS NULL OR [EndedAtUtc] > [StartedAtUtc]) AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Diaper' AND [Bathroom] IS NOT NULL AND [Bathroom] IN ('Dry', 'Wet', 'BowelMovement', 'WetAndBowelMovement') AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Toilet' AND [Bathroom] IS NOT NULL AND [Bathroom] IN ('Wet', 'BowelMovement', 'WetAndBowelMovement', 'Tried', 'Accident') AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Mood' AND [Mood] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Activity' AND [Text] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Health' AND ([TemperatureC] IS NOT NULL OR [Text] IS NOT NULL) AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Note' AND [Text] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'SupplyAlert' AND [Supply] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Removed' AND [ReplacesEntryId] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'SleepCheck' AND 1 = 1 AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL)");
                         });
 
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -1446,6 +1751,9 @@ namespace Alaga.Data.Migrations
                     b.Property<TimeOnly?>("RestPeriodStartsAt")
                         .HasColumnType("time");
 
+                    b.Property<int?>("SleepCheckMinutes")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CentreId", "Name")
@@ -1456,6 +1764,8 @@ namespace Alaga.Data.Migrations
                     b.ToTable("Rooms", null, t =>
                         {
                             t.HasCheckConstraint("CK_Rooms_LicensedCapacity", "[LicensedCapacity] > 0");
+
+                            t.HasCheckConstraint("CK_Rooms_SleepCheckMinutes", "[SleepCheckMinutes] IS NULL OR [SleepCheckMinutes] BETWEEN 5 AND 120");
                         });
                 });
 
@@ -1658,6 +1968,9 @@ namespace Alaga.Data.Migrations
 
                     b.Property<DateTimeOffset>("OccurredAtUtc")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("Offline")
+                        .HasColumnType("bit");
 
                     b.Property<Guid>("OrganisationId")
                         .HasColumnType("uniqueidentifier");
@@ -1978,6 +2291,98 @@ namespace Alaga.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Child");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.Incident", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Centre", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.IncidentPdf", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Incident", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "IncidentId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.MedicationAuthorization", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Centre", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.MedicationDose", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.MedicationAuthorization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "AuthorizationId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Centre", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.MenuItem", b =>

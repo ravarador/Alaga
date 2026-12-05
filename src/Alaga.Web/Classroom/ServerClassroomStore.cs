@@ -30,7 +30,9 @@ public sealed class ServerClassroomStore(
     PhotoLinks? photos = null,
     ReportService? reports = null,
     ClassroomPhotoService? classroomPhotos = null,
-    Messages.MessageService? messages = null) : IClassroomStore
+    Messages.MessageService? messages = null,
+    Incidents.IncidentService? incidents = null,
+    Medications.MedicationService? medications = null) : IClassroomStore
 {
     private const string LockedMessage = "This tablet was locked or is no longer registered.";
 
@@ -45,7 +47,7 @@ public sealed class ServerClassroomStore(
         var rooms = await db.Rooms.AsNoTracking()
             .Where(r => r.CentreId == centreId)
             .OrderBy(r => r.Name)
-            .Select(r => new { r.Id, r.Name, r.AgeGroup, r.LicensedCapacity, r.RestPeriodStartsAt, r.RestPeriodMinutes })
+            .Select(r => new { r.Id, r.Name, r.AgeGroup, r.LicensedCapacity, r.RestPeriodStartsAt, r.RestPeriodMinutes, r.SleepCheckMinutes })
             .ToListAsync(cancellationToken);
         var children = await db.Children.AsNoTracking()
             .Where(c => c.CentreId == centreId)
@@ -91,12 +93,14 @@ public sealed class ServerClassroomStore(
                     .OrderBy(r => r.AtUtc)
                     .ToList()))
             .ToList();
+        var (dayMedications, dayDoses) = await Medications.MedicationService.DayAsync(db, centreId, today, dayFrom, dayUntil, cancellationToken);
         return new ClassroomDay(
             centre.Id, centre.Name, today, centre.TimeZoneId,
             new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours),
             rooms.Select(r => new ClassroomRoom(
                 r.Id, r.Name, r.AgeGroup, r.LicensedCapacity,
-                r is { RestPeriodStartsAt: { } starts, RestPeriodMinutes: { } minutes } ? new RestPeriod(starts, minutes) : null)).ToList(),
+                r is { RestPeriodStartsAt: { } starts, RestPeriodMinutes: { } minutes } ? new RestPeriod(starts, minutes) : null,
+                r.SleepCheckMinutes)).ToList(),
             children
                 .Select(c => new ClassroomChild(
                     c.Id,
@@ -122,7 +126,10 @@ public sealed class ServerClassroomStore(
             reportEntries,
             menu,
             dayPhotos,
-            await Messages.MessageService.UnreadAsync(db, centreId, cancellationToken));
+            await Messages.MessageService.UnreadAsync(db, centreId, cancellationToken),
+            await Incidents.IncidentService.IncidentsInAsync(db, centreId, dayFrom, dayUntil, cancellationToken),
+            dayMedications,
+            dayDoses);
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
@@ -152,7 +159,7 @@ public sealed class ServerClassroomStore(
             new ReportEntryInput(
                 entry.Id, centreId, entry.ChildId, entry.Kind, entry.OccurredAtUtc, entry.ReplacesEntryId,
                 entry.Meal, entry.Eaten, entry.Text, entry.AmountMl, entry.StartedAtUtc, entry.EndedAtUtc,
-                entry.Bathroom, entry.Mood, entry.TemperatureC, entry.Supply),
+                entry.Bathroom, entry.Mood, entry.TemperatureC, entry.Supply, entry.Position),
             cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
             ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
@@ -202,6 +209,34 @@ public sealed class ServerClassroomStore(
             return ClassroomSaveResult.Refuse("Messages aren't available here.");
         }
         return await messages.SendFromCentreAsync(childId, text, cancellationToken) is { } problem
+            ? ClassroomSaveResult.Refuse(problem)
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>An incident report (Milestone 1.6, task 1), through <see cref="Incidents.IncidentService"/>.</summary>
+    public async Task<ClassroomSaveResult> SaveIncidentAsync(IncidentRecord incident, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(incident);
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (incidents is null)
+        {
+            return ClassroomSaveResult.Refuse("Incident reports aren't available here.");
+        }
+        return await incidents.RecordAsync(centreId, incident, cancellationToken) is { } problem
+            ? ClassroomSaveResult.Refuse(problem)
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>A dose of medication (Milestone 1.6, task 5), through <see cref="Medications.MedicationService"/>.</summary>
+    public async Task<ClassroomSaveResult> SaveDoseAsync(MedicationDoseRecord dose, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dose);
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (medications is null)
+        {
+            return ClassroomSaveResult.Refuse("Medication isn't available here.");
+        }
+        return await medications.RecordDoseAsync(centreId, dose, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)
             : ClassroomSaveResult.Ok;
     }

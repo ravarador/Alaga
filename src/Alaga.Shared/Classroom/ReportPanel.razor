@@ -22,6 +22,10 @@
                 <li data-testid="report-entry">
                     <span class="report-time">@time</span>
                     <span class="report-text" data-testid="report-text">@ReportWords.Describe(entry, State.TimeZone)</span>
+                    @if (late.Contains(entry.Id))
+                    {
+                        <span class="late" data-testid="sleep-check-late">Late: more than @SleepCheckMinutes minutes after the one before</span>
+                    }
                     @if (entry.RecordedBy is { } by)
                     {
                         <span class="muted">by @by</span>
@@ -37,7 +41,10 @@
                     }
                     else
                     {
-                        <button type="button" class="secondary" aria-label="@($"Change the {what} at {time}")" @onclick="() => StartChange(entry.Id)">Change</button>
+                        @if (entry.Kind != ReportEntryKind.SleepCheck)
+                        {
+                            <button type="button" class="secondary" aria-label="@($"Change the {what} at {time}")" @onclick="() => StartChange(entry.Id)">Change</button>
+                        }
                         <button type="button" class="secondary" aria-label="@($"Remove the {what} at {time}")" @onclick="() => StartRemove(entry.Id)">Remove</button>
                     }
                     @if (changing == entry.Id)
@@ -127,6 +134,9 @@
 
     [Parameter] public DateTimeOffset Now { get; set; }
 
+    /// <summary>How often the child's room checks a sleeping child, for marking a late check (Milestone 1.6, task 3).</summary>
+    [Parameter] public int? SleepCheckMinutes { get; set; }
+
     /// <summary>An entry for this child, checked, with no id yet: the room screen gives it one and sends it.</summary>
     [Parameter] public EventCallback<ReportEntryRecord> OnRecord { get; set; }
 
@@ -147,6 +157,7 @@
     }
 
     private IReadOnlyList<ReportEntryRecord> entries = [];
+    private IReadOnlySet<Guid> late => SleepChecks.Late(entries, SleepCheckMinutes);
     private bool adding;
     private Guid? changing;
     private Guid? removing;

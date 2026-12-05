@@ -24,9 +24,18 @@
     <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="13.6.5" />
     <!-- Email over SMTP. Microsoft recommends MailKit over System.Net.Mail.SmtpClient for new code (SmtpClient API page, Remarks). MIT licence. -->
     <PackageReference Include="MailKit" Version="5.0.0" />
-    <!-- Profile photos: decode, turn upright, resize and re-encode, which drops their metadata (MIT licence). -->
+    <!--
+      Profile photos: decode, turn upright, resize and re-encode, which drops their metadata (MIT licence).
+      Also the signed incident report PDFs (Milestone 1.6, task 2), with Skia's PDF backend.
+    -->
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
 
-</Project>
+  <ItemGroup>
+    <!-- The font of the signed incident report PDFs, inside the app so they look the same on any server (Inter, SIL Open Font License; see OFL.txt). -->
+    <EmbeddedResource Include="Incidents\Fonts\Inter-Regular.otf" LogicalName="Alaga.Fonts.Inter-Regular.otf" />
+    <EmbeddedResource Include="Incidents\Fonts\Inter-Bold.otf" LogicalName="Alaga.Fonts.Inter-Bold.otf" />
+  </ItemGroup>
+
+</Project>

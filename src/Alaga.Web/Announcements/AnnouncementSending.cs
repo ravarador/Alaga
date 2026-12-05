@@ -119,11 +119,15 @@ public static class AnnouncementSending
                 // One at a time: if another server sent this one, or it was cancelled, a moment ago, only this one is skipped.
                 await db.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException e) when (e is DbUpdateConcurrencyException
-                || e.InnerException is SqlException { Number: 2601 or 2627 })
+            catch (Exception e) when (e is DbUpdateConcurrencyException
+                || (e is DbUpdateException && e.InnerException is SqlException { Number: 2601 or 2627 or 1205 })
+                || (e is InvalidOperationException && e.InnerException is DbUpdateException { InnerException: SqlException { Number: 1205 } }))
             {
                 // Sent or cancelled by someone else since it was loaded: the marked row changed, or
                 // (2601, 2627: SQL Server's duplicate-key errors) its recipients were recorded already.
+                // 1205: SQL Server chose this save as a deadlock's victim, while another server sent
+                // or cancelled it at the same moment, and rolled it back; nothing of it is stored, so
+                // if the other didn't send it, the next scheduled pass does.
                 // Only this one is let go: the others in the list are still to send.
                 foreach (var recipient in announcement.Recipients.ToList())
                 {

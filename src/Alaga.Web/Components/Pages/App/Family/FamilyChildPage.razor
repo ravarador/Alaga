@@ -5,6 +5,8 @@
 @using Alaga.Web.Family
 @inject FamilyService FamilyData
 @inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
+@inject Alaga.Web.Incidents.IncidentService IncidentData
+@inject Alaga.Web.Medications.MedicationService MedicationData
 
 @* Milestone 1.1, task 6: one of a parent's children, read only. Other contacts, the pickup list
    and staff notes about pickups are deliberately not shown here. *@
@@ -40,6 +42,52 @@ else
             </ul>
         </section>
     }
+
+    @if (incidents.Count > 0)
+    {
+        @* Milestone 1.6, task 2: incident reports, those waiting for a signature first, then the rest, newest first. *@
+        <section class="incidents" aria-labelledby="incidents-heading" data-testid="family-incidents">
+            <h2 id="incidents-heading">Incident reports</h2>
+            <ul>
+                @foreach (var incident in incidents.OrderBy(i => i.SignedAt is not null).ThenByDescending(i => i.OccurredAt))
+                {
+                    <li data-testid="family-incident">
+                        <a href="@Alaga.Web.Incidents.IncidentService.FamilyIncidentPath(child.Id, incident.Id).TrimStart('/')">@incident.OccurredAt.ToString("dddd, MMMM d, h:mm tt", System.Globalization.CultureInfo.InvariantCulture): @incident.Location</a>
+                        @if (incident.SignedAt is { } signed)
+                        {
+                            <span class="muted" data-testid="family-incident-state">Signed by @incident.SignedByName on @signed.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)</span>
+                        }
+                        else
+                        {
+                            <span class="to-sign" data-testid="family-incident-state">Please read and sign</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @* Milestone 1.6, task 4: the medication the family authorized the centre to give, and where to authorize more. *@
+    <section aria-labelledby="medication-heading" data-testid="family-medication-summary">
+        <h2 id="medication-heading">Medication</h2>
+        @{
+            var current = medications?.Authorizations.Where(m => m.StateOn(medications.Today) is Alaga.Web.Medications.MedicationState.Current or Alaga.Web.Medications.MedicationState.Upcoming).ToList() ?? [];
+        }
+        @if (current.Count == 0)
+        {
+            <p data-testid="no-current-medication">The centre has no medication to give @child.FirstName.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var m in current)
+                {
+                    <li data-testid="family-current-medication"><strong>@m.Medication</strong>: @m.ScheduleText, @m.DatesText@(m.Doses.Count == 0 ? "" : $". Last given {m.Doses[0].Text}")</li>
+                }
+            </ul>
+        }
+        <p><a href="@Alaga.Web.Medications.MedicationService.FamilyMedicationsPath(child.Id).TrimStart('/')" data-testid="family-medications-link">Authorize a medication, or see past ones</a></p>
+    </section>
 
     <FamilyAnnouncements Items="announcements" />
 
@@ -127,6 +175,8 @@ else
     private string? photoConsent;
     private IReadOnlyList<FamilyPhoto> photos = [];
     private IReadOnlyList<Alaga.Web.Announcements.FamilyAnnouncement> announcements = [];
+    private IReadOnlyList<Alaga.Web.Incidents.FamilyIncident> incidents = [];
+    private Alaga.Web.Medications.FamilyMedications? medications;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -136,5 +186,7 @@ else
         photoConsent = child is null ? null : await FamilyData.PhotoConsentTextAsync(ChildId);
         photos = child is null ? [] : await FamilyData.RecentPhotosAsync(ChildId);
         announcements = child is null ? [] : await AnnouncementData.ForFamilyAsync(ChildId);
+        incidents = child is null ? [] : await IncidentData.ForFamilyAsync(ChildId) ?? [];
+        medications = child is null ? null : await MedicationData.ForFamilyAsync(ChildId);
     }
 }

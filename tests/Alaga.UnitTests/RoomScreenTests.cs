@@ -509,6 +509,84 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void ASleepingChild_IsDueACheck_ThatStandsOutWhenLate_AndAnInfantsCheckAsksHowTheyLie()
+    {
+        // Milestone 1.6, task 3: Busy Bees checks every 15 minutes, Tiny Steps every 10.
+        var baby = new ClassroomChild(Guid.NewGuid(), "Baby Reyes", TinySteps.Id, new DateOnly(2026, 3, 1), []);
+        store.Day = store.Day with
+        {
+            Rooms = [BusyBees with { SleepCheckMinutes = 15 }, TinySteps with { SleepCheckMinutes = 10 }],
+            Children = [.. Toddlers, baby],
+        };
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        // Awake: no check is due.
+        Assert.Empty(screen.FindAll("[data-testid=sleep-check-due]"));
+
+        // Asleep since 9:50: the first check is due at 10:05.
+        screen.Find("input[aria-label='Select Toddler 1']").Change(true);
+        Button(screen, "Add to the report of selected").Click();
+        screen.Find("#bulk-kind").Change("Nap");
+        screen.Find("#bulk-asleep").Change("09:50");
+        Button(screen, "Save").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Sleep check due at 10:05 AM", screen.Find("[data-testid=sleep-check-due]").TextContent.Trim()));
+        Assert.DoesNotContain("late", screen.Find("[data-testid=sleep-check-due]").ClassName);
+        // The entry form doesn't offer a sleep check: it has its own button.
+        Assert.DoesNotContain(screen.FindAll("#bulk-kind option"), o => o.TextContent == "Sleep check");
+
+        // At 10:09, with nobody touching the screen, it shows as late.
+        time.Advance(TimeSpan.FromMinutes(9));
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal("Sleep check late: was due at 10:05 AM", screen.Find("[data-testid=sleep-check-due]").TextContent.Trim()));
+        Assert.Contains("late", screen.Find("[data-testid=sleep-check-due]").ClassName);
+        Assert.Equal("alert", screen.Find("[data-testid=sleep-check-due]").GetAttribute("role"));
+
+        screen.Find("button[aria-label='Sleep check for Toddler 1']").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Sleep check saved for Toddler 1.", screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        screen.WaitForAssertion(() => Assert.Equal(2, store.SavedReports.Count));
+        var check = store.SavedReports[1];
+        Assert.Equal((ReportEntryKind.SleepCheck, Toddlers[0].Id, (SleepPosition?)null, time.GetUtcNow()), (check.Kind, check.ChildId, check.Position, check.OccurredAtUtc));
+        Assert.Equal("Sleep check due at 10:24 AM", screen.Find("[data-testid=sleep-check-due]").TextContent.Trim());
+
+        // The report shows the check, marked late, with no way to change it (only to remove it).
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        var entry = screen.FindAll("[data-testid=report-entry]").Single(e => e.TextContent.Contains("Sleep check.", StringComparison.Ordinal));
+        Assert.Equal("Late: more than 15 minutes after the one before", entry.QuerySelector("[data-testid=sleep-check-late]")!.TextContent);
+        Assert.Empty(screen.FindAll("button[aria-label='Change the sleep check at 10:09 AM']"));
+        Assert.Single(screen.FindAll("button[aria-label='Remove the sleep check at 10:09 AM']"));
+        Button(screen, "Close the report").Click();
+
+        // An infant in Tiny Steps: the check asks how the baby is lying.
+        screen.FindAll("[data-testid=room-tab]").Single(t => t.TextContent.Contains("Tiny Steps", StringComparison.Ordinal)).Click();
+        screen.Find("button[aria-label='Check in Baby Reyes']").Click();
+        screen.Find("input[aria-label='Select Baby Reyes']").Change(true);
+        Button(screen, "Add to the report of selected").Click();
+        screen.Find("#bulk-kind").Change("Nap");
+        screen.Find("#bulk-asleep").Change("10:05");
+        Button(screen, "Save").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Sleep check due at 10:15 AM", screen.Find("[data-testid=sleep-check-due]").TextContent.Trim()));
+        screen.Find("button[aria-label='Sleep check for Baby Reyes']").Click();
+        // Nothing is sent until the position is chosen.
+        Assert.Equal(3, store.SavedReports.Count);
+        Assert.Equal(
+            ["Baby Reyes is on their back", "Baby Reyes is on their side", "Baby Reyes is on their front"],
+            screen.FindAll("[role=group] button[aria-label^='Baby Reyes is']").Select(b => b.GetAttribute("aria-label")));
+        // Until the store confirms it, the row says the check is saving.
+        var answer = new TaskCompletionSource<ClassroomSaveResult>();
+        store.NextReport = _ => answer.Task;
+        screen.Find("button[aria-label='Baby Reyes is on their back']").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Baby Reyes: Sleep check: on their back",
+            screen.Find("[data-testid=child-row] [data-testid=saving]").GetAttribute("data-waiting")));
+        answer.SetResult(ClassroomSaveResult.Ok);
+        screen.WaitForAssertion(() => Assert.Equal(4, store.SavedReports.Count));
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=saving]")));
+        Assert.Equal((ReportEntryKind.SleepCheck, baby.Id, (SleepPosition?)SleepPosition.Back),
+            (store.SavedReports[3].Kind, store.SavedReports[3].ChildId, store.SavedReports[3].Position));
+        Assert.Equal("Sleep check saved for Baby Reyes: on their back.", screen.Find("[data-testid=room-message]").TextContent.Trim());
+    }
+
+    [Fact]
     public void AnEntryTheRulesRefuse_StaysOnTheForm_WithTheReason()
     {
         var screen = Render<RoomScreen>();
@@ -684,8 +762,324 @@ public class RoomScreenTests : BunitContext
         Assert.Single(screen.FindAll("[data-testid=message]"));
     }
 
+    [Fact]
+    public void AnIncidentReport_OpensForAChildCheckedIn_AsksForWhatItNeeds_AndShowsOnceSaved()
+    {
+        // Milestone 1.6, task 1.
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("button[aria-label='Log an incident for Toddler 1']"));
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Log an incident for Toddler 1']").Click();
+
+        Assert.Equal("Incident report for Toddler 1", screen.Find("[data-testid=incident-form] h4").TextContent);
+        Assert.Empty(screen.FindAll("[data-testid=incidents-today]"));
+        // It starts at the tablet's time now, in the room the tablet shows.
+        Assert.Equal("10:00", Field(screen, "time").GetAttribute("value"));
+        Assert.Equal("Busy Bees", Field(screen, "location").GetAttribute("value"));
+
+        Button(screen, "Save the incident report").Click();
+        Assert.Equal("Say what happened.", screen.Find("[data-testid=incident-problem]").TextContent);
+        Field(screen, "what").Change("  Bumped heads with a friend at the block table. ");
+        Field(screen, "injury").Change("Red mark on the forehead");
+        Button(screen, "Save the incident report").Click();
+        Assert.Equal("Say what first aid was given for the injury, or write that none was needed.", screen.Find("[data-testid=incident-problem]").TextContent);
+        Field(screen, "first-aid").Change("Cold pack for ten minutes");
+        Field(screen, "told").Change("Sam, the room lead");
+        Field(screen, "time").Change("09:40");
+
+        var answer = new TaskCompletionSource<ClassroomSaveResult>();
+        store.NextIncident = _ => answer.Task;
+        Button(screen, "Save the incident report").Click();
+        Assert.Equal("Saving…", screen.Find("[data-testid=incident-form] .actions button").TextContent);
+        Assert.True(Field(screen, "what").HasAttribute("disabled"));
+        answer.SetResult(ClassroomSaveResult.Ok);
+
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=incident-form]")));
+        Assert.Equal(
+            "Incident report saved for Toddler 1. A director can see it on Toddler 1's page in the office.",
+            screen.Find("[data-testid=room-message]").TextContent);
+        var saved = Assert.Single(store.SavedIncidents);
+        Assert.Equal(
+            (Toddlers[0].Id, new DateTimeOffset(2026, 12, 4, 14, 40, 0, TimeSpan.Zero), "Busy Bees", "Bumped heads with a friend at the block table.",
+                "Red mark on the forehead", "Cold pack for ten minutes", "Sam, the room lead"),
+            (saved.ChildId, saved.OccurredAtUtc, saved.Location, saved.WhatHappened, saved.Injury, saved.FirstAid, saved.WhoWasTold));
+
+        // Opened again, the form shows what is already logged today, to not log it twice.
+        screen.Find("button[aria-label='Log an incident for Toddler 1']").Click();
+        Assert.Equal(
+            "9:40 AM Busy Bees: Bumped heads with a friend at the block table. (Grace Mensah)",
+            Squash(screen.Find("[data-testid=incident-today]").TextContent, keepSpaces: true));
+        Button(screen, "Cancel").Click();
+        Assert.Empty(screen.FindAll("[data-testid=incident-form]"));
+    }
+
+    [Fact]
+    public void AnIncidentReportNotSaved_SaysWhy_KeepsWhatWasTyped_AndIsSentAgainWithTheSameId()
+    {
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.Find("button[aria-label='Log an incident for Toddler 2']").Click();
+        Field(screen, "what").Change("Pinched a finger in the cubby door.");
+        Field(screen, "time").Change("10:30");
+        Button(screen, "Save the incident report").Click();
+        Assert.Equal("That time is later than now. Choose when it happened.", screen.Find("[data-testid=incident-problem]").TextContent);
+        Field(screen, "time").Change("09:55");
+
+        var ids = new List<Guid>();
+        store.NextIncident = incident =>
+        {
+            ids.Add(incident.Id);
+            return Task.FromResult(ClassroomSaveResult.Refuse("Toddler 2 wasn't checked in on December 4, so the incident can't be logged for that day."));
+        };
+        Button(screen, "Save the incident report").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The incident report wasn't saved: Toddler 2 wasn't checked in on December 4, so the incident can't be logged for that day.",
+            screen.Find("[data-testid=incident-problem]").TextContent));
+
+        store.NextIncident = incident =>
+        {
+            ids.Add(incident.Id);
+            throw new HttpRequestException("No connection");
+        };
+        Button(screen, "Save the incident report").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The incident report wasn't saved: no connection to the server. Incident reports need a connection; try again when it's back.",
+            screen.Find("[data-testid=incident-problem]").TextContent));
+        Assert.Equal("Pinched a finger in the cubby door.", Field(screen, "what").GetAttribute("value"));
+        Assert.Empty(store.SavedIncidents);
+
+        store.NextIncident = incident =>
+        {
+            ids.Add(incident.Id);
+            return Task.FromResult(ClassroomSaveResult.Ok);
+        };
+        Button(screen, "Save the incident report").Click();
+        screen.WaitForAssertion(() => Assert.Single(store.SavedIncidents));
+        Assert.Equal(3, ids.Count);
+        Assert.Single(ids.Distinct());
+        Assert.Equal((ids[0], (string?)null, (string?)null), (store.SavedIncidents[0].Id, store.SavedIncidents[0].Injury, store.SavedIncidents[0].FirstAid));
+    }
+
+    [Fact]
+    public void Medication_IsGivenOnlyAgainstAnAuthorization_ChosenWhenThereAreTwo_AndShowsOnceSaved()
+    {
+        // Milestone 1.6, task 5. Toddler 2's family authorized two medications; Toddler 1's none.
+        var amoxicillin = new ClassroomMedication(Guid.NewGuid(), Toddlers[1].Id, "Amoxicillin", "5 mL", [new TimeOnly(9, 0), new TimeOnly(13, 30)], "With food");
+        var salbutamol = new ClassroomMedication(Guid.NewGuid(), Toddlers[1].Id, "Salbutamol inhaler", "2 puffs", [new TimeOnly(12, 0)], null);
+        store.Day = store.Day with { DayMedications = [amoxicillin, salbutamol] };
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("button[aria-label='Medication for Toddler 1']"));
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Medication for Toddler 1']").Click();
+        Assert.Equal(
+            "No medication is authorized for Toddler 1 today, so none can be given. A guardian authorizes medication on the family pages.",
+            screen.Find("[data-testid=no-medication]").TextContent);
+        Assert.DoesNotContain(screen.FindAll("button"), b => b.TextContent.Trim() == "Record the dose");
+        Button(screen, "Close").Click();
+        Assert.Empty(screen.FindAll("[data-testid=medication-form]"));
+
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.Find("button[aria-label='Medication for Toddler 2']").Click();
+        Assert.Equal(
+            ["Amoxicillin: 5 mL at 9:00 AM and 1:30 PM", "Salbutamol inhaler: 2 puffs at 12:00 PM"],
+            screen.FindAll("[data-testid=medication-authorization] label").Select(l => Squash(l.TextContent, keepSpaces: true)));
+        Assert.Equal("10:00", screen.Find("[data-testid=medication-form] [id$='-time']").GetAttribute("value"));
+        Button(screen, "Record the dose").Click();
+        Assert.Equal("Choose which medication was given.", screen.Find("[data-testid=medication-form-problem]").TextContent);
+        screen.FindAll("[data-testid=medication-authorization] input[type=radio]")[0].Change(true);
+        screen.Find("[data-testid=medication-form] [id$='-time']").Change("10:30");
+        Button(screen, "Record the dose").Click();
+        Assert.Equal("That time is later than now. Choose when it was given.", screen.Find("[data-testid=medication-form-problem]").TextContent);
+        screen.Find("[data-testid=medication-form] [id$='-time']").Change("09:05");
+        screen.Find("[data-testid=medication-form] [id$='-note']").Change("  Took it all ");
+
+        var ids = new List<Guid>();
+        store.NextDose = dose =>
+        {
+            ids.Add(dose.Id);
+            return Task.FromResult(ClassroomSaveResult.Refuse("No medication is authorized for Toddler 2 on December 4: give medication only with a guardian's written authorization."));
+        };
+        Button(screen, "Record the dose").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The dose wasn't saved: No medication is authorized for Toddler 2 on December 4: give medication only with a guardian's written authorization.",
+            screen.Find("[data-testid=medication-form-problem]").TextContent));
+        store.NextDose = dose =>
+        {
+            ids.Add(dose.Id);
+            throw new HttpRequestException("No connection");
+        };
+        Button(screen, "Record the dose").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The dose wasn't saved: no connection to the server. Medication needs a connection; try again when it's back.",
+            screen.Find("[data-testid=medication-form-problem]").TextContent));
+        Assert.Empty(store.SavedDoses);
+
+        var answer = new TaskCompletionSource<ClassroomSaveResult>();
+        store.NextDose = dose =>
+        {
+            ids.Add(dose.Id);
+            return answer.Task;
+        };
+        Button(screen, "Record the dose").Click();
+        Assert.Equal("Saving…", screen.Find("[data-testid=medication-form] .actions button").TextContent);
+        answer.SetResult(ClassroomSaveResult.Ok);
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=medication-form]")));
+        Assert.Equal("Dose saved for Toddler 2: Amoxicillin, 5 mL at 9:05 AM.", screen.Find("[data-testid=room-message]").TextContent);
+        var saved = Assert.Single(store.SavedDoses);
+        Assert.Equal((Toddlers[1].Id, amoxicillin.Id, new DateTimeOffset(2026, 12, 4, 14, 5, 0, TimeSpan.Zero), "Took it all"),
+            (saved.ChildId, saved.AuthorizationId, saved.GivenAtUtc, saved.Note));
+        // The same dose, sent three times, kept one id.
+        Assert.Equal(3, ids.Count);
+        Assert.Single(ids.Distinct());
+
+        // Opened again, the form shows what was given today, to not give it twice.
+        screen.Find("button[aria-label='Medication for Toddler 2']").Click();
+        Assert.Equal("Given at 9:05 AM by Grace Mensah: Took it all", Squash(screen.Find("[data-testid=dose-today]").TextContent, keepSpaces: true));
+    }
+
+    private static AngleSharp.Dom.IElement Field(IRenderedComponent<RoomScreen> screen, string part) =>
+        screen.Find($"[data-testid=incident-form] [id$='-{part}']");
+
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<RoomScreen> screen, string text) =>
         screen.FindAll("button").Single(b => b.TextContent.Trim() == text);
+
+    [Fact]
+    public void InTheApp_EachEntryIsKeptOnTheDevice_UntilTheServerHasIt()
+    {
+        // Milestone 1.7, task 4: the queue survives the app stopping.
+        var copy = new MemoryDeviceCopy();
+        Services.AddSingleton<IClassroomDeviceCopy>(copy);
+        store.Next = _ => throw new HttpRequestException("No connection");
+        var screen = Render<RoomScreen>();
+        Assert.NotNull(copy.Day);
+        Assert.Equal(time.GetUtcNow(), copy.LoadedAtUtc);
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.WaitForAssertion(() => Assert.Equal([Toddlers[0].Id, Toddlers[1].Id], copy.Queue.Select(q => q.Entry!.ChildId!.Value)));
+        Assert.All(copy.Queue, q => Assert.Equal(time.GetUtcNow(), q.AddedAtUtc));
+        Assert.Equal(
+            "No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since 10:00 AM aren't counted.",
+            Squash(screen.Find("[data-testid=ratio-offline]").TextContent, keepSpaces: true));
+
+        store.Next = null;
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Empty(copy.Queue));
+        Assert.Equal(2, store.Saved.Count);
+        // The day kept on the device is the one loaded after they were saved.
+        screen.WaitForAssertion(() => Assert.Equal(2, copy.Day!.Events.Count));
+        Assert.Equal(time.GetUtcNow(), copy.LoadedAtUtc);
+        Assert.Empty(screen.FindAll("[data-testid=ratio-offline]"));
+    }
+
+    [Fact]
+    public void StartingWithNoConnection_TheAppWorksFromTodaysCopy_WithTheRatioFromThisTabletOnly()
+    {
+        var signIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedIn, time.GetUtcNow().AddHours(-2), StaffMemberId: Grace.Id, RoomId: BusyBees.Id);
+        var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow().AddMinutes(-10), ChildId: Toddlers[0].Id, RoomId: BusyBees.Id);
+        var copy = new MemoryDeviceCopy
+        {
+            Day = store.Day with { Events = [signIn.ToRecord(signIn.OccurredAtUtc)] },
+            LoadedAtUtc = time.GetUtcNow().AddMinutes(-18), // 9:42 AM in Toronto
+            Queue = [new(checkIn.OccurredAtUtc, checkIn)],
+        };
+        Services.AddSingleton<IClassroomDeviceCopy>(copy);
+        store.Saved.Add(signIn);
+        store.FailLoads = 1;
+        store.Next = _ => throw new HttpRequestException("No connection");
+
+        var screen = Render<RoomScreen>();
+
+        Assert.Equal(2, screen.FindAll("[data-testid=room-tab]").Count);
+        Assert.Equal("1 child here · 1 staff member counting · 1 needed", screen.Find("[data-testid=ratio-summary]").TextContent.Trim());
+        Assert.Equal(
+            "No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since 9:42 AM aren't counted.",
+            Squash(screen.Find("[data-testid=ratio-offline]").TextContent, keepSpaces: true));
+        Assert.Equal("Not saved yet: waiting for the connection", screen.Find("[data-testid=not-saved]").TextContent);
+        Assert.Single(store.Saved);
+
+        // The connection comes back: the kept entry goes with its own time, and the notice goes.
+        store.Next = null;
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=ratio-offline]")));
+        Assert.Equal([signIn.Id, checkIn.Id], store.Saved.Select(e => e.Id));
+        Assert.Equal(checkIn.OccurredAtUtc, store.Saved[1].OccurredAtUtc);
+        Assert.Empty(copy.Queue);
+        Assert.Empty(screen.FindAll("[data-testid=not-saved]"));
+    }
+
+    [Fact]
+    public void StartingWithNoConnection_AndOnlyAnEarlierDaysCopy_TheScreenSaysTheEntriesAreKept_AndSendsThemLater()
+    {
+        // 4:00 PM in Toronto yesterday.
+        var checkOut = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedOut, new DateTimeOffset(2026, 12, 3, 21, 0, 0, TimeSpan.Zero), ChildId: Toddlers[0].Id);
+        var copy = new MemoryDeviceCopy
+        {
+            Day = store.Day with { Date = new DateOnly(2026, 12, 3) },
+            LoadedAtUtc = checkOut.OccurredAtUtc,
+            Queue = [new(checkOut.OccurredAtUtc, checkOut)],
+        };
+        Services.AddSingleton<IClassroomDeviceCopy>(copy);
+        store.FailLoads = 1;
+
+        var screen = Render<RoomScreen>();
+
+        Assert.Equal(
+            "Today's attendance couldn't be loaded. Check the connection, then try again. 1 entry made on this tablet is kept on it and sent when the connection is back.",
+            screen.Find("[data-testid=room-load-error] p").TextContent);
+        Assert.Empty(store.Saved);
+
+        screen.Find("[data-testid=room-load-error] button").Click();
+        screen.WaitForAssertion(() => Assert.Empty(copy.Queue));
+        Assert.Equal(checkOut, Assert.Single(store.Saved));
+        Assert.Equal(new DateOnly(2026, 12, 4), copy.Day!.Date);
+    }
+
+    [Fact]
+    public void AnEntryTheServerAlreadyHad_WhenTheAppStopped_IsntSentAgainOrShownAsWaiting()
+    {
+        var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow().AddMinutes(-1), ChildId: Toddlers[0].Id, RoomId: BusyBees.Id);
+        store.Saved.Add(checkIn);
+        var copy = new MemoryDeviceCopy { Queue = [new(checkIn.OccurredAtUtc, checkIn)] };
+        Services.AddSingleton<IClassroomDeviceCopy>(copy);
+        store.Next = _ => throw new InvalidOperationException("Nothing should be sent.");
+
+        var screen = Render<RoomScreen>();
+
+        screen.WaitForAssertion(() => Assert.Empty(copy.Queue));
+        Assert.Single(store.Saved);
+        Assert.Empty(screen.FindAll("[data-testid=not-saved], [data-testid=saving]"));
+        Assert.Equal("1", screen.FindAll("[data-testid=room-count]")[0].TextContent);
+    }
+
+    [Fact]
+    public void WhenTheDayCantBeLoadedAgain_TheRatioSaysItIsThisTabletsOnly_AndTheScreenTriesEveryFewSeconds()
+    {
+        // The web tablet, with no copy on the device: the notice comes from a failed load too.
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("[data-testid=ratio-offline]"));
+
+        store.FailLoads = 2;
+        time.Advance(RoomScreen.ReloadEvery);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal(1, store.FailLoads));
+        screen.WaitForAssertion(() => Assert.Contains("since 10:00 AM", screen.Find("[data-testid=ratio-offline]").TextContent));
+
+        // Not every second: after RetryAfter.
+        time.Advance(TimeSpan.FromSeconds(1));
+        time.Tick();
+        Assert.Equal(1, store.FailLoads);
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal(0, store.FailLoads));
+        Assert.Single(screen.FindAll("[data-testid=ratio-offline]"));
+
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=ratio-offline]")));
+    }
 
     private static string Squash(string text, bool keepSpaces = false) =>
         keepSpaces
@@ -720,6 +1114,38 @@ public class RoomScreenTests : BunitContext
             if (result.Saved && SavedPhotos.All(p => p.Id != photo.Id))
             {
                 SavedPhotos.Add(photo);
+            }
+            return result;
+        }
+
+        /// <summary>Incident reports sent, each once.</summary>
+        public List<IncidentRecord> SavedIncidents { get; } = [];
+
+        /// <summary>How the next incident report answers; null stores it, and the day then shows it.</summary>
+        public Func<IncidentRecord, Task<ClassroomSaveResult>>? NextIncident { get; set; }
+
+        public async Task<ClassroomSaveResult> SaveIncidentAsync(IncidentRecord incident, CancellationToken cancellationToken = default)
+        {
+            var result = NextIncident is null ? ClassroomSaveResult.Ok : await NextIncident(incident);
+            if (result.Saved && SavedIncidents.All(i => i.Id != incident.Id))
+            {
+                SavedIncidents.Add(incident);
+                Day = Day with { DayIncidents = [.. Day.Incidents, incident with { RecordedBy = "Grace Mensah" }] };
+            }
+            return result;
+        }
+
+        public List<MedicationDoseRecord> SavedDoses { get; } = [];
+
+        public Func<MedicationDoseRecord, Task<ClassroomSaveResult>>? NextDose { get; set; }
+
+        public async Task<ClassroomSaveResult> SaveDoseAsync(MedicationDoseRecord dose, CancellationToken cancellationToken = default)
+        {
+            var result = NextDose is null ? ClassroomSaveResult.Ok : await NextDose(dose);
+            if (result.Saved && SavedDoses.All(d => d.Id != dose.Id))
+            {
+                SavedDoses.Add(dose);
+                Day = Day with { DayDoses = [.. Day.Doses, dose with { RecordedBy = "Grace Mensah" }] };
             }
             return result;
         }

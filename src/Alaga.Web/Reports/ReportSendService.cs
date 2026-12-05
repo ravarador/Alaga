@@ -77,7 +77,7 @@ public sealed class ReportSendService(
             })
             .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(c => new ReportRow(
-                c.Id, c.Name, DailyReport.Current(entries[c.Id]).Count,
+                c.Id, c.Name, DailyReport.ForFamily(entries[c.Id]).Count,
                 sends.GetValueOrDefault(c.Id)?.SentAtUtc, sends.GetValueOrDefault(c.Id)?.IsScheduled ?? false,
                 emails.GetValueOrDefault(c.Id)))
             .ToList();

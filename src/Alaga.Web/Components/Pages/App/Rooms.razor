@@ -46,7 +46,7 @@ else
                     <thead>
                         <tr>
                             <th>Room</th><th>Age group</th><th>Ratio</th><th>Maximum group</th>
-                            <th>Qualified staff</th><th>Licensed capacity</th><th>Rest period</th>
+                            <th>Qualified staff</th><th>Licensed capacity</th><th>Rest period</th><th>Sleep checks</th>
                             @if (centre.CanManage)
                             {
                                 <th><span class="visually-hidden">Change</span></th>
@@ -64,6 +64,7 @@ else
                                 <td>@(room.Rule?.QualifiedStaffText ?? "–")</td>
                                 <td>@room.LicensedCapacity</td>
                                 <td data-testid="room-rest-period">@(room.RestPeriodText ?? "None")</td>
+                                <td data-testid="room-sleep-checks">@(room.SleepCheckText ?? "None")</td>
                                 @if (centre.CanManage)
                                 {
                                     <td><button type="button" class="secondary" @onclick="() => StartEditing(centre, room)" aria-label="@($"Change {room.Name}")">Change</button></td>
@@ -72,7 +73,7 @@ else
                             @foreach (var warning in room.Warnings)
                             {
                                 <tr class="warning-row">
-                                    <td colspan="8"><span class="warning" data-testid="room-warning">@warning</span></td>
+                                    <td colspan="9"><span class="warning" data-testid="room-warning">@warning</span></td>
                                 </tr>
                             }
                         }
@@ -126,6 +127,12 @@ else
                     <p class="hint">During the rest period, a toddler or preschool room may run at a reduced ratio.</p>
                 }
 
+                <label for="room-sleep-checks">Check each sleeping child every <span class="optional">(minutes, from your sleep supervision policy; leave empty for none)</span></label>
+                <InputNumber id="room-sleep-checks" @bind-Value="Input.SleepCheckMinutes" min="@Alaga.Ratios.SleepChecks.MinIntervalMinutes" max="@Alaga.Ratios.SleepChecks.MaxIntervalMinutes" />
+                @* O. Reg. 137/15, s. 33.1(2)(a) and (c)(vi), read on e-Laws on Dec 5, 2026: staff periodically check each
+                   sleeping child in a licensed infant or toddler age group, as often as the centre's written sleep policy says. *@
+                <p class="hint" data-testid="room-sleep-checks-hint">While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1).</p>
+
                 <div class="actions">
                     <button type="submit" disabled="@busy">@(editingRoomId is null ? "Add room" : "Save changes")</button>
                     @if (editingRoomId is not null)
@@ -170,7 +177,7 @@ else
         Input = new()
         {
             CentreId = centre.CentreId, Name = room.Name, AgeGroup = room.AgeGroup, LicensedCapacity = room.LicensedCapacity,
-            RestStartsAt = room.RestPeriodStartsAt, RestMinutes = room.RestPeriodMinutes,
+            RestStartsAt = room.RestPeriodStartsAt, RestMinutes = room.RestPeriodMinutes, SleepCheckMinutes = room.SleepCheckMinutes,
         };
     }
 
@@ -196,12 +203,12 @@ else
             Guid roomId;
             if (editingRoomId is { } id)
             {
-                await Setup.UpdateRoomAsync(id, Input.Name, Input.AgeGroup, capacity, restStartsAt, restMinutes);
+                await Setup.UpdateRoomAsync(id, Input.Name, Input.AgeGroup, capacity, restStartsAt, restMinutes, sleepCheckMinutes: Input.SleepCheckMinutes);
                 roomId = id;
             }
             else
             {
-                roomId = await Setup.AddRoomAsync(Input.CentreId, Input.Name, Input.AgeGroup, capacity, restStartsAt, restMinutes);
+                roomId = await Setup.AddRoomAsync(Input.CentreId, Input.Name, Input.AgeGroup, capacity, restStartsAt, restMinutes, sleepCheckMinutes: Input.SleepCheckMinutes);
             }
 
             var centreId = Input.CentreId;
@@ -246,5 +253,7 @@ else
         public TimeOnly? RestStartsAt { get; set; }
 
         public int? RestMinutes { get; set; }
+
+        public int? SleepCheckMinutes { get; set; }
     }
 }

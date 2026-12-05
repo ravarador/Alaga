@@ -1,8 +1,9 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Alaga.Data;
 using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
+using Alaga.Ratios;
 using Alaga.Web.Identity;
 using Alaga.Web.Staff;
 using Microsoft.AspNetCore.Identity;
@@ -26,6 +27,18 @@ public sealed record TabletIdentity(Guid OrganisationId, Guid CentreId, string C
 public sealed record TabletStaff(Guid Id, string FullName);
 
 public sealed record UnlockResult(bool Succeeded, string? Message, ClaimsPrincipal? Principal);
+
+/// <summary>
+/// A staff member's PIN as the app keeps it to unlock with no connection (Milestone 1.7, task 5):
+/// the salted, slow hash the server stores, and their tries on this tablet that still count.
+/// </summary>
+public sealed record OfflinePin(Guid Id, string FullName, string PinHash, IReadOnlyList<PinTry> Tries);
+
+/// <summary>A try the app made with no connection, as it sends it later. The app makes <paramref name="Id"/>.</summary>
+public sealed record OfflineTry(Guid Id, Guid StaffMemberId, TabletUnlockOutcome Outcome, DateTimeOffset OccurredAtUtc);
+
+/// <summary>What became of the offline tries a tablet sent: each is recorded, was already, or is refused.</summary>
+public sealed record OfflineTriesResult(int Recorded, int AlreadyRecorded, IReadOnlyList<Guid> Refused);
 
 /// <summary>
 /// Classroom tablets and staff PINs (Milestone 1.2, task 4; docs/design/phase-1-spike.md, section 5).
@@ -72,7 +85,7 @@ public sealed class TabletService(
             var lockouts = tries
                 .Where(t => t.CentreId == c.Id)
                 .GroupBy(t => (t.TabletId, t.StaffMemberId))
-                .Select(g => (g.Key, Until: TabletRules.LockedUntil(g.Select(t => (t.Outcome, t.OccurredAtUtc)), now)))
+                .Select(g => (g.Key, Until: TabletRules.LockedUntil(g.Select(t => new PinTry(t.Outcome, t.OccurredAtUtc, t.Offline)), now)))
                 .Where(x => x.Until is not null)
                 .Select(x => new LockoutRow(
                     x.Key.TabletId, here.Single(t => t.Id == x.Key.TabletId).Name,
@@ -240,9 +253,9 @@ public sealed class TabletService(
         var since = now - TriesRemembered;
         var tries = await db.TabletUnlocks.AsNoTracking()
             .Where(u => u.TabletId == tablet.TabletId && u.StaffMemberId == member.Id && u.OccurredAtUtc >= since)
-            .Select(u => new { u.Outcome, u.OccurredAtUtc })
+            .Select(u => new PinTry(u.Outcome, u.OccurredAtUtc, u.Offline))
             .ToListAsync(cancellationToken);
-        var lockedUntil = TabletRules.LockedUntil(tries.Select(t => (t.Outcome, t.OccurredAtUtc)), now);
+        var lockedUntil = TabletRules.LockedUntil(tries, now);
 
         TabletUnlockOutcome outcome;
         if (lockedUntil is not null)
@@ -280,10 +293,118 @@ public sealed class TabletService(
             TabletUnlockOutcome.Unlocked => new UnlockResult(true, null, TabletClaims.Principal(
                 tablet.OrganisationId, tablet.CentreId, tablet.TabletId, tablet.TabletName, member.Id, member.FullName)),
             TabletUnlockOutcome.WhileLockedOut => new UnlockResult(false, TabletRules.LockedOutMessage, null),
-            _ when TabletRules.LockedUntil(tries.Select(t => (t.Outcome, t.OccurredAtUtc)).Append((TabletUnlockOutcome.WrongPin, now)), now) is not null
+            _ when TabletRules.LockedUntil(tries.Append(new PinTry(TabletUnlockOutcome.WrongPin, now)), now) is not null
                 => new UnlockResult(false, TabletRules.LockedOutMessage, null),
             _ => new UnlockResult(false, "That PIN isn't right. Try again.", null),
         };
+    }
+
+    /// <summary>
+    /// The PINs this tablet keeps to unlock with no connection (Milestone 1.7, task 5;
+    /// docs/design/phase-1-spike.md, section 5, point 3): everyone who can unlock it now, with
+    /// their tries on it that still count toward a lockout. Only for an unlocked session; the app
+    /// fetches them again at each refresh, so a PIN changed or removed reaches it then.
+    /// </summary>
+    public async Task<IReadOnlyList<OfflinePin>> OfflinePinsAsync(TabletIdentity tablet, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(tablet);
+        await using var db = TabletContext(tablet.OrganisationId, FixedAuditActor.System);
+        var today = await TodayAtAsync(db, tablet.CentreId, cancellationToken);
+        var staff = await db.Staff.AsNoTracking()
+            .Where(s => s.CentreId == tablet.CentreId && s.PinHash != null && (s.EndDate == null || s.EndDate >= today))
+            .Select(s => new { s.Id, s.FullName, s.PinHash })
+            .ToListAsync(cancellationToken);
+        var since = time.GetUtcNow() - TriesRemembered;
+        var tries = (await db.TabletUnlocks.AsNoTracking()
+                .Where(u => u.TabletId == tablet.TabletId && u.OccurredAtUtc >= since)
+                .Select(u => new { u.StaffMemberId, Try = new PinTry(u.Outcome, u.OccurredAtUtc, u.Offline) })
+                .ToListAsync(cancellationToken))
+            .ToLookup(u => u.StaffMemberId, u => u.Try);
+        return staff
+            .Select(s => new OfflinePin(s.Id, s.FullName, s.PinHash!, tries[s.Id].OrderBy(t => t.AtUtc).ToList()))
+            .OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Most offline tries one call takes.</summary>
+    public const int MaxOfflineTries = 200;
+
+    /// <summary>How far a tablet's clock may be from the server's.</summary>
+    public static readonly TimeSpan ClockAllowance = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Records the tries the app made with no connection (Milestone 1.7, task 5), each as its own
+    /// row with the tablet's time and marked offline, so they land in the audit log and count toward
+    /// this tablet's lockouts. Sending them again is safe. A try is refused when it can't have
+    /// happened on this tablet: a staff member of another centre, a director's clear, a time before
+    /// the tablet was registered or ahead of now. An offline unlock doesn't end a run of wrong PINs
+    /// on the server (<see cref="PinRules.LockedUntil"/>).
+    /// </summary>
+    public async Task<OfflineTriesResult> RecordOfflineTriesAsync(TabletIdentity tablet, IReadOnlyList<OfflineTry> tries, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(tablet);
+        ArgumentNullException.ThrowIfNull(tries);
+        if (tries.Count > MaxOfflineTries)
+        {
+            throw new TabletRefusedException($"Send at most {MaxOfflineTries} tries at a time.");
+        }
+        var now = time.GetUtcNow();
+        Dictionary<Guid, string> names;
+        HashSet<Guid> known;
+        DateTimeOffset registeredAt;
+        await using (var read = TabletContext(tablet.OrganisationId, FixedAuditActor.System))
+        {
+            var staffIds = tries.Select(t => t.StaffMemberId).Distinct().ToList();
+            names = await read.Staff.AsNoTracking()
+                .Where(s => s.CentreId == tablet.CentreId && staffIds.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id, s => s.FullName, cancellationToken);
+            var ids = tries.Select(t => t.Id).ToList();
+            known = (await read.TabletUnlocks.AsNoTracking().Where(u => ids.Contains(u.Id)).Select(u => u.Id).ToListAsync(cancellationToken)).ToHashSet();
+            registeredAt = await read.ClassroomTablets.Where(t => t.Id == tablet.TabletId).Select(t => t.RegisteredAtUtc).SingleAsync(cancellationToken);
+        }
+
+        var refused = new List<Guid>();
+        var already = 0;
+        var toRecord = new List<OfflineTry>();
+        foreach (var item in tries.DistinctBy(t => t.Id))
+        {
+            if (known.Contains(item.Id))
+            {
+                already++;
+            }
+            else if (item.Id == Guid.Empty || !names.ContainsKey(item.StaffMemberId)
+                || item.Outcome is not (TabletUnlockOutcome.Unlocked or TabletUnlockOutcome.WrongPin or TabletUnlockOutcome.WhileLockedOut)
+                || item.OccurredAtUtc < registeredAt - ClockAllowance || item.OccurredAtUtc > now + ClockAllowance)
+            {
+                refused.Add(item.Id);
+            }
+            else
+            {
+                toRecord.Add(item);
+            }
+        }
+
+        // One context for each person, so the audit log says who tried, as for a try online.
+        foreach (var person in toRecord.GroupBy(t => t.StaffMemberId))
+        {
+            await using var db = TabletContext(tablet.OrganisationId, new FixedAuditActor(null, $"{names[person.Key]} on tablet {tablet.TabletName}"));
+            foreach (var item in person.OrderBy(t => t.OccurredAtUtc))
+            {
+                db.TabletUnlocks.Add(new TabletUnlock
+                {
+                    Id = item.Id,
+                    OrganisationId = tablet.OrganisationId,
+                    CentreId = tablet.CentreId,
+                    TabletId = tablet.TabletId,
+                    StaffMemberId = item.StaffMemberId,
+                    Outcome = item.Outcome,
+                    OccurredAtUtc = item.OccurredAtUtc,
+                    Offline = true,
+                });
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        return new OfflineTriesResult(toRecord.Count, already, refused);
     }
 
     /// <summary>

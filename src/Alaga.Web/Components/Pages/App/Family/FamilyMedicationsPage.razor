@@ -1,0 +1,200 @@
+@page "/app/family/{ChildId:guid}/medications"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Ratios
+@using Alaga.Web.Medications
+@inject MedicationService Medications
+@inject NavigationManager Navigation
+
+@* Milestone 1.6, task 4: a guardian authorizes the centre to give their child a medication, with
+   the amount, the times of day and the dates (O. Reg. 137/15, s. 40(1)(d)), and sees the child's
+   authorizations. Signing is typing their name and ticking that they authorize it. The page is
+   static, so the form posts and the page loads again. *@
+
+<PageTitle>Medication · @(medications?.ChildName ?? "Child") · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(medications?.ChildName ?? "Back")</a></p>
+
+@if (medications is null)
+{
+    <h1>Child not found</h1>
+    <p data-testid="medications-not-found">There's no child here that you can see.</p>
+}
+else
+{
+    <h1>Medication for @medications.ChildName</h1>
+    @if (Authorized && problem is null)
+    {
+        <p class="notice" role="status" data-testid="medication-authorized-now">Thank you. @medications.CentreName can give it as you set out, and staff see it on @(medications.ChildName)'s record.</p>
+    }
+
+    @if (medications.Authorizations.Count == 0)
+    {
+        <p data-testid="no-medications">You haven't authorized any medication for @medications.ChildName.</p>
+    }
+    else
+    {
+        <ul class="medications" data-testid="family-medications">
+            @foreach (var m in medications.Authorizations)
+            {
+                var state = m.StateOn(medications.Today);
+                <li class="@(state is MedicationState.Current or MedicationState.Upcoming ? "medication" : "medication past")" data-testid="family-medication">
+                    <p class="heading"><strong data-testid="family-medication-name">@m.Medication</strong> <span class="state" data-testid="family-medication-state">@MedicationView.StateText(state)</span></p>
+                    <dl class="details">
+                        <dt>How much and when</dt><dd data-testid="family-medication-schedule">@m.ScheduleText</dd>
+                        <dt>Dates</dt><dd data-testid="family-medication-dates">@m.DatesText</dd>
+                        @if (m.Instructions is not null)
+                        {
+                            <dt>Instructions</dt><dd>@m.Instructions</dd>
+                        }
+                        <dt>Authorized by</dt><dd>@m.AuthorizedByText on @m.AuthorizedAt.ToString("MMMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)</dd>
+                        @if (m.EndedAt is { } ended)
+                        {
+                            <dt>Ended</dt><dd data-testid="family-medication-ended">By @m.EndedByName on @ended.ToString("MMMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)</dd>
+                        }
+                    </dl>
+                    @* Task 5: each dose the centre gave, latest first. *@
+                    @if (m.Doses.Count == 0)
+                    {
+                        <p class="muted" data-testid="family-no-doses">Not given yet.</p>
+                    }
+                    else
+                    {
+                        <h3 class="doses-heading">Given</h3>
+                        <ul class="doses" data-testid="family-doses">
+                            @foreach (var dose in m.Doses)
+                            {
+                                <li data-testid="family-dose">@dose.Text@(dose.Note is null ? "" : $": {dose.Note}")</li>
+                            }
+                        </ul>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    <form method="post" @formname="authorize-medication" @onsubmit="AuthorizeAsync" class="authorize" data-testid="authorize-medication">
+        <AntiforgeryToken />
+        <h2>Authorize a medication</h2>
+        <p class="muted">Bring the medication to the centre in its original container, labelled by the pharmacy. To change the amount, the times or the dates, authorize it again; to stop it, ask the centre's director.</p>
+        <label for="medication-name">Medication, as on the label</label>
+        <input id="medication-name" name="Medication" value="@form.Medication" maxlength="@MedicationRules.MaxMedicationLength" />
+        <label for="medication-amount">How much each time <span class="optional">(for example 5 mL)</span></label>
+        <input id="medication-amount" name="Amount" value="@form.Amount" maxlength="@MedicationRules.MaxAmountLength" />
+        <fieldset>
+            <legend>Times of day to give it</legend>
+            <div class="times">
+                @for (var i = 0; i < MedicationRules.MaxTimes; i++)
+                {
+                    var n = i + 1;
+                    <label for="@($"medication-time-{n}")">@(n == 1 ? "Time" : $"Time {n} (optional)")</label>
+                    <input id="@($"medication-time-{n}")" name="@($"Time{n}")" type="time" value="@form.Times.ElementAtOrDefault(i)" />
+                }
+            </div>
+        </fieldset>
+        <label for="medication-starts">First day</label>
+        <input id="medication-starts" name="StartsOn" type="date" value="@form.StartsOn" min="@medications.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+        <label for="medication-ends">Last day</label>
+        <input id="medication-ends" name="EndsOn" type="date" value="@form.EndsOn" min="@medications.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+        <label for="medication-instructions">Instructions <span class="optional">(optional, for example "with food")</span></label>
+        <textarea id="medication-instructions" name="Instructions" rows="2" maxlength="@MedicationRules.MaxInstructionsLength">@form.Instructions</textarea>
+        <label class="check"><input type="checkbox" id="medication-authorize" name="Authorizes" value="true" checked="@form.Authorizes" /> I authorize @medications.CentreName to give @medications.ChildName this medication, in this amount, at these times, on these dates</label>
+        <label for="medication-signed-name">Type your full name to sign</label>
+        <input id="medication-signed-name" name="SignedName" value="@form.SignedName" maxlength="@Alaga.Data.Entities.MedicationAuthorization.MaxNameLength" autocomplete="name" />
+        @if (problem is not null)
+        {
+            <p class="error" role="alert" data-testid="medication-problem">@problem</p>
+        }
+        <button type="submit">Authorize</button>
+    </form>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [Parameter] public Guid ChildId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "authorized")] public bool Authorized { get; set; }
+
+    private FamilyMedications? medications;
+    private string? problem;
+    private FormValues form = new();
+
+    protected override async Task OnParametersSetAsync() =>
+        medications = await Medications.ForFamilyAsync(ChildId);
+
+    private async Task AuthorizeAsync()
+    {
+        var posted = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form : null;
+        string Value(string key) => posted?[key].ToString() ?? "";
+        form = new FormValues
+        {
+            Medication = Value("Medication"),
+            Amount = Value("Amount"),
+            Times = Enumerable.Range(1, MedicationRules.MaxTimes).Select(n => Value($"Time{n}")).ToList(),
+            StartsOn = Value("StartsOn"),
+            EndsOn = Value("EndsOn"),
+            Instructions = Value("Instructions"),
+            SignedName = Value("SignedName"),
+            Authorizes = Value("Authorizes") == "true",
+        };
+        problem = Read(form, out var input) ?? await Medications.AuthorizeAsync(ChildId, input!, form.SignedName, form.Authorizes);
+        if (problem is not null)
+        {
+            medications = await Medications.ForFamilyAsync(ChildId);
+            return;
+        }
+        // Outside any try/catch: in a static page the redirect ends the request.
+        Navigation.NavigateTo($"{MedicationService.FamilyMedicationsPath(ChildId).TrimStart('/')}?authorized=true");
+    }
+
+    /// <summary>The form's values as an authorization, or what is wrong with a time or a date as typed.</summary>
+    private static string? Read(FormValues form, out MedicationAuthorizationInput? input)
+    {
+        input = null;
+        var times = new List<TimeOnly>();
+        foreach (var text in form.Times.Where(t => !string.IsNullOrWhiteSpace(t)))
+        {
+            if (!TimeOnly.TryParseExact(text, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
+            {
+                return $"\"{text}\" isn't a time of day.";
+            }
+            times.Add(t);
+        }
+        // What is wrong before the dates comes first, as the rules check it.
+        var undated = new MedicationAuthorizationInput(form.Medication, form.Amount, times, form.Instructions, DateOnly.MaxValue, DateOnly.MaxValue);
+        if (MedicationRules.Check(MedicationRules.Tidy(undated), DateOnly.MinValue) is { } before)
+        {
+            return before;
+        }
+        if (!DateOnly.TryParseExact(form.StartsOn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var starts))
+        {
+            return "Choose the first day.";
+        }
+        if (!DateOnly.TryParseExact(form.EndsOn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ends))
+        {
+            return "Choose the last day.";
+        }
+        input = new MedicationAuthorizationInput(form.Medication, form.Amount, times, form.Instructions, starts, ends);
+        return null;
+    }
+
+    private sealed class FormValues
+    {
+        public string Medication { get; init; } = "";
+
+        public string Amount { get; init; } = "";
+
+        public IReadOnlyList<string> Times { get; init; } = [];
+
+        public string StartsOn { get; init; } = "";
+
+        public string EndsOn { get; init; } = "";
+
+        public string Instructions { get; init; } = "";
+
+        public string SignedName { get; init; } = "";
+
+        public bool Authorizes { get; init; }
+    }
+}

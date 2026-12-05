@@ -1,4 +1,4 @@
-.back {
+﻿.back {
     margin: 0 0 1rem;
 }
 
@@ -82,4 +82,34 @@
 
 .supplies li span {
     display: block;
+}
+
+.incidents {
+    max-width: 36rem;
+    margin-bottom: 1rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid #bc4c00;
+    border-radius: 8px;
+    background: #fff1e5;
+}
+
+.incidents h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.1rem;
+}
+
+.incidents ul {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.4rem;
+}
+
+.incidents li span {
+    display: block;
+}
+
+.to-sign {
+    color: #953800;
+    font-weight: 600;
 }

@@ -107,6 +107,8 @@ public class AnnouncementScreenTests(AspireAppFixture fixture) : IAsyncLifetime
 
             // The office shows it sent, with how many families it reached.
             await office.GotoAsync(WebUrl("/app/announcements"));
+            // Interactive first: a choice made on the prerendered page is put back when Blazor starts.
+            await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
             await Assertions.Expect(picture.GetByTestId("announcement-state")).ToHaveTextAsync(
                 new Regex($"^Sent to every family on {Regex.Escape(dayText)} at 8:0\\d AM by Demo Director: \\d+ children's families, \\d+ emails?\\.$"));
             await Assertions.Expect(office.GetByRole(AriaRole.Button, new() { Name = "Cancel Picture day" })).ToHaveCountAsync(0);
