@@ -305,6 +305,7 @@ public class AlagaDbContext(
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Province).HasMaxLength(2).IsFixedLength().HasDefaultValue(Provinces.Ontario);
             entity.Property(e => e.TimeZoneId).HasMaxLength(64).HasDefaultValue(OpeningHours.DefaultTimeZoneId);
+            entity.Property(e => e.WaitlistPolicy).HasMaxLength(Centre.MaxWaitlistPolicyLength);
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
             entity.HasOne(e => e.Organisation)
                 .WithMany(o => o.Centres)
@@ -1280,6 +1281,11 @@ public class AlagaDbContext(
                 t.HasCheckConstraint("CK_Inquiries_Parent", "LEN([ParentName]) > 0 AND LEN([ParentEmail]) > 0");
                 // At least one weekday, and nothing but weekdays.
                 t.HasCheckConstraint("CK_Inquiries_Days", "[Days] > 0 AND [Days] <= 31");
+                // Milestone 2.5, task 2: a child taken off the waitlist has a reason and who did it.
+                t.HasCheckConstraint("CK_Inquiries_Closed",
+                    "([ClosedAtUtc] IS NULL AND [ClosedReason] IS NULL AND [ClosedByName] IS NULL)"
+                    + " OR ([ClosedAtUtc] IS NOT NULL AND LEN([ClosedReason]) > 0 AND [ClosedByName] IS NOT NULL)");
+                t.HasCheckConstraint("CK_Inquiries_Priority", "[Priority] IN ('None', 'Sibling', 'StaffChild', 'Other')");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.ChildFirstName).HasMaxLength(Inquiry.MaxNameLength);
@@ -1288,6 +1294,11 @@ public class AlagaDbContext(
             entity.Property(e => e.ParentEmail).HasMaxLength(Inquiry.MaxEmailLength);
             entity.Property(e => e.ParentPhone).HasMaxLength(Inquiry.MaxPhoneLength);
             entity.Property(e => e.Notes).HasMaxLength(Inquiry.MaxNotesLength);
+            entity.Property(e => e.Priority).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.ClosedReason).HasMaxLength(Inquiry.MaxReasonLength);
+            entity.Property(e => e.ClosedByName).HasMaxLength(200);
+            entity.Property(e => e.PositionLinkHash).HasMaxLength(32);
+            entity.HasIndex(e => e.PositionLinkHash).IsUnique().HasFilter("[PositionLinkHash] IS NOT NULL");
             entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
 

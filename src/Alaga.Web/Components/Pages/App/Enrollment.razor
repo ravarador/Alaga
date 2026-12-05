@@ -1,13 +1,15 @@
 @page "/app/enrollment"
 @attribute [Authorize(Policy = AppAreas.EnrollmentPolicy)]
 @using System.Globalization
+@using Alaga.Data.Entities
 @using Alaga.Web.Enrollment
 @inject InquiryService InquiryData
+@inject WaitlistService WaitlistData
 @inject NavigationManager Navigation
 
-@* Milestone 2.5, task 1. The centre's link to its public inquiry form, to put on its website or
-   send to families, and the inquiries that came in, newest first. The waitlist and offers are
-   tasks 2 and 3. *@
+@* Milestone 2.5, tasks 1 and 2. The centre's link to its public inquiry form, its ranked
+   waitlist by age group (every inquiry still open is a child waiting), the children taken off it,
+   and the centre's written waitlist policy (O. Reg. 137/15, s. 75.1(2)). Offers are task 3. *@
 
 <PageTitle>Enrollment · @Product.Name</PageTitle>
 <h1>Enrollment</h1>
@@ -33,63 +35,153 @@ else
         </select>
     }
 
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="enrollment-error">@error</p>
+    }
+
     <section class="link" aria-labelledby="link-heading">
         <h2 id="link-heading">Inquiry form</h2>
-        <p>Families ask about a place at @Current!.Name with this link, without signing in. Put it on your website or send it to them.</p>
+        <p>Families ask about a place at @Current!.Name with this link, without signing in, and go on the waitlist. Put it on your website or send it to them.</p>
         <p class="form-link"><a href="@FormUrl" target="_blank" rel="noopener" data-testid="inquiry-link">@FormUrl</a></p>
     </section>
 
-    <section aria-labelledby="inquiries-heading">
-        <h2 id="inquiries-heading">Inquiries</h2>
-        @if (rows is null)
+    <section aria-labelledby="waitlist-heading">
+        <h2 id="waitlist-heading">Waitlist</h2>
+        @if (waitlist is null)
         {
             <p>Loading…</p>
         }
-        else if (rows.Count == 0)
+        else if (waitlist.Groups.Count == 0)
         {
-            <p data-testid="no-inquiries">No inquiries yet.</p>
+            <p data-testid="no-inquiries">No one is waiting.</p>
         }
         else
         {
-            <ul class="inquiries">
-                @foreach (var row in rows)
-                {
-                    <li data-testid="inquiry">
-                        <h3>@row.ChildName</h3>
-                        <dl>
-                            <dt>Born</dt>
-                            <dd>@row.ChildDateOfBirth.ToString("MMMM d, yyyy", Culture)@(row.ChildDateOfBirth > today ? " (expected)" : "")</dd>
-                            <dt>Wants to start</dt>
-                            <dd>@row.WantedStartDate.ToString("MMMM d, yyyy", Culture), @InquiryService.Describe(row.Days)</dd>
-                            <dt>Parent</dt>
-                            <dd>
-                                @row.ParentName,
-                                <a href="mailto:@row.ParentEmail">@row.ParentEmail</a>@if (row.ParentPhone is { } phone)
+            <p class="hint">Each child waits in the age group they'll be in on the day they'd start. Children you give a priority go first, then everyone by when they asked.</p>
+            @foreach (var group in waitlist.Groups)
+            {
+                <h3 class="group" data-testid="waitlist-group">@group.Title <span class="count">(@group.Entries.Count waiting)</span></h3>
+                <ol class="inquiries">
+                    @foreach (var row in group.Entries)
+                    {
+                        <li data-testid="inquiry" @key="row.Id">
+                            <h4><span class="position" data-testid="waitlist-place">@row.Position.</span> @row.ChildName</h4>
+                            <dl>
+                                <dt>Born</dt>
+                                <dd>@row.ChildDateOfBirth.ToString("MMMM d, yyyy", Culture)@(row.ChildDateOfBirth > waitlist.Today ? " (expected)" : "")</dd>
+                                <dt>Wants to start</dt>
+                                <dd>@row.WantedStartDate.ToString("MMMM d, yyyy", Culture), @InquiryService.Describe(row.Days)</dd>
+                                <dt>Parent</dt>
+                                <dd>
+                                    @row.ParentName,
+                                    <a href="mailto:@row.ParentEmail">@row.ParentEmail</a>@if (row.ParentPhone is { } phone)
+                                    {
+                                        <text>, <a href="tel:@phone">@phone</a></text>
+                                    }
+                                </dd>
+                                @if (row.Notes is { } notes)
                                 {
-                                    <text>, <a href="tel:@phone">@phone</a></text>
+                                    <dt>Notes</dt>
+                                    <dd class="notes">@notes</dd>
                                 }
-                            </dd>
-                            @if (row.Notes is { } notes)
-                            {
-                                <dt>Notes</dt>
-                                <dd class="notes">@notes</dd>
-                            }
-                            <dt>Received</dt>
-                            <dd>@row.ReceivedAt.ToString("MMMM d, yyyy 'at' h:mm tt", Culture)</dd>
+                                <dt>Received</dt>
+                                <dd>@row.ReceivedAt.ToString("MMMM d, yyyy 'at' h:mm tt", Culture)</dd>
+                            </dl>
+                            <div class="actions">
+                                <label for="priority-@row.Id">Priority</label>
+                                <select id="priority-@row.Id" value="@row.Priority" disabled="@busy"
+                                        @onchange="e => SetPriorityAsync(row.Id, e.Value?.ToString())">
+                                    @foreach (var priority in Enum.GetValues<WaitlistPriority>())
+                                    {
+                                        <option value="@priority">@WaitlistRules.Describe(priority)</option>
+                                    }
+                                </select>
+                                @if (closing == row.Id)
+                                {
+                                    <label for="reason-@row.Id">Why is @row.ChildName coming off the waitlist?</label>
+                                    <input id="reason-@row.Id" list="close-reasons" maxlength="@Inquiry.MaxReasonLength" @bind="reason" />
+                                    <span class="buttons">
+                                        <button type="button" disabled="@busy" @onclick="() => CloseAsync(row.Id)">Take off the waitlist</button>
+                                        <button type="button" class="secondary" disabled="@busy" @onclick="() => closing = null">Keep waiting</button>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="secondary" disabled="@busy" @onclick="() => StartClosing(row.Id)">Take off the waitlist…</button>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+            <datalist id="close-reasons">
+                <option value="The family no longer needs care"></option>
+                <option value="The family took a place elsewhere"></option>
+                <option value="The centre couldn't reach the family"></option>
+            </datalist>
+        }
+    </section>
+
+    @if (waitlist is { Closed.Count: > 0 })
+    {
+        <section aria-labelledby="closed-heading">
+            <h2 id="closed-heading">Off the waitlist</h2>
+            <ul class="inquiries closed">
+                @foreach (var row in waitlist.Closed)
+                {
+                    <li data-testid="closed-inquiry" @key="row.Id">
+                        <h4>@row.ChildName</h4>
+                        <dl>
+                            <dt>Parent</dt>
+                            <dd>@row.ParentName</dd>
+                            <dt>Why</dt>
+                            <dd>@row.Reason</dd>
+                            <dt>Taken off</dt>
+                            <dd>@row.ClosedAt.ToString("MMMM d, yyyy", Culture) by @row.ClosedBy</dd>
                         </dl>
+                        <button type="button" class="secondary" disabled="@busy" @onclick="() => ReopenAsync(row.Id)">Put back on the waitlist</button>
                     </li>
                 }
             </ul>
+        </section>
+    }
+
+    <section aria-labelledby="policy-heading">
+        <h2 id="policy-heading">Waitlist policy</h2>
+        <p class="hint">
+            Ontario requires a written policy that explains how you decide the order of offers from your waitlist, and lets
+            families see their child's place while keeping everyone's details private (O. Reg. 137/15, s. 75.1(2)). Families
+            see this text on the inquiry form and on their waitlist link. Say whether siblings or staff members' children
+            go first, and that being on the waitlist costs nothing.
+        </p>
+        @if (waitlist is not null && waitlist.Policy is null)
+        {
+            <p class="warning" data-testid="no-policy">@Current!.Name has no waitlist policy yet.</p>
         }
+        <label for="waitlist-policy">Policy</label>
+        <textarea id="waitlist-policy" rows="8" maxlength="@Centre.MaxWaitlistPolicyLength" @bind="policy"></textarea>
+        <p>
+            <button type="button" disabled="@busy" @onclick="SavePolicyAsync">Save the policy</button>
+            @if (policySaved)
+            {
+                <span role="status" data-testid="policy-saved">Saved.</span>
+            }
+        </p>
     </section>
 }
 
 @code {
     private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-CA");
     private IReadOnlyList<InquiryCentre>? centres;
-    private IReadOnlyList<InquiryRow>? rows;
+    private Waitlist? waitlist;
     private Guid centreId;
-    private DateOnly today;
+    private Guid? closing;
+    private string? reason;
+    private string? policy;
+    private string? error;
+    private bool busy;
+    private bool policySaved;
 
     private InquiryCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
 
@@ -107,9 +199,8 @@ else
 
     private async Task LoadAsync()
     {
-        rows = null;
-        today = await InquiryData.TodayAtAsync(centreId) ?? DateOnly.MinValue;
-        rows = await InquiryData.ListAsync(centreId);
+        waitlist = await WaitlistData.LoadAsync(centreId);
+        policy = waitlist.Policy;
     }
 
     private async Task ChangeCentreAsync(ChangeEventArgs e)
@@ -117,7 +208,55 @@ else
         if (Guid.TryParse(e.Value?.ToString(), out var id))
         {
             centreId = id;
+            closing = null;
+            error = null;
+            policySaved = false;
+            waitlist = null;
             await LoadAsync();
+        }
+    }
+
+    private void StartClosing(Guid id)
+    {
+        closing = id;
+        reason = null;
+    }
+
+    private Task SetPriorityAsync(Guid id, string? value) =>
+        RunAsync(() => Enum.TryParse<WaitlistPriority>(value, out var priority)
+            ? WaitlistData.SetPriorityAsync(id, priority)
+            : Task.FromResult<string?>("Choose a priority from the list."));
+
+    private async Task CloseAsync(Guid id)
+    {
+        await RunAsync(() => WaitlistData.CloseAsync(id, reason));
+        if (error is null)
+        {
+            closing = null;
+        }
+    }
+
+    private Task ReopenAsync(Guid id) => RunAsync(() => WaitlistData.ReopenAsync(id));
+
+    private async Task SavePolicyAsync()
+    {
+        policySaved = false;
+        await RunAsync(() => WaitlistData.SavePolicyAsync(centreId, policy));
+        policySaved = error is null;
+    }
+
+    private async Task RunAsync(Func<Task<string?>> action)
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            error = await action();
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
         }
     }
 }

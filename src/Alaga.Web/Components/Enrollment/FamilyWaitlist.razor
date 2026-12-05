@@ -1,0 +1,77 @@
+@page "/waitlist/{Token}"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Web.Enrollment
+@inject WaitlistService Waitlists
+
+@* Milestone 2.5, task 2. The family's private link to their child's place on the centre's
+   waitlist (O. Reg. 137/15, s. 75.1(2)(b)): the place within the age group, how many are waiting,
+   and the centre's written policy. No names: only this family's child is shown, and only by the
+   start date asked for. Server-rendered and signed out, like the inquiry form. *@
+
+<PageTitle>Waitlist · @Product.Name</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+</HeadContent>
+
+<main class="waitlist">
+    @if (!loaded)
+    {
+        <p>Loading…</p>
+    }
+    else if (position is null)
+    {
+        <h1>Waitlist</h1>
+        <p class="error" role="alert" data-testid="waitlist-not-found">This waitlist link isn't right. Use the link in the email the centre sent you, or ask the centre.</p>
+    }
+    else
+    {
+        <h1>Your child's place at @position.CentreName</h1>
+        <p class="asked">Care asked for from @position.WantedStartDate.ToString("MMMM d, yyyy", Culture).</p>
+        @if (position.Position is { } place)
+        {
+            <p class="place" data-testid="waitlist-position">
+                <strong>@Ordinal(place)</strong> of @position.Waiting waiting in the @position.GroupTitle.ToLowerInvariant() group.
+            </p>
+            <p>The centre will contact you when it can offer a place. Being on the waitlist costs nothing.</p>
+        }
+        else
+        {
+            <p class="place" data-testid="waitlist-closed">Your child is no longer on @position.CentreName's waitlist. If you have questions, contact the centre.</p>
+        }
+
+        <section aria-labelledby="policy-heading">
+            <h2 id="policy-heading">How the centre orders its waitlist</h2>
+            @if (position.Policy is { } policy)
+            {
+                <p class="policy-text" data-testid="waitlist-policy">@policy</p>
+            }
+            else
+            {
+                <p>Ask the centre for its waitlist policy.</p>
+            }
+        </section>
+    }
+</main>
+
+@code {
+    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-CA");
+    private WaitlistPosition? position;
+    private bool loaded;
+
+    [Parameter] public string? Token { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        position = await Waitlists.PositionAsync(Token);
+        loaded = true;
+    }
+
+    /// <summary>1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st.</summary>
+    public static string Ordinal(int n)
+    {
+        var suffix = (n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+        return n.ToString(CultureInfo.InvariantCulture) + suffix;
+    }
+}

@@ -16,6 +16,18 @@ public enum CareDays
 }
 
 /// <summary>
+/// Why a child goes ahead of earlier inquiries on the waitlist, when the centre's written policy
+/// says so (O. Reg. 137/15, s. 75.1(2)(a)): a director sets it.
+/// </summary>
+public enum WaitlistPriority
+{
+    None,
+    Sibling,
+    StaffChild,
+    Other,
+}
+
+/// <summary>
 /// A family asking a centre about a place, from the public inquiry form, signed out (Milestone
 /// 2.5, task 1). It holds only what the centre needs to contact them and to place the child on its
 /// waitlist (task 2). Written as the inquiry form, never by a signed-in person, and audited.
@@ -61,4 +73,25 @@ public class Inquiry : ITenantOwned
     public string? Notes { get; set; }
 
     public DateTimeOffset ReceivedAtUtc { get; set; }
+
+    /// <summary>
+    /// The inquiry is the child's place on the centre's waitlist (task 2) until it is closed:
+    /// children go by priority, then by when they asked.
+    /// </summary>
+    public WaitlistPriority Priority { get; set; }
+
+    public const int MaxReasonLength = 200;
+
+    /// <summary>When it left the waitlist, or null while the child waits.</summary>
+    public DateTimeOffset? ClosedAtUtc { get; set; }
+
+    public string? ClosedReason { get; set; }
+
+    public string? ClosedByName { get; set; }
+
+    /// <summary>
+    /// The SHA-256 of the secret in the family's link to see their child's position (s. 75.1(2)(b)).
+    /// Only the hash is kept, as for a tablet's credential. Null for an inquiry made before task 2.
+    /// </summary>
+    public byte[]? PositionLinkHash { get; set; }
 }

@@ -436,4 +436,33 @@ public class AuditWordsTests
         Assert.Equal(["Given: December 7, 2026 at 9:05 AM EST", "Note: Took it all"], details);
         Assert.Equal("Medication given: a child", AuditWords.Describe("MedicationDose", AuditAction.Added, "{}", currentName: null).Summary);
     }
+    [Fact]
+    public void TheWaitlistsChanges_SayWhatHappenedToTheChild()
+    {
+        // Milestone 2.5, task 2.
+        var (closed, why) = AuditWords.Describe("Inquiry", AuditAction.Modified, """
+            {"ClosedAtUtc":{"old":null,"new":"2027-01-10T15:00:00+00:00"},"ClosedByName":{"old":null,"new":"Dana Director"},
+             "ClosedReason":{"old":null,"new":"Took a place elsewhere"}}
+            """, currentName: "Noah Tremblay");
+        Assert.Equal("Taken off the waitlist: Noah Tremblay", closed);
+        Assert.Equal(["Why: Took a place elsewhere"], why);
+
+        Assert.Equal("Back on the waitlist: Noah Tremblay", AuditWords.Describe("Inquiry", AuditAction.Modified, """
+            {"ClosedAtUtc":{"old":"2027-01-10T15:00:00+00:00","new":null},"ClosedReason":{"old":"Took a place elsewhere","new":null}}
+            """, currentName: "Noah Tremblay").Summary);
+
+        var (priority, given) = AuditWords.Describe("Inquiry", AuditAction.Modified, """{"Priority":{"old":"None","new":"Sibling"}}""", currentName: "Noah Tremblay");
+        Assert.Equal("Waitlist priority set: Noah Tremblay", priority);
+        Assert.Equal(["Priority: Sibling at the centre"], given);
+    }
+
+    [Fact]
+    public void ACentresWaitlistPolicy_IsShownInWords()
+    {
+        var (summary, details) = AuditWords.Describe("Centre", AuditAction.Modified,
+            """{"WaitlistPolicy":{"old":null,"new":"Siblings go first."}}""", currentName: "Eastside");
+
+        Assert.Equal("Changed centre Eastside", summary);
+        Assert.Equal(["Waitlist policy: none → Siblings go first."], details);
+    }
 }

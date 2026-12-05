@@ -33,6 +33,8 @@ public class InquiryDatabaseTests(AspireAppFixture fixture)
         return new Place(organisation, centre, west);
     }
 
+    private const string BaseUri = "https://alaga.example/";
+
     private static readonly ClaimsPrincipal SignedOut = new(new ClaimsIdentity());
 
     private async Task<InquiryService> ServiceAsync(ClaimsPrincipal? user = null, IEmailSender? email = null, InquiryLimiter? limiter = null) =>
@@ -52,7 +54,7 @@ public class InquiryDatabaseTests(AspireAppFixture fixture)
         var service = await ServiceAsync(email: outbox);
 
         Assert.Equal(new InquiryCentre(place.Centre.Id, place.Centre.Name), await service.CentreAsync(place.Centre.Id));
-        var result = await service.SubmitAsync(place.Centre.Id, Input(), "203.0.113.1");
+        var result = await service.SubmitAsync(place.Centre.Id, Input(), "203.0.113.1", BaseUri);
 
         Assert.True(result.Sent);
         await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
@@ -75,9 +77,9 @@ public class InquiryDatabaseTests(AspireAppFixture fixture)
         var place = await SavedPlaceAsync("Inquiries refused");
         var service = await ServiceAsync();
 
-        var missing = await service.SubmitAsync(place.Centre.Id, Input() with { ParentEmail = "", Consent = false }, "203.0.113.2");
-        var unknown = await service.SubmitAsync(Guid.NewGuid(), Input(), "203.0.113.2");
-        var robot = await service.SubmitAsync(place.Centre.Id, Input() with { Trap = "https://spam.example" }, "203.0.113.2");
+        var missing = await service.SubmitAsync(place.Centre.Id, Input() with { ParentEmail = "", Consent = false }, "203.0.113.2", BaseUri);
+        var unknown = await service.SubmitAsync(Guid.NewGuid(), Input(), "203.0.113.2", BaseUri);
+        var robot = await service.SubmitAsync(place.Centre.Id, Input() with { Trap = "https://spam.example" }, "203.0.113.2", BaseUri);
 
         Assert.Equal(2, missing.Problems.Count);
         Assert.False(unknown.Sent);
@@ -95,9 +97,9 @@ public class InquiryDatabaseTests(AspireAppFixture fixture)
 
         for (var i = 0; i < InquiryLimiter.PerHour; i++)
         {
-            Assert.True((await service.SubmitAsync(place.Centre.Id, Input($"Child{i}"), "203.0.113.3")).Sent);
+            Assert.True((await service.SubmitAsync(place.Centre.Id, Input($"Child{i}"), "203.0.113.3", BaseUri)).Sent);
         }
-        var sixth = await service.SubmitAsync(place.Centre.Id, Input("Sixth"), "203.0.113.3");
+        var sixth = await service.SubmitAsync(place.Centre.Id, Input("Sixth"), "203.0.113.3", BaseUri);
 
         Assert.Equal([InquiryService.TooMany], sixth.Problems);
         await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
@@ -110,9 +112,9 @@ public class InquiryDatabaseTests(AspireAppFixture fixture)
         var place = await SavedPlaceAsync("Inquiries listed");
         var other = await SavedPlaceAsync("Inquiries elsewhere");
         var form = await ServiceAsync();
-        await form.SubmitAsync(place.Centre.Id, Input("Older"), "203.0.113.4");
-        await form.SubmitAsync(place.Centre.Id, Input("Newer"), "203.0.113.4");
-        await form.SubmitAsync(place.West.Id, Input("West"), "203.0.113.4");
+        await form.SubmitAsync(place.Centre.Id, Input("Older"), "203.0.113.4", BaseUri);
+        await form.SubmitAsync(place.Centre.Id, Input("Newer"), "203.0.113.4", BaseUri);
+        await form.SubmitAsync(place.West.Id, Input("West"), "203.0.113.4", BaseUri);
 
         var director = await ServiceAsync(SignedInDatabase.Person(place.Organisation.Id, Role.Director, centreId: null, "Test director"));
         Assert.Equal([place.Centre.Name, place.West.Name], (await director.CentresAsync()).Select(c => c.Name));

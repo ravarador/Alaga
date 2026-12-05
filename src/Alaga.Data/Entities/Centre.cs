@@ -36,6 +36,15 @@ public class Centre : ITenantOwned
     /// <summary>A 24-hour centre: no opening or closing time, and reduced ratios only at rest (s. 8(4)).</summary>
     public bool IsOpen24Hours { get; set; }
 
+    public const int MaxWaitlistPolicyLength = 4000;
+
+    /// <summary>
+    /// How the centre decides the order its waitlist is offered places in, as its written policy
+    /// says (O. Reg. 137/15, s. 75.1(2)(a)). Shown to families on the inquiry form and their
+    /// position page (Milestone 2.5, task 2).
+    /// </summary>
+    public string? WaitlistPolicy { get; set; }
+
     /// <summary>
     /// When each day's daily reports go to families, local time in <see cref="TimeZoneId"/>
     /// (Milestone 1.3, task 4). Null when the centre sends them only by hand.

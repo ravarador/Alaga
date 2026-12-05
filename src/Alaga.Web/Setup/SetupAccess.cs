@@ -28,6 +28,12 @@ public static class SetupAccess
     /// <summary>Who sets a centre's daily report send time and sends its reports (Milestone 1.3, task 4).</summary>
     public static bool CanSendReports(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
 
+    /// <summary>
+    /// Who sees a centre's inquiries and runs its waitlist (Milestone 2.5): the same people who set
+    /// up its rooms, since they decide who gets a place in them.
+    /// </summary>
+    public static bool CanManageEnrollment(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
+
     public static bool CanSeeRooms(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomViewers, centreId);
 
     private static bool Covers(ClaimsPrincipal user, IReadOnlySet<Role> roles, Guid centreId) =>

@@ -4,6 +4,7 @@
 @using Alaga.Data.Entities
 @using Alaga.Web.Enrollment
 @inject InquiryService Inquiries
+@inject NavigationManager Navigation
 
 @* Milestone 2.5, task 1. The public inquiry form: a family asks a centre about a place without
    signing in. Server-rendered with a plain form, as the family pages are (audit H6), so it works
@@ -20,12 +21,20 @@
     else if (sent)
     {
         <h1>Thank you</h1>
-        <p role="status" data-testid="inquiry-sent">@centre.Name has your inquiry and will contact you. We've sent you an email saying it arrived.</p>
+        <p role="status" data-testid="inquiry-sent">@centre.Name has your inquiry and will contact you. Your child is on the centre's waitlist, at no cost. We've sent you an email with a private link to see their place on it.</p>
     }
     else
     {
         <h1>Ask @centre.Name about a place</h1>
-        <p>Tell the centre about your child and when you'd like care to start. The centre will contact you.</p>
+        <p>Tell the centre about your child and when you'd like care to start. Your child goes on the centre's waitlist, which costs nothing, and the centre will contact you.</p>
+
+        @if (centre.WaitlistPolicy is { } policy)
+        {
+            <details class="policy" data-testid="inquiry-policy">
+                <summary>How @centre.Name orders its waitlist</summary>
+                <p class="policy-text">@policy</p>
+            </details>
+        }
 
         @if (problems.Count > 0)
         {
@@ -122,7 +131,7 @@
             return;
         }
         var sender = HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        var result = await Inquiries.SubmitAsync(CentreId, Input.ToInput(), sender);
+        var result = await Inquiries.SubmitAsync(CentreId, Input.ToInput(), sender, Navigation.BaseUri);
         sent = result.Sent;
         problems = [.. result.Problems];
     }
