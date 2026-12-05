@@ -1,0 +1,245 @@
+@page "/app/menus"
+@attribute [Authorize(Policy = AppAreas.MenusPolicy)]
+@using System.Globalization
+@using Alaga.Ratios
+@using Alaga.Shared.Reports
+@using Alaga.Web.Menus
+@using Alaga.Web.Children.Import
+@inject MenuService MenuData
+
+@* Milestone 1.3, task 3. A director types a centre's menu for a week, or uploads it as a
+   spreadsheet saved as CSV, which fills in the table to check before saving. On the classroom
+   tablet, the day's menu pre-fills meal entries. *@
+
+<PageTitle>Menus · @Product.Name</PageTitle>
+<h1>Menus</h1>
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="no-centres">There are no centres whose menu you can change.</p>
+}
+else
+{
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="menu-status">@status</p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="menu-error">@error</p>
+    }
+    @if (problems.Count > 0)
+    {
+        <div class="error" role="alert" data-testid="menu-problems">
+            <p>The file wasn't used. Fix these lines and upload it again:</p>
+            <ul>
+                @foreach (var problem in problems)
+                {
+                    <li>@problem</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="menu-controls">
+        @if (centres.Count > 1)
+        {
+            <label for="menu-centre">Centre</label>
+            <select id="menu-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        }
+        <button type="button" class="secondary" @onclick="() => MoveAsync(-7)" disabled="@busy">← Previous week</button>
+        <button type="button" class="secondary" @onclick="ThisWeekAsync" disabled="@(busy || monday == MenuFile.MondayOf(Today))">This week</button>
+        <button type="button" class="secondary" @onclick="() => MoveAsync(7)" disabled="@busy">Next week →</button>
+    </div>
+
+    <h2 data-testid="menu-week">Week of Monday, @MenuFile.Week(monday)@(monday == MenuFile.MondayOf(Today) ? " (this week)" : "")</h2>
+
+    <section class="upload" aria-labelledby="upload-heading">
+        <h3 id="upload-heading">Upload the week from a spreadsheet</h3>
+        <p>
+            <a href="@MenuEndpoints.TemplatePath.TrimStart('/')" download="@MenuEndpoints.TemplateFileName" target="_blank" data-testid="menu-template-link">Download the template</a>,
+            write each day's food under its meal, and save it as CSV (in Excel: File, Save As, "CSV UTF-8").
+            Days can be written as Monday to Sunday or as dates, such as @monday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture).
+            The file fills in the table below; nothing is saved until you press "Save the menu".
+        </p>
+        <label for="menu-file">Choose the file</label>
+        <InputFile id="menu-file" accept=".csv,text/csv" OnChange="UploadAsync" disabled="@busy" />
+    </section>
+
+    <table class="menu" data-testid="menu-table">
+        <thead>
+            <tr>
+                <th scope="col">Day</th>
+                @foreach (var meal in MenuFile.Meals)
+                {
+                    <th scope="col">@ReportWords.Meal(meal)</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @for (var offset = 0; offset < 7; offset++)
+            {
+                var date = monday.AddDays(offset);
+                <tr data-testid="menu-day">
+                    <th scope="row">@date.ToString("dddd, MMM d", CultureInfo.InvariantCulture)</th>
+                    @foreach (var meal in MenuFile.Meals)
+                    {
+                        var key = (date, meal);
+                        <td>
+                            <input aria-label="@($"{ReportWords.Meal(meal)} on {date.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)}")"
+                                   value="@foods.GetValueOrDefault(key)" maxlength="@Alaga.Data.Entities.MenuItem.MaxFoodLength"
+                                   @onchange="e => Edit(key, e.Value?.ToString())" disabled="@busy" />
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="menu-actions">
+        <button type="button" @onclick="SaveAsync" disabled="@(busy || !changed)">Save the menu</button>
+        @if (changed)
+        {
+            <button type="button" class="secondary" @onclick="LoadAsync" disabled="@busy">Discard changes</button>
+            <span class="muted" data-testid="menu-unsaved">Not saved yet.</span>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<MenuCentre>? centres;
+    private Guid centreId;
+    private DateOnly monday;
+    private Dictionary<(DateOnly, MealKind), string?> foods = [];
+    private bool changed;
+    private bool busy;
+    private string? status;
+    private string? error;
+    private IReadOnlyList<string> problems = [];
+
+    private DateOnly Today => centres?.FirstOrDefault(c => c.Id == centreId)?.Today ?? DateOnly.MinValue;
+
+    protected override async Task OnInitializedAsync()
+    {
+        centres = await MenuData.CentresAsync();
+        if (centres.Count > 0)
+        {
+            centreId = centres[0].Id;
+            monday = MenuFile.MondayOf(Today);
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var week = await MenuData.WeekAsync(centreId, monday);
+        foods = week.Cells.ToDictionary(c => (c.Date, c.Meal), c => c.Food);
+        changed = false;
+    }
+
+    private async Task ChangeCentreAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var chosen))
+        {
+            centreId = chosen;
+            Clear();
+            await LoadAsync();
+        }
+    }
+
+    private async Task MoveAsync(int days)
+    {
+        monday = monday.AddDays(days);
+        Clear();
+        await LoadAsync();
+    }
+
+    private async Task ThisWeekAsync()
+    {
+        monday = MenuFile.MondayOf(Today);
+        Clear();
+        await LoadAsync();
+    }
+
+    private void Edit((DateOnly, MealKind) key, string? food)
+    {
+        foods[key] = string.IsNullOrWhiteSpace(food) ? null : food.Trim();
+        changed = true;
+        status = null;
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        Clear();
+        if (e.File.Size > MenuFile.MaxBytes)
+        {
+            error = $"The file is larger than {MenuFile.MaxBytes / 1024} KB. A week's menu is much smaller: check it's the right file.";
+            return;
+        }
+        busy = true;
+        try
+        {
+            using var stream = new MemoryStream();
+            await e.File.OpenReadStream(MenuFile.MaxBytes).CopyToAsync(stream);
+            var upload = MenuFile.Read(CsvFile.Decode(stream.ToArray()), monday);
+            if (upload.Problems.Count > 0)
+            {
+                problems = upload.Problems;
+                return;
+            }
+            foreach (var cell in upload.Cells)
+            {
+                foods[(cell.Date, cell.Meal)] = cell.Food;
+            }
+            changed = true;
+            status = $"{e.File.Name} filled in {Count(upload.Cells.Count(c => c.Food is not null), "meal", "meals")}. Check the table, then save the menu."
+                + (upload.IgnoredColumns.Count > 0 ? $" These columns weren't used: {string.Join(", ", upload.IgnoredColumns)}." : "");
+        }
+        catch (IOException)
+        {
+            error = "The file couldn't be read. Choose it again.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        busy = true;
+        Clear();
+        try
+        {
+            var cells = foods.Select(f => new MenuCell(f.Key.Item1, f.Key.Item2, f.Value)).ToList();
+            error = await MenuData.SaveWeekAsync(centreId, monday, cells);
+            if (error is null)
+            {
+                await LoadAsync();
+                status = "Menu saved. The classroom tablets show today's menu when a meal is added.";
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Clear()
+    {
+        status = null;
+        error = null;
+        problems = [];
+    }
+
+    private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
+}

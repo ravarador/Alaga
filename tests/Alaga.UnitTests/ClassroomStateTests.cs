@@ -305,4 +305,33 @@ public class ClassroomStateTests
         var spring = new ClassroomState(state.Day with { Date = new DateOnly(2026, 3, 8) });
         Assert.Equal(new DateTimeOffset(2026, 3, 8, 7, 30, 0, TimeSpan.Zero), spring.ToUtc(new TimeOnly(2, 30)));
     }
+
+    [Theory]
+    [InlineData(8, 0, "Breakfast")]
+    [InlineData(10, 0, "MorningSnack")]
+    [InlineData(12, 0, "Lunch")]
+    [InlineData(15, 0, "AfternoonSnack")]
+    [InlineData(17, 0, "Dinner")]
+    public void WithNoMenu_ANewMealStartsOnTheMealOfTheHour(int hour, int minute, string meal)
+    {
+        Assert.Equal(Enum.Parse<MealKind>(meal), NewState().MealAt(At(hour, minute)));
+    }
+
+    [Theory]
+    [InlineData(8, 0, "Lunch")]
+    [InlineData(11, 0, "Lunch")]
+    [InlineData(13, 29, "Lunch")]
+    [InlineData(13, 30, "AfternoonSnack")]
+    [InlineData(18, 0, "AfternoonSnack")]
+    public void WithAMenu_ANewMealStartsOnTheLatestMenuMealUnderWay(int hour, int minute, string meal)
+    {
+        var state = new ClassroomState(NewState().Day with
+        {
+            Menu = [new MenuMeal(MealKind.Lunch, "Chicken, rice and peas"), new MenuMeal(MealKind.AfternoonSnack, "Apple slices")],
+        });
+
+        Assert.Equal(Enum.Parse<MealKind>(meal), state.MealAt(At(hour, minute)));
+        Assert.Equal("Chicken, rice and peas", state.MenuFood(MealKind.Lunch));
+        Assert.Null(state.MenuFood(MealKind.Breakfast));
+    }
 }

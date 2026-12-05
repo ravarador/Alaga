@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Text.Json;
 using Alaga.Data;
 using Alaga.Data.Entities;
@@ -34,6 +34,7 @@ public static class AuditWords
         ["HealthAlert"] = "health alert",
         ["StaffMember"] = "staff member",
         ["ClassroomTablet"] = "classroom tablet",
+        ["MenuItem"] = "menu item",
     };
 
     // The field that names a row in a summary, where it isn't "Name".
@@ -45,6 +46,7 @@ public static class AuditWords
         // A link is named by its contact, from the row as it is now.
         ["ChildContact"] = "",
         ["StaffMember"] = "FullName",
+        ["MenuItem"] = "Food",
     };
 
     // Optional settings that most rows never have: an added row without one says nothing about it.
@@ -87,6 +89,9 @@ public static class AuditWords
         ["IsOpen24Hours"] = "Open 24 hours",
         ["RestPeriodStartsAt"] = "Rest period starts",
         ["RestPeriodMinutes"] = "Rest period (minutes)",
+        ["Date"] = "Day",
+        ["Meal"] = "Meal",
+        ["Food"] = "Food",
     };
 
     /// <summary>
@@ -311,6 +316,8 @@ public static class AuditWords
         _ when field == "AgeGroup" && Enum.TryParse<AgeGroup>(value, out var ageGroup) => AgeGroupNames.Describe(ageGroup),
         _ when field == "Role" && Enum.TryParse<Role>(value, out var role) => RoleNames.Of(role),
         _ when field == "Province" && value.Trim() == Provinces.Ontario => "Ontario",
+        _ when field == "Meal" && Enum.TryParse<Alaga.Ratios.MealKind>(value, out var meal) => Alaga.Shared.Reports.ReportWords.Meal(meal),
+        _ when field == "Date" && DateOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var date) => date.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture),
         _ when field == "Kind" && Enum.TryParse<HealthAlertKind>(value, out var kind) => Children.ChildrenService.KindText(kind),
         _ when field == "Kind" && Enum.TryParse<StaffKind>(value, out var staffKind) => Staff.StaffService.KindText(staffKind),
         _ when field == "Qualification" && Enum.TryParse<StaffQualification>(value, out var qualification) => Staff.StaffService.QualificationText(qualification),
@@ -540,6 +547,14 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
             "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
+            // A menu item taken off the menu is gone, so a change before then finds its centre
+            // in the entry that added it.
+            "MenuItem" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.MenuItems.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken)
+                ?? AuditWords.CentreIn(await db.AuditLog
+                    .Where(a => a.EntityType == entry.EntityType && a.EntityId == entry.EntityId && a.Action == AuditAction.Added)
+                    .Select(a => a.Changes)
+                    .FirstOrDefaultAsync(cancellationToken) ?? "{}"),
             "TabletUnlock" => AuditWords.CentreIn(entry.Changes),
             "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),

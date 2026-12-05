@@ -35,3 +35,10 @@ button {
     padding: 0.4rem 1rem;
     font-size: 1rem;
 }
+
+.report-form .hint {
+    grid-column: 2;
+    margin: -0.25rem 0 0;
+    color: #57606a;
+    font-size: 0.9rem;
+}

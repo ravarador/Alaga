@@ -1,4 +1,4 @@
-namespace Alaga.Data.Tenancy;
+﻿namespace Alaga.Data.Tenancy;
 
 /// <summary>
 /// SQL Server row-level security: the second lock behind the EF Core query filters. Even a raw
@@ -40,5 +40,6 @@ public static class RowLevelSecurity
         ("ClassroomTablets", "OrganisationId"),
         ("TabletUnlocks", "OrganisationId"),
         ("ReportEntries", "OrganisationId"),
+        ("MenuItems", "OrganisationId"),
     ];
 }

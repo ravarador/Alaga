@@ -121,7 +121,7 @@ an id made on the device, never edited, a correction is a new entry.
 | --- | --- | --- |
 | 1. Report entries: food, fluids, naps, diapers and toileting, mood, activities, health and temperature, notes and supply alerts, each an entry with an id made on the device; a correction replaces an entry; a child's report opens at check-in; tenant isolation; audit | Merged | #37 |
 | 2. The report on the tablet room screen in `Alaga.Shared`: a child's report, adding entries, bulk entries for selected children (a nap for five at once), and changing an entry (one child's wake time) | Merged | #38 |
-| 3. Menus: a director enters or uploads a week's menu for a centre; the meals pre-fill and the educator picks only how much was eaten | Not started | |
+| 3. Menus: a director enters or uploads a week's menu for a centre; the meals pre-fill and the educator picks only how much was eaten | Merged | #39 |
 | 4. Sending: a centre's send time (local time and time zone), a scheduled send that follows the demo clock, a one-tap send; the parent sees the report on their page and gets it by email | Not started | |
 | 5. Supply alerts reach the parent right away | Not started | |
 | 6. Demo data for walking through the 1.3 checklist | Not started | |
@@ -193,6 +193,7 @@ Hand checks Claude can't do here. They don't block merging.
 | The lockout counts wrong PINs per staff member per tablet: someone holding a registered tablet can try 5 PINs per staff member every 15 minutes. Revoking the tablet stops it at once. | Not planned; Ravni to decide if a centre-wide limit is wanted |
 | The demo clock banner on a tablet shows the time it had when the page loaded; it catches up at the next page load. The room screen itself uses the moved clock at once. | Not planned; it's a testing tool |
 | On the tablet, a child's report shows only today's entries, so an entry can be changed or removed only on the day. There is no office screen for reports yet. | Not planned yet; Ravni to decide |
+| Menus are entered a week at a time (typed, or uploaded as CSV) and reach the classroom tablets only. Families don't see them yet, and nothing checks a menu against children's allergies. | Monthly menus with allergy checks, published to families: Milestone 2.6 |
 | Interactive pages arrive prerendered, then render again when Blazor starts. A choice made in the organisation menu in that first moment is put back. | Not planned; noted for the pilot |
 
 ## Unverified facts in code

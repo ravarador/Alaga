@@ -1,4 +1,4 @@
-using Alaga.Data.Entities;
+﻿using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Shared.Children;
 
@@ -50,14 +50,20 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="UnlockedBy">The staff member who unlocked the tablet, or null.</param>
 /// <param name="Events">The day's stored attendance events.</param>
 /// <param name="Reports">The day's stored daily report entries, corrections included (Milestone 1.3, task 2).</param>
+/// <param name="Menu">The centre's menu for the day, which pre-fills meal entries (Milestone 1.3, task 3).</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
     GuardRules Rules, Guid? UnlockedBy, IReadOnlyList<AttendanceRecord> Events,
-    IReadOnlyList<ReportEntryRecord>? Reports = null)
+    IReadOnlyList<ReportEntryRecord>? Reports = null, IReadOnlyList<MenuMeal>? Menu = null)
 {
     public IReadOnlyList<ReportEntryRecord> ReportEntries => Reports ?? [];
+
+    public IReadOnlyList<MenuMeal> TodaysMenu => Menu ?? [];
 }
+
+/// <summary>One meal on the day's menu: what is served for lunch, for example.</summary>
+public sealed record MenuMeal(MealKind Meal, string Food);
 
 public sealed record ClassroomRoom(Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity, RestPeriod? RestPeriod = null);
 
