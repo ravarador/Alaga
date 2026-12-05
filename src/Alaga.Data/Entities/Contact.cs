@@ -35,5 +35,21 @@ public class Contact : ITenantOwned
 
     public DateTimeOffset CreatedAtUtc { get; set; }
 
+    /// <summary>
+    /// The guardian turned off daily report emails (Milestone 1.5, task 3). The report still shows
+    /// on their page. The guardian changes these on their email settings page; supply alerts
+    /// always go by email.
+    /// </summary>
+    public bool ReportEmailsOff { get; set; }
+
+    /// <summary>The guardian turned off emails of the centre's replies to their messages.</summary>
+    public bool MessageEmailsOff { get; set; }
+
+    /// <summary>The guardian turned off announcement emails.</summary>
+    public bool AnnouncementEmailsOff { get; set; }
+
+    /// <summary>The guardian turned off emails about new photos of their child.</summary>
+    public bool PhotoEmailsOff { get; set; }
+
     public List<ChildContact> Children { get; } = [];
 }

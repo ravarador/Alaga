@@ -106,6 +106,8 @@ public class AlagaDbContext(
 
     public DbSet<Announcement> Announcements => Set<Announcement>();
 
+    public DbSet<PhotoEmailSend> PhotoEmailSends => Set<PhotoEmailSend>();
+
     public DbSet<AnnouncementRecipient> AnnouncementRecipients => Set<AnnouncementRecipient>();
 
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
@@ -989,6 +991,35 @@ public class AlagaDbContext(
             // A child's family is reached once per announcement.
             entity.HasIndex(e => new { e.AnnouncementId, e.ChildId }).IsUnique();
             entity.HasIndex(e => e.ChildId);
+        });
+
+        modelBuilder.Entity<PhotoEmailSend>(entity =>
+        {
+            entity.ToTable("PhotoEmailSends");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Each send follows one earlier send of the same child, or is the child's first: two
+            // servers that both decide to send can't both record it. The filter EF Core adds to a
+            // unique index on a nullable column is taken off, so the first send is unique too
+            // (SQL Server counts NULLs as equal in a unique index).
+            entity.HasIndex(e => new { e.ChildId, e.PreviousSendId }).IsUnique().HasFilter(null);
+            entity.HasIndex(e => new { e.ChildId, e.SentAtUtc });
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

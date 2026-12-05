@@ -137,7 +137,7 @@ public sealed class MessageService(
         await AddAsync(db, child, message, cancellationToken);
         changes?.Publish(child.CentreId);
 
-        var to = (await ReportSending.FamilyEmailsAsync(db, [childId], cancellationToken))[childId]
+        var to = (await ReportSending.FamilyEmailsAsync(db, [childId], FamilyEmail.Message, cancellationToken))[childId]
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         var linkBase = configuration[ScheduledReportSender.PublicBaseUrlSetting];

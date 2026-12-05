@@ -1,0 +1,69 @@
+.back {
+    margin: 0 0 1rem;
+}
+
+.settings {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 36rem;
+}
+
+fieldset {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid #d0d7de;
+    border-radius: 10px;
+}
+
+legend {
+    font-weight: 600;
+    padding: 0 0.25rem;
+}
+
+label {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    min-height: 2.5rem;
+}
+
+input[type=checkbox] {
+    width: 1.4rem;
+    height: 1.4rem;
+    accent-color: #0f5e5a;
+}
+
+.muted {
+    color: #59636e;
+    margin: 0;
+}
+
+.status {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    color: #1a5e2a;
+}
+
+.error {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+}
+
+button {
+    justify-self: start;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.6rem 1rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}

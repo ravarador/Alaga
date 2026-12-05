@@ -33,6 +33,10 @@
     text-decoration: underline;
 }
 
+.settings-link {
+    margin-top: 1.5rem;
+}
+
 .muted {
     color: #59636e;
 }

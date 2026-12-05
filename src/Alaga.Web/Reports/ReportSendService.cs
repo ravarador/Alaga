@@ -14,7 +14,7 @@ public sealed record ReportCentre(Guid Id, string Name, string TimeZoneId, TimeO
 
 /// <summary>One child's report today, as the Daily reports page lists it.</summary>
 /// <param name="LastSentAtUtc">When it was last sent, or null when it hasn't been.</param>
-/// <param name="FamilyEmails">How many guardians it would be emailed to.</param>
+/// <param name="FamilyEmails">How many guardians it would be emailed to: those who haven't turned report emails off.</param>
 public sealed record ReportRow(
     Guid ChildId, string Name, int Entries, DateTimeOffset? LastSentAtUtc, bool LastSentScheduled, int FamilyEmails);
 
@@ -64,7 +64,7 @@ public sealed class ReportSendService(
             .ToDictionary(g => g.Key, g => g.OrderBy(s => s.SentAtUtc).Last());
         var emails = (await db.ChildContacts.AsNoTracking()
                 .Where(l => ids.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
-                    && l.Contact.Email != null && l.Contact.Email != "")
+                    && l.Contact.Email != null && l.Contact.Email != "" && !l.Contact.ReportEmailsOff)
                 .Select(l => new { l.ChildId, l.Contact.Email })
                 .ToListAsync(cancellationToken))
             .GroupBy(l => l.ChildId)

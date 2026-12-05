@@ -18,7 +18,8 @@ public sealed class DemoClockService(
     CurrentUser currentUser,
     ClassroomChanges? changes = null,
     Reports.ReportSendSchedule? reportSends = null,
-    Announcements.AnnouncementWake? announcements = null)
+    Announcements.AnnouncementWake? announcements = null,
+    Photos.PhotoEmailWake? photoEmails = null)
 {
     /// <summary>The stored setting, or null when the clock shows the real time. Also puts the clock there.</summary>
     public async Task<DemoClockSetting?> LoadAsync(CancellationToken cancellationToken = default)
@@ -64,6 +65,7 @@ public sealed class DemoClockService(
         // A clock moved past a centre's send time sends its reports now, not at the next check.
         reportSends?.Nudge();
         announcements?.Nudge();
+        photoEmails?.Nudge();
         return null;
     }
 
@@ -76,6 +78,7 @@ public sealed class DemoClockService(
         changes?.PublishAll();
         reportSends?.Nudge();
         announcements?.Nudge();
+        photoEmails?.Nudge();
     }
 
     private string SetByName() =>
