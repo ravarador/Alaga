@@ -114,4 +114,24 @@ public class MenuFileTests
     {
         Assert.Throws<ArgumentException>(() => MenuFile.Read("Day,Lunch", Monday.AddDays(1)));
     }
+
+    [Fact]
+    public void TheSampleMenu_ForTheChecklist_FillsAWeekdayWeek_WithNoProblems()
+    {
+        // Milestone 1.3, task 6: the sample file the 1.3 checklist uploads ("Upload this week's menu").
+        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "sample-menu-week.csv"));
+
+        var upload = MenuFile.Read(text, Monday);
+
+        Assert.Empty(upload.Problems);
+        Assert.Empty(upload.IgnoredColumns);
+        Assert.Equal(15, upload.Cells.Count(c => c.Food is not null));
+        Assert.Equal(
+            ["Chicken and vegetable soup, bread roll", "Pasta with tomato sauce, green beans", "Rice with lentil curry, cucumber",
+             "Fish cakes, mashed potato and peas", "Bean and cheese quesadilla, salsa, corn"],
+            upload.Cells.Where(c => c.Meal == MealKind.Lunch).OrderBy(c => c.Date).Select(c => c.Food));
+        Assert.All(upload.Cells, c => Assert.InRange(c.Date, Monday, Monday.AddDays(4)));
+        // Maya, in the demo data, has a severe peanut allergy: the sample menu has no nuts.
+        Assert.DoesNotContain(upload.Cells, c => c.Food is { } food && food.Contains("nut", StringComparison.OrdinalIgnoreCase));
+    }
 }
