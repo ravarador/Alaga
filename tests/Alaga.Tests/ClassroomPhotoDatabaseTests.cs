@@ -91,6 +91,8 @@ public class ClassroomPhotoDatabaseTests(AspireAppFixture fixture) : IDisposable
 
         var kept = await new FileSystemPhotoStore(storeRoot).ReadAsync(place.Organisation.Id, photo.Id);
         Assert.NotNull(kept);
+        // The phone's EXIF block (orientation, camera, date) isn't kept.
+        Assert.DoesNotContain("Exif", System.Text.Encoding.Latin1.GetString(kept));
         using (var codec = SKCodec.Create(new SKMemoryStream(kept)))
         {
             Assert.Equal(SKEncodedImageFormat.Jpeg, codec.EncodedFormat);
