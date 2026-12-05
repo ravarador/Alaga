@@ -1,4 +1,4 @@
-@page "/app/family/{ChildId:guid}"
+﻿@page "/app/family/{ChildId:guid}"
 @attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
 @attribute [ExcludeFromInteractiveRouting]
 @using Alaga.Web.Children
@@ -60,6 +60,23 @@ else
         }
     </section>
 
+    <section aria-labelledby="reports-heading">
+        <h2 id="reports-heading">Daily reports</h2>
+        @if (reportDays.Count == 0)
+        {
+            <p data-testid="no-reports">No daily reports have been sent yet. The centre sends each day's report in the evening.</p>
+        }
+        else
+        {
+            <ul class="report-days" data-testid="report-days">
+                @foreach (var day in reportDays)
+                {
+                    <li><a href="@Alaga.Web.Reports.ReportSending.FamilyReportPath(child.Id, day).TrimStart('/')">@day.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</a></li>
+                }
+            </ul>
+        }
+    </section>
+
     <p class="muted" data-testid="family-change-note">Something wrong or missing? Tell the centre's director, who can change it.</p>
 }
 
@@ -67,9 +84,11 @@ else
     [Parameter] public Guid ChildId { get; set; }
 
     private FamilyChild? child;
+    private IReadOnlyList<DateOnly> reportDays = [];
 
     protected override async Task OnParametersSetAsync()
     {
         child = await FamilyData.LoadMyChildAsync(ChildId);
+        reportDays = child is null ? [] : await FamilyData.SentReportDaysAsync(ChildId);
     }
 }

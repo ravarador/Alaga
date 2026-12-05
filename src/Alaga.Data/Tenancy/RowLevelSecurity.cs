@@ -41,5 +41,6 @@ public static class RowLevelSecurity
         ("TabletUnlocks", "OrganisationId"),
         ("ReportEntries", "OrganisationId"),
         ("MenuItems", "OrganisationId"),
+        ("ReportSends", "OrganisationId"),
     ];
 }

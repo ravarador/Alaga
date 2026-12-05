@@ -53,7 +53,7 @@ public static class AuditWords
     private static readonly HashSet<string> QuietWhenEmpty = new(StringComparer.Ordinal)
     {
         "ProfilePhotoId", "RestPeriodStartsAt", "RestPeriodMinutes", "OpensAt", "ClosesAt",
-        "PinHash", "RevokedAtUtc",
+        "PinHash", "RevokedAtUtc", "ReportSendTime",
     };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
@@ -89,6 +89,7 @@ public static class AuditWords
         ["IsOpen24Hours"] = "Open 24 hours",
         ["RestPeriodStartsAt"] = "Rest period starts",
         ["RestPeriodMinutes"] = "Rest period (minutes)",
+        ["ReportSendTime"] = "Daily report send time",
         ["Date"] = "Day",
         ["Meal"] = "Meal",
         ["Food"] = "Food",
@@ -113,6 +114,10 @@ public static class AuditWords
         if (entityType == "ReportEntry")
         {
             return DescribeReportEntry(changes, currentName);
+        }
+        if (entityType == "ReportSend")
+        {
+            return DescribeReportSend(changes, currentName);
         }
         var thing = Things.GetValueOrDefault(entityType, entityType);
         var nameField = NameFields.GetValueOrDefault(entityType, "Name");
@@ -252,6 +257,37 @@ public static class AuditWords
         return (summary, details);
     }
 
+    /// <summary>
+    /// A daily report sent to a family (Milestone 1.3, task 4): "Daily report sent: Maya Santos,
+    /// Monday, December 7, 2026". <paramref name="child"/> is the child's name.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeReportSend(
+        Dictionary<string, Dictionary<string, string?>> changes, string? child)
+    {
+        var day = DateOnly.TryParse(Value(changes, "Date", "new"), System.Globalization.CultureInfo.InvariantCulture, out var date)
+            ? $", {date.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)}"
+            : "";
+        var details = new List<string>();
+        if (Value(changes, "IsScheduled", "new") == "true")
+        {
+            details.Add("Sent by the scheduled send");
+        }
+        if (int.TryParse(Value(changes, "EntryCount", "new"), out var entries))
+        {
+            details.Add($"Entries: {entries}");
+        }
+        if (int.TryParse(Value(changes, "EmailCount", "new"), out var emails))
+        {
+            details.Add(emails switch
+            {
+                0 => "No guardian email on file: on their page only",
+                1 => "Emailed to 1 guardian",
+                _ => $"Emailed to {emails} guardians",
+            });
+        }
+        return ($"Daily report sent: {child ?? "a child"}{day}", details);
+    }
+
     /// <summary>The entry as the audit log stored it, rebuilt to put into words.</summary>
     private static Alaga.Ratios.ReportEntryRecord? ReportEntryFrom(Dictionary<string, Dictionary<string, string?>> changes, Alaga.Ratios.ReportEntryKind kind)
     {
@@ -312,7 +348,7 @@ public static class AuditWords
         // The id names a file only staff can open; the log says a photo was set, not which.
         _ when field == "ProfilePhotoId" => "a photo",
         _ when field == "TimeZoneId" => OpeningHours.TimeZones.FirstOrDefault(z => z.Id == value).Name ?? value,
-        _ when field is "OpensAt" or "ClosesAt" or "RestPeriodStartsAt" && TimeOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var time) => time.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture),
+        _ when field is "OpensAt" or "ClosesAt" or "RestPeriodStartsAt" or "ReportSendTime" && TimeOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var time) => time.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture),
         _ when field == "AgeGroup" && Enum.TryParse<AgeGroup>(value, out var ageGroup) => AgeGroupNames.Describe(ageGroup),
         _ when field == "Role" && Enum.TryParse<Role>(value, out var role) => RoleNames.Of(role),
         _ when field == "Province" && value.Trim() == Provinces.Ontario => "Ontario",
@@ -509,20 +545,20 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 }
             }
         }
-        // A daily report entry is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType == "ReportEntry")
-            .Select(e => (e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
+        // A daily report entry, or a report sent, is named by its child.
+        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend")
+            .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         var reportChildIds = reportChildren.Select(r => r.Child).OfType<Guid>().Distinct().ToList();
         if (reportChildIds.Count > 0)
         {
             var childNames = await db.Children.Where(c => reportChildIds.Contains(c.Id))
                 .ToDictionaryAsync(c => c.Id, c => c.FirstName + " " + c.LastName, cancellationToken);
-            foreach (var (entityId, child) in reportChildren)
+            foreach (var (entityType, entityId, child) in reportChildren)
             {
                 if (child is { } c && childNames.TryGetValue(c, out var name))
                 {
-                    names[("ReportEntry", entityId)] = name;
+                    names[(entityType, entityId)] = name;
                 }
             }
         }
@@ -547,6 +583,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
             "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
+            "ReportSend" => AuditWords.CentreIn(entry.Changes),
             // A menu item taken off the menu is gone, so a change before then finds its centre
             // in the entry that added it.
             "MenuItem" => AuditWords.CentreIn(entry.Changes)

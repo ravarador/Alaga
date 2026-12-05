@@ -103,6 +103,10 @@ builder.Services.AddScoped<Alaga.Web.Family.FamilyService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
 builder.Services.AddScoped<Alaga.Web.Reports.ReportService>();
 builder.Services.AddScoped<Alaga.Web.Menus.MenuService>();
+// Daily reports go to families at each centre's send time (Milestone 1.3, task 4).
+builder.Services.AddScoped<Alaga.Web.Reports.ReportSendService>();
+builder.Services.AddSingleton<Alaga.Web.Reports.ReportSendSchedule>();
+builder.Services.AddHostedService<Alaga.Web.Reports.ScheduledReportSender>();
 builder.Services.AddScoped<Alaga.Web.Tablets.TabletService>();
 builder.Services.AddScoped<Alaga.Shared.Classroom.IClassroomStore, Alaga.Web.Classroom.ServerClassroomStore>();
 builder.Services.AddSingleton<Alaga.Web.Classroom.ClassroomChanges>();

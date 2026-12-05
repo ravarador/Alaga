@@ -164,4 +164,30 @@ public class AuditWordsTests
         Assert.Equal("Changed menu item Lentil soup", summary);
         Assert.Equal(["Food: Pasta → Lentil soup"], details);
     }
+
+    [Fact]
+    public void AReportSent_SaysWhoseAndWhichDay_AndHowItWent()
+    {
+        // Milestone 1.3, task 4.
+        var scheduled = $$$"""
+            {"CentreId":{"new":"{{{CentreId}}}"},"ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000002"},"Date":{"new":"2026-12-07"},
+             "EmailCount":{"new":2},"EntryCount":{"new":5},"IsScheduled":{"new":true},"SentAtUtc":{"new":"2026-12-07T22:30:00+00:00"}}
+            """;
+        var (summary, details) = AuditWords.Describe("ReportSend", AuditAction.Added, scheduled, currentName: "Maya Santos");
+        Assert.Equal("Daily report sent: Maya Santos, Monday, December 7, 2026", summary);
+        Assert.Equal(["Sent by the scheduled send", "Entries: 5", "Emailed to 2 guardians"], details);
+
+        var byHand = """{"Date":{"new":"2026-12-07"},"EmailCount":{"new":0},"EntryCount":{"new":1},"IsScheduled":{"new":false}}""";
+        (summary, details) = AuditWords.Describe("ReportSend", AuditAction.Added, byHand, currentName: null);
+        Assert.Equal("Daily report sent: a child, Monday, December 7, 2026", summary);
+        Assert.Equal(["Entries: 1", "No guardian email on file: on their page only"], details);
+    }
+
+    [Fact]
+    public void ACentresSendTime_IsShownAsALocalTime()
+    {
+        var changes = """{"ReportSendTime":{"old":null,"new":"17:30:00"}}""";
+        var (_, details) = AuditWords.Describe("Centre", AuditAction.Modified, changes, currentName: "Main Street");
+        Assert.Equal(["Daily report send time: none → 5:30 PM"], details);
+    }
 }

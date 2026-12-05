@@ -166,7 +166,7 @@ public sealed class ReportService(
     }
 
     /// <summary>The entries recorded between two instants, and every later correction of them, with who recorded each.</summary>
-    private static async Task<List<ReportEntryRecord>> EntriesInAsync(
+    internal static async Task<List<ReportEntryRecord>> EntriesInAsync(
         AlagaDbContext db, Guid centreId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
     {
         var entries = await db.ReportEntries.AsNoTracking()
@@ -198,7 +198,7 @@ public sealed class ReportService(
         ChildrenAccess.CanSee(currentUser.User, centreId) || TabletClaims.CentreIdOf(currentUser.User) == centreId;
 
     /// <summary>The children checked in at the centre between two instants, by events that weren't undone.</summary>
-    private static async Task<HashSet<Guid>> CheckedInAsync(
+    internal static async Task<HashSet<Guid>> CheckedInAsync(
         AlagaDbContext db, Guid centreId, DateTimeOffset from, DateTimeOffset until, Guid? childId, CancellationToken cancellationToken)
     {
         var events = db.AttendanceEvents.AsNoTracking().Where(e => e.CentreId == centreId);

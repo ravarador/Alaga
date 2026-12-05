@@ -1,4 +1,4 @@
-using Alaga.Data.Rules;
+﻿using Alaga.Data.Rules;
 using Alaga.Data.Tenancy;
 
 namespace Alaga.Data.Entities;
@@ -35,6 +35,12 @@ public class Centre : ITenantOwned
 
     /// <summary>A 24-hour centre: no opening or closing time, and reduced ratios only at rest (s. 8(4)).</summary>
     public bool IsOpen24Hours { get; set; }
+
+    /// <summary>
+    /// When each day's daily reports go to families, local time in <see cref="TimeZoneId"/>
+    /// (Milestone 1.3, task 4). Null when the centre sends them only by hand.
+    /// </summary>
+    public TimeOnly? ReportSendTime { get; set; }
 
     public DateTimeOffset CreatedAtUtc { get; set; }
 

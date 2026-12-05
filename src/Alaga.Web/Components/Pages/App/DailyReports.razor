@@ -1,0 +1,230 @@
+@page "/app/reports"
+@attribute [Authorize(Policy = AppAreas.ReportsPolicy)]
+@using System.Globalization
+@using Alaga.Web.Reports
+@inject ReportSendService Reports
+@inject NavigationManager Navigation
+
+@* Milestone 1.3, task 4. A director sets when the centre's daily reports go to families each
+   day, sees today's reports and which were sent, and can send them now with one tap. *@
+
+<PageTitle>Daily reports · @Product.Name</PageTitle>
+<h1>Daily reports</h1>
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="no-centres">There are no centres whose daily reports you send.</p>
+}
+else
+{
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="reports-status">@status</p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="reports-error">@error</p>
+    }
+
+    @if (centres.Count > 1)
+    {
+        <label for="reports-centre">Centre</label>
+        <select id="reports-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
+            @foreach (var centre in centres)
+            {
+                <option value="@centre.Id">@centre.Name</option>
+            }
+        </select>
+    }
+
+    <section class="send-time" aria-labelledby="send-time-heading">
+        <h2 id="send-time-heading">Send time</h2>
+        <p data-testid="send-time-now">@SendTimeText</p>
+        <label for="send-time">Send each day's reports at</label>
+        <div class="send-time-row">
+            <input id="send-time" type="time" value="@sendTime" @onchange="e => sendTime = e.Value?.ToString()" disabled="@busy" />
+            <button type="button" @onclick="SaveSendTimeAsync" disabled="@busy">Save the send time</button>
+            @if (Current?.SendTime is not null)
+            {
+                <button type="button" class="secondary" @onclick="TurnOffAsync" disabled="@busy">Send only by hand</button>
+            }
+        </div>
+        <p class="hint">At this time each report that has something in it and wasn't sent yet goes to the child's guardians: on their page in Alaga, and by email to each guardian with an email address. A report whose first entry comes later goes within a minute of it.</p>
+    </section>
+
+    <section aria-labelledby="today-heading">
+        <h2 id="today-heading">Today, @Current!.Today.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)</h2>
+        @if (rows is null)
+        {
+            <p>Loading…</p>
+        }
+        else if (rows.Count == 0)
+        {
+            <p data-testid="no-reports">No child is checked in today, so there are no reports yet.</p>
+        }
+        else
+        {
+            <button type="button" @onclick="() => SendAsync(null)" disabled="@(busy || !rows.Any(r => r.Entries > 0 && r.LastSentAtUtc is null))">Send today's reports now</button>
+            <table class="reports" data-testid="reports">
+                <thead>
+                    <tr><th scope="col">Child</th><th scope="col">Entries</th><th scope="col">Sent</th><th scope="col">Family email</th><th scope="col"><span class="visually-hidden">Send</span></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        <tr data-testid="report-row">
+                            <th scope="row">@row.Name</th>
+                            <td>@row.Entries</td>
+                            <td data-testid="report-sent">@SentText(row)</td>
+                            <td>@(row.FamilyEmails switch { 0 => "None on file", 1 => "1 guardian", var n => $"{n} guardians" })</td>
+                            <td>
+                                @if (row.Entries > 0)
+                                {
+                                    <button type="button" class="secondary" aria-label="@($"{(row.LastSentAtUtc is null ? "Send" : "Send again")} {row.Name}'s report")"
+                                            @onclick="() => SendAsync(row.ChildId)" disabled="@busy">@(row.LastSentAtUtc is null ? "Send" : "Send again")</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<ReportCentre>? centres;
+    private Guid centreId;
+    private IReadOnlyList<ReportRow>? rows;
+    private string? sendTime;
+    private bool busy;
+    private string? status;
+    private string? error;
+
+    private ReportCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
+
+    private TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(Current!.TimeZoneId);
+
+    private string SendTimeText => Current?.SendTime is { } at
+        ? $"Reports go to families at {at.ToString("h:mm tt", CultureInfo.InvariantCulture)} each day, {Alaga.Data.Rules.OpeningHours.TimeZones.FirstOrDefault(z => z.Id == Current.TimeZoneId).Name ?? Current.TimeZoneId}."
+        : "No send time is set: reports go only when someone sends them here.";
+
+    protected override async Task OnInitializedAsync()
+    {
+        centres = await Reports.CentresAsync();
+        if (centres.Count > 0)
+        {
+            centreId = centres[0].Id;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        centres = await Reports.CentresAsync();
+        sendTime = Current?.SendTime?.ToString("HH:mm", CultureInfo.InvariantCulture);
+        rows = await Reports.TodayAsync(centreId);
+    }
+
+    private async Task ChangeCentreAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var chosen))
+        {
+            centreId = chosen;
+            status = error = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task SaveSendTimeAsync()
+    {
+        status = error = null;
+        if (!TimeOnly.TryParseExact(sendTime, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
+        {
+            error = "Enter the time to send the reports.";
+            return;
+        }
+        await RunAsync(async () =>
+        {
+            error = await Reports.SetSendTimeAsync(centreId, at);
+            if (error is null)
+            {
+                await LoadAsync();
+                status = $"Send time saved: {at.ToString("h:mm tt", CultureInfo.InvariantCulture)}.";
+            }
+        });
+    }
+
+    private async Task TurnOffAsync()
+    {
+        status = error = null;
+        await RunAsync(async () =>
+        {
+            error = await Reports.SetSendTimeAsync(centreId, null);
+            if (error is null)
+            {
+                await LoadAsync();
+                status = "No send time now: reports go only when someone sends them.";
+            }
+        });
+    }
+
+    private async Task SendAsync(Guid? childId)
+    {
+        status = error = null;
+        await RunAsync(async () =>
+        {
+            var result = await Reports.SendTodayAsync(centreId, childId, Navigation.BaseUri);
+            await LoadAsync();
+            status = Describe(result);
+            if (result.Problems.Count > 0)
+            {
+                error = string.Join(" ", result.Problems);
+            }
+        });
+    }
+
+    private async Task RunAsync(Func<Task> work)
+    {
+        busy = true;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private string SentText(ReportRow row) => row.LastSentAtUtc is { } at
+        ? $"{at.ToOffset(Zone.GetUtcOffset(at)).ToString("h:mm tt", CultureInfo.InvariantCulture)}{(row.LastSentScheduled ? ", scheduled" : "")}"
+        : row.Entries == 0 ? "Nothing to send yet" : "Not sent";
+
+    private static string Describe(ReportSendResult result)
+    {
+        var parts = new List<string>
+        {
+            result.Sent == 0 ? "No reports sent." : $"Sent {Count(result.Sent, "report", "reports")}, {Count(result.Emails, "email", "emails")}.",
+        };
+        if (result.NoEmail > 0)
+        {
+            parts.Add($"{Count(result.NoEmail, "family has", "families have")} no email on file and will see it in Alaga only.");
+        }
+        if (result.Empty > 0)
+        {
+            parts.Add($"{Count(result.Empty, "report has", "reports have")} nothing in it yet.");
+        }
+        if (result.AlreadySent > 0)
+        {
+            parts.Add($"{Count(result.AlreadySent, "report was", "reports were")} already sent.");
+        }
+        return string.Join(" ", parts);
+    }
+
+    private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
+}

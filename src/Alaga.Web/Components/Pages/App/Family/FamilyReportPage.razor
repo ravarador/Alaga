@@ -1,0 +1,55 @@
+@page "/app/family/{ChildId:guid}/reports/{Date}"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Shared.Reports
+@using Alaga.Web.Family
+@inject FamilyService FamilyData
+
+@* Milestone 1.3, task 4: one day's daily report, for the child's guardians, once the centre sent
+   it. It shows the report as it stands, so a correction made after sending shows too. *@
+
+<PageTitle>@(report is null ? "Daily report" : $"{report.ChildName}'s day") · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(report?.ChildName ?? "Back")</a></p>
+
+@if (report is null)
+{
+    <h1>Report not found</h1>
+    <p data-testid="report-not-found">There's no sent report here that you can see.</p>
+}
+else
+{
+    <h1 data-testid="report-heading">@report.ChildName's day</h1>
+    <p class="muted">@report.CentreName, @report.Date.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)</p>
+    @if (report.Entries.Count == 0)
+    {
+        <p data-testid="report-empty">Nothing is in this report now.</p>
+    }
+    else
+    {
+        <ul class="report" data-testid="family-report">
+            @foreach (var entry in report.Entries)
+            {
+                <li data-testid="family-report-entry">
+                    <span class="time">@ReportWords.Time(entry.ShownAtUtc, report.TimeZone)</span>
+                    <span class="what">@ReportWords.Describe(entry, report.TimeZone)</span>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [Parameter] public Guid ChildId { get; set; }
+
+    [Parameter] public string? Date { get; set; }
+
+    private FamilyReport? report;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        report = DateOnly.TryParseExact(Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? await FamilyData.ReportAsync(ChildId, day)
+            : null;
+    }
+}
