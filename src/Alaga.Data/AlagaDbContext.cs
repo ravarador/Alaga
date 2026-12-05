@@ -104,6 +104,10 @@ public class AlagaDbContext(
 
     public DbSet<Message> Messages => Set<Message>();
 
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+
+    public DbSet<AnnouncementRecipient> AnnouncementRecipients => Set<AnnouncementRecipient>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -922,6 +926,69 @@ public class AlagaDbContext(
 
             // A conversation's messages, in order.
             entity.HasIndex(e => new { e.ThreadId, e.SentAtUtc });
+        });
+
+        modelBuilder.Entity<Announcement>(entity =>
+        {
+            entity.ToTable("Announcements", t =>
+            {
+                t.HasCheckConstraint("CK_Announcements_Title", "LEN([Title]) > 0");
+                t.HasCheckConstraint("CK_Announcements_Text", "LEN([Text]) > 0");
+                // Sent or cancelled, never both.
+                t.HasCheckConstraint("CK_Announcements_SentOrCancelled", "[SentAtUtc] IS NULL OR [CancelledAtUtc] IS NULL");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Title).HasMaxLength(Announcement.MaxTitleLength);
+            entity.Property(e => e.Text).HasMaxLength(Announcement.MaxTextLength);
+            entity.Property(e => e.TimeZoneId).HasMaxLength(64);
+            entity.Property(e => e.CreatedByName).HasMaxLength(Announcement.MaxNameLength);
+            entity.Property(e => e.CancelledByName).HasMaxLength(Announcement.MaxNameLength);
+            entity.Property(e => e.SendAtLocal).HasColumnType("datetime2(0)");
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must be the announcement's own organisation's.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The room must be the announcement's centre's, as a child's room is the child's centre's.
+            entity.HasOne<Room>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // The ones still to go, for the send.
+            entity.HasIndex(e => new { e.SentAtUtc, e.CancelledAtUtc });
+            entity.HasIndex(e => new { e.CentreId, e.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<AnnouncementRecipient>(entity =>
+        {
+            entity.ToTable("AnnouncementRecipients");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne(e => e.Announcement)
+                .WithMany(a => a.Recipients)
+                .HasForeignKey(e => new { e.OrganisationId, e.AnnouncementId })
+                .HasPrincipalKey(a => new { a.OrganisationId, a.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A child's family is reached once per announcement.
+            entity.HasIndex(e => new { e.AnnouncementId, e.ChildId }).IsUnique();
+            entity.HasIndex(e => e.ChildId);
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

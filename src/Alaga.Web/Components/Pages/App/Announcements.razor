@@ -1,0 +1,239 @@
+@page "/app/announcements"
+@attribute [Authorize(Policy = AppAreas.AnnouncementsPolicy)]
+@using System.Globalization
+@using Alaga.Web.Announcements
+@inject AnnouncementService AnnouncementData
+@inject NavigationManager Navigation
+
+@* Milestone 1.5, task 2. A director writes an announcement to every family at the centre or to
+   one room's, and sends it now or at a local date and time at the centre. Families see it on
+   their pages and get it by email. One still to go can be cancelled. *@
+
+<PageTitle>Announcements · @Product.Name</PageTitle>
+<h1>Announcements</h1>
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="no-centres">There are no centres whose announcements you send.</p>
+}
+else
+{
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="announcements-status">@status</p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="announcements-error">@error</p>
+    }
+
+    @if (centres.Count > 1)
+    {
+        <label for="announcement-centre">Centre</label>
+        <select id="announcement-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
+            @foreach (var centre in centres)
+            {
+                <option value="@centre.Id">@centre.Name</option>
+            }
+        </select>
+    }
+
+    <section class="write" aria-labelledby="write-heading">
+        <h2 id="write-heading">Write an announcement</h2>
+        <label for="announcement-to">To</label>
+        <select id="announcement-to" value="@(roomId?.ToString() ?? "")" @onchange="e => roomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@busy">
+            <option value="">Every family at @Current!.Name</option>
+            @foreach (var room in Current.Rooms)
+            {
+                <option value="@room.Id">The families in @room.Name</option>
+            }
+        </select>
+
+        <label for="announcement-title">Title</label>
+        <input id="announcement-title" maxlength="@Alaga.Data.Entities.Announcement.MaxTitleLength" @bind="title" @bind:event="oninput" disabled="@busy" placeholder="For example, Closed on Monday for the holiday" />
+
+        <label for="announcement-text">Announcement</label>
+        <textarea id="announcement-text" rows="5" maxlength="@Alaga.Data.Entities.Announcement.MaxTextLength" @bind="text" @bind:event="oninput" disabled="@busy"></textarea>
+
+        <fieldset>
+            <legend>When</legend>
+            <label class="check"><input type="radio" name="announcement-when" id="when-now" checked="@(!later)" @onchange="() => later = false" disabled="@busy" /> Now</label>
+            <label class="check"><input type="radio" name="announcement-when" id="when-later" checked="@later" @onchange="() => later = true" disabled="@busy" /> At a set time</label>
+            @if (later)
+            {
+                <div class="when-row">
+                    <label for="announcement-date">Day</label>
+                    <input id="announcement-date" type="date" value="@date" @onchange="e => date = e.Value?.ToString()" disabled="@busy" />
+                    <label for="announcement-time">Time</label>
+                    <input id="announcement-time" type="time" value="@sendTime" @onchange="e => sendTime = e.Value?.ToString()" disabled="@busy" />
+                </div>
+                <p class="hint">Local time at @Current.Name (@ZoneName). It goes within a minute of that time.</p>
+            }
+        </fieldset>
+
+        <div class="actions">
+            <button type="button" @onclick="SendAsync" disabled="@busy">@(later ? "Schedule the announcement" : "Send the announcement now")</button>
+        </div>
+        <p class="hint">Families see it on their pages in Alaga for @((int)AnnouncementService.ShownFor.TotalDays) days, and each guardian with an email address gets it by email. Guardians who may not pick a child up don't.</p>
+    </section>
+
+    <section aria-labelledby="list-heading">
+        <h2 id="list-heading">Sent and scheduled</h2>
+        @if (rows is null)
+        {
+            <p>Loading…</p>
+        }
+        else if (rows.Count == 0)
+        {
+            <p data-testid="no-announcements">No announcements yet.</p>
+        }
+        else
+        {
+            <ul class="announcements" data-testid="announcements">
+                @foreach (var row in rows)
+                {
+                    <li data-testid="announcement" class="@(row.SentAtUtc is null && row.CancelledAtUtc is null ? "waiting" : "")">
+                        <strong data-testid="announcement-title">@row.Title</strong>
+                        <span class="muted" data-testid="announcement-state">@StateText(row)</span>
+                        <p>@row.Text</p>
+                        @if (row.SentAtUtc is null && row.CancelledAtUtc is null)
+                        {
+                            <button type="button" class="secondary" aria-label="@($"Cancel {row.Title}")" @onclick="() => CancelAsync(row)" disabled="@busy">Cancel</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<AnnouncementCentre>? centres;
+    private Guid centreId;
+    private IReadOnlyList<AnnouncementRow>? rows;
+    private Guid? roomId;
+    private string? title;
+    private string? text;
+    private bool later;
+    private string? date;
+    private string? sendTime;
+    private bool busy;
+    private string? status;
+    private string? error;
+
+    private AnnouncementCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
+
+    private string ZoneName => Alaga.Data.Rules.OpeningHours.TimeZones.FirstOrDefault(z => z.Id == Current!.TimeZoneId).Name ?? Current!.TimeZoneId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        centres = await AnnouncementData.CentresAsync();
+        if (centres.Count > 0)
+        {
+            centreId = centres[0].Id;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        centres = await AnnouncementData.CentresAsync();
+        rows = await AnnouncementData.ListAsync(centreId);
+        if (date is null && Current is { } centre)
+        {
+            date = DateOnly.FromDateTime(centre.NowLocal).AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            sendTime = "08:00";
+        }
+    }
+
+    private async Task ChangeCentreAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var chosen))
+        {
+            centreId = chosen;
+            roomId = null;
+            status = error = null;
+            await LoadAsync();
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        status = error = null;
+        DateOnly? day = null;
+        TimeOnly? at = null;
+        if (later)
+        {
+            if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+                || !TimeOnly.TryParseExact(sendTime, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
+            {
+                error = "Choose the day and the time to send it.";
+                return;
+            }
+            day = d;
+            at = t;
+        }
+        busy = true;
+        try
+        {
+            var (problem, sent) = await AnnouncementData.CreateAsync(new AnnouncementInput(centreId, roomId, title, text, day, at), Navigation.BaseUri);
+            if (problem is not null)
+            {
+                error = problem;
+                return;
+            }
+            status = sent is null
+                ? $"Scheduled for {AnnouncementService.Describe(day!.Value.ToDateTime(new TimeOnly(at!.Value.Hour, at.Value.Minute)))}."
+                : $"Sent{(sent.Emails == 1 ? ", with 1 email" : $", with {sent.Emails} emails")}.";
+            if (sent?.Problems.Count > 0)
+            {
+                error = string.Join(" ", sent.Problems);
+            }
+            title = text = null;
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task CancelAsync(AnnouncementRow row)
+    {
+        status = error = null;
+        busy = true;
+        try
+        {
+            error = await AnnouncementData.CancelAsync(row.Id);
+            if (error is null)
+            {
+                status = $"Cancelled \"{row.Title}\".";
+            }
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string StateText(AnnouncementRow row)
+    {
+        var to = row.RoomName is null ? "every family" : $"the families in {row.RoomName}";
+        if (row.CancelledAtUtc is not null)
+        {
+            return $"To {to}. Cancelled by {row.CancelledByName}; it was set for {AnnouncementService.Describe(row.SendAtLocal)}.";
+        }
+        if (row.SentAtUtc is null)
+        {
+            return $"To {to}, at {AnnouncementService.Describe(row.SendAtLocal)}. Written by {row.CreatedByName}.";
+        }
+        var families = row.Children == 1 ? "1 child's family" : $"{row.Children} children's families";
+        var emails = row.Emails == 1 ? "1 email" : $"{row.Emails ?? 0} emails";
+        return $"Sent to {to} on {AnnouncementService.Describe(row.SentAtLocal ?? row.SendAtLocal)} by {row.CreatedByName}: {families}, {emails}.";
+    }
+}

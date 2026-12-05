@@ -4,6 +4,7 @@
 @using Alaga.Web.Children
 @using Alaga.Web.Family
 @inject FamilyService FamilyData
+@inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
 
 @* Milestone 1.1, task 6: one of a parent's children, read only. Other contacts, the pickup list
    and staff notes about pickups are deliberately not shown here. *@
@@ -39,6 +40,8 @@ else
             </ul>
         </section>
     }
+
+    <FamilyAnnouncements Items="announcements" />
 
     <section aria-labelledby="messages-heading">
         <h2 id="messages-heading">Messages</h2>
@@ -123,6 +126,7 @@ else
     private IReadOnlyList<FamilySupplyAlert> supplyAlerts = [];
     private string? photoConsent;
     private IReadOnlyList<FamilyPhoto> photos = [];
+    private IReadOnlyList<Alaga.Web.Announcements.FamilyAnnouncement> announcements = [];
 
     protected override async Task OnParametersSetAsync()
     {
@@ -131,5 +135,6 @@ else
         supplyAlerts = child is null ? [] : await FamilyData.SupplyAlertsAsync(ChildId);
         photoConsent = child is null ? null : await FamilyData.PhotoConsentTextAsync(ChildId);
         photos = child is null ? [] : await FamilyData.RecentPhotosAsync(ChildId);
+        announcements = child is null ? [] : await AnnouncementData.ForFamilyAsync(ChildId);
     }
 }

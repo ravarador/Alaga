@@ -332,7 +332,7 @@ public sealed class FamilyService(
     internal async Task<ChildContact?> MyLinkAsync(Guid childId, CancellationToken cancellationToken) =>
         (await MyLinksAsync(childId, cancellationToken)).FirstOrDefault();
 
-    private async Task<List<ChildContact>> MyLinksAsync(Guid? childId, CancellationToken cancellationToken)
+    internal async Task<List<ChildContact>> MyLinksAsync(Guid? childId, CancellationToken cancellationToken)
     {
         var user = currentUser.User;
         if (!IsParent() || AlagaClaims.UserIdOf(user) is not { } userId)

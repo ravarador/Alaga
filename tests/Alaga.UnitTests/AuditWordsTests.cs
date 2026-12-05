@@ -261,6 +261,23 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void Announcements_AreDescribedWrittenSentAndCancelled()
+    {
+        // Milestone 1.5, task 2.
+        var (summary, details) = AuditWords.Describe("Announcement", AuditAction.Added,
+            """{"Title":{"new":"Closed Monday"},"Text":{"new":"For the holiday."},"SendAtLocal":{"new":"2026-12-07T08:00:00"}}""", "Closed Monday");
+        Assert.Equal("Announcement written: Closed Monday", summary);
+        Assert.Equal(["To go: Monday, December 7 at 8:00 AM", "Announcement: For the holiday."], details);
+        (summary, details) = AuditWords.Describe("Announcement", AuditAction.Modified,
+            """{"SentAtUtc":{"old":null,"new":"2026-12-07T13:00:00+00:00"},"EmailCount":{"old":null,"new":"12"}}""", "Closed Monday");
+        Assert.Equal("Announcement sent: Closed Monday", summary);
+        Assert.Equal(["Emails: 12"], details);
+        Assert.Equal("Announcement cancelled: Closed Monday", AuditWords.Describe("Announcement", AuditAction.Modified,
+            """{"CancelledAtUtc":{"old":null,"new":"2026-12-06T13:00:00+00:00"},"CancelledByName":{"old":null,"new":"Dana"}}""", "Closed Monday").Summary);
+        Assert.Equal("Announcement reached the family of: Maya Santos", AuditWords.Describe("AnnouncementRecipient", AuditAction.Added, "{}", "Maya Santos").Summary);
+    }
+
+    [Fact]
     public void ACentresSendTime_IsShownAsALocalTime()
     {
         var changes = """{"ReportSendTime":{"old":null,"new":"17:30:00"}}""";

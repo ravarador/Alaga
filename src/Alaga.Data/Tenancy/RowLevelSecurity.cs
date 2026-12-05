@@ -50,5 +50,7 @@ public static class RowLevelSecurity
         ("PhotoComments", "OrganisationId"),
         ("MessageThreads", "OrganisationId"),
         ("Messages", "OrganisationId"),
+        ("Announcements", "OrganisationId"),
+        ("AnnouncementRecipients", "OrganisationId"),
     ];
 }

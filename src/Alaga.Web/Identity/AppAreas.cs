@@ -58,6 +58,8 @@ public static class AppAreas
 
     public const string ReportsPolicy = "Area.Reports";
 
+    public const string AnnouncementsPolicy = "Area.Announcements";
+
     public const string BillingPolicy = "Area.Billing";
 
     public const string PeoplePolicy = "Area.People";
@@ -103,6 +105,11 @@ public static class AppAreas
         ReportsPolicy, "Daily reports", "/app/reports",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
+    /// <summary>Announcements to a centre's families, now or at a set time: owners, regional managers and directors (Milestone 1.5, task 2).</summary>
+    public static readonly AppArea Announcements = new(
+        AnnouncementsPolicy, "Announcements", "/app/announcements",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
+
     public static readonly AppArea Billing = new(
         BillingPolicy, "Billing", "/app/billing",
         new HashSet<Role> { Role.Owner, Role.Director, Role.BillingAdmin });
@@ -119,7 +126,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Staff, Tablets, Menus, Reports, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Staff, Tablets, Menus, Reports, Announcements, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current
