@@ -216,6 +216,32 @@ public class DemoDataSeeder(
             DemoData.Leo.Id, "Grandmother", isGuardian: false, isEmergencyContact: true, PickupPermission.MayPickUp, note: null);
         await db.SaveChangesAsync(cancellationToken);
 
+        // Photo consent (Milestone 1.4, task 5): only for a child with no answer at all, so an
+        // answer recorded during a walkthrough is never added to.
+        var answered = await db.PhotoConsents
+            .Where(c => c.OrganisationId == DemoData.OrganisationId)
+            .Select(c => c.ChildId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var existing = await db.Children.Where(c => c.CentreId == DemoData.CentreId).Select(c => c.Id).ToListAsync(cancellationToken);
+        foreach (var child in DemoData.Children.Where(c => existing.Contains(c.Id) && !answered.Contains(c.Id)))
+        {
+            if (DemoData.PhotoConsentOf(child) is not { } answer)
+            {
+                continue;
+            }
+            db.PhotoConsents.Add(new PhotoConsent
+            {
+                Id = Guid.NewGuid(),
+                OrganisationId = DemoData.OrganisationId,
+                ChildId = child.Id,
+                IsGiven = answer.IsGiven,
+                GivenBy = answer.GivenBy,
+                RecordedAtUtc = now,
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
         void AddAlertIfMissing(Guid id, Guid childId, HealthAlertKind kind, string name, bool isSevere, string instructions)
         {
             if (db.HealthAlerts.Any(a => a.Id == id) || !db.Children.Any(c => c.Id == childId))

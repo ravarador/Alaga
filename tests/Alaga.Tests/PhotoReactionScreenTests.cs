@@ -6,9 +6,9 @@ namespace Alaga.Tests;
 
 /// <summary>
 /// Milestone 1.4, task 4, in a real browser with the demo data: the 1.4 checklist's item "A parent
-/// ... can like and comment". Maya's family agrees to photos; the tablet takes one of Maya; her
-/// parent likes it and comments on it; the tablet shows both under the photo, and the audit log
-/// lists them. The test sets Maya back to "Not shared" and the clock back to the real time.
+/// ... can like and comment". In the demo data Maya's family agreed to photos; the tablet takes one
+/// of Maya; her parent likes it and comments on it; the tablet shows both under the photo, and the
+/// audit log lists them. The test puts the clock back to the real time.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class PhotoReactionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -44,8 +44,6 @@ public class PhotoReactionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         var office = await SignedInAsync(DirectorEmail);
         try
         {
-            await RecordConsentAsync(office, "May be shared with the families of the children in them", "Demo Parent, on the enrolment form");
-
             // Twelve days from now: after every other test's day.
             var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Ontario).DateTime).AddDays(12);
             await SetClockAsync(office, day, "10:00");
@@ -70,7 +68,8 @@ public class PhotoReactionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             // The parent likes it.
             var parent = await SignedInAsync(ParentEmail);
             await parent.GotoAsync(WebUrl($"/app/family/{DemoData.Maya.Id}"));
-            var photo = parent.GetByTestId("family-photo");
+            // Other tests' photos of Maya on earlier days may show too: this one is found by its caption.
+            var photo = parent.GetByTestId("family-photo").Filter(new() { HasText = "Story time" });
             await Assertions.Expect(photo.GetByTestId("family-photo-caption")).ToHaveTextAsync("Story time");
             var like = photo.GetByRole(AriaRole.Button, new() { Name = "Like Story time at" });
             await Assertions.Expect(like).ToHaveAttributeAsync("aria-pressed", "false");
@@ -113,20 +112,7 @@ public class PhotoReactionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                 await reset.ClickAsync();
                 await Assertions.Expect(office.GetByTestId("demo-clock-status")).ToHaveTextAsync("The clock shows the real time again.");
             }
-            // After the clock is back: the latest answer is the one recorded last by the clock,
-            // so an answer recorded days ahead would outrank the next test's.
-            await RecordConsentAsync(office, "Not shared", "Test reset");
         }
-    }
-
-    private async Task RecordConsentAsync(IPage office, string answer, string givenBy)
-    {
-        await office.GotoAsync(WebUrl($"/app/children/{DemoData.Maya.Id}"));
-        await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
-        await office.GetByLabel(answer).CheckAsync();
-        await office.GetByLabel("Who in the family answered, and how").FillAsync(givenBy);
-        await office.GetByRole(AriaRole.Button, new() { Name = "Record the answer" }).ClickAsync();
-        await Assertions.Expect(office.GetByTestId("child-status")).ToHaveTextAsync("Recorded the family's answer about photos.");
     }
 
     private async Task SetClockAsync(IPage office, DateOnly day, string time)

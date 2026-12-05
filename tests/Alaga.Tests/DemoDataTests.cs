@@ -187,7 +187,26 @@ public class DemoDataTests(AspireAppFixture fixture)
     }
 
     [Fact]
-    public async Task SeedingAgain_AddsNoRoomsChildrenOrContacts()
+    public async Task FreshStart_HasPhotoConsent_GivenForMost_DeclinedForLeo_AndNotAskedForKai()
+    {
+        // Milestone 1.4, task 5. A test may have recorded a later answer for a demo child, so this
+        // reads the seeded answer: each child's first.
+        await using var services = await CreateServicesAsync();
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        var childIds = DemoData.Children.Select(c => c.Id).ToList();
+        var first = (await db.PhotoConsents.Where(c => childIds.Contains(c.ChildId)).ToListAsync())
+            .GroupBy(c => c.ChildId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(c => c.RecordedAtUtc).First());
+
+        Assert.Equal((false, "Leo's father, by phone"), (first[DemoData.Leo.Id].IsGiven, first[DemoData.Leo.Id].GivenBy));
+        Assert.Equal((true, "Demo Parent, on the enrolment form"), (first[DemoData.Maya.Id].IsGiven, first[DemoData.Maya.Id].GivenBy));
+        Assert.False(first.ContainsKey(DemoData.Kai.Id));
+        Assert.All(DemoData.Children.Where(c => c != DemoData.Leo && c != DemoData.Kai), c => Assert.True(first[c.Id].IsGiven, c.FirstName));
+    }
+
+    [Fact]
+    public async Task SeedingAgain_AddsNoRoomsChildrenContactsOrConsentAnswers()
     {
         await using var services = await CreateServicesAsync();
 
@@ -198,11 +217,12 @@ public class DemoDataTests(AspireAppFixture fixture)
         }
         var after = await CountChildrenAsync(services);
 
-        Assert.Equal((DemoData.Rooms.Count, DemoData.Children.Count, 3, 3, 2), before);
+        Assert.Equal((DemoData.Rooms.Count, DemoData.Children.Count, 3, 3, 2), (before.Rooms, before.Children, before.Contacts, before.Links, before.Alerts));
+        Assert.True(before.Consents >= DemoData.Children.Count - 1, $"Each demo child but Kai has an answer: {before.Consents}.");
         Assert.Equal(before, after);
     }
 
-    private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts)> CountChildrenAsync(IServiceProvider services)
+    private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts, int Consents)> CountChildrenAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
@@ -214,7 +234,8 @@ public class DemoDataTests(AspireAppFixture fixture)
             await db.Children.CountAsync(c => childIds.Contains(c.Id)),
             await db.Contacts.CountAsync(c => contactIds.Contains(c.Id)),
             await db.ChildContacts.CountAsync(l => contactIds.Contains(l.ContactId)),
-            await db.HealthAlerts.CountAsync(a => childIds.Contains(a.ChildId)));
+            await db.HealthAlerts.CountAsync(a => childIds.Contains(a.ChildId)),
+            await db.PhotoConsents.CountAsync(c => childIds.Contains(c.ChildId)));
     }
 
     private static async Task<(int Organisations, int Centres, int Users, int Roles)> CountAsync(IServiceProvider services)

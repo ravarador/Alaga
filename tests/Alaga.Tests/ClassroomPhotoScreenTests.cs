@@ -7,9 +7,10 @@ namespace Alaga.Tests;
 
 /// <summary>
 /// Milestone 1.4, task 2, in a real browser with the demo data: an educator takes a photo on the
-/// tablet of the selected children who are checked in, sees that it won't be shared (no demo child
-/// has photo consent yet), finds it in each child's report, and removes it. The demo clock puts the
-/// tablet on a day no other test uses; the clock is the whole test site's, so the test puts it back.
+/// tablet of the selected children who are checked in, sees that it won't be shared (Leo's family
+/// declined photos in the demo data), finds it in each child's report, and removes it. The demo
+/// clock puts the tablet on a day no other test uses; the clock is the whole test site's, so the
+/// test puts it back.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public partial class ClassroomPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -58,8 +59,9 @@ public partial class ClassroomPhotoScreenTests(AspireAppFixture fixture) : IAsyn
                 await tablet.GetByRole(AriaRole.Button, new() { Name = $"Check in {name}" }).ClickAsync();
             }
             await Assertions.Expect(Tab(tablet, "Busy Bees").GetByTestId("room-count")).ToHaveTextAsync("2");
-            // No demo family has answered about photos yet, so every row shows the flag.
-            await Assertions.Expect(Row(tablet, "Maya Santos").GetByTestId("no-photos")).ToBeVisibleAsync();
+            // In the demo data Leo's family declined photos; Maya's agreed.
+            await Assertions.Expect(Row(tablet, "Leo Okafor").GetByTestId("no-photos")).ToBeVisibleAsync();
+            await Assertions.Expect(Row(tablet, "Maya Santos").GetByTestId("no-photos")).ToHaveCountAsync(0);
 
             // Aria is selected too, but she isn't checked in, so she's left out of the photo.
             foreach (var name in new[] { "Maya Santos", "Leo Okafor", "Aria Chen" })
@@ -72,7 +74,7 @@ public partial class ClassroomPhotoScreenTests(AspireAppFixture fixture) : IAsyn
             await Assertions.Expect(form.GetByTestId("photo-children")).ToContainTextAsync("Leo Okafor");
             await Assertions.Expect(form.GetByTestId("photo-children")).Not.ToContainTextAsync("Aria Chen");
             await Assertions.Expect(form.GetByTestId("photo-skipped")).ToHaveTextAsync("Not in the photo, because not checked in today: Aria Chen.");
-            await Assertions.Expect(form.GetByTestId("photo-no-consent")).ToContainTextAsync("have no photo consent: this photo won't be shared with any family.");
+            await Assertions.Expect(form.GetByTestId("photo-no-consent")).ToContainTextAsync("Leo Okafor has no photo consent: this photo won't be shared with any family.");
 
             await form.GetByLabel("Take or choose the photo").SetInputFilesAsync(TurnedPhoto);
             await Assertions.Expect(form.GetByTestId("photo-chosen")).ToHaveTextAsync("phone-photo-turned.jpg");
@@ -86,7 +88,7 @@ public partial class ClassroomPhotoScreenTests(AspireAppFixture fixture) : IAsyn
             var photo = tablet.GetByTestId("report-photo");
             await Assertions.Expect(photo).ToHaveCountAsync(1);
             await Assertions.Expect(photo.GetByTestId("report-photo-text")).ToHaveTextAsync("Sand table (with Leo Okafor)");
-            await Assertions.Expect(photo.GetByTestId("photo-not-shared")).ToContainTextAsync("Not shared: no photo consent for");
+            await Assertions.Expect(photo.GetByTestId("photo-not-shared")).ToHaveTextAsync("Not shared: no photo consent for Leo Okafor");
             var image = photo.Locator("img");
             await Assertions.Expect(image).ToHaveAttributeAsync("alt", new Regex("^Photo at 10:30 AM of "));
             await tablet.WaitForFunctionAsync("img => img.complete && img.naturalWidth > 0", await image.ElementHandleAsync());
@@ -127,7 +129,7 @@ public partial class ClassroomPhotoScreenTests(AspireAppFixture fixture) : IAsyn
     }
 
     /// <summary>The children are named in the room's order, which this test doesn't fix.</summary>
-    [GeneratedRegex(@"^Photo saved for (Maya Santos, Leo Okafor|Leo Okafor, Maya Santos)\. It isn't shared with families: (Maya Santos, Leo Okafor|Leo Okafor, Maya Santos) have no photo consent\.$")]
+    [GeneratedRegex(@"^Photo saved for (Maya Santos, Leo Okafor|Leo Okafor, Maya Santos)\. It isn't shared with families: Leo Okafor has no photo consent\.$")]
     private static partial Regex SavedMessage();
 
     private async Task SetClockAsync(IPage office, DateOnly day, string time)
