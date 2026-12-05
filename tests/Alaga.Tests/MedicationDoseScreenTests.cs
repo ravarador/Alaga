@@ -13,8 +13,10 @@ namespace Alaga.Tests;
 /// says "Medication given".
 /// </summary>
 /// <remarks>
-/// The demo clock is set seven days ahead, a day no other test uses, at 10:00; the dose is given at
-/// 9:05. The authorization runs from that day for a week and has its own name each run. The clock
+/// The demo clock is set 16 days ahead, at 10:00; the dose is given at 9:05. Days 1 to 13 are
+/// other tests' (the daily reports checklist takes the first weekday a week or more away, often
+/// day 7), and day 15 is the 1.6 checklist's. A sign-in made at the real time runs out that far
+/// ahead, so the director signs in again once the clock moves, and again once it is back. The authorization runs from that day for a week and has its own name each run. The clock
 /// goes back to the real time whatever happens.
 /// </remarks>
 [Collection(AspireAppCollection.Name)]
@@ -47,8 +49,8 @@ public class MedicationDoseScreenTests(AspireAppFixture fixture) : IAsyncLifetim
         var office = await SignedInAsync(DirectorEmail);
         try
         {
-            var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Ontario).DateTime).AddDays(7);
-            await SetClockAsync(office, day, "10:00");
+            var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Ontario).DateTime).AddDays(16);
+            office = await MoveClockAsync(office, day, "10:00");
             var medication = $"Amoxicillin 250 mg/5 mL ({Guid.NewGuid().ToString()[..6]})";
             var doseText = $"{day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)} at 9:05 AM, by Liam Fraser: With breakfast";
 
@@ -124,23 +126,38 @@ public class MedicationDoseScreenTests(AspireAppFixture fixture) : IAsyncLifetim
         }
         finally
         {
+            // A sign-in made on one side of a two-week move of the clock doesn't hold on the other:
+            // sign in afresh on each side.
+            office = await SignedInAsync(DirectorEmail);
             await office.GotoAsync(WebUrl("/app/demo-clock"));
             var reset = office.GetByRole(AriaRole.Button, new() { Name = "Back to the real time" });
             if (await reset.CountAsync() > 0)
             {
                 await reset.ClickAsync();
-                await Assertions.Expect(office.GetByTestId("demo-clock-status")).ToHaveTextAsync("The clock shows the real time again.");
             }
+            office = await SignedInAsync(DirectorEmail);
+            await office.GotoAsync(WebUrl("/app/demo-clock"));
+            await Assertions.Expect(office.GetByRole(AriaRole.Button, new() { Name = "Back to the real time" })).ToHaveCountAsync(0);
+            await Assertions.Expect(office.GetByTestId("demo-clock-banner")).ToHaveCountAsync(0);
         }
     }
 
-    private async Task SetClockAsync(IPage office, DateOnly day, string time)
+    /// <summary>
+    /// Moves the demo clock two weeks or more ahead. A sign-in made at the real time runs out by the
+    /// app's clock (seen in this test, 15 days ahead), so the page may show the sign-in form
+    /// instead of "Clock set.": the director signs in again, and the banner shows the new day.
+    /// </summary>
+    private async Task<IPage> MoveClockAsync(IPage office, DateOnly day, string time)
     {
         await office.GotoAsync(WebUrl("/app/demo-clock"));
         await office.GetByLabel("Date").FillAsync(day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         await office.GetByLabel("Time").FillAsync(time);
         await office.GetByRole(AriaRole.Button, new() { Name = "Set the clock" }).ClickAsync();
-        await Assertions.Expect(office.GetByTestId("demo-clock-status")).ToHaveTextAsync("Clock set.");
+        await Assertions.Expect(office.GetByTestId("demo-clock-status").Or(office.GetByRole(AriaRole.Heading, new() { Name = "Sign in" }))).ToBeVisibleAsync();
+        var again = await SignedInAsync(DirectorEmail);
+        await Assertions.Expect(again.GetByTestId("demo-clock-banner"))
+            .ToContainTextAsync(day.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture));
+        return again;
     }
 
     private async Task<IPage> SignedInAsync(string email, BrowserNewContextOptions? device = null)
