@@ -169,6 +169,7 @@ app.MapStaticAssets();
 
 app.MapDefaultEndpoints();
 app.MapSignOutEndpoint();
+Alaga.Web.Family.FamilyAppEndpoints.MapFamilyAppStart(app);
 app.MapTabletLockEndpoint();
 app.MapPasskeyEndpoints();
 app.MapOrganisationSwitchEndpoint();

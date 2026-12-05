@@ -50,7 +50,13 @@ public class AnnouncementScreenTests(AspireAppFixture fixture) : IAsyncLifetime
 
             await office.GotoAsync(WebUrl("/app/announcements"));
             await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
-            await Assertions.Expect(office.GetByTestId("no-announcements")).ToBeVisibleAsync();
+            // The 1.5 checklist test writes announcements here too, so this checks the empty list at
+            // the second organisation's centre, which no test writes to.
+            var maple = await SignedInAsync(DemoData.SecondOrganisationLogins[0].Email);
+            await maple.GotoAsync(WebUrl("/app/announcements"));
+            await Assertions.Expect(maple.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+            await Assertions.Expect(maple.GetByTestId("no-announcements")).ToBeVisibleAsync();
+            await Assertions.Expect(office.GetByTestId("announcement").Filter(new() { HasText = "Picture day" })).ToHaveCountAsync(0);
 
             // An empty one is refused.
             await office.GetByRole(AriaRole.Button, new() { Name = "Send the announcement now" }).ClickAsync();
@@ -71,7 +77,7 @@ public class AnnouncementScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             await office.GetByLabel("Title", new() { Exact = true }).FillAsync("Not this one");
             await office.GetByLabel("Announcement", new() { Exact = true }).FillAsync("Written by mistake.");
             await office.GetByRole(AriaRole.Button, new() { Name = "Schedule the announcement" }).ClickAsync();
-            await Assertions.Expect(office.GetByTestId("announcement")).ToHaveCountAsync(2);
+            await Assertions.Expect(office.GetByTestId("announcement").Filter(new() { HasText = "Not this one" })).ToHaveCountAsync(1);
             await office.GetByRole(AriaRole.Button, new() { Name = "Cancel Not this one" }).ClickAsync();
             await Assertions.Expect(office.GetByTestId("announcements-status")).ToHaveTextAsync("Cancelled \"Not this one\".");
             await Assertions.Expect(office.GetByTestId("announcement").Filter(new() { HasText = "Not this one" }).GetByTestId("announcement-state"))
