@@ -1,0 +1,50 @@
+# App sign-in and the tablet's device credential (Milestone 1.7, task 2)
+
+Dec 5, 2026. How the Android app (1.7) registers a classroom tablet and unlocks it, following
+`phase-1-spike.md`, sections 4 and 5. Server side first, on .NET 10 (decision 2026-12-05). Where
+the endpoints live is waiting on Ravni: this page assumes the website, Claude's recommendation,
+because the tablet and classroom services, tenancy and audit are already there.
+
+## What the spike settles
+
+- A tablet must be registered by a director before anyone can unlock it with a PIN (5.1).
+- In the app, the device credential is kept in the device's `SecureStorage` (5.1).
+- Educators unlock with a PIN of 4 to 6 digits, with the same lockouts as on the web (5.2).
+- Parents and staff on their own phones sign in on the web in Phase 1; passkeys in the app wait
+  for the family app in 2.6 (4).
+
+## Endpoints, under `/api/app`
+
+All JSON. Errors are a status code and a sentence the app shows as it is.
+
+| Step | Request | Answer |
+| --- | --- | --- |
+| 1. The director signs in on the tablet | `POST /api/app/signin` with email and password | A short-lived access token (1 hour, no refresh token). Same password lockout as the web (`SignInRules`). An account with only a passkey can't sign in in the app until 2.6, and the answer says so. |
+| 2. They choose the centre | `GET /api/app/centres` with the director's token | The centres where they may register tablets: the same rule as the office Tablets page. |
+| 3. They register the tablet | `POST /api/app/tablets` with the token, the centre and a name | The device credential, in the same form as the web's cookie. The server keeps only its hash, records who registered it and when, and audits it. The app keeps the credential in `SecureStorage` and forgets the director's token. |
+| 4. The lock screen | `GET /api/app/tablet` with `Authorization: Tablet <credential>` | The centre's name and the staff who can unlock it (names only). A revoked tablet gets 401, and the app goes back to step 1. |
+| 5. A PIN unlock | `POST /api/app/unlock` with the credential, the staff member and the PIN | A session token for the shift (12 hours, as on the web), or why not: a wrong PIN, how many tries are left, or until when that person is locked out. Same lockouts and audit as the web unlock. |
+| 6. Classroom calls (tasks 3 and 4) | The credential and the session token | Every call checks the tablet isn't revoked and the staff member still works at the centre with a PIN, as the web's session check does. |
+| 7. Locking | The app forgets the session token | A token can't be recalled from the server before it expires; step 6's check stops it once the tablet is revoked or the person has left. |
+
+## Tokens
+
+- Steps 1 and 5 use ASP.NET Core's bearer token handler (`Microsoft.AspNetCore.Authentication.BearerToken`,
+  in the shared framework): tokens protected by the site's data protection keys, as its cookies are.
+  The director's token and the tablet session token are separate schemes, so one can never act
+  as the other, and neither opens office or family pages.
+- The device credential isn't a bearer token: it lasts until the tablet is revoked, and the
+  server checks its hash on each call, as with the web's device cookie.
+
+## Not in this task
+
+- Offline PIN unlock and the cached data (task 5).
+- The classroom endpoints themselves (tasks 3 and 4).
+- Parents and staff signing in to the app on their own phones (2.6).
+
+## Ravni to decide
+
+- Where the endpoints live (the open decision card).
+- A director whose account has only a passkey can't register an app tablet until they add a
+  password, or until passkeys come to the app in 2.6. Registering on the web doesn't help: it
+  gives a browser cookie, not the app's credential.

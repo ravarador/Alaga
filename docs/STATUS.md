@@ -183,7 +183,7 @@ breakdown of the build plan's milestone, from the spike; Ravni can reorder it.
 | Task | State | Pull request |
 | --- | --- | --- |
 | 1. Upgrade to .NET 11 (H1): every project, CI and the deploy scripts; the full suite passes. Needs from Ravni: this environment can't download the .NET 11 SDK (`builds.dotnet.microsoft.com` is refused by its network policy; checked Dec 5, 2026, when .NET 11.0.0 was already on NuGet) | Not started. Needs from Ravni | |
-| 2. App sign-in and device credential: ASP.NET Core Identity's API endpoints on the API, and a tablet registered from the app gets a token kept in `SecureStorage` (spike, sections 4 and 5.1) | Not started | |
+| 2. App sign-in and device credential: ASP.NET Core Identity's API endpoints on the API, and a tablet registered from the app gets a token kept in `SecureStorage` (spike, sections 4 and 5.1). Server side first, on .NET 10 (decision 2026-12-05) | In progress | |
 | 3. The MAUI app for Android hosting the classroom screens from `Alaga.Shared`, with an `IClassroomStore` that calls the API. Needs from Ravni: an Android build needs the Android SDK (`dl.google.com` is refused here too) or CI's runners (blocked by GitHub billing) | Not started. Needs from Ravni | |
 | 4. Offline: the day's copy on the device, refreshed each shift; the queue sent in order with original times; "ratio based on this tablet only" (spike, section 3) | Not started | |
 | 5. Offline PIN unlock against salted, slow hashes on the device; lockouts sent on reconnect; cached data expires after 24 hours offline; revoked tablets stop at the next refresh (spike, section 5) | Not started | |
