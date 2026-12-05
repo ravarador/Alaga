@@ -92,7 +92,7 @@ public sealed class InvitationTokenProvider(
     ILogger<DataProtectorTokenProvider<AlagaUser>> logger)
     : DataProtectorTokenProvider<AlagaUser>(dataProtectionProvider, options, logger)
 {
-    public const string Name = "Invitation";
+    public const string ProviderName = "Invitation";
 
     public const string Purpose = "accept-invitation";
 }
@@ -105,7 +105,7 @@ public sealed class InvitationTokenProviderOptions : DataProtectionTokenProvider
 
     public InvitationTokenProviderOptions()
     {
-        Name = InvitationTokenProvider.Name;
+        Name = InvitationTokenProvider.ProviderName;
         TokenLifespan = Lifespan;
     }
 }
@@ -195,7 +195,7 @@ public sealed class InvitationService(
         var inviterName = AlagaClaims.DisplayNameOf(inviter);
         if (!user.EmailConfirmed)
         {
-            var token = await userManager.GenerateUserTokenAsync(user, InvitationTokenProvider.Name, InvitationTokenProvider.Purpose);
+            var token = await userManager.GenerateUserTokenAsync(user, InvitationTokenProvider.ProviderName, InvitationTokenProvider.Purpose);
             await email.SendAsync(new EmailMessage(
                 emailAddress,
                 $"{inviterName} invited you to {organisation.Name} on {Product.Name}",

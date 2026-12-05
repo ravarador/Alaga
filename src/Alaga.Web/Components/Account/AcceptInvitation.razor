@@ -59,7 +59,7 @@
         // An accepted invitation has a password, and accepting changed the security stamp,
         // which is what the token was tied to: a second use fails here.
         if (user is null || token is null || user.EmailConfirmed || await UserManager.HasPasswordAsync(user)
-            || !await UserManager.VerifyUserTokenAsync(user, InvitationTokenProvider.Name, InvitationTokenProvider.Purpose, token))
+            || !await UserManager.VerifyUserTokenAsync(user, InvitationTokenProvider.ProviderName, InvitationTokenProvider.Purpose, token))
         {
             problems = [InvitationLinks.ExpiredMessage];
             return;

@@ -6,7 +6,7 @@
     now and the tablet app can work offline with it in 1.7 (docs/design/phase-1-spike.md, section 6).
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

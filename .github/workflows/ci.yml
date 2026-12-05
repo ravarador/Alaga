@@ -27,7 +27,7 @@ jobs:
 
       # Browser tests drive Chromium through Playwright; install it with its system libraries.
       - name: Install Playwright Chromium
-        run: pwsh tests/Alaga.Tests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium
+        run: pwsh tests/Alaga.Tests/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
 
       # The integration tests start SQL Server in Docker, which the Ubuntu runner provides.
       - name: Test

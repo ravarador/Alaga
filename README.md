@@ -6,7 +6,7 @@ The product name shown in the apps is kept in one place, `src/Alaga.Shared/Produ
 
 ## Stack
 
-.NET 10 LTS · ASP.NET Core · Blazor · .NET MAUI Blazor Hybrid · .NET Aspire · Azure SQL · Azure Canada Central
+.NET 11 · ASP.NET Core · Blazor · .NET MAUI Blazor Hybrid · .NET Aspire · Azure SQL · Azure Canada Central
 
 ## Solution layout
 
@@ -28,7 +28,7 @@ The product name shown in the apps is kept in one place, `src/Alaga.Shared/Produ
 
 ## Prerequisites
 
-- .NET 10 SDK
+- .NET 11 SDK (11.0.100 or later; `global.json` pins the band)
 - Visual Studio 2026 with the "ASP.NET and web development" and ".NET Multi-platform App UI development" workloads, or VS Code with C# Dev Kit
 - Docker Desktop with WSL 2, running, for the SQL Server database
 - A trusted HTTPS dev certificate: `dotnet dev-certs https --trust`
