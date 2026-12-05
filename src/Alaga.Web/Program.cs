@@ -96,7 +96,7 @@ builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options
     .AddSignInManager()
     .AddClaimsPrincipalFactory<AlagaClaimsPrincipalFactory>()
     .AddDefaultTokenProviders()
-    .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.Name);
+    .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.ProviderName);
 builder.Services.AddScoped<InvitationService>();
 builder.Services.AddScoped<Alaga.Web.Setup.SetupService>();
 builder.Services.AddScoped<Alaga.Web.Children.ChildrenService>();

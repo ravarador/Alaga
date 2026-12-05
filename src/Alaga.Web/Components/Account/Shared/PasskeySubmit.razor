@@ -1,8 +1,11 @@
-@* From the .NET 10 Blazor Web App template (dotnet new blazor -au Individual). The script beside it asks the browser for a passkey and posts it with the form. *@
+@* From the .NET 10 Blazor Web App template (dotnet new blazor -au Individual), with formnovalidate added for .NET 11. The script beside it asks the browser for a passkey and posts it with the form. *@
 @using Microsoft.AspNetCore.Antiforgery
 @inject IServiceProvider Services
 
-<button type="submit" name="__passkeySubmit" @attributes="AdditionalAttributes">@ChildContent</button>
+@* formnovalidate: .NET 11 checks a server-rendered form in the browser before it is sent ("ASP.NET Core
+   Blazor client-side form validation in static SSR", Microsoft Learn), so an empty email or password
+   would stop a passkey sign-in, which needs neither. The server still validates what each page needs. *@
+<button type="submit" name="__passkeySubmit" formnovalidate @attributes="AdditionalAttributes">@ChildContent</button>
 <passkey-submit
     operation="@Operation"
     name="@Name"

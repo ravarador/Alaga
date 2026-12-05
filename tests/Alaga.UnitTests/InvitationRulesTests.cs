@@ -82,6 +82,6 @@ public class InvitationRulesTests
     public void Invitations_WorkForSevenDays()
     {
         Assert.Equal(TimeSpan.FromDays(7), new InvitationTokenProviderOptions().TokenLifespan);
-        Assert.Equal(InvitationTokenProvider.Name, new InvitationTokenProviderOptions().Name);
+        Assert.Equal(InvitationTokenProvider.ProviderName, new InvitationTokenProviderOptions().Name);
     }
 }

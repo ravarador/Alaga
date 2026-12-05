@@ -46,7 +46,9 @@ Do these once, as an administrator on the server.
    - Windows Server (PowerShell as admin): `Install-WindowsFeature Web-Server, Web-WebSockets -IncludeManagementTools`
    - Windows 10 or 11: *Turn Windows features on or off* → Internet Information Services →
      World Wide Web Services → Application Development Features → **WebSocket Protocol**.
-2. The **.NET 10 Windows Hosting Bundle** from https://dotnet.microsoft.com/download/dotnet/10.0.
+2. The **.NET 11 Windows Hosting Bundle** from https://dotnet.microsoft.com/download/dotnet/11.0.
+   The builds are framework-dependent, so a server that still has only the .NET 10 bundle can't
+   start them: the deploy then stops at the database step and the previous build keeps running.
    Install it *after* IIS, then restart IIS with `net stop was /y` and `net start w3svc`. You don't
    need the .NET SDK on the server.
 
