@@ -157,6 +157,9 @@ public sealed class AppDevice : ApiClassroomStore.ISession
 
     public const string CredentialKey = "alaga-device-credential";
 
+    /// <summary>The push ID Firebase gave this install (task 6). It belongs to the install, so it stays when the tablet is registered again.</summary>
+    public const string PushIdKey = "alaga-push-id";
+
     public const string NotRegistered = "This tablet isn't registered yet. A director needs to set it up.";
 
     private readonly IDeviceSecrets secrets;
@@ -247,6 +250,40 @@ public sealed class AppDevice : ApiClassroomStore.ISession
         Site = site;
         Tablet = new AppTablet(ClientFor(site), credential, copy, time, verifier);
         started = true;
+        // The website knows a new registration only by its credential: give it the push ID again.
+        await SendPushIdAsync(await secrets.GetAsync(PushIdKey), cancellationToken);
+    }
+
+    /// <summary>
+    /// Firebase gave the app a push ID (task 6): at start-up, and whenever it changes. The ID is
+    /// kept, and given to the website when the tablet is registered. With no connection it is
+    /// given at the next start-up or registration. True when the website kept it.
+    /// </summary>
+    public async Task<bool> SetPushIdAsync(string pushId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pushId);
+        if (await secrets.GetAsync(PushIdKey) != pushId)
+        {
+            await secrets.SetAsync(PushIdKey, pushId);
+        }
+        await StartAsync(cancellationToken);
+        return await SendPushIdAsync(pushId, cancellationToken);
+    }
+
+    private async Task<bool> SendPushIdAsync(string? pushId, CancellationToken cancellationToken)
+    {
+        if (Tablet is not { } tablet || string.IsNullOrEmpty(pushId))
+        {
+            return false;
+        }
+        try
+        {
+            return await tablet.SendPushIdAsync(pushId, cancellationToken);
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            return false;
+        }
     }
 
     /// <summary>The tablet was revoked or isn't known: forget its credential and what it kept. The address stays.</summary>

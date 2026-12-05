@@ -218,6 +218,36 @@ page always have the link):
 "Alaga": { "PublicBaseUrl": "https://staging.your-domain.example" }
 ```
 
+### 6c. Push notifications to the app tablets
+
+Until this is set, staging sends no push notifications (it logs that once); the app tablets still
+show a family's message when the room loads. The website sends through Firebase Cloud Messaging
+with a service account key of the Firebase project (alaga-cfbd1):
+
+1. In the Firebase console, open the project, then **Project settings → Service accounts**, and
+   press **Generate new private key**. A JSON file downloads. It is a password: don't email it,
+   don't put it in the repository or a shared folder, and don't send it to anyone.
+2. In **Project settings → Cloud Messaging**, check that "Firebase Cloud Messaging API (V1)" says
+   Enabled.
+3. On the server, PowerShell as admin, make a folder only the website's app pool can read, and
+   move the file there as `firebase-key.json`:
+
+```powershell
+New-Item -ItemType Directory -Force C:\ProgramData\Alaga\secrets
+icacls C:\ProgramData\Alaga\secrets /inheritance:r /grant "IIS AppPool\AlagaWeb:(OI)(CI)R" /grant "Administrators:(OI)(CI)F" /grant "SYSTEM:(OI)(CI)F"
+```
+
+4. Add this to the website's `appsettings.Staging.json` and restart the site:
+
+```json
+"Push": { "Firebase": { "CredentialsFile": "C:\\ProgramData\\Alaga\\secrets\\firebase-key.json" } }
+```
+
+If the file isn't there, the website doesn't start, and the error names the setting. A
+notification says only "New message from a family" and "Unlock the tablet to read it": no child's
+name and no text, since it passes through Google's servers and shows on a screen in the room. Not
+tested here: a real key, Firebase's servers, a device, and these commands on Windows.
+
 ### 7. Turn on deploys
 
 On GitHub, open **Settings → Secrets and variables → Actions → Variables** and add two repository

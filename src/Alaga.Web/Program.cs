@@ -9,6 +9,7 @@ using Alaga.Web;
 using Alaga.Web.Children.Import;
 using Alaga.Web.Menus;
 using Alaga.Web.Photos;
+using Alaga.Web.Push;
 using Alaga.Web.Tablets;
 using Alaga.Web.Components;
 using Alaga.Web.Email;
@@ -149,6 +150,10 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(options => option
 // in development, and refused elsewhere (EmailSetup).
 builder.Services.AddAlagaEmail(builder.Configuration, builder.Environment);
 
+// Push notifications to the app tablets: through Firebase when "Push:Firebase:CredentialsFile" is
+// set; otherwise kept at /dev/pushes.json in development and skipped elsewhere (PushSetup).
+builder.Services.AddAlagaPush(builder.Configuration, builder.Environment);
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -188,6 +193,10 @@ app.MapPhotoEndpoint();
 if (app.Environment.IsDevelopment() && app.Services.GetService<DevelopmentOutbox>() is not null)
 {
     app.MapDevelopmentOutbox();
+}
+if (app.Environment.IsDevelopment() && app.Services.GetService<DevelopmentPushOutbox>() is not null)
+{
+    app.MapDevelopmentPushes();
 }
 
 app.MapRazorComponents<App>()

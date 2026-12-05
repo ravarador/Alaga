@@ -62,6 +62,14 @@ trust your PC's self-signed development certificate (Microsoft Learn, "Connect t
 services from Android emulators and iOS simulators"), and the app doesn't bypass that check, so
 try it against staging.
 
+Push notifications (a family's message reaches the centre's tablets, even locked or closed) go
+through Firebase Cloud Messaging. The app's Firebase settings are in
+`src/Alaga.Mobile/Platforms/Android/google-services.json`, in the repository: Firebase's
+documentation ("Learn about using and managing API keys for Firebase") says API keys for Firebase
+services are OK in checked-in config files. The website needs the project's service account key,
+which is secret and stays on the server: `deploy/README.md`, step 6c. Without it, development
+keeps the pushes it would send at `/dev/pushes.json`, and other environments skip them.
+
 ## Test logins
 
 A development database starts with a demo organisation, **Sunrise Childcare (demo)**, its centre **Sunrise Main Street**, and one login per role. Every one uses the password `Alaga-Demo-2026`. Sign in at `/signin` on the `web` link; the app's pages, starting at `/app`, need a sign-in, while the website and `/status` stay open to everyone.

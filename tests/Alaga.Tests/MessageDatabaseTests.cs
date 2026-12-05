@@ -10,6 +10,7 @@ using Alaga.Web.Family;
 using Alaga.Web.Identity;
 using Alaga.Web.Messages;
 using Alaga.Web.Photos;
+using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.AspNetCore.DataProtection;
@@ -98,7 +99,8 @@ public class MessageDatabaseTests(AspireAppFixture fixture)
         return person;
     }
 
-    private MessageService MessagesFor(ClaimsPrincipal user, IEmailSender? email = null, string? publicBaseUrl = null, ClassroomChanges? changes = null)
+    private MessageService MessagesFor(
+        ClaimsPrincipal user, IEmailSender? email = null, string? publicBaseUrl = null, ClassroomChanges? changes = null, TabletPushQueue? push = null)
     {
         var database = new SignedInDatabase(fixture, user);
         var currentUser = new CurrentUser { User = user };
@@ -108,11 +110,28 @@ public class MessageDatabaseTests(AspireAppFixture fixture)
             .AddInMemoryCollection(publicBaseUrl is null ? [] : [new(ScheduledReportSender.PublicBaseUrlSetting, publicBaseUrl)])
             .Build();
         return new MessageService(database, currentUser, TimeProvider.System, family, email ?? new DevelopmentOutbox(), configuration,
-            NullLogger<MessageService>.Instance, changes);
+            NullLogger<MessageService>.Instance, changes, push);
     }
 
     private MessageService Parent(Place place, AlagaUser user, ClassroomChanges? changes = null) =>
         MessagesFor(Person(place, Role.Parent, user.Id), changes: changes);
+
+    [Fact]
+    public async Task AFamilysMessage_QueuesAPushToTheChildsCentre_AndARefusedOneDoesnt()
+    {
+        // Milestone 1.7, task 6: the app tablets hear it even when closed or locked (TabletPushDatabaseTests).
+        var place = await SavedPlaceAsync("Messages pushed");
+        var push = new TabletPushQueue();
+        var ana = MessagesFor(Person(place, Role.Parent, place.Ana.Id), push: push);
+
+        Assert.Null(await ana.SendFromFamilyAsync(place.Maya.Id, "Maya has a cough."));
+        Assert.NotNull(await ana.SendFromFamilyAsync(place.Leo.Id, "Not my child."));
+        Assert.NotNull(await ana.SendFromFamilyAsync(place.Maya.Id, "   "));
+
+        Assert.True(push.Reader.TryRead(out var queued));
+        Assert.Equal(new CentrePush(place.Organisation.Id, place.Centre.Id, TabletPushing.FamilyMessage), queued);
+        Assert.False(push.Reader.TryRead(out _));
+    }
 
     /// <summary>A director registers a tablet at the centre and sets Grace's PIN; Grace unlocks it.</summary>
     private async Task<ClaimsPrincipal> UnlockedTabletAsync(Place place)
