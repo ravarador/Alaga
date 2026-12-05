@@ -23,6 +23,23 @@ else
         <h1 data-testid="child-name">@child.DisplayName</h1>
     </div>
 
+    @if (supplyAlerts.Count > 0)
+    {
+        @* Milestone 1.3, task 5: what the centre asked the family to bring, at the top so it's seen first. *@
+        <section class="supplies" aria-labelledby="supplies-heading" data-testid="supply-alerts">
+            <h2 id="supplies-heading">Supply alerts</h2>
+            <ul>
+                @foreach (var alert in supplyAlerts)
+                {
+                    <li data-testid="supply-alert">
+                        <span>@alert.Text</span>
+                        <span class="muted">Asked @alert.AskedAt.ToString("dddd, MMMM d, h:mm tt", System.Globalization.CultureInfo.InvariantCulture)</span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     <section aria-labelledby="details-heading">
         <h2 id="details-heading">Details</h2>
         <dl class="details" data-testid="family-child-details">
@@ -85,10 +102,12 @@ else
 
     private FamilyChild? child;
     private IReadOnlyList<DateOnly> reportDays = [];
+    private IReadOnlyList<FamilySupplyAlert> supplyAlerts = [];
 
     protected override async Task OnParametersSetAsync()
     {
         child = await FamilyData.LoadMyChildAsync(ChildId);
         reportDays = child is null ? [] : await FamilyData.SentReportDaysAsync(ChildId);
+        supplyAlerts = child is null ? [] : await FamilyData.SupplyAlertsAsync(ChildId);
     }
 }

@@ -18,6 +18,9 @@ public sealed record FamilyChild(
 public sealed record FamilyReport(
     Guid ChildId, string ChildName, string CentreName, DateOnly Date, TimeZoneInfo TimeZone, IReadOnlyList<Alaga.Ratios.ReportEntryRecord> Entries);
 
+/// <summary>A supply alert sent to a child's family (Milestone 1.3, task 5): what to bring, and when the centre asked, in its own time.</summary>
+public sealed record FamilySupplyAlert(Guid EntryId, string Text, DateTimeOffset AskedAt);
+
 /// <summary>
 /// The thin parent view (Milestone 1.1, task 6): the children a signed-in parent is a guardian
 /// of, and nothing else. A parent sees a child only when all of these hold:
@@ -28,7 +31,8 @@ public sealed record FamilyReport(
 /// Other contacts, pickup lists and notes are never shown here.
 /// </summary>
 public sealed class FamilyService(
-    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, ChildrenService children, PhotoLinks photoLinks)
+    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, ChildrenService children, PhotoLinks photoLinks,
+    TimeProvider time)
 {
     /// <summary>True when the signed-in person is a parent in the current organisation.</summary>
     public bool IsParent() => AlagaClaims.RolesOf(currentUser.User).Any(r => r.Role == Role.Parent);
@@ -89,6 +93,36 @@ public sealed class FamilyService(
             .Where(e => e.ChildId == childId)
             .Select(e => e with { RecordedBy = null });
         return new FamilyReport(childId, child.DisplayName, child.Centre.Name, date, zone, Alaga.Ratios.DailyReport.Current(entries));
+    }
+
+    /// <summary>How far back a child's page lists supply alerts.</summary>
+    public static readonly TimeSpan SupplyAlertsShownFor = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// The supply alerts sent for one of the parent's children in the last
+    /// <see cref="SupplyAlertsShownFor"/>, latest first, as they stand: an alert since corrected
+    /// shows as corrected, and one since removed doesn't show. Empty when the child isn't theirs to see.
+    /// </summary>
+    public async Task<IReadOnlyList<FamilySupplyAlert>> SupplyAlertsAsync(Guid childId, CancellationToken cancellationToken = default)
+    {
+        var links = await MyLinksAsync(childId, cancellationToken);
+        if (links.Count == 0)
+        {
+            return [];
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(links[0].Child.Centre.TimeZoneId);
+        var since = time.GetUtcNow() - SupplyAlertsShownFor;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var alerts = await db.ReportEntries.AsNoTracking()
+            .Where(e => e.ChildId == childId && e.Kind == Alaga.Ratios.ReportEntryKind.SupplyAlert)
+            .Where(e => db.SupplyAlertSends.Any(s => s.ReportEntryId == e.Id && s.SentAtUtc >= since))
+            .Where(e => !db.ReportEntries.Any(r => r.ReplacesEntryId == e.Id))
+            .ToListAsync(cancellationToken);
+        return alerts
+            .Select(e => e.ToRecord())
+            .OrderByDescending(e => e.OccurredAtUtc)
+            .Select(e => new FamilySupplyAlert(e.Id, Alaga.Shared.Reports.ReportWords.Describe(e, zone), TimeZoneInfo.ConvertTime(e.OccurredAtUtc, zone)))
+            .ToList();
     }
 
     private async Task<List<ChildContact>> MyLinksAsync(Guid? childId, CancellationToken cancellationToken)

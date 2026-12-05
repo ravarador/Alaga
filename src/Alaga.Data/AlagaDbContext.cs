@@ -88,6 +88,8 @@ public class AlagaDbContext(
 
     public DbSet<ReportSend> ReportSends => Set<ReportSend>();
 
+    public DbSet<SupplyAlertSend> SupplyAlertSends => Set<SupplyAlertSend>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -693,6 +695,38 @@ public class AlagaDbContext(
             // A centre's sends on a day, and a child's sent days.
             entity.HasIndex(e => new { e.CentreId, e.Date });
             entity.HasIndex(e => new { e.ChildId, e.Date });
+        });
+
+        modelBuilder.Entity<SupplyAlertSend>(entity =>
+        {
+            entity.ToTable("SupplyAlertSends");
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the child must belong to the row's organisation, and the alert to the child.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ReportEntry>()
+                .WithMany()
+                .HasForeignKey(e => new { e.ChildId, e.ReportEntryId })
+                .HasPrincipalKey(e => new { e.ChildId, e.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // An alert is sent once.
+            entity.HasIndex(e => e.ReportEntryId).IsUnique();
+            // A child's alerts, latest first.
+            entity.HasIndex(e => new { e.ChildId, e.SentAtUtc });
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

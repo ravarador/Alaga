@@ -42,10 +42,12 @@ public sealed record ReportDay(Guid CentreId, DateOnly Date, TimeZoneInfo TimeZo
 /// children at the centre, and the centre's classroom tablets once a staff member unlocks them. A
 /// child's report opens when they are checked in, so entries are taken only for a child checked
 /// in that day. Entries go through the tenant-scoped context, so they stay in the organisation
-/// and land in the audit log. Answers are the same as for attendance events.
+/// and land in the audit log. Answers are the same as for attendance events. A supply alert wakes
+/// <see cref="SupplyAlertSender"/>, which sends it to the family straight away.
 /// </summary>
 public sealed class ReportService(
-    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, ClassroomChanges? changes = null)
+    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, ClassroomChanges? changes = null,
+    SupplyAlertWake? supplyAlerts = null)
 {
     public async Task<AttendanceResult> RecordAsync(ReportEntryInput input, CancellationToken cancellationToken = default)
     {
@@ -100,6 +102,11 @@ public sealed class ReportService(
         {
             await db.SaveChangesAsync(cancellationToken);
             changes?.Publish(input.CentreId);
+            if (record.Kind == ReportEntryKind.SupplyAlert)
+            {
+                // A supply alert goes to the family now, not with the evening report (task 5).
+                supplyAlerts?.Nudge();
+            }
             return new AttendanceResult(AttendanceOutcome.Stored);
         }
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2627 })
