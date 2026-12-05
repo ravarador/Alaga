@@ -25,6 +25,9 @@ public static class SetupAccess
     /// <summary>Who enters a centre's menu (Milestone 1.3, task 3): the same people who set up its rooms.</summary>
     public static bool CanManageMenus(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
 
+    /// <summary>Who sets a centre's daily report send time and sends its reports (Milestone 1.3, task 4).</summary>
+    public static bool CanSendReports(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
+
     public static bool CanSeeRooms(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomViewers, centreId);
 
     private static bool Covers(ClaimsPrincipal user, IReadOnlySet<Role> roles, Guid centreId) =>

@@ -1,0 +1,145 @@
+using System.Globalization;
+using Alaga.Data;
+using Alaga.Data.Entities;
+using Alaga.Ratios;
+using Alaga.Shared.Reports;
+using Alaga.Web.Attendance;
+using Alaga.Web.Email;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Reports;
+
+/// <summary>What a send did: reports sent, emails sent, and reports left alone, with why.</summary>
+/// <param name="Sent">Reports sent.</param>
+/// <param name="Emails">Emails that went out.</param>
+/// <param name="Empty">Children checked in whose report has nothing in it yet, so it wasn't sent.</param>
+/// <param name="AlreadySent">Reports left alone because they were already sent that day.</param>
+/// <param name="NoEmail">Reports sent to a family with no guardian email on file: they see it only on their page.</param>
+/// <param name="Problems">Emails that didn't go out, in words.</param>
+public sealed record ReportSendResult(int Sent, int Emails, int Empty, int AlreadySent, int NoEmail, IReadOnlyList<string> Problems);
+
+/// <summary>
+/// Sends a centre's daily reports for one day to families (Milestone 1.3, task 4). A report goes
+/// to the child's guardians who may see the child's records on their own page (the rule of
+/// <see cref="Family.FamilyService"/>): a guardian not marked "may not pick up". Each sent report
+/// is stored as a <see cref="ReportSend"/>, which lets the guardians see that day's report on their
+/// page; each guardian with an email address also gets it by email. Rows are saved before any
+/// email goes out, so a failed email never leads to a second send.
+/// </summary>
+public static class ReportSending
+{
+    /// <summary>Where a guardian reads one day's report, under the app's address.</summary>
+    public static string FamilyReportPath(Guid childId, DateOnly date) =>
+        $"/app/family/{childId}/reports/{date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+
+    /// <param name="db">A context scoped to the centre's organisation; its audit actor is who sends.</param>
+    /// <param name="onlyChildren">
+    /// The children to send for, even if their report was sent already; or null for every child
+    /// checked in that day whose report wasn't sent yet.
+    /// </param>
+    /// <param name="scheduled">Sent by the scheduled send rather than by a person.</param>
+    /// <param name="linkBase">The app's address for the link in the email, or null to leave the link out.</param>
+    public static async Task<ReportSendResult> SendAsync(
+        AlagaDbContext db, IEmailSender email, Centre centre, DateOnly date, IReadOnlyCollection<Guid>? onlyChildren,
+        bool scheduled, Guid? sentByUserId, string? linkBase, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(email);
+        ArgumentNullException.ThrowIfNull(centre);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var (from, until) = AttendanceService.DayInUtc(date, zone);
+
+        var childIds = (await ReportService.CheckedInAsync(db, centre.Id, from, until, childId: null, cancellationToken))
+            .Where(id => onlyChildren is null || onlyChildren.Contains(id))
+            .ToList();
+        if (childIds.Count == 0)
+        {
+            return new ReportSendResult(0, 0, 0, 0, 0, []);
+        }
+        var entries = (await ReportService.EntriesInAsync(db, centre.Id, from, until, cancellationToken)).ToLookup(e => e.ChildId);
+        var alreadySent = onlyChildren is null
+            ? (await db.ReportSends.AsNoTracking()
+                .Where(s => s.CentreId == centre.Id && s.Date == date)
+                .Select(s => s.ChildId)
+                .ToListAsync(cancellationToken)).ToHashSet()
+            : [];
+        var children = await db.Children.AsNoTracking()
+            .Where(c => childIds.Contains(c.Id))
+            .Select(c => new { c.Id, c.FirstName, c.PreferredName, c.LastName })
+            .ToListAsync(cancellationToken);
+        var guardians = (await db.ChildContacts.AsNoTracking()
+                .Where(l => childIds.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
+                    && l.Contact.Email != null && l.Contact.Email != "")
+                .Select(l => new { l.ChildId, l.Contact.Email })
+                .ToListAsync(cancellationToken))
+            .ToLookup(l => l.ChildId, l => l.Email!.Trim());
+
+        int empty = 0, skipped = 0, noEmail = 0;
+        var emails = new List<EmailMessage>();
+        foreach (var child in children.OrderBy(c => c.FirstName, StringComparer.CurrentCultureIgnoreCase).ThenBy(c => c.LastName, StringComparer.CurrentCultureIgnoreCase))
+        {
+            if (alreadySent.Contains(child.Id))
+            {
+                skipped++;
+                continue;
+            }
+            var report = DailyReport.Current(entries[child.Id]);
+            if (report.Count == 0)
+            {
+                empty++;
+                continue;
+            }
+            var to = guardians[child.Id].Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (to.Count == 0)
+            {
+                noEmail++;
+            }
+            db.ReportSends.Add(new ReportSend
+            {
+                Id = Guid.NewGuid(), OrganisationId = centre.OrganisationId, CentreId = centre.Id, ChildId = child.Id,
+                Date = date, SentAtUtc = now, IsScheduled = scheduled, SentByUserId = scheduled ? null : sentByUserId,
+                EntryCount = report.Count, EmailCount = to.Count,
+            });
+            var name = string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName;
+            var link = linkBase is null ? null : linkBase.TrimEnd('/') + FamilyReportPath(child.Id, date);
+            emails.AddRange(to.Select(address => Email(address, name, centre.Name, date, report, zone, link)));
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        var sent = 0;
+        var problems = new List<string>();
+        foreach (var message in emails)
+        {
+            try
+            {
+                await email.SendAsync(message, cancellationToken);
+                sent++;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // One bad address or a mail server hiccup mustn't stop the other families' emails.
+                problems.Add($"The email to {message.To} didn't go out: {(e is EmailNotSentException ? e.Message : "the address or the mail server refused it.")}");
+            }
+        }
+        var reports = children.Count - empty - skipped;
+        return new ReportSendResult(reports, sent, empty, skipped, noEmail, problems);
+    }
+
+    /// <summary>The email: the day's entries, each with its time, and the link to the report on the family's page.</summary>
+    public static EmailMessage Email(
+        string to, string childName, string centreName, DateOnly date, IReadOnlyList<ReportEntryRecord> report, TimeZoneInfo zone, string? link)
+    {
+        var day = date.ToString("dddd, MMMM d", CultureInfo.InvariantCulture);
+        var lines = new List<string>
+        {
+            $"Here is {childName}'s day at {centreName} on {date.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)}.",
+            "",
+        };
+        lines.AddRange(report.Select(e => $"{ReportWords.Time(e.ShownAtUtc, zone)}: {ReportWords.Describe(e, zone)}"));
+        lines.Add("");
+        lines.Add(link is null
+            ? "You can also read it in Alaga, under My children."
+            : "You can also read it in Alaga:");
+        return new EmailMessage(to, $"{childName}'s daily report for {day}", string.Join("\n", lines), link);
+    }
+}

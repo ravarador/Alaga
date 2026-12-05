@@ -86,6 +86,8 @@ public class AlagaDbContext(
 
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
 
+    public DbSet<ReportSend> ReportSends => Set<ReportSend>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -664,6 +666,33 @@ public class AlagaDbContext(
             // A centre's day, and one child's entries, read in the order they happened.
             entity.HasIndex(e => new { e.CentreId, e.OccurredAtUtc });
             entity.HasIndex(e => new { e.ChildId, e.OccurredAtUtc });
+        });
+
+        modelBuilder.Entity<ReportSend>(entity =>
+        {
+            entity.ToTable("ReportSends", t => t.HasCheckConstraint(
+                "CK_ReportSends_Who", "([IsScheduled] = 1 AND [SentByUserId] IS NULL) OR [IsScheduled] = 0"));
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the child must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A centre's sends on a day, and a child's sent days.
+            entity.HasIndex(e => new { e.CentreId, e.Date });
+            entity.HasIndex(e => new { e.ChildId, e.Date });
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

@@ -207,6 +207,15 @@ host, user name and password the provider gives you:
 the password never goes in the repository. If a setting can't work (for example no `FromAddress`),
 the website doesn't start, and the error says which setting. Not tested here: a real provider.
 
+Daily reports sent at a centre's send time carry a link to the report on the family's page only
+when the website knows its own public address. Add it to the website's `appsettings.Staging.json`
+(without it, those emails say to open Alaga instead; reports sent by hand from the Daily reports
+page always have the link):
+
+```json
+"Alaga": { "PublicBaseUrl": "https://staging.your-domain.example" }
+```
+
 ### 7. Turn on deploys
 
 On GitHub, open **Settings → Secrets and variables → Actions → Variables** and add two repository

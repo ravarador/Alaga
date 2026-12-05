@@ -1,4 +1,4 @@
-using Alaga.Data;
+﻿using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Shared.Children;
 using Alaga.Web.Children;
@@ -13,6 +13,10 @@ public sealed record FamilyChild(
     Guid Id, string DisplayName, string FirstName, string LastName, string AgeText, DateOnly DateOfBirth, DateOnly? StartDate,
     string CentreName, string? RoomName, string Relationship, string? PhotoUrl,
     IReadOnlyList<HealthBadge> Badges, IReadOnlyList<AlertRow> Alerts);
+
+/// <summary>One day's daily report as a child's guardians see it once it was sent (Milestone 1.3, task 4).</summary>
+public sealed record FamilyReport(
+    Guid ChildId, string ChildName, string CentreName, DateOnly Date, TimeZoneInfo TimeZone, IReadOnlyList<Alaga.Ratios.ReportEntryRecord> Entries);
 
 /// <summary>
 /// The thin parent view (Milestone 1.1, task 6): the children a signed-in parent is a guardian
@@ -43,6 +47,48 @@ public sealed class FamilyService(
     {
         var links = await MyLinksAsync(childId, cancellationToken);
         return links.Count == 0 ? null : ToFamilyChild(links[0]);
+    }
+
+    /// <summary>The days whose report was sent for one of the parent's children, latest first: the last 60.</summary>
+    public async Task<IReadOnlyList<DateOnly>> SentReportDaysAsync(Guid childId, CancellationToken cancellationToken = default)
+    {
+        if ((await MyLinksAsync(childId, cancellationToken)).Count == 0)
+        {
+            return [];
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await db.ReportSends.AsNoTracking()
+            .Where(s => s.ChildId == childId)
+            .Select(s => s.Date)
+            .Distinct()
+            .OrderByDescending(d => d)
+            .Take(60)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// One day's report for one of the parent's children, as it stands now, or null when it isn't
+    /// theirs to see or that day's report wasn't sent. Who recorded each entry isn't shown.
+    /// </summary>
+    public async Task<FamilyReport?> ReportAsync(Guid childId, DateOnly date, CancellationToken cancellationToken = default)
+    {
+        var links = await MyLinksAsync(childId, cancellationToken);
+        if (links.Count == 0)
+        {
+            return null;
+        }
+        var child = links[0].Child;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (!await db.ReportSends.AnyAsync(s => s.ChildId == childId && s.Date == date, cancellationToken))
+        {
+            return null;
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
+        var (from, until) = Attendance.AttendanceService.DayInUtc(date, zone);
+        var entries = (await Reports.ReportService.EntriesInAsync(db, child.CentreId, from, until, cancellationToken))
+            .Where(e => e.ChildId == childId)
+            .Select(e => e with { RecordedBy = null });
+        return new FamilyReport(childId, child.DisplayName, child.Centre.Name, date, zone, Alaga.Ratios.DailyReport.Current(entries));
     }
 
     private async Task<List<ChildContact>> MyLinksAsync(Guid? childId, CancellationToken cancellationToken)
