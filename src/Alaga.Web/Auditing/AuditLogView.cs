@@ -93,6 +93,17 @@ public static class AuditWords
         ["Date"] = "Day",
         ["Meal"] = "Meal",
         ["Food"] = "Food",
+        ["ReportEmailsOff"] = "Daily report emails",
+        ["MessageEmailsOff"] = "Message emails",
+        ["AnnouncementEmailsOff"] = "Announcement emails",
+        ["PhotoEmailsOff"] = "Photo emails",
+    };
+
+    // A guardian's email settings (Milestone 1.5, task 3): shown as "on" or "off", and not at all
+    // on a new contact that has them on, as every new contact does.
+    private static readonly HashSet<string> EmailSettings = new(StringComparer.Ordinal)
+    {
+        "ReportEmailsOff", "MessageEmailsOff", "AnnouncementEmailsOff", "PhotoEmailsOff",
     };
 
     /// <summary>
@@ -221,6 +232,20 @@ public static class AuditWords
             return ($"Photo consent {(given ? "given" : "declined")}: {currentName ?? "a child"}",
                 givenBy is null ? [] : [$"Answered by: {givenBy}"]);
         }
+        if (entityType == "PhotoEmailSend")
+        {
+            // Milestone 1.5, task 3: "Photo update for the family: Maya Santos", with how many and who was emailed.
+            var photoDetails = new List<string>();
+            if (int.TryParse(Value(changes, "PhotoCount", "new"), out var photoCount))
+            {
+                photoDetails.Add(photoCount == 1 ? "1 new photo" : $"{photoCount} new photos");
+            }
+            if (EmailedTo(changes) is { } photoEmailed)
+            {
+                photoDetails.Add(photoEmailed);
+            }
+            return ($"Photo update for the family: {currentName ?? "a child"}", photoDetails);
+        }
         if (entityType == "SupplyAlertSend")
         {
             return ($"Supply alert sent: {currentName ?? "a child"}", EmailedTo(changes) is { } emailed ? [emailed] : []);
@@ -282,7 +307,8 @@ public static class AuditWords
             foreach (var (field, values) in changes)
             {
                 if (Hidden.Contains(field) || field == nameField
-                    || (QuietWhenEmpty.Contains(field) && values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new") is null))
+                    || (QuietWhenEmpty.Contains(field) && values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new") is null)
+                    || (EmailSettings.Contains(field) && values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new") is null or "false"))
                 {
                     continue;
                 }
@@ -394,7 +420,7 @@ public static class AuditWords
         int.TryParse(Value(changes, "EmailCount", "new"), out var emails)
             ? emails switch
             {
-                0 => "No guardian email on file: on their page only",
+                0 => "Not emailed (no guardian email on file, or they turned these emails off): on their page only",
                 1 => "Emailed to 1 guardian",
                 _ => $"Emailed to {emails} guardians",
             }
@@ -470,6 +496,8 @@ public static class AuditWords
         _ when field == "Kind" && Enum.TryParse<StaffKind>(value, out var staffKind) => Staff.StaffService.KindText(staffKind),
         _ when field == "Qualification" && Enum.TryParse<StaffQualification>(value, out var qualification) => Staff.StaffService.QualificationText(qualification),
         _ when field == "Pickup" && Enum.TryParse<PickupPermission>(value, out var pickup) => Children.ChildrenService.PickupText(pickup),
+        "true" when EmailSettings.Contains(field) => "off",
+        "false" when EmailSettings.Contains(field) => "on",
         "true" when field.StartsWith("Is", StringComparison.Ordinal) => "yes",
         "false" when field.StartsWith("Is", StringComparison.Ordinal) => "no",
         _ => value,
@@ -662,7 +690,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient")
+        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         // A message is named by its conversation's child (Milestone 1.5, task 1).
@@ -712,6 +740,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "ReportSend" => AuditWords.CentreIn(entry.Changes),
             "SupplyAlertSend" => AuditWords.CentreIn(entry.Changes),
+            "PhotoEmailSend" => AuditWords.CentreIn(entry.Changes),
             // A menu item taken off the menu is gone, so a change before then finds its centre
             // in the entry that added it.
             "MenuItem" => AuditWords.CentreIn(entry.Changes)

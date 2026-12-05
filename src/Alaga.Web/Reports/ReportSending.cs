@@ -67,7 +67,7 @@ public static class ReportSending
             .Where(c => childIds.Contains(c.Id))
             .Select(c => new { c.Id, c.FirstName, c.PreferredName, c.LastName })
             .ToListAsync(cancellationToken);
-        var guardians = await FamilyEmailsAsync(db, childIds, cancellationToken);
+        var guardians = await FamilyEmailsAsync(db, childIds, FamilyEmail.DailyReport, cancellationToken);
 
         int empty = 0, skipped = 0, noEmail = 0;
         var emails = new List<EmailMessage>();
@@ -122,13 +122,19 @@ public static class ReportSending
 
     /// <summary>
     /// The email addresses of each child's guardians who may see the child's records on their own
-    /// page (not marked "may not pick up"), trimmed; a child with none has no entry.
+    /// page (not marked "may not pick up") and who haven't turned off this kind of email (Milestone
+    /// 1.5, task 3), trimmed; a child with none has no entry. Supply alerts always go.
     /// </summary>
     internal static async Task<ILookup<Guid, string>> FamilyEmailsAsync(
-        AlagaDbContext db, IReadOnlyCollection<Guid> childIds, CancellationToken cancellationToken) =>
+        AlagaDbContext db, IReadOnlyCollection<Guid> childIds, FamilyEmail kind, CancellationToken cancellationToken) =>
         (await db.ChildContacts.AsNoTracking()
             .Where(l => childIds.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
                 && l.Contact.Email != null && l.Contact.Email != "")
+            .Where(l => kind == FamilyEmail.SupplyAlert
+                || (kind == FamilyEmail.DailyReport && !l.Contact.ReportEmailsOff)
+                || (kind == FamilyEmail.Message && !l.Contact.MessageEmailsOff)
+                || (kind == FamilyEmail.Announcement && !l.Contact.AnnouncementEmailsOff)
+                || (kind == FamilyEmail.Photos && !l.Contact.PhotoEmailsOff))
             .Select(l => new { l.ChildId, l.Contact.Email })
             .ToListAsync(cancellationToken))
         .ToLookup(l => l.ChildId, l => l.Email!.Trim());
@@ -150,4 +156,19 @@ public static class ReportSending
             : "You can also read it in Alaga:");
         return new EmailMessage(to, $"{childName}'s daily report for {day}", string.Join("\n", lines), link);
     }
+}
+
+/// <summary>The kinds of email families get, for their email settings (Milestone 1.5, task 3).</summary>
+public enum FamilyEmail
+{
+    DailyReport,
+
+    /// <summary>Always sent: what to bring tomorrow can't wait for the page.</summary>
+    SupplyAlert,
+
+    Message,
+
+    Announcement,
+
+    Photos,
 }

@@ -116,7 +116,7 @@ public static class SupplyAlertSending
         var centres = await db.Centres.AsNoTracking()
             .Where(c => centreIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, cancellationToken);
-        var guardians = await ReportSending.FamilyEmailsAsync(db, childIds, cancellationToken);
+        var guardians = await ReportSending.FamilyEmailsAsync(db, childIds, FamilyEmail.SupplyAlert, cancellationToken);
 
         int sentAlerts = 0, noEmail = 0, already = 0;
         var emails = new List<EmailMessage>();

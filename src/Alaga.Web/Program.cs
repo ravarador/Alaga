@@ -100,6 +100,7 @@ builder.Services.AddScoped<Alaga.Web.Children.ChildrenService>();
 builder.Services.AddScoped<Alaga.Web.Children.Import.ChildImportService>();
 builder.Services.AddScoped<Alaga.Web.Staff.StaffService>();
 builder.Services.AddScoped<Alaga.Web.Family.FamilyService>();
+builder.Services.AddScoped<Alaga.Web.Family.FamilyEmailSettingsService>();
 builder.Services.AddScoped<Alaga.Web.Messages.MessageService>();
 builder.Services.AddScoped<Alaga.Web.Announcements.AnnouncementService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
@@ -114,6 +115,9 @@ builder.Services.AddSingleton<Alaga.Web.Reports.SupplyAlertWake>();
 builder.Services.AddHostedService<Alaga.Web.Reports.SupplyAlertSender>();
 builder.Services.AddSingleton<Alaga.Web.Announcements.AnnouncementWake>();
 builder.Services.AddHostedService<Alaga.Web.Announcements.AnnouncementSender>();
+// Guardians hear about new photos of their child at most once an hour (Milestone 1.5, task 3).
+builder.Services.AddSingleton<Alaga.Web.Photos.PhotoEmailWake>();
+builder.Services.AddHostedService<Alaga.Web.Photos.PhotoEmailSender>();
 builder.Services.AddScoped<Alaga.Web.Tablets.TabletService>();
 builder.Services.AddScoped<Alaga.Shared.Classroom.IClassroomStore, Alaga.Web.Classroom.ServerClassroomStore>();
 builder.Services.AddSingleton<Alaga.Web.Classroom.ClassroomChanges>();

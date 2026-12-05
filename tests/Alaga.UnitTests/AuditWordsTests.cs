@@ -180,7 +180,7 @@ public class AuditWordsTests
         var byHand = """{"Date":{"new":"2026-12-07"},"EmailCount":{"new":0},"EntryCount":{"new":1},"IsScheduled":{"new":false}}""";
         (summary, details) = AuditWords.Describe("ReportSend", AuditAction.Added, byHand, currentName: null);
         Assert.Equal("Daily report sent: a child, Monday, December 7, 2026", summary);
-        Assert.Equal(["Entries: 1", "No guardian email on file: on their page only"], details);
+        Assert.Equal(["Entries: 1", "Not emailed (no guardian email on file, or they turned these emails off): on their page only"], details);
     }
 
     [Fact]
@@ -197,7 +197,42 @@ public class AuditWordsTests
 
         (summary, details) = AuditWords.Describe("SupplyAlertSend", AuditAction.Added, """{"EmailCount":{"new":0}}""", currentName: null);
         Assert.Equal("Supply alert sent: a child", summary);
-        Assert.Equal(["No guardian email on file: on their page only"], details);
+        Assert.Equal(["Not emailed (no guardian email on file, or they turned these emails off): on their page only"], details);
+    }
+
+    [Fact]
+    public void APhotoUpdate_SaysWhose_HowManyPhotos_AndWhoWasEmailed()
+    {
+        // Milestone 1.5, task 3.
+        var changes = $$$"""
+            {"CentreId":{"new":"{{{CentreId}}}"},"ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000002"},"EmailCount":{"new":1},
+             "PhotoCount":{"new":3},"PreviousSendId":{"new":null},"SentAtUtc":{"new":"2026-12-07T15:05:00+00:00"},"UpToUtc":{"new":"2026-12-07T15:00:00+00:00"}}
+            """;
+        var (summary, details) = AuditWords.Describe("PhotoEmailSend", AuditAction.Added, changes, currentName: "Maya Santos");
+        Assert.Equal("Photo update for the family: Maya Santos", summary);
+        Assert.Equal(["3 new photos", "Emailed to 1 guardian"], details);
+
+        (summary, details) = AuditWords.Describe("PhotoEmailSend", AuditAction.Added, """{"EmailCount":{"new":0},"PhotoCount":{"new":1}}""", currentName: null);
+        Assert.Equal("Photo update for the family: a child", summary);
+        Assert.Equal(["1 new photo", "Not emailed (no guardian email on file, or they turned these emails off): on their page only"], details);
+    }
+
+    [Fact]
+    public void AGuardiansEmailSettings_ReadOnOrOff_AndANewContactSaysNothingOfThem()
+    {
+        // Milestone 1.5, task 3.
+        var changed = """{"PhotoEmailsOff":{"old":false,"new":true},"ReportEmailsOff":{"old":true,"new":false}}""";
+        var (summary, details) = AuditWords.Describe("Contact", AuditAction.Modified, changed, currentName: "Demo Parent");
+        Assert.Equal("Changed contact Demo Parent", summary);
+        Assert.Equal(["Photo emails: on → off", "Daily report emails: off → on"], details);
+
+        var added = """
+            {"FullName":{"new":"Ana Santos"},"Email":{"new":"ana@example.com"},"ReportEmailsOff":{"new":false},"MessageEmailsOff":{"new":false},
+             "AnnouncementEmailsOff":{"new":false},"PhotoEmailsOff":{"new":false}}
+            """;
+        (summary, details) = AuditWords.Describe("Contact", AuditAction.Added, added, currentName: null);
+        Assert.Equal("Added contact Ana Santos", summary);
+        Assert.Equal(["Email: ana@example.com"], details);
     }
 
     [Fact]

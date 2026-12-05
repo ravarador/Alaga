@@ -103,7 +103,7 @@ public static class AnnouncementSending
                 .Where(c => c.CentreId == announcement.CentreId && (announcement.RoomId == null || c.RoomId == announcement.RoomId))
                 .Select(c => c.Id)
                 .ToListAsync(cancellationToken);
-            var to = (await ReportSending.FamilyEmailsAsync(db, children, cancellationToken))
+            var to = (await ReportSending.FamilyEmailsAsync(db, children, FamilyEmail.Announcement, cancellationToken))
                 .SelectMany(g => g)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Order(StringComparer.OrdinalIgnoreCase)
