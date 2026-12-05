@@ -179,6 +179,7 @@ Alaga.Web.Family.FamilyAppEndpoints.MapFamilyAppStart(app);
 Alaga.Web.Incidents.IncidentEndpoints.MapIncidentPdfs(app);
 app.MapTabletLockEndpoint();
 app.MapAppEndpoints();
+app.MapAppClassroomEndpoints();
 app.MapPasskeyEndpoints();
 app.MapOrganisationSwitchEndpoint();
 app.MapChildImportTemplate();
