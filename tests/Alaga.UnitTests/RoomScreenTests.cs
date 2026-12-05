@@ -404,6 +404,22 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void ALockedTablet_InTheApp_CallsBackWithWhy_InsteadOfLeavingThePage()
+    {
+        // Milestone 1.7, task 3: the app shows its own lock screen in place.
+        var why = new List<string>();
+        var screen = Render<RoomScreen>(p => p.Add(s => s.OnLocked, (string message) => why.Add(message)));
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        var before = navigation.Uri;
+        store.Next = _ => throw new ClassroomLockedException("Your session has ended. Unlock the tablet again.");
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(["Your session has ended. Unlock the tablet again."], why));
+        Assert.Equal(before, navigation.Uri);
+    }
+
+    [Fact]
     public void WhenTheDayCantLoad_TheScreenSaysSo_AndTriesAgain()
     {
         store.FailLoads = 1;

@@ -302,6 +302,12 @@ else
     /// <summary>Where the screen goes when the tablet is locked or revoked.</summary>
     [Parameter] public string LockedUrl { get; set; } = "/tablet";
 
+    /// <summary>
+    /// Called instead of going to <see cref="LockedUrl"/> when the tablet is locked or revoked, with
+    /// why: the Android app shows its own lock screen in place (Milestone 1.7, task 3).
+    /// </summary>
+    [Parameter] public EventCallback<string> OnLocked { get; set; }
+
     private ClassroomState? state;
     private string? loadError;
     private Guid selectedRoomId;
@@ -382,9 +388,9 @@ else
             await SaveDayCopyAsync(day, now);
             QueueChanged();
         }
-        catch (ClassroomLockedException)
+        catch (ClassroomLockedException locked)
         {
-            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+            await LockedAsync(locked);
         }
         catch (Exception) when (state is null)
         {
@@ -617,9 +623,9 @@ else
             StateHasChanged();
             return null;
         }
-        catch (ClassroomLockedException)
+        catch (ClassroomLockedException locked)
         {
-            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+            await LockedAsync(locked);
             return null;
         }
         catch (Exception)
@@ -654,9 +660,9 @@ else
             StateHasChanged();
             return null;
         }
-        catch (ClassroomLockedException)
+        catch (ClassroomLockedException locked)
         {
-            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+            await LockedAsync(locked);
             return null;
         }
         catch (Exception)
@@ -846,9 +852,9 @@ else
             photoForm = false;
             await LoadAsync();
         }
-        catch (ClassroomLockedException)
+        catch (ClassroomLockedException locked)
         {
-            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+            await LockedAsync(locked);
         }
         catch (Exception)
         {
@@ -869,9 +875,9 @@ else
             message = result.Saved ? "Photo removed." : $"The photo wasn't removed: {result.Reason}";
             await LoadAsync();
         }
-        catch (ClassroomLockedException)
+        catch (ClassroomLockedException locked)
         {
-            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+            await LockedAsync(locked);
         }
         catch (Exception)
         {
@@ -931,9 +937,9 @@ else
                     }
                     QueueChanged();
                 }
-                catch (ClassroomLockedException)
+                catch (ClassroomLockedException locked)
                 {
-                    Navigation.NavigateTo(LockedUrl, forceLoad: true);
+                    await LockedAsync(locked);
                     return;
                 }
                 catch (Exception)
@@ -1075,5 +1081,15 @@ else
     {
         ticker?.Dispose();
         watcher?.Dispose();
+    }
+
+    private async Task LockedAsync(ClassroomLockedException locked)
+    {
+        if (OnLocked.HasDelegate)
+        {
+            await OnLocked.InvokeAsync(locked.Message);
+            return;
+        }
+        Navigation.NavigateTo(LockedUrl, forceLoad: true);
     }
 }

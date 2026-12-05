@@ -77,4 +77,10 @@
     <ProjectReference Include="..\Alaga.Shared\Alaga.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The website address the setup screen offers, for a build made for one site:
+         dotnet build -f net11.0-android -p:AlagaSite=https://staging.example.ca -->
+    <AssemblyMetadata Include="AlagaSite" Value="$(AlagaSite)" Condition="'$(AlagaSite)' != ''" />
+  </ItemGroup>
+
 </Project>

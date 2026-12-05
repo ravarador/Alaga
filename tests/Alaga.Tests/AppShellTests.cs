@@ -1,0 +1,231 @@
+using Alaga.Data.Demo;
+using Alaga.Data.Tenancy;
+using Alaga.Shared.Classroom;
+using Bunit;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Tests;
+
+/// <summary>
+/// Milestone 1.7, task 3: the Android app's screens (<see cref="AppShell"/>), run in bUnit with the
+/// app's own device state, encrypted device copy and store, against the running site and SQL Server.
+/// What only a device can show (the WebView, SecureStorage, the camera) is in "Waiting on Ravni".
+/// </summary>
+[Collection(AspireAppCollection.Name)]
+public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
+{
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
+    private readonly string folder = Path.Combine(Path.GetTempPath(), "alaga-app-shell-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>The device's connection, which a test turns off.</summary>
+    private sealed class Connection() : DelegatingHandler(new HttpClientHandler())
+    {
+        public bool Off { get; set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Off ? throw new HttpRequestException("No connection") : base.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>The device's secure storage, in memory: kept across "runs" of the app in a test.</summary>
+    private sealed class Secrets : IDeviceSecrets
+    {
+        public Dictionary<string, string> Values { get; } = [];
+
+        public Task<string?> GetAsync(string key) => Task.FromResult(Values.GetValueOrDefault(key));
+
+        public Task SetAsync(string key, string value)
+        {
+            Values[key] = value;
+            return Task.CompletedTask;
+        }
+
+        public Task RemoveAsync(string key)
+        {
+            Values.Remove(key);
+            return Task.CompletedTask;
+        }
+    }
+
+    private Uri Site => fixture.App.GetEndpoint("web", "https");
+
+    private AppDevice? device;
+    private FileClassroomDeviceCopy? copy;
+
+    /// <summary>The services as MauiProgram registers them, over the device state of the app's current run.</summary>
+    private void Register()
+    {
+        Services.AddTransient(_ => device!);
+        Services.AddTransient<IClassroomDeviceCopy>(_ => copy!);
+        Services.AddSingleton(TimeProvider.System);
+        Services.AddTransient<IClassroomStore>(_ => new ApiClassroomStore(device!.Http!, device));
+    }
+
+    /// <summary>Starts the app again: a new device state over what the device keeps.</summary>
+    private async Task<IRenderedComponent<AppShell>> StartAppAsync(Secrets secrets, Connection connection)
+    {
+        if (device is null)
+        {
+            Register();
+        }
+        else
+        {
+            await DisposeComponentsAsync();
+        }
+        copy = new FileClassroomDeviceCopy(folder, _ => DeviceCopyKey.GetOrCreateAsync(secrets));
+        device = new AppDevice(secrets, copy, TimeProvider.System, site => new HttpClient(connection, disposeHandler: false) { BaseAddress = site }, Site);
+        return Render<AppShell>();
+    }
+
+    private static void Type(IRenderedComponent<AppShell> app, string selector, string value) => app.Find(selector).Change(value);
+
+    private static void Choose(IRenderedComponent<AppShell> app, string label) =>
+        app.FindAll("label.choice").Single(l => l.TextContent.Trim() == label).QuerySelector("input")!.Change(true);
+
+    private static void Press(IRenderedComponent<AppShell> app, string text) =>
+        app.FindAll("button").Single(b => b.TextContent.Trim() == text).Click();
+
+    private string SetUp(IRenderedComponent<AppShell> app)
+    {
+        var name = $"App shell {Guid.NewGuid().ToString()[..6]}";
+        app.WaitForAssertion(() => Assert.Equal("Set up this tablet", app.Find("h1").TextContent), Patience);
+        Assert.Equal(Site.ToString(), app.Find("#site").GetAttribute("value"));
+        Type(app, "#email", "director@demo.alaga.test");
+        Type(app, "#password", DemoData.Password);
+        app.Find("form").Submit();
+        app.WaitForAssertion(() => Assert.Equal("Register this tablet", app.Find("h1").TextContent), Patience);
+        Choose(app, DemoData.CentreName);
+        Type(app, "#tablet-name", name);
+        app.Find("form").Submit();
+        app.WaitForAssertion(() => Assert.Equal(name, app.Find("[data-testid=tablet-name]").TextContent), Patience);
+        return name;
+    }
+
+    private static void Unlock(IRenderedComponent<AppShell> app, string person, string pin)
+    {
+        app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("label.choice")), Patience);
+        Choose(app, person);
+        Type(app, "#pin", pin);
+        app.Find("form").Submit();
+    }
+
+    [Fact]
+    public async Task ADirectorSetsUpTheTablet_StaffUnlockIt_OnlineAndOffline_AndLockIt()
+    {
+        var secrets = new Secrets();
+        var connection = new Connection();
+        try
+        {
+            var app = await StartAppAsync(secrets, connection);
+
+            // A wrong password says so, and nothing is kept.
+            app.WaitForAssertion(() => Assert.Equal("Set up this tablet", app.Find("h1").TextContent), Patience);
+            Type(app, "#email", "director@demo.alaga.test");
+            Type(app, "#password", "not the password");
+            app.Find("form").Submit();
+            app.WaitForAssertion(() => Assert.Equal(Alaga.Web.App.AppEndpoints.WrongPassword, app.Find("[data-testid=setup-error]").TextContent), Patience);
+            Assert.False(secrets.Values.ContainsKey(AppDevice.CredentialKey));
+
+            // The director registers the tablet; the app keeps the credential, never the director's token.
+            var name = SetUp(app);
+            Assert.Equal(DemoData.CentreName, app.Find("[data-testid=tablet-centre]").TextContent);
+            Assert.Contains("registered", app.Find("[data-testid=lock-notice]").TextContent, StringComparison.Ordinal);
+            Assert.Equal(Site.ToString(), secrets.Values[AppDevice.SiteKey]);
+            Assert.False(string.IsNullOrEmpty(secrets.Values[AppDevice.CredentialKey]));
+            Assert.All(secrets.Values.Keys, k => Assert.Contains(k, new[] { AppDevice.SiteKey, AppDevice.CredentialKey, DeviceCopyKey.SecretKey }));
+            await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+            {
+                var registered = await db.ClassroomTablets.SingleAsync(t => t.Name == name);
+                Assert.Equal(DemoData.CentreId, registered.CentreId);
+                Assert.Null(registered.RevokedAtUtc);
+            }
+
+            // A wrong PIN, then Liam's.
+            Unlock(app, "Liam Fraser", "0000");
+            app.WaitForAssertion(() => Assert.Equal("That PIN isn't right. Try again.", app.Find("[data-testid=unlock-error]").TextContent), Patience);
+            Unlock(app, "Liam Fraser", "1357");
+            app.WaitForAssertion(() => Assert.Equal("Liam Fraser", app.Find("[data-testid=unlocked-as]").TextContent), Patience);
+            Assert.Contains(name, app.Find("[data-testid=unlocked-on]").TextContent, StringComparison.Ordinal);
+            app.WaitForAssertion(() => Assert.Contains(app.FindAll("[data-testid=room-tab]"), t => t.TextContent.Contains("Busy Bees", StringComparison.Ordinal)), Patience);
+
+            // Lock: back to the lock screen.
+            Press(app, "Lock");
+            app.WaitForAssertion(() => Assert.Equal("Locked.", app.Find("[data-testid=lock-notice]").TextContent), Patience);
+            Assert.Empty(app.FindAll("[data-testid=room-tab]"));
+
+            // The app closed and opened again: straight to the lock screen, no setup.
+            app = await StartAppAsync(secrets, connection);
+            app.WaitForAssertion(() => Assert.Equal(name, app.Find("[data-testid=tablet-name]").TextContent), Patience);
+
+            // No connection: the lock screen checks PINs on the tablet, and the room shows from the tablet's copy.
+            connection.Off = true;
+            app = await StartAppAsync(secrets, connection);
+            app.WaitForAssertion(() => Assert.Equal(AppTablet.OfflineNotice, app.Find("[data-testid=lock-offline]").TextContent), Patience);
+            Assert.Equal(name, app.Find("[data-testid=tablet-name]").TextContent);
+            Unlock(app, "Liam Fraser", "1358");
+            app.WaitForAssertion(() => Assert.Equal(OfflineUnlock.WrongPin, app.Find("[data-testid=unlock-error]").TextContent), Patience);
+            Unlock(app, "Liam Fraser", "1357");
+            app.WaitForAssertion(() => Assert.Equal("Liam Fraser", app.Find("[data-testid=unlocked-as]").TextContent), Patience);
+            app.WaitForAssertion(() => Assert.Contains("ratio based on this tablet only", app.Find("[data-testid=ratio-offline]").TextContent, StringComparison.Ordinal), Patience);
+
+            // The kept files are encrypted.
+            Assert.All(Directory.GetFiles(folder), f => Assert.DoesNotContain("Liam Fraser", File.ReadAllText(f), StringComparison.Ordinal));
+
+            // The connection is back: the offline tries reach the server, marked offline.
+            connection.Off = false;
+            Press(app, "Lock");
+            app.WaitForAssertion(() => Assert.Null(app.FindAll("[data-testid=lock-offline]").SingleOrDefault()), Patience);
+            await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+            {
+                var tabletId = (await db.ClassroomTablets.SingleAsync(t => t.Name == name)).Id;
+                var offline = await db.TabletUnlocks.Where(u => u.TabletId == tabletId && u.Offline).OrderBy(u => u.OccurredAtUtc).Select(u => u.Outcome).ToListAsync();
+                Assert.Equal([Alaga.Data.Entities.TabletUnlockOutcome.WrongPin, Alaga.Data.Entities.TabletUnlockOutcome.Unlocked], offline);
+            }
+        }
+        finally
+        {
+            await DisposeComponentsAsync();
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ARevokedTablet_GoesBackToSetup_SayingWhy_AndForgetsItsCredential()
+    {
+        var secrets = new Secrets();
+        var connection = new Connection();
+        try
+        {
+            var app = await StartAppAsync(secrets, connection);
+            var name = SetUp(app);
+            Unlock(app, "Liam Fraser", "1357");
+            app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("[data-testid=room-tab]")), Patience);
+
+            await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+            {
+                (await db.ClassroomTablets.SingleAsync(t => t.Name == name)).RevokedAtUtc = DateTimeOffset.UtcNow;
+                await db.SaveChangesAsync();
+            }
+            // Locking asks the website for the lock screen, which finds the tablet revoked. (The room
+            // screen's own way back, when a call finds it revoked, is in RoomScreenTests.)
+            Press(app, "Lock");
+
+            app.WaitForAssertion(() => Assert.Equal("Set up this tablet", app.Find("h1").TextContent), Patience);
+            Assert.Equal(ApiClassroomStore.UnknownTablet, app.Find("[data-testid=setup-notice]").TextContent);
+            Assert.False(secrets.Values.ContainsKey(AppDevice.CredentialKey));
+            Assert.True(secrets.Values.ContainsKey(AppDevice.SiteKey));
+            Assert.DoesNotContain(Directory.GetFiles(folder), f => Path.GetFileName(f) is FileClassroomDeviceCopy.DayFile or FileClassroomDeviceCopy.PinsFile);
+        }
+        finally
+        {
+            await DisposeComponentsAsync();
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+}

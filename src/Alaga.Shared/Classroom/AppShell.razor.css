@@ -1,0 +1,140 @@
+/* The Android app's setup and lock screens (Milestone 1.7, task 3), styled as the web tablet's
+   lock screen: big targets for a finger. */
+.app-shell {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1f2328;
+}
+
+.app-panel {
+    max-width: 28rem;
+    margin: 0 auto;
+    padding: 2rem 1rem;
+}
+
+.app-panel h1 {
+    margin: 0 0 1.25rem;
+    font-size: 1.75rem;
+}
+
+.app-panel .muted {
+    color: #57606a;
+    margin-top: -0.75rem;
+}
+
+.app-panel form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.app-panel label {
+    font-weight: 600;
+    margin-top: 0.6rem;
+}
+
+.app-panel input[type=url],
+.app-panel input[type=email],
+.app-panel input[type=password],
+.app-panel input[type=text] {
+    font: inherit;
+    padding: 0.7rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+.app-panel button,
+.app-header button {
+    margin-top: 1rem;
+    min-height: 2.75rem;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.7rem 1.25rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+}
+
+.app-panel button.secondary {
+    margin-top: 0.5rem;
+    background: #fff;
+    color: #0f5e5a;
+    border: 1px solid #0f5e5a;
+}
+
+.app-panel button:disabled {
+    opacity: 0.6;
+}
+
+.app-panel .error {
+    padding: 0.7rem 0.8rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+}
+
+.app-panel .notice {
+    padding: 0.7rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    color: #116329;
+}
+
+.app-panel .notice.offline {
+    background: #fff8c5;
+    color: #6f4e00;
+}
+
+.app-panel fieldset.choices {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.app-panel fieldset.choices legend {
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+}
+
+.app-panel label.choice {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0.8rem;
+    font-weight: 400;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+.app-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #d0d7de;
+}
+
+.app-header h1 {
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+.app-header p {
+    margin: 0;
+    color: #57606a;
+}
+
+.app-header button {
+    margin-top: 0;
+}
+
+.app-room {
+    padding: 1rem;
+    max-width: 64rem;
+}

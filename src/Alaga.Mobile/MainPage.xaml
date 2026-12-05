@@ -2,14 +2,14 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:Alaga.Mobile"
-             xmlns:shared="clr-namespace:Alaga.Shared;assembly=Alaga.Shared"
+             xmlns:classroom="clr-namespace:Alaga.Shared.Classroom;assembly=Alaga.Shared"
              x:Class="Alaga.Mobile.MainPage"
              BackgroundColor="{DynamicResource PageBackgroundColor}">
 
-    <!-- The mobile app opens on the status page. The public website is only in the web app. -->
-    <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html" StartPath="/status">
+    <!-- The app is the classroom tablet (Milestone 1.7, task 3): setup, lock screen and room screen. -->
+    <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html">
         <BlazorWebView.RootComponents>
-            <RootComponent Selector="#app" ComponentType="{x:Type shared:Routes}" />
+            <RootComponent Selector="#app" ComponentType="{x:Type classroom:AppShell}" />
         </BlazorWebView.RootComponents>
     </BlazorWebView>
 
