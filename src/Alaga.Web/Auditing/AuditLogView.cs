@@ -231,6 +231,19 @@ public static class AuditWords
             }
             return ($"Announcement changed: {announcementTitle}", []);
         }
+        if (entityType == "Inquiry")
+        {
+            // Milestone 2.5, task 1: "Inquiry received: Noah Tremblay", from the public form.
+            var child = $"{Value(changes, "ChildFirstName", "new")} {Value(changes, "ChildLastName", "new")}".Trim();
+            var inquiryDetails = new List<string>();
+            if (Value(changes, "ParentName", "new") is { } parent)
+            {
+                inquiryDetails.Add($"From: {parent}");
+            }
+            return (action == AuditAction.Added
+                ? $"Inquiry received: {(child.Length > 0 ? child : currentName ?? "a child")}"
+                : $"Inquiry changed: {currentName ?? (child.Length > 0 ? child : "a child")}", inquiryDetails);
+        }
         if (entityType == "AnnouncementRecipient")
         {
             return ($"Announcement reached the family of: {currentName ?? "a child"}", []);
@@ -785,6 +798,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("Announcement", a.Id.ToString())] = a.Title;
         }
+        foreach (var i in await db.Inquiries.Where(i => ids.Contains(i.Id)).Select(i => new { i.Id, i.ChildFirstName, i.ChildLastName }).ToListAsync(cancellationToken))
+        {
+            names[("Inquiry", i.Id.ToString())] = $"{i.ChildFirstName} {i.ChildLastName}";
+        }
         foreach (var m in await db.Staff.Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, m.FullName }).ToListAsync(cancellationToken))
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
@@ -962,6 +979,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.MessageThreads.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Announcement" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Announcements.Where(a => a.Id == id).Select(a => (Guid?)a.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "Inquiry" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.Inquiries.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
             "AnnouncementRecipient" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
             "Message" => await db.MessageThreads.Where(t => t.Id == AuditWords.IdIn(entry.Changes, "ThreadId")).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "HealthAlert" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")

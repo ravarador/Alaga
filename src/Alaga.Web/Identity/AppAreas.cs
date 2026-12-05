@@ -60,6 +60,8 @@ public static class AppAreas
 
     public const string AnnouncementsPolicy = "Area.Announcements";
 
+    public const string EnrollmentPolicy = "Area.Enrollment";
+
     public const string BillingPolicy = "Area.Billing";
 
     public const string PeoplePolicy = "Area.People";
@@ -110,6 +112,11 @@ public static class AppAreas
         AnnouncementsPolicy, "Announcements", "/app/announcements",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
+    /// <summary>Inquiries from the public form, and later the waitlist and offers: owners, regional managers and directors (Milestone 2.5).</summary>
+    public static readonly AppArea Enrollment = new(
+        EnrollmentPolicy, "Enrollment", "/app/enrollment",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
+
     public static readonly AppArea Billing = new(
         BillingPolicy, "Billing", "/app/billing",
         new HashSet<Role> { Role.Owner, Role.Director, Role.BillingAdmin });
@@ -126,7 +133,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Staff, Tablets, Menus, Reports, Announcements, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Staff, Tablets, Menus, Reports, Announcements, Enrollment, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205220307_TabletPushIds";
+    public override string LastMigrationId => "20261205224605_Inquiries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -810,6 +810,75 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.Inquiry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("ChildDateOfBirth")
+                    .HasColumnType("date");
+
+                b.Property<string>("ChildFirstName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("ChildLastName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<int>("Days")
+                    .HasColumnType("int");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("ParentEmail")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<string>("ParentName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("ParentPhone")
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.Property<DateTimeOffset>("ReceivedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateOnly>("WantedStartDate")
+                    .HasColumnType("date");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("OrganisationId", "Id");
+
+                b.HasIndex("CentreId", "ReceivedAtUtc");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("Inquiries", t =>
+                    {
+                        t.HasCheckConstraint("CK_Inquiries_ChildName", "LEN([ChildFirstName]) > 0 AND LEN([ChildLastName]) > 0");
+
+                        t.HasCheckConstraint("CK_Inquiries_Days", "[Days] > 0 AND [Days] <= 31");
+
+                        t.HasCheckConstraint("CK_Inquiries_Parent", "LEN([ParentName]) > 0 AND LEN([ParentEmail]) > 0");
+                    });
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.MedicationAuthorization", b =>
@@ -2377,6 +2446,24 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("OrganisationId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.Inquiry", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", "Centre")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Centre");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.MedicationAuthorization", b =>
