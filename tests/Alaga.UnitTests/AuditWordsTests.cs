@@ -376,4 +376,26 @@ public class AuditWordsTests
         var (_, details) = AuditWords.Describe("Centre", AuditAction.Modified, changes, currentName: "Main Street");
         Assert.Equal(["Daily report send time: none → 5:30 PM"], details);
     }
+
+    [Fact]
+    public void ASleepCheck_AndARoomsSleepCheckInterval_AreInWords()
+    {
+        // Milestone 1.6, task 3.
+        var check = """
+            {"Kind":{"new":"SleepCheck"},"Position":{"new":"Back"},"OccurredAtUtc":{"new":"2026-12-07T18:15:00+00:00"},
+             "ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"}}
+            """;
+        var (summary, details) = AuditWords.Describe("ReportEntry", AuditAction.Added, check, currentName: "Maya Santos");
+        Assert.Equal("Daily report: Maya Santos, sleep check", summary);
+        Assert.Equal("Entry: Sleep check: on their back.", details[0]);
+
+        (summary, details) = AuditWords.Describe("Room", AuditAction.Modified,
+            """{"SleepCheckMinutes":{"old":null,"new":15}}""", currentName: "Infants");
+        Assert.Equal("Changed room Infants", summary);
+        Assert.Equal(["Sleep checks every (minutes): none → 15"], details);
+
+        (_, details) = AuditWords.Describe("Room", AuditAction.Added,
+            """{"AgeGroup":{"new":"Toddler"},"LicensedCapacity":{"new":12},"Name":{"new":"Toddler 2"},"SleepCheckMinutes":{"new":null}}""", currentName: null);
+        Assert.Equal(["Age group: toddler", "Licensed capacity: 12"], details);
+    }
 }

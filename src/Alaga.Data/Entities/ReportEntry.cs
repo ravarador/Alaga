@@ -51,6 +51,9 @@ public class ReportEntry : ITenantOwned
 
     public Supply? Supply { get; set; }
 
+    /// <summary>For a sleep check, how the child was lying (Milestone 1.6, task 3).</summary>
+    public SleepPosition? Position { get; set; }
+
     /// <summary>When it was recorded, by the device's clock, in UTC. A late entry keeps its own time.</summary>
     public DateTimeOffset OccurredAtUtc { get; set; }
 
@@ -68,5 +71,5 @@ public class ReportEntry : ITenantOwned
 
     public ReportEntryRecord ToRecord(string? recordedBy = null) =>
         new(Id, ChildId, Kind, OccurredAtUtc, ReceivedAtUtc, ReplacesEntryId, Meal, Eaten, Text, AmountMl,
-            StartedAtUtc, EndedAtUtc, Bathroom, Mood, TemperatureC, Supply, recordedBy);
+            StartedAtUtc, EndedAtUtc, Bathroom, Mood, TemperatureC, Supply, recordedBy, Position);
 }

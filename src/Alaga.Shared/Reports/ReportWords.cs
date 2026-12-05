@@ -25,6 +25,7 @@ public static class ReportWords
         ReportEntryKind.Note => "Note",
         ReportEntryKind.SupplyAlert => "Supply alert",
         ReportEntryKind.Removed => "Removed",
+        ReportEntryKind.SleepCheck => "Sleep check",
         _ => kind.ToString(),
     };
 
@@ -60,6 +61,15 @@ public static class ReportWords
     };
 
     public static string Mood(Mood mood) => mood.ToString().ToLowerInvariant();
+
+    /// <summary>How a sleeping child was lying: "on their back".</summary>
+    public static string Position(SleepPosition position) => position switch
+    {
+        SleepPosition.Back => "on their back",
+        SleepPosition.Side => "on their side",
+        SleepPosition.Front => "on their front",
+        _ => position.ToString(),
+    };
 
     public static string Supply(Supply supply) => supply switch
     {
@@ -106,6 +116,7 @@ public static class ReportWords
                 $"Please bring {(entry.Supply is Ratios.Supply.Other or null ? entry.Text : Supply(entry.Supply.Value))}." +
                 (entry.Supply is not (Ratios.Supply.Other or null) && entry.Text is { } supplyNote ? $" {supplyNote}" : ""),
             ReportEntryKind.Removed => "Entry removed.",
+            ReportEntryKind.SleepCheck => entry.Position is { } position ? $"Sleep check: {Position(position)}." : "Sleep check.",
             _ => entry.Kind.ToString(),
         };
     }

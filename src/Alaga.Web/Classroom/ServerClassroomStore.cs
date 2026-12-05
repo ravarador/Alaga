@@ -46,7 +46,7 @@ public sealed class ServerClassroomStore(
         var rooms = await db.Rooms.AsNoTracking()
             .Where(r => r.CentreId == centreId)
             .OrderBy(r => r.Name)
-            .Select(r => new { r.Id, r.Name, r.AgeGroup, r.LicensedCapacity, r.RestPeriodStartsAt, r.RestPeriodMinutes })
+            .Select(r => new { r.Id, r.Name, r.AgeGroup, r.LicensedCapacity, r.RestPeriodStartsAt, r.RestPeriodMinutes, r.SleepCheckMinutes })
             .ToListAsync(cancellationToken);
         var children = await db.Children.AsNoTracking()
             .Where(c => c.CentreId == centreId)
@@ -97,7 +97,8 @@ public sealed class ServerClassroomStore(
             new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours),
             rooms.Select(r => new ClassroomRoom(
                 r.Id, r.Name, r.AgeGroup, r.LicensedCapacity,
-                r is { RestPeriodStartsAt: { } starts, RestPeriodMinutes: { } minutes } ? new RestPeriod(starts, minutes) : null)).ToList(),
+                r is { RestPeriodStartsAt: { } starts, RestPeriodMinutes: { } minutes } ? new RestPeriod(starts, minutes) : null,
+                r.SleepCheckMinutes)).ToList(),
             children
                 .Select(c => new ClassroomChild(
                     c.Id,
@@ -154,7 +155,7 @@ public sealed class ServerClassroomStore(
             new ReportEntryInput(
                 entry.Id, centreId, entry.ChildId, entry.Kind, entry.OccurredAtUtc, entry.ReplacesEntryId,
                 entry.Meal, entry.Eaten, entry.Text, entry.AmountMl, entry.StartedAtUtc, entry.EndedAtUtc,
-                entry.Bathroom, entry.Mood, entry.TemperatureC, entry.Supply),
+                entry.Bathroom, entry.Mood, entry.TemperatureC, entry.Supply, entry.Position),
             cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
             ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")

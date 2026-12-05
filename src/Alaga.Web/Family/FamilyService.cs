@@ -108,7 +108,7 @@ public sealed class FamilyService(
             .Select(e => e with { RecordedBy = null });
         var photos = await SharedPhotosAsync(db, child, from, until, cancellationToken);
         return new FamilyReport(
-            childId, child.DisplayName, child.Centre.Name, date, zone, Alaga.Ratios.DailyReport.Current(entries),
+            childId, child.DisplayName, child.Centre.Name, date, zone, Alaga.Ratios.DailyReport.ForFamily(entries),
             photos.OrderBy(p => p.TakenAt).ToList());
     }
 

@@ -78,7 +78,7 @@ public static class ReportSending
                 skipped++;
                 continue;
             }
-            var report = DailyReport.Current(entries[child.Id]);
+            var report = DailyReport.ForFamily(entries[child.Id]);
             if (report.Count == 0)
             {
                 empty++;

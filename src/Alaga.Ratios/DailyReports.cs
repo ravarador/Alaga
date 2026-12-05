@@ -40,6 +40,20 @@ public enum ReportEntryKind
 
     /// <summary>Takes out an entry made by mistake.</summary>
     Removed,
+
+    /// <summary>
+    /// A direct look at a sleeping child (Milestone 1.6, task 3), with an infant's sleep position.
+    /// A safety record for the centre: it isn't in the family's report.
+    /// </summary>
+    SleepCheck,
+}
+
+/// <summary>How a sleeping child was lying when checked.</summary>
+public enum SleepPosition
+{
+    Back,
+    Side,
+    Front,
 }
 
 public enum MealKind
@@ -111,6 +125,7 @@ public enum Supply
 /// <param name="StartedAtUtc">For a nap, when the child fell asleep.</param>
 /// <param name="EndedAtUtc">For a nap, when the child woke, once they have.</param>
 /// <param name="RecordedBy">Who recorded it, for the report.</param>
+/// <param name="Position">For a sleep check, how the child was lying.</param>
 public sealed record ReportEntryRecord(
     Guid Id,
     Guid ChildId,
@@ -128,7 +143,8 @@ public sealed record ReportEntryRecord(
     Mood? Mood = null,
     decimal? TemperatureC = null,
     Supply? Supply = null,
-    string? RecordedBy = null)
+    string? RecordedBy = null,
+    SleepPosition? Position = null)
 {
     /// <summary>When the entry sits in the day: a nap when it started, everything else when it was recorded.</summary>
     public DateTimeOffset ShownAtUtc => Kind == ReportEntryKind.Nap && StartedAtUtc is { } started ? started : OccurredAtUtc;
@@ -211,6 +227,7 @@ public static class ReportEntryRules
                 _ => null,
             },
             ReportEntryKind.Removed => has.Only(Field.None) ?? (entry.ReplacesEntryId is null ? "Say which entry to take out." : null),
+            ReportEntryKind.SleepCheck => has.Only(Field.Position),
             _ => "Unknown kind of entry.",
         };
     }
@@ -264,6 +281,7 @@ public static class ReportEntryRules
         Mood = 128,
         Temperature = 256,
         Supply = 512,
+        Position = 1024,
     }
 
     private readonly struct Fields(ReportEntryRecord entry)
@@ -278,7 +296,8 @@ public static class ReportEntryRules
             | (entry.Bathroom is null ? 0 : Field.Bathroom)
             | (entry.Mood is null ? 0 : Field.Mood)
             | (entry.TemperatureC is null ? 0 : Field.Temperature)
-            | (entry.Supply is null ? 0 : Field.Supply);
+            | (entry.Supply is null ? 0 : Field.Supply)
+            | (entry.Position is null ? 0 : Field.Position);
 
         /// <summary>A refusal when the entry carries anything beyond <paramref name="allowed"/>.</summary>
         public string? Only(Field allowed) =>
@@ -288,6 +307,7 @@ public static class ReportEntryRules
         {
             ReportEntryKind.SupplyAlert => "supply alert",
             ReportEntryKind.Removed => "removal",
+            ReportEntryKind.SleepCheck => "sleep check",
             _ => kind.ToString().ToLowerInvariant(),
         };
     }
@@ -325,6 +345,13 @@ public static class DailyReport
             .Select(x => x.Entry)
             .ToList();
     }
+
+    /// <summary>
+    /// The report as the family sees it, on their page and by email: <see cref="Current"/> without
+    /// sleep checks, which are the centre's safety record (Milestone 1.6, task 3).
+    /// </summary>
+    public static IReadOnlyList<ReportEntryRecord> ForFamily(IEnumerable<ReportEntryRecord> entries) =>
+        Current(entries).Where(e => e.Kind != ReportEntryKind.SleepCheck).ToList();
 
     /// <summary>The entry a chain of corrections started from, as far back as the entries given go.</summary>
     private static ReportEntryRecord FirstOf(ReportEntryRecord entry, Dictionary<Guid, ReportEntryRecord> byId)

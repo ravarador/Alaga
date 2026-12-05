@@ -296,6 +296,8 @@ public class ReportDatabaseTests(AspireAppFixture fixture)
             Entry(ReportEntryKind.Health).With(e => { e.TemperatureC = 38.2m; e.Text = "Warm"; }),
             Entry(ReportEntryKind.Note).With(e => e.Text = "Hello"),
             Entry(ReportEntryKind.SupplyAlert).With(e => { e.Supply = Supply.Other; e.Text = "sun hat"; }),
+            Entry(ReportEntryKind.SleepCheck).With(e => e.Position = SleepPosition.Back),
+            Entry(ReportEntryKind.SleepCheck),
         };
         Assert.All(entries, e => Assert.Null(ReportEntryRules.Check(e.ToRecord())));
 
@@ -307,7 +309,7 @@ public class ReportDatabaseTests(AspireAppFixture fixture)
         db.ReportEntries.Add(removal);
         await db.SaveChangesAsync();
 
-        Assert.Equal(11, await db.ReportEntries.CountAsync(e => e.ChildId == place.Maya.Id));
+        Assert.Equal(13, await db.ReportEntries.CountAsync(e => e.ChildId == place.Maya.Id));
     }
 
     [Fact]

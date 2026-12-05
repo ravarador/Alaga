@@ -191,7 +191,7 @@ public class AlagaDbContext(
     /// </summary>
     internal static string ReportEntryShape()
     {
-        string[] columns = ["Meal", "Eaten", "Text", "AmountMl", "StartedAtUtc", "EndedAtUtc", "Bathroom", "Mood", "TemperatureC", "Supply"];
+        string[] columns = ["Meal", "Eaten", "Text", "AmountMl", "StartedAtUtc", "EndedAtUtc", "Bathroom", "Mood", "TemperatureC", "Supply", "Position"];
         static string In(IEnumerable<BathroomResult> results) => string.Join(", ", results.Select(r => $"'{r}'"));
         string Shape(ReportEntryKind kind, string required, params string[] allowed) =>
             $"([Kind] = '{kind}' AND {required}" +
@@ -207,7 +207,8 @@ public class AlagaDbContext(
             Shape(ReportEntryKind.Health, "([TemperatureC] IS NOT NULL OR [Text] IS NOT NULL)", "TemperatureC", "Text"),
             Shape(ReportEntryKind.Note, "[Text] IS NOT NULL", "Text"),
             Shape(ReportEntryKind.SupplyAlert, "[Supply] IS NOT NULL", "Supply", "Text"),
-            Shape(ReportEntryKind.Removed, "[ReplacesEntryId] IS NOT NULL"));
+            Shape(ReportEntryKind.Removed, "[ReplacesEntryId] IS NOT NULL"),
+            Shape(ReportEntryKind.SleepCheck, "1 = 1", "Position"));
     }
 
     private void CheckChangesStayInScope()
@@ -343,8 +344,12 @@ public class AlagaDbContext(
 
         modelBuilder.Entity<Room>(entity =>
         {
-            entity.ToTable("Rooms", t => t.HasCheckConstraint(
-                "CK_Rooms_LicensedCapacity", "[LicensedCapacity] > 0"));
+            entity.ToTable("Rooms", t =>
+            {
+                t.HasCheckConstraint("CK_Rooms_LicensedCapacity", "[LicensedCapacity] > 0");
+                t.HasCheckConstraint("CK_Rooms_SleepCheckMinutes",
+                    $"[SleepCheckMinutes] IS NULL OR [SleepCheckMinutes] BETWEEN {SleepChecks.MinIntervalMinutes} AND {SleepChecks.MaxIntervalMinutes}");
+            });
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.AgeGroup).HasConversion<string>().HasMaxLength(50);
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
@@ -653,6 +658,7 @@ public class AlagaDbContext(
             entity.Property(e => e.Bathroom).HasConversion<string>().HasMaxLength(30);
             entity.Property(e => e.Mood).HasConversion<string>().HasMaxLength(30);
             entity.Property(e => e.Supply).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Position).HasConversion<string>().HasMaxLength(30);
             entity.Property(e => e.Text).HasMaxLength(ReportEntryRules.MaxTextLength);
             entity.Property(e => e.TemperatureC).HasPrecision(4, 1);
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);

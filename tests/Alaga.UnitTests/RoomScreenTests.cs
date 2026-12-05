@@ -509,6 +509,84 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void ASleepingChild_IsDueACheck_ThatStandsOutWhenLate_AndAnInfantsCheckAsksHowTheyLie()
+    {
+        // Milestone 1.6, task 3: Busy Bees checks every 15 minutes, Tiny Steps every 10.
+        var baby = new ClassroomChild(Guid.NewGuid(), "Baby Reyes", TinySteps.Id, new DateOnly(2026, 3, 1), []);
+        store.Day = store.Day with
+        {
+            Rooms = [BusyBees with { SleepCheckMinutes = 15 }, TinySteps with { SleepCheckMinutes = 10 }],
+            Children = [.. Toddlers, baby],
+        };
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        // Awake: no check is due.
+        Assert.Empty(screen.FindAll("[data-testid=sleep-check-due]"));
+
+        // Asleep since 9:50: the first check is due at 10:05.
+        screen.Find("input[aria-label='Select Toddler 1']").Change(true);
+        Button(screen, "Add to the report of selected").Click();
+        screen.Find("#bulk-kind").Change("Nap");
+        screen.Find("#bulk-asleep").Change("09:50");
+        Button(screen, "Save").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Sleep check due at 10:05 AM", screen.Find("[data-testid=sleep-check-due]").TextContent.Trim()));
+        Assert.DoesNotContain("late", screen.Find("[data-testid=sleep-check-due]").ClassName);
+        // The entry form doesn't offer a sleep check: it has its own button.
+        Assert.DoesNotContain(screen.FindAll("#bulk-kind option"), o => o.TextContent == "Sleep check");
+
+        // At 10:09, with nobody touching the screen, it shows as late.
+        time.Advance(TimeSpan.FromMinutes(9));
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal("Sleep check late: was due at 10:05 AM", screen.Find("[data-testid=sleep-check-due]").TextContent.Trim()));
+        Assert.Contains("late", screen.Find("[data-testid=sleep-check-due]").ClassName);
+        Assert.Equal("alert", screen.Find("[data-testid=sleep-check-due]").GetAttribute("role"));
+
+        screen.Find("button[aria-label='Sleep check for Toddler 1']").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Sleep check saved for Toddler 1.", screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        screen.WaitForAssertion(() => Assert.Equal(2, store.SavedReports.Count));
+        var check = store.SavedReports[1];
+        Assert.Equal((ReportEntryKind.SleepCheck, Toddlers[0].Id, (SleepPosition?)null, time.GetUtcNow()), (check.Kind, check.ChildId, check.Position, check.OccurredAtUtc));
+        Assert.Equal("Sleep check due at 10:24 AM", screen.Find("[data-testid=sleep-check-due]").TextContent.Trim());
+
+        // The report shows the check, marked late, with no way to change it (only to remove it).
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        var entry = screen.FindAll("[data-testid=report-entry]").Single(e => e.TextContent.Contains("Sleep check.", StringComparison.Ordinal));
+        Assert.Equal("Late: more than 15 minutes after the one before", entry.QuerySelector("[data-testid=sleep-check-late]")!.TextContent);
+        Assert.Empty(screen.FindAll("button[aria-label='Change the sleep check at 10:09 AM']"));
+        Assert.Single(screen.FindAll("button[aria-label='Remove the sleep check at 10:09 AM']"));
+        Button(screen, "Close the report").Click();
+
+        // An infant in Tiny Steps: the check asks how the baby is lying.
+        screen.FindAll("[data-testid=room-tab]").Single(t => t.TextContent.Contains("Tiny Steps", StringComparison.Ordinal)).Click();
+        screen.Find("button[aria-label='Check in Baby Reyes']").Click();
+        screen.Find("input[aria-label='Select Baby Reyes']").Change(true);
+        Button(screen, "Add to the report of selected").Click();
+        screen.Find("#bulk-kind").Change("Nap");
+        screen.Find("#bulk-asleep").Change("10:05");
+        Button(screen, "Save").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Sleep check due at 10:15 AM", screen.Find("[data-testid=sleep-check-due]").TextContent.Trim()));
+        screen.Find("button[aria-label='Sleep check for Baby Reyes']").Click();
+        // Nothing is sent until the position is chosen.
+        Assert.Equal(3, store.SavedReports.Count);
+        Assert.Equal(
+            ["Baby Reyes is on their back", "Baby Reyes is on their side", "Baby Reyes is on their front"],
+            screen.FindAll("[role=group] button[aria-label^='Baby Reyes is']").Select(b => b.GetAttribute("aria-label")));
+        // Until the store confirms it, the row says the check is saving.
+        var answer = new TaskCompletionSource<ClassroomSaveResult>();
+        store.NextReport = _ => answer.Task;
+        screen.Find("button[aria-label='Baby Reyes is on their back']").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Baby Reyes: Sleep check: on their back",
+            screen.Find("[data-testid=child-row] [data-testid=saving]").GetAttribute("data-waiting")));
+        answer.SetResult(ClassroomSaveResult.Ok);
+        screen.WaitForAssertion(() => Assert.Equal(4, store.SavedReports.Count));
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=saving]")));
+        Assert.Equal((ReportEntryKind.SleepCheck, baby.Id, (SleepPosition?)SleepPosition.Back),
+            (store.SavedReports[3].Kind, store.SavedReports[3].ChildId, store.SavedReports[3].Position));
+        Assert.Equal("Sleep check saved for Baby Reyes: on their back.", screen.Find("[data-testid=room-message]").TextContent.Trim());
+    }
+
+    [Fact]
     public void AnEntryTheRulesRefuse_StaysOnTheForm_WithTheReason()
     {
         var screen = Render<RoomScreen>();

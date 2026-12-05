@@ -129,7 +129,9 @@ public sealed record ClassroomPhotoReaction(Guid ChildId, string Name, string? T
 /// <summary>One meal on the day's menu: what is served for lunch, for example.</summary>
 public sealed record MenuMeal(MealKind Meal, string Food);
 
-public sealed record ClassroomRoom(Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity, RestPeriod? RestPeriod = null);
+/// <param name="SleepCheckMinutes">How often each sleeping child is checked, from the centre's sleep policy; null for no timed checks (Milestone 1.6, task 3).</param>
+public sealed record ClassroomRoom(
+    Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity, RestPeriod? RestPeriod = null, int? SleepCheckMinutes = null);
 
 /// <param name="RoomId">The child's own room, or null when none is set.</param>
 /// <param name="Pickup">The people linked to the child for pickup: who may, who isn't on the list, and who may not.</param>

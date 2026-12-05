@@ -35,5 +35,11 @@ public class Room : ITenantOwned
     /// <summary>How long the rest period lasts, at most 2 hours.</summary>
     public int? RestPeriodMinutes { get; set; }
 
+    /// <summary>
+    /// How often staff check each sleeping child in this room, in minutes, from the centre's sleep
+    /// supervision policy (Milestone 1.6, task 3); null when the room has no timed checks.
+    /// </summary>
+    public int? SleepCheckMinutes { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 }

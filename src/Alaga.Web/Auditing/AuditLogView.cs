@@ -53,7 +53,7 @@ public static class AuditWords
     private static readonly HashSet<string> QuietWhenEmpty = new(StringComparer.Ordinal)
     {
         "ProfilePhotoId", "RestPeriodStartsAt", "RestPeriodMinutes", "OpensAt", "ClosesAt",
-        "PinHash", "RevokedAtUtc", "ReportSendTime",
+        "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes",
     };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
@@ -90,6 +90,7 @@ public static class AuditWords
         ["RestPeriodStartsAt"] = "Rest period starts",
         ["RestPeriodMinutes"] = "Rest period (minutes)",
         ["ReportSendTime"] = "Daily report send time",
+        ["SleepCheckMinutes"] = "Sleep checks every (minutes)",
         ["Date"] = "Day",
         ["Meal"] = "Meal",
         ["Food"] = "Food",
@@ -516,7 +517,8 @@ public static class AuditWords
             Bathroom: EnumOf<Alaga.Ratios.BathroomResult>("Bathroom"),
             Mood: EnumOf<Alaga.Ratios.Mood>("Mood"),
             TemperatureC: decimal.TryParse(New("TemperatureC"), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : null,
-            Supply: EnumOf<Alaga.Ratios.Supply>("Supply"));
+            Supply: EnumOf<Alaga.Ratios.Supply>("Supply"),
+            Position: EnumOf<Alaga.Ratios.SleepPosition>("Position"));
     }
 
     /// <summary>

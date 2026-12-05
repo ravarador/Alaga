@@ -47,7 +47,7 @@ public class SetupScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByRole(AriaRole.Button, new() { Name = "Add room" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("room-status")).ToHaveTextAsync("Saved Toddler 2.");
         var row = page.GetByTestId("room").Filter(new() { HasText = "Toddler 2" });
-        await Assertions.Expect(row.Locator("td")).ToHaveTextAsync(["Toddler 2", "Toddler", "1:5", "15", "1 of 3 staff", "12", "None", "Change"]);
+        await Assertions.Expect(row.Locator("td")).ToHaveTextAsync(["Toddler 2", "Toddler", "1:5", "15", "1 of 3 staff", "12", "None", "None", "Change"]);
         await Assertions.Expect(page.GetByTestId("room-warning")).ToHaveCountAsync(0);
 
         // Set that room's capacity to 20: a warning that the maximum group is 15. It still saves.
