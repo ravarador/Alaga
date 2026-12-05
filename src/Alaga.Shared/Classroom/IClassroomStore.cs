@@ -34,6 +34,16 @@ public interface IClassroomStore
     Task<ClassroomSaveResult> SaveReportAsync(ReportEntryRecord entry, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sends a photo and the children in it (Milestone 1.4, task 2). Photos need a connection
+    /// (docs/design/phase-1-spike.md, section 3): the screen waits for the answer. Sending the same
+    /// photo again is safe.
+    /// </summary>
+    Task<ClassroomSaveResult> SavePhotoAsync(ClassroomPhotoUpload photo, CancellationToken cancellationToken = default);
+
+    /// <summary>Takes a photo out, for one taken or tagged by mistake (Milestone 1.4, task 2).</summary>
+    Task<ClassroomSaveResult> RemovePhotoAsync(Guid photoId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Calls <paramref name="onChanged"/> when the centre's attendance changes on another device,
     /// until the result is disposed (Milestone 1.2, task 6). The screen then loads the day again.
     /// A store that can't tell returns a watcher that never calls.
@@ -51,16 +61,31 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="Events">The day's stored attendance events.</param>
 /// <param name="Reports">The day's stored daily report entries, corrections included (Milestone 1.3, task 2).</param>
 /// <param name="Menu">The centre's menu for the day, which pre-fills meal entries (Milestone 1.3, task 3).</param>
+/// <param name="DayPhotos">The day's photos, in the order they were taken (Milestone 1.4, task 2).</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
     GuardRules Rules, Guid? UnlockedBy, IReadOnlyList<AttendanceRecord> Events,
-    IReadOnlyList<ReportEntryRecord>? Reports = null, IReadOnlyList<MenuMeal>? Menu = null)
+    IReadOnlyList<ReportEntryRecord>? Reports = null, IReadOnlyList<MenuMeal>? Menu = null,
+    IReadOnlyList<ClassroomPhoto>? DayPhotos = null)
 {
     public IReadOnlyList<ReportEntryRecord> ReportEntries => Reports ?? [];
 
     public IReadOnlyList<MenuMeal> TodaysMenu => Menu ?? [];
+
+    public IReadOnlyList<ClassroomPhoto> Photos => DayPhotos ?? [];
 }
+
+/// <summary>
+/// A photo as the tablet sends it (Milestone 1.4, task 2). The tablet makes <paramref name="Id"/>
+/// and keeps it while it retries; <paramref name="Image"/> is the file as chosen or taken.
+/// </summary>
+public sealed record ClassroomPhotoUpload(
+    Guid Id, DateTimeOffset TakenAtUtc, Guid? RoomId, IReadOnlyList<Guid> ChildIds, string? Caption, byte[] Image);
+
+/// <summary>One of the day's photos as the classroom screens show it.</summary>
+/// <param name="Url">A short-lived link to the image, made for this device.</param>
+public sealed record ClassroomPhoto(Guid Id, DateTimeOffset TakenAtUtc, string? Caption, IReadOnlyList<Guid> ChildIds, string? Url);
 
 /// <summary>One meal on the day's menu: what is served for lunch, for example.</summary>
 public sealed record MenuMeal(MealKind Meal, string Food);

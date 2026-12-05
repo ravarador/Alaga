@@ -7,7 +7,7 @@ public sealed class PhotoRefusedException(string message) : Exception(message);
 
 /// <summary>
 /// Turns an uploaded photo into the one Alaga keeps: decoded, turned upright the way the camera
-/// says it was held, shrunk to fit <see cref="MaxSide"/> pixels, and saved again as a JPEG.
+/// says it was held, shrunk to fit <see cref="MaxSide"/> pixels (or the size asked for), and saved again as a JPEG.
 /// Saving again writes only the pixels, so the camera's metadata, including where the photo
 /// was taken, is never kept (tested in PhotoProcessorTests).
 /// </summary>
@@ -15,14 +15,22 @@ public static class PhotoProcessor
 {
     public const int MaxUploadBytes = 10 * 1024 * 1024;
 
+    /// <summary>A profile photo's longest side, in pixels.</summary>
     public const int MaxSide = 600;
+
+    /// <summary>
+    /// The longest side of a photo taken in a room (Milestone 1.4, task 2): large enough to see the
+    /// children on a phone or a laptop, small enough to load quickly.
+    /// </summary>
+    public const int ClassroomMaxSide = 1600;
 
     public const int Quality = 85;
 
     /// <summary>Beyond this many pixels, decoding would use too much memory: about a 50 megapixel camera.</summary>
     private const long MaxPixels = 60_000_000;
 
-    public static byte[] Process(byte[] upload)
+    /// <param name="maxSide">The longest side to shrink the photo to, in pixels.</param>
+    public static byte[] Process(byte[] upload, int maxSide = MaxSide)
     {
         if (upload.Length == 0)
         {
@@ -47,7 +55,7 @@ public static class PhotoProcessor
             ?? throw new PhotoRefusedException("The photo couldn't be read. Choose another one.");
         using var upright = Upright(decoded, codec.EncodedOrigin);
 
-        var scale = Math.Min(1.0, (double)MaxSide / Math.Max(upright.Width, upright.Height));
+        var scale = Math.Min(1.0, (double)maxSide / Math.Max(upright.Width, upright.Height));
         var width = Math.Max(1, (int)Math.Round(upright.Width * scale));
         var height = Math.Max(1, (int)Math.Round(upright.Height * scale));
         using var resized = scale < 1.0

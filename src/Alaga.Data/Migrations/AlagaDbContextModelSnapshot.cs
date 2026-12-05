@@ -598,6 +598,54 @@ namespace Alaga.Data.Migrations
                     b.ToTable("Organisations", (string)null);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Photo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Caption")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ReceivedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("RecordedByStaffMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RoomId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TabletId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("TakenAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CentreId", "RoomId");
+
+                    b.HasIndex("CentreId", "TabletId");
+
+                    b.HasIndex("CentreId", "TakenAtUtc");
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.HasIndex("OrganisationId", "RecordedByStaffMemberId");
+
+                    b.ToTable("Photos", (string)null);
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.PhotoConsent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -637,6 +685,35 @@ namespace Alaga.Data.Migrations
                         });
 
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.PhotoTag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PhotoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.HasIndex("OrganisationId", "PhotoId");
+
+                    b.HasIndex("PhotoId", "ChildId")
+                        .IsUnique();
+
+                    b.ToTable("PhotoTags", (string)null);
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.PlatformStart", b =>
@@ -1550,6 +1627,40 @@ namespace Alaga.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Photo", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Room", null)
+                        .WithMany()
+                        .HasForeignKey("CentreId", "RoomId")
+                        .HasPrincipalKey("CentreId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Alaga.Data.Entities.ClassroomTablet", null)
+                        .WithMany()
+                        .HasForeignKey("CentreId", "TabletId")
+                        .HasPrincipalKey("CentreId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Alaga.Data.Entities.Centre", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "RecordedByStaffMemberId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.PhotoConsent", b =>
                 {
                     b.HasOne("Alaga.Data.Entities.Organisation", null)
@@ -1564,6 +1675,25 @@ namespace Alaga.Data.Migrations
                         .HasPrincipalKey("OrganisationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.PhotoTag", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Photo", "Photo")
+                        .WithMany("Tags")
+                        .HasForeignKey("OrganisationId", "PhotoId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Photo");
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.RatioRule", b =>
@@ -1869,6 +1999,11 @@ namespace Alaga.Data.Migrations
             modelBuilder.Entity("Alaga.Data.Entities.Organisation", b =>
                 {
                     b.Navigation("Centres");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.Photo", b =>
+                {
+                    b.Navigation("Tags");
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.RulePack", b =>

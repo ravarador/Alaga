@@ -214,6 +214,21 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void APhotoAndItsChildren_AreDescribedWhenAddedAndRemoved()
+    {
+        // Milestone 1.4, task 2.
+        var added = """{"Caption":{"new":"Painting"},"CentreId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"},"TakenAtUtc":{"new":"2026-12-07T15:00:00+00:00"}}""";
+        var (summary, details) = AuditWords.Describe("Photo", AuditAction.Added, added, currentName: null);
+        Assert.Equal("Photo added", summary);
+        Assert.Equal(["Caption: Painting", $"Taken: {Alaga.Shared.DisplayTime.Format(new DateTimeOffset(2026, 12, 7, 15, 0, 0, TimeSpan.Zero))}"], details);
+        (summary, _) = AuditWords.Describe("Photo", AuditAction.Deleted, """{"Caption":{"old":"Painting"}}""", currentName: null);
+        Assert.Equal("Photo removed", summary);
+
+        Assert.Equal("In a photo: Maya Santos", AuditWords.Describe("PhotoTag", AuditAction.Added, "{}", "Maya Santos").Summary);
+        Assert.Equal("Taken out of a photo: Maya Santos", AuditWords.Describe("PhotoTag", AuditAction.Deleted, "{}", "Maya Santos").Summary);
+    }
+
+    [Fact]
     public void ACentresSendTime_IsShownAsALocalTime()
     {
         var changes = """{"ReportSendTime":{"old":null,"new":"17:30:00"}}""";
