@@ -83,7 +83,9 @@ public class FamilyEmailSettingsScreenTests(AspireAppFixture fixture) : IAsyncLi
             var emailsBefore = (await OutboxAsync()).Count(m => m.To == ParentEmail && PhotoEmail.IsMatch(m.Subject));
 
             await SetClockAsync(office, day, "10:10");
+            // The entry the send makes on this day (its time follows the demo clock).
             var notEmailed = office.GetByTestId("audit-line")
+                .Filter(new() { Has = office.Locator($"time[datetime^='{day:yyyy-MM-dd}']") })
                 .Filter(new() { HasText = "Photo update for the family: Maya Santos" })
                 .Filter(new() { HasText = "Not emailed" });
             await office.GotoAsync(WebUrl("/app/audit"));
@@ -92,7 +94,7 @@ public class FamilyEmailSettingsScreenTests(AspireAppFixture fixture) : IAsyncLi
                 await Task.Delay(1000);
                 await office.ReloadAsync();
             }
-            await Assertions.Expect(notEmailed.First).ToBeVisibleAsync();
+            await Assertions.Expect(notEmailed).ToHaveCountAsync(1);
             Assert.Equal(emailsBefore, (await OutboxAsync()).Count(m => m.To == ParentEmail && PhotoEmail.IsMatch(m.Subject)));
             // The parent's change is in the log too.
             await Assertions.Expect(office.GetByTestId("audit-line").Filter(new() { HasText = "Photo emails: on → off" }).First).ToBeVisibleAsync();
@@ -140,12 +142,36 @@ public class FamilyEmailSettingsScreenTests(AspireAppFixture fixture) : IAsyncLi
         await tablet.GetByLabel("Select Maya Santos").SetCheckedAsync(true);
         await tablet.GetByRole(AriaRole.Button, new() { Name = "Add a photo of selected" }).ClickAsync();
         var form = tablet.GetByTestId("photo-form");
-        await form.GetByLabel("Take or choose the photo").SetInputFilesAsync(TurnedPhoto);
-        await Assertions.Expect(form.GetByTestId("photo-chosen")).ToHaveTextAsync("phone-photo-turned.jpg");
+        await ChoosePhotoAsync(form);
         await form.GetByLabel("Caption (optional)").FillAsync(caption);
         await form.GetByRole(AriaRole.Button, new() { Name = "Save the photo" }).ClickAsync();
         await Assertions.Expect(tablet.GetByTestId("photo-form")).ToHaveCountAsync(0);
         await Assertions.Expect(tablet.GetByTestId("room-message")).ToContainTextAsync("Photo saved for");
+    }
+
+    /// <summary>
+    /// Chooses the photo file. Blazor's InputFile starts listening to its input only after its first
+    /// render (OnAfterRenderAsync calls InputFileInterop.Init: source.dot.net, Forms/InputFile.cs), a
+    /// server round trip after the input appears, so a file set at once can go unseen. A person
+    /// can't choose a file that fast; the test chooses again when the choice doesn't show (at most
+    /// three times).
+    /// </summary>
+    private static async Task ChoosePhotoAsync(ILocator form)
+    {
+        var chosen = form.GetByTestId("photo-chosen");
+        for (var i = 0; i < 3 && await chosen.CountAsync() == 0; i++)
+        {
+            await form.GetByLabel("Take or choose the photo").SetInputFilesAsync(TurnedPhoto);
+            try
+            {
+                await chosen.WaitForAsync(new() { Timeout = 3000 });
+            }
+            catch (TimeoutException)
+            {
+                // Not taken up: choose it again.
+            }
+        }
+        await Assertions.Expect(chosen).ToHaveTextAsync("phone-photo-turned.jpg");
     }
 
     private async Task<List<OutboxMessage>> OutboxAsync()
