@@ -116,6 +116,7 @@ public class SleepCheckScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await office.GetByRole(AriaRole.Button, new() { Name = "Change Tiny Steps" }).ClickAsync();
         // Wait for the form to hold the room, or the render that fills it would overwrite the minutes.
         await Assertions.Expect(office.GetByLabel("Room name")).ToHaveValueAsync("Tiny Steps");
+        await Assertions.Expect(office.GetByTestId("room-sleep-checks-hint")).ToContainTextAsync("(O. Reg. 137/15, s. 33.1)");
         await office.GetByLabel("Check each sleeping child every").FillAsync(minutes);
         await office.GetByRole(AriaRole.Button, new() { Name = "Save changes" }).ClickAsync();
         await Assertions.Expect(office.GetByTestId("room-status")).ToContainTextAsync("Saved Tiny Steps");

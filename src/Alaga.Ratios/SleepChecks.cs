@@ -13,11 +13,14 @@ public sealed record SleepCheckDue(ReportEntryRecord Nap, DateTimeOffset? LastCh
 /// tablet asks for a check when it is due and shows one made late.
 /// </summary>
 /// <remarks>
-/// UNVERIFIED: the build plan cites O. Reg. 137/15, s. 33.1 (sleep supervision policies), but its
-/// text couldn't be read from here on Dec 5, 2026 (e-Laws was unreachable). So no interval, age
-/// group or sleep position rule from the regulation is built in: each room's interval is the
-/// centre's own policy, entered by its director, and the tablet asks an infant room's checks for
-/// the sleep position because centres' published policies do (infants are placed on their backs).
+/// O. Reg. 137/15, s. 33.1, read on e-Laws on Dec 5, 2026: where a child regularly sleeps at the
+/// centre, staff periodically make a direct visual check of each sleeping child in a licensed
+/// infant or toddler age group (s. 33.1(2)(a)), and the centre's written sleep policy says how often
+/// and how the checks are recorded (s. 33.1(2)(c)(vi)). The regulation sets no interval, so each
+/// room's interval is the centre's own policy, entered by its director; any room may have one. A
+/// child under 12 months is placed to sleep as the Joint Statement on Safe Sleep recommends, unless
+/// their physician says otherwise in writing (s. 33.1(1)); the tablet asks an infant room's checks
+/// for the sleep position so that is on record.
 /// </remarks>
 public static class SleepChecks
 {
