@@ -229,6 +229,23 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void AFamilysLikeAndComment_AreDescribedWithWhoAndWhat()
+    {
+        // Milestone 1.4, task 4.
+        var (summary, details) = AuditWords.Describe("PhotoLike", AuditAction.Added, """{"Name":{"new":"Ana Santos"}}""", "Maya Santos");
+        Assert.Equal("Photo liked: Maya Santos", summary);
+        Assert.Equal(["By: Ana Santos"], details);
+        Assert.Equal("Photo like removed: Maya Santos", AuditWords.Describe("PhotoLike", AuditAction.Deleted, """{"Name":{"old":"Ana Santos"}}""", "Maya Santos").Summary);
+
+        (summary, details) = AuditWords.Describe("PhotoComment", AuditAction.Added, """{"Name":{"new":"Ana Santos"},"Text":{"new":"Love this!"}}""", "Maya Santos");
+        Assert.Equal("Photo comment: Maya Santos", summary);
+        Assert.Equal(["By: Ana Santos", "Comment: Love this!"], details);
+        (summary, details) = AuditWords.Describe("PhotoComment", AuditAction.Deleted, """{"Name":{"old":"Ana Santos"},"Text":{"old":"Love this!"}}""", "Maya Santos");
+        Assert.Equal("Photo comment removed: Maya Santos", summary);
+        Assert.Equal(["By: Ana Santos", "Comment: Love this!"], details);
+    }
+
+    [Fact]
     public void ACentresSendTime_IsShownAsALocalTime()
     {
         var changes = """{"ReportSendTime":{"old":null,"new":"17:30:00"}}""";

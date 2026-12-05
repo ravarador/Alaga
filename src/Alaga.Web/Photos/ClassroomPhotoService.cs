@@ -113,13 +113,17 @@ public sealed class ClassroomPhotoService(
             return AttendanceResult.Refuse("You can't remove photos at this centre.");
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var photo = await db.Photos.Include(p => p.Tags).SingleOrDefaultAsync(p => p.Id == photoId && p.CentreId == centreId, cancellationToken);
+        var photo = await db.Photos.Include(p => p.Tags).Include(p => p.Likes).Include(p => p.Comments).AsSplitQuery()
+            .SingleOrDefaultAsync(p => p.Id == photoId && p.CentreId == centreId, cancellationToken);
         if (photo is null)
         {
             return new AttendanceResult(AttendanceOutcome.AlreadyStored);
         }
-        // Each tag is removed on its own, so the audit log names every child the photo was of.
+        // Each tag, like and comment is removed on its own, so the audit log names every child the
+        // photo was of and keeps what families said about it.
         db.PhotoTags.RemoveRange(photo.Tags);
+        db.PhotoLikes.RemoveRange(photo.Likes);
+        db.PhotoComments.RemoveRange(photo.Comments);
         db.Photos.Remove(photo);
         await db.SaveChangesAsync(cancellationToken);
         await store.DeleteAsync(photo.OrganisationId, photo.Id, CancellationToken.None);
@@ -127,12 +131,18 @@ public sealed class ClassroomPhotoService(
         return new AttendanceResult(AttendanceOutcome.Stored);
     }
 
-    /// <summary>A centre's photos taken between two instants, in the order they were taken, with the children in each.</summary>
+    /// <summary>
+    /// A centre's photos taken between two instants, in the order they were taken, with the
+    /// children in each and every family's likes and comments, which the centre's staff see.
+    /// </summary>
     internal static async Task<List<Photo>> PhotosInAsync(
         AlagaDbContext db, Guid centreId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken) =>
         await db.Photos.AsNoTracking()
             .Where(p => p.CentreId == centreId && p.TakenAtUtc >= from && p.TakenAtUtc < until)
             .Include(p => p.Tags)
+            .Include(p => p.Likes)
+            .Include(p => p.Comments)
+            .AsSplitQuery()
             .OrderBy(p => p.TakenAtUtc).ThenBy(p => p.ReceivedAtUtc)
             .ToListAsync(cancellationToken);
 

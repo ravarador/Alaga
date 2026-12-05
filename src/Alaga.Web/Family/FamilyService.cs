@@ -22,9 +22,15 @@ public sealed record FamilyReport(
 /// <summary>
 /// A room photo a family may see (Milestone 1.4, task 3): when it was taken, in the centre's
 /// time, its caption, and a link made for the signed-in parent that works for 15 minutes. The
-/// other children in it aren't named.
+/// other children in it aren't named. Its likes and comments are this child's family's only
+/// (task 4): who liked it, whether the signed-in parent did, and the comments in order.
 /// </summary>
-public sealed record FamilyPhoto(Guid Id, DateTimeOffset TakenAt, string? Caption, string? Url);
+public sealed record FamilyPhoto(
+    Guid Id, DateTimeOffset TakenAt, string? Caption, string? Url,
+    bool LikedByMe = false, IReadOnlyList<string>? LikedBy = null, IReadOnlyList<FamilyPhotoComment>? Comments = null);
+
+/// <summary>A comment on a photo, by a guardian of the same child, at a time in the centre's time zone.</summary>
+public sealed record FamilyPhotoComment(string Name, string Text, DateTimeOffset At, bool IsMine);
 
 /// <summary>A supply alert sent to a child's family (Milestone 1.3, task 5): what to bring, and when the centre asked, in its own time.</summary>
 public sealed record FamilySupplyAlert(Guid EntryId, string Text, DateTimeOffset AskedAt);
@@ -40,7 +46,7 @@ public sealed record FamilySupplyAlert(Guid EntryId, string Text, DateTimeOffset
 /// </summary>
 public sealed class FamilyService(
     IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, ChildrenService children, PhotoLinks photoLinks,
-    TimeProvider time)
+    TimeProvider time, Classroom.ClassroomChanges? classroomChanges = null)
 {
     /// <summary>True when the signed-in person is a parent in the current organisation.</summary>
     public bool IsParent() => AlagaClaims.RolesOf(currentUser.User).Any(r => r.Role == Role.Parent);
@@ -127,14 +133,21 @@ public sealed class FamilyService(
 
     /// <summary>
     /// The photos of <paramref name="child"/> taken between two instants that its family may see
-    /// (<see cref="PhotoSharing"/>), latest first, each with a link made for the signed-in parent.
+    /// (<see cref="PhotoSharing"/>), latest first, each with a link made for the signed-in parent,
+    /// and with this family's likes and comments.
     /// </summary>
     private async Task<List<FamilyPhoto>> SharedPhotosAsync(
-        AlagaDbContext db, Child child, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+        AlagaDbContext db, Child child, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken,
+        Guid? photoId = null)
     {
-        var photos = await db.Photos.AsNoTracking()
+        var query = db.Photos.AsNoTracking()
             .Where(p => p.CentreId == child.CentreId && p.TakenAtUtc >= from && p.TakenAtUtc < until)
-            .Where(p => p.Tags.Any(t => t.ChildId == child.Id))
+            .Where(p => p.Tags.Any(t => t.ChildId == child.Id));
+        if (photoId is { } id)
+        {
+            query = query.Where(p => p.Id == id);
+        }
+        var photos = await query
             .Select(p => new { p.Id, p.OrganisationId, p.TakenAtUtc, p.Caption, ChildIds = p.Tags.Select(t => t.ChildId).ToList() })
             .ToListAsync(cancellationToken);
         if (photos.Count == 0)
@@ -142,13 +155,119 @@ public sealed class FamilyService(
             return [];
         }
         var withConsent = await PhotoConsents.GivenAsync(db, photos.SelectMany(p => p.ChildIds).Distinct().ToList(), cancellationToken);
+        var shared = photos.Where(p => PhotoSharing.IsSharedWithFamilyOf(child.Id, p.ChildIds, withConsent)).ToList();
+        var sharedIds = shared.Select(p => p.Id).ToList();
+
+        // Only this child's family's likes and comments: other families in a group photo see theirs.
+        var likes = await db.PhotoLikes.AsNoTracking()
+            .Where(l => sharedIds.Contains(l.PhotoId) && l.ChildId == child.Id)
+            .ToListAsync(cancellationToken);
+        var comments = await db.PhotoComments.AsNoTracking()
+            .Where(c => sharedIds.Contains(c.PhotoId) && c.ChildId == child.Id)
+            .ToListAsync(cancellationToken);
+        var me = AlagaClaims.UserIdOf(currentUser.User);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
-        return photos
-            .Where(p => PhotoSharing.IsSharedWithFamilyOf(child.Id, p.ChildIds, withConsent))
+        return shared
             .OrderByDescending(p => p.TakenAtUtc).ThenBy(p => p.Id)
-            .Select(p => new FamilyPhoto(p.Id, TimeZoneInfo.ConvertTime(p.TakenAtUtc, zone), p.Caption, photoLinks.For(currentUser.User, p.OrganisationId, p.Id)))
+            .Select(p => new FamilyPhoto(
+                p.Id, TimeZoneInfo.ConvertTime(p.TakenAtUtc, zone), p.Caption, photoLinks.For(currentUser.User, p.OrganisationId, p.Id),
+                likes.Any(l => l.PhotoId == p.Id && l.UserId == me),
+                likes.Where(l => l.PhotoId == p.Id).OrderBy(l => l.LikedAtUtc).Select(l => l.UserId == me ? "You" : l.Name).ToList(),
+                comments.Where(c => c.PhotoId == p.Id).OrderBy(c => c.CommentedAtUtc).ThenBy(c => c.Id)
+                    .Select(c => new FamilyPhotoComment(c.Name, c.Text, TimeZoneInfo.ConvertTime(c.CommentedAtUtc, zone), c.UserId == me))
+                    .ToList()))
             .ToList();
     }
+
+    /// <summary>
+    /// The signed-in parent likes a photo of their child, or takes their like back (Milestone 1.4,
+    /// task 4). Null when done; otherwise why not.
+    /// </summary>
+    public async Task<string?> LikeAsync(Guid childId, Guid photoId, bool like, CancellationToken cancellationToken = default)
+    {
+        if (await SharedPhotoForAsync(childId, photoId, cancellationToken) is not { } found)
+        {
+            return CantSeePhoto;
+        }
+        var (link, userId) = found;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var existing = await db.PhotoLikes.SingleOrDefaultAsync(l => l.PhotoId == photoId && l.ChildId == childId && l.UserId == userId, cancellationToken);
+        if (like == (existing is not null))
+        {
+            return null;
+        }
+        if (existing is not null)
+        {
+            db.PhotoLikes.Remove(existing);
+        }
+        else
+        {
+            db.PhotoLikes.Add(new PhotoLike
+            {
+                Id = Guid.NewGuid(), OrganisationId = link.OrganisationId, PhotoId = photoId, ChildId = childId, UserId = userId,
+                Name = Shorten(link.Contact.FullName, PhotoLike.MaxNameLength), LikedAtUtc = time.GetUtcNow(),
+            });
+        }
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e) when (e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        {
+            // Liked twice at once, from two tabs: one like stands.
+        }
+        classroomChanges?.Publish(link.Child.CentreId);
+        return null;
+    }
+
+    /// <summary>The signed-in parent comments on a photo of their child (Milestone 1.4, task 4). Null when done; otherwise why not.</summary>
+    public async Task<string?> CommentAsync(Guid childId, Guid photoId, string? text, CancellationToken cancellationToken = default)
+    {
+        var trimmed = text?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return "Write a comment first.";
+        }
+        if (trimmed.Length > PhotoComment.MaxTextLength)
+        {
+            return $"The comment is too long. Keep it under {PhotoComment.MaxTextLength} characters.";
+        }
+        if (await SharedPhotoForAsync(childId, photoId, cancellationToken) is not { } found)
+        {
+            return CantSeePhoto;
+        }
+        var (link, userId) = found;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        db.PhotoComments.Add(new PhotoComment
+        {
+            Id = Guid.NewGuid(), OrganisationId = link.OrganisationId, PhotoId = photoId, ChildId = childId, UserId = userId,
+            Name = Shorten(link.Contact.FullName, PhotoLike.MaxNameLength), Text = trimmed, CommentedAtUtc = time.GetUtcNow(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        classroomChanges?.Publish(link.Child.CentreId);
+        return null;
+    }
+
+    private const string CantSeePhoto = "That photo isn't one you can see.";
+
+    /// <summary>
+    /// The parent's link to the child and their account, when the photo is one the parent may see
+    /// now: of their child, shared under the consent rule. Any photo of the child counts, however
+    /// old, since the parent may reach it from an old report.
+    /// </summary>
+    private async Task<(ChildContact Link, Guid UserId)?> SharedPhotoForAsync(Guid childId, Guid photoId, CancellationToken cancellationToken)
+    {
+        var links = await MyLinksAsync(childId, cancellationToken);
+        if (links.Count == 0 || AlagaClaims.UserIdOf(currentUser.User) is not { } userId)
+        {
+            return null;
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var photos = await SharedPhotosAsync(db, links[0].Child, DateTimeOffset.MinValue, DateTimeOffset.MaxValue, cancellationToken, photoId);
+        return photos.Count == 0 ? null : (links[0], userId);
+    }
+
+    private static string Shorten(string text, int max) => text.Length <= max ? text : text[..max];
 
     /// <summary>
     /// The family's answer about photos of one of the parent's children, as it stands (Milestone
@@ -223,6 +342,7 @@ public sealed class FamilyService(
             query = query.Where(l => l.ChildId == id);
         }
         var links = await query
+            .Include(l => l.Contact)
             .Include(l => l.Child).ThenInclude(c => c.Centre)
             .Include(l => l.Child).ThenInclude(c => c.Room)
             .Include(l => l.Child).ThenInclude(c => c.HealthAlerts)

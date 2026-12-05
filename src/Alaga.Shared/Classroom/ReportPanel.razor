@@ -70,6 +70,26 @@
                     {
                         <span class="not-shared" data-testid="photo-not-shared">Not shared: no photo consent for @string.Join(", ", noConsent)</span>
                     }
+                    @if (photo.Reactions is { Count: > 0 } reactions)
+                    {
+                        @* Milestone 1.4, task 4: what families said about it; each family sees only their own. *@
+                        <ul class="photo-reactions" aria-label="From families">
+                            @foreach (var reaction in reactions)
+                            {
+                                var family = NameOf(reaction.ChildId) is { } child ? $" ({child}'s family)" : "";
+                                <li data-testid="@(reaction.Text is null ? "photo-like" : "photo-comment")">
+                                    @if (reaction.Text is null)
+                                    {
+                                        <span>♥ @(reaction.Name + family) liked it</span>
+                                    }
+                                    else
+                                    {
+                                        <span>💬 @(reaction.Name + family): @reaction.Text</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
                     @if (removingPhoto == photo.Id)
                     {
                         <span role="group" aria-label="Remove this photo?">

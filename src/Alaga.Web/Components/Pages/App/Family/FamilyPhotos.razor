@@ -1,28 +1,115 @@
 @using System.Globalization
 @using Alaga.Web.Family
+@inject FamilyService FamilyData
+@inject NavigationManager Navigation
 
 @* Milestone 1.4, task 3: room photos a family may see, on the child's page and in a sent report.
    Each link works for 15 minutes and only for the signed-in parent it was made for; reloading the
-   page makes new ones. The other children in a photo aren't named. *@
+   page makes new ones. The other children in a photo aren't named.
+   Task 4: a guardian likes or comments on a photo. Only this child's guardians and the centre's
+   staff see those; another family in the same photo sees only their own. The page is static, so
+   each like and comment is a small form that posts back and reloads the page at the photo. *@
 
 <ul class="family-photos" data-testid="family-photos">
     @foreach (var photo in Photos)
     {
         var when = photo.TakenAt.ToString(ShowDay ? "dddd, MMMM d, h:mm tt" : "h:mm tt", CultureInfo.InvariantCulture);
-        <li data-testid="family-photo">
+        var likedBy = photo.LikedBy ?? [];
+        var comments = photo.Comments ?? [];
+        <li id="@($"photo-{photo.Id:N}")" data-testid="family-photo">
             @if (photo.Url is not null)
             {
                 <img src="@photo.Url" alt="@($"{photo.Caption ?? "Photo"}, {when}")" loading="lazy" />
             }
             <span class="caption" data-testid="family-photo-caption">@(photo.Caption ?? "Photo")</span>
             <span class="muted" data-testid="family-photo-time">@when</span>
+
+            <form method="post" @formname="@($"like-{photo.Id:N}")" @onsubmit="() => LikeAsync(photo)" class="like">
+                <AntiforgeryToken />
+                <button type="submit" class="@(photo.LikedByMe ? "liked" : "secondary")" aria-pressed="@(photo.LikedByMe ? "true" : "false")"
+                        aria-label="@($"Like {photo.Caption ?? "the photo"} at {when}")">@(photo.LikedByMe ? "♥ Liked" : "♡ Like")</button>
+                @if (likedBy.Count > 0)
+                {
+                    <span class="muted" data-testid="family-photo-likes">Liked by @LikedByText(likedBy)</span>
+                }
+            </form>
+
+            @if (comments.Count > 0)
+            {
+                <ul class="comments" aria-label="Comments">
+                    @foreach (var comment in comments)
+                    {
+                        <li data-testid="family-photo-comment">
+                            <strong>@(comment.IsMine ? "You" : comment.Name)</strong>
+                            <span>@comment.Text</span>
+                            <span class="muted">@comment.At.ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)</span>
+                        </li>
+                    }
+                </ul>
+            }
+            <form method="post" @formname="@($"comment-{photo.Id:N}")" @onsubmit="() => CommentAsync(photo)" class="comment-form">
+                <AntiforgeryToken />
+                <label for="@($"comment-{photo.Id:N}")">Comment</label>
+                <textarea id="@($"comment-{photo.Id:N}")" name="CommentText" rows="2" maxlength="@Alaga.Data.Entities.PhotoComment.MaxTextLength">@(problemFor == photo.Id ? entered : null)</textarea>
+                <button type="submit" class="secondary">Send the comment</button>
+                <span class="muted">Seen by the centre's staff and @(ChildName)'s family only.</span>
+            </form>
+            @if (problemFor == photo.Id)
+            {
+                <p class="error" role="alert" data-testid="family-photo-problem">@problem</p>
+            }
         </li>
     }
 </ul>
 
 @code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [Parameter, EditorRequired] public Guid ChildId { get; set; }
+
+    /// <summary>The child's name, for "Seen by the centre's staff and …'s family only".</summary>
+    [Parameter, EditorRequired] public string ChildName { get; set; } = "";
+
     [Parameter, EditorRequired] public IReadOnlyList<FamilyPhoto> Photos { get; set; } = [];
 
     /// <summary>Show the day as well as the time: on the child's page, not in one day's report.</summary>
     [Parameter] public bool ShowDay { get; set; }
+
+    private Guid? problemFor;
+    private string? problem;
+    private string? entered;
+
+    /// <summary>"you", "Ana Santos", "you and Ana Santos", "you, Ana Santos and Carlos Santos".</summary>
+    internal static string LikedByText(IReadOnlyList<string> names)
+    {
+        var shown = names.Select(n => n == "You" ? "you" : n).ToList();
+        return shown.Count == 1 ? shown[0] : $"{string.Join(", ", shown.SkipLast(1))} and {shown[^1]}";
+    }
+
+    private async Task LikeAsync(FamilyPhoto photo)
+    {
+        var refused = await FamilyData.LikeAsync(ChildId, photo.Id, like: !photo.LikedByMe);
+        Done(photo, refused, null);
+    }
+
+    private async Task CommentAsync(FamilyPhoto photo)
+    {
+        var text = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form["CommentText"].ToString() : null;
+        var refused = await FamilyData.CommentAsync(ChildId, photo.Id, text);
+        Done(photo, refused, text);
+    }
+
+    /// <summary>Loads the page again at the photo, or shows why not. Outside any try/catch: in a static page the redirect ends the request.</summary>
+    private void Done(FamilyPhoto photo, string? refused, string? text)
+    {
+        if (refused is not null)
+        {
+            problemFor = photo.Id;
+            problem = refused;
+            entered = text;
+            return;
+        }
+        var here = Navigation.ToAbsoluteUri(Navigation.Uri).GetLeftPart(UriPartial.Query);
+        Navigation.NavigateTo($"{here}#photo-{photo.Id:N}");
+    }
 }

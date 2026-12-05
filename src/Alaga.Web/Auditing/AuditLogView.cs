@@ -141,6 +141,24 @@ public static class AuditWords
                 ? $"Taken out of a photo: {currentName ?? "a child"}"
                 : $"In a photo: {currentName ?? "a child"}", []);
         }
+        if (entityType is "PhotoLike" or "PhotoComment")
+        {
+            // Milestone 1.4, task 4: "Photo liked: Maya Santos", by whom, and a comment's words.
+            var side = action == AuditAction.Deleted ? "old" : "new";
+            var reactionDetails = new List<string>();
+            if (Value(changes, "Name", side) is { } by)
+            {
+                reactionDetails.Add($"By: {by}");
+            }
+            if (Value(changes, "Text", side) is { } text)
+            {
+                reactionDetails.Add($"Comment: {text}");
+            }
+            var what = entityType == "PhotoLike" ? "like" : "comment";
+            return (action == AuditAction.Deleted
+                ? $"Photo {what} removed: {currentName ?? "a child"}"
+                : $"{(entityType == "PhotoLike" ? "Photo liked" : "Photo comment")}: {currentName ?? "a child"}", reactionDetails);
+        }
         if (entityType == "PhotoConsent")
         {
             // Milestone 1.4, task 1: "Photo consent given: Maya Santos", with who in the family answered.
@@ -586,7 +604,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag")
+        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         var reportChildIds = reportChildren.Select(r => r.Child).OfType<Guid>().Distinct().ToList();
@@ -640,7 +658,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
-            "PhotoConsent" or "PhotoTag" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
+            "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
             "Photo" => AuditWords.CentreIn(entry.Changes),
             "HealthAlert" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.HealthAlerts.Where(a => a.Id == id).Select(a => (Guid?)a.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),

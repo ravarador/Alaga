@@ -114,7 +114,6 @@ public class FamilyPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         }
         finally
         {
-            await RecordConsentAsync(office, "Not shared", "Test reset");
             await office.GotoAsync(WebUrl("/app/demo-clock"));
             var reset = office.GetByRole(AriaRole.Button, new() { Name = "Back to the real time" });
             if (await reset.CountAsync() > 0)
@@ -122,6 +121,9 @@ public class FamilyPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                 await reset.ClickAsync();
                 await Assertions.Expect(office.GetByTestId("demo-clock-status")).ToHaveTextAsync("The clock shows the real time again.");
             }
+            // After the clock is back: the latest answer is the one recorded last by the clock,
+            // so an answer recorded days ahead would outrank the next test's.
+            await RecordConsentAsync(office, "Not shared", "Test reset");
         }
     }
 

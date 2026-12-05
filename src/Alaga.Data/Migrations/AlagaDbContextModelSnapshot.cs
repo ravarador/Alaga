@@ -646,6 +646,51 @@ namespace Alaga.Data.Migrations
                     b.ToTable("Photos", (string)null);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.PhotoComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CommentedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PhotoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.HasIndex("OrganisationId", "PhotoId");
+
+                    b.HasIndex("PhotoId", "CommentedAtUtc");
+
+                    b.ToTable("PhotoComments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PhotoComments_Text", "LEN([Text]) > 0");
+                        });
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.PhotoConsent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -685,6 +730,44 @@ namespace Alaga.Data.Migrations
                         });
 
                     b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.PhotoLike", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("LikedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PhotoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.HasIndex("OrganisationId", "PhotoId");
+
+                    b.HasIndex("PhotoId", "ChildId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("PhotoLikes", (string)null);
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.PhotoTag", b =>
@@ -1661,6 +1744,25 @@ namespace Alaga.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.PhotoComment", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Photo", "Photo")
+                        .WithMany("Comments")
+                        .HasForeignKey("OrganisationId", "PhotoId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Photo");
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.PhotoConsent", b =>
                 {
                     b.HasOne("Alaga.Data.Entities.Organisation", null)
@@ -1675,6 +1777,25 @@ namespace Alaga.Data.Migrations
                         .HasPrincipalKey("OrganisationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.PhotoLike", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Photo", "Photo")
+                        .WithMany("Likes")
+                        .HasForeignKey("OrganisationId", "PhotoId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Photo");
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.PhotoTag", b =>
@@ -2003,6 +2124,10 @@ namespace Alaga.Data.Migrations
 
             modelBuilder.Entity("Alaga.Data.Entities.Photo", b =>
                 {
+                    b.Navigation("Comments");
+
+                    b.Navigation("Likes");
+
                     b.Navigation("Tags");
                 });
 

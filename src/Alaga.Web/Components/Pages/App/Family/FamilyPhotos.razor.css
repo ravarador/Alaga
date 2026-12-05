@@ -29,3 +29,51 @@
 .muted {
     color: #59636e;
 }
+
+.like {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.3rem;
+}
+
+.like button.liked {
+    background: #cf222e;
+    border-color: #cf222e;
+    color: #fff;
+}
+
+.comments {
+    list-style: none;
+    padding: 0;
+    margin: 0.3rem 0 0;
+    display: grid;
+    gap: 0.3rem;
+}
+
+.comments li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.4rem;
+}
+
+.comment-form {
+    display: grid;
+    gap: 0.3rem;
+    margin-top: 0.3rem;
+}
+
+.comment-form textarea {
+    width: 100%;
+    font: inherit;
+}
+
+.comment-form button {
+    justify-self: start;
+}
+
+.error {
+    color: #cf222e;
+    margin: 0.2rem 0 0;
+}

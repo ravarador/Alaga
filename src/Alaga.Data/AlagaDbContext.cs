@@ -96,6 +96,10 @@ public class AlagaDbContext(
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
 
+    public DbSet<PhotoLike> PhotoLikes => Set<PhotoLike>();
+
+    public DbSet<PhotoComment> PhotoComments => Set<PhotoComment>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -820,6 +824,50 @@ public class AlagaDbContext(
             // A child is in a photo once; a child's photos.
             entity.HasIndex(e => new { e.PhotoId, e.ChildId }).IsUnique();
             entity.HasIndex(e => e.ChildId);
+        });
+
+        modelBuilder.Entity<PhotoLike>(entity =>
+        {
+            entity.ToTable("PhotoLikes");
+            entity.Property(e => e.Name).HasMaxLength(PhotoLike.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            // The photo and the child must both belong to the like's organisation.
+            entity.HasOne(e => e.Photo)
+                .WithMany(p => p.Likes)
+                .HasForeignKey(e => new { e.OrganisationId, e.PhotoId })
+                .HasPrincipalKey(p => new { p.OrganisationId, p.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One like per account, photo and child: a parent of two children in one photo likes it for each.
+            entity.HasIndex(e => new { e.PhotoId, e.ChildId, e.UserId }).IsUnique();
+        });
+
+        modelBuilder.Entity<PhotoComment>(entity =>
+        {
+            entity.ToTable("PhotoComments", t => t.HasCheckConstraint("CK_PhotoComments_Text", "LEN([Text]) > 0"));
+            entity.Property(e => e.Name).HasMaxLength(PhotoLike.MaxNameLength);
+            entity.Property(e => e.Text).HasMaxLength(PhotoComment.MaxTextLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne(e => e.Photo)
+                .WithMany(p => p.Comments)
+                .HasForeignKey(e => new { e.OrganisationId, e.PhotoId })
+                .HasPrincipalKey(p => new { p.OrganisationId, p.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A photo's comments, in order.
+            entity.HasIndex(e => new { e.PhotoId, e.CommentedAtUtc });
         });
 
         modelBuilder.Entity<MenuItem>(entity =>
