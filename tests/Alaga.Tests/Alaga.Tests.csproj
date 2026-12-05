@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Testing" Version="13.6.5" />
+    <!-- Milestone 1.7, task 8: the app's room screen against the running site, with no device. -->
+    <PackageReference Include="bunit" Version="2.13.3" />
     <PackageReference Include="coverlet.collector" Version="10.0.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
     <PackageReference Include="Microsoft.Playwright" Version="1.63.0" />
