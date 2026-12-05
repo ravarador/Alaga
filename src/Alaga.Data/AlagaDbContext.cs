@@ -90,6 +90,8 @@ public class AlagaDbContext(
 
     public DbSet<SupplyAlertSend> SupplyAlertSends => Set<SupplyAlertSend>();
 
+    public DbSet<PhotoConsent> PhotoConsents => Set<PhotoConsent>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -727,6 +729,33 @@ public class AlagaDbContext(
             entity.HasIndex(e => e.ReportEntryId).IsUnique();
             // A child's alerts, latest first.
             entity.HasIndex(e => new { e.ChildId, e.SentAtUtc });
+        });
+
+        modelBuilder.Entity<PhotoConsent>(entity =>
+        {
+            // Append-only: a new answer is a new row, so the history is kept.
+            entity.ToTable("PhotoConsents", t =>
+            {
+                t.HasTrigger("TR_PhotoConsents_AppendOnly");
+                t.HasCheckConstraint("CK_PhotoConsents_GivenBy", "LEN([GivenBy]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.GivenBy).HasMaxLength(PhotoConsent.MaxGivenByLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The child must belong to the row's organisation.
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A child's answers, latest last.
+            entity.HasIndex(e => new { e.ChildId, e.RecordedAtUtc });
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

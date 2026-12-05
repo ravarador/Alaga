@@ -49,6 +49,7 @@ else
             <dt>Room</dt><dd data-testid="child-room">@(child.RoomName ?? "Not in a room yet")</dd>
             <dt>First day</dt><dd>@(child.StartDate?.ToString("MMMM d, yyyy") ?? "Not set")</dd>
             <dt>Your relationship</dt><dd>@child.Relationship</dd>
+            <dt>Photos</dt><dd data-testid="family-photo-consent">@photoConsent</dd>
         </dl>
     </section>
 
@@ -103,11 +104,13 @@ else
     private FamilyChild? child;
     private IReadOnlyList<DateOnly> reportDays = [];
     private IReadOnlyList<FamilySupplyAlert> supplyAlerts = [];
+    private string? photoConsent;
 
     protected override async Task OnParametersSetAsync()
     {
         child = await FamilyData.LoadMyChildAsync(ChildId);
         reportDays = child is null ? [] : await FamilyData.SentReportDaysAsync(ChildId);
         supplyAlerts = child is null ? [] : await FamilyData.SupplyAlertsAsync(ChildId);
+        photoConsent = child is null ? null : await FamilyData.PhotoConsentTextAsync(ChildId);
     }
 }

@@ -119,6 +119,14 @@ public static class AuditWords
         {
             return DescribeReportSend(changes, currentName);
         }
+        if (entityType == "PhotoConsent")
+        {
+            // Milestone 1.4, task 1: "Photo consent given: Maya Santos", with who in the family answered.
+            var given = Value(changes, "IsGiven", "new") == "true";
+            var givenBy = Value(changes, "GivenBy", "new");
+            return ($"Photo consent {(given ? "given" : "declined")}: {currentName ?? "a child"}",
+                givenBy is null ? [] : [$"Answered by: {givenBy}"]);
+        }
         if (entityType == "SupplyAlertSend")
         {
             return ($"Supply alert sent: {currentName ?? "a child"}", EmailedTo(changes) is { } emailed ? [emailed] : []);
@@ -555,8 +563,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 }
             }
         }
-        // A daily report entry, a report sent or a supply alert sent is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend")
+        // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
+        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         var reportChildIds = reportChildren.Select(r => r.Child).OfType<Guid>().Distinct().ToList();
@@ -610,6 +618,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
+            "PhotoConsent" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
             "HealthAlert" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.HealthAlerts.Where(a => a.Id == id).Select(a => (Guid?)a.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
             // A contact can be linked to children at several centres; a director sees the changes

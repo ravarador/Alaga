@@ -69,9 +69,10 @@ public sealed record ClassroomRoom(Guid Id, string Name, AgeGroup AgeGroup, int 
 
 /// <param name="RoomId">The child's own room, or null when none is set.</param>
 /// <param name="Pickup">The people linked to the child for pickup: who may, who isn't on the list, and who may not.</param>
+/// <param name="NoPhotos">The family hasn't agreed to photos being shared (Milestone 1.4, task 1).</param>
 public sealed record ClassroomChild(
     Guid Id, string Name, Guid? RoomId, DateOnly DateOfBirth, IReadOnlyList<HealthBadge> Badges, string? PhotoUrl = null,
-    IReadOnlyList<PickupPerson>? Pickup = null)
+    IReadOnlyList<PickupPerson>? Pickup = null, bool NoPhotos = false)
 {
     public IReadOnlyList<PickupPerson> PickupList => Pickup ?? [];
 

@@ -76,6 +76,7 @@ public sealed class ServerClassroomStore(
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new InvalidOperationException($"No rule pack covers {centre.Province} on {today:yyyy-MM-dd}.");
 
+        var withConsent = await PhotoConsents.GivenAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
         var day = await attendance.DayAsync(centreId, today, cancellationToken);
         var reportEntries = reports is null ? [] : await reports.EntriesAsync(centreId, today, cancellationToken);
         var menu = await MenuService.DayAsync(db, centreId, today, cancellationToken);
@@ -99,7 +100,8 @@ public sealed class ServerClassroomStore(
                         .Select(l => new PickupPerson(
                             l.ContactId, l.FullName, l.Relationship, StatusOf(l.Pickup), l.PickupNote, l.Phone,
                             PhotoFor(centre.OrganisationId, l.ProfilePhotoId)))
-                        .ToList()))
+                        .ToList(),
+                    NoPhotos: !withConsent.Contains(c.Id)))
                 .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList(),
             staff.Select(s => new ClassroomStaff(s.Id, s.FullName, AdultKindOf(s.Kind), s.Qualification != StaffQualification.None)).ToList(),

@@ -95,6 +95,32 @@ public sealed class FamilyService(
         return new FamilyReport(childId, child.DisplayName, child.Centre.Name, date, zone, Alaga.Ratios.DailyReport.Current(entries));
     }
 
+    /// <summary>
+    /// The family's answer about photos of one of the parent's children, as it stands (Milestone
+    /// 1.4, task 1): what the parent's page says about it. Null when the child isn't theirs to see.
+    /// </summary>
+    public async Task<string?> PhotoConsentTextAsync(Guid childId, CancellationToken cancellationToken = default)
+    {
+        var links = await MyLinksAsync(childId, cancellationToken);
+        if (links.Count == 0)
+        {
+            return null;
+        }
+        var child = links[0].Child;
+        var name = string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName;
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var answer = await db.PhotoConsents.AsNoTracking()
+            .Where(c => c.ChildId == childId)
+            .OrderByDescending(c => c.RecordedAtUtc).ThenByDescending(c => c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        return answer switch
+        {
+            null => $"Not recorded yet, so the centre doesn't share photos of {name}. Tell the director if you agree to photos.",
+            { IsGiven: true } => $"Agreed by {answer.GivenBy}: photos of {name} may be shared with the families of the children in them.",
+            _ => $"Declined by {answer.GivenBy}: photos of {name} aren't shared.",
+        };
+    }
+
     /// <summary>How far back a child's page lists supply alerts.</summary>
     public static readonly TimeSpan SupplyAlertsShownFor = TimeSpan.FromDays(7);
 

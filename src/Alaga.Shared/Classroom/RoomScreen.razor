@@ -190,6 +190,7 @@ else
                         <span class="child-name" data-testid="child-name">@child.Name</span>
                         <HealthBadges Badges="child.Badges" />
                         <PickupFlags Names="child.MayNotPickUp" />
+                        <NoPhotosFlag Show="child.NoPhotos" />
                         <span class="child-status" data-testid="child-status">@StatusText(row, room)</span>
                         <SavingNote Entry="row.Pending" Now="now" Description="@(row.Pending is null ? null : Describe(row.Pending))" />
                         @if (!row.IsPresent)
