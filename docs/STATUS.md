@@ -204,7 +204,7 @@ the privacy impact assessment comes before Gate 2 (H8). Ravni can reorder it.
 | 2.2 Invoicing. Builds on the fee model from 2.1 | Not started. Needs from Ravni (2.1 first) | |
 | 2.3 Payments with Stripe (M4). Needs from Ravni: a Stripe account in test mode, and the charge model (who carries disputes and failed debits) | Not started. Needs from Ravni | |
 | 2.4 Receipts and financial reports. Builds on 2.2 and 2.3 | Not started. Needs from Ravni (2.2 and 2.3 first) | |
-| 2.5 Waitlist and enrollment. Tasks below | In progress | |
+| 2.5 Waitlist and enrollment. Tasks below | In progress | #57 |
 | 2.6 Menus, documents, immunizations and iOS. Tasks below | Not started | |
 | Privacy impact assessment before Gate 2 (H8): Claude drafts it from what the code stores; Ravni and a privacy lawyer review it | Not started | |
 
@@ -212,7 +212,7 @@ the privacy impact assessment comes before Gate 2 (H8). Ravni can reorder it.
 
 | Task | State | Pull request |
 | --- | --- | --- |
-| 1. Public inquiry form: a family asks about a place at a centre without signing in. Done: `/inquire/{centre}` is a server-rendered form (child's name and date of birth or expected date, start date, weekdays, parent's name, email, optional phone and notes, and consent for the centre to keep the details); the director copies the link from the new Enrollment page, which lists the centre's inquiries, newest first. An inquiry is written in the centre's organisation as "Inquiry form" (row-level security, audited as "Inquiry received"); the family's email says only that it arrived, so the form can't carry anyone's text to a stranger's inbox. Spam: a hidden field that robots fill in (such a form looks sent, and nothing is kept), and at most 5 inquiries an hour from one address. The age limit is the Act's definition of a child, under 13 (CCEYA, 2014, s. 2(1)) | In progress | |
+| 1. Public inquiry form: a family asks about a place at a centre without signing in. Done: `/inquire/{centre}` is a server-rendered form (child's name and date of birth or expected date, start date, weekdays, parent's name, email, optional phone and notes, and consent for the centre to keep the details); the director copies the link from the new Enrollment page, which lists the centre's inquiries, newest first. An inquiry is written in the centre's organisation as "Inquiry form" (row-level security, audited as "Inquiry received"); the family's email says only that it arrived, so the form can't carry anyone's text to a stranger's inbox. Spam: a hidden field that robots fill in (such a form looks sent, and nothing is kept), and at most 5 inquiries an hour from one address. The age limit is the Act's definition of a child, under 13 (CCEYA, 2014, s. 2(1)) | Merged | #57 |
 | 2. Ranked waitlist: an inquiry joins the centre's waitlist; the director orders it (by date asked, with siblings and staff children first if the centre says so), and sees each child's age group on the wanted date | Not started | |
 | 3. Offers: the director offers a place in a room from a start date; the family gets an email with a link and accepts or declines on their phone; an offer not answered by its deadline lapses | Not started | |
 | 4. Enrollment forms with e-signatures: after accepting, the family makes an account, fills in the child's and guardians' details, health and pickup information and the consents, and signs; the centre sees the signed forms as a PDF. The PAD agreement is part of 2.3 | Not started | |
