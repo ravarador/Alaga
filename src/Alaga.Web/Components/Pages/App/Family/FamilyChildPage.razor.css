@@ -58,3 +58,28 @@
 .muted {
     color: #59636e;
 }
+
+.supplies {
+    max-width: 36rem;
+    margin-bottom: 1rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid #bf8700;
+    border-radius: 8px;
+    background: #fff8e5;
+}
+
+.supplies h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.1rem;
+}
+
+.supplies ul {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.4rem;
+}
+
+.supplies li span {
+    display: block;
+}

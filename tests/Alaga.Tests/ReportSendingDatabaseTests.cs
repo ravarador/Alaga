@@ -128,7 +128,7 @@ public class ReportSendingDatabaseTests(AspireAppFixture fixture)
         var currentUser = new CurrentUser { User = user };
         var links = new PhotoLinks(new EphemeralDataProtectionProvider(), TimeProvider.System);
         return new FamilyService(database, currentUser,
-            new ChildrenService(database, currentUser, TimeProvider.System, links, new FileSystemPhotoStore(Path.GetTempPath())), links);
+            new ChildrenService(database, currentUser, TimeProvider.System, links, new FileSystemPhotoStore(Path.GetTempPath())), links, TimeProvider.System);
     }
 
     [Fact]

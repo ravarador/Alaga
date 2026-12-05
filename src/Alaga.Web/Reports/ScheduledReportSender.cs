@@ -7,14 +7,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Alaga.Web.Reports;
 
 /// <summary>
-/// Wakes the scheduled report send early: when a centre's send time changes, or the demo clock
-/// moves (Milestone 1.3, task 4). Otherwise it checks once a minute.
+/// Wakes a background job early, before its next regular check. Waking it twice before it runs
+/// wakes it once.
 /// </summary>
-public sealed class ReportSendSchedule
+public abstract class BackgroundWake
 {
-    /// <summary>How often the scheduled send looks for centres whose send time has passed.</summary>
-    public static readonly TimeSpan CheckEvery = TimeSpan.FromMinutes(1);
-
     private readonly SemaphoreSlim wake = new(0, 1);
 
     public void Nudge()
@@ -29,8 +26,18 @@ public sealed class ReportSendSchedule
         }
     }
 
-    /// <summary>Waits for a nudge or <paramref name="timeout"/>, whichever comes first.</summary>
-    public Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) => wake.WaitAsync(timeout, cancellationToken);
+    /// <summary>Waits for a nudge or <paramref name="timeout"/>, whichever comes first: true when nudged.</summary>
+    public Task<bool> WaitAsync(TimeSpan timeout, CancellationToken cancellationToken) => wake.WaitAsync(timeout, cancellationToken);
+}
+
+/// <summary>
+/// Wakes the scheduled report send early: when a centre's send time changes, or the demo clock
+/// moves (Milestone 1.3, task 4). Otherwise it checks once a minute.
+/// </summary>
+public sealed class ReportSendSchedule : BackgroundWake
+{
+    /// <summary>How often the scheduled send looks for centres whose send time has passed.</summary>
+    public static readonly TimeSpan CheckEvery = TimeSpan.FromMinutes(1);
 }
 
 /// <summary>

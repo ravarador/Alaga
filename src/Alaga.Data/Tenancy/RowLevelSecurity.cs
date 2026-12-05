@@ -42,5 +42,6 @@ public static class RowLevelSecurity
         ("ReportEntries", "OrganisationId"),
         ("MenuItems", "OrganisationId"),
         ("ReportSends", "OrganisationId"),
+        ("SupplyAlertSends", "OrganisationId"),
     ];
 }

@@ -107,6 +107,8 @@ builder.Services.AddScoped<Alaga.Web.Menus.MenuService>();
 builder.Services.AddScoped<Alaga.Web.Reports.ReportSendService>();
 builder.Services.AddSingleton<Alaga.Web.Reports.ReportSendSchedule>();
 builder.Services.AddHostedService<Alaga.Web.Reports.ScheduledReportSender>();
+builder.Services.AddSingleton<Alaga.Web.Reports.SupplyAlertWake>();
+builder.Services.AddHostedService<Alaga.Web.Reports.SupplyAlertSender>();
 builder.Services.AddScoped<Alaga.Web.Tablets.TabletService>();
 builder.Services.AddScoped<Alaga.Shared.Classroom.IClassroomStore, Alaga.Web.Classroom.ServerClassroomStore>();
 builder.Services.AddSingleton<Alaga.Web.Classroom.ClassroomChanges>();

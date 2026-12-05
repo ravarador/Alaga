@@ -119,6 +119,10 @@ public static class AuditWords
         {
             return DescribeReportSend(changes, currentName);
         }
+        if (entityType == "SupplyAlertSend")
+        {
+            return ($"Supply alert sent: {currentName ?? "a child"}", EmailedTo(changes) is { } emailed ? [emailed] : []);
+        }
         var thing = Things.GetValueOrDefault(entityType, entityType);
         var nameField = NameFields.GetValueOrDefault(entityType, "Name");
         var name = Value(changes, nameField, action == AuditAction.Deleted ? "old" : "new")
@@ -276,17 +280,23 @@ public static class AuditWords
         {
             details.Add($"Entries: {entries}");
         }
-        if (int.TryParse(Value(changes, "EmailCount", "new"), out var emails))
+        if (EmailedTo(changes) is { } emailed)
         {
-            details.Add(emails switch
+            details.Add(emailed);
+        }
+        return ($"Daily report sent: {child ?? "a child"}{day}", details);
+    }
+
+    /// <summary>How many guardians something sent to a family was emailed to, in words.</summary>
+    private static string? EmailedTo(Dictionary<string, Dictionary<string, string?>> changes) =>
+        int.TryParse(Value(changes, "EmailCount", "new"), out var emails)
+            ? emails switch
             {
                 0 => "No guardian email on file: on their page only",
                 1 => "Emailed to 1 guardian",
                 _ => $"Emailed to {emails} guardians",
-            });
-        }
-        return ($"Daily report sent: {child ?? "a child"}{day}", details);
-    }
+            }
+            : null;
 
     /// <summary>The entry as the audit log stored it, rebuilt to put into words.</summary>
     private static Alaga.Ratios.ReportEntryRecord? ReportEntryFrom(Dictionary<string, Dictionary<string, string?>> changes, Alaga.Ratios.ReportEntryKind kind)
@@ -545,8 +555,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 }
             }
         }
-        // A daily report entry, or a report sent, is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend")
+        // A daily report entry, a report sent or a supply alert sent is named by its child.
+        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         var reportChildIds = reportChildren.Select(r => r.Child).OfType<Guid>().Distinct().ToList();
@@ -584,6 +594,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "ReportSend" => AuditWords.CentreIn(entry.Changes),
+            "SupplyAlertSend" => AuditWords.CentreIn(entry.Changes),
             // A menu item taken off the menu is gone, so a change before then finds its centre
             // in the entry that added it.
             "MenuItem" => AuditWords.CentreIn(entry.Changes)

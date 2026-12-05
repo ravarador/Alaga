@@ -184,6 +184,23 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void ASupplyAlertSent_SaysWhoseAndHowItWent()
+    {
+        // Milestone 1.3, task 5.
+        var changes = $$$"""
+            {"CentreId":{"new":"{{{CentreId}}}"},"ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000002"},
+             "EmailCount":{"new":1},"ReportEntryId":{"new":"aaaaaaaa-0000-4000-8000-000000000009"},"SentAtUtc":{"new":"2026-12-07T20:05:00+00:00"}}
+            """;
+        var (summary, details) = AuditWords.Describe("SupplyAlertSend", AuditAction.Added, changes, currentName: "Maya Santos");
+        Assert.Equal("Supply alert sent: Maya Santos", summary);
+        Assert.Equal(["Emailed to 1 guardian"], details);
+
+        (summary, details) = AuditWords.Describe("SupplyAlertSend", AuditAction.Added, """{"EmailCount":{"new":0}}""", currentName: null);
+        Assert.Equal("Supply alert sent: a child", summary);
+        Assert.Equal(["No guardian email on file: on their page only"], details);
+    }
+
+    [Fact]
     public void ACentresSendTime_IsShownAsALocalTime()
     {
         var changes = """{"ReportSendTime":{"old":null,"new":"17:30:00"}}""";

@@ -67,12 +67,7 @@ public static class ReportSending
             .Where(c => childIds.Contains(c.Id))
             .Select(c => new { c.Id, c.FirstName, c.PreferredName, c.LastName })
             .ToListAsync(cancellationToken);
-        var guardians = (await db.ChildContacts.AsNoTracking()
-                .Where(l => childIds.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
-                    && l.Contact.Email != null && l.Contact.Email != "")
-                .Select(l => new { l.ChildId, l.Contact.Email })
-                .ToListAsync(cancellationToken))
-            .ToLookup(l => l.ChildId, l => l.Email!.Trim());
+        var guardians = await FamilyEmailsAsync(db, childIds, cancellationToken);
 
         int empty = 0, skipped = 0, noEmail = 0;
         var emails = new List<EmailMessage>();
@@ -124,6 +119,19 @@ public static class ReportSending
         var reports = children.Count - empty - skipped;
         return new ReportSendResult(reports, sent, empty, skipped, noEmail, problems);
     }
+
+    /// <summary>
+    /// The email addresses of each child's guardians who may see the child's records on their own
+    /// page (not marked "may not pick up"), trimmed; a child with none has no entry.
+    /// </summary>
+    internal static async Task<ILookup<Guid, string>> FamilyEmailsAsync(
+        AlagaDbContext db, IReadOnlyCollection<Guid> childIds, CancellationToken cancellationToken) =>
+        (await db.ChildContacts.AsNoTracking()
+            .Where(l => childIds.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
+                && l.Contact.Email != null && l.Contact.Email != "")
+            .Select(l => new { l.ChildId, l.Contact.Email })
+            .ToListAsync(cancellationToken))
+        .ToLookup(l => l.ChildId, l => l.Email!.Trim());
 
     /// <summary>The email: the day's entries, each with its time, and the link to the report on the family's page.</summary>
     public static EmailMessage Email(
