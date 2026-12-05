@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Alaga.Data.Demo;
@@ -78,6 +78,21 @@ public class AppClassroomTests(AspireAppFixture fixture)
         Assert.Equal(note.Text, Assert.Single(after.ReportEntries, e => e.Id == note.Id).Text);
         var state = new ClassroomState(after);
         Assert.True(state.ReportIsOpen(ethan.Id));
+
+        // The day as the site sends it is kept on the device and read back whole (task 4).
+        var folder = Path.Combine(Path.GetTempPath(), "alaga-app-copy-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await new FileClassroomDeviceCopy(folder).SaveDayAsync(after, DateTimeOffset.UtcNow);
+            var kept = (await new FileClassroomDeviceCopy(folder).ReadAsync()).Day!;
+            var web = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+            Assert.Equal(System.Text.Json.JsonSerializer.Serialize(after, web), System.Text.Json.JsonSerializer.Serialize(kept, web));
+            Assert.True(new ClassroomState(kept).ChildrenFor(explorers.Id).Single(r => r.Child.Id == ethan.Id).IsPresent);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
 
         // The server's refusals come back as the web tablet gets them.
         var unknownChild = await store.SaveAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow, ChildId: Guid.NewGuid(), RoomId: explorers.Id));

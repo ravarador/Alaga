@@ -7,6 +7,7 @@
 @inject IClassroomStore Store
 @inject TimeProvider Time
 @inject NavigationManager Navigation
+@inject IServiceProvider Services
 
 @* Milestone 1.2, task 5: a classroom tablet's room screen. It talks only to IClassroomStore, so the
    app in 1.7 hosts it unchanged over a local store (docs/design/phase-1-spike.md, section 2). Each
@@ -72,6 +73,13 @@ else
             @Count(verdict.Children, "child", "children") here · @Count(verdict.CountingStaff, "staff member counting", "staff counting") · @verdict.StaffRequired needed
         </p>
         <p class="ratio-rule" data-testid="ratio-rule">@RuleText(verdict)</p>
+        @if (offline)
+        {
+            @* docs/design/phase-1-spike.md, section 3: offline, the ratio comes from this tablet's own entries. *@
+            <p class="ratio-offline" role="status" data-testid="ratio-offline">
+                No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since @LocalTimeText(loadedAt) aren't counted.
+            </p>
+        }
         @switch (verdict.State)
         {
             case RoomState.Over:
@@ -322,11 +330,21 @@ else
     private bool reloading;
     private bool reloadAgain;
     private DateTimeOffset retryAt;
+    private IClassroomDeviceCopy? deviceCopy;
+    private bool offline;
+    private bool writingQueue;
+    private bool queueChanged;
+    private bool sendRestored;
 
     /// <summary>How long the screen waits before sending an entry again after sending failed.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(5);
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        // The app keeps the day and the unsent entries on the device (Milestone 1.7, task 4); the web tablet doesn't.
+        deviceCopy = (IClassroomDeviceCopy?)Services.GetService(typeof(IClassroomDeviceCopy));
+        return LoadAsync();
+    }
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -341,23 +359,28 @@ else
 
     private async Task LoadAsync()
     {
+        // The first load takes back what the device kept: entries not sent before the app stopped,
+        // and the day to work from if there is no connection.
+        var saved = state is null ? await ReadDeviceCopyAsync() : null;
         try
         {
             var loadStarted = state?.LoadStarting();
             var day = await Store.LoadDayAsync();
+            var now = Time.GetUtcNow();
             if (state is null)
             {
-                state = new ClassroomState(day);
-                selectedRoomId = (day.UnlockedBy is { } me ? state.RoomOf(me) : null)
-                    ?? day.Rooms.FirstOrDefault()?.Id ?? Guid.Empty;
+                Start(day, saved);
             }
             else
             {
                 state.Replace(day, loadStarted);
             }
             loadError = null;
-            loadedAt = Time.GetUtcNow();
+            offline = false;
+            loadedAt = now;
             SetStaffDefault();
+            await SaveDayCopyAsync(day, now);
+            QueueChanged();
         }
         catch (ClassroomLockedException)
         {
@@ -365,11 +388,120 @@ else
         }
         catch (Exception) when (state is null)
         {
-            loadError = "Today's attendance couldn't be loaded. Check the connection, then try again.";
+            if (saved?.Day is { } copy && new ClassroomState(copy).IsToday(Time.GetUtcNow()))
+            {
+                // No connection: today's copy on the device, with the ratio from this tablet's entries.
+                Start(copy, saved);
+                loadError = null;
+                loadedAt = saved.LoadedAtUtc ?? Time.GetUtcNow();
+                SetStaffDefault();
+                Offline();
+            }
+            else
+            {
+                var kept = saved?.Queue.Count ?? 0;
+                loadError = "Today's attendance couldn't be loaded. Check the connection, then try again."
+                    + (kept == 0 ? "" : $" {Count(kept, "entry", "entries")} made on this tablet {(kept == 1 ? "is" : "are")} kept on it and sent when the connection is back.");
+            }
         }
         catch (Exception)
         {
-            // The screen keeps the day it has; the next change or tap loads it again.
+            // The screen keeps the day it has, and tries again shortly.
+            Offline();
+        }
+        if (sendRestored)
+        {
+            // Once the screen has its day: the entries kept on the device go first, in their order.
+            sendRestored = false;
+            _ = InvokeAsync(SendAsync);
+        }
+    }
+
+    /// <summary>The first day the screen shows, with the entries the device kept still to send.</summary>
+    private void Start(ClassroomDay day, SavedClassroom? saved)
+    {
+        state = new ClassroomState(day);
+        selectedRoomId = (day.UnlockedBy is { } me ? state.RoomOf(me) : null)
+            ?? day.Rooms.FirstOrDefault()?.Id ?? Guid.Empty;
+        sendRestored = saved is not null && state.Restore(saved.Queue) > 0;
+    }
+
+    /// <summary>The connection is down: the ratio notice says so, and the screen tries again after <see cref="RetryAfter"/>.</summary>
+    private void Offline()
+    {
+        offline = true;
+        retryAt = Time.GetUtcNow() + RetryAfter;
+    }
+
+    private async Task<SavedClassroom?> ReadDeviceCopyAsync()
+    {
+        if (deviceCopy is null)
+        {
+            return null;
+        }
+        try
+        {
+            return await deviceCopy.ReadAsync();
+        }
+        catch (Exception)
+        {
+            // A copy that can't be read is the same as none: the screen loads from the server.
+            return null;
+        }
+    }
+
+    private async Task SaveDayCopyAsync(ClassroomDay day, DateTimeOffset loadedAtUtc)
+    {
+        if (deviceCopy is null)
+        {
+            return;
+        }
+        try
+        {
+            await deviceCopy.SaveDayAsync(day, loadedAtUtc);
+        }
+        catch (Exception)
+        {
+            // The screen works on; the device keeps the copy from the last load that could be written.
+        }
+    }
+
+    /// <summary>
+    /// Keeps the entries still to send on the device after each change. Writes go one at a time,
+    /// each with the queue as it stands then, so the last one written is always the latest.
+    /// </summary>
+    private void QueueChanged() => _ = SaveQueueAsync();
+
+    private async Task SaveQueueAsync()
+    {
+        if (deviceCopy is null || state is null)
+        {
+            return;
+        }
+        queueChanged = true;
+        if (writingQueue)
+        {
+            return;
+        }
+        writingQueue = true;
+        try
+        {
+            while (queueChanged)
+            {
+                queueChanged = false;
+                try
+                {
+                    await deviceCopy.SaveQueueAsync(state.Queue);
+                }
+                catch (Exception)
+                {
+                    // The entries are still in memory and still sent; the next change writes them again.
+                }
+            }
+        }
+        finally
+        {
+            writingQueue = false;
         }
     }
 
@@ -588,6 +720,7 @@ else
     {
         var now = Time.GetUtcNow();
         state!.AddReport(entry with { Id = Guid.NewGuid(), ChildId = childId, OccurredAtUtc = now, ReceivedAtUtc = now }, now);
+        QueueChanged();
         _ = InvokeAsync(SendAsync);
     }
 
@@ -762,6 +895,7 @@ else
     private void Record(ClassroomEntry entry)
     {
         state!.Add(entry, Time.GetUtcNow());
+        QueueChanged();
         _ = InvokeAsync(SendAsync);
     }
 
@@ -795,6 +929,7 @@ else
                     {
                         ClassroomState.MarkRefused(item, result.Reason ?? "The server refused it.");
                     }
+                    QueueChanged();
                 }
                 catch (ClassroomLockedException)
                 {
@@ -807,7 +942,7 @@ else
                     {
                         ClassroomState.MarkWaiting(waiting);
                     }
-                    retryAt = Time.GetUtcNow() + RetryAfter;
+                    Offline();
                     failed = true;
                     break;
                 }
@@ -836,8 +971,13 @@ else
 
     private async Task TickAsync()
     {
-        var sinceLoaded = Time.GetUtcNow() - loadedAt;
-        if (state is not null && !sending && !state.ToSend.Any() && (sinceLoaded >= ReloadEvery || sinceLoaded < TimeSpan.Zero))
+        var now = Time.GetUtcNow();
+        var sinceLoaded = now - loadedAt;
+        // Offline, the screen tries the connection again every few seconds (a clock that went back doesn't hold it up).
+        var reloadDue = offline
+            ? now >= retryAt || retryAt - now > RetryAfter
+            : sinceLoaded >= ReloadEvery || sinceLoaded < TimeSpan.Zero;
+        if (state is not null && !sending && !state.ToSend.Any() && reloadDue)
         {
             await RefreshAsync();
             return;

@@ -42,7 +42,7 @@ All JSON. Errors are a status code and a sentence the app shows as it is.
 ## Not in this task
 
 - Offline PIN unlock and the cached data (task 5).
-- The classroom endpoints themselves (tasks 3 and 4).
+- The classroom endpoints themselves: built in task 4 (`src/Alaga.Web/App/AppClassroomEndpoints.cs`).
 - Parents and staff signing in to the app on their own phones (2.6).
 
 ## Ravni to decide

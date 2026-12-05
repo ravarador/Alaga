@@ -943,6 +943,170 @@ public class RoomScreenTests : BunitContext
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<RoomScreen> screen, string text) =>
         screen.FindAll("button").Single(b => b.TextContent.Trim() == text);
 
+    [Fact]
+    public void InTheApp_EachEntryIsKeptOnTheDevice_UntilTheServerHasIt()
+    {
+        // Milestone 1.7, task 4: the queue survives the app stopping.
+        var copy = new FakeDeviceCopy();
+        Services.AddSingleton<IClassroomDeviceCopy>(copy);
+        store.Next = _ => throw new HttpRequestException("No connection");
+        var screen = Render<RoomScreen>();
+        Assert.NotNull(copy.Day);
+        Assert.Equal(time.GetUtcNow(), copy.LoadedAtUtc);
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.WaitForAssertion(() => Assert.Equal([Toddlers[0].Id, Toddlers[1].Id], copy.Queue.Select(q => q.Entry!.ChildId!.Value)));
+        Assert.All(copy.Queue, q => Assert.Equal(time.GetUtcNow(), q.AddedAtUtc));
+        Assert.Equal(
+            "No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since 10:00 AM aren't counted.",
+            Squash(screen.Find("[data-testid=ratio-offline]").TextContent, keepSpaces: true));
+
+        store.Next = null;
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Empty(copy.Queue));
+        Assert.Equal(2, store.Saved.Count);
+        // The day kept on the device is the one loaded after they were saved.
+        screen.WaitForAssertion(() => Assert.Equal(2, copy.Day!.Events.Count));
+        Assert.Equal(time.GetUtcNow(), copy.LoadedAtUtc);
+        Assert.Empty(screen.FindAll("[data-testid=ratio-offline]"));
+    }
+
+    [Fact]
+    public void StartingWithNoConnection_TheAppWorksFromTodaysCopy_WithTheRatioFromThisTabletOnly()
+    {
+        var signIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedIn, time.GetUtcNow().AddHours(-2), StaffMemberId: Grace.Id, RoomId: BusyBees.Id);
+        var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow().AddMinutes(-10), ChildId: Toddlers[0].Id, RoomId: BusyBees.Id);
+        var copy = new FakeDeviceCopy
+        {
+            Day = store.Day with { Events = [signIn.ToRecord(signIn.OccurredAtUtc)] },
+            LoadedAtUtc = time.GetUtcNow().AddMinutes(-18), // 9:42 AM in Toronto
+            Queue = [new(checkIn.OccurredAtUtc, checkIn)],
+        };
+        Services.AddSingleton<IClassroomDeviceCopy>(copy);
+        store.Saved.Add(signIn);
+        store.FailLoads = 1;
+        store.Next = _ => throw new HttpRequestException("No connection");
+
+        var screen = Render<RoomScreen>();
+
+        Assert.Equal(2, screen.FindAll("[data-testid=room-tab]").Count);
+        Assert.Equal("1 child here · 1 staff member counting · 1 needed", screen.Find("[data-testid=ratio-summary]").TextContent.Trim());
+        Assert.Equal(
+            "No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since 9:42 AM aren't counted.",
+            Squash(screen.Find("[data-testid=ratio-offline]").TextContent, keepSpaces: true));
+        Assert.Equal("Not saved yet: waiting for the connection", screen.Find("[data-testid=not-saved]").TextContent);
+        Assert.Single(store.Saved);
+
+        // The connection comes back: the kept entry goes with its own time, and the notice goes.
+        store.Next = null;
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=ratio-offline]")));
+        Assert.Equal([signIn.Id, checkIn.Id], store.Saved.Select(e => e.Id));
+        Assert.Equal(checkIn.OccurredAtUtc, store.Saved[1].OccurredAtUtc);
+        Assert.Empty(copy.Queue);
+        Assert.Empty(screen.FindAll("[data-testid=not-saved]"));
+    }
+
+    [Fact]
+    public void StartingWithNoConnection_AndOnlyAnEarlierDaysCopy_TheScreenSaysTheEntriesAreKept_AndSendsThemLater()
+    {
+        // 4:00 PM in Toronto yesterday.
+        var checkOut = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedOut, new DateTimeOffset(2026, 12, 3, 21, 0, 0, TimeSpan.Zero), ChildId: Toddlers[0].Id);
+        var copy = new FakeDeviceCopy
+        {
+            Day = store.Day with { Date = new DateOnly(2026, 12, 3) },
+            LoadedAtUtc = checkOut.OccurredAtUtc,
+            Queue = [new(checkOut.OccurredAtUtc, checkOut)],
+        };
+        Services.AddSingleton<IClassroomDeviceCopy>(copy);
+        store.FailLoads = 1;
+
+        var screen = Render<RoomScreen>();
+
+        Assert.Equal(
+            "Today's attendance couldn't be loaded. Check the connection, then try again. 1 entry made on this tablet is kept on it and sent when the connection is back.",
+            screen.Find("[data-testid=room-load-error] p").TextContent);
+        Assert.Empty(store.Saved);
+
+        screen.Find("[data-testid=room-load-error] button").Click();
+        screen.WaitForAssertion(() => Assert.Empty(copy.Queue));
+        Assert.Equal(checkOut, Assert.Single(store.Saved));
+        Assert.Equal(new DateOnly(2026, 12, 4), copy.Day!.Date);
+    }
+
+    [Fact]
+    public void AnEntryTheServerAlreadyHad_WhenTheAppStopped_IsntSentAgainOrShownAsWaiting()
+    {
+        var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow().AddMinutes(-1), ChildId: Toddlers[0].Id, RoomId: BusyBees.Id);
+        store.Saved.Add(checkIn);
+        var copy = new FakeDeviceCopy { Queue = [new(checkIn.OccurredAtUtc, checkIn)] };
+        Services.AddSingleton<IClassroomDeviceCopy>(copy);
+        store.Next = _ => throw new InvalidOperationException("Nothing should be sent.");
+
+        var screen = Render<RoomScreen>();
+
+        screen.WaitForAssertion(() => Assert.Empty(copy.Queue));
+        Assert.Single(store.Saved);
+        Assert.Empty(screen.FindAll("[data-testid=not-saved], [data-testid=saving]"));
+        Assert.Equal("1", screen.FindAll("[data-testid=room-count]")[0].TextContent);
+    }
+
+    [Fact]
+    public void WhenTheDayCantBeLoadedAgain_TheRatioSaysItIsThisTabletsOnly_AndTheScreenTriesEveryFewSeconds()
+    {
+        // The web tablet, with no copy on the device: the notice comes from a failed load too.
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("[data-testid=ratio-offline]"));
+
+        store.FailLoads = 2;
+        time.Advance(RoomScreen.ReloadEvery);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal(1, store.FailLoads));
+        screen.WaitForAssertion(() => Assert.Contains("since 10:00 AM", screen.Find("[data-testid=ratio-offline]").TextContent));
+
+        // Not every second: after RetryAfter.
+        time.Advance(TimeSpan.FromSeconds(1));
+        time.Tick();
+        Assert.Equal(1, store.FailLoads);
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal(0, store.FailLoads));
+        Assert.Single(screen.FindAll("[data-testid=ratio-offline]"));
+
+        time.Advance(RoomScreen.RetryAfter);
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=ratio-offline]")));
+    }
+
+    /// <summary>What the app keeps on the device, in memory.</summary>
+    private sealed class FakeDeviceCopy : IClassroomDeviceCopy
+    {
+        public ClassroomDay? Day { get; set; }
+
+        public DateTimeOffset? LoadedAtUtc { get; set; }
+
+        public List<QueuedEntry> Queue { get; set; } = [];
+
+        public Task<SavedClassroom> ReadAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new SavedClassroom(Day, LoadedAtUtc, Queue.ToList()));
+
+        public Task SaveDayAsync(ClassroomDay day, DateTimeOffset loadedAtUtc, CancellationToken cancellationToken = default)
+        {
+            Day = day;
+            LoadedAtUtc = loadedAtUtc;
+            return Task.CompletedTask;
+        }
+
+        public Task SaveQueueAsync(IReadOnlyList<QueuedEntry> queue, CancellationToken cancellationToken = default)
+        {
+            Queue = queue.ToList();
+            return Task.CompletedTask;
+        }
+    }
+
     private static string Squash(string text, bool keepSpaces = false) =>
         keepSpaces
             ? string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))

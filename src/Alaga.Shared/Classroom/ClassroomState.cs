@@ -102,6 +102,53 @@ public sealed class ClassroomState
     /// <summary>Entries still to send, in order.</summary>
     public IEnumerable<PendingEntry> ToSend => pending.Where(p => p.Status != EntryStatus.Refused);
 
+    /// <summary>The entries still to send, as the device keeps them (Milestone 1.7, task 4).</summary>
+    public IReadOnlyList<QueuedEntry> Queue => ToSend.Select(p => new QueuedEntry(p.AddedAtUtc, p.Entry, p.Report)).ToList();
+
+    /// <summary>
+    /// Takes back the entries the device kept from before the app last stopped (Milestone 1.7,
+    /// task 4), behind any made since, in their order. They wait to be sent, so they show as not
+    /// saved yet. Entries the day already holds were sent before the app stopped and are left out.
+    /// </summary>
+    /// <returns>How many were taken back.</returns>
+    public int Restore(IEnumerable<QueuedEntry> queue)
+    {
+        ArgumentNullException.ThrowIfNull(queue);
+        var known = Day.Events.Select(e => e.Id).Concat(Day.ReportEntries.Select(e => e.Id))
+            .Concat(pending.Select(p => p.Id)).ToHashSet();
+        var restored = 0;
+        foreach (var item in queue)
+        {
+            PendingEntry? entry = item switch
+            {
+                { Entry: { } e } when known.Add(e.Id) => new PendingEntry(e, item.AddedAtUtc),
+                { Entry: null, Report: { } r } when known.Add(r.Id) => new PendingEntry(r, item.AddedAtUtc),
+                _ => null,
+            };
+            if (entry is not null)
+            {
+                entry.Status = EntryStatus.Waiting;
+                pending.Add(entry);
+                restored++;
+            }
+        }
+        return restored;
+    }
+
+    /// <summary>Whether the day is today at the centre: a copy kept from an earlier day isn't shown as today's.</summary>
+    public bool IsToday(DateTimeOffset nowUtc) => LocalDate(nowUtc) == Day.Date;
+
+    /// <summary>
+    /// An entry made before the day began at the centre: one kept on the device from an earlier
+    /// day. It is still sent, with its own time, but doesn't count today.
+    /// </summary>
+    public bool IsBeforeTheDay(DateTimeOffset utc) => LocalDate(utc) < Day.Date;
+
+    private DateOnly LocalDate(DateTimeOffset utc) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utc, TimeZone).DateTime);
+
+    private bool CountsToday(PendingEntry item) =>
+        !IsBeforeTheDay(item.Entry?.OccurredAtUtc ?? item.Report!.OccurredAtUtc);
+
     /// <summary>
     /// Call just before asking the store for the day; give the answer to <see cref="Replace"/>, so
     /// entries confirmed while the day was on its way aren't lost.
@@ -156,6 +203,10 @@ public sealed class ClassroomState
             return;
         }
         saves++;
+        if (!CountsToday(item))
+        {
+            return;
+        }
         if (item.Entry is { } entry && Day.Events.All(e => e.Id != entry.Id))
         {
             var record = entry.ToRecord(nowUtc);
@@ -204,7 +255,7 @@ public sealed class ClassroomState
     {
         get
         {
-            var toSend = ToSend.Where(p => p.Entry is not null).ToList();
+            var toSend = ToSend.Where(p => p.Entry is not null && CountsToday(p)).ToList();
             return Day.Events.Concat(toSend.Select((p, i) => p.Entry!.ToRecord(DateTimeOffset.MaxValue.AddTicks(i - toSend.Count))));
         }
     }
@@ -345,7 +396,7 @@ public sealed class ClassroomState
     /// </summary>
     public IReadOnlyList<ReportEntryRecord> ReportFor(Guid childId)
     {
-        var toSend = ToSend.Where(p => p.Report is { } r && r.ChildId == childId).ToList();
+        var toSend = ToSend.Where(p => p.Report is { } r && r.ChildId == childId && CountsToday(p)).ToList();
         return DailyReport.Current(Day.ReportEntries.Where(e => e.ChildId == childId)
             .Concat(toSend.Select((p, i) => p.Report! with { ReceivedAtUtc = DateTimeOffset.MaxValue.AddTicks(i - toSend.Count) })));
     }

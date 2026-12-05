@@ -364,4 +364,60 @@ public class ClassroomStateTests
         Assert.Equal("Chicken, rice and peas", state.MenuFood(MealKind.Lunch));
         Assert.Null(state.MenuFood(MealKind.Breakfast));
     }
+
+    [Fact]
+    public void TheDevicesQueue_ComesBackInOrder_WaitingToBeSent_WithoutEntriesTheDayAlreadyHolds()
+    {
+        // Milestone 1.7, task 4: entries kept on the device when the app stopped.
+        var sent = CheckIn(Toddlers[0], BusyBees, At(9));
+        var state = NewState(Stored(SignIn(Grace, BusyBees, At(8))), Stored(sent));
+        var note = Note(Toddlers[0], "Ate well", At(9, 30));
+        var later = CheckIn(Toddlers[1], BusyBees, At(9, 45));
+        state.Add(CheckIn(Toddlers[2], BusyBees, At(10)), At(10));
+
+        var restored = state.Restore([new(At(9), sent), new(At(9, 30), Report: note), new(At(9, 45), later), new(At(9, 45), later)]);
+
+        Assert.Equal(2, restored);
+        Assert.Equal([Toddlers[2].Id, note.Id, Toddlers[1].Id], state.ToSend.Select(p => p.Entry?.ChildId ?? p.Report!.Id));
+        Assert.All(state.ToSend.Skip(1), p => Assert.Equal(EntryStatus.Waiting, p.Status));
+        Assert.Equal(At(9, 30), state.ToSend.ElementAt(1).AddedAtUtc);
+        // They count as soon as they are back.
+        Assert.Equal(3, state.ChildrenPresentIn(BusyBees.Id));
+        Assert.Equal(["Ate well"], state.ReportFor(Toddlers[0].Id).Select(e => e.Text));
+        // And they go back to the device as they stand.
+        Assert.Equal(
+            [(At(10), (Guid?)Toddlers[2].Id, (Guid?)null), (At(9, 30), null, note.Id), (At(9, 45), Toddlers[1].Id, null)],
+            state.Queue.Select(q => (q.AddedAtUtc, q.Entry?.ChildId, q.Report?.Id)));
+    }
+
+    [Fact]
+    public void AnEntryKeptFromAnEarlierDay_IsSentButDoesntCountToday()
+    {
+        // A tablet left offline overnight: yesterday's check-in mustn't put the child in today's room.
+        var yesterday = At(16).AddDays(-1);
+        var state = NewState();
+        state.Restore([new(yesterday, CheckIn(Toddlers[0], BusyBees, yesterday)), new(yesterday, Report: Note(Toddlers[0], "Napped", yesterday))]);
+
+        Assert.Equal(2, state.ToSend.Count());
+        Assert.Equal(0, state.ChildrenPresentIn(BusyBees.Id));
+        Assert.Empty(state.ReportFor(Toddlers[0].Id));
+        Assert.False(state.ReportIsOpen(Toddlers[0].Id));
+
+        // Once the server has it, it doesn't join today's events either.
+        state.MarkSaved(state.ToSend.First(), At(8));
+        Assert.Empty(state.Day.Events);
+        Assert.True(state.IsBeforeTheDay(yesterday));
+        Assert.False(state.IsBeforeTheDay(At(0)));
+    }
+
+    [Fact]
+    public void IsToday_IsTheCentresDate_NotUtcs()
+    {
+        var state = NewState();
+        Assert.True(state.IsToday(At(0)));
+        // 11:30 PM in Toronto is already Dec 5 in UTC.
+        Assert.True(state.IsToday(At(0).AddHours(23.5)));
+        Assert.False(state.IsToday(At(0).AddMinutes(-1)));
+        Assert.False(state.IsToday(At(0).AddDays(1)));
+    }
 }

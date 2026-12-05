@@ -1,4 +1,4 @@
-# Phase 1 design spike: offline, render modes, app sign-in, tablets
+﻿# Phase 1 design spike: offline, render modes, app sign-in, tablets
 
 Dec 4, 2026. Settles the four questions the audit asked to decide before Milestone 1.2 (H5, H6,
 M1). Ravni accepted the audit's recommended answers on Dec 4, 2026 (`DECISIONS.md`); this page
@@ -88,6 +88,12 @@ authorizations and doses, photos (they upload when online), setup, billing.
 
 Ratios while offline are worked out from the device's own events. Another tablet's check-ins
 arrive only when both are online, so an offline tablet shows "ratio based on this tablet only".
+
+Built in 1.7, task 4: the room screen keeps the day from each load and the unsent entries on the
+device through `IClassroomDeviceCopy` (`FileClassroomDeviceCopy` in the app), takes them back
+when it starts, and works from today's copy with no connection. The copy is refreshed at every
+load (every 10 minutes and after each send), not only at the start of a shift. Staff PIN hashes
+join it in task 5.
 
 ## 4. Sign-in in the app
 
