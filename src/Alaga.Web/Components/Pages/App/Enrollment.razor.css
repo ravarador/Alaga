@@ -121,3 +121,50 @@ button:disabled {
     border-color: #8c959f;
     cursor: default;
 }
+
+.offer-state {
+    margin: 0.75rem 0 0;
+    padding: 0.5rem 0.75rem;
+    background: #f6f8fa;
+    border-radius: 6px;
+}
+
+.offer-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0.75rem 0 0;
+    padding: 0.75rem 1rem 1rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    max-width: 32rem;
+}
+
+.offer-form legend {
+    font-weight: 700;
+    padding: 0 0.25rem;
+}
+
+.offer-form label,
+.offer-form .label {
+    font-weight: 600;
+    margin: 0.5rem 0 0;
+}
+
+.offer-form .days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+
+.offer-form .day {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 400;
+    margin: 0;
+}
+
+.offer-form .buttons {
+    margin-top: 0.75rem;
+}

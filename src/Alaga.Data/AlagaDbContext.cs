@@ -109,6 +109,8 @@ public class AlagaDbContext(
     /// <summary>Families asking about a place, from the public form (Milestone 2.5, task 1).</summary>
     public DbSet<Inquiry> Inquiries => Set<Inquiry>();
 
+    public DbSet<PlaceOffer> PlaceOffers => Set<PlaceOffer>();
+
     public DbSet<PhotoEmailSend> PhotoEmailSends => Set<PhotoEmailSend>();
 
     public DbSet<AnnouncementRecipient> AnnouncementRecipients => Set<AnnouncementRecipient>();
@@ -1314,6 +1316,50 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(e => new { e.CentreId, e.ReceivedAtUtc });
+
+            // Lets an offer point at "this inquiry at this centre" (Milestone 2.5, task 3).
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+        });
+
+        modelBuilder.Entity<PlaceOffer>(entity =>
+        {
+            entity.ToTable("PlaceOffers", t =>
+            {
+                t.HasCheckConstraint("CK_PlaceOffers_Days", "[Days] > 0 AND [Days] <= 31");
+                t.HasCheckConstraint("CK_PlaceOffers_AnswerBy", "[AnswerBy] <= [StartDate]");
+                t.HasCheckConstraint("CK_PlaceOffers_Answer",
+                    "([Answer] IS NULL AND [AnsweredAtUtc] IS NULL) OR ([Answer] IN ('Accepted', 'Declined', 'DeclinedAndLeft') AND [AnsweredAtUtc] IS NOT NULL)");
+                t.HasCheckConstraint("CK_PlaceOffers_Withdrawn",
+                    "([WithdrawnAtUtc] IS NULL AND [WithdrawnByName] IS NULL) OR ([WithdrawnAtUtc] IS NOT NULL AND [WithdrawnByName] IS NOT NULL AND [Answer] IS NULL)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.OfferedByName).HasMaxLength(PlaceOffer.MaxNameLength);
+            entity.Property(e => e.WithdrawnByName).HasMaxLength(PlaceOffer.MaxNameLength);
+            entity.Property(e => e.AnswerLinkHash).HasMaxLength(32);
+            entity.Property(e => e.Answer).HasConversion<string>().HasMaxLength(20);
+            entity.HasIndex(e => e.AnswerLinkHash).IsUnique();
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must be the offer's own organisation's, and the inquiry and room that centre's.
+            entity.HasOne(e => e.Centre)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Inquiry)
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.InquiryId })
+                .HasPrincipalKey(i => new { i.CentreId, i.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Room)
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AuditEntry>(entity =>

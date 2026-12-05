@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205230729_Waitlist";
+    public override string LastMigrationId => "20261205232757_PlaceOffers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1459,6 +1459,82 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PhotoTags");
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.PlaceOffer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Answer")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<DateOnly>("AnswerBy")
+                    .HasColumnType("date");
+
+                b.Property<byte[]>("AnswerLinkHash")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varbinary(32)");
+
+                b.Property<DateTimeOffset?>("AnsweredAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Days")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("InquiryId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("OfferedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("OfferedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("RoomId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("StartDate")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset?>("WithdrawnAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("WithdrawnByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AnswerLinkHash")
+                    .IsUnique();
+
+                b.HasIndex("CentreId", "InquiryId");
+
+                b.HasIndex("CentreId", "RoomId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("PlaceOffers", t =>
+                    {
+                        t.HasCheckConstraint("CK_PlaceOffers_Answer", "([Answer] IS NULL AND [AnsweredAtUtc] IS NULL) OR ([Answer] IN ('Accepted', 'Declined', 'DeclinedAndLeft') AND [AnsweredAtUtc] IS NOT NULL)");
+
+                        t.HasCheckConstraint("CK_PlaceOffers_AnswerBy", "[AnswerBy] <= [StartDate]");
+
+                        t.HasCheckConstraint("CK_PlaceOffers_Days", "[Days] > 0 AND [Days] <= 31");
+
+                        t.HasCheckConstraint("CK_PlaceOffers_Withdrawn", "([WithdrawnAtUtc] IS NULL AND [WithdrawnByName] IS NULL) OR ([WithdrawnAtUtc] IS NOT NULL AND [WithdrawnByName] IS NOT NULL AND [Answer] IS NULL)");
+                    });
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.PlatformStart", b =>
             {
                 var id = b.Property<int>("Id")
@@ -2730,6 +2806,42 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Photo");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.PlaceOffer", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Inquiry", "Inquiry")
+                    .WithMany()
+                    .HasForeignKey("CentreId", "InquiryId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Room", "Room")
+                    .WithMany()
+                    .HasForeignKey("CentreId", "RoomId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", "Centre")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Centre");
+
+                b.Navigation("Inquiry");
+
+                b.Navigation("Room");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.RatioRule", b =>

@@ -19,7 +19,7 @@ public static class AuditWords
     {
         "Id", "OrganisationId", "CreatedAtUtc", "CentreId", "UserId", "RulePackId",
         "RoomId", "ChildId", "ContactId",
-        "SecretHash", "PositionLinkHash", "RegisteredAtUtc", "RegisteredByUserId", "RevokedByUserId",
+        "SecretHash", "PositionLinkHash", "AnswerLinkHash", "RegisteredAtUtc", "RegisteredByUserId", "RevokedByUserId",
     };
 
     private static readonly Dictionary<string, string> Things = new(StringComparer.Ordinal)
@@ -261,6 +261,10 @@ public static class AuditWords
                 return ($"Waitlist priority set: {named}", [$"Priority: {priority}"]);
             }
             return ($"Inquiry changed: {named}", inquiryDetails);
+        }
+        if (entityType == "PlaceOffer")
+        {
+            return DescribeOffer(action, changes, currentName);
         }
         if (entityType == "AnnouncementRecipient")
         {
@@ -550,6 +554,40 @@ public static class AuditWords
     /// A dose given (Milestone 1.6, task 5): "Medication given: Maya Santos, Amoxicillin", with when
     /// and any note. <paramref name="current"/> is "child|medication", from its authorization.
     /// </summary>
+    // Milestone 2.5, task 3: "Place offered: Noah Tremblay, Toddler room", then the family's answer
+    // or the withdrawal. The name is the child's and the room's, from the row.
+    private static (string Summary, IReadOnlyList<string> Details) DescribeOffer(
+        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? current)
+    {
+        var parts = current?.Split('|', 2);
+        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : "a child";
+        var details = new List<string>();
+        if (action == AuditAction.Added)
+        {
+            if (parts is { Length: 2 })
+            {
+                details.Add($"Room: {parts[1]}");
+            }
+            if (DateOnly.TryParse(Value(changes, "StartDate", "new"), System.Globalization.CultureInfo.InvariantCulture, out var start))
+            {
+                details.Add($"First day: {start.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}");
+            }
+            if (DateOnly.TryParse(Value(changes, "AnswerBy", "new"), System.Globalization.CultureInfo.InvariantCulture, out var answerBy))
+            {
+                details.Add($"Answer by: {answerBy.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}");
+            }
+            return ($"Place offered: {child}", details);
+        }
+        return Value(changes, "Answer", "new") switch
+        {
+            "Accepted" => ($"Place accepted: {child}", details),
+            "Declined" => ($"Place declined: {child}", ["Still on the waitlist"]),
+            "DeclinedAndLeft" => ($"Place declined: {child}", ["Asked to come off the waitlist"]),
+            _ when Value(changes, "WithdrawnAtUtc", "new") is not null => ($"Offer withdrawn: {child}", details),
+            _ => ($"Offer changed: {child}", details),
+        };
+    }
+
     private static (string Summary, IReadOnlyList<string> Details) DescribeDose(
         Dictionary<string, Dictionary<string, string?>> changes, string? current)
     {
@@ -820,6 +858,11 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("Inquiry", i.Id.ToString())] = $"{i.ChildFirstName} {i.ChildLastName}";
         }
+        foreach (var o in await db.PlaceOffers.Where(o => ids.Contains(o.Id))
+            .Select(o => new { o.Id, o.Inquiry.ChildFirstName, o.Inquiry.ChildLastName, Room = o.Room.Name }).ToListAsync(cancellationToken))
+        {
+            names[("PlaceOffer", o.Id.ToString())] = $"{o.ChildFirstName} {o.ChildLastName}|{o.Room}";
+        }
         foreach (var m in await db.Staff.Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, m.FullName }).ToListAsync(cancellationToken))
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
@@ -999,6 +1042,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.Announcements.Where(a => a.Id == id).Select(a => (Guid?)a.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Inquiry" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Inquiries.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "PlaceOffer" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.PlaceOffers.Where(o => o.Id == id).Select(o => (Guid?)o.CentreId).SingleOrDefaultAsync(cancellationToken),
             "AnnouncementRecipient" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
             "Message" => await db.MessageThreads.Where(t => t.Id == AuditWords.IdIn(entry.Changes, "ThreadId")).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "HealthAlert" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
