@@ -33,11 +33,12 @@ else
             }
         </div>
     </div>
-    @if (child.MayNotPickUp.Count > 0 || child.Badges.Count > 0)
+    @if (child.MayNotPickUp.Count > 0 || child.Badges.Count > 0 || child.NoPhotos)
     {
         <div class="alerts-bar" data-testid="child-alerts">
             <PickupFlags Names="child.MayNotPickUp" />
             <HealthBadges Badges="child.Badges" />
+            <NoPhotosFlag Show="child.NoPhotos" />
         </div>
     }
 
@@ -160,6 +161,46 @@ else
 
                 <div class="actions">
                     <button type="submit" disabled="@busy">Add alert</button>
+                </div>
+            </EditForm>
+        }
+    </section>
+
+    <section aria-labelledby="consent-heading">
+        @* Milestone 1.4, task 1. *@
+        <h2 id="consent-heading">Photo consent</h2>
+        <p data-testid="photo-consent">@PhotoConsents.Text(child.PhotoConsent)</p>
+        @if (child.PhotoConsents.Count > 0)
+        {
+            <ul class="consent-history" data-testid="photo-consent-history">
+                @foreach (var answer in child.PhotoConsents)
+                {
+                    <li>
+                        @(answer.IsGiven ? "Given" : "Declined") by @answer.GivenBy,
+                        recorded @Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc)@(answer.RecordedBy is { } by ? $" by {by}" : "")
+                    </li>
+                }
+            </ul>
+        }
+        @if (child.CanManage)
+        {
+            <h3>Record the family's answer</h3>
+            <EditForm Model="Consent" OnValidSubmit="RecordConsentAsync" FormName="photo-consent" class="grid" novalidate>
+                <DataAnnotationsValidator />
+                <span class="label">Photos of @child.DisplayName</span>
+                <InputRadioGroup @bind-Value="Consent.IsGiven">
+                    <div class="radios">
+                        <label class="check"><InputRadio Value="true" id="consent-given" /> May be shared with the families of the children in them</label>
+                        <label class="check"><InputRadio Value="false" id="consent-declined" /> Not shared</label>
+                    </div>
+                </InputRadioGroup>
+
+                <label for="consent-by">Who in the family answered, and how</label>
+                <InputText id="consent-by" @bind-Value="Consent.GivenBy" autocomplete="off" placeholder="For example, Ana Santos, on the enrolment form" />
+                <ValidationMessage For="() => Consent.GivenBy" />
+
+                <div class="actions">
+                    <button type="submit" disabled="@busy">Record the answer</button>
                 </div>
             </EditForm>
         }
@@ -297,6 +338,8 @@ else
 
     private ContactForm Contact { get; set; } = new();
 
+    private ConsentForm Consent { get; set; } = new();
+
     protected override async Task OnParametersSetAsync()
     {
         await LoadAsync();
@@ -351,6 +394,13 @@ else
     {
         await ChildrenData.RemoveAlertAsync(alert.Id);
         return $"Removed the alert for {alert.Name}.";
+    });
+
+    private Task RecordConsentAsync() => RunAsync(async () =>
+    {
+        await ChildrenData.RecordPhotoConsentAsync(ChildId, Consent.IsGiven, Consent.GivenBy);
+        Consent = new();
+        return "Recorded the family's answer about photos.";
     });
 
     private void StartEditingContact(ContactRow contact)
@@ -490,6 +540,15 @@ else
 
         [System.ComponentModel.DataAnnotations.StringLength(HealthAlert.MaxInstructionsLength)]
         public string? Instructions { get; set; }
+    }
+
+    private sealed class ConsentForm
+    {
+        public bool IsGiven { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter who in the family answered, and how.")]
+        [System.ComponentModel.DataAnnotations.StringLength(PhotoConsent.MaxGivenByLength)]
+        public string GivenBy { get; set; } = "";
     }
 
     private sealed class ContactForm

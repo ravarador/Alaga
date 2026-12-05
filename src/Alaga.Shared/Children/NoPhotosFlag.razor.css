@@ -1,0 +1,11 @@
+.no-photos {
+    display: inline-block;
+    margin: 0.1rem 0.25rem 0.1rem 0;
+    padding: 0.1rem 0.5rem;
+    border: 1px solid #8250df;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    background: #fbefff;
+    color: #6639ba;
+}

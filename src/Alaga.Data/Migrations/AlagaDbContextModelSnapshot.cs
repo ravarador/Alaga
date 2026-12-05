@@ -598,6 +598,47 @@ namespace Alaga.Data.Migrations
                     b.ToTable("Organisations", (string)null);
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.PhotoConsent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("GivenBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsGiven")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId", "RecordedAtUtc");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.ToTable("PhotoConsents", null, t =>
+                        {
+                            t.HasTrigger("TR_PhotoConsents_AppendOnly");
+
+                            t.HasCheckConstraint("CK_PhotoConsents_GivenBy", "LEN([GivenBy]) > 0");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.PlatformStart", b =>
                 {
                     b.Property<int>("Id")
@@ -1504,6 +1545,22 @@ namespace Alaga.Data.Migrations
                     b.HasOne("Alaga.Data.Entities.Centre", null)
                         .WithMany()
                         .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.PhotoConsent", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
                         .HasPrincipalKey("OrganisationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();

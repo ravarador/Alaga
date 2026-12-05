@@ -12,7 +12,7 @@ public sealed record RoomChoice(Guid Id, string Name);
 /// <summary>One child on the children list.</summary>
 public sealed record ChildListRow(
     Guid Id, string DisplayName, string AgeText,
-    IReadOnlyList<HealthBadge> Badges, IReadOnlyList<string> MayNotPickUp, string? PhotoUrl = null);
+    IReadOnlyList<HealthBadge> Badges, IReadOnlyList<string> MayNotPickUp, string? PhotoUrl = null, bool NoPhotos = false);
 
 /// <summary>A room on the children list, or the children with no room yet (<see cref="RoomId"/> null).</summary>
 public sealed record RoomChildren(Guid? RoomId, string Name, IReadOnlyList<ChildListRow> Children);
@@ -33,8 +33,17 @@ public sealed record ChildDetails(
     string FirstName, string LastName, string? PreferredName, DateOnly DateOfBirth, DateOnly? StartDate,
     string DisplayName, string AgeText, bool CanManage,
     IReadOnlyList<RoomChoice> RoomChoices, IReadOnlyList<ContactRow> Contacts, IReadOnlyList<AlertRow> Alerts,
-    string? PhotoUrl = null)
+    string? PhotoUrl = null, IReadOnlyList<PhotoConsentRow>? PhotoConsentHistory = null)
 {
+    /// <summary>The family's answers about photos, latest first (Milestone 1.4, task 1).</summary>
+    public IReadOnlyList<PhotoConsentRow> PhotoConsents => PhotoConsentHistory ?? [];
+
+    /// <summary>The answer that stands, or null when the family hasn't been asked.</summary>
+    public PhotoConsentRow? PhotoConsent => PhotoConsents.Count == 0 ? null : PhotoConsents[0];
+
+    /// <summary>True unless the family gave consent: the child's photos aren't shared.</summary>
+    public bool NoPhotos => PhotoConsent is not { IsGiven: true };
+
     public IReadOnlyList<HealthBadge> Badges { get; } = ChildrenService.BadgesFor(Alerts.Select(a => (a.Name, a.IsSevere, a.Kind)));
 
     public IReadOnlyList<string> MayNotPickUp { get; } =
@@ -87,6 +96,7 @@ public sealed class ChildrenService(
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
+        var withConsent = await PhotoConsents.GivenAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
         var today = Today();
         var result = new List<CentreChildren>();
         foreach (var centre in centres)
@@ -98,12 +108,12 @@ public sealed class ChildrenService(
             var atCentre = children.Where(c => c.CentreId == centre.Id).ToList();
 
             var groups = rooms
-                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today, user)))
+                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today, user, withConsent)))
                 .ToList();
             var noRoom = atCentre.Where(c => c.RoomId is null).ToList();
             if (noRoom.Count > 0)
             {
-                groups.Add(new RoomChildren(null, "No room yet", Rows(noRoom, today, user)));
+                groups.Add(new RoomChildren(null, "No room yet", Rows(noRoom, today, user, withConsent)));
             }
 
             result.Add(new CentreChildren(centre.Id, centre.Name, ChildrenAccess.CanManage(user, centre.Id), rooms, groups));
@@ -145,13 +155,45 @@ public sealed class ChildrenService(
             .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(r => new RoomChoice(r.Id, r.Name))
             .ToList();
+        var answers = await db.PhotoConsents.AsNoTracking()
+            .Where(c => c.ChildId == childId)
+            .OrderByDescending(c => c.RecordedAtUtc).ThenByDescending(c => c.Id)
+            .ToListAsync(cancellationToken);
+        var recorderIds = answers.Select(a => a.RecordedByUserId).OfType<Guid>().Distinct().ToList();
+        var recorders = recorderIds.Count == 0
+            ? []
+            : await db.Users.AsNoTracking().Where(u => recorderIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
 
         return new ChildDetails(
             child.Id, child.CentreId, child.Centre.Name, child.RoomId, child.Room?.Name,
             child.FirstName, child.LastName, child.PreferredName, child.DateOfBirth, child.StartDate,
             child.DisplayName, ChildRules.AgeText(child.DateOfBirth, Today()),
             ChildrenAccess.CanManage(user, child.CentreId), rooms, contacts, alerts,
-            photoLinks.For(user, child.OrganisationId, child.ProfilePhotoId));
+            photoLinks.For(user, child.OrganisationId, child.ProfilePhotoId),
+            answers.Select(a => new PhotoConsentRow(
+                a.IsGiven, a.GivenBy, a.RecordedAtUtc, a.RecordedByUserId is { } by ? recorders.GetValueOrDefault(by) : null)).ToList());
+    }
+
+    /// <summary>
+    /// Records the family's answer about sharing photos of the child (Milestone 1.4, task 1), as a
+    /// new row: earlier answers are kept. Only people who manage the child's centre may.
+    /// </summary>
+    /// <param name="givenBy">Who in the family answered, and how: "Ana Santos, on the enrolment form".</param>
+    public async Task RecordPhotoConsentAsync(Guid childId, bool isGiven, string? givenBy, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var child = await FindChildAsync(db, childId, cancellationToken);
+        db.PhotoConsents.Add(new PhotoConsent
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = child.OrganisationId,
+            ChildId = child.Id,
+            IsGiven = isGiven,
+            GivenBy = ChildRules.CleanName(givenBy, "who in the family answered", PhotoConsent.MaxGivenByLength),
+            RecordedAtUtc = time.GetUtcNow(),
+            RecordedByUserId = AlagaClaims.UserIdOf(currentUser.User),
+        });
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
@@ -384,7 +426,8 @@ public sealed class ChildrenService(
         _ => pickup.ToString(),
     };
 
-    private List<ChildListRow> Rows(IEnumerable<Child> children, DateOnly today, System.Security.Claims.ClaimsPrincipal viewer) =>
+    private List<ChildListRow> Rows(
+        IEnumerable<Child> children, DateOnly today, System.Security.Claims.ClaimsPrincipal viewer, HashSet<Guid> withConsent) =>
         children
             .OrderBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .Select(c => new ChildListRow(
@@ -394,7 +437,8 @@ public sealed class ChildrenService(
                     .Select(l => l.Contact.FullName)
                     .Order(StringComparer.CurrentCultureIgnoreCase)
                     .ToList(),
-                photoLinks.For(viewer, c.OrganisationId, c.ProfilePhotoId)))
+                photoLinks.For(viewer, c.OrganisationId, c.ProfilePhotoId),
+                NoPhotos: !withConsent.Contains(c.Id)))
             .ToList();
 
     private async Task ApplyAsync(AlagaDbContext db, Child child, ChildInput input, CancellationToken cancellationToken)

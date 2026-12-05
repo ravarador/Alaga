@@ -201,6 +201,19 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void APhotoConsentAnswer_SaysWhoseAndWhichWay_AndWhoAnswered()
+    {
+        // Milestone 1.4, task 1.
+        var given = """{"ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000002"},"GivenBy":{"new":"Ana Santos, on the enrolment form"},"IsGiven":{"new":true}}""";
+        var (summary, details) = AuditWords.Describe("PhotoConsent", AuditAction.Added, given, currentName: "Maya Santos");
+        Assert.Equal("Photo consent given: Maya Santos", summary);
+        Assert.Equal(["Answered by: Ana Santos, on the enrolment form"], details);
+
+        (summary, _) = AuditWords.Describe("PhotoConsent", AuditAction.Added, """{"IsGiven":{"new":false},"GivenBy":{"new":"Ana"}}""", currentName: null);
+        Assert.Equal("Photo consent declined: a child", summary);
+    }
+
+    [Fact]
     public void ACentresSendTime_IsShownAsALocalTime()
     {
         var changes = """{"ReportSendTime":{"old":null,"new":"17:30:00"}}""";

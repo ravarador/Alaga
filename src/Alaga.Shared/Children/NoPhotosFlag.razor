@@ -1,0 +1,13 @@
+@* Milestone 1.4, task 1: a child whose family hasn't agreed to photos being shared (declined, or
+   never asked). Their photos are never shared, so staff should keep them out of group photos. *@
+
+@if (Show)
+{
+    <span class="no-photos" data-testid="no-photos" role="note" title="The family hasn't agreed to photos being shared">
+        <span aria-hidden="true">📷✕ </span>No photos
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public bool Show { get; set; }
+}

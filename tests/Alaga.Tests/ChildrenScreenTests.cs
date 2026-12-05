@@ -53,7 +53,10 @@ public class ChildrenScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("child-name")).ToHaveTextAsync("Ava Lindqvist");
         await Assertions.Expect(page.GetByTestId("child-status")).ToHaveTextAsync("Added Ava Lindqvist. Add their guardians and any health alerts below.");
         await Assertions.Expect(page.GetByTestId("child-room")).ToHaveTextAsync("Busy Bees");
-        await Assertions.Expect(page.GetByTestId("child-alerts")).ToHaveCountAsync(0);
+        // No health badges or pickup flags yet; only "No photos", since the family hasn't been asked (Milestone 1.4).
+        await Assertions.Expect(page.GetByTestId("child-alerts").GetByTestId("health-badge")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByTestId("child-alerts").GetByTestId("pickup-flag")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByTestId("child-alerts").GetByTestId("no-photos")).ToBeVisibleAsync();
 
         // A guardian who may not pick up needs a reason first.
         await page.GetByLabel("Full name").FillAsync("Erik Lindqvist");
@@ -192,6 +195,45 @@ public class ChildrenScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Remove" })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Change details" })).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Add a health alert" })).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task PhotoConsent_IsRecordedOnTheChildsPage_AndTheNoPhotosFlagFollowsTheLatestAnswer()
+    {
+        // Milestone 1.4, task 1.
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Consent");
+        await AddRoomAsync(organisation, "Busy Bees", AgeGroup.Toddler, 15);
+        var childId = await AddChildAsync(organisation, "Ava", "Lindqvist", "Busy Bees");
+        var directorEmail = await TestAccounts.CreateAccountAsync(fixture, "consent-director", Role.Director, organisation.Id, organisation.CentreId);
+        var page = await SignedInPageAsync(directorEmail);
+        await OpenAsync(page, "/app/children");
+        var ava = page.GetByTestId("child").Filter(new() { HasText = "Ava Lindqvist" });
+        await Assertions.Expect(ava.GetByTestId("no-photos")).ToBeVisibleAsync();
+
+        await OpenAsync(page, $"/app/children/{childId}");
+        await Assertions.Expect(page.GetByTestId("photo-consent")).ToHaveTextAsync("Not asked yet: photos of this child aren't shared.");
+        await Assertions.Expect(page.GetByTestId("child-alerts").GetByTestId("no-photos")).ToBeVisibleAsync();
+
+        await page.GetByLabel("May be shared with the families of the children in them").CheckAsync();
+        await page.GetByLabel("Who in the family answered, and how").FillAsync("Ana Lindqvist, on the enrolment form");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Record the answer" }).ClickAsync();
+        await Assertions.Expect(page.GetByTestId("child-status")).ToHaveTextAsync("Recorded the family's answer about photos.");
+        await Assertions.Expect(page.GetByTestId("photo-consent")).ToHaveTextAsync(
+            "Given by Ana Lindqvist, on the enrolment form: photos may be shared with the families of the children in them.");
+        await Assertions.Expect(page.GetByTestId("no-photos")).ToHaveCountAsync(0);
+        await OpenAsync(page, "/app/children");
+        await Assertions.Expect(ava.GetByTestId("no-photos")).ToHaveCountAsync(0);
+
+        // The family changes their mind: the flag is back, and both answers are kept.
+        await OpenAsync(page, $"/app/children/{childId}");
+        await page.GetByLabel("Not shared").CheckAsync();
+        await page.GetByLabel("Who in the family answered, and how").FillAsync("Ana Lindqvist, by phone");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Record the answer" }).ClickAsync();
+        await Assertions.Expect(page.GetByTestId("photo-consent")).ToHaveTextAsync("Declined by Ana Lindqvist, by phone: photos of this child aren't shared.");
+        await Assertions.Expect(page.GetByTestId("child-alerts").GetByTestId("no-photos")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByTestId("photo-consent-history").Locator("li")).ToHaveCountAsync(2);
+        await Assertions.Expect(page.GetByTestId("photo-consent-history").Locator("li").First).ToContainTextAsync("Declined by Ana Lindqvist, by phone");
+        Assert.Equal(2, (await AuditLogAsync(organisation.Id, "PhotoConsent")).Count);
     }
 
     [Fact]

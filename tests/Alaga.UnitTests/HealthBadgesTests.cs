@@ -40,4 +40,16 @@ public class HealthBadgesTests : BunitContext
 
         Assert.Equal("⛔ May not pick up: Daniel Santos", flags.Find("[data-testid=pickup-flag]").TextContent.Trim());
     }
+
+    [Fact]
+    public void NoPhotosFlag_ShowsOnlyForAChildWithoutConsent()
+    {
+        // Milestone 1.4, task 1.
+        var flag = Render<NoPhotosFlag>(p => p.Add(f => f.Show, true));
+        var shown = flag.Find("[data-testid=no-photos]");
+        Assert.EndsWith("No photos", shown.TextContent.Trim());
+        Assert.Equal("The family hasn't agreed to photos being shared", shown.GetAttribute("title"));
+
+        Assert.Empty(Render<NoPhotosFlag>(p => p.Add(f => f.Show, false)).Markup.Trim());
+    }
 }

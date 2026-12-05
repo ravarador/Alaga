@@ -25,7 +25,7 @@ public class RoomScreenTests : BunitContext
     private static readonly List<ClassroomChild> Toddlers = Enumerable.Range(1, 7)
         .Select(i => new ClassroomChild(Guid.NewGuid(), $"Toddler {i}", BusyBees.Id, new DateOnly(2025, 4, i),
             i == 1 ? [new Alaga.Shared.Children.HealthBadge("Peanuts", true, "Allergy")] : [],
-            Pickup: i == 1 ? [Ana, Ben, Daniel] : null))
+            Pickup: i == 1 ? [Ana, Ben, Daniel] : null, NoPhotos: i == 2))
         .ToList();
 
     private readonly ManualTime time = new(new DateTimeOffset(2026, 12, 4, 15, 0, 0, TimeSpan.Zero)); // 10:00 in Toronto
@@ -167,6 +167,17 @@ public class RoomScreenTests : BunitContext
 
         await DisposeComponentsAsync();
         Assert.Empty(store.Watchers);
+    }
+
+    [Fact]
+    public void AChildWithoutPhotoConsent_IsMarkedNoPhotos()
+    {
+        // Milestone 1.4, task 1: staff see who to keep out of photos.
+        var screen = Render<RoomScreen>();
+        var rows = screen.FindAll("[data-testid=child-row]");
+
+        Assert.Equal(["Toddler 2"], rows.Where(r => r.QuerySelector("[data-testid=no-photos]") is not null)
+            .Select(r => r.QuerySelector("[data-testid=child-name]")!.TextContent));
     }
 
     [Fact]
