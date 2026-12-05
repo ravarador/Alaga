@@ -947,7 +947,7 @@ public class RoomScreenTests : BunitContext
     public void InTheApp_EachEntryIsKeptOnTheDevice_UntilTheServerHasIt()
     {
         // Milestone 1.7, task 4: the queue survives the app stopping.
-        var copy = new FakeDeviceCopy();
+        var copy = new MemoryDeviceCopy();
         Services.AddSingleton<IClassroomDeviceCopy>(copy);
         store.Next = _ => throw new HttpRequestException("No connection");
         var screen = Render<RoomScreen>();
@@ -978,7 +978,7 @@ public class RoomScreenTests : BunitContext
     {
         var signIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedIn, time.GetUtcNow().AddHours(-2), StaffMemberId: Grace.Id, RoomId: BusyBees.Id);
         var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow().AddMinutes(-10), ChildId: Toddlers[0].Id, RoomId: BusyBees.Id);
-        var copy = new FakeDeviceCopy
+        var copy = new MemoryDeviceCopy
         {
             Day = store.Day with { Events = [signIn.ToRecord(signIn.OccurredAtUtc)] },
             LoadedAtUtc = time.GetUtcNow().AddMinutes(-18), // 9:42 AM in Toronto
@@ -1015,7 +1015,7 @@ public class RoomScreenTests : BunitContext
     {
         // 4:00 PM in Toronto yesterday.
         var checkOut = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedOut, new DateTimeOffset(2026, 12, 3, 21, 0, 0, TimeSpan.Zero), ChildId: Toddlers[0].Id);
-        var copy = new FakeDeviceCopy
+        var copy = new MemoryDeviceCopy
         {
             Day = store.Day with { Date = new DateOnly(2026, 12, 3) },
             LoadedAtUtc = checkOut.OccurredAtUtc,
@@ -1042,7 +1042,7 @@ public class RoomScreenTests : BunitContext
     {
         var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow().AddMinutes(-1), ChildId: Toddlers[0].Id, RoomId: BusyBees.Id);
         store.Saved.Add(checkIn);
-        var copy = new FakeDeviceCopy { Queue = [new(checkIn.OccurredAtUtc, checkIn)] };
+        var copy = new MemoryDeviceCopy { Queue = [new(checkIn.OccurredAtUtc, checkIn)] };
         Services.AddSingleton<IClassroomDeviceCopy>(copy);
         store.Next = _ => throw new InvalidOperationException("Nothing should be sent.");
 
@@ -1079,32 +1079,6 @@ public class RoomScreenTests : BunitContext
         time.Advance(RoomScreen.RetryAfter);
         time.Tick();
         screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=ratio-offline]")));
-    }
-
-    /// <summary>What the app keeps on the device, in memory.</summary>
-    private sealed class FakeDeviceCopy : IClassroomDeviceCopy
-    {
-        public ClassroomDay? Day { get; set; }
-
-        public DateTimeOffset? LoadedAtUtc { get; set; }
-
-        public List<QueuedEntry> Queue { get; set; } = [];
-
-        public Task<SavedClassroom> ReadAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(new SavedClassroom(Day, LoadedAtUtc, Queue.ToList()));
-
-        public Task SaveDayAsync(ClassroomDay day, DateTimeOffset loadedAtUtc, CancellationToken cancellationToken = default)
-        {
-            Day = day;
-            LoadedAtUtc = loadedAtUtc;
-            return Task.CompletedTask;
-        }
-
-        public Task SaveQueueAsync(IReadOnlyList<QueuedEntry> queue, CancellationToken cancellationToken = default)
-        {
-            Queue = queue.ToList();
-            return Task.CompletedTask;
-        }
     }
 
     private static string Squash(string text, bool keepSpaces = false) =>

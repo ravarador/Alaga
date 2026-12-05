@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Alaga.Ratios;
@@ -12,22 +12,66 @@ namespace Alaga.Shared.Classroom;
 /// was revoked, throws <see cref="ClassroomLockedException"/>, as the web tablet does; no connection
 /// throws <see cref="HttpRequestException"/>, which the room screen treats as "not saved yet".
 /// </summary>
-public sealed class ApiClassroomStore(HttpClient http, ApiClassroomStore.Credentials credentials) : IClassroomStore
+public sealed class ApiClassroomStore : IClassroomStore
 {
     public const string Prefix = "/api/app";
 
     /// <summary>The header that carries the tablet's device credential.</summary>
     public const string DeviceHeader = "Alaga-Device";
 
+    /// <summary>What the website says of a tablet it doesn't know or that was revoked (a unit test holds it equal to the website's).</summary>
+    public const string UnknownTablet = "This tablet isn't registered, or it was removed. A director needs to register it again.";
+
     /// <summary>What the app keeps: the device credential (in <c>SecureStorage</c>) and the session's token.</summary>
     public sealed record Credentials(string DeviceCredential, string SessionToken);
+
+    /// <summary>
+    /// Where the store gets its credentials for each call (task 5): after an offline unlock, the
+    /// first call that reaches the server unlocks online (<see cref="AppTablet"/>).
+    /// </summary>
+    public interface ISession
+    {
+        /// <summary>The credentials for a call; throws <see cref="ClassroomLockedException"/> when locked, or a connection error.</summary>
+        Task<Credentials> CredentialsAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>The day was loaded from the server: a moment to refresh what the tablet keeps.</summary>
+        Task DayLoadedAsync(CancellationToken cancellationToken = default);
+    }
+
+    private sealed class FixedSession(Credentials credentials) : ISession
+    {
+        public Task<Credentials> CredentialsAsync(CancellationToken cancellationToken = default) => Task.FromResult(credentials);
+
+        public Task DayLoadedAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private readonly HttpClient http;
+    private readonly ISession session;
+
+    /// <summary>A store with fixed credentials: an online session only.</summary>
+    public ApiClassroomStore(HttpClient http, Credentials credentials)
+        : this(http, new FixedSession(credentials ?? throw new ArgumentNullException(nameof(credentials))))
+    {
+    }
+
+    public ApiClassroomStore(HttpClient http, ISession session)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(session);
+        this.http = http;
+        this.session = session;
+    }
 
     private sealed record Problem(string Message);
 
     private sealed record MessageRequest(string Text);
 
-    public async Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default) =>
-        (await ReadAsync<ClassroomDay>(HttpMethod.Get, "/day", null, cancellationToken))!;
+    public async Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default)
+    {
+        var day = (await ReadAsync<ClassroomDay>(HttpMethod.Get, "/day", null, cancellationToken))!;
+        await session.DayLoadedAsync(cancellationToken);
+        return day;
+    }
 
     public Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default) =>
         SaveAsync(HttpMethod.Post, "/entries", entry, cancellationToken);
@@ -73,6 +117,7 @@ public sealed class ApiClassroomStore(HttpClient http, ApiClassroomStore.Credent
 
     private async Task<T?> ReadAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
     {
+        var credentials = await session.CredentialsAsync(cancellationToken);
         using var request = new HttpRequestMessage(method, Prefix + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credentials.SessionToken);
         request.Headers.Add(DeviceHeader, credentials.DeviceCredential);

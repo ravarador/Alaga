@@ -1,4 +1,4 @@
-# App sign-in and the tablet's device credential (Milestone 1.7, task 2)
+﻿# App sign-in and the tablet's device credential (Milestone 1.7, task 2)
 
 Dec 5, 2026. How the Android app (1.7) registers a classroom tablet and unlocks it, following
 `phase-1-spike.md`, sections 4 and 5. Server side first, on .NET 10 (decision 2026-12-05). The
@@ -26,6 +26,8 @@ All JSON. Errors are a status code and a sentence the app shows as it is.
 | 5. A PIN unlock | `POST /api/app/unlock` with the credential, the staff member and the PIN | A session token for the shift (12 hours, as on the web), or why not: a wrong PIN, how many tries are left, or until when that person is locked out. Same lockouts and audit as the web unlock. |
 | 6. Classroom calls (tasks 3 and 4) | The credential in `Alaga-Device`, and the session token as `Authorization: Bearer` | Every call checks the tablet isn't revoked and the staff member still works at the centre with a PIN, as the web's session check does. |
 | 7. Locking | The app forgets the session token | A token can't be recalled from the server before it expires; step 6's check stops it once the tablet is revoked or the person has left. |
+| 8. PINs for offline (task 5) | `GET /api/app/pins` with the credential and a session token | Everyone who can unlock the tablet now, each with the PIN hash the server stores and their tries on this tablet in the last day, and when the server gave them. The app keeps them, refreshes them when a day loads and they are over 10 minutes old, and can't use them more than 24 hours after the server gave them. |
+| 9. Offline tries (task 5) | `POST /api/app/unlocks` with the credential only, and up to 200 tries | Each try made offline is stored once, with the tablet's time, marked offline, and audited as the staff member on the tablet. Tries that can't have happened on this tablet (another centre's staff, a director's clear, a time before it was registered or ahead of now, 5 minutes allowed for the clock) are refused and listed. An offline unlock doesn't end a run of wrong PINs on the server. |
 
 ## Tokens
 
@@ -41,11 +43,20 @@ All JSON. Errors are a status code and a sentence the app shows as it is.
 
 ## Not in this task
 
-- Offline PIN unlock and the cached data (task 5).
+- Offline PIN unlock: built in task 5 (`AppTablet` and `OfflineUnlock` in `src/Alaga.Shared/Classroom/AppTablet.cs`,
+  steps 8 and 9 above). With no connection the app checks the PIN against the kept hash with the
+  same lockout, counting the server's tries and its own. The PIN stays in memory only, and the
+  first call that reaches the server sends the offline tries and then unlocks online with it.
+  The lock screen that calls it comes with the app's screens in task 3.
 - The classroom endpoints themselves: built in task 4 (`src/Alaga.Web/App/AppClassroomEndpoints.cs`).
 - Parents and staff signing in to the app on their own phones (2.6).
 
 ## Ravni to decide
+
+- Offline unlock keeps the centre's PIN hashes on the tablet, as the spike planned (section 5,
+  point 3). They are salted and slow to check, but a PIN has only 10,000 to 1,000,000 values, so
+  someone who gets the app's data off the device could work the PINs out. Recommended for task 3:
+  encrypt what the app keeps with a key held in the device's secure storage. Not built yet.
 
 - A director whose account has only a passkey can't register an app tablet until they add a
   password, or until passkeys come to the app in 2.6. Registering on the web doesn't help: it

@@ -615,7 +615,9 @@ public static class AuditWords
             nameof(TabletUnlockOutcome.Cleared) => $"lockout cleared for {person} on {tablet}",
             _ => $"{person} on {tablet}",
         };
-        return ($"Tablet: {what}", []);
+        // Milestone 1.7, task 5: checked on the tablet with no connection, and sent when it reconnected.
+        var offline = Value(changes, "Offline", "new") == "true" ? " with no connection (sent later)" : "";
+        return ($"Tablet: {what}{offline}", []);
     }
 
     /// <summary>The centre id a change records, old or new, if it records one.</summary>

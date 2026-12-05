@@ -1,4 +1,5 @@
-using System.Text.Json;
+﻿using System.Text.Json;
+using Alaga.Data.Entities;
 using Alaga.Ratios;
 
 namespace Alaga.Shared.Classroom;
@@ -22,19 +23,50 @@ public interface IClassroomDeviceCopy
     /// at a time, always the latest.
     /// </summary>
     Task SaveQueueAsync(IReadOnlyList<QueuedEntry> queue, CancellationToken cancellationToken = default);
+
+    /// <summary>Keeps the PINs for unlocking with no connection (Milestone 1.7, task 5).</summary>
+    Task SavePinsAsync(KeptPins pins, CancellationToken cancellationToken = default);
+
+    /// <summary>Keeps the PIN tries made with no connection that the server hasn't received, replacing the ones kept before.</summary>
+    Task SaveTriesAsync(IReadOnlyList<LocalTry> tries, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Forgets the day and the PINs: after 24 hours with no connection, or when the server says
+    /// the tablet was revoked (docs/design/phase-1-spike.md, section 5, point 4). Entries and tries
+    /// not sent yet stay, so they aren't lost if the tablet is registered again.
+    /// </summary>
+    Task ForgetAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>What a tablet holds on the device.</summary>
 /// <param name="Day">The day as last loaded, or null when none was kept.</param>
 /// <param name="LoadedAtUtc">When that day was loaded.</param>
 /// <param name="Queue">Entries the server hasn't confirmed, in the order they were made.</param>
-public sealed record SavedClassroom(ClassroomDay? Day, DateTimeOffset? LoadedAtUtc, IReadOnlyList<QueuedEntry> Queue)
+/// <param name="Pins">The PINs kept for unlocking with no connection, or null.</param>
+/// <param name="KeptTries">PIN tries made with no connection that the server hasn't received.</param>
+public sealed record SavedClassroom(
+    ClassroomDay? Day, DateTimeOffset? LoadedAtUtc, IReadOnlyList<QueuedEntry> Queue,
+    KeptPins? Pins = null, IReadOnlyList<LocalTry>? KeptTries = null)
 {
+    public IReadOnlyList<LocalTry> Tries => KeptTries ?? [];
+
     public static readonly SavedClassroom Empty = new(null, null, []);
 }
 
 /// <summary>One entry waiting on the device: an attendance entry or a daily report entry, with when it was made.</summary>
 public sealed record QueuedEntry(DateTimeOffset AddedAtUtc, ClassroomEntry? Entry = null, ReportEntryRecord? Report = null);
+
+/// <summary>
+/// The PINs a tablet keeps to unlock with no connection (Milestone 1.7, task 5): when the server
+/// gave them, and the tablet's names for its offline lock screen.
+/// </summary>
+public sealed record KeptPins(DateTimeOffset IssuedAtUtc, IReadOnlyList<KeptPin> Staff, string? CentreName = null, string? TabletName = null);
+
+/// <summary>A staff member's PIN as the server stores it (a salted, slow hash), with their tries on this tablet that count toward a lockout.</summary>
+public sealed record KeptPin(Guid Id, string FullName, string PinHash, IReadOnlyList<PinTry> Tries);
+
+/// <summary>A PIN try made with no connection, to send when the tablet reconnects. The tablet makes <paramref name="Id"/>.</summary>
+public sealed record LocalTry(Guid Id, Guid StaffMemberId, TabletUnlockOutcome Outcome, DateTimeOffset OccurredAtUtc);
 
 /// <summary>
 /// The device copy as two JSON files in a folder of the app's own (the app passes its data folder).
@@ -46,6 +78,8 @@ public sealed class FileClassroomDeviceCopy : IClassroomDeviceCopy
 {
     public const string DayFile = "classroom-day.json";
     public const string QueueFile = "classroom-queue.json";
+    public const string PinsFile = "tablet-pins.json";
+    public const string TriesFile = "tablet-tries.json";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string folder;
@@ -66,7 +100,9 @@ public sealed class FileClassroomDeviceCopy : IClassroomDeviceCopy
         {
             var day = await ReadFileAsync<DayFileContent>(DayFile, cancellationToken);
             var queue = await ReadFileAsync<List<QueuedEntry>>(QueueFile, cancellationToken);
-            return new SavedClassroom(day?.Day, day?.LoadedAtUtc, queue ?? []);
+            var pins = await ReadFileAsync<KeptPins>(PinsFile, cancellationToken);
+            var tries = await ReadFileAsync<List<LocalTry>>(TriesFile, cancellationToken);
+            return new SavedClassroom(day?.Day, day?.LoadedAtUtc, queue ?? [], pins, tries ?? []);
         }
         finally
         {
@@ -84,6 +120,38 @@ public sealed class FileClassroomDeviceCopy : IClassroomDeviceCopy
     {
         ArgumentNullException.ThrowIfNull(queue);
         return WriteFileAsync(QueueFile, queue, cancellationToken);
+    }
+
+    public Task SavePinsAsync(KeptPins pins, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pins);
+        return WriteFileAsync(PinsFile, pins, cancellationToken);
+    }
+
+    public Task SaveTriesAsync(IReadOnlyList<LocalTry> tries, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(tries);
+        return WriteFileAsync(TriesFile, tries, cancellationToken);
+    }
+
+    public async Task ForgetAsync(CancellationToken cancellationToken = default)
+    {
+        await writing.WaitAsync(cancellationToken);
+        try
+        {
+            foreach (var name in new[] { DayFile, PinsFile })
+            {
+                var path = Path.Combine(folder, name);
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+        }
+        finally
+        {
+            writing.Release();
+        }
     }
 
     private async Task<T?> ReadFileAsync<T>(string name, CancellationToken cancellationToken)

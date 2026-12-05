@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
@@ -264,6 +264,110 @@ public class TabletDatabaseTests(AspireAppFixture fixture)
              "TabletUnlock Added Grace Mensah on tablet Busy Bees tablet", "ClassroomTablet Modified Test director"],
             entries.Where(e => e.EntityType is "ClassroomTablet" or "TabletUnlock").Select(e => $"{e.EntityType} {e.Action} {e.ActorName}"));
         Assert.DoesNotContain(entries, e => e.Changes.Contains(Pin, StringComparison.Ordinal));
+    }
+
+    // ---- Milestone 1.7, task 5: unlocking in the app with no connection ----
+
+    private static DateTimeOffset ToTheSecond(DateTimeOffset at) => at.AddTicks(-(at.Ticks % TimeSpan.TicksPerSecond));
+
+    [Fact]
+    public async Task OfflinePins_AreTheCentresCurrentStaff_WithTheirHashes_AndThisTabletsTries()
+    {
+        var place = await SavedPlaceAsync("Tablets offline PINs");
+        var (director, tablet, _) = await RegisteredAsync(place);
+        var other = (await director.IdentifyAsync(await director.RegisterAsync(place.Centre.Id, "Tiny Steps tablet")))!;
+        await director.UnlockAsync(tablet, place.Grace.Id, "0000");
+        await director.UnlockAsync(tablet, place.Grace.Id, Pin);
+        await director.UnlockAsync(other, place.Grace.Id, "0000");
+
+        var pins = await director.OfflinePinsAsync(tablet);
+
+        // Jordan works at the other centre and Sam has left: neither can unlock this tablet.
+        var grace = Assert.Single(pins);
+        Assert.Equal((place.Grace.Id, "Grace Mensah"), (grace.Id, grace.FullName));
+        Assert.Equal(PasswordVerificationResult.Success, Hasher.VerifyHashedPassword(place.Grace, grace.PinHash, Pin));
+        // Only this tablet's tries, as the lockout counts them.
+        Assert.Equal([TabletUnlockOutcome.WrongPin, TabletUnlockOutcome.Unlocked], grace.Tries.Select(t => t.Outcome));
+        Assert.All(grace.Tries, t => Assert.False(t.Offline));
+
+        // A PIN removed is gone from the next copy.
+        await director.SetPinAsync(place.Grace.Id, null);
+        Assert.Empty(await director.OfflinePinsAsync(tablet));
+    }
+
+    [Fact]
+    public async Task OfflineTries_AreRecordedOnce_WithTheirTimes_AndCountTowardTheLockout_ButAnOfflineUnlockDoesntEndARun()
+    {
+        var place = await SavedPlaceAsync("Tablets offline tries");
+        // Registered an hour ago, so the tries below come after it.
+        var clock = new MovableTime(DateTimeOffset.UtcNow.AddHours(-1));
+        var (director, tablet, _) = await RegisteredAsync(place, clock);
+        clock.Advance(TimeSpan.FromHours(1));
+        var now = ToTheSecond(DateTimeOffset.UtcNow);
+        OfflineTry Try(TabletUnlockOutcome outcome, int minutesAgo) => new(Guid.NewGuid(), place.Grace.Id, outcome, now.AddMinutes(-minutesAgo));
+        List<OfflineTry> tries =
+        [
+            Try(TabletUnlockOutcome.WrongPin, 10), Try(TabletUnlockOutcome.WrongPin, 9), Try(TabletUnlockOutcome.WrongPin, 8),
+            Try(TabletUnlockOutcome.WrongPin, 7), Try(TabletUnlockOutcome.Unlocked, 6),
+        ];
+
+        var first = await director.RecordOfflineTriesAsync(tablet, tries);
+        Assert.Equal((5, 0, 0), (first.Recorded, first.AlreadyRecorded, first.Refused.Count));
+        // Sent again when an answer was lost: nothing is stored twice.
+        var again = await director.RecordOfflineTriesAsync(tablet, tries);
+        Assert.Equal((0, 5, 0), (again.Recorded, again.AlreadyRecorded, again.Refused.Count));
+
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id)))
+        {
+            var stored = await db.TabletUnlocks.Where(u => u.TabletId == tablet.TabletId).OrderBy(u => u.OccurredAtUtc).ToListAsync();
+            Assert.Equal(tries.Select(t => (t.Id, t.Outcome, t.OccurredAtUtc, true)), stored.Select(u => (u.Id, u.Outcome, u.OccurredAtUtc, u.Offline)));
+            Assert.All(stored, u => Assert.Equal((place.Centre.Id, place.Grace.Id), (u.CentreId, u.StaffMemberId)));
+            var audit = await db.AuditLog.Where(e => e.EntityType == "TabletUnlock" && e.OrganisationId == place.Organisation.Id).ToListAsync();
+            Assert.Equal(5, audit.Count);
+            Assert.All(audit, e => Assert.Equal("Grace Mensah on tablet Busy Bees tablet", e.ActorName));
+            Assert.All(audit, e => Assert.Contains("\"Offline\":{\"new\":true}", e.Changes, StringComparison.Ordinal));
+        }
+
+        // The tablet says Grace unlocked after four wrong PINs; the server doesn't take its word for
+        // it, so one more wrong PIN online is her fifth in a row.
+        Assert.Equal(TabletRules.LockedOutMessage, (await director.UnlockAsync(tablet, place.Grace.Id, "0000")).Message);
+        Assert.Equal(TabletRules.LockedOutMessage, (await director.UnlockAsync(tablet, place.Grace.Id, Pin)).Message);
+        Assert.Single((await director.LoadAsync()).Single(c => c.CentreId == place.Centre.Id).Lockouts);
+    }
+
+    [Fact]
+    public async Task OfflineTries_ThatCantHaveHappenedOnThisTablet_AreRefused()
+    {
+        var place = await SavedPlaceAsync("Tablets offline refused");
+        var elsewhere = await SavedPlaceAsync("Tablets offline refused, other organisation");
+        var clock = new MovableTime(DateTimeOffset.UtcNow.AddHours(-1));
+        var (director, tablet, _) = await RegisteredAsync(place, clock);
+        clock.Advance(TimeSpan.FromHours(1));
+        var now = clock.GetUtcNow();
+        var good = new OfflineTry(Guid.NewGuid(), place.Grace.Id, TabletUnlockOutcome.WrongPin, now.AddMinutes(-1));
+        List<OfflineTry> bad =
+        [
+            good with { Id = Guid.NewGuid(), StaffMemberId = place.Elsewhere.Id }, // another centre's staff
+            good with { Id = Guid.NewGuid(), StaffMemberId = elsewhere.Grace.Id }, // another organisation's
+            good with { Id = Guid.NewGuid(), StaffMemberId = Guid.NewGuid() },
+            good with { Id = Guid.NewGuid(), Outcome = TabletUnlockOutcome.Cleared }, // only a director clears
+            good with { Id = Guid.NewGuid(), OccurredAtUtc = now.AddHours(1) },
+            good with { Id = Guid.NewGuid(), OccurredAtUtc = now.AddDays(-2) }, // before the tablet was registered
+            good with { Id = Guid.Empty },
+        ];
+
+        var result = await director.RecordOfflineTriesAsync(tablet, [good, .. bad]);
+
+        Assert.Equal(1, result.Recorded);
+        Assert.Equal(bad.Select(b => b.Id), result.Refused);
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            Assert.Equal([good.Id], await db.TabletUnlocks.Where(u => u.TabletId == tablet.TabletId).Select(u => u.Id).ToListAsync());
+        }
+
+        var tooMany = Enumerable.Range(0, TabletService.MaxOfflineTries + 1).Select(_ => good with { Id = Guid.NewGuid() }).ToList();
+        Assert.Equal("Send at most 200 tries at a time.",
+            (await Assert.ThrowsAsync<TabletRefusedException>(() => director.RecordOfflineTriesAsync(tablet, tooMany))).Message);
     }
 
     [Fact]

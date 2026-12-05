@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
@@ -130,5 +130,32 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
         Assert.NotNull(saved.Day);
         Assert.InRange(saved.Queue.Count, 1, 19);
         Assert.DoesNotContain(Directory.GetFiles(folder), f => f.EndsWith(".tmp", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ThePinsAndTries_ComeBack_AndForgetting_DropsTheDayAndPins_ButNotWhatIsStillToSend()
+    {
+        // Milestone 1.7, task 5.
+        var copy = new FileClassroomDeviceCopy(folder);
+        await copy.ForgetAsync(); // Nothing kept yet: nothing to do.
+        var liam = Guid.NewGuid();
+        var pins = new KeptPins(Now, [new KeptPin(liam, "Liam Fraser", "AQAAAAIAAYag...", [new PinTry(TabletUnlockOutcome.WrongPin, Now, Offline: true)])], "Sunrise Main Street", "Busy Bees tablet");
+        var tryMade = new LocalTry(Guid.NewGuid(), liam, TabletUnlockOutcome.Unlocked, Now);
+        await copy.SaveDayAsync(FullDay(), Now);
+        await copy.SaveQueueAsync([new(Now, new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildAbsent, Now, ChildId: Guid.NewGuid()))]);
+        await copy.SavePinsAsync(pins);
+        await copy.SaveTriesAsync([tryMade]);
+
+        var saved = await new FileClassroomDeviceCopy(folder).ReadAsync();
+        Assert.Equal(JsonSerializer.Serialize(pins, Json), JsonSerializer.Serialize(saved.Pins, Json));
+        Assert.Equal([tryMade], saved.Tries);
+
+        await copy.ForgetAsync();
+
+        var forgotten = await copy.ReadAsync();
+        Assert.Null(forgotten.Day);
+        Assert.Null(forgotten.Pins);
+        Assert.Single(forgotten.Queue);
+        Assert.Equal([tryMade], forgotten.Tries);
     }
 }

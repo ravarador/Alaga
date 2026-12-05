@@ -1,4 +1,4 @@
-using Alaga.Data.Entities;
+﻿using Alaga.Data.Entities;
 using Alaga.Web.Identity;
 using Alaga.Web.Staff;
 using Alaga.Web.Tablets;
@@ -86,6 +86,8 @@ public static class AppEndpoints
         app.MapGet("/tablet", TabletAsync).AllowAnonymous();
         app.MapPost("/unlock", UnlockAsync).AllowAnonymous();
         app.MapGet("/session", SessionAsync).RequireAuthorization(TabletPolicy);
+        app.MapGet("/pins", PinsAsync).RequireAuthorization(TabletPolicy);
+        app.MapPost("/unlocks", OfflineTriesAsync).AllowAnonymous();
         return endpoints;
     }
 
@@ -106,6 +108,9 @@ public static class AppEndpoints
     public sealed record SessionAnswer(string StaffName, string TabletName, string CentreName);
 
     public sealed record Problem(string Message);
+
+    /// <summary>The PINs the app keeps to unlock with no connection, and when the server gave them (task 5).</summary>
+    public sealed record PinsAnswer(DateTimeOffset IssuedAtUtc, IReadOnlyList<OfflinePin> Staff);
 
     /// <summary>Step 1: a director's email and password, with the web's lockout; an access token.</summary>
     private static async Task<IResult> SignInAsync(
@@ -201,6 +206,40 @@ public static class AppEndpoints
         }
         return TypedResults.Ok(new SessionAnswer(
             AlagaClaims.DisplayNameOf(context.User), tablet.TabletName, tablet.CentreName));
+    }
+
+    /// <summary>
+    /// Task 5: the PINs this tablet keeps for unlocking with no connection. Only for an unlocked
+    /// session on the tablet whose credential came with the call.
+    /// </summary>
+    private static async Task<IResult> PinsAsync(HttpContext context, TabletService tablets, TimeProvider time)
+    {
+        if (await SessionTabletAsync(context, tablets) is not { } tablet)
+        {
+            return Refused(StatusCodes.Status401Unauthorized, UnknownTablet);
+        }
+        var issuedAt = time.GetUtcNow();
+        return TypedResults.Ok(new PinsAnswer(issuedAt, await tablets.OfflinePinsAsync(tablet, context.RequestAborted)));
+    }
+
+    /// <summary>
+    /// Task 5: the tries the app made with no connection, sent when it reconnects. Only the device
+    /// credential is needed: after an offline unlock the app has no session token yet.
+    /// </summary>
+    private static async Task<IResult> OfflineTriesAsync(IReadOnlyList<OfflineTry> tries, HttpContext context, TabletService tablets)
+    {
+        if (await IdentifyAsync(context, tablets) is not { } tablet)
+        {
+            return Refused(StatusCodes.Status401Unauthorized, UnknownTablet);
+        }
+        try
+        {
+            return TypedResults.Ok(await tablets.RecordOfflineTriesAsync(tablet, tries, context.RequestAborted));
+        }
+        catch (TabletRefusedException refused)
+        {
+            return Refused(StatusCodes.Status400BadRequest, refused.Message);
+        }
     }
 
     /// <summary>The tablet behind a session call, or null when the session no longer holds.</summary>

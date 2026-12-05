@@ -1,5 +1,6 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Web.Auditing;
 using Alaga.Web.Identity;
 using Alaga.Web.Tablets;
@@ -162,6 +163,42 @@ public class TabletTests
 
         Assert.Equal(summary, actual);
         Assert.Empty(details);
+    }
+
+    [Theory]
+    [InlineData("Unlocked", "Tablet: Grace Mensah unlocked Busy Bees tablet with no connection (sent later)")]
+    [InlineData("WrongPin", "Tablet: wrong PIN for Grace Mensah on Busy Bees tablet with no connection (sent later)")]
+    public void AuditLog_SaysWhenATryWasMadeOffline(string outcome, string summary)
+    {
+        var changes = $$$"""{"Outcome":{"new":"{{{outcome}}}"},"Offline":{"new":true},"OccurredAtUtc":{"new":"2026-12-04T15:00:00+00:00"}}""";
+
+        Assert.Equal(summary, AuditWords.Describe("TabletUnlock", AuditAction.Added, changes, "Grace Mensah|Busy Bees tablet").Summary);
+    }
+
+    // ---- Milestone 1.7, task 5: the rules the app applies offline ----
+
+    [Fact]
+    public void ThePinLockout_MatchesThePasswordLockout()
+    {
+        Assert.Equal(SignInRules.MaxFailedAttempts, PinRules.MaxWrongPins);
+        Assert.Equal(SignInRules.LockoutDuration, PinRules.LockoutLength);
+    }
+
+    [Fact]
+    public void AnOfflineUnlock_EndsTheRunOnTheTablet_ButNotOnTheServer()
+    {
+        PinTry[] tries =
+        [
+            .. Wrong(4, 10).Select(t => new PinTry(t.Item1, t.Item2, Offline: true)),
+            new(TabletUnlockOutcome.Unlocked, Now.AddMinutes(-5), Offline: true),
+            new(TabletUnlockOutcome.WrongPin, Now.AddMinutes(-1)),
+        ];
+
+        Assert.Null(PinRules.LockedUntil(tries, Now, offlineUnlocksCount: true));
+        Assert.Equal(Now.AddMinutes(14), PinRules.LockedUntil(tries, Now));
+        Assert.Equal(Now.AddMinutes(14), TabletRules.LockedUntil(tries, Now));
+        // An online unlock ends the run either way, and so does a director's clear.
+        Assert.Null(PinRules.LockedUntil([.. tries[..4], new(TabletUnlockOutcome.Unlocked, Now.AddMinutes(-5)), tries[5]], Now));
     }
 
     [Fact]

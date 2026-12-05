@@ -1,4 +1,4 @@
-using Alaga.Data.Tenancy;
+﻿using Alaga.Data.Tenancy;
 
 namespace Alaga.Data.Entities;
 
@@ -23,22 +23,14 @@ public class TabletUnlock : ITenantOwned
 
     public DateTimeOffset OccurredAtUtc { get; set; }
 
+    /// <summary>
+    /// Made in the app with no connection, checked against the PINs kept on the tablet, and sent
+    /// when it reconnected (Milestone 1.7, task 5). <see cref="OccurredAtUtc"/> is then the
+    /// tablet's clock. The server doesn't let an offline unlock end a run of wrong PINs
+    /// (<see cref="Alaga.Ratios.PinRules.LockedUntil"/>).
+    /// </summary>
+    public bool Offline { get; set; }
+
     /// <summary>For <see cref="TabletUnlockOutcome.Cleared"/>, the director who cleared the lockout.</summary>
     public Guid? ClearedByUserId { get; set; }
-}
-
-/// <summary>Stored by name.</summary>
-public enum TabletUnlockOutcome
-{
-    /// <summary>The PIN was right: the tablet unlocked for this person.</summary>
-    Unlocked,
-
-    /// <summary>The PIN was wrong.</summary>
-    WrongPin,
-
-    /// <summary>A try while the person was locked out on this tablet. It isn't checked and doesn't count.</summary>
-    WhileLockedOut,
-
-    /// <summary>A director cleared the person's lockout on this tablet.</summary>
-    Cleared,
 }

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Alaga.Data.Demo;
@@ -139,6 +139,61 @@ public class AppSignInTests(AspireAppFixture fixture)
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendAsync(Request(HttpMethod.Get, "/tablet", device: credential))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await http.SendAsync(Request(HttpMethod.Post, "/unlock", device: credential, body: new AppEndpoints.UnlockRequest(liam.Id, "1357")))).StatusCode);
+    }
+
+    [Fact]
+    public async Task TheAppGetsThePinsOnlyInASession_AndSendsItsOfflineTriesWithItsCredential()
+    {
+        // Task 5: what the app keeps to unlock with no connection, and what it sends back.
+        using var http = Client();
+        var (credential, tabletId) = await RegisteredAsync(http, $"App offline {Guid.NewGuid().ToString()[..6]}");
+        var director = await SignedInAsync(http, DirectorEmail);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendAsync(Request(HttpMethod.Get, "/pins", device: credential))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendAsync(Request(HttpMethod.Get, "/pins", director, credential))).StatusCode);
+
+        var lockScreen = (await (await http.SendAsync(Request(HttpMethod.Get, "/tablet", device: credential))).Content.ReadFromJsonAsync<AppEndpoints.TabletAnswer>())!;
+        var liam = lockScreen.Staff.Single(s => s.Name == "Liam Fraser");
+        var unlocked = await http.SendAsync(Request(HttpMethod.Post, "/unlock", device: credential, body: new AppEndpoints.UnlockRequest(liam.Id, "1357")));
+        var session = (await unlocked.Content.ReadFromJsonAsync<Token>())!.AccessToken;
+
+        var before = DateTimeOffset.UtcNow;
+        var pins = await http.SendAsync(Request(HttpMethod.Get, "/pins", session, credential));
+        Assert.Equal(HttpStatusCode.OK, pins.StatusCode);
+        var answer = (await pins.Content.ReadFromJsonAsync<AppEndpoints.PinsAnswer>())!;
+        Assert.InRange(answer.IssuedAtUtc, before.AddSeconds(-5), DateTimeOffset.UtcNow.AddSeconds(5));
+        // Everyone on the lock screen, each with a hash that checks their PIN.
+        Assert.Equal(lockScreen.Staff.Select(s => s.Id).Order(), answer.Staff.Select(s => s.Id).Order());
+        var liamsPin = answer.Staff.Single(s => s.Id == liam.Id);
+        Assert.Equal(PasswordVerificationResult.Success, new PasswordHasher<StaffMember>().VerifyHashedPassword(new StaffMember { FullName = "Liam Fraser" }, liamsPin.PinHash, "1357"));
+        Assert.Equal(new Alaga.Ratios.PinTry(TabletUnlockOutcome.Unlocked, liamsPin.Tries.Single().AtUtc, false), liamsPin.Tries.Single());
+
+        // An offline try needs only the tablet's credential: after an offline unlock there is no session yet.
+        var offlineTry = new Alaga.Web.Tablets.OfflineTry(Guid.NewGuid(), liam.Id, TabletUnlockOutcome.WrongPin, DateTimeOffset.UtcNow.AddSeconds(-30));
+        var noCredential = await http.SendAsync(Request(HttpMethod.Post, "/unlocks", body: new[] { offlineTry }));
+        Assert.Equal(HttpStatusCode.Unauthorized, noCredential.StatusCode);
+        Assert.Equal(AppEndpoints.UnknownTablet, await MessageOf(noCredential));
+        var sent = await http.SendAsync(Request(HttpMethod.Post, "/unlocks", device: credential, body: new[] { offlineTry }));
+        Assert.Equal(HttpStatusCode.OK, sent.StatusCode);
+        var result = (await sent.Content.ReadFromJsonAsync<Alaga.Web.Tablets.OfflineTriesResult>())!;
+        Assert.Equal((1, 0, 0), (result.Recorded, result.AlreadyRecorded, result.Refused.Count));
+        var tooMany = await http.SendAsync(Request(HttpMethod.Post, "/unlocks", device: credential,
+            body: Enumerable.Range(0, 201).Select(_ => offlineTry with { Id = Guid.NewGuid() }).ToList()));
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        Assert.Equal("Send at most 200 tries at a time.", await MessageOf(tooMany));
+
+        // The next copy has it, marked as made offline.
+        var after = (await (await http.SendAsync(Request(HttpMethod.Get, "/pins", session, credential))).Content.ReadFromJsonAsync<AppEndpoints.PinsAnswer>())!;
+        Assert.Contains(after.Staff.Single(s => s.Id == liam.Id).Tries, t => t is { Outcome: TabletUnlockOutcome.WrongPin, Offline: true });
+
+        // A revoked tablet gets neither.
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            (await db.ClassroomTablets.SingleAsync(t => t.Id == tabletId)).RevokedAtUtc = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendAsync(Request(HttpMethod.Get, "/pins", session, credential))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await http.SendAsync(Request(HttpMethod.Post, "/unlocks", device: credential, body: new[] { offlineTry with { Id = Guid.NewGuid() } }))).StatusCode);
     }
 
     [Fact]
