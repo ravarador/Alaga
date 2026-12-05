@@ -1,0 +1,159 @@
+@using Alaga.Ratios
+@using Alaga.Web.Incidents
+@inject IncidentService IncidentData
+
+@* Milestone 1.6, task 1: the child's incident reports on the office child page, newest first.
+   Staff who see children at the centre read them; a director corrects one until the family signs
+   it (task 2). The audit log keeps what each report said before a correction. *@
+
+<section aria-labelledby="incidents-heading" data-testid="office-incidents">
+    <h2 id="incidents-heading">Incident reports</h2>
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="incident-status">@status</p>
+    }
+    @if (incidents is null)
+    {
+        <p class="muted">Loading the incident reports…</p>
+    }
+    else if (incidents.Incidents.Count == 0)
+    {
+        <p data-testid="no-incidents">No incident reports. Educators log them on the classroom tablet.</p>
+    }
+    else
+    {
+        <ul class="incidents">
+            @foreach (var incident in incidents.Incidents)
+            {
+                <li class="incident" data-testid="incident">
+                    @if (editing == incident.Id)
+                    {
+                        <EditForm Model="Correction" OnSubmit="() => SaveAsync(incident.Id)" FormName="@($"correct-incident-{incident.Id:N}")" class="grid">
+                            <label for="incident-when">When it happened</label>
+                            <InputDate id="incident-when" Type="InputDateType.DateTimeLocal" @bind-Value="Correction.When" disabled="@busy" />
+                            <label for="incident-location">Where</label>
+                            <InputText id="incident-location" @bind-Value="Correction.Location" maxlength="@IncidentRules.MaxLocationLength" disabled="@busy" />
+                            <label for="incident-what">What happened</label>
+                            <InputTextArea id="incident-what" rows="3" @bind-Value="Correction.WhatHappened" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
+                            <label for="incident-injury">Injury <span class="optional">(empty if none)</span></label>
+                            <InputTextArea id="incident-injury" rows="2" @bind-Value="Correction.Injury" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
+                            <label for="incident-first-aid">First aid given</label>
+                            <InputTextArea id="incident-first-aid" rows="2" @bind-Value="Correction.FirstAid" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
+                            <label for="incident-told">Who at the centre was told</label>
+                            <InputText id="incident-told" @bind-Value="Correction.WhoWasTold" maxlength="@IncidentRules.MaxWhoWasToldLength" disabled="@busy" />
+                            @if (problem is not null)
+                            {
+                                <p class="error" role="alert" data-testid="incident-problem">@problem</p>
+                            }
+                            <div class="actions">
+                                <button type="submit" disabled="@busy">Save the correction</button>
+                                <button type="button" class="secondary" disabled="@busy" @onclick="() => editing = null">Cancel</button>
+                            </div>
+                        </EditForm>
+                    }
+                    else
+                    {
+                        <p class="incident-heading">
+                            <strong data-testid="incident-when">@Alaga.Shared.DisplayTime.Format(incident.OccurredAtUtc, incidents.TimeZone)</strong>
+                            <span data-testid="incident-location">@incident.Location</span>
+                        </p>
+                        <dl class="details" data-testid="incident-details">
+                            <dt>What happened</dt><dd>@incident.WhatHappened</dd>
+                            <dt>Injury</dt><dd>@(incident.Injury ?? "None")</dd>
+                            @if (incident.FirstAid is not null)
+                            {
+                                <dt>First aid given</dt><dd>@incident.FirstAid</dd>
+                            }
+                            <dt>Who at the centre was told</dt><dd>@(incident.WhoWasTold ?? "Not recorded")</dd>
+                        </dl>
+                        <p class="muted" data-testid="incident-logged">
+                            Logged by @incident.RecordedByName on @Alaga.Shared.DisplayTime.Format(incident.RecordedAtUtc, incidents.TimeZone).@if (incident.CorrectedAtUtc is { } corrected)
+                            {
+                                <text> Corrected by @incident.CorrectedByName on @Alaga.Shared.DisplayTime.Format(corrected, incidents.TimeZone).</text>
+                            }
+                        </p>
+                        @if (incidents.CanCorrect)
+                        {
+                            <button type="button" class="secondary" aria-label="@($"Correct this report, of {Alaga.Shared.DisplayTime.Format(incident.OccurredAtUtc, incidents.TimeZone)}")"
+                                    @onclick="() => StartCorrecting(incident)">Correct this report</button>
+                        }
+                    }
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ChildId { get; set; }
+
+    private IncidentList? incidents;
+    private Guid? editing;
+    private string? problem;
+    private string? status;
+    private bool busy;
+
+    private CorrectionForm Correction { get; set; } = new();
+
+    protected override async Task OnParametersSetAsync() =>
+        incidents = await IncidentData.ForChildAsync(ChildId) ?? new IncidentList(false, TimeZoneInfo.Utc, []);
+
+    private void StartCorrecting(IncidentView incident)
+    {
+        var local = TimeZoneInfo.ConvertTime(incident.OccurredAtUtc, incidents!.TimeZone).DateTime;
+        Correction = new CorrectionForm
+        {
+            // To the minute, as the form shows it.
+            When = local.AddTicks(-(local.Ticks % TimeSpan.TicksPerMinute)),
+            Location = incident.Location,
+            WhatHappened = incident.WhatHappened,
+            Injury = incident.Injury,
+            FirstAid = incident.FirstAid,
+            WhoWasTold = incident.WhoWasTold,
+        };
+        editing = incident.Id;
+        problem = null;
+        status = null;
+    }
+
+    private async Task SaveAsync(Guid incidentId)
+    {
+        problem = null;
+        if (Correction.When is not { } when)
+        {
+            problem = "Choose when it happened.";
+            return;
+        }
+        busy = true;
+        try
+        {
+            problem = await IncidentData.CorrectAsync(incidentId, new IncidentCorrection(
+                when, Correction.Location, Correction.WhatHappened, Correction.Injury, Correction.FirstAid, Correction.WhoWasTold));
+            if (problem is null)
+            {
+                editing = null;
+                status = "The incident report is corrected. The audit log keeps what it said before.";
+                incidents = await IncidentData.ForChildAsync(ChildId) ?? incidents;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed class CorrectionForm
+    {
+        public DateTime? When { get; set; }
+
+        public string? Location { get; set; }
+
+        public string? WhatHappened { get; set; }
+
+        public string? Injury { get; set; }
+
+        public string? FirstAid { get; set; }
+
+        public string? WhoWasTold { get; set; }
+    }
+}

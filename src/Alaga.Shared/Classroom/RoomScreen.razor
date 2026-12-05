@@ -216,6 +216,11 @@ else
                             <button type="button" class="secondary" aria-label="@($"Report for {child.Name}")" aria-expanded="@(reportFor == child.Id ? "true" : "false")"
                                     @onclick="() => ToggleReport(child.Id)">Report</button>
                         }
+                        @if (state.ReportIsOpen(child.Id))
+                        {
+                            <button type="button" class="secondary" aria-label="@($"Log an incident for {child.Name}")" aria-expanded="@(incidentFor == child.Id ? "true" : "false")"
+                                    data-testid="incident-button" @onclick="() => ToggleIncident(child.Id)">Incident</button>
+                        }
                         @if (checkingOut == child.Id && row.IsPresent)
                         {
                             <CheckOutPanel Child="child" OnRelease="person => Release(child, person)" OnCancel="() => checkingOut = null" />
@@ -231,6 +236,11 @@ else
                         @if (messagesFor == child.Id)
                         {
                             <MessagesPanel Child="child" Zone="state.TimeZone" Day="state.Day" OnClose="() => messagesFor = null" />
+                        }
+                        @if (incidentFor == child.Id && state.ReportIsOpen(child.Id))
+                        {
+                            <IncidentForm Child="child" State="state" RoomName="@room.Name" OnSave="incident => SaveIncidentAsync(incident, child)"
+                                          OnCancel="() => incidentFor = null" />
                         }
                         @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
                         {
@@ -259,6 +269,7 @@ else
     private Guid? checkingOut;
     private Guid? reportFor;
     private Guid? messagesFor;
+    private Guid? incidentFor;
     private bool bulkReport;
     private bool photoForm;
     private bool savingPhoto;
@@ -354,6 +365,7 @@ else
         bulkReport = false;
         photoForm = false;
         reportFor = null;
+        incidentFor = null;
         message = null;
         moveTo = null;
         SetStaffDefault();
@@ -401,6 +413,43 @@ else
     {
         messagesFor = messagesFor == childId ? null : childId;
         message = null;
+    }
+
+    /// <summary>Opens or closes the incident report form for a child (Milestone 1.6, task 1).</summary>
+    private void ToggleIncident(Guid childId)
+    {
+        incidentFor = incidentFor == childId ? null : childId;
+        message = null;
+    }
+
+    /// <summary>
+    /// Sends an incident report and waits for the answer: reports need a connection. Once stored,
+    /// the form closes and the day is loaded again to show it. The answer is why it wasn't stored.
+    /// </summary>
+    private async Task<string?> SaveIncidentAsync(IncidentRecord incident, ClassroomChild child)
+    {
+        try
+        {
+            var result = await Store.SaveIncidentAsync(incident);
+            if (!result.Saved)
+            {
+                return $"The incident report wasn't saved: {result.Reason}";
+            }
+            incidentFor = null;
+            message = $"Incident report saved for {child.Name}. A director can see it on {child.Name}'s page in the office.";
+            await LoadAsync();
+            StateHasChanged();
+            return null;
+        }
+        catch (ClassroomLockedException)
+        {
+            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+            return null;
+        }
+        catch (Exception)
+        {
+            return "The incident report wasn't saved: no connection to the server. Incident reports need a connection; try again when it's back.";
+        }
     }
 
     private void ToggleReport(Guid childId)

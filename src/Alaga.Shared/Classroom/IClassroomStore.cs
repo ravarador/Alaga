@@ -53,6 +53,13 @@ public interface IClassroomStore
     Task<ClassroomSaveResult> SendMessageAsync(Guid childId, string text, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sends an incident report about a child (Milestone 1.6, task 1). Incident reports need a
+    /// connection (docs/design/phase-1-spike.md, section 3): the screen waits for the answer.
+    /// Sending the same report again is safe.
+    /// </summary>
+    Task<ClassroomSaveResult> SaveIncidentAsync(IncidentRecord incident, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Calls <paramref name="onChanged"/> when the centre's attendance changes on another device,
     /// until the result is disposed (Milestone 1.2, task 6). The screen then loads the day again.
     /// A store that can't tell returns a watcher that never calls.
@@ -72,13 +79,17 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="Menu">The centre's menu for the day, which pre-fills meal entries (Milestone 1.3, task 3).</param>
 /// <param name="DayPhotos">The day's photos, in the order they were taken (Milestone 1.4, task 2).</param>
 /// <param name="Unread">How many messages from each child's family the centre hasn't opened (Milestone 1.5, task 1).</param>
+/// <param name="DayIncidents">The incident reports of the day, in the order they happened (Milestone 1.6, task 1).</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
     GuardRules Rules, Guid? UnlockedBy, IReadOnlyList<AttendanceRecord> Events,
     IReadOnlyList<ReportEntryRecord>? Reports = null, IReadOnlyList<MenuMeal>? Menu = null,
-    IReadOnlyList<ClassroomPhoto>? DayPhotos = null, IReadOnlyDictionary<Guid, int>? Unread = null)
+    IReadOnlyList<ClassroomPhoto>? DayPhotos = null, IReadOnlyDictionary<Guid, int>? Unread = null,
+    IReadOnlyList<IncidentRecord>? DayIncidents = null)
 {
+    public IReadOnlyList<IncidentRecord> Incidents => DayIncidents ?? [];
+
     private static readonly IReadOnlyDictionary<Guid, int> NoneUnread = new Dictionary<Guid, int>();
 
     public IReadOnlyDictionary<Guid, int> UnreadMessages => Unread ?? NoneUnread;

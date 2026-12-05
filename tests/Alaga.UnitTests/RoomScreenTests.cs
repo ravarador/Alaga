@@ -684,6 +684,107 @@ public class RoomScreenTests : BunitContext
         Assert.Single(screen.FindAll("[data-testid=message]"));
     }
 
+    [Fact]
+    public void AnIncidentReport_OpensForAChildCheckedIn_AsksForWhatItNeeds_AndShowsOnceSaved()
+    {
+        // Milestone 1.6, task 1.
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("button[aria-label='Log an incident for Toddler 1']"));
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Log an incident for Toddler 1']").Click();
+
+        Assert.Equal("Incident report for Toddler 1", screen.Find("[data-testid=incident-form] h4").TextContent);
+        Assert.Empty(screen.FindAll("[data-testid=incidents-today]"));
+        // It starts at the tablet's time now, in the room the tablet shows.
+        Assert.Equal("10:00", Field(screen, "time").GetAttribute("value"));
+        Assert.Equal("Busy Bees", Field(screen, "location").GetAttribute("value"));
+
+        Button(screen, "Save the incident report").Click();
+        Assert.Equal("Say what happened.", screen.Find("[data-testid=incident-problem]").TextContent);
+        Field(screen, "what").Change("  Bumped heads with a friend at the block table. ");
+        Field(screen, "injury").Change("Red mark on the forehead");
+        Button(screen, "Save the incident report").Click();
+        Assert.Equal("Say what first aid was given for the injury, or write that none was needed.", screen.Find("[data-testid=incident-problem]").TextContent);
+        Field(screen, "first-aid").Change("Cold pack for ten minutes");
+        Field(screen, "told").Change("Sam, the room lead");
+        Field(screen, "time").Change("09:40");
+
+        var answer = new TaskCompletionSource<ClassroomSaveResult>();
+        store.NextIncident = _ => answer.Task;
+        Button(screen, "Save the incident report").Click();
+        Assert.Equal("Saving…", screen.Find("[data-testid=incident-form] .actions button").TextContent);
+        Assert.True(Field(screen, "what").HasAttribute("disabled"));
+        answer.SetResult(ClassroomSaveResult.Ok);
+
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=incident-form]")));
+        Assert.Equal(
+            "Incident report saved for Toddler 1. A director can see it on Toddler 1's page in the office.",
+            screen.Find("[data-testid=room-message]").TextContent);
+        var saved = Assert.Single(store.SavedIncidents);
+        Assert.Equal(
+            (Toddlers[0].Id, new DateTimeOffset(2026, 12, 4, 14, 40, 0, TimeSpan.Zero), "Busy Bees", "Bumped heads with a friend at the block table.",
+                "Red mark on the forehead", "Cold pack for ten minutes", "Sam, the room lead"),
+            (saved.ChildId, saved.OccurredAtUtc, saved.Location, saved.WhatHappened, saved.Injury, saved.FirstAid, saved.WhoWasTold));
+
+        // Opened again, the form shows what is already logged today, to not log it twice.
+        screen.Find("button[aria-label='Log an incident for Toddler 1']").Click();
+        Assert.Equal(
+            "9:40 AM Busy Bees: Bumped heads with a friend at the block table. (Grace Mensah)",
+            Squash(screen.Find("[data-testid=incident-today]").TextContent, keepSpaces: true));
+        Button(screen, "Cancel").Click();
+        Assert.Empty(screen.FindAll("[data-testid=incident-form]"));
+    }
+
+    [Fact]
+    public void AnIncidentReportNotSaved_SaysWhy_KeepsWhatWasTyped_AndIsSentAgainWithTheSameId()
+    {
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.Find("button[aria-label='Log an incident for Toddler 2']").Click();
+        Field(screen, "what").Change("Pinched a finger in the cubby door.");
+        Field(screen, "time").Change("10:30");
+        Button(screen, "Save the incident report").Click();
+        Assert.Equal("That time is later than now. Choose when it happened.", screen.Find("[data-testid=incident-problem]").TextContent);
+        Field(screen, "time").Change("09:55");
+
+        var ids = new List<Guid>();
+        store.NextIncident = incident =>
+        {
+            ids.Add(incident.Id);
+            return Task.FromResult(ClassroomSaveResult.Refuse("Toddler 2 wasn't checked in on December 4, so the incident can't be logged for that day."));
+        };
+        Button(screen, "Save the incident report").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The incident report wasn't saved: Toddler 2 wasn't checked in on December 4, so the incident can't be logged for that day.",
+            screen.Find("[data-testid=incident-problem]").TextContent));
+
+        store.NextIncident = incident =>
+        {
+            ids.Add(incident.Id);
+            throw new HttpRequestException("No connection");
+        };
+        Button(screen, "Save the incident report").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The incident report wasn't saved: no connection to the server. Incident reports need a connection; try again when it's back.",
+            screen.Find("[data-testid=incident-problem]").TextContent));
+        Assert.Equal("Pinched a finger in the cubby door.", Field(screen, "what").GetAttribute("value"));
+        Assert.Empty(store.SavedIncidents);
+
+        store.NextIncident = incident =>
+        {
+            ids.Add(incident.Id);
+            return Task.FromResult(ClassroomSaveResult.Ok);
+        };
+        Button(screen, "Save the incident report").Click();
+        screen.WaitForAssertion(() => Assert.Single(store.SavedIncidents));
+        Assert.Equal(3, ids.Count);
+        Assert.Single(ids.Distinct());
+        Assert.Equal((ids[0], (string?)null, (string?)null), (store.SavedIncidents[0].Id, store.SavedIncidents[0].Injury, store.SavedIncidents[0].FirstAid));
+    }
+
+    private static AngleSharp.Dom.IElement Field(IRenderedComponent<RoomScreen> screen, string part) =>
+        screen.Find($"[data-testid=incident-form] [id$='-{part}']");
+
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<RoomScreen> screen, string text) =>
         screen.FindAll("button").Single(b => b.TextContent.Trim() == text);
 
@@ -720,6 +821,23 @@ public class RoomScreenTests : BunitContext
             if (result.Saved && SavedPhotos.All(p => p.Id != photo.Id))
             {
                 SavedPhotos.Add(photo);
+            }
+            return result;
+        }
+
+        /// <summary>Incident reports sent, each once.</summary>
+        public List<IncidentRecord> SavedIncidents { get; } = [];
+
+        /// <summary>How the next incident report answers; null stores it, and the day then shows it.</summary>
+        public Func<IncidentRecord, Task<ClassroomSaveResult>>? NextIncident { get; set; }
+
+        public async Task<ClassroomSaveResult> SaveIncidentAsync(IncidentRecord incident, CancellationToken cancellationToken = default)
+        {
+            var result = NextIncident is null ? ClassroomSaveResult.Ok : await NextIncident(incident);
+            if (result.Saved && SavedIncidents.All(i => i.Id != incident.Id))
+            {
+                SavedIncidents.Add(incident);
+                Day = Day with { DayIncidents = [.. Day.Incidents, incident with { RecordedBy = "Grace Mensah" }] };
             }
             return result;
         }

@@ -218,6 +218,36 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void AnIncidentReport_ReadsAsTheReport_AndACorrectionAsEachPartBeforeAndAfter()
+    {
+        // Milestone 1.6, task 1. 15:15 UTC is 10:15 AM in Toronto in December.
+        var added = """
+            {"CentreId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"},"ChildId":{"new":"aaaaaaaa-0000-4000-8000-000000000002"},
+             "OccurredAtUtc":{"new":"2026-12-07T15:15:00+00:00"},"Location":{"new":"Playground"},"WhatHappened":{"new":"Fell off the slide."},
+             "Injury":{"new":null},"FirstAid":{"new":null},"WhoWasTold":{"new":"The director"},"RecordedByName":{"new":"Grace Mensah"},
+             "RecordedAtUtc":{"new":"2026-12-07T15:20:00+00:00"},"TabletId":{"new":"aaaaaaaa-0000-4000-8000-000000000003"}}
+            """;
+        var (summary, details) = AuditWords.Describe("Incident", AuditAction.Added, added, currentName: "Maya Santos");
+        Assert.Equal("Incident report logged: Maya Santos", summary);
+        Assert.Equal(
+            ["Happened: December 7, 2026 at 10:15 AM EST", "Where: Playground", "What happened: Fell off the slide.", "Injury: none",
+             "Who at the centre was told: The director"],
+            details);
+
+        var corrected = """
+            {"Location":{"old":"Playground","new":"Gym"},"Injury":{"old":null,"new":"Bumped knee"},"FirstAid":{"old":null,"new":"Cold pack"},
+             "CorrectedAtUtc":{"old":null,"new":"2026-12-07T16:00:00+00:00"},"CorrectedByName":{"old":null,"new":"Dana Director"}}
+            """;
+        (summary, details) = AuditWords.Describe("Incident", AuditAction.Modified, corrected, currentName: null);
+        Assert.Equal("Incident report corrected: a child", summary);
+        Assert.Equal(["Where: Playground → Gym", "Injury: none → Bumped knee", "First aid given: none → Cold pack"], details);
+
+        (_, details) = AuditWords.Describe("Incident", AuditAction.Modified,
+            """{"OccurredAtUtc":{"old":"2026-12-07T15:15:00+00:00","new":"2026-12-07T15:05:00+00:00"}}""", currentName: "Maya Santos");
+        Assert.Equal(["Happened: December 7, 2026 at 10:15 AM EST → December 7, 2026 at 10:05 AM EST"], details);
+    }
+
+    [Fact]
     public void AGuardiansEmailSettings_ReadOnOrOff_AndANewContactSaysNothingOfThem()
     {
         // Milestone 1.5, task 3.

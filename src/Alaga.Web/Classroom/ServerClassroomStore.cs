@@ -30,7 +30,8 @@ public sealed class ServerClassroomStore(
     PhotoLinks? photos = null,
     ReportService? reports = null,
     ClassroomPhotoService? classroomPhotos = null,
-    Messages.MessageService? messages = null) : IClassroomStore
+    Messages.MessageService? messages = null,
+    Incidents.IncidentService? incidents = null) : IClassroomStore
 {
     private const string LockedMessage = "This tablet was locked or is no longer registered.";
 
@@ -122,7 +123,8 @@ public sealed class ServerClassroomStore(
             reportEntries,
             menu,
             dayPhotos,
-            await Messages.MessageService.UnreadAsync(db, centreId, cancellationToken));
+            await Messages.MessageService.UnreadAsync(db, centreId, cancellationToken),
+            await Incidents.IncidentService.IncidentsInAsync(db, centreId, dayFrom, dayUntil, cancellationToken));
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
@@ -202,6 +204,20 @@ public sealed class ServerClassroomStore(
             return ClassroomSaveResult.Refuse("Messages aren't available here.");
         }
         return await messages.SendFromCentreAsync(childId, text, cancellationToken) is { } problem
+            ? ClassroomSaveResult.Refuse(problem)
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>An incident report (Milestone 1.6, task 1), through <see cref="Incidents.IncidentService"/>.</summary>
+    public async Task<ClassroomSaveResult> SaveIncidentAsync(IncidentRecord incident, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(incident);
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (incidents is null)
+        {
+            return ClassroomSaveResult.Refuse("Incident reports aren't available here.");
+        }
+        return await incidents.RecordAsync(centreId, incident, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)
             : ClassroomSaveResult.Ok;
     }

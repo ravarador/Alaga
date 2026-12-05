@@ -110,6 +110,8 @@ public class AlagaDbContext(
 
     public DbSet<AnnouncementRecipient> AnnouncementRecipients => Set<AnnouncementRecipient>();
 
+    public DbSet<Incident> Incidents => Set<Incident>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -1020,6 +1022,47 @@ public class AlagaDbContext(
             // (SQL Server counts NULLs as equal in a unique index).
             entity.HasIndex(e => new { e.ChildId, e.PreviousSendId }).IsUnique().HasFilter(null);
             entity.HasIndex(e => new { e.ChildId, e.SentAtUtc });
+        });
+
+        modelBuilder.Entity<Incident>(entity =>
+        {
+            entity.ToTable("Incidents", t =>
+            {
+                t.HasCheckConstraint("CK_Incidents_Location", "LEN([Location]) > 0");
+                t.HasCheckConstraint("CK_Incidents_WhatHappened", "LEN([WhatHappened]) > 0");
+                // An injury always says what first aid was given (IncidentRules).
+                t.HasCheckConstraint("CK_Incidents_FirstAid", "[Injury] IS NULL OR [FirstAid] IS NOT NULL");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Location).HasMaxLength(IncidentRules.MaxLocationLength);
+            entity.Property(e => e.WhatHappened).HasMaxLength(IncidentRules.MaxTextLength);
+            entity.Property(e => e.Injury).HasMaxLength(IncidentRules.MaxTextLength);
+            entity.Property(e => e.FirstAid).HasMaxLength(IncidentRules.MaxTextLength);
+            entity.Property(e => e.WhoWasTold).HasMaxLength(IncidentRules.MaxWhoWasToldLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(Incident.MaxNameLength);
+            entity.Property(e => e.CorrectedByName).HasMaxLength(Incident.MaxNameLength);
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the child must be the report's own organisation's.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A child's reports, newest first, and a centre's day of them for the tablet.
+            entity.HasIndex(e => new { e.ChildId, e.OccurredAtUtc });
+            entity.HasIndex(e => new { e.CentreId, e.OccurredAtUtc });
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

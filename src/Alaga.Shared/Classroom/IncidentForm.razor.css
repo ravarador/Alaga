@@ -1,0 +1,57 @@
+.incident-form {
+    flex-basis: 100%;
+    border: 2px solid #bc4c00;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0;
+    background: #fff;
+    display: grid;
+    gap: 0.4rem;
+}
+
+.incident-form h4 {
+    margin: 0;
+}
+
+.logged {
+    margin: 0;
+    padding-left: 1.2rem;
+}
+
+.when {
+    font-weight: 600;
+    margin-right: 0.4rem;
+}
+
+input,
+textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+input[type=time] {
+    width: auto;
+}
+
+/* Touch-sized, as the other classroom panels. */
+button {
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}
+
+.actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.muted {
+    color: #59636e;
+    margin: 0;
+}
+
+.error {
+    color: #cf222e;
+    margin: 0;
+}

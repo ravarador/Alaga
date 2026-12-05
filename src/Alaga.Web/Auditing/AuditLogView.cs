@@ -126,6 +126,10 @@ public static class AuditWords
         {
             return DescribeReportEntry(changes, currentName);
         }
+        if (entityType == "Incident")
+        {
+            return DescribeIncident(action, changes, currentName);
+        }
         if (entityType == "ReportSend")
         {
             return DescribeReportSend(changes, currentName);
@@ -387,6 +391,55 @@ public static class AuditWords
             details.Add($"Recorded: {Alaga.Shared.DisplayTime.Format(occurred)}");
         }
         return (summary, details);
+    }
+
+    // An incident report's parts, in the order the report shows them (Milestone 1.6, task 1).
+    private static readonly (string Field, string Label)[] IncidentParts =
+    [
+        ("OccurredAtUtc", "Happened"),
+        ("Location", "Where"),
+        ("WhatHappened", "What happened"),
+        ("Injury", "Injury"),
+        ("FirstAid", "First aid given"),
+        ("WhoWasTold", "Who at the centre was told"),
+    ];
+
+    /// <summary>
+    /// An incident report (Milestone 1.6, task 1): "Incident report logged: Maya Santos" with the
+    /// report, or "Incident report corrected: Maya Santos" with each part that changed, before and
+    /// after. <paramref name="child"/> is the child's name.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeIncident(
+        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? child)
+    {
+        string Part(string field, string? value) =>
+            value is null ? "none"
+            : field == "OccurredAtUtc" && DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at)
+                ? Alaga.Shared.DisplayTime.Format(at)
+                : value;
+        var who = child ?? "a child";
+        var details = new List<string>();
+        if (action == AuditAction.Modified)
+        {
+            foreach (var (field, label) in IncidentParts)
+            {
+                if (changes.TryGetValue(field, out var values))
+                {
+                    details.Add($"{label}: {Part(field, values.GetValueOrDefault("old"))} → {Part(field, values.GetValueOrDefault("new"))}");
+                }
+            }
+            return ($"Incident report corrected: {who}", details);
+        }
+        var side = action == AuditAction.Deleted ? "old" : "new";
+        foreach (var (field, label) in IncidentParts)
+        {
+            var value = Value(changes, field, side);
+            if (value is not null || field == "Injury")
+            {
+                details.Add($"{label}: {Part(field, value)}");
+            }
+        }
+        return (action == AuditAction.Deleted ? $"Incident report removed: {who}" : $"Incident report logged: {who}", details);
     }
 
     /// <summary>
@@ -690,9 +743,20 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend")
+        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
+        // A correction of an incident report records only what changed: its child is the row's (Milestone 1.6, task 1).
+        var correctedIncidents = reportChildren.Where(r => r.EntityType == "Incident" && r.Child is null)
+            .Select(r => Guid.TryParse(r.EntityId, out var id) ? id : Guid.Empty)
+            .ToList();
+        if (correctedIncidents.Count > 0)
+        {
+            var incidentChildren = await db.Incidents.Where(i => correctedIncidents.Contains(i.Id)).ToDictionaryAsync(i => i.Id.ToString(), i => i.ChildId, cancellationToken);
+            reportChildren = reportChildren
+                .Select(r => r.EntityType == "Incident" && r.Child is null && incidentChildren.TryGetValue(r.EntityId, out var child) ? (r.EntityType, r.EntityId, (Guid?)child) : r)
+                .ToList();
+        }
         // A message is named by its conversation's child (Milestone 1.5, task 1).
         var messageThreads = batch.Where(e => e.EntityType == "Message")
             .Select(e => (e.EntityId, Thread: AuditWords.IdIn(e.Changes, "ThreadId")))
@@ -738,6 +802,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
             "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
+            "Incident" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ReportSend" => AuditWords.CentreIn(entry.Changes),
             "SupplyAlertSend" => AuditWords.CentreIn(entry.Changes),
             "PhotoEmailSend" => AuditWords.CentreIn(entry.Changes),

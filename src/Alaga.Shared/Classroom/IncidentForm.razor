@@ -1,0 +1,120 @@
+@using System.Globalization
+@using Alaga.Ratios
+@inject TimeProvider Time
+
+@* Milestone 1.6, task 1: an incident report about one child, on the tablet: when and where it
+   happened, what happened, any injury and the first aid given, and who at the centre was told.
+   Incident reports need a connection (docs/design/phase-1-spike.md, section 3), so the room screen
+   sends it and the form waits for the answer, keeping what was typed if it doesn't go. The report
+   keeps one id while it is retried, so sending twice stores it once. *@
+
+<section class="incident-form" data-testid="incident-form" aria-label="@($"Incident report for {Child.Name}")">
+    <h4>Incident report for @Child.Name</h4>
+    @if (Logged.Count > 0)
+    {
+        <p class="muted">Already logged today:</p>
+        <ul class="logged" data-testid="incidents-today">
+            @foreach (var incident in Logged)
+            {
+                <li data-testid="incident-today">
+                    <span class="when">@State.LocalTime(incident.OccurredAtUtc).ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
+                    <span>@($"{incident.Location}: {incident.WhatHappened}{(incident.RecordedBy is null ? "" : $" ({incident.RecordedBy})")}")</span>
+                </li>
+            }
+        </ul>
+    }
+
+    <label for="@Id("time")">When it happened</label>
+    <input id="@Id("time")" type="time" value="@when" @onchange="e => when = e.Value?.ToString()" disabled="@busy" />
+
+    <label for="@Id("location")">Where</label>
+    <input id="@Id("location")" @bind="location" maxlength="@IncidentRules.MaxLocationLength" disabled="@busy" />
+
+    <label for="@Id("what")">What happened</label>
+    <textarea id="@Id("what")" rows="3" @bind="whatHappened" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
+
+    <label for="@Id("injury")">Injury (leave empty if there was none)</label>
+    <textarea id="@Id("injury")" rows="2" @bind="injury" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
+
+    <label for="@Id("first-aid")">First aid given</label>
+    <textarea id="@Id("first-aid")" rows="2" @bind="firstAid" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
+
+    <label for="@Id("told")">Who at the centre was told (for example, the director)</label>
+    <input id="@Id("told")" @bind="whoWasTold" maxlength="@IncidentRules.MaxWhoWasToldLength" disabled="@busy" />
+
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="incident-problem">@problem</p>
+    }
+    <div class="actions">
+        <button type="button" @onclick="SaveAsync" disabled="@busy">@(busy ? "Saving…" : "Save the incident report")</button>
+        <button type="button" class="secondary" @onclick="OnCancel" disabled="@busy">Cancel</button>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ClassroomChild Child { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ClassroomState State { get; set; } = null!;
+
+    /// <summary>The room the tablet is showing, which starts the "Where".</summary>
+    [Parameter] public string? RoomName { get; set; }
+
+    /// <summary>Sends the report; the answer is null when it was stored, otherwise why not.</summary>
+    [Parameter, EditorRequired] public Func<IncidentRecord, Task<string?>> OnSave { get; set; } = null!;
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>One id for this report, kept while it is sent again.</summary>
+    private readonly Guid id = Guid.NewGuid();
+    private string? when;
+    private string? location;
+    private string? whatHappened;
+    private string? injury;
+    private string? firstAid;
+    private string? whoWasTold;
+    private string? problem;
+    private bool busy;
+
+    private IReadOnlyList<IncidentRecord> Logged => State.Day.Incidents.Where(i => i.ChildId == Child.Id).ToList();
+
+    protected override void OnInitialized()
+    {
+        when = State.LocalTime(Time.GetUtcNow()).ToString("HH:mm", CultureInfo.InvariantCulture);
+        location = RoomName;
+    }
+
+    private string Id(string part) => $"incident-{Child.Id:N}-{part}";
+
+    private async Task SaveAsync()
+    {
+        problem = null;
+        if (!TimeOnly.TryParseExact(when, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+        {
+            problem = "Choose when it happened.";
+            return;
+        }
+        var occurred = State.ToUtc(local);
+        if (occurred > Time.GetUtcNow())
+        {
+            problem = "That time is later than now. Choose when it happened.";
+            return;
+        }
+        var incident = IncidentRules.Tidy(new IncidentRecord(
+            id, Child.Id, occurred, location ?? "", whatHappened ?? "", injury, firstAid, whoWasTold));
+        if (IncidentRules.Check(incident) is { } wrong)
+        {
+            problem = wrong;
+            return;
+        }
+        busy = true;
+        try
+        {
+            problem = await OnSave(incident);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

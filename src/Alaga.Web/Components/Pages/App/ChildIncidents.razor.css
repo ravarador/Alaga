@@ -1,0 +1,106 @@
+.incidents {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+    max-width: 44rem;
+}
+
+.incident {
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #d0d7de;
+    border-left: 4px solid #bc4c00;
+    border-radius: 8px;
+}
+
+.incident-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.75rem;
+    margin: 0 0 0.4rem;
+}
+
+.details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.3rem 1rem;
+    margin: 0 0 0.4rem;
+}
+
+.details dt {
+    font-weight: 600;
+}
+
+.details dd {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.muted {
+    color: #59636e;
+    margin: 0 0 0.4rem;
+}
+
+.optional {
+    color: #59636e;
+    font-weight: normal;
+}
+
+.notice {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    max-width: 44rem;
+}
+
+.error {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+    grid-column: 2;
+}
+
+::deep form.grid {
+    display: grid;
+    grid-template-columns: max-content minmax(12rem, 28rem);
+    gap: 0.5rem 1rem;
+    align-items: center;
+}
+
+::deep form.grid .actions {
+    grid-column: 2;
+    display: flex;
+    gap: 0.5rem;
+}
+
+::deep input,
+::deep textarea {
+    font: inherit;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.45rem 0.9rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: transparent;
+    color: #0f5e5a;
+    border: 1px solid #0f5e5a;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
