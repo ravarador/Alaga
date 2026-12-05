@@ -97,8 +97,9 @@ arrive only when both are online, so an offline tablet shows "ratio based on thi
   `SecureStorage` (Microsoft Learn, "Secure a .NET MAUI Blazor Hybrid app and a Blazor Web App
   using ASP.NET Core Identity"). That page doesn't cover passkeys, so passkeys in the app wait for
   the family app in 2.6.
-- **The API** has no sign-in today (a known gap in `STATUS.md`). It gets the Identity API
-  endpoints in 1.7, when the app first calls it.
+- **The API** has no sign-in today (a known gap in `STATUS.md`). ~~It gets the Identity API
+  endpoints in 1.7, when the app first calls it.~~ Changed on Dec 5, 2026 (`DECISIONS.md`): the
+  app calls the website's endpoints under `/api/app` instead; see `app-sign-in.md`.
 
 ## 5. Classroom tablets
 

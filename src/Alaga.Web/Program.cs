@@ -1,4 +1,5 @@
 ﻿using Alaga.Data;
+using Alaga.Web.App;
 using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
@@ -81,13 +82,15 @@ var authentication = builder.Services.AddAuthentication(options =>
     });
 authentication.AddIdentityCookies();
 authentication.AddTabletAuthentication();
+// The Android app's tablet: a director's one-time sign-in and the unlocked session (Milestone 1.7).
+authentication.AddAppAuthentication();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = SignInEndpoints.SignInPath;
     options.LogoutPath = SignInEndpoints.SignOutPath;
     options.AccessDeniedPath = SignInEndpoints.NotAllowedPath;
 });
-builder.Services.AddAuthorizationBuilder().AddAppAreaPolicies().AddTabletPolicy();
+builder.Services.AddAuthorizationBuilder().AddAppAreaPolicies().AddTabletPolicy().AddAppPolicies();
 builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options.Lockout))
     .AddEntityFrameworkStores<AlagaDbContext>()
     .AddSignInManager()
@@ -156,6 +159,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseAppStatusCodes();
 app.UseHttpsRedirection();
 
 // The website's addresses (/, /day, ...) become its pages in wwwroot/site before routing picks an endpoint.
@@ -174,6 +178,7 @@ app.MapSignOutEndpoint();
 Alaga.Web.Family.FamilyAppEndpoints.MapFamilyAppStart(app);
 Alaga.Web.Incidents.IncidentEndpoints.MapIncidentPdfs(app);
 app.MapTabletLockEndpoint();
+app.MapAppEndpoints();
 app.MapPasskeyEndpoints();
 app.MapOrganisationSwitchEndpoint();
 app.MapChildImportTemplate();
