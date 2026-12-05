@@ -7,10 +7,10 @@ namespace Alaga.Tests;
 /// <summary>
 /// Milestone 1.4, task 3, in a real browser with the demo data: the 1.4 checklist's items "A parent
 /// sees only photos that include their child" and "A copied photo link stops working once it
-/// expires". Maya's family agrees to photos; Leo's hasn't answered. On the tablet, a photo of Maya
-/// alone and one of Maya with Leo; Maya's parent sees only the first, on her page and in the sent
-/// report. The link fails for the director and, once the demo clock passes 15 minutes, for the
-/// parent too. The test sets Maya back to "Not shared" and the clock back to the real time.
+/// expires". In the demo data Maya's family agreed to photos and Leo's declined. On the tablet, a
+/// photo of Maya alone and one of Maya with Leo; Maya's parent sees only the first, on her page and
+/// in the sent report. The link fails for the director and, once the demo clock passes 15 minutes,
+/// for the parent too. The test puts the clock back to the real time.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class FamilyPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -46,8 +46,6 @@ public class FamilyPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         var office = await SignedInAsync(DirectorEmail);
         try
         {
-            await RecordConsentAsync(office, "May be shared with the families of the children in them", "Demo Parent, on the enrolment form");
-
             // Eleven days from now: after every other test's day.
             var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Ontario).DateTime).AddDays(11);
             await SetClockAsync(office, day, "11:00");
@@ -79,7 +77,8 @@ public class FamilyPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             // Maya's page: the photo of her alone, not the one with Leo, whose family hasn't answered.
             var parent = await SignedInAsync(ParentEmail);
             await parent.GotoAsync(WebUrl($"/app/family/{DemoData.Maya.Id}"));
-            var photo = parent.GetByTestId("family-photo");
+            // Other tests' photos of Maya on earlier days may show too: this one is found by its caption.
+            var photo = parent.GetByTestId("family-photo").Filter(new() { HasText = "Painting" });
             await Assertions.Expect(photo).ToHaveCountAsync(1);
             await Assertions.Expect(photo.GetByTestId("family-photo-caption")).ToHaveTextAsync("Painting");
             await Assertions.Expect(photo.GetByTestId("family-photo-time")).ToHaveTextAsync(
@@ -108,7 +107,7 @@ public class FamilyPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             await SetClockAsync(office, day, "11:20");
             Assert.Equal(404, (await parent.Context.APIRequest.GetAsync(link)).Status);
             await parent.ReloadAsync();
-            var fresh = WebUrl("/" + await parent.GetByTestId("family-photo").Locator("img").GetAttributeAsync("src"));
+            var fresh = WebUrl("/" + await photo.Locator("img").GetAttributeAsync("src"));
             Assert.NotEqual(link, fresh);
             Assert.Equal(200, (await parent.Context.APIRequest.GetAsync(fresh)).Status);
         }
@@ -121,9 +120,6 @@ public class FamilyPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                 await reset.ClickAsync();
                 await Assertions.Expect(office.GetByTestId("demo-clock-status")).ToHaveTextAsync("The clock shows the real time again.");
             }
-            // After the clock is back: the latest answer is the one recorded last by the clock,
-            // so an answer recorded days ahead would outrank the next test's.
-            await RecordConsentAsync(office, "Not shared", "Test reset");
         }
     }
 
@@ -149,16 +145,6 @@ public class FamilyPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         {
             await Assertions.Expect(tablet.GetByTestId("room-message")).ToContainTextAsync("It isn't shared with families: Leo Okafor has no photo consent.");
         }
-    }
-
-    private async Task RecordConsentAsync(IPage office, string answer, string givenBy)
-    {
-        await office.GotoAsync(WebUrl($"/app/children/{DemoData.Maya.Id}"));
-        await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
-        await office.GetByLabel(answer).CheckAsync();
-        await office.GetByLabel("Who in the family answered, and how").FillAsync(givenBy);
-        await office.GetByRole(AriaRole.Button, new() { Name = "Record the answer" }).ClickAsync();
-        await Assertions.Expect(office.GetByTestId("child-status")).ToHaveTextAsync("Recorded the family's answer about photos.");
     }
 
     private async Task SetClockAsync(IPage office, DateOnly day, string time)

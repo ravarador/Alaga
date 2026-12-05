@@ -98,6 +98,17 @@ public static class DemoData
     public static readonly IReadOnlyList<DemoChild> Children =
         [Maya, Leo, Aria, Noah, Zara, Ethan, Olivia, Kai, Sofia, Amir, Chloe, Mateo, Isla, Arjun, Lily, Owen];
 
+    /// <summary>
+    /// The families' answers about photos (Milestone 1.4, task 5), so the 1.4 checklist needs no
+    /// setting up: Leo's family declined, Kai's hasn't been asked, every other family agreed. Null
+    /// means not asked. Maya's is the demo parent's.
+    /// </summary>
+    public static (bool IsGiven, string GivenBy)? PhotoConsentOf(DemoChild child) =>
+        child.Id == Leo.Id ? (false, "Leo's father, by phone")
+        : child.Id == Kai.Id ? null
+        : child.Id == Maya.Id ? (true, "Demo Parent, on the enrolment form")
+        : (true, $"{child.FirstName}'s family, on the enrolment form");
+
     /// <summary>Maya's severe peanut allergy, the badge the Milestone 1.1 checklist looks for.</summary>
     public static readonly Guid MayaPeanutAllergyId = new("0a1a6a00-0000-4000-8000-000000002001");
 
