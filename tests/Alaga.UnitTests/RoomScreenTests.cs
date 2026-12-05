@@ -181,6 +181,83 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void APhotoOfSelectedChildren_TagsThoseCheckedIn_WarnsAboutConsent_AndShowsInEachReport()
+    {
+        // Milestone 1.4, task 2. Toddler 2's family hasn't agreed to photos.
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        Assert.True(Button(screen, "Add a photo of selected").HasAttribute("disabled"));
+        for (var i = 1; i <= 3; i++)
+        {
+            screen.Find($"input[aria-label='Select Toddler {i}']").Change(true);
+        }
+        Button(screen, "Add a photo of selected").Click();
+
+        Assert.Equal("Toddler 1, Toddler 2", screen.Find("[data-testid=photo-children]").TextContent);
+        Assert.Equal(
+            "Toddler 2 has no photo consent: this photo won't be shared with any family. Take another without them if you want families to see it.",
+            Squash(screen.Find("[data-testid=photo-no-consent]").TextContent, keepSpaces: true));
+        Assert.Equal("Not in the photo, because not checked in today: Toddler 3.", screen.Find("[data-testid=photo-skipped]").TextContent);
+        Assert.True(Button(screen, "Save the photo").HasAttribute("disabled"));
+
+        var image = new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 };
+        screen.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(InputFileContent.CreateFromBinary(image, "painting.jpg"));
+        screen.WaitForAssertion(() => Assert.Equal("painting.jpg", screen.Find("[data-testid=photo-chosen]").TextContent));
+        screen.Find("[data-testid=photo-form] input:not([type=file])").Change("  Painting with sponges ");
+        Button(screen, "Save the photo").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Photo saved for Toddler 1, Toddler 2. It isn't shared with families: Toddler 2 has no photo consent.",
+            screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        var saved = Assert.Single(store.SavedPhotos);
+        Assert.Equal(Toddlers.Take(2).Select(t => t.Id), saved.ChildIds);
+        Assert.Equal(("Painting with sponges", BusyBees.Id, time.GetUtcNow()), (saved.Caption, saved.RoomId, saved.TakenAtUtc));
+        Assert.Equal(image, saved.Image);
+        Assert.Empty(screen.FindAll("[data-testid=photo-form]"));
+        Assert.Empty(screen.FindAll("input[type=checkbox]:checked"));
+
+        // In each child's report, with the other child named and the consent noted.
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        var photo = screen.Find("[data-testid=report-photo]");
+        Assert.Equal("Painting with sponges (with Toddler 2)", photo.QuerySelector("[data-testid=report-photo-text]")!.TextContent);
+        Assert.Equal("Not shared: no photo consent for Toddler 2", photo.QuerySelector("[data-testid=photo-not-shared]")!.TextContent);
+        Assert.Equal($"app/photos/{saved.Id:N}", photo.QuerySelector("img")!.GetAttribute("src"));
+        Assert.Empty(screen.FindAll("[data-testid=report-empty]"));
+
+        // Taken by mistake: removed for everyone in it.
+        screen.Find("button[aria-label='Remove the photo at 10:00 AM']").Click();
+        Button(screen, "Yes, remove").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Photo removed.", screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        Assert.Empty(store.SavedPhotos);
+        Assert.Empty(screen.FindAll("[data-testid=report-photo]"));
+    }
+
+    [Fact]
+    public void APhotoTheServerRefuses_OrThatCantBeSent_SaysSo_AndKeepsTheForm()
+    {
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("input[aria-label='Select Toddler 1']").Change(true);
+        Button(screen, "Add a photo of selected").Click();
+        screen.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(InputFileContent.CreateFromBinary([1, 2, 3], "notes.jpg"));
+        screen.WaitForAssertion(() => Assert.False(Button(screen, "Save the photo").HasAttribute("disabled")));
+
+        store.NextPhoto = _ => Task.FromResult(ClassroomSaveResult.Refuse("Choose a JPEG, PNG or WebP photo."));
+        Button(screen, "Save the photo").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The photo wasn't saved: Choose a JPEG, PNG or WebP photo.", screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        Assert.Single(screen.FindAll("[data-testid=photo-form]"));
+
+        store.NextPhoto = _ => throw new HttpRequestException("No connection");
+        Button(screen, "Save the photo").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The photo wasn't saved: no connection to the server. Photos need a connection; try again when it's back.",
+            screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        Assert.Empty(store.SavedPhotos);
+    }
+
+    [Fact]
     public void AnUnconfirmedEntry_IsNamedForTheReconnectNotice()
     {
         store.Next = _ => new TaskCompletionSource<ClassroomSaveResult>().Task;
@@ -526,6 +603,27 @@ public class RoomScreenTests : BunitContext
 
         public List<ReportEntryRecord> SavedReports { get; } = [];
 
+        public List<ClassroomPhotoUpload> SavedPhotos { get; } = [];
+
+        /// <summary>How the next photo answers; null saves it.</summary>
+        public Func<ClassroomPhotoUpload, Task<ClassroomSaveResult>>? NextPhoto { get; set; }
+
+        public Task<ClassroomSaveResult> RemovePhotoAsync(Guid photoId, CancellationToken cancellationToken = default)
+        {
+            SavedPhotos.RemoveAll(p => p.Id == photoId);
+            return Task.FromResult(ClassroomSaveResult.Ok);
+        }
+
+        public async Task<ClassroomSaveResult> SavePhotoAsync(ClassroomPhotoUpload photo, CancellationToken cancellationToken = default)
+        {
+            var result = NextPhoto is null ? ClassroomSaveResult.Ok : await NextPhoto(photo);
+            if (result.Saved && SavedPhotos.All(p => p.Id != photo.Id))
+            {
+                SavedPhotos.Add(photo);
+            }
+            return result;
+        }
+
         /// <summary>How the next report entries answer; null saves at once.</summary>
         public Func<ReportEntryRecord, Task<ClassroomSaveResult>>? NextReport { get; set; }
 
@@ -572,6 +670,7 @@ public class RoomScreenTests : BunitContext
             {
                 Events = [.. Saved.Concat(SavedElsewhere).Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))],
                 Reports = [.. SavedReports.Select((e, i) => e with { ReceivedAtUtc = e.OccurredAtUtc.AddTicks(i) })],
+                DayPhotos = [.. SavedPhotos.Select(p => new ClassroomPhoto(p.Id, p.TakenAtUtc, p.Caption, p.ChildIds, $"app/photos/{p.Id:N}"))],
             });
         }
 

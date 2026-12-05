@@ -1,0 +1,101 @@
+@using Microsoft.AspNetCore.Components.Forms
+
+@* Milestone 1.4, task 2: a photo of the selected children, taken with the tablet's camera or
+   chosen from its photos. Photos need a connection (docs/design/phase-1-spike.md, section 3), so
+   the screen waits for the server's answer. Children whose family hasn't agreed to photos are
+   named first: the photo can still be kept in their report, but it's never shared with families. *@
+
+<section class="photo-form" data-testid="photo-form" aria-label="Add a photo">
+    <p>In the photo: <strong data-testid="photo-children">@string.Join(", ", Children.Select(c => c.Name))</strong></p>
+    @if (NoPhotos.Count > 0)
+    {
+        <p class="no-photos-warning" role="alert" data-testid="photo-no-consent">
+            @Names(NoPhotos) @(NoPhotos.Count == 1 ? "has" : "have") no photo consent: this photo won't be shared with any family.
+            Take another without them if you want families to see it.
+        </p>
+    }
+    @if (Skipped.Count > 0)
+    {
+        <p class="muted" data-testid="photo-skipped">Not in the photo, because not checked in today: @Names(Skipped).</p>
+    }
+
+    <label for="@($"{IdPrefix}-file")">Take or choose the photo</label>
+    <InputFile id="@($"{IdPrefix}-file")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
+    @if (fileName is not null)
+    {
+        <span class="muted" data-testid="photo-chosen">@fileName</span>
+    }
+
+    <label for="@($"{IdPrefix}-caption")">Caption (optional)</label>
+    <input id="@($"{IdPrefix}-caption")" @bind="caption" maxlength="@MaxCaptionLength" disabled="@Busy" />
+
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="photo-problem">@problem</p>
+    }
+    <div class="photo-form-actions">
+        <button type="button" disabled="@(Busy || image is null)" @onclick="SaveAsync">@(Busy ? "Saving the photo…" : "Save the photo")</button>
+        <button type="button" class="secondary" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+    </div>
+</section>
+
+@code {
+    /// <summary>The largest file sent: a phone camera's photo is a few megabytes.</summary>
+    public const long MaxUploadBytes = 10 * 1024 * 1024;
+
+    /// <summary>As <c>Photo.MaxCaptionLength</c> on the server.</summary>
+    public const int MaxCaptionLength = 300;
+
+    [Parameter] public string IdPrefix { get; set; } = "photo";
+
+    /// <summary>The children the photo will be tagged with.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ClassroomChild> Children { get; set; } = [];
+
+    /// <summary>Selected children left out because they aren't checked in today.</summary>
+    [Parameter] public IReadOnlyList<ClassroomChild> Skipped { get; set; } = [];
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback<(byte[] Image, string? Caption)> OnSave { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback OnCancel { get; set; }
+
+    private IReadOnlyList<ClassroomChild> NoPhotos => Children.Where(c => c.NoPhotos).ToList();
+
+    private byte[]? image;
+    private string? fileName;
+    private string? caption;
+    private string? problem;
+
+    private static string Names(IEnumerable<ClassroomChild> children) => string.Join(", ", children.Select(c => c.Name));
+
+    private async Task ChosenAsync(InputFileChangeEventArgs e)
+    {
+        problem = null;
+        image = null;
+        fileName = null;
+        var file = e.File;
+        if (file.Size > MaxUploadBytes)
+        {
+            problem = $"The photo is larger than {MaxUploadBytes / 1024 / 1024} MB.";
+            return;
+        }
+        using var buffer = new MemoryStream();
+        await using (var stream = file.OpenReadStream(MaxUploadBytes))
+        {
+            await stream.CopyToAsync(buffer);
+        }
+        image = buffer.ToArray();
+        fileName = file.Name;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (image is null)
+        {
+            problem = "Take or choose the photo first.";
+            return;
+        }
+        await OnSave.InvokeAsync((image, string.IsNullOrWhiteSpace(caption) ? null : caption.Trim()));
+    }
+}

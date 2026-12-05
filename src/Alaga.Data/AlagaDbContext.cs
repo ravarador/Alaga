@@ -92,6 +92,10 @@ public class AlagaDbContext(
 
     public DbSet<PhotoConsent> PhotoConsents => Set<PhotoConsent>();
 
+    public DbSet<Photo> Photos => Set<Photo>();
+
+    public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
+
     public DbSet<ClassroomTablet> ClassroomTablets => Set<ClassroomTablet>();
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
@@ -756,6 +760,66 @@ public class AlagaDbContext(
 
             // A child's answers, latest last.
             entity.HasIndex(e => new { e.ChildId, e.RecordedAtUtc });
+        });
+
+        modelBuilder.Entity<Photo>(entity =>
+        {
+            entity.ToTable("Photos");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Caption).HasMaxLength(Photo.MaxCaptionLength);
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre, the room, the tablet and the staff member must be the photo's own.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Room>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ClassroomTablet>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.TabletId })
+                .HasPrincipalKey(t => new { t.CentreId, t.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.RecordedByStaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A centre's photos on a day, in the order they were taken.
+            entity.HasIndex(e => new { e.CentreId, e.TakenAtUtc });
+        });
+
+        modelBuilder.Entity<PhotoTag>(entity =>
+        {
+            entity.ToTable("PhotoTags");
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            // The photo and the child must both belong to the tag's organisation.
+            entity.HasOne(e => e.Photo)
+                .WithMany(p => p.Tags)
+                .HasForeignKey(e => new { e.OrganisationId, e.PhotoId })
+                .HasPrincipalKey(p => new { p.OrganisationId, p.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A child is in a photo once; a child's photos.
+            entity.HasIndex(e => new { e.PhotoId, e.ChildId }).IsUnique();
+            entity.HasIndex(e => e.ChildId);
         });
 
         modelBuilder.Entity<MenuItem>(entity =>

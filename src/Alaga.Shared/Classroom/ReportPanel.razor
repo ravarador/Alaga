@@ -7,7 +7,7 @@
 
 <section class="report-panel" data-testid="report" aria-label="@($"{Child.Name}'s report")">
     <h4>@Child.Name's report</h4>
-    @if (entries.Count == 0)
+    @if (entries.Count == 0 && photos.Count == 0)
     {
         <p class="muted" data-testid="report-empty">Nothing in today's report yet.</p>
     }
@@ -50,6 +50,43 @@
         </ul>
     }
 
+    @if (photos.Count > 0)
+    {
+        @* Milestone 1.4, task 2: the day's photos this child is in. *@
+        <ul class="report-photos" aria-label="@($"Photos of {Child.Name} today")">
+            @foreach (var photo in photos)
+            {
+                var others = photo.ChildIds.Where(id => id != Child.Id).Select(NameOf).OfType<string>().ToList();
+                var noConsent = photo.ChildIds.Select(id => State.Day.Children.FirstOrDefault(c => c.Id == id)).Where(c => c is { NoPhotos: true }).Select(c => c!.Name).ToList();
+                var time = ReportWords.Time(photo.TakenAtUtc, State.TimeZone);
+                <li data-testid="report-photo">
+                    @if (photo.Url is not null)
+                    {
+                        <img src="@photo.Url" alt="@($"Photo at {time} of {string.Join(", ", photo.ChildIds.Select(NameOf).OfType<string>())}")" loading="lazy" />
+                    }
+                    <span class="report-time">@time</span>
+                    <span class="report-text" data-testid="report-photo-text">@(photo.Caption ?? "Photo")@(others.Count > 0 ? $" (with {string.Join(", ", others)})" : "")</span>
+                    @if (noConsent.Count > 0)
+                    {
+                        <span class="not-shared" data-testid="photo-not-shared">Not shared: no photo consent for @string.Join(", ", noConsent)</span>
+                    }
+                    @if (removingPhoto == photo.Id)
+                    {
+                        <span role="group" aria-label="Remove this photo?">
+                            <span>Remove this photo for everyone in it?</span>
+                            <button type="button" class="danger" @onclick="() => RemovePhotoAsync(photo.Id)">Yes, remove</button>
+                            <button type="button" class="secondary" @onclick="() => removingPhoto = null">No</button>
+                        </span>
+                    }
+                    else
+                    {
+                        <button type="button" class="secondary" aria-label="@($"Remove the photo at {time}")" @onclick="() => removingPhoto = photo.Id">Remove</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
     @if (adding)
     {
         <ReportEntryForm IdPrefix="@($"add-{Child.Id:N}")" State="State" OnSave="SaveAsync" OnCancel="() => adding = false" />
@@ -74,6 +111,20 @@
     [Parameter] public EventCallback<ReportEntryRecord> OnRecord { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>A photo to take out; the room screen sends it and loads the day again.</summary>
+    [Parameter] public EventCallback<Guid> OnRemovePhoto { get; set; }
+
+    private IReadOnlyList<ClassroomPhoto> photos => State.Day.Photos.Where(p => p.ChildIds.Contains(Child.Id)).ToList();
+    private Guid? removingPhoto;
+
+    private string? NameOf(Guid childId) => State.Day.Children.FirstOrDefault(c => c.Id == childId)?.Name;
+
+    private async Task RemovePhotoAsync(Guid photoId)
+    {
+        removingPhoto = null;
+        await OnRemovePhoto.InvokeAsync(photoId);
+    }
 
     private IReadOnlyList<ReportEntryRecord> entries = [];
     private bool adding;

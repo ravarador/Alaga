@@ -171,7 +171,16 @@ else
                 }
                 <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(bulkReport ? "true" : "false")"
                         @onclick="() => bulkReport = !bulkReport">Add to the report of selected</button>
+                <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(photoForm ? "true" : "false")"
+                        @onclick="() => TogglePhotoForm()">Add a photo of selected</button>
             </div>
+            @if (photoForm && selected.Count > 0)
+            {
+                var chosen = state.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
+                <PhotoForm Children="chosen.Where(r => state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
+                           Skipped="chosen.Where(r => !state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
+                           Busy="savingPhoto" OnSave="photo => SavePhotoAsync(photo, room)" OnCancel="() => photoForm = false" />
+            }
             @if (bulkReport && selected.Count > 0)
             {
                 <ReportEntryForm IdPrefix="bulk" State="state" ForCount="selected.Count"
@@ -213,7 +222,8 @@ else
                         }
                         @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
                         {
-                            <ReportPanel State="state" Child="child" Now="now" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null" />
+                            <ReportPanel State="state" Child="child" Now="now" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
+                                         OnRemovePhoto="RemovePhotoAsync" />
                         }
                     </li>
                 }
@@ -237,6 +247,8 @@ else
     private Guid? checkingOut;
     private Guid? reportFor;
     private bool bulkReport;
+    private bool photoForm;
+    private bool savingPhoto;
     private DateTimeOffset loadedAt;
     private ITimer? ticker;
     private IDisposable? watcher;
@@ -327,6 +339,7 @@ else
         selectedRoomId = roomId;
         selected.Clear();
         bulkReport = false;
+        photoForm = false;
         reportFor = null;
         message = null;
         moveTo = null;
@@ -471,6 +484,78 @@ else
     }
 
     /// <summary>The selected children an action applies to, and how many it skips; the selection then clears.</summary>
+    private void TogglePhotoForm()
+    {
+        photoForm = !photoForm;
+        bulkReport = false;
+        message = null;
+    }
+
+    /// <summary>
+    /// Sends a photo of the selected children who are checked in (Milestone 1.4, task 2), and waits
+    /// for the answer: photos aren't queued like entries. The day is loaded again to show it.
+    /// </summary>
+    private async Task SavePhotoAsync((byte[] Image, string? Caption) photo, ClassroomRoom room)
+    {
+        var children = state!.ChildrenFor(room.Id)
+            .Where(r => selected.Contains(r.Child.Id) && state.ReportIsOpen(r.Child.Id))
+            .Select(r => r.Child)
+            .ToList();
+        if (children.Count == 0)
+        {
+            message = "None of the selected children is checked in today, so they can't be in a photo.";
+            return;
+        }
+        savingPhoto = true;
+        try
+        {
+            var result = await Store.SavePhotoAsync(new ClassroomPhotoUpload(
+                Guid.NewGuid(), Time.GetUtcNow(), room.Id, children.Select(c => c.Id).ToList(), photo.Caption, photo.Image));
+            if (!result.Saved)
+            {
+                message = $"The photo wasn't saved: {result.Reason}";
+                return;
+            }
+            var noConsent = children.Where(c => c.NoPhotos).Select(c => c.Name).ToList();
+            message = $"Photo saved for {string.Join(", ", children.Select(c => c.Name))}."
+                + (noConsent.Count == 0 ? "" : $" It isn't shared with families: {string.Join(", ", noConsent)} {(noConsent.Count == 1 ? "has" : "have")} no photo consent.");
+            selected.Clear();
+            photoForm = false;
+            await LoadAsync();
+        }
+        catch (ClassroomLockedException)
+        {
+            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+        }
+        catch (Exception)
+        {
+            message = "The photo wasn't saved: no connection to the server. Photos need a connection; try again when it's back.";
+        }
+        finally
+        {
+            savingPhoto = false;
+        }
+    }
+
+    /// <summary>Takes out a photo taken or tagged by mistake, then loads the day again.</summary>
+    private async Task RemovePhotoAsync(Guid photoId)
+    {
+        try
+        {
+            var result = await Store.RemovePhotoAsync(photoId);
+            message = result.Saved ? "Photo removed." : $"The photo wasn't removed: {result.Reason}";
+            await LoadAsync();
+        }
+        catch (ClassroomLockedException)
+        {
+            Navigation.NavigateTo(LockedUrl, forceLoad: true);
+        }
+        catch (Exception)
+        {
+            message = "The photo wasn't removed: no connection to the server. Try again when it's back.";
+        }
+    }
+
     private (List<ChildRow> Todo, int Skipped) Split(Func<ChildRow, bool> applies, ClassroomRoom room)
     {
         var rows = state!.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();

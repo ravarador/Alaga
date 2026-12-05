@@ -49,3 +49,34 @@ button {
     padding: 0.4rem 1rem;
     font-size: 1rem;
 }
+
+.report-photos {
+    list-style: none;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.report-photos li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.report-photos img {
+    width: 9rem;
+    height: 9rem;
+    object-fit: cover;
+    border-radius: 0.4rem;
+}
+
+.not-shared {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid #8250df;
+    border-radius: 4px;
+    background: #fbefff;
+    color: #6639ba;
+    font-size: 0.85rem;
+}

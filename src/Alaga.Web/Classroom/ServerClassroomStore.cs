@@ -28,7 +28,8 @@ public sealed class ServerClassroomStore(
     TabletService tablets,
     ClassroomChanges? changes = null,
     PhotoLinks? photos = null,
-    ReportService? reports = null) : IClassroomStore
+    ReportService? reports = null,
+    ClassroomPhotoService? classroomPhotos = null) : IClassroomStore
 {
     private const string LockedMessage = "This tablet was locked or is no longer registered.";
 
@@ -80,6 +81,10 @@ public sealed class ServerClassroomStore(
         var day = await attendance.DayAsync(centreId, today, cancellationToken);
         var reportEntries = reports is null ? [] : await reports.EntriesAsync(centreId, today, cancellationToken);
         var menu = await MenuService.DayAsync(db, centreId, today, cancellationToken);
+        var (dayFrom, dayUntil) = AttendanceService.DayInUtc(today, TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId));
+        var dayPhotos = (await ClassroomPhotoService.PhotosInAsync(db, centreId, dayFrom, dayUntil, cancellationToken))
+            .Select(p => new ClassroomPhoto(p.Id, p.TakenAtUtc, p.Caption, p.Tags.Select(t => t.ChildId).ToList(), PhotoFor(p.OrganisationId, p.Id)))
+            .ToList();
         return new ClassroomDay(
             centre.Id, centre.Name, today, centre.TimeZoneId,
             new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours),
@@ -109,7 +114,8 @@ public sealed class ServerClassroomStore(
             TabletClaims.StaffMemberIdOf(currentUser.User),
             day.Events,
             reportEntries,
-            menu);
+            menu,
+            dayPhotos);
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
@@ -141,6 +147,34 @@ public sealed class ServerClassroomStore(
                 entry.Meal, entry.Eaten, entry.Text, entry.AmountMl, entry.StartedAtUtc, entry.EndedAtUtc,
                 entry.Bathroom, entry.Mood, entry.TemperatureC, entry.Supply),
             cancellationToken);
+        return result.Outcome == AttendanceOutcome.Refused
+            ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>A photo and the children in it (Milestone 1.4, task 2), through <see cref="ClassroomPhotoService"/>.</summary>
+    public async Task<ClassroomSaveResult> SavePhotoAsync(ClassroomPhotoUpload photo, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(photo);
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (classroomPhotos is null)
+        {
+            return ClassroomSaveResult.Refuse("Photos aren't available here.");
+        }
+        var result = await classroomPhotos.SaveAsync(centreId, photo, cancellationToken);
+        return result.Outcome == AttendanceOutcome.Refused
+            ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
+            : ClassroomSaveResult.Ok;
+    }
+
+    public async Task<ClassroomSaveResult> RemovePhotoAsync(Guid photoId, CancellationToken cancellationToken = default)
+    {
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (classroomPhotos is null)
+        {
+            return ClassroomSaveResult.Refuse("Photos aren't available here.");
+        }
+        var result = await classroomPhotos.RemoveAsync(centreId, photoId, cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
             ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
             : ClassroomSaveResult.Ok;

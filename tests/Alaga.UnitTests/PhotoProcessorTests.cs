@@ -88,6 +88,15 @@ public class PhotoProcessorTests
     }
 
     [Fact]
+    public void ARoomPhoto_IsKeptLarger_ThanAProfilePhoto()
+    {
+        // Milestone 1.4, task 2: large enough to see the children in it.
+        using var bitmap = SKBitmap.Decode(PhotoProcessor.Process(TestPhoto.Jpeg(3000, 2000, orientation: 6), PhotoProcessor.ClassroomMaxSide));
+
+        Assert.Equal((1067, PhotoProcessor.ClassroomMaxSide), (bitmap.Width, bitmap.Height));
+    }
+
+    [Fact]
     public void ASmallPhoto_IsNotEnlarged()
     {
         using var bitmap = SKBitmap.Decode(PhotoProcessor.Process(TestPhoto.Jpeg(120, 80, orientation: 1)));
