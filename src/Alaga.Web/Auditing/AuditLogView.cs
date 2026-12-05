@@ -159,6 +159,27 @@ public static class AuditWords
                 ? $"Photo {what} removed: {currentName ?? "a child"}"
                 : $"{(entityType == "PhotoLike" ? "Photo liked" : "Photo comment")}: {currentName ?? "a child"}", reactionDetails);
         }
+        if (entityType == "Message")
+        {
+            // Milestone 1.5, task 1: "Message from the family: Maya Santos", who wrote and what.
+            var fromFamily = Value(changes, "FromFamily", "new") == "true";
+            var messageDetails = new List<string>();
+            if (Value(changes, "SenderName", "new") is { } sender)
+            {
+                messageDetails.Add($"From: {sender}");
+            }
+            if (Value(changes, "Text", "new") is { } words)
+            {
+                messageDetails.Add($"Message: {words}");
+            }
+            return ($"Message {(fromFamily ? "from the family" : "to the family")}: {currentName ?? "a child"}", messageDetails);
+        }
+        if (entityType == "MessageThread")
+        {
+            return (action == AuditAction.Added
+                ? $"Conversation with the family started: {currentName ?? "a child"}"
+                : $"Family's messages read by the centre: {currentName ?? "a child"}", []);
+        }
         if (entityType == "PhotoConsent")
         {
             // Milestone 1.4, task 1: "Photo consent given: Maya Santos", with who in the family answered.
@@ -604,9 +625,20 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment")
+        var reportChildren = batch.Where(e => e.EntityType is "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
+        // A message is named by its conversation's child (Milestone 1.5, task 1).
+        var messageThreads = batch.Where(e => e.EntityType == "Message")
+            .Select(e => (e.EntityId, Thread: AuditWords.IdIn(e.Changes, "ThreadId")))
+            .ToList();
+        var threadIds = messageThreads.Select(m => m.Thread).OfType<Guid>().Distinct().ToList();
+        if (threadIds.Count > 0)
+        {
+            var threadChildren = await db.MessageThreads.Where(t => threadIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.ChildId, cancellationToken);
+            reportChildren.AddRange(messageThreads.Select(m => ("Message", m.EntityId,
+                m.Thread is { } t && threadChildren.TryGetValue(t, out var child) ? (Guid?)child : null)));
+        }
         var reportChildIds = reportChildren.Select(r => r.Child).OfType<Guid>().Distinct().ToList();
         if (reportChildIds.Count > 0)
         {
@@ -660,6 +692,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
             "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
             "Photo" => AuditWords.CentreIn(entry.Changes),
+            "MessageThread" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.MessageThreads.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "Message" => await db.MessageThreads.Where(t => t.Id == AuditWords.IdIn(entry.Changes, "ThreadId")).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "HealthAlert" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.HealthAlerts.Where(a => a.Id == id).Select(a => (Guid?)a.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
             // A contact can be linked to children at several centres; a director sees the changes

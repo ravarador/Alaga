@@ -220,6 +220,18 @@ else
                         {
                             <CheckOutPanel Child="child" OnRelease="person => Release(child, person)" OnCancel="() => checkingOut = null" />
                         }
+                        @{
+                            var unread = state.Day.UnreadMessages.GetValueOrDefault(child.Id);
+                        }
+                        <button type="button" class="@(unread > 0 ? "messages-button unread" : "messages-button secondary")"
+                                aria-label="@($"Messages for {child.Name}{(unread > 0 ? $" ({unread} new)" : "")}")"
+                                aria-expanded="@(messagesFor == child.Id ? "true" : "false")"
+                                data-testid="messages-button"
+                                @onclick="() => ToggleMessages(child.Id)">✉@(unread > 0 ? $" {unread}" : "")</button>
+                        @if (messagesFor == child.Id)
+                        {
+                            <MessagesPanel Child="child" Zone="state.TimeZone" Day="state.Day" OnClose="() => messagesFor = null" />
+                        }
                         @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
                         {
                             <ReportPanel State="state" Child="child" Now="now" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
@@ -246,6 +258,7 @@ else
     private string? message;
     private Guid? checkingOut;
     private Guid? reportFor;
+    private Guid? messagesFor;
     private bool bulkReport;
     private bool photoForm;
     private bool savingPhoto;
@@ -380,6 +393,13 @@ else
     private void CheckIn(ClassroomChild child, ClassroomRoom room)
     {
         Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, Time.GetUtcNow(), ChildId: child.Id, RoomId: room.Id));
+        message = null;
+    }
+
+    /// <summary>Opens or closes a child's messages with their family (Milestone 1.5, task 1).</summary>
+    private void ToggleMessages(Guid childId)
+    {
+        messagesFor = messagesFor == childId ? null : childId;
         message = null;
     }
 

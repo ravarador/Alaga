@@ -1,0 +1,82 @@
+@using Alaga.Shared.Classroom
+@using Alaga.Web.Messages
+@inject MessageService Messages
+
+@* Milestone 1.5, task 1: the child's conversation with their family, on the office child page.
+   Opening the page marks the family's messages read, as opening them on a tablet does. A reply
+   goes to the child's guardians by email too. *@
+
+<section aria-labelledby="messages-heading" data-testid="office-messages">
+    <h2 id="messages-heading">Messages with the family</h2>
+    @if (messages is null)
+    {
+        <p class="muted">Loading the messages…</p>
+    }
+    else if (messages.Count == 0)
+    {
+        <p data-testid="no-office-messages">No messages yet. A reply here goes to @(ChildName)'s guardians by email too.</p>
+    }
+    else
+    {
+        <ol class="conversation">
+            @foreach (var m in messages)
+            {
+                <li class="@(m.FromFamily ? "from-family" : "from-centre")" data-testid="office-message">
+                    <strong>@m.SenderName@(m.FromFamily ? " (family)" : "")</strong>
+                    <span class="muted">@Alaga.Shared.DisplayTime.Format(m.SentAtUtc)</span>
+                    <p>@m.Text</p>
+                </li>
+            }
+        </ol>
+    }
+    <EditForm Model="Reply" OnSubmit="SendAsync" FormName="child-message" class="grid">
+        <label for="office-reply">Reply to @(ChildName)'s family</label>
+        <InputTextArea id="office-reply" rows="3" maxlength="@Alaga.Data.Entities.Message.MaxTextLength" @bind-Value="Reply.Text" disabled="@sending" />
+        @if (problem is not null)
+        {
+            <p class="error" role="alert" data-testid="office-message-problem">@problem</p>
+        }
+        <div class="actions">
+            <button type="submit" disabled="@sending">@(sending ? "Sending…" : "Send the reply")</button>
+        </div>
+    </EditForm>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ChildId { get; set; }
+
+    [Parameter, EditorRequired] public string ChildName { get; set; } = "";
+
+    private IReadOnlyList<ConversationMessage>? messages;
+    private string? problem;
+    private bool sending;
+
+    private ReplyForm Reply { get; set; } = new();
+
+    protected override async Task OnParametersSetAsync() =>
+        messages = await Messages.ForCentreAsync(ChildId) ?? [];
+
+    private async Task SendAsync()
+    {
+        problem = null;
+        sending = true;
+        try
+        {
+            problem = await Messages.SendFromCentreAsync(ChildId, Reply.Text);
+            if (problem is null)
+            {
+                Reply = new();
+                messages = await Messages.ForCentreAsync(ChildId) ?? [];
+            }
+        }
+        finally
+        {
+            sending = false;
+        }
+    }
+
+    private sealed class ReplyForm
+    {
+        public string? Text { get; set; }
+    }
+}

@@ -1,0 +1,77 @@
+.messages-panel {
+    flex-basis: 100%;
+    border: 2px solid #0969da;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0;
+    background: #fff;
+    display: grid;
+    gap: 0.4rem;
+}
+
+.messages-panel h4 {
+    margin: 0;
+}
+
+.conversation {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+    max-height: 22rem;
+    overflow-y: auto;
+}
+
+.conversation li {
+    padding: 0.4rem 0.6rem;
+    border-radius: 0.5rem;
+    max-width: 85%;
+}
+
+.conversation .from-family {
+    background: #f6f8fa;
+    justify-self: start;
+}
+
+.conversation .from-centre {
+    background: #ddf4ff;
+    justify-self: end;
+}
+
+.who {
+    font-weight: 600;
+    margin-right: 0.5rem;
+}
+
+.text {
+    margin: 0.2rem 0 0;
+    white-space: pre-wrap;
+}
+
+textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+/* Touch-sized, as the other classroom panels. */
+button {
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}
+
+.actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.muted {
+    color: #59636e;
+}
+
+.error {
+    color: #cf222e;
+    margin: 0;
+}

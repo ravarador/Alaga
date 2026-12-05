@@ -246,6 +246,21 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void Messages_AreDescribedWithWhichWayWhoAndWhat()
+    {
+        // Milestone 1.5, task 1.
+        var (summary, details) = AuditWords.Describe("Message", AuditAction.Added,
+            """{"FromFamily":{"new":true},"SenderName":{"new":"Ana Santos"},"Text":{"new":"Pickup at 4 today."}}""", "Maya Santos");
+        Assert.Equal("Message from the family: Maya Santos", summary);
+        Assert.Equal(["From: Ana Santos", "Message: Pickup at 4 today."], details);
+        Assert.Equal("Message to the family: Maya Santos", AuditWords.Describe("Message", AuditAction.Added,
+            """{"FromFamily":{"new":false},"SenderName":{"new":"Grace Mensah"},"Text":{"new":"Thanks!"}}""", "Maya Santos").Summary);
+        Assert.Equal("Conversation with the family started: Maya Santos", AuditWords.Describe("MessageThread", AuditAction.Added, "{}", "Maya Santos").Summary);
+        Assert.Equal("Family's messages read by the centre: Maya Santos", AuditWords.Describe("MessageThread", AuditAction.Modified,
+            """{"CentreReadAtUtc":{"old":null,"new":"2026-12-04T15:00:00+00:00"}}""", "Maya Santos").Summary);
+    }
+
+    [Fact]
     public void ACentresSendTime_IsShownAsALocalTime()
     {
         var changes = """{"ReportSendTime":{"old":null,"new":"17:30:00"}}""";

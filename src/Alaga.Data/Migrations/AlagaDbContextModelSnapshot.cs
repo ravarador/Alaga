@@ -579,6 +579,90 @@ namespace Alaga.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Message", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("FromFamily")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("SenderStaffMemberId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("SenderUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("SentAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("TabletId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("ThreadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganisationId", "ThreadId");
+
+                    b.HasIndex("ThreadId", "SentAtUtc");
+
+                    b.ToTable("Messages", null, t =>
+                        {
+                            t.HasTrigger("TR_Messages_AppendOnly");
+
+                            t.HasCheckConstraint("CK_Messages_Text", "LEN([Text]) > 0");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.MessageThread", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CentreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CentreReadAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ChildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("OrganisationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildId")
+                        .IsUnique();
+
+                    b.HasIndex("OrganisationId", "CentreId");
+
+                    b.HasIndex("OrganisationId", "ChildId");
+
+                    b.ToTable("MessageThreads", (string)null);
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.Organisation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1710,6 +1794,41 @@ namespace Alaga.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Alaga.Data.Entities.Message", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.MessageThread", "Thread")
+                        .WithMany("Messages")
+                        .HasForeignKey("OrganisationId", "ThreadId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Thread");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.MessageThread", b =>
+                {
+                    b.HasOne("Alaga.Data.Entities.Organisation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Centre", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "CentreId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Alaga.Data.Entities.Child", null)
+                        .WithMany()
+                        .HasForeignKey("OrganisationId", "ChildId")
+                        .HasPrincipalKey("OrganisationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Alaga.Data.Entities.Photo", b =>
                 {
                     b.HasOne("Alaga.Data.Entities.Organisation", null)
@@ -2115,6 +2234,11 @@ namespace Alaga.Data.Migrations
             modelBuilder.Entity("Alaga.Data.Entities.Contact", b =>
                 {
                     b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("Alaga.Data.Entities.MessageThread", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("Alaga.Data.Entities.Organisation", b =>

@@ -29,7 +29,8 @@ public sealed class ServerClassroomStore(
     ClassroomChanges? changes = null,
     PhotoLinks? photos = null,
     ReportService? reports = null,
-    ClassroomPhotoService? classroomPhotos = null) : IClassroomStore
+    ClassroomPhotoService? classroomPhotos = null,
+    Messages.MessageService? messages = null) : IClassroomStore
 {
     private const string LockedMessage = "This tablet was locked or is no longer registered.";
 
@@ -120,7 +121,8 @@ public sealed class ServerClassroomStore(
             day.Events,
             reportEntries,
             menu,
-            dayPhotos);
+            dayPhotos,
+            await Messages.MessageService.UnreadAsync(db, centreId, cancellationToken));
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
@@ -182,6 +184,25 @@ public sealed class ServerClassroomStore(
         var result = await classroomPhotos.RemoveAsync(centreId, photoId, cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
             ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>A child's conversation with their family (Milestone 1.5, task 1), through <see cref="Messages.MessageService"/>.</summary>
+    public async Task<IReadOnlyList<ConversationMessage>> LoadMessagesAsync(Guid childId, CancellationToken cancellationToken = default)
+    {
+        await RequireSessionAsync(cancellationToken);
+        return messages is null ? [] : await messages.ForCentreAsync(childId, cancellationToken) ?? [];
+    }
+
+    public async Task<ClassroomSaveResult> SendMessageAsync(Guid childId, string text, CancellationToken cancellationToken = default)
+    {
+        await RequireSessionAsync(cancellationToken);
+        if (messages is null)
+        {
+            return ClassroomSaveResult.Refuse("Messages aren't available here.");
+        }
+        return await messages.SendFromCentreAsync(childId, text, cancellationToken) is { } problem
+            ? ClassroomSaveResult.Refuse(problem)
             : ClassroomSaveResult.Ok;
     }
 
