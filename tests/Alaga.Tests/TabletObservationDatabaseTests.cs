@@ -102,19 +102,19 @@ public sealed class TabletObservationDatabaseTests(AspireAppFixture fixture) : I
         foreach (var child in new[] { place.Maya, place.Leo })
         {
             var checkIn = await store.SaveAsync(new ClassroomEntry(
-                Guid.NewGuid(), AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow.AddMinutes(-30), ChildId: child.Id, RoomId: place.Room.Id));
+                Guid.NewGuid(), AttendanceKind.ChildCheckedIn, RecentTimes.MinutesAgo(30), ChildId: child.Id, RoomId: place.Room.Id));
             Assert.True(checkIn.Saved, checkIn.Reason);
         }
         return store;
     }
 
     private static ClassroomObservation Ramp(Place place, ClassroomPhotoUpload? photo, params Child[] children) => new(
-        Guid.NewGuid(), DateTimeOffset.UtcNow.AddMinutes(-1), place.Room.Id, children.Select(c => c.Id).ToList(),
+        Guid.NewGuid(), RecentTimes.MinutesAgo(1), place.Room.Id, children.Select(c => c.Id).ToList(),
         "  Built a ramp together and rolled the cars down it. ", LearningFoundation.Belonging | LearningFoundation.Engagement,
         SharedWithFamily: true, photo);
 
     private static ClassroomPhotoUpload Photo(params Child[] children) =>
-        new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddMinutes(-1), null, children.Select(c => c.Id).ToList(), null, PhonePhoto);
+        new(Guid.NewGuid(), RecentTimes.MinutesAgo(1), null, children.Select(c => c.Id).ToList(), null, PhonePhoto);
 
     private static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Toronto).DateTime);
 

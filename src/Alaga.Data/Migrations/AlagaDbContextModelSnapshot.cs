@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206041705_PlannedActivities";
+    public override string LastMigrationId => "20261206043855_PlannedActivitiesDone";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1948,6 +1948,14 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(1000)
                     .HasColumnType("nvarchar(1000)");
 
+                b.Property<DateTimeOffset?>("DoneAtUtc")
+                    .IsConcurrencyToken()
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("DoneByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
                 b.Property<int>("Foundations")
                     .HasColumnType("int");
 
@@ -1982,6 +1990,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("PlannedActivities", t =>
                     {
+                        t.HasCheckConstraint("CK_PlannedActivities_Done", "([DoneAtUtc] IS NULL AND [DoneByName] IS NULL) OR ([DoneAtUtc] IS NOT NULL AND LEN([DoneByName]) > 0)");
+
                         t.HasCheckConstraint("CK_PlannedActivities_Foundations", "[Foundations] BETWEEN 0 AND 15");
 
                         t.HasCheckConstraint("CK_PlannedActivities_PlannedByName", "LEN([PlannedByName]) > 0");
@@ -2213,6 +2223,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("OrganisationId")
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<Guid?>("PlannedActivityId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.Property<string>("Position")
                     .HasMaxLength(30)
                     .HasColumnType("nvarchar(30)");
@@ -2251,6 +2264,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CentreId", "OccurredAtUtc");
 
+                b.HasIndex("CentreId", "PlannedActivityId");
+
                 b.HasIndex("CentreId", "TabletId");
 
                 b.HasIndex("ChildId", "OccurredAtUtc");
@@ -2266,6 +2281,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ReportEntries", t =>
                     {
                         t.HasTrigger("TR_ReportEntries_AppendOnly");
+
+                        t.HasCheckConstraint("CK_ReportEntries_PlannedActivity", "[PlannedActivityId] IS NULL OR [Kind] = 'Activity'");
 
                         t.HasCheckConstraint("CK_ReportEntries_Shape", "([Kind] = 'Meal' AND [Meal] IS NOT NULL AND [Eaten] IS NOT NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Drink' AND [AmountMl] IS NOT NULL AND [AmountMl] BETWEEN 1 AND 2000 AND [Meal] IS NULL AND [Eaten] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Nap' AND [StartedAtUtc] IS NOT NULL AND ([EndedAtUtc] IS NULL OR [EndedAtUtc] > [StartedAtUtc]) AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Diaper' AND [Bathroom] IS NOT NULL AND [Bathroom] IN ('Dry', 'Wet', 'BowelMovement', 'WetAndBowelMovement') AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Toilet' AND [Bathroom] IS NOT NULL AND [Bathroom] IN ('Wet', 'BowelMovement', 'WetAndBowelMovement', 'Tried', 'Accident') AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Mood' AND [Mood] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Activity' AND [Text] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Health' AND ([TemperatureC] IS NOT NULL OR [Text] IS NOT NULL) AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Note' AND [Text] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'SupplyAlert' AND [Supply] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Position] IS NULL) OR ([Kind] = 'Removed' AND [ReplacesEntryId] IS NOT NULL AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL AND [Position] IS NULL) OR ([Kind] = 'SleepCheck' AND 1 = 1 AND [Meal] IS NULL AND [Eaten] IS NULL AND [Text] IS NULL AND [AmountMl] IS NULL AND [StartedAtUtc] IS NULL AND [EndedAtUtc] IS NULL AND [Bathroom] IS NULL AND [Mood] IS NULL AND [TemperatureC] IS NULL AND [Supply] IS NULL)");
                     });
@@ -3493,6 +3510,12 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("OrganisationId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.PlannedActivity", null)
+                    .WithMany()
+                    .HasForeignKey("CentreId", "PlannedActivityId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
 
                 b.HasOne("Alaga.Data.Entities.ClassroomTablet", null)
                     .WithMany()

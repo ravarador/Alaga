@@ -60,7 +60,7 @@ public class ClassroomPhotoDatabaseTests(AspireAppFixture fixture) : IDisposable
         foreach (var child in new[] { place.Maya, place.Leo })
         {
             Assert.Equal(AttendanceOutcome.Stored, (await attendance.RecordAsync(new AttendanceInput(
-                Guid.NewGuid(), centre.Id, AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow.AddMinutes(-5), ChildId: child.Id, RoomId: room.Id))).Outcome);
+                Guid.NewGuid(), centre.Id, AttendanceKind.ChildCheckedIn, RecentTimes.MinutesAgo(5), ChildId: child.Id, RoomId: room.Id))).Outcome);
         }
         return place;
     }
@@ -72,7 +72,7 @@ public class ClassroomPhotoDatabaseTests(AspireAppFixture fixture) : IDisposable
         new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System, new FileSystemPhotoStore(storeRoot));
 
     private static ClassroomPhotoUpload Upload(Place place, byte[] image, params Child[] children) =>
-        new(Guid.NewGuid(), DateTimeOffset.UtcNow.AddMinutes(-1), place.Room.Id, children.Select(c => c.Id).ToList(), " Painting ", image);
+        new(Guid.NewGuid(), RecentTimes.MinutesAgo(1), place.Room.Id, children.Select(c => c.Id).ToList(), " Painting ", image);
 
     [Fact]
     public async Task APhoto_IsKeptWithItsChildren_WithoutCameraData_OnceEvenIfSentTwice_AndIsAudited()

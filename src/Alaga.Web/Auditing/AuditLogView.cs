@@ -363,6 +363,11 @@ public static class AuditWords
             {
                 activityDetails.Add($"Foundations: {Alaga.Shared.Observations.ObservationRules.List(plannedNamed)}");
             }
+            if (action == AuditAction.Modified && Value(changes, "DoneAtUtc", "new") is not null)
+            {
+                // Task 2: the entries it put in the children's reports are logged on their own.
+                return ($"Activity marked done: {activityTitle}", []);
+            }
             return (action switch
             {
                 AuditAction.Added => $"Activity planned: {activityTitle}",
@@ -985,6 +990,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         foreach (var m in await db.Staff.Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, m.FullName }).ToListAsync(cancellationToken))
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
+        }
+        foreach (var a in await db.PlannedActivities.Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, a.Title }).ToListAsync(cancellationToken))
+        {
+            names[("PlannedActivity", a.Id.ToString())] = a.Title;
         }
 
         foreach (var t in await db.ClassroomTablets.Where(t => ids.Contains(t.Id)).Select(t => new { t.Id, t.Name }).ToListAsync(cancellationToken))

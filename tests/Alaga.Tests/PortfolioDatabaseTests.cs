@@ -84,7 +84,7 @@ public sealed class PortfolioDatabaseTests(AspireAppFixture fixture) : IDisposab
         foreach (var child in new[] { place.Maya, place.Leo })
         {
             Assert.Equal(AttendanceOutcome.Stored, (await attendance.RecordAsync(new AttendanceInput(
-                Guid.NewGuid(), centre.Id, AttendanceKind.ChildCheckedIn, now.AddMinutes(-10), ChildId: child.Id, RoomId: room.Id))).Outcome);
+                Guid.NewGuid(), centre.Id, AttendanceKind.ChildCheckedIn, RecentTimes.MinutesAgo(10, now), ChildId: child.Id, RoomId: room.Id))).Outcome);
         }
         return place;
     }
@@ -113,7 +113,7 @@ public sealed class PortfolioDatabaseTests(AspireAppFixture fixture) : IDisposab
         var educator = Person(place, Role.Educator);
         var photos = new ClassroomPhotoService(new SignedInDatabase(fixture, educator), new CurrentUser { User = educator }, TimeProvider.System,
             new FileSystemPhotoStore(storeRoot));
-        var upload = new ClassroomPhotoUpload(Guid.NewGuid(), DateTimeOffset.UtcNow.AddMinutes(-5), place.Room.Id, children.Select(c => c.Id).ToList(), null, PhonePhoto);
+        var upload = new ClassroomPhotoUpload(Guid.NewGuid(), RecentTimes.MinutesAgo(5), place.Room.Id, children.Select(c => c.Id).ToList(), null, PhonePhoto);
         Assert.Equal(AttendanceOutcome.Stored, (await photos.SaveAsync(place.Centre.Id, upload)).Outcome);
         return upload.Id;
     }

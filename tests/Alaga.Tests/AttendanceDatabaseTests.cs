@@ -72,7 +72,7 @@ public class AttendanceDatabaseTests(AspireAppFixture fixture)
     {
         var place = await SavedPlaceAsync("Attendance stored");
         var educator = ServiceFor(Person(place, Role.Educator));
-        var at = DateTimeOffset.UtcNow.AddMinutes(-30);
+        var at = RecentTimes.MinutesAgo(30);
 
         Assert.Equal(AttendanceOutcome.Stored, (await educator.RecordAsync(CheckIn(place, place.Maya, place.BusyBees, at))).Outcome);
         Assert.Equal(AttendanceOutcome.Stored, (await educator.RecordAsync(new AttendanceInput(
@@ -89,7 +89,7 @@ public class AttendanceDatabaseTests(AspireAppFixture fixture)
     {
         var place = await SavedPlaceAsync("Attendance twice");
         var educator = ServiceFor(Person(place, Role.Educator));
-        var input = CheckIn(place, place.Maya, place.BusyBees, DateTimeOffset.UtcNow.AddMinutes(-1));
+        var input = CheckIn(place, place.Maya, place.BusyBees, RecentTimes.MinutesAgo(1));
 
         var first = await educator.RecordAsync(input);
         var second = await educator.RecordAsync(input);
@@ -111,7 +111,7 @@ public class AttendanceDatabaseTests(AspireAppFixture fixture)
     {
         var place = await SavedPlaceAsync("Attendance same id");
         var educator = ServiceFor(Person(place, Role.Educator));
-        var input = CheckIn(place, place.Maya, place.BusyBees, DateTimeOffset.UtcNow.AddMinutes(-1));
+        var input = CheckIn(place, place.Maya, place.BusyBees, RecentTimes.MinutesAgo(1));
         await educator.RecordAsync(input);
 
         var result = await educator.RecordAsync(input with { RoomId = place.TinySteps.Id });
@@ -176,15 +176,15 @@ public class AttendanceDatabaseTests(AspireAppFixture fixture)
         var now = DateTimeOffset.UtcNow;
 
         // Leo is checked in by mistake, then the mistake is undone.
-        var mistake = CheckIn(place, place.Leo, place.BusyBees, now.AddMinutes(-20));
+        var mistake = CheckIn(place, place.Leo, place.BusyBees, RecentTimes.MinutesAgo(20, now));
         await educator.RecordAsync(mistake);
         Assert.Equal(AttendanceOutcome.Stored, (await educator.RecordAsync(new AttendanceInput(
-            Guid.NewGuid(), place.Centre.Id, AttendanceKind.Undone, now.AddMinutes(-19), UndoesEventId: mistake.EventId))).Outcome);
+            Guid.NewGuid(), place.Centre.Id, AttendanceKind.Undone, RecentTimes.MinutesAgo(19, now), UndoesEventId: mistake.EventId))).Outcome);
         // Maya moved; the check-in from an offline tablet arrives after the move, with its own earlier time.
-        await educator.RecordAsync(new AttendanceInput(Guid.NewGuid(), place.Centre.Id, AttendanceKind.ChildMoved, now.AddMinutes(-10), ChildId: place.Maya.Id, RoomId: place.TinySteps.Id));
-        await educator.RecordAsync(CheckIn(place, place.Maya, place.BusyBees, now.AddMinutes(-40)));
+        await educator.RecordAsync(new AttendanceInput(Guid.NewGuid(), place.Centre.Id, AttendanceKind.ChildMoved, RecentTimes.MinutesAgo(10, now), ChildId: place.Maya.Id, RoomId: place.TinySteps.Id));
+        await educator.RecordAsync(CheckIn(place, place.Maya, place.BusyBees, RecentTimes.MinutesAgo(40, now)));
 
-        var day = await educator.DayAsync(place.Centre.Id, TorontoDate(now.AddMinutes(-40)));
+        var day = await educator.DayAsync(place.Centre.Id, TorontoDate(RecentTimes.MinutesAgo(40, now)));
 
         Assert.Equal([place.Maya.Id], day.Presence.ChildrenIn(place.TinySteps.Id));
         Assert.Empty(day.Presence.ChildrenIn(place.BusyBees.Id));
@@ -197,8 +197,8 @@ public class AttendanceDatabaseTests(AspireAppFixture fixture)
         var place = await SavedPlaceAsync("Attendance undo undo");
         var educator = ServiceFor(Person(place, Role.Educator));
         var now = DateTimeOffset.UtcNow;
-        var checkIn = CheckIn(place, place.Leo, place.BusyBees, now.AddMinutes(-5));
-        var undo = new AttendanceInput(Guid.NewGuid(), place.Centre.Id, AttendanceKind.Undone, now.AddMinutes(-4), UndoesEventId: checkIn.EventId);
+        var checkIn = CheckIn(place, place.Leo, place.BusyBees, RecentTimes.MinutesAgo(5, now));
+        var undo = new AttendanceInput(Guid.NewGuid(), place.Centre.Id, AttendanceKind.Undone, RecentTimes.MinutesAgo(4, now), UndoesEventId: checkIn.EventId);
         await educator.RecordAsync(checkIn);
         await educator.RecordAsync(undo);
 
