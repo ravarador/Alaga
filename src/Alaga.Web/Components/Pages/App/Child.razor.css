@@ -255,3 +255,8 @@ button.link {
     object-fit: cover;
     border-radius: 6px;
 }
+
+.portfolio-month {
+    margin: 1rem 0 0.25rem;
+    font-size: 1rem;
+}

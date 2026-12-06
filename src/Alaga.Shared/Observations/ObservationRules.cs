@@ -29,6 +29,21 @@ public static class ObservationRules
     public static string List(LearningFoundation foundations) =>
         string.Join(", ", Foundations.Where(f => foundations.HasFlag(f)).Select(Describe));
 
+    /// <summary>
+    /// A portfolio in one line (Milestone 3.1, task 3): "3 observations: Belonging 2, Well-being 0,
+    /// Engagement 1, Expression 1. 1 shared with the family." An observation counts once for each
+    /// foundation it shows.
+    /// </summary>
+    public static string Summary(IReadOnlyCollection<LearningFoundation> observations, int shared)
+    {
+        ArgumentNullException.ThrowIfNull(observations);
+        var counts = Foundations.Select(f => $"{Describe(f)} {observations.Count(o => o.HasFlag(f))}");
+        return $"{observations.Count} observation{(observations.Count == 1 ? "" : "s")}: {string.Join(", ", counts)}. {shared} shared with the family.";
+    }
+
+    /// <summary>A portfolio's month heading: "December 2026".</summary>
+    public static string Month(DateOnly day) => day.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>What is wrong with an observation to log, in the form's order, or nothing.</summary>
     public static IReadOnlyList<string> Check(DateOnly? observedOn, string? text, LearningFoundation foundations, DateOnly today)
     {

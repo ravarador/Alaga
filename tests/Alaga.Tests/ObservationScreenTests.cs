@@ -81,9 +81,15 @@ public class ObservationScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(observation).ToContainTextAsync("With Ben Lind");
         await Assertions.Expect(observation.GetByTestId("observation-photo")).ToHaveCountAsync(1);
         await Assertions.Expect(observation.GetByTestId("observation-shared")).ToHaveTextAsync("Shared with the family.");
+        // Task 3: the portfolio, month by month, with how many show each foundation.
+        await Assertions.Expect(section.GetByTestId("portfolio-month")).ToHaveTextAsync(
+            TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Toronto")).ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture));
+        await Assertions.Expect(section.GetByTestId("portfolio-summary")).ToHaveTextAsync(
+            "1 observation: Belonging 0, Well-being 0, Engagement 1, Expression 0. 1 shared with the family.");
 
         await observation.GetByRole(AriaRole.Button, new() { Name = "Stop sharing" }).ClickAsync();
         await Assertions.Expect(observation.GetByTestId("observation-shared")).ToHaveTextAsync("Not shared with the family.");
+        await Assertions.Expect(section.GetByTestId("portfolio-summary")).ToContainTextAsync("0 shared with the family.");
 
         await OpenAsync(page, $"/app/children/{benId}");
         await Assertions.Expect(page.GetByTestId("child-observations").GetByTestId("observation")).ToContainTextAsync("With Ava Lind");

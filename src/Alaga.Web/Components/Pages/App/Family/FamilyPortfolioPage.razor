@@ -1,0 +1,63 @@
+@page "/app/family/{ChildId:guid}/portfolio"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Shared.Observations
+@using Alaga.Web.Observations
+@inject ObservationService ObservationData
+
+@* Milestone 3.1, task 3: a child's portfolio as their family sees it: the observations the centre's
+   staff shared, month by month, newest first, with the foundations of "How does learning happen?"
+   each shows. The other children in an observation aren't named, and its photo shows only when
+   the family may see it (every child in it has photo consent). Server-rendered and read only. *@
+
+<PageTitle>@(portfolio is null ? "Portfolio" : $"{portfolio.ChildName}'s portfolio") · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(portfolio?.ChildName ?? "Back")</a></p>
+
+@if (portfolio is null)
+{
+    <h1>Portfolio not found</h1>
+    <p data-testid="family-portfolio-not-found">There's no child here that you can see.</p>
+}
+else
+{
+    <h1 data-testid="family-portfolio-heading">@portfolio.FirstName's portfolio</h1>
+    <p class="muted">What the centre's educators saw @portfolio.FirstName do, and how it shows the four foundations of
+        Ontario's "How does learning happen?": belonging, well-being, engagement and expression.</p>
+    @if (portfolio.Observations.Count == 0)
+    {
+        <p data-testid="family-no-observations">The centre hasn't shared any observations of @portfolio.FirstName yet.</p>
+    }
+    @foreach (var month in portfolio.Observations.GroupBy(o => new DateOnly(o.ObservedOn.Year, o.ObservedOn.Month, 1)))
+    {
+        <section aria-labelledby="@($"month-{month.Key:yyyyMM}")" data-testid="family-portfolio-month">
+            <h2 id="@($"month-{month.Key:yyyyMM}")">@ObservationRules.Month(month.Key)</h2>
+            <ul class="portfolio">
+                @foreach (var observation in month)
+                {
+                    <li data-testid="family-observation">
+                        <p class="heading">
+                            <strong data-testid="family-observation-day">@ObservationService.Day(observation.ObservedOn)</strong>
+                            @foreach (var foundation in observation.Foundations)
+                            {
+                                <span class="foundation" data-testid="family-observation-foundation">@foundation</span>
+                            }
+                        </p>
+                        @if (observation.PhotoUrl is { } url)
+                        {
+                            <img src="@url" alt="@($"Photo from {ObservationService.Day(observation.ObservedOn)}")" loading="lazy" data-testid="family-observation-photo" />
+                        }
+                        <p data-testid="family-observation-text">@observation.Text</p>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public Guid ChildId { get; set; }
+
+    private FamilyPortfolio? portfolio;
+
+    protected override async Task OnParametersSetAsync() => portfolio = await ObservationData.ForFamilyAsync(ChildId);
+}
