@@ -1,0 +1,60 @@
+.back {
+    margin: 0 0 1rem;
+}
+
+.documents {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 1rem;
+    max-width: 40rem;
+}
+
+.document {
+    padding: 0.75rem 1rem;
+    border: 1px solid #d0d7de;
+    border-left: 4px solid #0f5e5a;
+    border-radius: 8px;
+}
+
+.document.to-sign {
+    border-left-color: #d97706;
+}
+
+.document h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+}
+
+.muted {
+    color: #59636e;
+}
+
+.sign label {
+    display: block;
+    margin: 0.6rem 0 0.25rem;
+}
+
+.sign .check {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+}
+
+.sign .check input {
+    margin-top: 0.2rem;
+}
+
+.sign input[name=SignedName] {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+.sign button {
+    margin-top: 0.75rem;
+}

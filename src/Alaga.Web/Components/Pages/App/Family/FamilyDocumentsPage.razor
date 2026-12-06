@@ -1,0 +1,99 @@
+@page "/app/family/documents"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Web.Documents
+@inject DocumentService Documents
+@inject NavigationManager Navigation
+
+@* Milestone 2.6, task 2: the centre's parent handbook and program statement. The family reads the
+   current version and signs that they did by ticking the box and typing their name. Server-rendered:
+   each document's form posts and the page loads again. *@
+
+<PageTitle>Documents · @Product.Name</PageTitle>
+<p class="back"><a href="app/family">← My children</a></p>
+<h1>Documents</h1>
+
+@if (Signed)
+{
+    <p class="notice" role="status" data-testid="family-document-signed-status">Thank you. Your signature is saved, and the centre can see it.</p>
+}
+
+@if (documents.Count == 0)
+{
+    <p data-testid="family-no-documents">The centre hasn't published a parent handbook or program statement here yet.</p>
+}
+<ul class="documents">
+    @foreach (var document in documents)
+    {
+        <li class="document @(document.SignedAt is null ? "to-sign" : "")" data-testid="family-document">
+            <h2>@DocumentService.Describe(document.Kind): @document.Title</h2>
+            <p class="muted">
+                @document.CentreName, version @document.Version, published @document.PublishedAt.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture).
+            </p>
+            @if (document.Note is not null)
+            {
+                <p>What changed: @document.Note</p>
+            }
+            <p><a href="@DocumentEndpoints.PdfPath(document.Id).TrimStart('/')" target="_blank" data-testid="family-document-pdf">Read the @document.Title (PDF)</a></p>
+            @if (document.SignedAt is { } at)
+            {
+                <p data-testid="family-document-signed">✓ Signed by @document.SignedByName on @at.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture).</p>
+            }
+            else
+            {
+                var id = document.Id;
+                <form method="post" @formname="@($"sign-{id:N}")" @onsubmit="() => SignAsync(id)" class="sign" data-testid="family-document-sign">
+                    <AntiforgeryToken />
+                    <label class="check">
+                        <input type="checkbox" name="Read" value="true" checked="@(posted == id && read)" />
+                        I have read the @document.Title of @document.CentreName.
+                    </label>
+                    <label for="@($"name-{id:N}")">Type your full name to sign</label>
+                    <input id="@($"name-{id:N}")" name="SignedName" value="@(posted == id ? typedName : "")"
+                           maxlength="@Alaga.Data.Entities.DocumentAcknowledgement.MaxNameLength" autocomplete="name" />
+                    @if (posted == id && problems.Count > 0)
+                    {
+                        <ul class="error" role="alert" data-testid="family-document-problems">
+                            @foreach (var problem in problems)
+                            {
+                                <li>@problem</li>
+                            }
+                        </ul>
+                    }
+                    <button type="submit">Sign</button>
+                </form>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "signed")] public bool Signed { get; set; }
+
+    private IReadOnlyList<FamilyDocument> documents = [];
+    private Guid? posted;
+    private bool read;
+    private string typedName = "";
+    private IReadOnlyList<string> problems = [];
+
+    protected override async Task OnInitializedAsync() => documents = await Documents.MineAsync();
+
+    private async Task SignAsync(Guid documentId)
+    {
+        var form = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form : null;
+        posted = documentId;
+        read = form?["Read"].ToString() == "true";
+        typedName = form?["SignedName"].ToString() ?? "";
+        problems = await Documents.SignAsync(documentId, typedName, read);
+        if (problems.Count > 0)
+        {
+            documents = await Documents.MineAsync();
+            return;
+        }
+        // Outside any try/catch: in a static page the redirect ends the request.
+        Navigation.NavigateTo("app/family/documents?signed=true");
+    }
+}

@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206010115_MenuPublications";
+    public override string LastMigrationId => "20261206012211_CentreDocuments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -401,6 +401,75 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Centres");
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.CentreDocument", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<byte[]>("Content")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("PublishedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PublishedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("Sha256")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varbinary(32)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<int>("Version")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("CentreId", "Kind", "Version")
+                    .IsUnique();
+
+                b.ToTable("CentreDocuments", t =>
+                    {
+                        t.HasTrigger("TR_CentreDocuments_Stays");
+
+                        t.HasCheckConstraint("CK_CentreDocuments_Content", "DATALENGTH([Content]) > 0 AND DATALENGTH([Sha256]) = 32");
+
+                        t.HasCheckConstraint("CK_CentreDocuments_Version", "[Version] > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.Child", b =>
             {
                 b.Property<Guid>("Id")
@@ -630,6 +699,47 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_DemoClock_SingleRow", "[Id] = 1");
                     });
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.DocumentAcknowledgement", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("SignedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("SignedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("DocumentId", "UserId")
+                    .IsUnique();
+
+                b.HasIndex("OrganisationId", "DocumentId");
+
+                b.ToTable("DocumentAcknowledgements", t =>
+                    {
+                        t.HasTrigger("TR_DocumentAcknowledgements_Stays");
+
+                        t.HasCheckConstraint("CK_DocumentAcknowledgements_Name", "LEN([SignedByName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.EnrollmentForm", b =>
@@ -2575,6 +2685,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Organisation");
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.CentreDocument", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.Child", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
@@ -2654,6 +2780,30 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.DocumentAcknowledgement", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.AlagaUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.CentreDocument", "Document")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "DocumentId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Document");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.EnrollmentForm", b =>
