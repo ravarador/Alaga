@@ -3,6 +3,7 @@
 @using Alaga.Web.Planner
 @using Alaga.Web.Schedule
 @inject ScheduleService ScheduleData
+@inject TimeClockService ClockData
 
 @* Milestone 3.4, task 2: the staff schedule. The centre's managers plan each staff member's
    shifts, Monday to Friday, in a room or in none, with an unpaid break, and see each person's
@@ -32,6 +33,29 @@ else
                 }
             </select>
         </div>
+    }
+
+    @if (onTheClock is not null)
+    {
+        @* Task 4: who is on the time clock now, from the tablets. *@
+        <section class="on-the-clock" aria-labelledby="on-the-clock-heading" data-testid="schedule-on-the-clock">
+            <h2 id="on-the-clock-heading">On the clock now</h2>
+            @if (onTheClock.Staff.Count == 0)
+            {
+                <p class="muted" data-testid="schedule-nobody-in">Nobody is clocked in.</p>
+            }
+            else
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(onTheClock.TimeZoneId);
+                <ul>
+                    @foreach (var member in onTheClock.Staff)
+                    {
+                        <li data-testid="schedule-clocked-in">@member.FullName: @(member.State == ClockState.OnBreak ? "on a break" : "in") since @TimeClockRules.At(member.SinceUtc, zone, onTheClock.Today)</li>
+                    }
+                </ul>
+            }
+            <button type="button" class="secondary" @onclick="RefreshClockAsync" disabled="@busy">Refresh</button>
+        </section>
     }
 
     @if (week is not null)
@@ -244,6 +268,8 @@ else
     private IReadOnlyList<string> problems = [];
     private DateOnly? checkDay;
 
+    private CentreClock? onTheClock;
+
     protected override async Task OnInitializedAsync()
     {
         centres = await ScheduleData.CentresAsync();
@@ -251,6 +277,15 @@ else
         if (centreId is { } id)
         {
             week = await ScheduleData.WeekAsync(id, day: null);
+            onTheClock = await ClockData.OnTheClockAsync(id);
+        }
+    }
+
+    private async Task RefreshClockAsync()
+    {
+        if (centreId is { } id)
+        {
+            onTheClock = await ClockData.OnTheClockAsync(id);
         }
     }
 
@@ -260,6 +295,7 @@ else
         {
             centreId = id;
             week = await ScheduleData.WeekAsync(id, week?.Monday);
+            onTheClock = await ClockData.OnTheClockAsync(id);
             roomId = null;
             Clear();
         }

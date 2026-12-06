@@ -1,0 +1,80 @@
+@using Alaga.Data.Entities
+@using Alaga.Web.Schedule
+@inject TimeClockService Clock
+@inject TimeProvider Time
+
+@* Milestone 3.4, task 4: the time clock on an unlocked classroom tablet. The staff member who
+   unlocked it with their PIN clocks in and out, and starts and ends a break. Each press carries an
+   id made when the button is shown, so a press sent twice is recorded once. *@
+
+<section class="time-clock" aria-labelledby="time-clock-heading" data-testid="time-clock">
+    <h2 id="time-clock-heading" class="visually-hidden">Time clock</h2>
+    @if (clock is null)
+    {
+        <p class="muted">Loading the time clock…</p>
+    }
+    else
+    {
+        <p class="clock-state" data-testid="time-clock-state">@TimeClockRules.StatusText(clock.Status, Zone, Today)</p>
+        <div class="clock-buttons">
+            @foreach (var kind in TimeClockRules.Next(clock.Status.State))
+            {
+                <button type="button" @onclick="() => PunchAsync(kind)" disabled="@busy">@TimeClockRules.Button(kind)</button>
+            }
+        </div>
+        @if (message is not null)
+        {
+            <p class="clock-message" role="status" data-testid="time-clock-message">@message</p>
+        }
+        @if (clock.Today.Count > 0)
+        {
+            <details data-testid="time-clock-today">
+                <summary>Today (@clock.Today.Count)</summary>
+                <ul>
+                    @foreach (var punch in clock.Today)
+                    {
+                        <li data-testid="time-clock-punch">@TimeClockRules.Describe(punch.Kind) at @TimeClockRules.At(punch.AtUtc, Zone, Today)</li>
+                    }
+                </ul>
+            </details>
+        }
+    }
+</section>
+
+@code {
+    private TabletClock? clock;
+    private Guid punchId = Guid.NewGuid();
+    private string? message;
+    private bool busy;
+
+    private TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(clock!.TimeZoneId);
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Time.GetUtcNow(), Zone).DateTime);
+
+    protected override async Task OnInitializedAsync() => clock = await Clock.MineAsync();
+
+    private async Task PunchAsync(TimePunchKind kind)
+    {
+        busy = true;
+        try
+        {
+            var refusal = await Clock.PunchAsync(punchId, kind);
+            clock = await Clock.MineAsync();
+            if (refusal is null)
+            {
+                punchId = Guid.NewGuid();
+                message = clock?.Today.LastOrDefault() is { } done
+                    ? $"{TimeClockRules.Describe(done.Kind)} at {TimeClockRules.At(done.AtUtc, Zone, Today)}."
+                    : null;
+            }
+            else
+            {
+                message = refusal;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

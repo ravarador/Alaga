@@ -1,0 +1,32 @@
+/* Milestone 3.4, task 4: the time clock in the tablet's header. */
+.time-clock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+}
+
+.clock-state {
+    margin: 0;
+    font-weight: 600;
+}
+
+.clock-buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.clock-buttons button {
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}
+
+.clock-message {
+    margin: 0;
+    color: #1a7f37;
+}
+
+.time-clock details {
+    font-size: 0.9rem;
+}

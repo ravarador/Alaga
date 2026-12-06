@@ -107,6 +107,8 @@ public class AlagaDbContext(
 
     public DbSet<StaffShift> StaffShifts => Set<StaffShift>();
 
+    public DbSet<TimePunch> TimePunches => Set<TimePunch>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1046,6 +1048,39 @@ public class AlagaDbContext(
             // A centre's week, and a staff member's.
             entity.HasIndex(e => new { e.CentreId, e.Day });
             entity.HasIndex(e => new { e.StaffMemberId, e.Day });
+        });
+
+        modelBuilder.Entity<TimePunch>(entity =>
+        {
+            // Append-only: a punch is what happened; corrections are kept beside it (Milestone 3.4, tasks 4 and 6).
+            entity.ToTable("TimePunches", t =>
+            {
+                t.HasTrigger("TR_TimePunches_Stays");
+                t.HasCheckConstraint("CK_TimePunches_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.RecordedByName).HasMaxLength(TimePunch.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the staff member must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A staff member's punches in order, and a centre's.
+            entity.HasIndex(e => new { e.StaffMemberId, e.AtUtc });
+            entity.HasIndex(e => new { e.CentreId, e.AtUtc });
         });
 
         modelBuilder.Entity<PhotoConsent>(entity =>

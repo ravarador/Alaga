@@ -439,6 +439,17 @@ public static class AuditWords
                 _ => $"Shift changed: {currentName ?? "a staff member"}",
             }, shiftDetails);
         }
+        if (entityType == "TimePunch")
+        {
+            // Milestone 3.4, task 4: "Clocked in: Grace Mensah". A punch is never changed or removed.
+            var punchKind = Enum.TryParse<TimePunchKind>(Value(changes, "Kind", "new"), out var parsedPunch) ? parsedPunch : (TimePunchKind?)null;
+            var punchDetails = new List<string>();
+            if (Value(changes, "TabletId", "new") is not null)
+            {
+                punchDetails.Add("On a classroom tablet");
+            }
+            return ($"{(punchKind is { } pk ? Alaga.Web.Schedule.TimeClockRules.Describe(pk) : "Time clock punch")}: {currentName ?? "a staff member"}", punchDetails);
+        }
         if (entityType == "StaffCredential")
         {
             // Milestone 3.3, task 1: "Credential recorded: Grace Mensah", with what and its days.
@@ -1051,8 +1062,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
         }
-        // A credential (Milestone 3.3, task 1) and a shift (3.4, task 2) are named by their staff member.
-        var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift")
+        // A credential (Milestone 3.3, task 1), a shift (3.4, task 2) and a time clock punch
+        // (3.4, task 4) are named by their staff member.
+        var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift" or "TimePunch")
             .Select(e => (e.EntityType, e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
             .Where(c => c.Staff is not null)
             .ToList();
@@ -1243,7 +1255,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "TabletUnlock" => AuditWords.CentreIn(entry.Changes),
             "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
-            "StaffShift" => AuditWords.CentreIn(entry.Changes),
+            "StaffShift" or "TimePunch" => AuditWords.CentreIn(entry.Changes),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffCredential" => await db.Staff.Where(m => m.Id == AuditWords.IdIn(entry.Changes, "StaffMemberId"))

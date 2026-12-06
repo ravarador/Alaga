@@ -82,7 +82,7 @@ public class DemoClockScreenTests(AspireAppFixture fixture) : IAsyncLifetime
 
             // Amara unlocks with her demo PIN and signs in to Tiny Steps: four infants with one
             // educator are over at 7:15 too, because infants never run at a reduced ratio.
-            await tablet.GetByRole(AriaRole.Button, new() { Name = "Lock" }).ClickAsync();
+            await tablet.GetByRole(AriaRole.Button, new() { Name = "Lock", Exact = true }).ClickAsync();
             await tablet.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/tablet");
             await UnlockAsync(tablet, "Amara Osei", "2468");
             await Tab(tablet, "Tiny Steps").ClickAsync();

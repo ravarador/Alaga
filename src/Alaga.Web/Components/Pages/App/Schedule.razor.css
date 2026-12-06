@@ -101,3 +101,12 @@ button.link {
     color: #82071e;
     font-weight: 600;
 }
+
+/* Task 4: who is on the clock now. */
+.on-the-clock {
+    margin-bottom: 1.5rem;
+}
+
+.on-the-clock ul {
+    margin: 0.25rem 0 0.5rem;
+}
