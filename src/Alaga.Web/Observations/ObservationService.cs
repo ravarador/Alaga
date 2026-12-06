@@ -10,6 +10,7 @@ using Alaga.Web.Photos;
 using Alaga.Web.Tablets;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Observations;
 
@@ -96,7 +97,7 @@ public sealed class ObservationService(
             photos.Select(p => new ObservationPhotoChoice(p.Id, photoLinks.For(user, child.OrganisationId, p.Id), p.TakenAtUtc, p.Caption)).ToList(),
             observations.Select(o => new ObservationRow(
                 o.Id, o.ObservedOn, o.Text, o.Foundations,
-                o.Children.Where(l => l.ChildId != childId).Select(l => names.GetValueOrDefault(l.ChildId) ?? "Another child")
+                o.Children.Where(l => l.ChildId != childId).Select(l => names.GetValueOrDefault(l.ChildId) ?? Words.Of("Another child"))
                     .Order(StringComparer.CurrentCultureIgnoreCase).ToList(),
                 photoLinks.For(user, o.OrganisationId, o.PhotoId), o.SharedWithFamily, o.RecordedByName, o.RecordedAtUtc)).ToList());
     }
@@ -115,13 +116,13 @@ public sealed class ObservationService(
         var centreIds = children.Select(c => c.CentreId).Distinct().ToList();
         if (children.Count != childIds.Count || centreIds.Count != 1 || !ChildrenAccess.CanSee(currentUser.User, centreIds[0]))
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         var problems = ObservationRules.Check(input.ObservedOn, input.Text, input.Foundations, await TodayAtAsync(db, centreIds[0], cancellationToken)).ToList();
         if (input.PhotoId is { } photoId
             && !await db.PhotoTags.AnyAsync(t => t.PhotoId == photoId && childIds.Contains(t.ChildId) && t.Photo.CentreId == centreIds[0], cancellationToken))
         {
-            problems.Add("Choose a photo of the children in the observation.");
+            problems.Add(Words.Of("Choose a photo of the children in the observation."));
         }
         if (problems.Count > 0)
         {
@@ -165,31 +166,31 @@ public sealed class ObservationService(
         var user = currentUser.User;
         if (!ChildrenAccess.CanSee(user, centreId) && TabletClaims.CentreIdOf(user) != centreId)
         {
-            return "You can't log observations at this centre.";
+            return Words.Of("You can't log observations at this centre.");
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (await db.Observations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == record.Id, cancellationToken) is { } stored)
         {
-            return stored.CentreId == centreId ? null : AlreadyUsed;
+            return stored.CentreId == centreId ? null : Words.Of(AlreadyUsed);
         }
         var childIds = record.ChildIds.Distinct().ToList();
         if (childIds.Count == 0)
         {
-            return "Choose the children you saw.";
+            return Words.Of("Choose the children you saw.");
         }
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
         if (centre is null)
         {
-            return "Centre not found.";
+            return Words.Of("Centre not found.");
         }
         if (await db.Children.CountAsync(c => childIds.Contains(c.Id) && c.CentreId == centreId, cancellationToken) != childIds.Count)
         {
-            return "A child in the observation isn't at this centre.";
+            return Words.Of("A child in the observation isn't at this centre.");
         }
         var now = time.GetUtcNow();
         if (record.ObservedAtUtc > now + AttendanceService.MaxClockAhead)
         {
-            return "The observation's time is later than now. Check the device's clock.";
+            return Words.Of("The observation's time is later than now. Check the device's clock.");
         }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var day = DayAt(record.ObservedAtUtc, zone);
@@ -204,13 +205,13 @@ public sealed class ObservationService(
         {
             if (photos is null)
             {
-                return "Photos aren't available here.";
+                return Words.Of("Photos aren't available here.");
             }
             // The photo is of the children in the observation, whatever the tablet tagged.
             var saved = await photos.SaveAsync(centreId, photo with { ChildIds = childIds, RoomId = record.RoomId ?? photo.RoomId }, cancellationToken);
             if (saved.Outcome == AttendanceOutcome.Refused)
             {
-                return saved.Reason ?? "The photo was refused.";
+                return saved.Reason ?? Words.Of("The photo was refused.");
             }
             photoId = photo.Id;
         }
@@ -246,12 +247,12 @@ public sealed class ObservationService(
             await using var again = await dbFactory.CreateDbContextAsync(cancellationToken);
             return await again.Observations.AsNoTracking().AnyAsync(o => o.Id == record.Id && o.CentreId == centreId, cancellationToken)
                 ? null
-                : AlreadyUsed;
+                : Words.Of(AlreadyUsed);
         }
         return null;
     }
 
-    private const string AlreadyUsed = "Another observation was already stored with this id.";
+    public const string AlreadyUsed = "Another observation was already stored with this id.";
 
     /// <summary>Who is logging: the staff member who unlocked the tablet, or the signed-in person.</summary>
     private async Task<string> NameOfAsync(AlagaDbContext db, CancellationToken cancellationToken)

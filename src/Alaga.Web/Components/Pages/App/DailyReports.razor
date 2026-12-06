@@ -9,15 +9,15 @@
    day, sees today's reports and which were sent, and can send them now with one tap. *@
 
 <PageTitle>@L["Daily reports"] · @Product.Name</PageTitle>
-<h1>Daily reports</h1>
+<h1>@L["Daily reports"]</h1>
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="no-centres">There are no centres whose daily reports you send.</p>
+    <p data-testid="no-centres">@L["There are no centres whose daily reports you send."]</p>
 }
 else
 {
@@ -32,7 +32,7 @@ else
 
     @if (centres.Count > 1)
     {
-        <label for="reports-centre">Centre</label>
+        <label for="reports-centre">@L["Centre"]</label>
         <select id="reports-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
             @foreach (var centre in centres)
             {
@@ -42,36 +42,36 @@ else
     }
 
     <section class="send-time" aria-labelledby="send-time-heading">
-        <h2 id="send-time-heading">Send time</h2>
+        <h2 id="send-time-heading">@L["Send time"]</h2>
         <p data-testid="send-time-now">@SendTimeText</p>
-        <label for="send-time">Send each day's reports at</label>
+        <label for="send-time">@L["Send each day's reports at"]</label>
         <div class="send-time-row">
             <input id="send-time" type="time" value="@sendTime" @onchange="e => sendTime = e.Value?.ToString()" disabled="@busy" />
-            <button type="button" @onclick="SaveSendTimeAsync" disabled="@busy">Save the send time</button>
+            <button type="button" @onclick="SaveSendTimeAsync" disabled="@busy">@L["Save the send time"]</button>
             @if (Current?.SendTime is not null)
             {
-                <button type="button" class="secondary" @onclick="TurnOffAsync" disabled="@busy">Send only by hand</button>
+                <button type="button" class="secondary" @onclick="TurnOffAsync" disabled="@busy">@L["Send only by hand"]</button>
             }
         </div>
-        <p class="hint">At this time each report that has something in it and wasn't sent yet goes to the child's guardians: on their page in Alaga, and by email to each guardian with an email address. A report whose first entry comes later goes within a minute of it.</p>
+        <p class="hint">@L["At this time each report that has something in it and wasn't sent yet goes to the child's guardians: on their page in Alaga, and by email to each guardian with an email address. A report whose first entry comes later goes within a minute of it."]</p>
     </section>
 
     <section aria-labelledby="today-heading">
-        <h2 id="today-heading">Today, @Current!.Today.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)</h2>
+        <h2 id="today-heading">@L["Today, {0}", Dates.Format(Current!.Today, "dddd, MMMM d")]</h2>
         @if (rows is null)
         {
-            <p>Loading…</p>
+            <p>@L["Loading…"]</p>
         }
         else if (rows.Count == 0)
         {
-            <p data-testid="no-reports">No child is checked in today, so there are no reports yet.</p>
+            <p data-testid="no-reports">@L["No child is checked in today, so there are no reports yet."]</p>
         }
         else
         {
-            <button type="button" @onclick="() => SendAsync(null)" disabled="@(busy || !rows.Any(r => r.Entries > 0 && r.LastSentAtUtc is null))">Send today's reports now</button>
+            <button type="button" @onclick="() => SendAsync(null)" disabled="@(busy || !rows.Any(r => r.Entries > 0 && r.LastSentAtUtc is null))">@L["Send today's reports now"]</button>
             <table class="reports" data-testid="reports">
                 <thead>
-                    <tr><th scope="col">Child</th><th scope="col">Entries</th><th scope="col">Sent</th><th scope="col">Family email</th><th scope="col"><span class="visually-hidden">Send</span></th></tr>
+                    <tr><th scope="col">@L["Child"]</th><th scope="col">@L["Entries"]</th><th scope="col">@L["Sent"]</th><th scope="col">@L["Family email"]</th><th scope="col"><span class="visually-hidden">@L["Send"]</span></th></tr>
                 </thead>
                 <tbody>
                     @foreach (var row in rows)
@@ -80,12 +80,12 @@ else
                             <th scope="row">@row.Name</th>
                             <td>@row.Entries</td>
                             <td data-testid="report-sent">@SentText(row)</td>
-                            <td>@(row.FamilyEmails switch { 0 => "None on file", 1 => "1 guardian", var n => $"{n} guardians" })</td>
+                            <td>@(row.FamilyEmails switch { 0 => L["None on file"], 1 => L["1 guardian"], var n => L["{0} guardians", n] })</td>
                             <td>
                                 @if (row.Entries > 0)
                                 {
-                                    <button type="button" class="secondary" aria-label="@($"{(row.LastSentAtUtc is null ? "Send" : "Send again")} {row.Name}'s report")"
-                                            @onclick="() => SendAsync(row.ChildId)" disabled="@busy">@(row.LastSentAtUtc is null ? "Send" : "Send again")</button>
+                                    <button type="button" class="secondary" aria-label="@(row.LastSentAtUtc is null ? L["Send {0}'s report", row.Name] : L["Send again {0}'s report", row.Name])"
+                                            @onclick="() => SendAsync(row.ChildId)" disabled="@busy">@(row.LastSentAtUtc is null ? L["Send"] : L["Send again"])</button>
                                 }
                             </td>
                         </tr>
@@ -110,8 +110,8 @@ else
     private TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(Current!.TimeZoneId);
 
     private string SendTimeText => Current?.SendTime is { } at
-        ? $"Reports go to families at {at.ToString("h:mm tt", CultureInfo.InvariantCulture)} each day, {Alaga.Data.Rules.OpeningHours.TimeZones.FirstOrDefault(z => z.Id == Current.TimeZoneId).Name ?? Current.TimeZoneId}."
-        : "No send time is set: reports go only when someone sends them here.";
+        ? L["Reports go to families at {0} each day, {1}.", Dates.Format(at, "h:mm tt"), Alaga.Data.Rules.OpeningHours.TimeZones.FirstOrDefault(z => z.Id == Current.TimeZoneId).Name is { } zone ? Words.Of(zone) : Current.TimeZoneId]
+        : L["No send time is set: reports go only when someone sends them here."];
 
     protected override async Task OnInitializedAsync()
     {
@@ -145,7 +145,7 @@ else
         status = error = null;
         if (!TimeOnly.TryParseExact(sendTime, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
         {
-            error = "Enter the time to send the reports.";
+            error = L["Enter the time to send the reports."];
             return;
         }
         await RunAsync(async () =>
@@ -154,7 +154,7 @@ else
             if (error is null)
             {
                 await LoadAsync();
-                status = $"Send time saved: {at.ToString("h:mm tt", CultureInfo.InvariantCulture)}.";
+                status = L["Send time saved: {0}.", Dates.Format(at, "h:mm tt")];
             }
         });
     }
@@ -168,7 +168,7 @@ else
             if (error is null)
             {
                 await LoadAsync();
-                status = "No send time now: reports go only when someone sends them.";
+                status = L["No send time now: reports go only when someone sends them."];
             }
         });
     }
@@ -202,29 +202,31 @@ else
     }
 
     private string SentText(ReportRow row) => row.LastSentAtUtc is { } at
-        ? $"{at.ToOffset(Zone.GetUtcOffset(at)).ToString("h:mm tt", CultureInfo.InvariantCulture)}{(row.LastSentScheduled ? ", scheduled" : "")}"
-        : row.Entries == 0 ? "Nothing to send yet" : "Not sent";
+        ? Dates.Format(at.ToOffset(Zone.GetUtcOffset(at)), "h:mm tt") + (row.LastSentScheduled ? L[", scheduled"] : "")
+        : row.Entries == 0 ? L["Nothing to send yet"] : L["Not sent"];
 
     private static string Describe(ReportSendResult result)
     {
         var parts = new List<string>
         {
-            result.Sent == 0 ? "No reports sent." : $"Sent {Count(result.Sent, "report", "reports")}, {Count(result.Emails, "email", "emails")}.",
+            result.Sent == 0 ? Words.Of("No reports sent.") : Words.Of("Sent {0}, {1}.",
+                result.Sent == 1 ? Words.Of("1 report") : Words.Of("{0} reports", result.Sent),
+                result.Emails == 1 ? Words.Of("1 email") : Words.Of("{0} emails", result.Emails)),
         };
         if (result.NoEmail > 0)
         {
-            parts.Add($"{Count(result.NoEmail, "family has", "families have")} no email on file and will see it in Alaga only.");
+            parts.Add(result.NoEmail == 1
+                ? Words.Of("1 family has no email on file and will see it in Alaga only.")
+                : Words.Of("{0} families have no email on file and will see it in Alaga only.", result.NoEmail));
         }
         if (result.Empty > 0)
         {
-            parts.Add($"{Count(result.Empty, "report has", "reports have")} nothing in it yet.");
+            parts.Add(result.Empty == 1 ? Words.Of("1 report has nothing in it yet.") : Words.Of("{0} reports have nothing in it yet.", result.Empty));
         }
         if (result.AlreadySent > 0)
         {
-            parts.Add($"{Count(result.AlreadySent, "report was", "reports were")} already sent.");
+            parts.Add(result.AlreadySent == 1 ? Words.Of("1 report was already sent.") : Words.Of("{0} reports were already sent.", result.AlreadySent));
         }
         return string.Join(" ", parts);
     }
-
-    private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 }

@@ -6,6 +6,7 @@ using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Reports;
 
@@ -27,7 +28,7 @@ public sealed class ReportSendService(
     IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, IEmailSender email,
     ReportSendSchedule? schedule = null)
 {
-    private const string NotAllowed = "You can't send daily reports at this centre.";
+    public const string NotAllowed = "You can't send daily reports at this centre.";
 
     public async Task<IReadOnlyList<ReportCentre>> CentresAsync(CancellationToken cancellationToken = default)
     {
@@ -44,11 +45,11 @@ public sealed class ReportSendService(
     {
         if (!SetupAccess.CanSendReports(currentUser.User, centreId))
         {
-            throw new SetupRefusedException(NotAllowed);
+            throw new SetupRefusedException(Words.Of(NotAllowed));
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new SetupRefusedException(NotAllowed);
+            ?? throw new SetupRefusedException(Words.Of(NotAllowed));
         var today = TodayAt(centre.TimeZoneId);
         var (from, until) = AttendanceService.DayInUtc(today, TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId));
         var ids = (await ReportService.CheckedInAsync(db, centreId, from, until, childId: null, cancellationToken)).ToList();
@@ -88,13 +89,13 @@ public sealed class ReportSendService(
     {
         if (!SetupAccess.CanSendReports(currentUser.User, centreId))
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
         if (centre is null)
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         // Whole minutes: the time box sends seconds only when asked to.
         centre.ReportSendTime = sendTime is { } at ? new TimeOnly(at.Hour, at.Minute) : null;
@@ -111,11 +112,11 @@ public sealed class ReportSendService(
     {
         if (!SetupAccess.CanSendReports(currentUser.User, centreId))
         {
-            throw new SetupRefusedException(NotAllowed);
+            throw new SetupRefusedException(Words.Of(NotAllowed));
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new SetupRefusedException(NotAllowed);
+            ?? throw new SetupRefusedException(Words.Of(NotAllowed));
         return await ReportSending.SendAsync(
             db, email, centre, TodayAt(centre.TimeZoneId), childId is { } one ? [one] : null, scheduled: false,
             AlagaClaims.UserIdOf(currentUser.User), linkBase, time.GetUtcNow(), cancellationToken);

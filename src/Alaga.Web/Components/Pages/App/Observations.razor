@@ -10,20 +10,20 @@
    on the child's page and on the tablet. *@
 
 <PageTitle>@L["Observations"] · @Product.Name</PageTitle>
-<h1>Observations</h1>
+<h1>@L["Observations"]</h1>
 
 @if (rooms is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (rooms.Count == 0)
 {
-    <p data-testid="evidence-no-rooms">There are no rooms you can see yet.</p>
+    <p data-testid="evidence-no-rooms">@L["There are no rooms you can see yet."]</p>
 }
 else
 {
     <div class="evidence-controls">
-        <label for="evidence-room">Room</label>
+        <label for="evidence-room">@L["Room"]</label>
         <select id="evidence-room" value="@roomId" @onchange="e => ChooseRoomAsync(e.Value?.ToString())">
             @foreach (var room in rooms)
             {
@@ -37,7 +37,7 @@ else
         var previous = report.Month.AddMonths(-1);
         var next = report.Month.AddMonths(1);
         <section aria-labelledby="evidence-heading" data-testid="evidence-report">
-            <h2 id="evidence-heading" data-testid="evidence-heading">@report.RoomName, @ObservationRules.Month(report.Month)</h2>
+            <h2 id="evidence-heading" data-testid="evidence-heading">@L["{0}, {1}", report.RoomName, ObservationRules.Month(report.Month)]</h2>
             <div class="evidence-months">
                 <button type="button" class="secondary" @onclick="() => ChooseMonthAsync(previous)">← @ObservationRules.Month(previous)</button>
                 @if (next <= RoomEvidence.MonthOf(report.Today))
@@ -46,12 +46,18 @@ else
                 }
             </div>
             <p data-testid="evidence-total">
-                @report.Total observation@(report.Total == 1 ? "" : "s") of @report.Children.Count child@(report.Children.Count == 1 ? "" : "ren") in @report.RoomName.
+                @((report.Total == 1, report.Children.Count == 1) switch
+                {
+                    (true, true) => L["1 observation of 1 child in {0}.", report.RoomName],
+                    (true, false) => L["1 observation of {0} children in {1}.", report.Children.Count, report.RoomName],
+                    (false, true) => L["{0} observations of 1 child in {1}.", report.Total, report.RoomName],
+                    _ => L["{0} observations of {1} children in {2}.", report.Total, report.Children.Count, report.RoomName],
+                })
             </p>
 
             <table class="evidence-foundations" data-testid="evidence-foundations">
                 <thead>
-                    <tr><th scope="col">Foundation</th><th scope="col">Observations</th></tr>
+                    <tr><th scope="col">@L["Foundation"]</th><th scope="col">@L["Observations"]</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var foundation in report.Foundations)
@@ -64,19 +70,19 @@ else
                 </tbody>
             </table>
 
-            <h3>Children</h3>
+            <h3>@L["Children"]</h3>
             @if (report.Children.Count == 0)
             {
-                <p data-testid="evidence-no-children">No children are in @report.RoomName.</p>
+                <p data-testid="evidence-no-children">@L["No children are in {0}.", report.RoomName]</p>
             }
             else if (report.WithNone.Count == 0)
             {
-                <p data-testid="evidence-all-observed">Every child in @report.RoomName has at least one observation in @ObservationRules.Month(report.Month).</p>
+                <p data-testid="evidence-all-observed">@L["Every child in {0} has at least one observation in {1}.", report.RoomName, ObservationRules.Month(report.Month)]</p>
             }
             else
             {
                 <p class="evidence-none" data-testid="evidence-with-none">
-                    No observation yet: @string.Join(", ", report.WithNone.Select(c => c.Name)).
+                    @L["No observation yet: {0}.", string.Join(", ", report.WithNone.Select(c => c.Name))]
                 </p>
             }
             <ul class="evidence-children">
@@ -84,7 +90,7 @@ else
                 {
                     <li data-testid="evidence-child">
                         <a href="@($"app/children/{child.Id}")">@child.Name</a>
-                        <span class="muted">@child.Observations observation@(child.Observations == 1 ? "" : "s")</span>
+                        <span class="muted">@(child.Observations == 1 ? L["1 observation"] : L["{0} observations", child.Observations])</span>
                     </li>
                 }
             </ul>

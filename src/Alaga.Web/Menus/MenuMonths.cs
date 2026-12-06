@@ -9,6 +9,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Menus;
 
@@ -46,7 +47,7 @@ public sealed class MenuMonths(IDbContextFactory<AlagaDbContext> dbFactory, Curr
 {
     public const string NotAllowed = "You can't publish the menu at this centre.";
 
-    public static string MonthText(DateOnly month) => month.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("en-CA"));
+    public static string MonthText(DateOnly month) => Dates.Format(month, "MMMM yyyy");
 
     /// <summary>The first day of the month a date is in.</summary>
     public static DateOnly MonthOf(DateOnly date) => new(date.Year, date.Month, 1);
@@ -56,12 +57,12 @@ public sealed class MenuMonths(IDbContextFactory<AlagaDbContext> dbFactory, Curr
     {
         if (!SetupAccess.CanManageMenus(currentUser.User, centreId))
         {
-            throw new SetupRefusedException("You can't see the menu at this centre.");
+            throw new SetupRefusedException(Words.Of("You can't see the menu at this centre."));
         }
         month = MonthOf(month);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new SetupRefusedException("You can't see the menu at this centre.");
+            ?? throw new SetupRefusedException(Words.Of("You can't see the menu at this centre."));
         var meals = await MealsAsync(db, centreId, month, cancellationToken);
         var conflicts = await ConflictsAsync(db, centreId, meals, childIds: null, cancellationToken);
         var published = await db.MenuPublications.AsNoTracking()
@@ -78,23 +79,23 @@ public sealed class MenuMonths(IDbContextFactory<AlagaDbContext> dbFactory, Curr
     {
         if (!SetupAccess.CanManageMenus(currentUser.User, centreId))
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         month = MonthOf(month);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
         if (centre is null)
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         if (await db.MenuPublications.AnyAsync(p => p.CentreId == centreId && p.Month == month, cancellationToken))
         {
-            return $"{MonthText(month)} is already published.";
+            return Words.Of("{0} is already published.", MonthText(month));
         }
         var next = month.AddMonths(1);
         if (!await db.MenuItems.AnyAsync(m => m.CentreId == centreId && m.Date >= month && m.Date < next, cancellationToken))
         {
-            return $"There's no menu for {MonthText(month)} yet. Enter its weeks first.";
+            return Words.Of("There's no menu for {0} yet. Enter its weeks first.", MonthText(month));
         }
         var name = AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } shown ? shown : "Someone";
         db.MenuPublications.Add(new MenuPublication
@@ -109,7 +110,7 @@ public sealed class MenuMonths(IDbContextFactory<AlagaDbContext> dbFactory, Curr
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
         {
             // Someone else published it at the same moment.
-            return $"{MonthText(month)} is already published.";
+            return Words.Of("{0} is already published.", MonthText(month));
         }
         return null;
     }

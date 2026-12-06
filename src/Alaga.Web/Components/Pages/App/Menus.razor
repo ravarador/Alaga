@@ -14,15 +14,15 @@
    that may go against a child's allergy or dietary need, is published to families. *@
 
 <PageTitle>@L["Menus"] · @Product.Name</PageTitle>
-<h1>Menus</h1>
+<h1>@L["Menus"]</h1>
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="no-centres">There are no centres whose menu you can change.</p>
+    <p data-testid="no-centres">@L["There are no centres whose menu you can change."]</p>
 }
 else
 {
@@ -37,7 +37,7 @@ else
     @if (problems.Count > 0)
     {
         <div class="error" role="alert" data-testid="menu-problems">
-            <p>The file wasn't used. Fix these lines and upload it again:</p>
+            <p>@L["The file wasn't used. Fix these lines and upload it again:"]</p>
             <ul>
                 @foreach (var problem in problems)
                 {
@@ -50,7 +50,7 @@ else
     <div class="menu-controls">
         @if (centres.Count > 1)
         {
-            <label for="menu-centre">Centre</label>
+            <label for="menu-centre">@L["Centre"]</label>
             <select id="menu-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
                 @foreach (var centre in centres)
                 {
@@ -58,29 +58,29 @@ else
                 }
             </select>
         }
-        <button type="button" class="secondary" @onclick="() => MoveAsync(-7)" disabled="@busy">← Previous week</button>
-        <button type="button" class="secondary" @onclick="ThisWeekAsync" disabled="@(busy || monday == MenuFile.MondayOf(Today))">This week</button>
-        <button type="button" class="secondary" @onclick="() => MoveAsync(7)" disabled="@busy">Next week →</button>
+        <button type="button" class="secondary" @onclick="() => MoveAsync(-7)" disabled="@busy">@L["← Previous week"]</button>
+        <button type="button" class="secondary" @onclick="ThisWeekAsync" disabled="@(busy || monday == MenuFile.MondayOf(Today))">@L["This week"]</button>
+        <button type="button" class="secondary" @onclick="() => MoveAsync(7)" disabled="@busy">@L["Next week →"]</button>
     </div>
 
-    <h2 data-testid="menu-week">Week of Monday, @MenuFile.Week(monday)@(monday == MenuFile.MondayOf(Today) ? " (this week)" : "")</h2>
+    <h2 data-testid="menu-week">@L["Week of Monday, {0}", MenuFile.Week(monday)]@(monday == MenuFile.MondayOf(Today) ? " " + L["(this week)"] : "")</h2>
 
     <section class="upload" aria-labelledby="upload-heading">
-        <h3 id="upload-heading">Upload the week from a spreadsheet</h3>
+        <h3 id="upload-heading">@L["Upload the week from a spreadsheet"]</h3>
         <p>
-            <a href="@MenuEndpoints.TemplatePath.TrimStart('/')" download="@MenuEndpoints.TemplateFileName" target="_blank" data-testid="menu-template-link">Download the template</a>,
-            write each day's food under its meal, and save it as CSV (in Excel: File, Save As, "CSV UTF-8").
-            Days can be written as Monday to Sunday or as dates, such as @monday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture).
-            The file fills in the table below; nothing is saved until you press "Save the menu".
+            <a href="@MenuEndpoints.TemplatePath.TrimStart('/')" download="@MenuEndpoints.TemplateFileName" target="_blank" data-testid="menu-template-link">@L["Download the template"]</a>,
+            @L["write each day's food under its meal, and save it as CSV (in Excel: File, Save As, \"CSV UTF-8\")."]
+            @L["Days can be written as Monday to Sunday or as dates, such as {0}.", monday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)]
+            @L["The file fills in the table below; nothing is saved until you press \"Save the menu\"."]
         </p>
-        <label for="menu-file">Choose the file</label>
+        <label for="menu-file">@L["Choose the file"]</label>
         <InputFile id="menu-file" accept=".csv,text/csv" OnChange="UploadAsync" disabled="@busy" />
     </section>
 
     <table class="menu" data-testid="menu-table">
         <thead>
             <tr>
-                <th scope="col">Day</th>
+                <th scope="col">@L["Day"]</th>
                 @foreach (var meal in MenuFile.Meals)
                 {
                     <th scope="col">@ReportWords.Meal(meal)</th>
@@ -92,12 +92,12 @@ else
             {
                 var date = monday.AddDays(offset);
                 <tr data-testid="menu-day">
-                    <th scope="row">@date.ToString("dddd, MMM d", CultureInfo.InvariantCulture)</th>
+                    <th scope="row">@Dates.Format(date, "dddd, MMM d")</th>
                     @foreach (var meal in MenuFile.Meals)
                     {
                         var key = (date, meal);
                         <td>
-                            <input aria-label="@($"{ReportWords.Meal(meal)} on {date.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)}")"
+                            <input aria-label="@L["{0} on {1}", ReportWords.Meal(meal), Dates.Format(date, "dddd, MMMM d")]"
                                    value="@foods.GetValueOrDefault(key)" maxlength="@Alaga.Data.Entities.MenuItem.MaxFoodLength"
                                    @onchange="e => Edit(key, e.Value?.ToString())" disabled="@busy" />
                         </td>
@@ -108,35 +108,34 @@ else
     </table>
 
     <div class="menu-actions">
-        <button type="button" @onclick="SaveAsync" disabled="@(busy || !changed)">Save the menu</button>
+        <button type="button" @onclick="SaveAsync" disabled="@(busy || !changed)">@L["Save the menu"]</button>
         @if (changed)
         {
-            <button type="button" class="secondary" @onclick="LoadAsync" disabled="@busy">Discard changes</button>
-            <span class="muted" data-testid="menu-unsaved">Not saved yet.</span>
+            <button type="button" class="secondary" @onclick="LoadAsync" disabled="@busy">@L["Discard changes"]</button>
+            <span class="muted" data-testid="menu-unsaved">@L["Not saved yet."]</span>
         }
     </div>
 
     @if (month is not null)
     {
         <section class="month" aria-labelledby="month-heading" data-testid="menu-month">
-            <h2 id="month-heading">@month.MonthText: allergies and families</h2>
+            <h2 id="month-heading">@L["{0}: allergies and families", month.MonthText]</h2>
             <div class="menu-controls">
-                <button type="button" class="secondary" @onclick="() => MoveMonthAsync(-1)" disabled="@busy">← Previous month</button>
-                <button type="button" class="secondary" @onclick="() => MoveMonthAsync(1)" disabled="@busy">Next month →</button>
+                <button type="button" class="secondary" @onclick="() => MoveMonthAsync(-1)" disabled="@busy">@L["← Previous month"]</button>
+                <button type="button" class="secondary" @onclick="() => MoveMonthAsync(1)" disabled="@busy">@L["Next month →"]</button>
             </div>
 
-            <h3>Possible conflicts with children's allergies and dietary needs</h3>
+            <h3>@L["Possible conflicts with children's allergies and dietary needs"]</h3>
             <p class="muted">
-                Alaga matches the words of each meal against the allergies and dietary needs of the children at
-                @month.CentreName. It can't see ingredients, so check labels and recipes as well.
+                @L["Alaga matches the words of each meal against the allergies and dietary needs of the children at {0}. It can't see ingredients, so check labels and recipes as well.", month.CentreName]
             </p>
             @if (month.Meals.Count == 0)
             {
-                <p data-testid="menu-month-empty">There's no menu for @month.MonthText yet.</p>
+                <p data-testid="menu-month-empty">@L["There's no menu for {0} yet.", month.MonthText]</p>
             }
             else if (month.Conflicts.Count == 0)
             {
-                <p data-testid="menu-no-conflicts">No meal in @month.MonthText matches a child's allergy or dietary need.</p>
+                <p data-testid="menu-no-conflicts">@L["No meal in {0} matches a child's allergy or dietary need.", month.MonthText]</p>
             }
             else
             {
@@ -144,27 +143,27 @@ else
                     @foreach (var row in month.Conflicts)
                     {
                         <li class="@(row.Conflict.IsSevere ? "severe" : "")" data-testid="menu-conflict">
-                            <strong>@row.Date.ToString("ddd, MMM d", CultureInfo.InvariantCulture), @ReportWords.Meal(row.Meal).ToLowerInvariant(): @row.Food.</strong>
+                            <strong>@L["{0}, {1}: {2}.", Dates.Format(row.Date, "ddd, MMM d"), ReportWords.Meal(row.Meal).ToLowerInvariant(), row.Food]</strong>
                             @row.ChildName@(row.RoomName is null ? "" : $" ({row.RoomName})"):
-                            @(row.Conflict.IsSevere ? "severe " : "")@row.Conflict.Kind.ToLowerInvariant(), @row.Conflict.AlertName
+                            @(row.Conflict.IsSevere ? L["severe {0}", Words.Of(row.Conflict.Kind).ToLowerInvariant()] : Words.Of(row.Conflict.Kind).ToLowerInvariant()), @row.Conflict.AlertName
                             ("@row.Conflict.Word")
                         </li>
                     }
                 </ul>
             }
 
-            <h3>Families</h3>
+            <h3>@L["Families"]</h3>
             @if (month.Published is { } published)
             {
                 <p data-testid="menu-published">
-                    Published to families on @published.At.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture) by @published.ByName.
-                    Changes to its meals reach them at once.
+                    @L["Published to families on {0} by {1}.", Dates.Format(published.At, "MMMM d, yyyy"), published.ByName]
+                    @L["Changes to its meals reach them at once."]
                 </p>
             }
             else
             {
-                <p data-testid="menu-not-published">Families don't see @month.MonthText's menu until it is published.</p>
-                <button type="button" @onclick="PublishAsync" disabled="@(busy || changed || month.Meals.Count == 0)">Publish @month.MonthText to families</button>
+                <p data-testid="menu-not-published">@L["Families don't see {0}'s menu until it is published.", month.MonthText]</p>
+                <button type="button" @onclick="PublishAsync" disabled="@(busy || changed || month.Meals.Count == 0)">@L["Publish {0} to families", month.MonthText]</button>
             }
         </section>
     }
@@ -221,7 +220,7 @@ else
             error = await MonthData.PublishAsync(centreId, monthStart);
             if (error is null)
             {
-                status = $"{MenuMonths.MonthText(monthStart)} is published. Families see it under My children, then Menu.";
+                status = L["{0} is published. Families see it under My children, then Menu.", MenuMonths.MonthText(monthStart)];
             }
             month = await MonthData.MonthAsync(centreId, monthStart);
         }
@@ -267,7 +266,7 @@ else
         Clear();
         if (e.File.Size > MenuFile.MaxBytes)
         {
-            error = $"The file is larger than {MenuFile.MaxBytes / 1024} KB. A week's menu is much smaller: check it's the right file.";
+            error = L["The file is larger than {0} KB. A week's menu is much smaller: check it's the right file.", MenuFile.MaxBytes / 1024];
             return;
         }
         busy = true;
@@ -286,12 +285,13 @@ else
                 foods[(cell.Date, cell.Meal)] = cell.Food;
             }
             changed = true;
-            status = $"{e.File.Name} filled in {Count(upload.Cells.Count(c => c.Food is not null), "meal", "meals")}. Check the table, then save the menu."
-                + (upload.IgnoredColumns.Count > 0 ? $" These columns weren't used: {string.Join(", ", upload.IgnoredColumns)}." : "");
+            var filled = upload.Cells.Count(c => c.Food is not null);
+            status = (filled == 1 ? L["{0} filled in 1 meal. Check the table, then save the menu.", e.File.Name] : L["{0} filled in {1} meals. Check the table, then save the menu.", e.File.Name, filled])
+                + (upload.IgnoredColumns.Count > 0 ? " " + L["These columns weren't used: {0}.", string.Join(", ", upload.IgnoredColumns)] : "");
         }
         catch (IOException)
         {
-            error = "The file couldn't be read. Choose it again.";
+            error = L["The file couldn't be read. Choose it again."];
         }
         finally
         {
@@ -310,7 +310,7 @@ else
             if (error is null)
             {
                 await LoadAsync();
-                status = "Menu saved. The classroom tablets show today's menu when a meal is added.";
+                status = L["Menu saved. The classroom tablets show today's menu when a meal is added."];
             }
         }
         finally
@@ -325,6 +325,4 @@ else
         error = null;
         problems = [];
     }
-
-    private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 }

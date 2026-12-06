@@ -106,6 +106,14 @@ public class LocalizationTests
                 Alaga.Web.Identity.InvitationTokenProviderOptions.LifespanText,
                 new Alaga.Web.Email.EmailNotConfiguredException().Message,
                 Alaga.Web.Email.SmtpEmailSender.NotSent,
+                // Task 5c: the documents, menu, announcement, daily report and observation screens' messages.
+                Alaga.Web.Documents.DocumentService.NotAllowed,
+                Alaga.Web.Menus.MenuMonths.NotAllowed,
+                Alaga.Web.Menus.MenuService.NotAllowed,
+                Alaga.Web.Announcements.AnnouncementService.NotAllowed,
+                Alaga.Web.Reports.ReportSendService.NotAllowed,
+                Alaga.Web.Observations.ObservationService.NotFound,
+                Alaga.Web.Observations.ObservationService.AlreadyUsed,
             ])
             .Concat(Alaga.Data.Rules.OpeningHours.TimeZones.Select(z => z.Name))
             // Task 5c: the audit log's words chosen by value.

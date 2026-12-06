@@ -10,22 +10,22 @@
    page shows, child by child, who has and who hasn't. *@
 
 <PageTitle>@L["Documents"] · @Product.Name</PageTitle>
-<h1>Documents</h1>
+<h1>@L["Documents"]</h1>
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="no-centres">There are no centres whose documents you can publish.</p>
+    <p data-testid="no-centres">@L["There are no centres whose documents you can publish."]</p>
 }
 else
 {
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="documents-centre">Centre</label>
+            <label for="documents-centre">@L["Centre"]</label>
             <select id="documents-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
                 @foreach (var centre in centres)
                 {
@@ -41,23 +41,23 @@ else
     }
 
     <section class="publish" aria-labelledby="publish-heading" data-testid="document-publish">
-        <h2 id="publish-heading">Publish a document</h2>
+        <h2 id="publish-heading">@L["Publish a document"]</h2>
         <p class="muted">
-            Families of children at @(view?.CentreName ?? "the centre") are asked to read it and sign that they did.
-            Publishing a changed handbook or program statement makes a new version, and families sign again.
+            @L["Families of children at {0} are asked to read it and sign that they did.", view?.CentreName ?? L["the centre"]]
+            @L["Publishing a changed handbook or program statement makes a new version, and families sign again."]
         </p>
-        <label for="document-kind">Document</label>
+        <label for="document-kind">@L["Document"]</label>
         <select id="document-kind" value="@kind" @onchange="ChangeKind" disabled="@busy">
             @foreach (var k in Enum.GetValues<DocumentKind>())
             {
                 <option value="@k">@DocumentService.Describe(k)</option>
             }
         </select>
-        <label for="document-title">Title</label>
+        <label for="document-title">@L["Title"]</label>
         <input id="document-title" value="@title" @onchange="e => title = e.Value?.ToString()" maxlength="@CentreDocument.MaxTitleLength" disabled="@busy" />
-        <label for="document-note">What changed <span class="muted">(optional, shown to families)</span></label>
+        <label for="document-note">@L["What changed"] <span class="muted">@L["(optional, shown to families)"]</span></label>
         <textarea id="document-note" rows="2" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@CentreDocument.MaxNoteLength" disabled="@busy"></textarea>
-        <label for="document-file">The PDF</label>
+        <label for="document-file">@L["The PDF"]</label>
         <InputFile id="document-file" accept=".pdf,application/pdf" OnChange="ChooseAsync" disabled="@busy" />
         @if (fileName is not null)
         {
@@ -72,57 +72,57 @@ else
                 }
             </ul>
         }
-        <button type="button" @onclick="PublishAsync" disabled="@busy">Publish to families</button>
+        <button type="button" @onclick="PublishAsync" disabled="@busy">@L["Publish to families"]</button>
     </section>
 
     @if (view is not null)
     {
         @if (view.Current.Count == 0)
         {
-            <p data-testid="documents-none">@view.CentreName hasn't published a parent handbook or program statement yet.</p>
+            <p data-testid="documents-none">@L["{0} hasn't published a parent handbook or program statement yet.", view.CentreName]</p>
         }
         @foreach (var document in view.Current)
         {
             var current = document.Current;
             <section class="document" data-testid="document-current" aria-labelledby="@($"doc-{current.Id}")">
-                <h2 id="@($"doc-{current.Id}")">@DocumentService.Describe(current.Kind): @current.Title</h2>
+                <h2 id="@($"doc-{current.Id}")">@L["{0}: {1}", DocumentService.Describe(current.Kind), current.Title]</h2>
                 <p>
-                    Version @current.Version, published @current.PublishedAt.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture) by @current.PublishedByName.
-                    <a href="@DocumentEndpoints.PdfPath(current.Id).TrimStart('/')" target="_blank" data-testid="document-pdf">Open the PDF</a> (@Size(current.Bytes))
+                    @L["Version {0}, published {1} by {2}.", current.Version, Dates.Format(current.PublishedAt, "MMMM d, yyyy"), current.PublishedByName]
+                    <a href="@DocumentEndpoints.PdfPath(current.Id).TrimStart('/')" target="_blank" data-testid="document-pdf">@L["Open the PDF"]</a> (@Size(current.Bytes))
                 </p>
                 @if (current.Note is not null)
                 {
-                    <p class="muted">What changed: @current.Note</p>
+                    <p class="muted">@L["What changed: {0}", current.Note]</p>
                 }
                 @if (document.Families.Count == 0)
                 {
-                    <p data-testid="document-no-families">There are no children at @view.CentreName yet.</p>
+                    <p data-testid="document-no-families">@L["There are no children at {0} yet.", view.CentreName]</p>
                 }
                 else
                 {
-                    <p data-testid="document-signed-count"><strong>@document.Signed of @document.Families.Count</strong> @(document.Families.Count == 1 ? "family has" : "families have") signed.</p>
+                    <p data-testid="document-signed-count"><strong>@L["{0} of {1}", document.Signed, document.Families.Count]</strong> @(document.Families.Count == 1 ? L["family has signed."] : L["families have signed."])</p>
                     <table class="families">
                         <thead>
-                            <tr><th scope="col">Child</th><th scope="col">Room</th><th scope="col">Signed</th></tr>
+                            <tr><th scope="col">@L["Child"]</th><th scope="col">@L["Room"]</th><th scope="col">@Words.Of("[document column] Signed")</th></tr>
                         </thead>
                         <tbody>
                             @foreach (var family in document.Families)
                             {
                                 <tr data-testid="document-family" class="@(family.SignedAt is null ? "unsigned" : "")">
-                                    <th scope="row">@family.ChildName@(family.StartsOn is { } starts ? $" (starts {starts.ToString("MMM d", CultureInfo.InvariantCulture)})" : "")</th>
-                                    <td>@(family.RoomName ?? "No room")</td>
+                                    <th scope="row">@family.ChildName@(family.StartsOn is { } starts ? " " + L["(starts {0})", Dates.Format(starts, "MMM d")] : "")</th>
+                                    <td>@(family.RoomName ?? L["No room"])</td>
                                     <td>
                                         @if (family.SignedAt is { } at)
                                         {
-                                            @($"{family.SignedByName}, {at.ToString("MMM d, yyyy, h:mm tt", CultureInfo.InvariantCulture)}")
+                                            @($"{family.SignedByName}, {Dates.Format(at, "MMM d, yyyy, h:mm tt")}")
                                         }
                                         else if (family.Unsigned.Count == 0)
                                         {
-                                            @("Not signed: no guardian has a family account yet")
+                                            @L["Not signed: no guardian has a family account yet"]
                                         }
                                         else
                                         {
-                                            @($"Not signed: {string.Join(", ", family.Unsigned)}")
+                                            @L["Not signed: {0}", string.Join(", ", family.Unsigned)]
                                         }
                                     </td>
                                 </tr>
@@ -135,13 +135,13 @@ else
         @if (view.Earlier.Count > 0)
         {
             <section class="earlier" aria-labelledby="earlier-heading">
-                <h2 id="earlier-heading">Earlier versions</h2>
+                <h2 id="earlier-heading">@L["Earlier versions"]</h2>
                 <ul>
                     @foreach (var version in view.Earlier)
                     {
                         <li data-testid="document-earlier">
-                            <a href="@DocumentEndpoints.PdfPath(version.Id).TrimStart('/')" target="_blank">@DocumentService.Describe(version.Kind), version @version.Version: @version.Title</a>,
-                            published @version.PublishedAt.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture) by @version.PublishedByName
+                            <a href="@DocumentEndpoints.PdfPath(version.Id).TrimStart('/')" target="_blank">@L["{0}, version {1}: {2}", DocumentService.Describe(version.Kind), version.Version, version.Title]</a>,
+                            @L["published {0} by {1}", Dates.Format(version.PublishedAt, "MMMM d, yyyy"), version.PublishedByName]
                         </li>
                     }
                 </ul>
@@ -206,7 +206,7 @@ else
         content = null;
         if (e.File.Size > CentreDocument.MaxBytes)
         {
-            problems = [$"The PDF is larger than {CentreDocument.MaxBytes / (1024 * 1024)} MB. Save it smaller (for example, with smaller pictures)."];
+            problems = [L["The PDF is larger than {0} MB. Save it smaller (for example, with smaller pictures).", CentreDocument.MaxBytes / (1024 * 1024)]];
             fileName = null;
             return;
         }
@@ -219,7 +219,7 @@ else
         }
         catch (IOException)
         {
-            problems = ["The file couldn't be read. Choose it again."];
+            problems = [L["The file couldn't be read. Choose it again."]];
             fileName = null;
         }
         finally
@@ -237,7 +237,7 @@ else
             problems = await DocumentData.PublishAsync(centreId, kind, title, note, fileName, content);
             if (problems.Count == 0)
             {
-                status = $"{title!.Trim()} is published. Families see it under My children, then Documents, and are asked to sign.";
+                status = L["{0} is published. Families see it under My children, then Documents, and are asked to sign.", title!.Trim()];
                 note = null;
                 fileName = null;
                 content = null;

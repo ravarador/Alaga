@@ -4,6 +4,7 @@ using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Shared.Reports;
 using Alaga.Web.Children.Import;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Menus;
 
@@ -62,7 +63,7 @@ public static class MenuFile
         var rows = CsvFile.Read(text);
         if (rows.Count == 0)
         {
-            return Fail("The file is empty. Use the template: a Day column, then a column for each meal.");
+            return Fail(Words.Of("The file is empty. Use the template: a Day column, then a column for each meal."));
         }
 
         var header = rows[0].Cells;
@@ -84,7 +85,7 @@ public static class MenuFile
             {
                 if (mealColumns.Any(c => c.Meal == meal))
                 {
-                    return Fail($"Line 1: there are two {ReportWords.Meal(meal)} columns.");
+                    return Fail(Words.Of("Line 1: there are two {0} columns.", ReportWords.Meal(meal)));
                 }
                 mealColumns.Add((i, meal));
             }
@@ -95,11 +96,11 @@ public static class MenuFile
         }
         if (dayColumn < 0)
         {
-            return Fail("Line 1: the file has no Day column. Use the template: a Day column, then a column for each meal.");
+            return Fail(Words.Of("Line 1: the file has no Day column. Use the template: a Day column, then a column for each meal."));
         }
         if (mealColumns.Count == 0)
         {
-            return Fail($"Line 1: the file has no meal columns. Name them {string.Join(", ", Meals.Select(ReportWords.Meal))}.");
+            return Fail(Words.Of("Line 1: the file has no meal columns. Name them {0}.", string.Join(", ", Meals.Select(ReportWords.Meal))));
         }
 
         var problems = new List<string>();
@@ -111,15 +112,15 @@ public static class MenuFile
             if (DayIn(dayText, monday) is not { } date)
             {
                 problems.Add(dayText.Length == 0
-                    ? $"Line {row.Line}: the day is missing."
+                    ? Words.Of("Line {0}: the day is missing.", row.Line)
                     : DateOnly.TryParseExact(dayText, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
-                        ? $"Line {row.Line}: {dayText} isn't in the week of {Week(monday)}."
-                        : $"Line {row.Line}: \"{dayText}\" isn't a day. Write a day of the week, such as Monday, or a date, such as {monday:yyyy-MM-dd}.");
+                        ? Words.Of("Line {0}: {1} isn't in the week of {2}.", row.Line, dayText, Week(monday))
+                        : Words.Of("Line {0}: \"{1}\" isn't a day. Write a day of the week, such as Monday, or a date, such as {2}.", row.Line, dayText, monday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
                 continue;
             }
             if (seen.TryGetValue(date, out var earlier))
             {
-                problems.Add($"Line {row.Line}: {date.DayOfWeek} is already on line {earlier}.");
+                problems.Add(Words.Of("Line {0}: {1} is already on line {2}.", row.Line, Dates.DayName(date.DayOfWeek), earlier));
                 continue;
             }
             seen[date] = row.Line;
@@ -128,7 +129,7 @@ public static class MenuFile
                 var food = Cell(row, column);
                 if (food.Length > MenuItem.MaxFoodLength)
                 {
-                    problems.Add($"Line {row.Line}: the {ReportWords.Meal(meal).ToLowerInvariant()} is longer than {MenuItem.MaxFoodLength} characters.");
+                    problems.Add(Words.Of("Line {0}: the {1} is longer than {2} characters.", row.Line, ReportWords.Meal(meal).ToLowerInvariant(), MenuItem.MaxFoodLength));
                     continue;
                 }
                 cells.Add(new MenuCell(date, meal, food.Length == 0 ? null : food));
@@ -136,13 +137,13 @@ public static class MenuFile
         }
         if (problems.Count == 0 && cells.Count == 0)
         {
-            problems.Add("The file has no days in it. Add a row for each day.");
+            problems.Add(Words.Of("The file has no days in it. Add a row for each day."));
         }
         return problems.Count > 0 ? new MenuUpload([], problems, ignored) : new MenuUpload(cells, [], ignored);
     }
 
     /// <summary>"December 7, 2026": how the page names a week, by its Monday.</summary>
-    public static string Week(DateOnly monday) => monday.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+    public static string Week(DateOnly monday) => Dates.Format(monday, "MMMM d, yyyy");
 
     private static MenuUpload Fail(string problem) => new([], [problem], []);
 
