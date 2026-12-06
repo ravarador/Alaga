@@ -117,6 +117,7 @@ builder.Services.Configure<Alaga.Web.SignUp.SignUpOptions>(options =>
     options.Open = builder.Configuration.GetValue($"{Alaga.Web.SignUp.SignUpOptions.Section}:Open", builder.Environment.IsDevelopment()));
 builder.Services.AddSingleton<Alaga.Web.SignUp.SignUpLimiter>();
 builder.Services.AddScoped<Alaga.Web.SignUp.SignUpService>();
+builder.Services.AddScoped<Alaga.Web.Setup.GetStartedService>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.WaitlistService>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.EnrollmentFormService>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.OfferService>();

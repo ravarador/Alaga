@@ -101,8 +101,8 @@ public sealed class SignUpService(
 
     public const string LinkProblem = "This link doesn't work any more. Sign up again to get a new one.";
 
-    /// <summary>The page after sign-up: the owner sets up their first centre.</summary>
-    public const string FirstPage = "/app";
+    /// <summary>The page after sign-up: the setup wizard (task 2), where the owner sets up their first centre.</summary>
+    public const string FirstPage = Setup.GetStartedService.Path;
 
     public static string LinkPath(string token) => $"{Path}/{token}";
 

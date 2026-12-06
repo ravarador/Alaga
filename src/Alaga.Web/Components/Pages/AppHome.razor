@@ -8,6 +8,8 @@
 @using Alaga.Web.Staff
 @inject IDbContextFactory<AlagaDbContext> DbFactory
 @inject StaffCredentialService CredentialData
+@inject Alaga.Web.Setup.GetStartedService GetStarted
+@using Alaga.Web.Setup
 
 <PageTitle>Today · @Product.Name</PageTitle>
 
@@ -19,10 +21,10 @@
     {
         <p data-testid="no-organisation">Your account isn't part of any organisation yet.</p>
     }
-    else if (centres is { Count: 0 } && Alaga.Web.Setup.SetupAccess.CanManageOrganisation(context.User))
+    else if (setup is { AllDone: false })
     {
-        @* Milestone 4.1, task 1: a new organisation from sign-up starts with no centre. *@
-        <p class="home-alert" data-testid="home-first-centre">Next, add your first centre and its rooms on <a href="/app/organisation">Organisation</a>.</p>
+        @* Milestone 4.1, task 2: until the first centre is set up, its owner is sent to the setup wizard. *@
+        <p class="home-alert" data-testid="home-get-started">Finish setting up @setup.OrganisationName: @setup.DoneText. <a href="@GetStartedService.Path">Continue setting up</a></p>
     }
 </AuthorizeView>
 
@@ -59,12 +61,14 @@
 @code {
     private List<string>? centres;
     private IReadOnlyList<StaffCredentialAlert> credentialAlerts = [];
+    private GetStartedProgress? setup;
 
     protected override async Task OnInitializedAsync()
     {
         // Read through the signed-in person's tenant scope: only their organisation's centres come back.
         await using var db = await DbFactory.CreateDbContextAsync();
         centres = await db.Centres.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
+        setup = await GetStarted.ProgressAsync();
         credentialAlerts = await CredentialData.AlertsAsync();
     }
 }
