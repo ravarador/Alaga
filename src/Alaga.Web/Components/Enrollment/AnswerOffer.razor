@@ -1,0 +1,89 @@
+@page "/offer/{Token}"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Enrollment
+@inject OfferService Offers
+
+@* Milestone 2.5, task 3. The family's private link to answer an offer of a place, signed out on
+   their phone: accept, decline and stay on the waitlist, or decline and come off it. Server-
+   rendered with a plain form, like the inquiry form. *@
+
+<PageTitle>Offer of a place · @Product.Name</PageTitle>
+<HeadContent>
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+</HeadContent>
+
+<main class="offer">
+    @if (offer is null)
+    {
+        <h1>Offer of a place</h1>
+        <p class="error" role="alert" data-testid="offer-not-found">This offer's link isn't right. Use the link in the centre's email, or ask the centre.</p>
+    }
+    else
+    {
+        <h1>A place for @offer.ChildFirstName at @offer.CentreName</h1>
+        <dl class="details">
+            <dt>Room</dt>
+            <dd>@offer.RoomName</dd>
+            <dt>First day</dt>
+            <dd>@offer.StartDate.ToString("dddd, MMMM d, yyyy", Culture)</dd>
+            <dt>Days</dt>
+            <dd>@InquiryService.Describe(offer.Days)</dd>
+        </dl>
+
+        @if (problem is not null)
+        {
+            <p class="error" role="alert" data-testid="offer-problem">@problem</p>
+        }
+
+        @switch (offer.State)
+        {
+            case OfferState.Open:
+                <p>Please answer by the end of <strong>@offer.AnswerBy.ToString("dddd, MMMM d, yyyy", Culture)</strong>. If you don't, the offer lapses.</p>
+                <form method="post" @formname="offer-answer" @onsubmit="AnswerAsync" class="answers">
+                    <AntiforgeryToken />
+                    <button type="submit" name="Answer" value="@OfferAnswer.Accepted">Accept the place</button>
+                    <button type="submit" name="Answer" value="@OfferAnswer.Declined" class="secondary">Decline, and stay on the waitlist</button>
+                    <button type="submit" name="Answer" value="@OfferAnswer.DeclinedAndLeft" class="secondary">Decline, and take my child off the waitlist</button>
+                </form>
+                break;
+            case OfferState.Accepted:
+                <p role="status" data-testid="offer-answer">You accepted the place. @offer.CentreName will be in touch about the enrollment forms.</p>
+                break;
+            case OfferState.Declined:
+                <p role="status" data-testid="offer-answer">You declined the place. Your child is still on @offer.CentreName's waitlist.</p>
+                break;
+            case OfferState.DeclinedAndLeft:
+                <p role="status" data-testid="offer-answer">You declined the place, and your child is off @offer.CentreName's waitlist.</p>
+                break;
+            case OfferState.Lapsed:
+                <p role="status" data-testid="offer-answer">This offer lapsed: it wasn't answered by @offer.AnswerBy.ToString("MMMM d, yyyy", Culture). If you still want a place, contact the centre.</p>
+                break;
+            default:
+                <p role="status" data-testid="offer-answer">The centre withdrew this offer. If you have questions, contact the centre.</p>
+                break;
+        }
+    }
+</main>
+
+@code {
+    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-CA");
+    private Alaga.Web.Enrollment.FamilyOffer? offer;
+    private string? problem;
+
+    [Parameter] public string? Token { get; set; }
+
+    [SupplyParameterFromForm(FormName = "offer-answer")] private string? Answer { get; set; }
+
+    protected override async Task OnInitializedAsync() => offer = await Offers.FamilyOfferAsync(Token);
+
+    private async Task AnswerAsync()
+    {
+        problem = Enum.TryParse<OfferAnswer>(Answer, out var answer)
+            ? await Offers.AnswerAsync(Token, answer)
+            : "Choose to accept or decline.";
+        offer = await Offers.FamilyOfferAsync(Token);
+    }
+}

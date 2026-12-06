@@ -113,6 +113,7 @@ builder.Services.AddScoped<Alaga.Web.Announcements.AnnouncementService>();
 builder.Services.AddSingleton<Alaga.Web.Enrollment.InquiryLimiter>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.InquiryService>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.WaitlistService>();
+builder.Services.AddScoped<Alaga.Web.Enrollment.OfferService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
 builder.Services.AddScoped<Alaga.Web.Reports.ReportService>();
 builder.Services.AddScoped<Alaga.Web.Photos.ClassroomPhotoService>();

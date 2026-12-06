@@ -231,9 +231,22 @@ public sealed class WaitlistService(
         }, cancellationToken);
     }
 
-    /// <summary>Puts a child back on the waitlist in the place their inquiry's date gives them.</summary>
-    public Task<string?> ReopenAsync(Guid inquiryId, CancellationToken cancellationToken = default) =>
-        ChangeAsync(inquiryId, i =>
+    public const string AcceptedPlace = "That child accepted a place, so they can't go back on the waitlist.";
+
+    /// <summary>
+    /// Puts a child back on the waitlist in the place their inquiry's date gives them, unless they
+    /// accepted a place (task 3).
+    /// </summary>
+    public async Task<string?> ReopenAsync(Guid inquiryId, CancellationToken cancellationToken = default)
+    {
+        await using (var db = await dbFactory.CreateDbContextAsync(cancellationToken))
+        {
+            if (await db.PlaceOffers.AnyAsync(o => o.InquiryId == inquiryId && o.Answer == OfferAnswer.Accepted, cancellationToken))
+            {
+                return AcceptedPlace;
+            }
+        }
+        return await ChangeAsync(inquiryId, i =>
         {
             if (i.ClosedAtUtc is null)
             {
@@ -244,6 +257,7 @@ public sealed class WaitlistService(
             i.ClosedByName = null;
             return null;
         }, cancellationToken);
+    }
 
     /// <summary>Saves the centre's written waitlist policy; blank removes it.</summary>
     public async Task<string?> SavePolicyAsync(Guid centreId, string? policy, CancellationToken cancellationToken = default)

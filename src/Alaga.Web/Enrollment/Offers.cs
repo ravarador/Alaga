@@ -1,0 +1,391 @@
+using Alaga.Data;
+using Alaga.Data.Auditing;
+using Alaga.Data.Entities;
+using Alaga.Data.Tenancy;
+using Alaga.Web.Email;
+using Alaga.Web.Identity;
+using Alaga.Web.Setup;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Enrollment;
+
+/// <summary>Where an offer stands. Only <see cref="Open"/> can be answered or withdrawn.</summary>
+public enum OfferState
+{
+    Open,
+    Accepted,
+    Declined,
+    DeclinedAndLeft,
+    Lapsed,
+    Withdrawn,
+}
+
+/// <summary>What the director fills in to offer a place.</summary>
+public sealed record OfferInput(Guid InquiryId, Guid? RoomId, DateOnly? StartDate, CareDays Days, DateOnly? AnswerBy);
+
+/// <summary>A room a place can be offered in, with how many places are taken or promised.</summary>
+public sealed record OfferRoom(Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity, int Taken);
+
+/// <summary>An offer as the centre sees it.</summary>
+public sealed record OfferRow(
+    Guid Id, Guid InquiryId, string RoomName, DateOnly StartDate, CareDays Days, DateOnly AnswerBy, OfferState State,
+    DateTimeOffset OfferedAt, string OfferedBy, DateTimeOffset? AnsweredAt);
+
+/// <summary>An offer as the family's link shows it.</summary>
+public sealed record FamilyOffer(
+    string CentreName, string ChildFirstName, string RoomName, DateOnly StartDate, CareDays Days, DateOnly AnswerBy, OfferState State);
+
+/// <summary>
+/// The rules for offers (Milestone 2.5, task 3). The answer-by date and its default of a week are
+/// Alaga's, not Ontario's: O. Reg. 137/15 sets no time for a family to answer, and s. 75.1 leaves
+/// the order of offers to the centre's written policy.
+/// </summary>
+public static class OfferRules
+{
+    /// <summary>Days a family has to answer, unless the director picks another date.</summary>
+    public const int DefaultDaysToAnswer = 7;
+
+    /// <summary>
+    /// Where an offer stands on <paramref name="today"/> at the centre. An offer whose child came
+    /// off the waitlist some other way counts as withdrawn; one unanswered after its answer-by day
+    /// has lapsed.
+    /// </summary>
+    public static OfferState StateOf(PlaceOffer offer, bool childOffWaitlist, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(offer);
+        return offer.Answer switch
+        {
+            OfferAnswer.Accepted => OfferState.Accepted,
+            OfferAnswer.Declined => OfferState.Declined,
+            OfferAnswer.DeclinedAndLeft => OfferState.DeclinedAndLeft,
+            _ when offer.WithdrawnAtUtc is not null || childOffWaitlist => OfferState.Withdrawn,
+            _ when today > offer.AnswerBy => OfferState.Lapsed,
+            _ => OfferState.Open,
+        };
+    }
+
+    /// <summary>The answer-by date a new offer starts with: a week from today, or the start date if sooner.</summary>
+    public static DateOnly DefaultAnswerBy(DateOnly today, DateOnly start)
+    {
+        var week = today.AddDays(DefaultDaysToAnswer);
+        return week < start ? week : start;
+    }
+
+    /// <summary>What is wrong with an offer, or nothing.</summary>
+    public static IReadOnlyList<string> Check(OfferInput input, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var problems = new List<string>();
+        if (input.RoomId is null)
+        {
+            problems.Add("Choose the room.");
+        }
+        if (input.StartDate is not { } start)
+        {
+            problems.Add("Enter the first day of care.");
+        }
+        else if (start < today || start > today.AddYears(3))
+        {
+            problems.Add("The first day should be from today to three years from now.");
+        }
+        if ((input.Days & CareDays.Weekdays) == CareDays.None || (input.Days & ~CareDays.Weekdays) != CareDays.None)
+        {
+            problems.Add("Choose at least one day of the week.");
+        }
+        if (input.AnswerBy is not { } answerBy)
+        {
+            problems.Add("Enter the last day the family can answer.");
+        }
+        else if (answerBy < today || (input.StartDate is { } first && answerBy > first))
+        {
+            problems.Add("The family should answer from today to the first day of care.");
+        }
+        return problems;
+    }
+
+    /// <summary>The state as the centre reads it.</summary>
+    public static string Describe(OfferState state) => state switch
+    {
+        OfferState.Open => "Waiting for the family",
+        OfferState.Accepted => "Accepted",
+        OfferState.Declined => "Declined; still on the waitlist",
+        OfferState.DeclinedAndLeft => "Declined, and left the waitlist",
+        OfferState.Lapsed => "Lapsed: not answered in time",
+        OfferState.Withdrawn => "Withdrawn",
+        _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
+    };
+}
+
+/// <summary>
+/// Offers of a place (Milestone 2.5, task 3). A centre's managers
+/// (<see cref="SetupAccess.CanManageEnrollment"/>) offer a waiting child a place in a room from a
+/// start date; the family gets an email with a private link (only its hash kept) and accepts or
+/// declines on their phone, signed out; an offer not answered by its answer-by day lapses. A place
+/// accepted takes the child off the waitlist; a family that declines chooses whether to stay on it.
+/// A room's places taken count its children and its open and accepted offers, and an offer that
+/// would go past the room's licensed capacity is refused.
+/// </summary>
+public sealed class OfferService(
+    IDbContextFactory<AlagaDbContext> dbFactory,
+    DbContextOptions<AlagaDbContext> options,
+    CurrentUser currentUser,
+    TimeProvider time,
+    IEmailSender email,
+    ILogger<OfferService> logger)
+{
+    /// <summary>The name the audit log shows for a family's answer.</summary>
+    public const string ActorName = "Offer link";
+
+    public const string NotAllowed = "You can't offer places at this centre.";
+
+    public const string NotOpen = "This offer can't be answered any more.";
+
+    /// <summary>The rooms at a centre, with places taken or promised.</summary>
+    public async Task<IReadOnlyList<OfferRoom>> RoomsAsync(Guid centreId, CancellationToken cancellationToken = default)
+    {
+        Require(centreId);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var today = await TodayAsync(db, centreId, cancellationToken);
+        var rooms = await db.Rooms.AsNoTracking().Where(r => r.CentreId == centreId).OrderBy(r => r.Name).ToListAsync(cancellationToken);
+        var taken = await TakenAsync(db, centreId, today, cancellationToken);
+        return rooms.Select(r => new OfferRoom(r.Id, r.Name, r.AgeGroup, r.LicensedCapacity, taken.GetValueOrDefault(r.Id))).ToList();
+    }
+
+    /// <summary>A centre's offers, newest first.</summary>
+    public async Task<IReadOnlyList<OfferRow>> OffersAsync(Guid centreId, CancellationToken cancellationToken = default)
+    {
+        Require(centreId);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var zoneId = await db.Centres.Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleOrDefaultAsync(cancellationToken);
+        if (zoneId is null)
+        {
+            return [];
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
+        var offers = await db.PlaceOffers.AsNoTracking()
+            .Where(o => o.CentreId == centreId)
+            .OrderByDescending(o => o.OfferedAtUtc)
+            .Select(o => new { Offer = o, Room = o.Room.Name, Closed = o.Inquiry.ClosedAtUtc != null })
+            .ToListAsync(cancellationToken);
+        return offers.Select(o => new OfferRow(
+            o.Offer.Id, o.Offer.InquiryId, o.Room, o.Offer.StartDate, o.Offer.Days, o.Offer.AnswerBy,
+            OfferRules.StateOf(o.Offer, o.Closed, today), TimeZoneInfo.ConvertTime(o.Offer.OfferedAtUtc, zone), o.Offer.OfferedByName,
+            o.Offer.AnsweredAtUtc is { } at ? TimeZoneInfo.ConvertTime(at, zone) : null)).ToList();
+    }
+
+    /// <summary>Offers a waiting child a place and emails the family the link to answer, on <paramref name="baseUri"/>.</summary>
+    public async Task<string?> OfferAsync(OfferInput input, string baseUri, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentException.ThrowIfNullOrEmpty(baseUri);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var inquiry = await db.Inquiries.Include(i => i.Centre).SingleOrDefaultAsync(i => i.Id == input.InquiryId, cancellationToken);
+        if (inquiry is null)
+        {
+            return WaitlistService.NotFound;
+        }
+        if (!SetupAccess.CanManageEnrollment(currentUser.User, inquiry.CentreId))
+        {
+            return NotAllowed;
+        }
+        if (inquiry.ClosedAtUtc is not null)
+        {
+            return "That child is no longer on the waitlist.";
+        }
+        var today = Today(inquiry.Centre.TimeZoneId);
+        if (OfferRules.Check(input, today) is { Count: > 0 } problems)
+        {
+            return string.Join(" ", problems);
+        }
+        var earlier = await db.PlaceOffers.AsNoTracking().Where(o => o.InquiryId == inquiry.Id).ToListAsync(cancellationToken);
+        if (earlier.Any(o => OfferRules.StateOf(o, childOffWaitlist: false, today) == OfferState.Open))
+        {
+            return "This child already has an offer waiting for an answer. Withdraw it first to offer another.";
+        }
+        var room = await db.Rooms.SingleOrDefaultAsync(r => r.Id == input.RoomId && r.CentreId == inquiry.CentreId, cancellationToken);
+        if (room is null)
+        {
+            return "Choose one of this centre's rooms.";
+        }
+        var taken = (await TakenAsync(db, inquiry.CentreId, today, cancellationToken)).GetValueOrDefault(room.Id);
+        if (taken >= room.LicensedCapacity)
+        {
+            return $"{room.Name} is full: its {room.LicensedCapacity} licensed places are taken by its children and the places offered in it.";
+        }
+
+        var (token, hash) = WaitlistLinks.Create();
+        var name = AlagaClaims.DisplayNameOf(currentUser.User);
+        name = name.Length == 0 ? inquiry.Centre.Name : name;
+        name = name.Length > PlaceOffer.MaxNameLength ? name[..PlaceOffer.MaxNameLength] : name;
+        var offer = new PlaceOffer
+        {
+            Id = Guid.NewGuid(), OrganisationId = inquiry.OrganisationId, CentreId = inquiry.CentreId, InquiryId = inquiry.Id,
+            RoomId = room.Id, StartDate = input.StartDate!.Value, Days = input.Days, AnswerBy = input.AnswerBy!.Value,
+            OfferedAtUtc = time.GetUtcNow(), OfferedByName = name, AnswerLinkHash = hash,
+        };
+        db.PlaceOffers.Add(offer);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var link = $"{baseUri.TrimEnd('/')}{Path(token)}";
+        try
+        {
+            await email.SendAsync(new EmailMessage(
+                inquiry.ParentEmail,
+                $"A place for {inquiry.ChildFirstName} at {inquiry.Centre.Name}",
+                $"{inquiry.Centre.Name} is offering {inquiry.ChildFirstName} a place in {room.Name} from "
+                + $"{offer.StartDate.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}, "
+                + $"{InquiryService.Describe(offer.Days)}.\n\n"
+                + $"Please accept or decline by the end of {offer.AnswerBy.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}: {link}\n"
+                + "If you don't answer by then, the offer lapses.", link), cancellationToken);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Without the email the family has no link, so the offer can't be answered: withdraw it.
+            logger.LogWarning(e, "The email for offer {OfferId} didn't go out; the offer is withdrawn", offer.Id);
+            offer.WithdrawnAtUtc = time.GetUtcNow();
+            offer.WithdrawnByName = name;
+            await db.SaveChangesAsync(CancellationToken.None);
+            return "The email to the family didn't go out, so the offer was withdrawn. Try again later.";
+        }
+        return null;
+    }
+
+    /// <summary>Withdraws an offer the family hasn't answered.</summary>
+    public async Task<string?> WithdrawAsync(Guid offerId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var offer = await db.PlaceOffers.Include(o => o.Inquiry).ThenInclude(i => i.Centre)
+            .SingleOrDefaultAsync(o => o.Id == offerId, cancellationToken);
+        if (offer is null)
+        {
+            return "That offer isn't there any more. Reload the page.";
+        }
+        if (!SetupAccess.CanManageEnrollment(currentUser.User, offer.CentreId))
+        {
+            return NotAllowed;
+        }
+        if (OfferRules.StateOf(offer, offer.Inquiry.ClosedAtUtc is not null, Today(offer.Inquiry.Centre.TimeZoneId)) != OfferState.Open)
+        {
+            return "Only an offer waiting for an answer can be withdrawn.";
+        }
+        var name = AlagaClaims.DisplayNameOf(currentUser.User);
+        offer.WithdrawnAtUtc = time.GetUtcNow();
+        offer.WithdrawnByName = name.Length == 0 ? offer.Inquiry.Centre.Name : name.Length > PlaceOffer.MaxNameLength ? name[..PlaceOffer.MaxNameLength] : name;
+        await db.SaveChangesAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>The offer behind a family's link, or null when the link isn't one of ours. Signed out.</summary>
+    public async Task<FamilyOffer?> FamilyOfferAsync(string? token, CancellationToken cancellationToken = default)
+    {
+        await using var db = SystemContext();
+        if (await FindAsync(db, token, cancellationToken) is not { } offer)
+        {
+            return null;
+        }
+        return new FamilyOffer(
+            offer.Centre.Name, offer.Inquiry.ChildFirstName, offer.Room.Name, offer.StartDate, offer.Days, offer.AnswerBy,
+            OfferRules.StateOf(offer, offer.Inquiry.ClosedAtUtc is not null, Today(offer.Centre.TimeZoneId)));
+    }
+
+    /// <summary>
+    /// The family's answer, from their link, signed out. Accepting takes the child off the waitlist;
+    /// declining keeps them on it unless the family says to take them off.
+    /// </summary>
+    public async Task<string?> AnswerAsync(string? token, OfferAnswer answer, CancellationToken cancellationToken = default)
+    {
+        if (!Enum.IsDefined(answer))
+        {
+            return "Choose to accept or decline.";
+        }
+        Guid organisationId;
+        Guid offerId;
+        await using (var system = SystemContext())
+        {
+            if (await FindAsync(system, token, cancellationToken) is not { } found)
+            {
+                return "This offer's link isn't right. Use the link in the centre's email.";
+            }
+            (organisationId, offerId) = (found.OrganisationId, found.Id);
+        }
+
+        await using var db = new AlagaDbContext(
+            options, new FixedTenantContext(TenantScope.ForOrganisation(organisationId)), new FixedAuditActor(null, ActorName), time);
+        var offer = await db.PlaceOffers.Include(o => o.Inquiry).Include(o => o.Room).Include(o => o.Centre)
+            .SingleAsync(o => o.Id == offerId, cancellationToken);
+        if (OfferRules.StateOf(offer, offer.Inquiry.ClosedAtUtc is not null, Today(offer.Centre.TimeZoneId)) != OfferState.Open)
+        {
+            return NotOpen;
+        }
+        var now = time.GetUtcNow();
+        offer.Answer = answer;
+        offer.AnsweredAtUtc = now;
+        var reason = answer switch
+        {
+            OfferAnswer.Accepted => $"Accepted a place in {offer.Room.Name} from {offer.StartDate.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}",
+            OfferAnswer.DeclinedAndLeft => "Declined a place and asked to come off the waitlist",
+            _ => null,
+        };
+        if (reason is not null)
+        {
+            offer.Inquiry.ClosedAtUtc = now;
+            offer.Inquiry.ClosedReason = reason.Length > Inquiry.MaxReasonLength ? reason[..Inquiry.MaxReasonLength] : reason;
+            offer.Inquiry.ClosedByName = offer.Inquiry.ParentName;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>The family's link to answer an offer.</summary>
+    public static string Path(string token) => $"/offer/{token}";
+
+    /// <summary>
+    /// Places taken or promised in each of a centre's rooms: its children, and its offers that are
+    /// open or accepted. Task 5 links an accepted offer to the child it becomes, so it isn't counted twice.
+    /// </summary>
+    private static async Task<Dictionary<Guid, int>> TakenAsync(AlagaDbContext db, Guid centreId, DateOnly today, CancellationToken cancellationToken)
+    {
+        var children = await db.Children.Where(c => c.CentreId == centreId && c.RoomId != null)
+            .GroupBy(c => c.RoomId!.Value)
+            .Select(g => new { Room = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Room, g => g.Count, cancellationToken);
+        var offers = await db.PlaceOffers.AsNoTracking().Where(o => o.CentreId == centreId)
+            .Select(o => new { Offer = o, Closed = o.Inquiry.ClosedAtUtc != null })
+            .ToListAsync(cancellationToken);
+        foreach (var o in offers)
+        {
+            if (OfferRules.StateOf(o.Offer, o.Closed, today) is OfferState.Open or OfferState.Accepted)
+            {
+                children[o.Offer.RoomId] = children.GetValueOrDefault(o.Offer.RoomId) + 1;
+            }
+        }
+        return children;
+    }
+
+    private static Task<PlaceOffer?> FindAsync(AlagaDbContext db, string? token, CancellationToken cancellationToken) =>
+        WaitlistLinks.HashOf(token) is { } hash
+            ? db.PlaceOffers.AsNoTracking().Include(o => o.Centre).Include(o => o.Inquiry).Include(o => o.Room)
+                .SingleOrDefaultAsync(o => o.AnswerLinkHash == hash, cancellationToken)
+            : Task.FromResult<PlaceOffer?>(null);
+
+    private async Task<DateOnly> TodayAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
+    {
+        var zone = await db.Centres.Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleOrDefaultAsync(cancellationToken);
+        return zone is null ? DateOnly.MinValue : Today(zone);
+    }
+
+    private void Require(Guid centreId)
+    {
+        if (!SetupAccess.CanManageEnrollment(currentUser.User, centreId))
+        {
+            throw new InvalidOperationException(NotAllowed);
+        }
+    }
+
+    private DateOnly Today(string timeZoneId) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+
+    private AlagaDbContext SystemContext() =>
+        new(options, new FixedTenantContext(TenantScope.System), FixedAuditActor.System, time);
+}
