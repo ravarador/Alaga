@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206001924_StartDate";
+    public override string LastMigrationId => "20261206010115_MenuPublications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1212,6 +1212,45 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_MenuItems_Food", "LEN([Food]) > 0");
                     });
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.MenuPublication", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("Month")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("PublishedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PublishedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "Month")
+                    .IsUnique();
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("MenuPublications", t =>
+                    {
+                        t.HasTrigger("TR_MenuPublications_Stays");
+
+                        t.HasCheckConstraint("CK_MenuPublications_Month", "DAY([Month]) = 1");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Message", b =>
@@ -2773,6 +2812,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.MenuItem", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.MenuPublication", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
                     .WithMany()

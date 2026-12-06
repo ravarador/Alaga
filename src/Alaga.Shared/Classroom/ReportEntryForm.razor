@@ -43,6 +43,13 @@
             {
                 <p class="hint" data-testid="menu-prefilled">From today's menu.</p>
             }
+            @* Milestone 2.6, task 1: a food that may go against a child's allergy or dietary need. *@
+            @foreach (var (name, conflict) in Conflicts())
+            {
+                <p class="@(conflict.IsSevere ? "conflict severe" : "conflict")" role="alert" data-testid="menu-conflict-warning">
+                    Check before serving: @name has @(conflict.IsSevere ? "a severe " : "a ")@conflict.Kind.ToLowerInvariant(), @conflict.AlertName ("@conflict.Word").
+                </p>
+            }
             break;
         case ReportEntryKind.Drink:
             <label for="@Id("ml")">Amount (ml)</label>
@@ -121,6 +128,16 @@
 
     /// <summary>How many children the entry is for, when more than one.</summary>
     [Parameter] public int ForCount { get; set; } = 1;
+
+    /// <summary>The children the entry is for, so a meal that may go against one's allergy or dietary need is flagged.</summary>
+    [Parameter] public IReadOnlyCollection<Guid>? ChildIds { get; set; }
+
+    private IEnumerable<(string Name, Alaga.Shared.Children.MenuConflict Conflict)> Conflicts() =>
+        ChildIds is null || string.IsNullOrWhiteSpace(text)
+            ? []
+            : State.Day.Children
+                .Where(c => ChildIds.Contains(c.Id))
+                .SelectMany(c => Alaga.Shared.Children.MenuConflicts.Find(text, c.Badges).Select(k => (c.Name, k)));
 
     /// <summary>
     /// The entry, checked, with no child: the room screen gives each child their own copy with its

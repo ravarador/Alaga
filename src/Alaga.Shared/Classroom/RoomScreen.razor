@@ -191,7 +191,7 @@ else
             }
             @if (bulkReport && selected.Count > 0)
             {
-                <ReportEntryForm IdPrefix="bulk" State="state" ForCount="selected.Count"
+                <ReportEntryForm IdPrefix="bulk" State="state" ForCount="selected.Count" ChildIds="selected"
                                  OnSave="entry => RecordForSelected(entry, room)" OnCancel="() => bulkReport = false" />
             }
 

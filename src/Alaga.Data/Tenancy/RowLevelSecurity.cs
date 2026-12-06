@@ -60,5 +60,6 @@ public static class RowLevelSecurity
         ("Inquiries", "OrganisationId"),
         ("PlaceOffers", "OrganisationId"),
         ("EnrollmentForms", "OrganisationId"),
+        ("MenuPublications", "OrganisationId"),
     ];
 }

@@ -42,3 +42,18 @@ button {
     color: #57606a;
     font-size: 0.9rem;
 }
+
+/* Milestone 2.6, task 1: a meal that may go against a child's allergy or dietary need. */
+.conflict {
+    margin: 0.25rem 0;
+    padding: 0.4rem 0.6rem;
+    border-radius: 6px;
+    background: #fff8f0;
+    color: #9a4b00;
+    font-weight: 600;
+}
+
+.conflict.severe {
+    background: #ffebe9;
+    color: #a40e26;
+}

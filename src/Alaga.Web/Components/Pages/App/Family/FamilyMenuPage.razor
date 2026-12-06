@@ -1,0 +1,61 @@
+@page "/app/family/menu"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Shared.Reports
+@using Alaga.Web.Menus
+@inject MenuMonths MenuData
+
+@* Milestone 2.6, task 1: the centre's menu for this month and next, once published, with the meals
+   that may go against the family's own children's allergies or dietary needs. Server-rendered. *@
+
+<PageTitle>Menu · @Product.Name</PageTitle>
+<p class="back"><a href="app/family">← My children</a></p>
+<h1>Menu</h1>
+
+@if (months.Count == 0)
+{
+    <p data-testid="family-no-menu">The centre hasn't published a menu for this month or next yet.</p>
+}
+@foreach (var month in months)
+{
+    <section class="menu-month" data-testid="family-menu-month" aria-labelledby="@($"month-{month.Month:yyyyMM}")">
+        <h2 id="@($"month-{month.Month:yyyyMM}")">@month.CentreName, @month.MonthText</h2>
+        @if (month.Conflicts.Count > 0)
+        {
+            <div class="conflicts" role="note" data-testid="family-menu-conflicts">
+                <p><strong>Meals to ask the centre about</strong>, as their names match your child's allergies or dietary needs:</p>
+                <ul>
+                    @foreach (var row in month.Conflicts)
+                    {
+                        <li data-testid="family-menu-conflict">
+                            @row.Date.ToString("ddd, MMM d", CultureInfo.InvariantCulture), @ReportWords.Meal(row.Meal).ToLowerInvariant():
+                            @row.Food. @row.ChildName: @row.Conflict.AlertName
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+        <ul class="days">
+            @foreach (var day in month.Meals.GroupBy(m => m.Date))
+            {
+                <li data-testid="family-menu-day">
+                    <strong>@day.Key.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)</strong>
+                    <ul>
+                        @foreach (var meal in day)
+                        {
+                            var flagged = month.Conflicts.Any(c => c.Date == meal.Date && c.Meal == meal.Meal);
+                            <li class="@(flagged ? "flagged" : "")">@ReportWords.Meal(meal.Meal): @meal.Food@(flagged ? " ⚠" : "")</li>
+                        }
+                    </ul>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<FamilyMenuMonth> months = [];
+
+    protected override async Task OnInitializedAsync() => months = await MenuData.FamilyAsync();
+}

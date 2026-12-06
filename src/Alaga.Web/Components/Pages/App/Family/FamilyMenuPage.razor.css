@@ -1,0 +1,36 @@
+.menu-month {
+    margin: 1.5rem 0;
+}
+
+.conflicts {
+    margin: 0.75rem 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid #f0b37e;
+    border-radius: 8px;
+    background: #fff8f0;
+}
+
+.conflicts ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
+}
+
+.days {
+    list-style: none;
+    padding: 0;
+}
+
+.days > li {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #d0d7de;
+}
+
+.days ul {
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
+}
+
+.flagged {
+    color: #9a4b00;
+    font-weight: 600;
+}

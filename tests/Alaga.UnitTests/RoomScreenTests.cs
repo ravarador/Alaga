@@ -702,6 +702,35 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void AMealThatMayGoAgainstAChildsAllergy_IsFlaggedBeforeServing()
+    {
+        // Milestone 2.6, task 1: Toddler 1 has a severe peanut allergy.
+        store.Day = store.Day with { Menu = [new MenuMeal(MealKind.Lunch, "Peanut butter toast")] };
+        time.Advance(TimeSpan.FromHours(2)); // 12:00 in Toronto
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        Button(screen, "Add an entry").Click();
+        var warning = screen.Find("[data-testid=menu-conflict-warning]");
+        Assert.Equal("Check before serving: Toddler 1 has a severe allergy, Peanuts (\"peanut\").", warning.TextContent.Trim());
+        Assert.Contains("severe", warning.ClassList);
+
+        // Another food on the form: no warning.
+        screen.Find("[data-testid=report] [id$='-text']").Change("Apple slices");
+        Assert.Empty(screen.FindAll("[data-testid=menu-conflict-warning]"));
+        Button(screen, "Cancel").Click();
+
+        // For several children at once, only the one with the allergy is named.
+        screen.Find("input[aria-label='Select Toddler 1']").Change(true);
+        screen.Find("input[aria-label='Select Toddler 2']").Change(true);
+        Button(screen, "Add to the report of selected").Click();
+        Assert.Equal(["Check before serving: Toddler 1 has a severe allergy, Peanuts (\"peanut\")."],
+            screen.FindAll("[data-testid=menu-conflict-warning]").Select(w => w.TextContent.Trim()));
+    }
+
+    [Fact]
     public void AFamilysNewMessages_ShowAsACount_AndOpeningThemShowsTheConversation_AndMarksThemRead()
     {
         // Milestone 1.5, task 1: the tablet shows how many messages each family sent that nobody opened.
