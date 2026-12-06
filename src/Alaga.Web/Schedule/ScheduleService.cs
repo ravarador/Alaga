@@ -37,14 +37,22 @@ public sealed record ScheduleStaff(Guid Id, string FullName, StaffKind Kind, IRe
 
 /// <summary>
 /// A centre's week, Monday to Friday, with the staff working there that week and the day today at
-/// the centre; each day's ratio check (task 3), and the children it can't count, who have no usual week.
+/// the centre; each day's ratio check (task 3), and the children it can't count, who have no usual
+/// week; the time off requests waiting for a decision, and the approved time off in the week (task 5).
 /// </summary>
 public sealed record ScheduleWeek(
     Guid CentreId, string CentreName, DateOnly Monday, DateOnly Today, IReadOnlyList<DateOnly> Days,
     IReadOnlyList<ScheduleRoom> Rooms, IReadOnlyList<ScheduleStaff> Staff,
-    IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted)
+    IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted,
+    IReadOnlyList<TimeOffRow> Waiting, IReadOnlyList<TimeOffRow> TimeOff)
 {
     public IEnumerable<ShiftRow> Shifts => Staff.SelectMany(s => s.Shifts);
+
+    /// <summary>Whether the staff member has approved time off that day.</summary>
+    public bool IsOff(Guid staffId, DateOnly day) => TimeOff.Any(t => t.StaffId == staffId && t.Covers(day));
+
+    /// <summary>The shifts on approved time off: gaps to fill.</summary>
+    public IEnumerable<ShiftRow> Gaps => Shifts.Where(s => IsOff(s.StaffId, s.Day));
 }
 
 /// <summary>A shift to plan. A null room is a shift in no room.</summary>
@@ -158,6 +166,13 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Select(r => new ScheduleRoom(r.Id, r.Name))
             .ToListAsync(cancellationToken);
         var shifts = await ShiftsAsync(db, centreId, monday, friday, cancellationToken);
+        // Task 5: requests still waiting, whatever their week, and the approved time off in this one.
+        var waiting = (await TimeOffService.RequestsAsync(db,
+                r => r.CentreId == centreId && r.State == TimeOffState.Requested && r.LastDay >= today, cancellationToken))
+            .OrderBy(r => r.FirstDay).ThenBy(r => r.RequestedAtUtc).ToList();
+        var timeOff = (await TimeOffService.RequestsAsync(db,
+                r => r.CentreId == centreId && r.State == TimeOffState.Approved && r.FirstDay <= friday && r.LastDay >= monday, cancellationToken))
+            .OrderBy(r => r.FirstDay).ThenBy(r => r.StaffName, StringComparer.CurrentCultureIgnoreCase).ToList();
         var staff = await db.Staff.AsNoTracking()
             .Where(s => s.CentreId == centreId && (s.StartDate == null || s.StartDate <= friday) && (s.EndDate == null || s.EndDate >= monday))
             .Select(s => new { s.Id, s.FullName, s.Kind })
@@ -170,13 +185,15 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             staff.AddRange(await db.Staff.AsNoTracking().Where(s => others.Contains(s.Id)).Select(s => new { s.Id, s.FullName, s.Kind }).ToListAsync(cancellationToken));
         }
         var days = Enumerable.Range(0, PlannerRules.DaysShown).Select(monday.AddDays).ToList();
-        var (checks, uncounted) = await CheckAsync(db, centre, days, shifts, cancellationToken);
+        // A shift on approved time off is a gap: nobody works it, so the ratio check doesn't count it.
+        var worked = shifts.Where(s => !timeOff.Any(t => t.StaffId == s.StaffId && t.Covers(s.Day))).ToList();
+        var (checks, uncounted) = await CheckAsync(db, centre, days, worked, cancellationToken);
         return new ScheduleWeek(centreId, centre.Name, monday, today, days,
             rooms,
             staff.OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
                 .Select(s => new ScheduleStaff(s.Id, s.FullName, s.Kind, shifts.Where(x => x.StaffId == s.Id).OrderBy(x => x.Day).ThenBy(x => x.StartsAt).ToList()))
                 .ToList(),
-            checks, uncounted);
+            checks, uncounted, waiting, timeOff);
     }
 
     /// <summary>
@@ -244,6 +261,12 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             ? (await ShiftsAsync(db, centreId, day, day, cancellationToken)).Where(s => s.StaffId == member.Id).ToList()
             : [];
         problems.InsertRange(0, ScheduleRules.Check(input, member, sameDay, TodayAt(centre.TimeZoneId)));
+        if (problems.Count == 0 && input.Day is { } offDay
+            && await db.TimeOffRequests.AnyAsync(r => r.StaffMemberId == member!.Id && r.State == TimeOffState.Approved
+                && r.FirstDay <= offDay && r.LastDay >= offDay, cancellationToken))
+        {
+            problems.Add($"{member!.FullName} has time off on {PlannerRules.Day(offDay)}.");
+        }
         if (problems.Count > 0)
         {
             return problems;
@@ -286,7 +309,7 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
 
     /// <summary>
     /// Copies the week before's shifts into the week <paramref name="monday"/> starts, for the days
-    /// from today on, for staff still working there that day and with no shift that day yet. The
+    /// from today on, for staff still working there that day with no shift that day yet and not on approved time off. The
     /// number of shifts copied, or null when the centre isn't the person's to schedule.
     /// </summary>
     public async Task<int?> CopyWeekBeforeAsync(Guid centreId, DateOnly monday, CancellationToken cancellationToken = default)
@@ -311,6 +334,11 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .ToHashSet();
         var staff = await db.Staff.AsNoTracking().Where(s => s.CentreId == centreId)
             .ToDictionaryAsync(s => s.Id, s => (s.StartDate, s.EndDate), cancellationToken);
+        // Task 5: no shift is copied onto approved time off.
+        var timeOff = await db.TimeOffRequests.AsNoTracking()
+            .Where(r => r.CentreId == centreId && r.State == TimeOffState.Approved && r.FirstDay <= friday && r.LastDay >= monday)
+            .Select(r => new { r.StaffMemberId, r.FirstDay, r.LastDay })
+            .ToListAsync(cancellationToken);
         var now = time.GetUtcNow();
         var name = NameOf();
         var copied = 0;
@@ -318,7 +346,8 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
         {
             var day = shift.Day.AddDays(7);
             if (day < today || taken.Contains((shift.StaffMemberId, day))
-                || !staff.TryGetValue(shift.StaffMemberId, out var dates) || dates.StartDate > day || dates.EndDate < day)
+                || !staff.TryGetValue(shift.StaffMemberId, out var dates) || dates.StartDate > day || dates.EndDate < day
+                || timeOff.Any(t => t.StaffMemberId == shift.StaffMemberId && t.FirstDay <= day && day <= t.LastDay))
             {
                 continue;
             }

@@ -109,6 +109,8 @@ public class AlagaDbContext(
 
     public DbSet<TimePunch> TimePunches => Set<TimePunch>();
 
+    public DbSet<TimeOffRequest> TimeOffRequests => Set<TimeOffRequest>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1058,6 +1060,46 @@ public class AlagaDbContext(
                 t.HasTrigger("TR_TimePunches_Stays");
                 t.HasCheckConstraint("CK_TimePunches_RecordedByName", "LEN([RecordedByName]) > 0");
             });
+
+        modelBuilder.Entity<TimeOffRequest>(entity =>
+        {
+            // Decided once: the trigger refuses deletes, and changes to a request already decided
+            // (Milestone 3.4, task 5).
+            entity.ToTable("TimeOffRequests", t =>
+            {
+                t.HasTrigger("TR_TimeOffRequests_Decided");
+                t.HasCheckConstraint("CK_TimeOffRequests_Days", "[FirstDay] <= [LastDay]");
+                t.HasCheckConstraint("CK_TimeOffRequests_RequestedByName", "LEN([RequestedByName]) > 0");
+                t.HasCheckConstraint("CK_TimeOffRequests_Decision",
+                    "([State] = 'Requested' AND [DecidedAtUtc] IS NULL AND [DecidedByName] IS NULL) OR "
+                    + "([State] IN ('Approved', 'Declined') AND [DecidedAtUtc] IS NOT NULL AND LEN([DecidedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Note).HasMaxLength(TimeOffRequest.MaxNoteLength);
+            entity.Property(e => e.RequestedByName).HasMaxLength(TimeOffRequest.MaxNameLength);
+            entity.Property(e => e.DecidedByName).HasMaxLength(TimeOffRequest.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the staff member must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A centre's requests by day, and a staff member's.
+            entity.HasIndex(e => new { e.CentreId, e.LastDay });
+            entity.HasIndex(e => new { e.StaffMemberId, e.LastDay });
+        });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
             entity.Property(e => e.RecordedByName).HasMaxLength(TimePunch.MaxNameLength);

@@ -1,0 +1,105 @@
+@using Alaga.Data.Entities
+@using Alaga.Web.Schedule
+@inject TimeOffService TimeOffData
+
+@* Milestone 3.4, task 5: on an unlocked classroom tablet, the staff member who unlocked it with
+   their PIN asks for days off and sees what was decided. Each request carries an id made when the
+   form is shown, so a request sent twice is recorded once. *@
+
+<details class="time-off" data-testid="time-off">
+    <summary>Time off@(Summary)</summary>
+    @if (mine is null)
+    {
+        <p class="muted">Loading your time off…</p>
+    }
+    else
+    {
+        @if (mine.Requests.Count == 0)
+        {
+            <p class="muted" data-testid="time-off-none">You haven't asked for any time off to come.</p>
+        }
+        else
+        {
+            <ul class="time-off-list">
+                @foreach (var request in mine.Requests)
+                {
+                    <li data-testid="time-off-request">
+                        <span data-testid="time-off-days">@request.Days</span>:
+                        <span class="state @request.State.ToString().ToLowerInvariant()" data-testid="time-off-state">@TimeOffRules.StateText(request.State)</span>
+                        @if (request.Note is { } note)
+                        {
+                            <span class="muted"> (@note)</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        <form class="time-off-form" data-testid="time-off-form" @onsubmit="AskAsync">
+            <label>
+                First day off
+                <input type="date" @bind="firstDay" min="@mine.Today.ToString("yyyy-MM-dd")" />
+            </label>
+            <label>
+                Last day off
+                <input type="date" @bind="lastDay" min="@mine.Today.ToString("yyyy-MM-dd")" />
+            </label>
+            <label class="note">
+                Note for the director (optional)
+                <input type="text" @bind="note" maxlength="@TimeOffRequest.MaxNoteLength" />
+            </label>
+            <button type="submit" disabled="@busy">Ask for time off</button>
+        </form>
+        @if (problems.Count > 0)
+        {
+            <ul class="problems" role="alert" data-testid="time-off-problems">
+                @foreach (var problem in problems)
+                {
+                    <li>@problem</li>
+                }
+            </ul>
+        }
+        @if (message is not null)
+        {
+            <p class="time-off-message" role="status" data-testid="time-off-message">@message</p>
+        }
+    }
+</details>
+
+@code {
+    private TabletTimeOff? mine;
+    private Guid requestId = Guid.NewGuid();
+    private DateOnly? firstDay;
+    private DateOnly? lastDay;
+    private string? note;
+    private IReadOnlyList<string> problems = [];
+    private string? message;
+    private bool busy;
+
+    private string Summary => mine?.Requests.Count(r => r.State == TimeOffState.Requested) is int waiting and > 0
+        ? $" ({waiting} waiting)"
+        : "";
+
+    protected override async Task OnInitializedAsync() => mine = await TimeOffData.MineAsync();
+
+    private async Task AskAsync()
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            problems = await TimeOffData.RequestAsync(requestId, new TimeOffInput(firstDay, lastDay ?? firstDay, note));
+            if (problems.Count == 0)
+            {
+                message = $"Asked for {TimeOffRules.Days(firstDay!.Value, (lastDay ?? firstDay).Value)}. The director will decide.";
+                requestId = Guid.NewGuid();
+                firstDay = lastDay = null;
+                note = null;
+            }
+            mine = await TimeOffData.MineAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

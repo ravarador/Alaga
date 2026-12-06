@@ -26,6 +26,7 @@
                 <button type="submit">Lock</button>
             </form>
         </header>
+        <TimeOff />
         <main class="tablet-main" data-render-mode="@(RendererInfo.IsInteractive ? "interactive" : "static")">
             <RoomScreen LockedUrl="@TabletAuthentication.UnlockPath" />
         </main>

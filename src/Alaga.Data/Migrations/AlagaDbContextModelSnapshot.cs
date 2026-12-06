@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206081323_TimePunches";
+    public override string LastMigrationId => "20261206082400_TimeOffRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2875,6 +2875,77 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.TimeOffRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("DecidedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("DecidedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("FirstDay")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly>("LastDay")
+                    .HasColumnType("date");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RequestedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RequestedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("StaffMemberId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<Guid?>("TabletId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "LastDay");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "StaffMemberId");
+
+                b.HasIndex("StaffMemberId", "LastDay");
+
+                b.ToTable("TimeOffRequests", t =>
+                    {
+                        t.HasTrigger("TR_TimeOffRequests_Decided");
+
+                        t.HasCheckConstraint("CK_TimeOffRequests_Days", "[FirstDay] <= [LastDay]");
+
+                        t.HasCheckConstraint("CK_TimeOffRequests_Decision", "([State] = 'Requested' AND [DecidedAtUtc] IS NULL AND [DecidedByName] IS NULL) OR ([State] IN ('Approved', 'Declined') AND [DecidedAtUtc] IS NOT NULL AND LEN([DecidedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_TimeOffRequests_RequestedByName", "LEN([RequestedByName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.TimePunch", b =>
             {
                 b.Property<Guid>("Id")
@@ -3998,6 +4069,29 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .WithMany()
                     .HasForeignKey("CentreId", "TabletId")
                     .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.StaffMember", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "StaffMemberId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.TimeOffRequest", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 

@@ -1,0 +1,59 @@
+/* Milestone 3.4, task 5: asking for time off, under the tablet's header. */
+.time-off {
+    margin: 0 1rem 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+}
+
+.time-off summary {
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 2rem;
+}
+
+.time-off-list {
+    margin: 0.5rem 0;
+    padding-left: 1.25rem;
+}
+
+.state.approved {
+    color: #1a7f37;
+    font-weight: 600;
+}
+
+.state.declined {
+    color: #b42318;
+    font-weight: 600;
+}
+
+.time-off-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 1rem;
+}
+
+.time-off-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.time-off-form .note {
+    flex: 1 1 16rem;
+}
+
+.time-off-form input,
+.time-off-form button {
+    min-height: 2.75rem;
+    font-size: 1rem;
+}
+
+.time-off-message {
+    color: #1a7f37;
+}
+
+.problems {
+    color: #b42318;
+}
