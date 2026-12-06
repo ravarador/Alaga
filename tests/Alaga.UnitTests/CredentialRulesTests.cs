@@ -1,4 +1,5 @@
-using Alaga.Data.Entities;
+﻿using Alaga.Data.Entities;
+using Alaga.Web.Localization;
 using Alaga.Web.Staff;
 
 namespace Alaga.UnitTests;
@@ -147,5 +148,26 @@ public class CredentialRulesTests
             flagged.AddRange(states.Where(s => s.Flag is not null).Select(s => $"{member.FullName}: {s.Flag}"));
         }
         Assert.Equal([$"Liam Fraser: First aid: due {CredentialRules.Day(seededOn.AddDays(20))}", "Jordan Lee: First aid: overdue"], flagged);
+    }
+
+    // ---- In French (Milestone 4.4, task 5c) ----
+
+    [Fact]
+    public void FlagsAndStates_ReadInFrench_WhileFrenchIsChosen()
+    {
+        // A flag is worded as it is shown, so in the language shown then.
+        var missing = Educator(StaffCredentialKind.FirstAid);
+        var (missingFlag, missingText, soonFlag, soonText, problems) = Languages.In(Languages.French, () =>
+        {
+            var soon = Educator(StaffCredentialKind.FirstAid, Row(StaffCredentialKind.FirstAid, new(2024, 1, 31), Today.AddDays(30)));
+            return (missing.Flag, Educator(StaffCredentialKind.FirstAid).Text, soon.Flag, soon.Text,
+                CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, null, null, null, null), Today));
+        });
+        Assert.Equal("Secourisme : manquant", missingFlag);
+        Assert.StartsWith("Aucun au dossier. Le par. 58(2) du Règl. de l'Ont. 137/15", missingText);
+        Assert.Equal("Secourisme : dû le 6 janvier 2027", soonFlag);
+        Assert.Equal("Expire le 6 janvier 2027.", soonText);
+        Assert.Equal(["Entrez la date : certifié le.", "Entrez la date d'expiration du certificat, telle qu'elle y est imprimée."], problems);
+        Assert.Equal("First aid: missing", Languages.In(Languages.English, () => missing.Flag));
     }
 }

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
@@ -8,6 +8,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Planner;
 using Alaga.Web.Staff;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Schedule;
 
@@ -25,8 +26,9 @@ public sealed record ShiftRow(Guid Id, Guid StaffId, Guid? RoomId, string? RoomN
 
     /// <summary>"Busy Bees, 7:00 AM to 3:00 PM, 30 min break".</summary>
     public string Text =>
-        $"{RoomName ?? "No room"}, {ScheduleRules.Time(StartsAt)} to {ScheduleRules.Time(EndsAt)}"
-        + (BreakMinutes > 0 ? $", {BreakMinutes} min break" : "");
+        (BreakMinutes > 0
+            ? Words.Of("{0}, {1} to {2}, {3} min break", RoomName ?? Words.Of("No room"), ScheduleRules.Time(StartsAt), ScheduleRules.Time(EndsAt), BreakMinutes)
+            : Words.Of("{0}, {1} to {2}", RoomName ?? Words.Of("No room"), ScheduleRules.Time(StartsAt), ScheduleRules.Time(EndsAt)));
 }
 
 /// <summary>A staff member's week: their shifts and paid hours.</summary>
@@ -61,7 +63,7 @@ public sealed record ShiftInput(Guid? StaffId, DateOnly? Day, Guid? RoomId, Time
 /// <summary>The rules for planning shifts (Milestone 3.4, task 2).</summary>
 public static class ScheduleRules
 {
-    public static string Time(TimeOnly time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture);
+    public static string Time(TimeOnly time) => Dates.Format(time, "h:mm tt");
 
     /// <summary>Paid minutes: from start to end, less the break.</summary>
     public static int Minutes(TimeOnly startsAt, TimeOnly endsAt, int breakMinutes) =>
@@ -81,37 +83,37 @@ public static class ScheduleRules
         var problems = new List<string>();
         if (member is null)
         {
-            problems.Add("Choose who works.");
+            problems.Add(Words.Of("Choose who works."));
         }
         if (input.Day is not { } day)
         {
-            problems.Add("Choose the day.");
+            problems.Add(Words.Of("Choose the day."));
         }
         else if (day < today)
         {
-            problems.Add("That day has passed: plan from today on.");
+            problems.Add(Words.Of("That day has passed: plan from today on."));
         }
         else if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
         {
-            problems.Add("Choose a weekday.");
+            problems.Add(Words.Of("Choose a weekday."));
         }
         else if (member is not null && (member.StartDate > day || member.EndDate < day))
         {
-            problems.Add($"{member.FullName} doesn't work here on {PlannerRules.Day(day)}.");
+            problems.Add(Words.Of("{0} doesn't work here on {1}.", member.FullName, PlannerRules.Day(day)));
         }
         if (input.StartsAt is not { } starts || input.EndsAt is not { } ends)
         {
-            problems.Add("Enter when the shift starts and ends.");
+            problems.Add(Words.Of("Enter when the shift starts and ends."));
             return problems;
         }
         if (starts >= ends)
         {
-            problems.Add("The shift must start before it ends.");
+            problems.Add(Words.Of("The shift must start before it ends."));
             return problems;
         }
         if (input.BreakMinutes is not { } breakMinutes || breakMinutes < 0 || breakMinutes >= (ends - starts).TotalMinutes)
         {
-            problems.Add("The break must be 0 or more minutes, and shorter than the shift.");
+            problems.Add(Words.Of("The break must be 0 or more minutes, and shorter than the shift."));
         }
         if (member is not null && sameDay.FirstOrDefault(s => s.StartsAt < ends && starts < s.EndsAt) is { } overlap)
         {
@@ -247,7 +249,7 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
         var centre = await CentreAsync(db, centreId, cancellationToken);
         if (centre is null)
         {
-            return [CentreNotFound];
+            return [Words.Of(CentreNotFound)];
         }
         var member = input.StaffId is { } staffId
             ? await db.Staff.AsNoTracking().SingleOrDefaultAsync(s => s.Id == staffId && s.CentreId == centreId, cancellationToken)
@@ -255,7 +257,7 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
         var problems = new List<string>();
         if (input.RoomId is { } roomId && !await db.Rooms.AnyAsync(r => r.Id == roomId && r.CentreId == centreId, cancellationToken))
         {
-            problems.Add("Choose a room at this centre, or no room.");
+            problems.Add(Words.Of("Choose a room at this centre, or no room."));
         }
         var sameDay = member is not null && input.Day is { } day
             ? (await ShiftsAsync(db, centreId, day, day, cancellationToken)).Where(s => s.StaffId == member.Id).ToList()
@@ -265,7 +267,7 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             && await db.TimeOffRequests.AnyAsync(r => r.StaffMemberId == member!.Id && r.State == TimeOffState.Approved
                 && r.FirstDay <= offDay && r.LastDay >= offDay, cancellationToken))
         {
-            problems.Add($"{member!.FullName} has time off on {PlannerRules.Day(offDay)}.");
+            problems.Add(Words.Of("{0} has time off on {1}.", member!.FullName, PlannerRules.Day(offDay)));
         }
         if (problems.Count > 0)
         {
@@ -296,11 +298,11 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
         var shift = await db.StaffShifts.SingleOrDefaultAsync(s => s.Id == shiftId, cancellationToken);
         if (shift is null || await CentreAsync(db, shift.CentreId, cancellationToken) is not { } centre)
         {
-            return ShiftNotFound;
+            return Words.Of(ShiftNotFound);
         }
         if (shift.Day < TodayAt(centre.TimeZoneId))
         {
-            return ShiftPassed;
+            return Words.Of(ShiftPassed);
         }
         db.StaffShifts.Remove(shift);
         await db.SaveChangesAsync(cancellationToken);

@@ -4,6 +4,7 @@ using Alaga.Data.Entities;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Staff;
 
@@ -74,7 +75,7 @@ public sealed class StaffService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         RequireManager(input.CentreId);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == input.CentreId, cancellationToken)
-            ?? throw new StaffRefusedException("That centre wasn't found.");
+            ?? throw new StaffRefusedException(Words.Of("That centre wasn't found."));
         var member = new StaffMember
         {
             Id = Guid.NewGuid(),
@@ -95,7 +96,7 @@ public sealed class StaffService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         var member = await db.Staff.SingleOrDefaultAsync(s => s.Id == staffId, cancellationToken);
         if (member is null || !StaffAccess.CanManage(currentUser.User, member.CentreId))
         {
-            throw new StaffRefusedException("That staff member wasn't found.");
+            throw new StaffRefusedException(Words.Of("That staff member wasn't found."));
         }
         if (input.CentreId != member.CentreId)
         {
@@ -103,7 +104,7 @@ public sealed class StaffService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             RequireManager(input.CentreId);
             if (!await db.Centres.AnyAsync(c => c.Id == input.CentreId, cancellationToken))
             {
-                throw new StaffRefusedException("That centre wasn't found.");
+                throw new StaffRefusedException(Words.Of("That centre wasn't found."));
             }
             member.CentreId = input.CentreId;
         }
@@ -113,24 +114,24 @@ public sealed class StaffService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
 
     public static string KindText(StaffKind kind) => kind switch
     {
-        StaffKind.Employee => "Employee",
-        StaffKind.Supervisor => "Supervisor",
-        StaffKind.StudentEmployee => "Student who is an employee",
-        StaffKind.StudentOrVolunteer => "Student or volunteer (not an employee)",
-        StaffKind.ResourceConsultant => "Resource consultant",
-        StaffKind.DutyParent => "Duty parent (co-operative)",
-        StaffKind.Other => "Other staff, such as a cook",
+        StaffKind.Employee => Words.Of("Employee"),
+        StaffKind.Supervisor => Words.Of("Supervisor"),
+        StaffKind.StudentEmployee => Words.Of("Student who is an employee"),
+        StaffKind.StudentOrVolunteer => Words.Of("Student or volunteer (not an employee)"),
+        StaffKind.ResourceConsultant => Words.Of("Resource consultant"),
+        StaffKind.DutyParent => Words.Of("Duty parent (co-operative)"),
+        StaffKind.Other => Words.Of("Other staff, such as a cook"),
         _ => kind.ToString(),
     };
 
     public static string QualificationText(StaffQualification qualification) => qualification switch
     {
-        StaffQualification.None => "Not qualified",
-        StaffQualification.RegisteredEarlyChildhoodEducator => "Registered early childhood educator (RECE)",
-        StaffQualification.DirectorApproved => "Approved by a Ministry director",
-        StaffQualification.ChildAndYouthCare => "Child and youth care diploma or degree (school age groups)",
-        StaffQualification.RecreationAndLeisure => "Recreation and leisure diploma or degree (school age groups)",
-        StaffQualification.OntarioCertifiedTeacher => "Ontario certified teacher (school age groups)",
+        StaffQualification.None => Words.Of("Not qualified"),
+        StaffQualification.RegisteredEarlyChildhoodEducator => Words.Of("Registered early childhood educator (RECE)"),
+        StaffQualification.DirectorApproved => Words.Of("Approved by a Ministry director"),
+        StaffQualification.ChildAndYouthCare => Words.Of("Child and youth care diploma or degree (school age groups)"),
+        StaffQualification.RecreationAndLeisure => Words.Of("Recreation and leisure diploma or degree (school age groups)"),
+        StaffQualification.OntarioCertifiedTeacher => Words.Of("Ontario certified teacher (school age groups)"),
         _ => qualification.ToString(),
     };
 
@@ -145,12 +146,12 @@ public sealed class StaffService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         var email = Clean(input.Email, "the email address", StaffMember.MaxEmailLength);
         if (email is not null && !System.Net.Mail.MailAddress.TryCreate(email, out _))
         {
-            throw new StaffRefusedException("Check the email address.");
+            throw new StaffRefusedException(Words.Of("Check the email address."));
         }
         member.Email = email;
         if (!Enum.IsDefined(input.Kind) || !Enum.IsDefined(input.Qualification))
         {
-            throw new StaffRefusedException("Choose a kind of staff and a qualification from the lists.");
+            throw new StaffRefusedException(Words.Of("Choose a kind of staff and a qualification from the lists."));
         }
         member.Kind = input.Kind;
         member.Qualification = input.Qualification;
@@ -159,7 +160,7 @@ public sealed class StaffService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             : Clean(input.QualificationReference, "the registration number or reference", StaffMember.MaxReferenceLength);
         if (input.StartDate is { } start && input.EndDate is { } end && end < start)
         {
-            throw new StaffRefusedException("The last day can't be before the first day.");
+            throw new StaffRefusedException(Words.Of("The last day can't be before the first day."));
         }
         member.StartDate = input.StartDate;
         member.EndDate = input.EndDate;
@@ -169,7 +170,7 @@ public sealed class StaffService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     {
         if (!StaffAccess.CanManage(currentUser.User, centreId))
         {
-            throw new StaffRefusedException("You can't change staff records at that centre.");
+            throw new StaffRefusedException(Words.Of("You can't change staff records at that centre."));
         }
     }
 

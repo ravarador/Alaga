@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Shared.Observations;
@@ -9,6 +9,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Reports;
 using Alaga.Ratios;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Planner;
 
@@ -48,7 +49,7 @@ public static class PlannerRules
     public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
     /// <summary>A week's heading: "Week of Monday, December 7".</summary>
-    public static string WeekOf(DateOnly monday) => $"Week of {monday.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)}";
+    public static string WeekOf(DateOnly monday) => Words.Of("Week of {0}", Dates.Format(monday, "dddd, MMMM d"));
 
     /// <summary>A day's heading: "Monday, December 7".</summary>
     public static string Day(DateOnly day) => Alaga.Ratios.Localization.Dates.Format(day, "dddd, MMMM d");
@@ -60,32 +61,32 @@ public static class PlannerRules
         var problems = new List<string>();
         if (input.Day is not { } day)
         {
-            problems.Add("Choose the day.");
+            problems.Add(Words.Of("Choose the day."));
         }
         else if (day < today)
         {
-            problems.Add("That day has passed: plan from today on.");
+            problems.Add(Words.Of("That day has passed: plan from today on."));
         }
         else if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
         {
-            problems.Add("Choose a weekday.");
+            problems.Add(Words.Of("Choose a weekday."));
         }
         if (string.IsNullOrWhiteSpace(input.Title))
         {
-            problems.Add("Give the activity a name.");
+            problems.Add(Words.Of("Give the activity a name."));
         }
         else if (input.Title.Trim().Length > PlannedActivity.MaxTitleLength)
         {
-            problems.Add($"The name can be at most {PlannedActivity.MaxTitleLength} characters.");
+            problems.Add(Words.Of("The name can be at most {0} characters.", PlannedActivity.MaxTitleLength));
         }
         if (input.Description is { } description && description.Trim().Length > PlannedActivity.MaxDescriptionLength)
         {
-            problems.Add($"The description can be at most {PlannedActivity.MaxDescriptionLength} characters.");
+            problems.Add(Words.Of("The description can be at most {0} characters.", PlannedActivity.MaxDescriptionLength));
         }
         var all = LearningFoundation.Belonging | LearningFoundation.WellBeing | LearningFoundation.Engagement | LearningFoundation.Expression;
         if ((input.Foundations & ~all) != 0)
         {
-            problems.Add("Choose foundations from the list.");
+            problems.Add(Words.Of("Choose foundations from the list."));
         }
         return problems;
     }
@@ -169,7 +170,7 @@ public sealed class PlannerService(
         var room = await RoomAsync(db, roomId, cancellationToken);
         if (room is null)
         {
-            return [RoomNotFound];
+            return [Words.Of(RoomNotFound)];
         }
         var problems = PlannerRules.Check(input, TodayAt(room.TimeZoneId));
         if (problems.Count > 0)
@@ -249,18 +250,18 @@ public sealed class PlannerService(
         var row = await ActivityAsync(db, activityId, cancellationToken);
         if (row is null)
         {
-            return [ActivityNotFound];
+            return [Words.Of(ActivityNotFound)];
         }
         if (row.DoneAtUtc is not null)
         {
-            return [AlreadyDone];
+            return [Words.Of(AlreadyDone)];
         }
         var today = TodayAt(row.TimeZoneId);
         if (row.Day != today)
         {
             return [row.Day > today
-                ? $"It is planned for {PlannerRules.Day(row.Day)}: mark it done on that day."
-                : "Its day has passed: an activity is marked done on its day, while the children's reports are open."];
+                ? Words.Of("It is planned for {0}: mark it done on that day.", PlannerRules.Day(row.Day))
+                : Words.Of("Its day has passed: an activity is marked done on its day, while the children's reports are open.")];
         }
         var ids = childIds.Distinct().ToList();
         if (ids.Count == 0)
@@ -279,7 +280,9 @@ public sealed class PlannerService(
         var notIn = atCentre.Where(c => !checkedIn.Contains(c.Id)).Select(c => c.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
         if (notIn.Count > 0)
         {
-            return [$"{string.Join(", ", notIn)} {(notIn.Count == 1 ? "isn't" : "aren't")} checked in today, so their report isn't open."];
+            return [notIn.Count == 1
+                ? Words.Of("{0} isn't checked in today, so their report isn't open.", notIn[0])
+                : Words.Of("{0} aren't checked in today, so their report isn't open.", string.Join(", ", notIn))];
         }
 
         // Checked again on the row that is saved: its DoneAtUtc as read here is what the save
@@ -287,7 +290,7 @@ public sealed class PlannerService(
         var activity = await db.PlannedActivities.SingleAsync(a => a.Id == activityId, cancellationToken);
         if (activity.DoneAtUtc is not null)
         {
-            return [AlreadyDone];
+            return [Words.Of(AlreadyDone)];
         }
         var now = time.GetUtcNow();
         var name = NameOf();
@@ -317,7 +320,7 @@ public sealed class PlannerService(
         catch (DbUpdateConcurrencyException)
         {
             // Someone else marked it done since it was read: their entries stand, and none are added.
-            return [AlreadyDone];
+            return [Words.Of(AlreadyDone)];
         }
         changes?.Publish(activity.CentreId);
         return [];

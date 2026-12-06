@@ -15,11 +15,9 @@
    sign-in here, which only a full request can do. *@
 
 <PageTitle>@L["Tablets"] · @Product.Name</PageTitle>
-<h1>Classroom tablets</h1>
+<h1>@L["Classroom tablets"]</h1>
 <p class="lead">
-    Staff unlock a classroom tablet with their own PIN. A PIN works only on a registered tablet at
-    the staff member's centre. Five wrong PINs lock that person out on that tablet for
-    @TabletRules.LockoutLength.TotalMinutes.ToString("0") minutes, or until you clear it here.
+    @L["Staff unlock a classroom tablet with their own PIN. A PIN works only on a registered tablet at the staff member's centre. Five wrong PINs lock that person out on that tablet for {0} minutes, or until you clear it here.", (int)TabletRules.LockoutLength.TotalMinutes]
 </p>
 
 @if (status is not null)
@@ -33,7 +31,7 @@
 
 @if (centres.Count == 0)
 {
-    <p data-testid="no-centres">There are no centres you manage tablets for.</p>
+    <p data-testid="no-centres">@L["There are no centres you manage tablets for."]</p>
 }
 
 @foreach (var centre in centres)
@@ -43,15 +41,15 @@
 
         @if (centre.Lockouts.Count > 0)
         {
-            <h3>Locked out</h3>
+            <h3>@L["Locked out"]</h3>
             <ul class="lockouts">
                 @foreach (var lockout in centre.Lockouts)
                 {
                     <li data-testid="lockout">
-                        <span><strong>@lockout.StaffName</strong> on @lockout.TabletName, until @Alaga.Shared.DisplayTime.Format(lockout.LockedUntilUtc)</span>
+                        <span><strong>@lockout.StaffName</strong> @L["on {0}, until {1}", lockout.TabletName, Alaga.Shared.DisplayTime.Format(lockout.LockedUntilUtc)]</span>
                         <form method="post" @formname="@($"clear-{lockout.TabletId}-{lockout.StaffMemberId}")" @onsubmit="() => ClearAsync(lockout)">
                             <AntiforgeryToken />
-                            <button type="submit" class="secondary">Clear lockout</button>
+                            <button type="submit" class="secondary">@L["Clear lockout"]</button>
                         </form>
                     </li>
                 }
@@ -60,13 +58,13 @@
 
         @if (centre.Tablets.Count == 0)
         {
-            <p data-testid="no-tablets">No tablets registered yet.</p>
+            <p data-testid="no-tablets">@L["No tablets registered yet."]</p>
         }
         else
         {
             <table class="tablets">
                 <thead>
-                    <tr><th scope="col">Tablet</th><th scope="col">Registered</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+                    <tr><th scope="col">@L["Tablet"]</th><th scope="col">@L["Registered"]</th><th scope="col">@L["Status"]</th><th scope="col"><span class="visually-hidden">@L["Actions"]</span></th></tr>
                 </thead>
                 <tbody>
                     @foreach (var tablet in centre.Tablets)
@@ -74,13 +72,13 @@
                         <tr data-testid="tablet-row">
                             <td>@tablet.Name</td>
                             <td>@Alaga.Shared.DisplayTime.Format(tablet.RegisteredAtUtc)</td>
-                            <td data-testid="tablet-status">@(tablet.RevokedAtUtc is { } revoked ? $"Revoked {Alaga.Shared.DisplayTime.Format(revoked)}" : "In use")</td>
+                            <td data-testid="tablet-status">@(tablet.RevokedAtUtc is { } revoked ? L["Revoked {0}", Alaga.Shared.DisplayTime.Format(revoked)] : L["In use"])</td>
                             <td>
                                 @if (tablet.RevokedAtUtc is null)
                                 {
                                     <form method="post" @formname="@($"revoke-{tablet.Id}")" @onsubmit="() => RevokeAsync(tablet)">
                                         <AntiforgeryToken />
-                                        <button type="submit" class="secondary" aria-label="@($"Revoke {tablet.Name}")">Revoke</button>
+                                        <button type="submit" class="secondary" aria-label="@L["Revoke {0}", tablet.Name]">@L["Revoke"]</button>
                                     </form>
                                 }
                             </td>
@@ -95,55 +93,53 @@
 @if (centres.Count > 0)
 {
     <section class="tablet-form" aria-labelledby="pin-heading">
-        <h2 id="pin-heading">Staff PINs</h2>
+        <h2 id="pin-heading">@L["Staff PINs"]</h2>
         <p>
-            Choose a PIN of @TabletRules.MinPinLength to @TabletRules.MaxPinLength digits for a staff member and
-            tell them it in person. Only staff with a PIN appear on their centre's tablets.
+            @L["Choose a PIN of {0} to {1} digits for a staff member and tell them it in person. Only staff with a PIN appear on their centre's tablets.", TabletRules.MinPinLength, TabletRules.MaxPinLength]
         </p>
         @if (pinStaff.Count == 0)
         {
-            <p data-testid="no-pin-staff">Add staff on the Staff page first.</p>
+            <p data-testid="no-pin-staff">@L["Add staff on the Staff page first."]</p>
         }
         else
         {
             <ul class="pins" data-testid="pin-list">
                 @foreach (var member in pinStaff)
                 {
-                    <li data-testid="pin-row"><strong>@member.FullName</strong>, @member.CentreName: @(member.HasPin ? "PIN set" : "no PIN")</li>
+                    <li data-testid="pin-row"><strong>@member.FullName</strong>, @member.CentreName: @(member.HasPin ? L["PIN set"] : L["no PIN"])</li>
                 }
             </ul>
             <form method="post" @formname="pin" @onsubmit="SetPinAsync" novalidate>
                 <AntiforgeryToken />
-                <label for="pin-staff">Staff member</label>
+                <label for="pin-staff">@L["Staff member"]</label>
                 <select id="pin-staff" name="Pin.StaffMemberId">
                     @foreach (var member in pinStaff)
                     {
                         <option value="@member.Id" selected="@(member.Id == Pin?.StaffMemberId)">@member.FullName (@member.CentreName)</option>
                     }
                 </select>
-                <label for="pin-value">New PIN</label>
+                <label for="pin-value">@L["New PIN"]</label>
                 <input id="pin-value" name="Pin.Value" type="password" inputmode="numeric" autocomplete="off" maxlength="@TabletRules.MaxPinLength" />
-                <label for="pin-again">The same PIN again</label>
+                <label for="pin-again">@L["The same PIN again"]</label>
                 <input id="pin-again" name="Pin.Again" type="password" inputmode="numeric" autocomplete="off" maxlength="@TabletRules.MaxPinLength" />
                 <div class="buttons">
-                    <button type="submit" name="Pin.Action" value="set">Set PIN</button>
-                    <button type="submit" name="Pin.Action" value="remove" class="secondary">Remove PIN</button>
+                    <button type="submit" name="Pin.Action" value="set">@L["Set PIN"]</button>
+                    <button type="submit" name="Pin.Action" value="remove" class="secondary">@L["Remove PIN"]</button>
                 </div>
             </form>
         }
     </section>
 
     <section class="tablet-form" aria-labelledby="register-heading">
-        <h2 id="register-heading">Use this device as a classroom tablet</h2>
+        <h2 id="register-heading">@L["Use this device as a classroom tablet"]</h2>
         <p>
-            Do this on the tablet itself. You'll be signed out on this device, and from then on staff
-            unlock it with their PIN. You can revoke it here at any time.
+            @L["Do this on the tablet itself. You'll be signed out on this device, and from then on staff unlock it with their PIN. You can revoke it here at any time."]
         </p>
         <form method="post" @formname="register" @onsubmit="RegisterAsync" novalidate>
             <AntiforgeryToken />
             @if (centres.Count > 1)
             {
-                <label for="register-centre">Centre</label>
+                <label for="register-centre">@L["Centre"]</label>
                 <select id="register-centre" name="Register.CentreId">
                     @foreach (var centre in centres)
                     {
@@ -155,9 +151,9 @@
             {
                 <input type="hidden" name="Register.CentreId" value="@centres[0].CentreId" />
             }
-            <label for="register-name">Tablet name</label>
-            <input id="register-name" name="Register.Name" maxlength="@ClassroomTablet.MaxNameLength" placeholder="Busy Bees tablet" />
-            <button type="submit">Use this device as a tablet</button>
+            <label for="register-name">@L["Tablet name"]</label>
+            <input id="register-name" name="Register.Name" maxlength="@ClassroomTablet.MaxNameLength" placeholder="@L["Busy Bees tablet"]" />
+            <button type="submit">@L["Use this device as a tablet"]</button>
         </form>
     </section>
 }
@@ -186,10 +182,10 @@
     {
         status = Done switch
         {
-            "revoked" => "Tablet revoked. It can't be unlocked any more.",
-            "cleared" => "Lockout cleared. They can try their PIN again now.",
-            "pin-set" => "PIN set.",
-            "pin-removed" => "PIN removed.",
+            "revoked" => Words.Of("Tablet revoked. It can't be unlocked any more."),
+            "cleared" => Words.Of("Lockout cleared. They can try their PIN again now."),
+            "pin-set" => Words.Of("PIN set."),
+            "pin-removed" => Words.Of("PIN removed."),
             _ => null,
         };
         await LoadAsync();
@@ -255,13 +251,13 @@
     {
         if (Pin?.StaffMemberId is not { } staffId)
         {
-            error = "Choose a staff member.";
+            error = Words.Of("Choose a staff member.");
             return;
         }
         var remove = Pin.Action == "remove";
         if (!remove && Pin.Value != Pin.Again)
         {
-            error = "The two PINs don't match. Type the same PIN twice.";
+            error = Words.Of("The two PINs don't match. Type the same PIN twice.");
             return;
         }
         try

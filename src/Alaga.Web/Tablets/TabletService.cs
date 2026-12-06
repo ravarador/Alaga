@@ -108,7 +108,7 @@ public sealed class TabletService(
         var trimmed = name?.Trim();
         if (string.IsNullOrEmpty(trimmed))
         {
-            throw new TabletRefusedException("Give the tablet a name staff will recognise, like \"Busy Bees tablet\".");
+            throw new TabletRefusedException(Words.Of("Give the tablet a name staff will recognise, like \"Busy Bees tablet\"."));
         }
         if (trimmed.Length > ClassroomTablet.MaxNameLength)
         {

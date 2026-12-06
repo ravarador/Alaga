@@ -12,23 +12,23 @@
    (a correction is kept beside them, with its reason); and download the period as CSV for payroll. *@
 
 <PageTitle>@L["Timesheets"] · @Product.Name</PageTitle>
-<h1>Timesheets</h1>
-<p><a href="/app/schedule">← Schedule</a></p>
+<h1>@L["Timesheets"]</h1>
+<p><a href="/app/schedule">@L["← Schedule"]</a></p>
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="timesheets-no-centres">There are no centres whose timesheets you keep.</p>
+    <p data-testid="timesheets-no-centres">@L["There are no centres whose timesheets you keep."]</p>
 }
 else
 {
     <div class="timesheet-controls" data-testid="timesheets-period">
         @if (centres.Count > 1)
         {
-            <label for="timesheets-centre">Centre</label>
+            <label for="timesheets-centre">@L["Centre"]</label>
             <select id="timesheets-centre" value="@centreId" @onchange="e => centreId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : centreId" disabled="@busy">
                 @foreach (var centre in centres)
                 {
@@ -36,11 +36,11 @@ else
                 }
             </select>
         }
-        <label for="timesheets-from">First day</label>
+        <label for="timesheets-from">@L["First day"]</label>
         <input id="timesheets-from" type="date" value="@DayText(from)" @onchange="e => from = ParseDay(e.Value)" disabled="@busy" />
-        <label for="timesheets-to">Last day</label>
+        <label for="timesheets-to">@L["Last day"]</label>
         <input id="timesheets-to" type="date" value="@DayText(to)" @onchange="e => to = ParseDay(e.Value)" disabled="@busy" />
-        <button type="button" @onclick="ShowAsync" disabled="@busy">Show</button>
+        <button type="button" @onclick="ShowAsync" disabled="@busy">@L["Show"]</button>
     </div>
     @if (periodProblems.Count > 0)
     {
@@ -59,7 +59,7 @@ else
             <h2 id="timesheets-heading" data-testid="timesheets-heading">@sheet.CentreName: @TimeOffRules.Days(sheet.From, sheet.To)</h2>
             <p>
                 <a class="button" data-testid="timesheets-download" download
-                   href="@($"/app/schedule/timesheets.csv?centre={sheet.CentreId}&from={DayText(sheet.From)}&to={DayText(sheet.To)}")">Download CSV for payroll</a>
+                   href="@($"/app/schedule/timesheets.csv?centre={sheet.CentreId}&from={DayText(sheet.From)}&to={DayText(sheet.To)}")">@L["Download CSV for payroll"]</a>
             </p>
             @if (status is not null)
             {
@@ -67,19 +67,19 @@ else
             }
             @if (sheet.Staff.Count == 0)
             {
-                <p data-testid="timesheets-no-staff">No staff worked here in this period.</p>
+                <p data-testid="timesheets-no-staff">@L["No staff worked here in this period."]</p>
             }
             else
             {
                 <table class="timesheet-table" data-testid="timesheets-table">
                     <thead>
                         <tr>
-                            <th scope="col">Staff member</th>
-                            <th scope="col">Worked</th>
-                            <th scope="col">Scheduled</th>
-                            <th scope="col">Difference</th>
-                            <th scope="col">To check</th>
-                            <th scope="col"><span class="visually-hidden">Punches</span></th>
+                            <th scope="col">@L["Staff member"]</th>
+                            <th scope="col">@L["Worked"]</th>
+                            <th scope="col">@L["Scheduled"]</th>
+                            <th scope="col">@L["Difference"]</th>
+                            <th scope="col">@L["To check"]</th>
+                            <th scope="col"><span class="visually-hidden">@L["Punches"]</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -90,10 +90,10 @@ else
                                 <td data-testid="timesheets-worked">@ScheduleRules.Hours(member.WorkedMinutes)</td>
                                 <td data-testid="timesheets-scheduled">@ScheduleRules.Hours(member.ScheduledMinutes)</td>
                                 <td data-testid="timesheets-difference">@Difference(member.WorkedMinutes - member.ScheduledMinutes)</td>
-                                <td data-testid="timesheets-problems">@(member.ProblemCount == 0 ? "" : member.ProblemCount == 1 ? "1 problem" : $"{member.ProblemCount} problems")</td>
+                                <td data-testid="timesheets-problems">@(member.ProblemCount == 0 ? "" : member.ProblemCount == 1 ? L["1 problem"] : L["{0} problems", member.ProblemCount])</td>
                                 <td>
                                     <button type="button" class="secondary" @onclick="() => Open(member.Id)" disabled="@busy"
-                                            aria-label="@($"Punches for {member.FullName}")">Punches</button>
+                                            aria-label="@L["Punches for {0}", member.FullName]">@L["Punches"]</button>
                                 </td>
                             </tr>
                         }
@@ -106,20 +106,20 @@ else
                         <h3 id="timesheet-person-heading">@open.FullName</h3>
                         @if (open.Days.Count == 0)
                         {
-                            <p class="muted">No punches or shifts in this period.</p>
+                            <p class="muted">@L["No punches or shifts in this period."]</p>
                         }
                         else
                         {
                             <table class="timesheet-table">
                                 <thead>
                                     <tr>
-                                        <th scope="col">Day</th>
-                                        <th scope="col">In</th>
-                                        <th scope="col">Out</th>
-                                        <th scope="col">Break</th>
-                                        <th scope="col">Worked</th>
-                                        <th scope="col">Scheduled</th>
-                                        <th scope="col">Notes</th>
+                                        <th scope="col">@L["Day"]</th>
+                                        <th scope="col">@L["In"]</th>
+                                        <th scope="col">@L["Out"]</th>
+                                        <th scope="col">@L["Break"]</th>
+                                        <th scope="col">@L["Worked"]</th>
+                                        <th scope="col">@L["Scheduled"]</th>
+                                        <th scope="col">@L["Notes"]</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -129,36 +129,36 @@ else
                                             <th scope="row">@PlannerRules.Day(day.Day)</th>
                                             <td>@(day.FirstIn is { } firstIn ? TimesheetRules.Time(firstIn, zone) : "")</td>
                                             <td>@(day.LastOut is { } lastOut ? TimesheetRules.Time(lastOut, zone) : "")</td>
-                                            <td>@(day.BreakMinutes > 0 ? $"{day.BreakMinutes} min" : "")</td>
+                                            <td>@(day.BreakMinutes > 0 ? L["{0} min", day.BreakMinutes] : "")</td>
                                             <td data-testid="timesheets-day-worked">@ScheduleRules.Hours(day.WorkedMinutes)</td>
                                             <td>@(day.ScheduledMinutes > 0 ? ScheduleRules.Hours(day.ScheduledMinutes) : "")</td>
-                                            <td data-testid="timesheets-day-notes">@(day.Corrected ? "Corrected. " : "")@string.Join(" ", day.Problems)</td>
+                                            <td data-testid="timesheets-day-notes">@(day.Corrected ? L["Corrected."] + " " : "")@string.Join(" ", day.Problems)</td>
                                         </tr>
                                     }
                                 </tbody>
                             </table>
                         }
 
-                        <h4>Punches</h4>
+                        <h4>@L["Punches"]</h4>
                         @if (open.Punches.Count == 0)
                         {
-                            <p class="muted">No punches in this period.</p>
+                            <p class="muted">@L["No punches in this period."]</p>
                         }
                         else
                         {
                             <ul class="timesheet-punches">
                                 @foreach (var punch in open.Punches)
                                 {
-                                    var text = $"{PlannerRules.Day(TimesheetRules.LocalDay(punch.AtUtc, zone))}, {TimesheetRules.Time(punch.AtUtc, zone)}: {TimeClockRules.Describe(punch.Kind)}";
+                                    var text = Words.Of("{0}, {1}: {2}", PlannerRules.Day(TimesheetRules.LocalDay(punch.AtUtc, zone)), TimesheetRules.Time(punch.AtUtc, zone), TimeClockRules.Describe(punch.Kind));
                                     <li data-testid="timesheets-punch" class="@(punch.Voided ? "voided" : null)">
                                         <span data-testid="timesheets-punch-text">@text</span>
                                         @if (punch.Added)
                                         {
-                                            <span class="muted"> (added)</span>
+                                            <span class="muted"> @L["(added)"]</span>
                                         }
                                         @if (punch.Voided)
                                         {
-                                            <span class="muted"> (voided)</span>
+                                            <span class="muted"> @L["(voided)"]</span>
                                         }
                                         @if (punch.Note is { } note)
                                         {
@@ -167,7 +167,7 @@ else
                                         @if (!punch.Voided)
                                         {
                                             <button type="button" class="link" @onclick="() => VoidAsync(punch)" disabled="@busy"
-                                                    aria-label="@($"Void {text}")">Void</button>
+                                                    aria-label="@L["Void {0}", text]">@L["Void"]</button>
                                         }
                                     </li>
                                 }
@@ -175,24 +175,24 @@ else
                         }
 
                         <div class="timesheet-correct" data-testid="timesheets-correct">
-                            <label for="timesheets-reason">Reason for a correction</label>
+                            <label for="timesheets-reason">@L["Reason for a correction"]</label>
                             <input id="timesheets-reason" type="text" maxlength="@TimePunchCorrection.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
                             <fieldset>
-                                <legend>Add a missed punch</legend>
-                                <label for="timesheets-kind">Punch</label>
+                                <legend>@L["Add a missed punch"]</legend>
+                                <label for="timesheets-kind">@L["Punch"]</label>
                                 <select id="timesheets-kind" value="@(kind?.ToString() ?? "")" @onchange="e => kind = Enum.TryParse<TimePunchKind>(e.Value?.ToString(), out var k) ? k : null" disabled="@busy">
-                                    <option value="">Choose…</option>
+                                    <option value="">@L["Choose…"]</option>
                                     @foreach (var option in Enum.GetValues<TimePunchKind>())
                                     {
                                         <option value="@option">@TimeClockRules.Describe(option)</option>
                                     }
                                 </select>
-                                <label for="timesheets-day">Day</label>
+                                <label for="timesheets-day">@L["Day"]</label>
                                 <input id="timesheets-day" type="date" value="@DayText(addDay)" @onchange="e => addDay = ParseDay(e.Value)" disabled="@busy" />
-                                <label for="timesheets-time">Time</label>
+                                <label for="timesheets-time">@L["Time"]</label>
                                 <input id="timesheets-time" type="time" value="@(addAt?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "")"
                                        @onchange="e => addAt = ParseTime(e.Value)" disabled="@busy" />
-                                <button type="button" @onclick="AddAsync" disabled="@busy">Add the punch</button>
+                                <button type="button" @onclick="AddAsync" disabled="@busy">@L["Add the punch"]</button>
                             </fieldset>
                             @if (correctionProblems.Count > 0)
                             {
@@ -282,7 +282,7 @@ else
             correctionProblems = await Sheets.AddPunchAsync(sheet.CentreId, staffId, new AddPunchInput(kind, addDay, addAt, reason));
             if (correctionProblems.Count == 0)
             {
-                status = $"Added a punch: {TimeClockRules.Describe(kind!.Value)}, {PlannerRules.Day(addDay!.Value)} at {addAt!.Value.ToString("h:mm tt", CultureInfo.InvariantCulture)}.";
+                status = Words.Of("Added a punch: {0}, {1} at {2}.", TimeClockRules.Describe(kind!.Value), PlannerRules.Day(addDay!.Value), Dates.Format(addAt!.Value, "h:mm tt"));
                 reason = null;
                 kind = null;
                 addAt = null;
@@ -307,7 +307,7 @@ else
             correctionProblems = await Sheets.VoidAsync(sheet.CentreId, staffId, punch.Id, reason);
             if (correctionProblems.Count == 0)
             {
-                status = "Voided the punch.";
+                status = Words.Of("Voided the punch.");
                 reason = null;
                 await LoadAsync();
             }
@@ -321,9 +321,9 @@ else
     /// <summary>Worked against scheduled: "1 h 30 min over", "0 h 45 min under", or "Even".</summary>
     private static string Difference(int minutes) => minutes switch
     {
-        0 => "Even",
-        > 0 => $"{ScheduleRules.Hours(minutes)} over",
-        _ => $"{ScheduleRules.Hours(-minutes)} under",
+        0 => Words.Of("Even"),
+        > 0 => Words.Of("{0} over", ScheduleRules.Hours(minutes)),
+        _ => Words.Of("{0} under", ScheduleRules.Hours(-minutes)),
     };
 
     private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";

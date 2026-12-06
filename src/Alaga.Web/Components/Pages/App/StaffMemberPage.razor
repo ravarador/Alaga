@@ -9,23 +9,23 @@
    and child CPR, the vulnerable sector check and offence declarations, with where each stands
    under O. Reg. 137/15 (ss. 54, 58, 60 and 62). Managers only, as for the rest of the Staff area. *@
 
-<PageTitle>@(member?.FullName ?? "Staff member") · @Product.Name</PageTitle>
-<p><a href="/app/staff">← Staff</a></p>
+<PageTitle>@(member?.FullName ?? L["Staff member"]) · @Product.Name</PageTitle>
+<p><a href="/app/staff">@L["← Staff"]</a></p>
 
 @if (loaded && member is null)
 {
-    <h1>Staff member</h1>
-    <p data-testid="staff-member-not-found">@StaffCredentialService.NotFound</p>
+    <h1>@L["Staff member"]</h1>
+    <p data-testid="staff-member-not-found">@Words.Of(StaffCredentialService.NotFound)</p>
 }
 else if (member is not null)
 {
     <h1 data-testid="staff-member-name">@member.FullName</h1>
     <p data-testid="staff-member-summary">
-        @StaffService.KindText(member.Kind) at @member.CentreName · @StaffService.QualificationText(member.Qualification)@(member.IsCurrent ? "" : " · Former staff")
+        @L["{0} at {1}", StaffService.KindText(member.Kind), member.CentreName] · @StaffService.QualificationText(member.Qualification)@(member.IsCurrent ? "" : " · " + L["Former staff"])
     </p>
 
     <section aria-labelledby="credentials-heading" data-testid="staff-credentials">
-        <h2 id="credentials-heading">Credentials</h2>
+        <h2 id="credentials-heading">@L["Credentials"]</h2>
         @if (status is not null)
         {
             <p class="notice" role="status" data-testid="credential-status">@status</p>
@@ -40,7 +40,7 @@ else if (member is not null)
                     @if (state.Latest is { } latest)
                     {
                         <span class="muted" data-testid="credential-latest">
-                            @CredentialRules.IssuedLabel(latest.Kind) @CredentialRules.Day(latest.IssuedOn)@(latest.Reference is { } reference ? $" · {reference}" : "")@(latest.Note is { } note ? $" · {note}" : ""). Recorded by @latest.RecordedByName.
+                            @CredentialRules.IssuedLabel(latest.Kind) @CredentialRules.Day(latest.IssuedOn)@(latest.Reference is { } reference ? $" · {reference}" : "")@(latest.Note is { } note ? $" · {note}" : ""). @L["Recorded by {0}.", latest.RecordedByName]
                         </span>
                     }
                 </li>
@@ -50,23 +50,23 @@ else if (member is not null)
         @if (member.History.Count > 0)
         {
             <details data-testid="credential-history">
-                <summary>Everything recorded (@member.History.Count)</summary>
+                <summary>@L["Everything recorded ({0})", member.History.Count]</summary>
                 <ul>
                     @foreach (var row in member.History)
                     {
                         <li>
-                            @CredentialRules.Describe(row.Kind): @CredentialRules.IssuedLabel(row.Kind).ToLowerInvariant() @CredentialRules.Day(row.IssuedOn)@(row.ExpiresOn is { } expires ? $", {CredentialRules.ExpiresLabel(row.Kind).ToLowerInvariant()} {CredentialRules.Day(expires)}" : "")@(row.Reference is { } reference ? $", {reference}" : "").
-                            Recorded @Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc) by @row.RecordedByName
+                            @L["{0}: {1} {2}", CredentialRules.Describe(row.Kind), CredentialRules.IssuedLabel(row.Kind).ToLowerInvariant(), CredentialRules.Day(row.IssuedOn)]@(row.ExpiresOn is { } expires ? $", {CredentialRules.ExpiresLabel(row.Kind).ToLowerInvariant()} {CredentialRules.Day(expires)}" : "")@(row.Reference is { } reference ? $", {reference}" : "").
+                            @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc), row.RecordedByName]
                         </li>
                     }
                 </ul>
             </details>
         }
 
-        <h3>Record a credential</h3>
-        <p class="optional">A renewal is recorded as a new credential; earlier ones stay in the list above.</p>
+        <h3>@L["Record a credential"]</h3>
+        <p class="optional">@L["A renewal is recorded as a new credential; earlier ones stay in the list above."]</p>
         <div class="record-form" data-testid="credential-form">
-            <label for="credential-kind">Credential</label>
+            <label for="credential-kind">@L["Credential"]</label>
             <select id="credential-kind" value="@kind" @onchange="ChangeKind" disabled="@busy">
                 @foreach (var option in CredentialRules.Kinds)
                 {
@@ -84,13 +84,13 @@ else if (member is not null)
             {
                 <p class="optional" data-testid="credential-next-due">
                     @(kind == StaffCredentialKind.VulnerableSectorCheck
-                        ? $"A new check will be due by {CredentialRules.Day(CredentialRules.NextCheckDue(day))}, and a declaration each year before then (O. Reg. 137/15, s. 62)."
-                        : $"The next declaration will be due by {CredentialRules.Day(CredentialRules.NextDeclarationDue(day))} (O. Reg. 137/15, s. 62(2)).")
+                        ? Words.Of("A new check will be due by {0}, and a declaration each year before then (O. Reg. 137/15, s. 62).", CredentialRules.Day(CredentialRules.NextCheckDue(day)))
+                        : Words.Of("The next declaration will be due by {0} (O. Reg. 137/15, s. 62(2)).", CredentialRules.Day(CredentialRules.NextDeclarationDue(day))))
                 </p>
             }
-            <label for="credential-reference">@ReferenceLabel <span class="optional">(optional)</span></label>
+            <label for="credential-reference">@ReferenceLabel <span class="optional">@L["(optional)"]</span></label>
             <input id="credential-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@StaffCredential.MaxReferenceLength" disabled="@busy" />
-            <label for="credential-note">Credential note <span class="optional">(optional)</span></label>
+            <label for="credential-note">@L["Credential note"] <span class="optional">@L["(optional)"]</span></label>
             <input id="credential-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@StaffCredential.MaxNoteLength" disabled="@busy" />
             @if (problems.Count > 0)
             {
@@ -102,14 +102,14 @@ else if (member is not null)
                 </ul>
             }
             <div class="actions">
-                <button type="button" @onclick="RecordAsync" disabled="@busy">Record the credential</button>
+                <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Record the credential"]</button>
             </div>
         </div>
     </section>
 }
 else
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 
 @code {
@@ -129,10 +129,10 @@ else
 
     private string ReferenceLabel => kind switch
     {
-        StaffCredentialKind.EceRegistration => "College registration number",
-        StaffCredentialKind.FirstAid => "Certificate number",
-        StaffCredentialKind.VulnerableSectorCheck => "Check number",
-        _ => "Reference",
+        StaffCredentialKind.EceRegistration => L["College registration number"],
+        StaffCredentialKind.FirstAid => L["Certificate number"],
+        StaffCredentialKind.VulnerableSectorCheck => L["Check number"],
+        _ => L["Reference"],
     };
 
     protected override async Task OnParametersSetAsync()
@@ -162,7 +162,7 @@ else
             problems = await Credentials.RecordAsync(StaffId, new CredentialInput(kind, issuedOn, expiresOn, reference, note));
             if (problems.Count == 0)
             {
-                status = $"Recorded for {member?.FullName}: {CredentialRules.Describe(kind)}.";
+                status = Words.Of("Recorded for {0}: {1}.", member?.FullName, CredentialRules.Describe(kind));
                 issuedOn = null;
                 expiresOn = null;
                 reference = null;

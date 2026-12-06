@@ -1,7 +1,8 @@
-using Alaga.Data.Entities;
+﻿using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
 using Alaga.Web.Children;
+using Alaga.Web.Localization;
 using Alaga.Web.Schedule;
 
 namespace Alaga.UnitTests;
@@ -95,5 +96,23 @@ public class ScheduleCheckTests
         var (opens, closes) = ScheduleCheck.Hours(new ProgramDay(null, null, IsOpen24Hours: true));
         Assert.Equal(24, ScheduleCheck.Windows(opens, closes).Count);
         Assert.Equal((new TimeOnly(7, 0), new TimeOnly(18, 0)), ScheduleCheck.Hours(new ProgramDay(null, null)));
+    }
+
+    // ---- In French (Milestone 4.4, task 5c) ----
+
+    [Fact]
+    public void TheCheck_ReadsInFrench_WithScheduledInPlaceOfHere()
+    {
+        var children = Enumerable.Range(1, 6).Select(i => Toddler($"Toddler {i}", "10:00", "14:00")).ToList();
+        CheckShift[] shifts = [Shift("Grace", Bees, "07:00", "15:00"), Shift("Liam", Bees, "11:00", "17:00")];
+
+        var (labels, room, premises) = Languages.In(Languages.French, () =>
+        {
+            var day = ScheduleCheck.Check(Monday, SevenToSix, [Bees], children, shifts, Ontario);
+            return (day.Rooms.Single().Hours.Select(h => h.Label).ToList(), day.Rooms.Single().Hours[3].Problem, day.Premises[3].Problem);
+        });
+        Assert.Equal(["7 h", "8 h", "9 h", "10 h", "11 h", "12 h", "13 h", "14 h", "15 h", "16 h", "17 h"], labels);
+        Assert.Equal("À 10 h 00 : Busy Bees a besoin de 2 membres du personnel pour 6 enfants; prévus à l'horaire : 1.", room);
+        Assert.Equal("À 10 h 00 : Le centre doit avoir au moins 2 adultes sur les lieux pour 6 enfants; 1 est prévu à l'horaire.", premises);
     }
 }

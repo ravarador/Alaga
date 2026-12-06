@@ -11,20 +11,20 @@
    done with the children who took part, and goes into each one's daily report. *@
 
 <PageTitle>@L["Planner"] · @Product.Name</PageTitle>
-<h1>Planner</h1>
+<h1>@L["Planner"]</h1>
 
 @if (rooms is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (rooms.Count == 0)
 {
-    <p data-testid="planner-no-rooms">There are no rooms you can plan yet.</p>
+    <p data-testid="planner-no-rooms">@L["There are no rooms you can plan yet."]</p>
 }
 else
 {
     <div class="planner-controls">
-        <label for="planner-room">Room</label>
+        <label for="planner-room">@L["Room"]</label>
         <select id="planner-room" value="@roomId" @onchange="e => ChooseRoomAsync(e.Value?.ToString())" disabled="@busy">
             @foreach (var room in rooms)
             {
@@ -38,9 +38,9 @@ else
         <section aria-labelledby="planner-heading" data-testid="planner-week">
             <h2 id="planner-heading" data-testid="planner-heading">@week.RoomName: @PlannerRules.WeekOf(week.Monday)</h2>
             <div class="planner-weeks">
-                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(-7))" disabled="@busy">← Week before</button>
-                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Today)" disabled="@busy">This week</button>
-                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(7))" disabled="@busy">Week after →</button>
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(-7))" disabled="@busy">@L["← Week before"]</button>
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Today)" disabled="@busy">@L["This week"]</button>
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(7))" disabled="@busy">@L["Week after →"]</button>
             </div>
             @if (status is not null)
             {
@@ -54,7 +54,7 @@ else
                         <h3>@PlannerRules.Day(day.Day)</h3>
                         @if (day.Activities.Count == 0)
                         {
-                            <p class="muted" data-testid="planner-nothing">Nothing planned.</p>
+                            <p class="muted" data-testid="planner-nothing">@L["Nothing planned."]</p>
                         }
                         <ul>
                             @foreach (var activity in day.Activities)
@@ -71,15 +71,15 @@ else
                                     }
                                     @if (activity.IsDone)
                                     {
-                                        <p class="done" data-testid="planned-activity-done">Done: in the reports of @string.Join(", ", activity.DoneFor ?? []).</p>
+                                        <p class="done" data-testid="planned-activity-done">@L["Done: in the reports of {0}.", string.Join(", ", activity.DoneFor ?? [])]</p>
                                     }
                                     else if (marking?.Id == activity.Id)
                                     {
                                         <fieldset class="taking-part" data-testid="planner-done-form">
-                                            <legend>Who took part?</legend>
+                                            <legend>@L["Who took part?"]</legend>
                                             @if (takingPart.Count == 0)
                                             {
-                                                <p class="muted" data-testid="planner-none-checked-in">No one in @week.RoomName is checked in today, so no report is open.</p>
+                                                <p class="muted" data-testid="planner-none-checked-in">@L["No one in {0} is checked in today, so no report is open.", week.RoomName]</p>
                                             }
                                             @foreach (var child in takingPart)
                                             {
@@ -95,8 +95,8 @@ else
                                                 </ul>
                                             }
                                             <div class="actions">
-                                                <button type="button" @onclick="MarkDoneAsync" disabled="@busy">Put it in their reports</button>
-                                                <button type="button" class="secondary" @onclick="StopMarking" disabled="@busy">Cancel</button>
+                                                <button type="button" @onclick="MarkDoneAsync" disabled="@busy">@L["Put it in their reports"]</button>
+                                                <button type="button" class="secondary" @onclick="StopMarking" disabled="@busy">@L["Cancel"]</button>
                                             </div>
                                         </fieldset>
                                     }
@@ -105,10 +105,10 @@ else
                                         @if (activity.Day == week.Today)
                                         {
                                             <button type="button" class="secondary" @onclick="() => StartMarkingAsync(activity)" disabled="@busy"
-                                                    aria-label="@($"Mark {activity.Title} done")">Mark done</button>
+                                                    aria-label="@L["Mark {0} done", activity.Title]">@L["Mark done"]</button>
                                         }
                                         <button type="button" class="link" @onclick="() => RemoveAsync(activity)" disabled="@busy"
-                                                aria-label="@($"Take {activity.Title} off the plan")">Take off the plan</button>
+                                                aria-label="@L["Take {0} off the plan", activity.Title]">@L["Take off the plan"]</button>
                                     }
                                 </li>
                             }
@@ -117,21 +117,21 @@ else
                 }
             </div>
 
-            <h3>Plan an activity</h3>
+            <h3>@L["Plan an activity"]</h3>
             <div class="record-form" data-testid="planner-form">
-                <label for="planner-day">Day</label>
+                <label for="planner-day">@L["Day"]</label>
                 <select id="planner-day" value="@(day?.ToString("yyyy-MM-dd") ?? "")" @onchange="e => day = DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null" disabled="@busy">
-                    <option value="">Choose a day</option>
+                    <option value="">@L["Choose a day"]</option>
                     @foreach (var option in week.Days.Where(d => d.Day >= week.Today))
                     {
                         <option value="@option.Day.ToString("yyyy-MM-dd")">@PlannerRules.Day(option.Day)</option>
                     }
                 </select>
-                <label for="planner-title">Activity</label>
+                <label for="planner-title">@L["Activity"]</label>
                 <input id="planner-title" maxlength="@PlannedActivity.MaxTitleLength" value="@title" @onchange="e => title = e.Value?.ToString()" disabled="@busy" />
-                <label for="planner-description">Description <span class="optional">(optional)</span></label>
+                <label for="planner-description">@L["Description"] <span class="optional">@L["(optional)"]</span></label>
                 <textarea id="planner-description" rows="2" maxlength="@PlannedActivity.MaxDescriptionLength" value="@description" @onchange="e => description = e.Value?.ToString()" disabled="@busy"></textarea>
-                <span class="label">Foundations it supports <span class="optional">(optional)</span></span>
+                <span class="label">@L["Foundations it supports"] <span class="optional">@L["(optional)"]</span></span>
                 <div class="radios">
                     @foreach (var foundation in ObservationRules.Foundations)
                     {
@@ -148,7 +148,7 @@ else
                     </ul>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="AddAsync" disabled="@busy">Add to the plan</button>
+                    <button type="button" @onclick="AddAsync" disabled="@busy">@L["Add to the plan"]</button>
                 </div>
             </div>
         </section>
@@ -218,7 +218,7 @@ else
             problems = await PlannerData.AddAsync(id, new PlannedActivityInput(day, title, description, foundations));
             if (problems.Count == 0)
             {
-                status = $"Planned {title!.Trim()} for {PlannerRules.Day(day!.Value)}.";
+                status = Words.Of("Planned {0} for {1}.", title!.Trim(), PlannerRules.Day(day!.Value));
                 week = await PlannerData.WeekAsync(id, week.Monday);
                 ClearForm(keepStatus: true);
             }
@@ -239,8 +239,8 @@ else
         try
         {
             status = await PlannerData.RemoveAsync(activity.Id)
-                ? $"Took {activity.Title} off the plan."
-                : "That activity wasn't found.";
+                ? Words.Of("Took {0} off the plan.", activity.Title)
+                : Words.Of("That activity wasn't found.");
             week = await PlannerData.WeekAsync(id, week.Monday);
         }
         finally
@@ -300,7 +300,7 @@ else
             doneProblems = await PlannerData.MarkDoneAsync(activity.Id, children.Select(c => c.Id).ToList());
             if (doneProblems.Count == 0)
             {
-                status = $"{activity.Title} is done, and in the reports of {string.Join(", ", children.Select(c => c.Name))}.";
+                status = Words.Of("{0} is done, and in the reports of {1}.", activity.Title, string.Join(", ", children.Select(c => c.Name)));
                 StopMarking();
                 week = await PlannerData.WeekAsync(id, week.Monday);
             }

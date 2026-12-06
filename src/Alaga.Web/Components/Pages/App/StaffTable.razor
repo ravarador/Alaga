@@ -7,8 +7,8 @@
 <table data-testid="staff">
     <thead>
         <tr>
-            <th>Name</th><th>Kind of staff</th><th>Counts toward ratios</th><th>Qualification</th>@if (ShowCredentials) {<th>Credentials</th>}<th>Contact</th><th>Dates</th>
-            <th><span class="visually-hidden">Change</span></th>
+            <th>@L["Name"]</th><th>@L["Kind of staff"]</th><th>@L["Counts toward ratios"]</th><th>@L["Qualification"]</th>@if (ShowCredentials) {<th>@L["Credentials"]</th>}<th>@L["Contact"]</th><th>@L["Dates"]</th>
+            <th><span class="visually-hidden">@L["Change"]</span></th>
         </tr>
     </thead>
     <tbody>
@@ -17,11 +17,11 @@
             <tr data-testid="staff-row">
                 <td><a href="@($"/app/staff/{row.Id}")" data-testid="staff-name">@row.FullName</a></td>
                 <td>@StaffService.KindText(row.Kind)</td>
-                <td>@(StaffService.CountsTowardRatios(row.Kind) ? "Yes" : "No")</td>
+                <td>@(StaffService.CountsTowardRatios(row.Kind) ? L["Yes"] : Words.Of("[yes or no] No"))</td>
                 <td data-testid="staff-qualification">
                     @if (row.Qualification == StaffQualification.None)
                     {
-                        <span class="muted">Not qualified</span>
+                        <span class="muted">@L["Not qualified"]</span>
                     }
                     else
                     {
@@ -46,7 +46,7 @@
                         }
                         else
                         {
-                            <span class="muted">Up to date</span>
+                            <span class="muted">@L["Up to date"]</span>
                         }
                     </td>
                 }
@@ -61,7 +61,7 @@
                     }
                 </td>
                 <td>@DatesOf(row)</td>
-                <td><button type="button" class="secondary" @onclick="() => OnChange.InvokeAsync(row)" aria-label="@($"Change {row.FullName}")">Change</button></td>
+                <td><button type="button" class="secondary" @onclick="() => OnChange.InvokeAsync(row)" aria-label="@L["Change {0}", row.FullName]">@L["Change"]</button></td>
             </tr>
         }
     </tbody>
@@ -79,9 +79,9 @@
 
     private static string DatesOf(StaffRow row) => (row.StartDate, row.EndDate) switch
     {
-        ({ } start, { } end) => $"{start:MMM d, yyyy} to {end:MMM d, yyyy}",
-        ({ } start, null) => $"Since {start:MMM d, yyyy}",
-        (null, { } end) => $"Until {end:MMM d, yyyy}",
+        ({ } start, { } end) => Words.Of("{0} to {1}", Dates.Format(start, "MMM d, yyyy"), Dates.Format(end, "MMM d, yyyy")),
+        ({ } start, null) => Words.Of("Since {0}", Dates.Format(start, "MMM d, yyyy")),
+        (null, { } end) => Words.Of("Until {0}", Dates.Format(end, "MMM d, yyyy")),
         _ => "",
     };
 }
