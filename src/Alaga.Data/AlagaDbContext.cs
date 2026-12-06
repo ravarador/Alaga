@@ -109,6 +109,10 @@ public class AlagaDbContext(
 
     public DbSet<ChildMove> ChildMoves => Set<ChildMove>();
 
+    public DbSet<SupportStaffMember> SupportStaff => Set<SupportStaffMember>();
+
+    public DbSet<SupportSession> SupportSessions => Set<SupportSession>();
+
     public DbSet<StaffShift> StaffShifts => Set<StaffShift>();
 
     public DbSet<TimePunch> TimePunches => Set<TimePunch>();
@@ -1100,6 +1104,56 @@ public class AlagaDbContext(
                 .HasDatabaseName("IX_ChildMoves_OnePending");
             // The moves due, for the mover.
             entity.HasIndex(e => e.MovesOn).HasFilter("[MovedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL");
+        });
+
+        modelBuilder.Entity<SupportStaffMember>(entity =>
+        {
+            // Milestone 4.5, task 1: Alaga's own support staff. Not tenant data: no organisation.
+            entity.ToTable("SupportStaff");
+            entity.HasKey(e => e.UserId);
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SupportSession>(entity =>
+        {
+            // Milestone 4.5, task 1: a support session into one centre. Never deleted; ended once
+            // (the trigger refuses anything else), so who went into a centre, and why, is kept.
+            entity.ToTable("SupportSessions", t =>
+            {
+                t.HasTrigger("TR_SupportSessions_Stays");
+                t.HasCheckConstraint("CK_SupportSessions_SupportName", "LEN([SupportName]) > 0");
+                t.HasCheckConstraint("CK_SupportSessions_Reason", "LEN([Reason]) > 0");
+                t.HasCheckConstraint("CK_SupportSessions_EndsAfterOpening", "[EndsAtUtc] > [OpenedAtUtc]");
+                t.HasCheckConstraint("CK_SupportSessions_Ended",
+                    "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND LEN([EndedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SupportName).HasMaxLength(SupportSession.MaxNameLength);
+            entity.Property(e => e.Reason).HasMaxLength(SupportSession.MaxReasonLength);
+            entity.Property(e => e.EndedByName).HasMaxLength(SupportSession.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the session's organisation.
+            entity.HasOne(e => e.Centre)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AlagaUser>()
+                .WithMany()
+                .HasForeignKey(e => e.SupportUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // A support person's sessions not yet ended, for their sign-in; a centre's, for its banner.
+            entity.HasIndex(e => new { e.SupportUserId, e.EndsAtUtc }).HasFilter("[EndedAtUtc] IS NULL");
+            entity.HasIndex(e => new { e.OrganisationId, e.EndsAtUtc }).HasFilter("[EndedAtUtc] IS NULL");
+            entity.HasIndex(e => e.OpenedAtUtc);
         });
 
         modelBuilder.Entity<StaffShift>(entity =>

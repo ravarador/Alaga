@@ -1,0 +1,20 @@
+.support-banner {
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #0969da;
+    border-radius: 6px;
+    background: #ddf4ff;
+    color: #0a3069;
+}
+
+.support-banner.own {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.support-banner p {
+    margin: 0;
+}

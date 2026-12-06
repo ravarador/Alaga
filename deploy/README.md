@@ -248,6 +248,20 @@ notification says only "New message from a family" and "Unlock the tablet to rea
 name and no text, since it passes through Google's servers and shows on a screen in the room. Not
 tested here: a real key, Firebase's servers, a device, and these commands on Windows.
 
+### 6d. Alaga's support staff
+
+The support console (Milestone 4.5) is open only to Alaga's own support staff. On staging, the demo
+data adds `support@demo.alaga.test`. To make your own account support staff, add its email to the
+migrations' `appsettings.Staging.json`; the next deploy makes the list of support staff match this
+one, adding and removing people (an email with no account yet is skipped until it has one):
+
+```json
+"Support": { "Staff": [ "you@your-domain.example" ] }
+```
+
+With this set, the demo's support person is removed and added back by the demo data at the same
+start, so it stays. Leave the setting out to keep the support staff as they are.
+
 ### 7. Turn on deploys
 
 On GitHub, open **Settings → Secrets and variables → Actions → Variables** and add two repository

@@ -88,5 +88,9 @@ public sealed class SignedInAuditActor(CurrentUser currentUser) : IAuditActor
         Tablets.TabletClaims.IsTablet(currentUser.User)
             // A classroom tablet: the staff member who unlocked it, and which tablet.
             ? $"{AlagaClaims.DisplayNameOf(currentUser.User)} on tablet {Tablets.TabletClaims.TabletNameOf(currentUser.User)}"
-            : UserId is null ? FixedAuditActor.Unknown.Name : AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } name ? name : FixedAuditActor.Unknown.Name;
+            : UserId is null ? FixedAuditActor.Unknown.Name
+            : AlagaClaims.DisplayNameOf(currentUser.User) is not { Length: > 0 } name ? FixedAuditActor.Unknown.Name
+            // Milestone 4.5, task 1: in a support session, "Sam Lee (Alaga support)".
+            : Support.SupportClaims.SessionIdOf(currentUser.User) is not null ? Support.SupportRules.ActorName(name)
+            : name;
 }

@@ -11,6 +11,9 @@
             <DemoClockBanner />
         </NotAuthorized>
     </AuthorizeView>
+    <AuthorizeView>
+        <SupportBanner User="context.User" />
+    </AuthorizeView>
     <header class="app-header">
         <a class="product" href="/app">@Product.Name</a>
         <AuthorizeView>
@@ -26,6 +29,11 @@
             @foreach (var area in AppAreas.MenuFor(context.User))
             {
                 <NavLink href="@area.PathFor(context.User)" Match="@(area == AppAreas.Home ? NavLinkMatch.All : NavLinkMatch.Prefix)">@L[area.LabelFor(context.User)]</NavLink>
+            }
+            @if (Alaga.Web.Support.SupportClaims.IsStaff(context.User))
+            {
+                @* Milestone 4.5, task 1: Alaga's support staff, not a customer's role. *@
+                <NavLink href="@Alaga.Web.Support.SupportClaims.ConsolePath" Match="NavLinkMatch.Prefix">@L["Support"]</NavLink>
             }
         </nav>
     </AuthorizeView>

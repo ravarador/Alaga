@@ -1,0 +1,155 @@
+@page "/app/support"
+@attribute [Authorize(Policy = Alaga.Web.Support.SupportClaims.Policy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Data.Entities
+@using Alaga.Data.Tenancy
+@using Alaga.Web.Identity
+@using Alaga.Web.Support
+@using Microsoft.AspNetCore.Identity
+@inject SupportService Support
+@inject SupportReader Reader
+@inject UserManager<AlagaUser> Users
+@inject SignInManager<AlagaUser> SignIn
+@inject TimeProvider Time
+@inject NavigationManager Navigation
+
+@* Milestone 4.5, task 1: "Open a support session into a customer's centre; they're told it was
+   opened and why, and it's in the audit log". Alaga's support staff only. Server-rendered with
+   plain forms, as opening a session rebuilds the sign-in. The customers' centres are listed by
+   name only: their records open only inside a session. *@
+
+<PageTitle>@L["Support"] · @Product.Name</PageTitle>
+<h1>@L["Support"]</h1>
+
+@if (status is not null)
+{
+    <p class="notice" role="status" data-testid="support-status">@status</p>
+}
+@if (error is not null)
+{
+    <p class="error" role="alert" data-testid="support-error">@error</p>
+}
+
+<section aria-labelledby="open-heading">
+    <h2 id="open-heading">@L["Open a support session"]</h2>
+    <p class="lead">@L["While the session is open you work in the centre as its director would, for {0} at most. Its owners, regional managers and directors are emailed at once with your reason, see the session on their pages, and find everything you change in their audit log under your name.", Words.Of(SupportRules.SessionLengthText)]</p>
+    <form method="post" @formname="open" @onsubmit="OpenAsync" class="support-open" data-testid="support-open">
+        <AntiforgeryToken />
+        <label for="support-centre">@L["Centre"]</label>
+        <select id="support-centre" name="Open.CentreId" required>
+            <option value="">@L["Choose a centre"]</option>
+            @foreach (var organisation in centres.GroupBy(c => (c.OrganisationId, c.OrganisationName)))
+            {
+                <optgroup label="@organisation.Key.OrganisationName">
+                    @foreach (var centre in organisation)
+                    {
+                        <option value="@centre.CentreId" selected="@(centre.CentreId == chosenCentre)">@centre.CentreName</option>
+                    }
+                </optgroup>
+            }
+        </select>
+        <label for="support-reason">@L["Reason, as the centre will read it"]</label>
+        <textarea id="support-reason" name="Open.Reason" rows="3" maxlength="@SupportSession.MaxReasonLength">@reason</textarea>
+        <button type="submit">@L["Open the session"]</button>
+    </form>
+</section>
+
+<section aria-labelledby="sessions-heading">
+    <h2 id="sessions-heading">@L["Recent sessions"]</h2>
+    @if (sessions.Count == 0)
+    {
+        <p data-testid="support-sessions-none">@L["No support sessions yet."]</p>
+    }
+    else
+    {
+        <table class="support-sessions" data-testid="support-sessions">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Opened"]</th>
+                    <th scope="col">@L["Centre"]</th>
+                    <th scope="col">@L["By"]</th>
+                    <th scope="col">@L["Reason"]</th>
+                    <th scope="col">@L["State"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var session in sessions)
+                {
+                    <tr data-testid="support-session">
+                        <td>@DisplayTime.Format(session.OpenedAtUtc)</td>
+                        <td>@session.OrganisationName, @session.CentreName</td>
+                        <td>@session.SupportName</td>
+                        <td>@session.Reason</td>
+                        <td>@State(session)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    /// <summary>How many sessions the console lists.</summary>
+    public const int SessionsShown = 50;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "open")]
+    private OpenForm? Open { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")]
+    private string? Done { get; set; }
+
+    private IReadOnlyList<SupportCentre> centres = [];
+    private IReadOnlyList<SupportSessionSummary> sessions = [];
+    private Guid? chosenCentre;
+    private string? reason;
+    private string? status;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        status = Done == "ended" ? Words.Of("Session ended. You're no longer in the centre.") : null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        centres = await Reader.CentresAsync();
+        sessions = await Reader.SessionsAsync(SessionsShown);
+    }
+
+    private async Task OpenAsync()
+    {
+        chosenCentre = Guid.TryParse(Open?.CentreId, out var id) ? id : null;
+        reason = Open?.Reason;
+        var opening = await Support.OpenAsync(HttpContext.User, chosenCentre, reason, Navigation.BaseUri);
+        if (opening.Session is not { } session)
+        {
+            error = opening.Problem;
+            return;
+        }
+        // Into the customer's organisation: the sign-in is rebuilt with the session's role there.
+        var user = await Users.GetUserAsync(HttpContext.User);
+        if (user is not null)
+        {
+            OrganisationChoice.Write(HttpContext, session.OrganisationId);
+            await SignIn.RefreshSignInAsync(user);
+        }
+        // Outside any try/catch: in a static page this redirect ends the request.
+        Navigation.NavigateTo("/app");
+    }
+
+    private string State(SupportSessionSummary session) =>
+        session.EndedAtUtc is { } ended ? Words.Of("Ended {0}", DisplayTime.Format(ended))
+        : session.EndsAtUtc <= Time.GetUtcNow() ? Words.Of("Ran out {0}", DisplayTime.Format(session.EndsAtUtc))
+        : Words.Of("Open until {0}", DisplayTime.Format(session.EndsAtUtc));
+
+    private sealed class OpenForm
+    {
+        public string? CentreId { get; set; }
+
+        public string? Reason { get; set; }
+    }
+}

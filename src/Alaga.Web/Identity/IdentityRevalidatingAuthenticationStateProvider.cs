@@ -8,10 +8,11 @@ using Microsoft.Extensions.Options;
 namespace Alaga.Web.Identity;
 
 /// <summary>
-/// Checks every 30 minutes that the person behind an open page is still allowed in. If their
-/// account was changed in a way that ends sessions (Identity's security stamp), the page signs
-/// them out instead of carrying on with the old sign-in. A classroom tablet's session is checked
-/// against its tablet and staff member instead.
+/// Checks every minute that the person behind an open page is still allowed in. If their
+/// account was changed in a way that ends sessions (Identity's security stamp), or the support
+/// session they work in has ended (Milestone 4.5, task 1), the page signs them out instead of
+/// carrying on with the old sign-in. A classroom tablet's session is checked against its tablet
+/// and staff member instead.
 /// </summary>
 public sealed class IdentityRevalidatingAuthenticationStateProvider(
     ILoggerFactory loggerFactory,
@@ -19,7 +20,8 @@ public sealed class IdentityRevalidatingAuthenticationStateProvider(
     IOptions<IdentityOptions> options)
     : RevalidatingServerAuthenticationStateProvider(loggerFactory)
 {
-    protected override TimeSpan RevalidationInterval => TimeSpan.FromMinutes(30);
+    // Every minute, not every 30, so an open page leaves a support session within a minute of its end.
+    protected override TimeSpan RevalidationInterval => TimeSpan.FromMinutes(1);
 
     protected override async Task<bool> ValidateAuthenticationStateAsync(
         AuthenticationState authenticationState, CancellationToken cancellationToken)
@@ -32,6 +34,10 @@ public sealed class IdentityRevalidatingAuthenticationStateProvider(
                 .IsSessionValidAsync(authenticationState.User, cancellationToken);
         }
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AlagaUser>>();
+        if (!await Support.SupportSessionCheck.IsStillOpenAsync(scope.ServiceProvider, authenticationState.User, cancellationToken))
+        {
+            return false;
+        }
         return await ValidateSecurityStampAsync(userManager, authenticationState.User);
     }
 
