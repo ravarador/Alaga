@@ -5,6 +5,7 @@ using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Photos;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Family;
 
@@ -196,7 +197,7 @@ public sealed class FamilyService(
     {
         if (await SharedPhotoForAsync(childId, photoId, cancellationToken) is not { } found)
         {
-            return CantSeePhoto;
+            return Words.Of(CantSeePhoto);
         }
         var (link, userId) = found;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -235,15 +236,15 @@ public sealed class FamilyService(
         var trimmed = text?.Trim();
         if (string.IsNullOrEmpty(trimmed))
         {
-            return "Write a comment first.";
+            return Words.Of("Write a comment first.");
         }
         if (trimmed.Length > PhotoComment.MaxTextLength)
         {
-            return $"The comment is too long. Keep it under {PhotoComment.MaxTextLength} characters.";
+            return Words.Of("The comment is too long. Keep it under {0} characters.", PhotoComment.MaxTextLength);
         }
         if (await SharedPhotoForAsync(childId, photoId, cancellationToken) is not { } found)
         {
-            return CantSeePhoto;
+            return Words.Of(CantSeePhoto);
         }
         var (link, userId) = found;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -298,9 +299,9 @@ public sealed class FamilyService(
             .FirstOrDefaultAsync(cancellationToken);
         return answer switch
         {
-            null => $"Not recorded yet, so the centre doesn't share photos of {name}. Tell the director if you agree to photos.",
-            { IsGiven: true } => $"Agreed by {answer.GivenBy}: photos of {name} may be shared with the families of the children in them.",
-            _ => $"Declined by {answer.GivenBy}: photos of {name} aren't shared.",
+            null => Words.Of("Not recorded yet, so the centre doesn't share photos of {0}. Tell the director if you agree to photos.", name),
+            { IsGiven: true } => Words.Of("Agreed by {0}: photos of {1} may be shared with the families of the children in them.", answer.GivenBy, name),
+            _ => Words.Of("Declined by {0}: photos of {1} aren't shared.", answer.GivenBy, name),
         };
     }
 

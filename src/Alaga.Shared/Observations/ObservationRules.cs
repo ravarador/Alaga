@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Shared.Observations;
 
@@ -15,13 +16,17 @@ public static class ObservationRules
     public static readonly IReadOnlyList<LearningFoundation> Foundations =
         [LearningFoundation.Belonging, LearningFoundation.WellBeing, LearningFoundation.Engagement, LearningFoundation.Expression];
 
-    /// <summary>How a foundation is written.</summary>
+    /// <summary>
+    /// How a foundation is written. In French, as the Ministry's "Comment apprend-on? Pédagogie de
+    /// l'Ontario pour la petite enfance" names them (ontario.ca/fr/page/comment-apprend-on-pedagogie-de-lontario-pour-la-petite-enfance,
+    /// read Dec 6, 2026): appartenance, bien-être, engagement, expression.
+    /// </summary>
     public static string Describe(LearningFoundation foundation) => foundation switch
     {
-        LearningFoundation.Belonging => "Belonging",
-        LearningFoundation.WellBeing => "Well-being",
-        LearningFoundation.Engagement => "Engagement",
-        LearningFoundation.Expression => "Expression",
+        LearningFoundation.Belonging => Words.Of("Belonging"),
+        LearningFoundation.WellBeing => Words.Of("Well-being"),
+        LearningFoundation.Engagement => Words.Of("Engagement"),
+        LearningFoundation.Expression => Words.Of("Expression"),
         _ => throw new ArgumentOutOfRangeException(nameof(foundation), foundation, null),
     };
 
@@ -42,7 +47,7 @@ public static class ObservationRules
     }
 
     /// <summary>A portfolio's month heading: "December 2026".</summary>
-    public static string Month(DateOnly day) => day.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    public static string Month(DateOnly day) => Dates.Format(day, "MMMM yyyy");
 
     /// <summary>What is wrong with an observation to log, in the form's order, or nothing.</summary>
     public static IReadOnlyList<string> Check(DateOnly? observedOn, string? text, LearningFoundation foundations, DateOnly today)

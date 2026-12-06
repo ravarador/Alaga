@@ -10,22 +10,21 @@
    each shows. The other children in an observation aren't named, and its photo shows only when
    the family may see it (every child in it has photo consent). Server-rendered and read only. *@
 
-<PageTitle>@(portfolio is null ? "Portfolio" : $"{portfolio.ChildName}'s portfolio") · @Product.Name</PageTitle>
-<p class="back"><a href="@($"app/family/{ChildId}")">← @(portfolio?.ChildName ?? "Back")</a></p>
+<PageTitle>@(portfolio is null ? L["Portfolio"] : L["{0}'s portfolio", portfolio.ChildName]) · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(portfolio?.ChildName ?? L["Back"])</a></p>
 
 @if (portfolio is null)
 {
-    <h1>Portfolio not found</h1>
-    <p data-testid="family-portfolio-not-found">There's no child here that you can see.</p>
+    <h1>@L["Portfolio not found"]</h1>
+    <p data-testid="family-portfolio-not-found">@L["There's no child here that you can see."]</p>
 }
 else
 {
-    <h1 data-testid="family-portfolio-heading">@portfolio.FirstName's portfolio</h1>
-    <p class="muted">What the centre's educators saw @portfolio.FirstName do, and how it shows the four foundations of
-        Ontario's "How does learning happen?": belonging, well-being, engagement and expression.</p>
+    <h1 data-testid="family-portfolio-heading">@L["{0}'s portfolio", portfolio.FirstName]</h1>
+    <p class="muted">@L["What the centre's educators saw {0} do, and how it shows the four foundations of Ontario's \"How does learning happen?\": belonging, well-being, engagement and expression.", portfolio.FirstName]</p>
     @if (portfolio.Observations.Count == 0)
     {
-        <p data-testid="family-no-observations">The centre hasn't shared any observations of @portfolio.FirstName yet.</p>
+        <p data-testid="family-no-observations">@L["The centre hasn't shared any observations of {0} yet.", portfolio.FirstName]</p>
     }
     @foreach (var month in portfolio.Observations.GroupBy(o => new DateOnly(o.ObservedOn.Year, o.ObservedOn.Month, 1)))
     {
@@ -44,7 +43,7 @@ else
                         </p>
                         @if (observation.PhotoUrl is { } url)
                         {
-                            <img src="@url" alt="@($"Photo from {ObservationService.Day(observation.ObservedOn)}")" loading="lazy" data-testid="family-observation-photo" />
+                            <img src="@url" alt="@L["Photo from {0}", ObservationService.Day(observation.ObservedOn)]" loading="lazy" data-testid="family-observation-photo" />
                         }
                         <p data-testid="family-observation-text">@observation.Text</p>
                     </li>

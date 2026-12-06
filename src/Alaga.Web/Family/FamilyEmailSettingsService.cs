@@ -2,6 +2,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Family;
 
@@ -53,7 +54,7 @@ public sealed class FamilyEmailSettingsService(
         var contacts = await MyContactsAsync(db, cancellationToken, tracked: true);
         if (contacts.Count == 0)
         {
-            return NotAGuardian;
+            return Words.Of(NotAGuardian);
         }
         foreach (var contact in contacts)
         {

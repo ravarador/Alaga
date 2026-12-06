@@ -11,6 +11,7 @@ using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Messages;
 
@@ -70,7 +71,7 @@ public sealed class MessageService(
         }
         if (await family.MyLinkAsync(childId, cancellationToken) is not { } link)
         {
-            return CantSee;
+            return Words.Of(CantSee);
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         await AddAsync(db, link.Child, new Message
@@ -128,7 +129,7 @@ public sealed class MessageService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (await CentreChildAsync(db, childId, cancellationToken) is not { } child)
         {
-            return CantSee;
+            return Words.Of(CantSee);
         }
         var user = currentUser.User;
         var message = new Message
@@ -200,10 +201,10 @@ public sealed class MessageService(
         var trimmed = text?.Trim();
         if (string.IsNullOrEmpty(trimmed))
         {
-            return "Write a message first.";
+            return Words.Of("Write a message first.");
         }
         return trimmed.Length > Message.MaxTextLength
-            ? $"The message is too long. Keep it under {Message.MaxTextLength} characters."
+            ? Words.Of("The message is too long. Keep it under {0} characters.", Message.MaxTextLength)
             : null;
     }
 

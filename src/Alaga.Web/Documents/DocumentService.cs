@@ -7,6 +7,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Documents;
 
@@ -59,8 +60,8 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
     /// <summary>How each kind is called, and its title until the centre writes one.</summary>
     public static string Describe(DocumentKind kind) => kind switch
     {
-        DocumentKind.ParentHandbook => "Parent handbook",
-        DocumentKind.ProgramStatement => "Program statement",
+        DocumentKind.ParentHandbook => Words.Of("Parent handbook"),
+        DocumentKind.ProgramStatement => Words.Of("Program statement"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
@@ -281,7 +282,7 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
         var document = (await MineAsync(cancellationToken)).FirstOrDefault(d => d.Id == documentId);
         if (document is null || AlagaClaims.UserIdOf(currentUser.User) is not { } userId)
         {
-            return [NotYours];
+            return [Words.Of(NotYours)];
         }
         if (document.SignedAt is not null)
         {
@@ -291,15 +292,15 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
         var name = typedName?.Trim();
         if (!confirmed)
         {
-            problems.Add($"Tick the box to say you read the {document.Title}.");
+            problems.Add(Words.Of("Tick the box to say you read the {0}.", document.Title));
         }
         if (string.IsNullOrEmpty(name))
         {
-            problems.Add("Type your full name to sign.");
+            problems.Add(Words.Of("Type your full name to sign."));
         }
         else if (name.Length > DocumentAcknowledgement.MaxNameLength)
         {
-            problems.Add($"Your name can be at most {DocumentAcknowledgement.MaxNameLength} characters.");
+            problems.Add(Words.Of("Your name can be at most {0} characters.", DocumentAcknowledgement.MaxNameLength));
         }
         if (problems.Count > 0)
         {

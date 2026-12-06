@@ -12,38 +12,38 @@
    needs it complete, their typed name and a tick. A PDF of the signed forms is kept, and the forms
    can't change afterwards. Server-rendered, like the other family pages. *@
 
-<PageTitle>Enrollment forms · @Product.Name</PageTitle>
-<p class="back"><a href="@AppAreas.FamilyPath.TrimStart('/')">← My children</a></p>
+<PageTitle>@L["Enrollment forms"] · @Product.Name</PageTitle>
+<p class="back"><a href="@AppAreas.FamilyPath.TrimStart('/')">← @L["My children"]</a></p>
 
 @if (view is null)
 {
-    <h1>Enrollment forms not found</h1>
-    <p data-testid="enrollment-not-found">@EnrollmentFormService.NotYours</p>
+    <h1>@L["Enrollment forms not found"]</h1>
+    <p data-testid="enrollment-not-found">@L[EnrollmentFormService.NotYours]</p>
 }
 else
 {
-    <h1>Enrollment forms for @view.Input.ChildFirstName</h1>
+    <h1>@L["Enrollment forms for {0}", view.Input.ChildFirstName]</h1>
     <p class="place" data-testid="enrollment-place">
-        @view.CentreName, @view.RoomName, from @view.StartDate.ToString("MMMM d, yyyy", Culture), @InquiryService.Describe(view.Days).
+        @L["{0}, {1}, from {2}, {3}.", view.CentreName, view.RoomName, Dates.Format(view.StartDate, "MMMM d, yyyy"), InquiryService.Describe(view.Days)]
     </p>
 
     @if (view.SignedAt is { } signedAt)
     {
         <p class="notice" role="status" data-testid="enrollment-signed">
-            Signed by @view.SignedByName on @signedAt.ToString("MMMM d, yyyy 'at' h:mm tt", Culture). @view.CentreName has the signed forms.
+            @L["Signed by {0} on {1}.", view.SignedByName ?? "", Dates.Format(signedAt, "MMMM d, yyyy 'at' h:mm tt")] @L["{0} has the signed forms.", view.CentreName]
         </p>
-        <p><a href="@($"app/family/enrollment/{view.Id}/pdf")" data-testid="enrollment-pdf">Download the signed forms (PDF)</a></p>
+        <p><a href="@($"app/family/enrollment/{view.Id}/pdf")" data-testid="enrollment-pdf">@L["Download the signed forms (PDF)"]</a></p>
     }
     else
     {
         @if (saved)
         {
-            <p class="notice" role="status" data-testid="enrollment-saved">Saved. You can finish later from My children.</p>
+            <p class="notice" role="status" data-testid="enrollment-saved">@L["Saved. You can finish later from My children."]</p>
         }
         @if (problems.Count > 0)
         {
             <div class="error" role="alert" data-testid="enrollment-problems">
-                <p>Please check:</p>
+                <p>@L["Please check:"]</p>
                 <ul>
                     @foreach (var problem in problems)
                     {
@@ -55,27 +55,27 @@ else
 
         <EditForm Model="Input" method="post" OnSubmit="SubmitAsync" FormName="enrollment-forms" novalidate>
             <fieldset>
-                <legend>Your child</legend>
-                <label for="child-first">First name</label>
+                <legend>@L["Your child"]</legend>
+                <label for="child-first">@L["First name"]</label>
                 <InputText id="child-first" @bind-Value="Input.ChildFirstName" maxlength="@EnrollmentForm.MaxNameLength" />
-                <label for="child-last">Last name</label>
+                <label for="child-last">@L["Last name"]</label>
                 <InputText id="child-last" @bind-Value="Input.ChildLastName" maxlength="@EnrollmentForm.MaxNameLength" />
-                <label for="child-goes-by">Goes by (optional)</label>
+                <label for="child-goes-by">@L["Goes by (optional)"]</label>
                 <InputText id="child-goes-by" @bind-Value="Input.ChildPreferredName" maxlength="@EnrollmentForm.MaxNameLength" />
-                <label for="child-born">Date of birth</label>
+                <label for="child-born">@L["Date of birth"]</label>
                 <InputDate id="child-born" @bind-Value="Input.ChildDateOfBirth" />
             </fieldset>
 
             <fieldset>
-                <legend>Health</legend>
-                <label for="allergies">Allergies (leave empty if none)</label>
+                <legend>@L["Health"]</legend>
+                <label for="allergies">@L["Allergies (leave empty if none)"]</label>
                 <InputText id="allergies" @bind-Value="Input.Allergies" maxlength="@EnrollmentForm.MaxHealthLength" />
-                <label class="check"><InputCheckbox @bind-Value="Input.AllergyIsSevere" /> The allergy can cause a severe reaction (anaphylaxis)</label>
-                <label for="medical">Medical needs (leave empty if none)</label>
+                <label class="check"><InputCheckbox @bind-Value="Input.AllergyIsSevere" /> @L["The allergy can cause a severe reaction (anaphylaxis)"]</label>
+                <label for="medical">@L["Medical needs (leave empty if none)"]</label>
                 <InputText id="medical" @bind-Value="Input.MedicalNeeds" maxlength="@EnrollmentForm.MaxHealthLength" />
-                <label for="diet">Dietary needs (leave empty if none)</label>
+                <label for="diet">@L["Dietary needs (leave empty if none)"]</label>
                 <InputText id="diet" @bind-Value="Input.DietaryNeeds" maxlength="@EnrollmentForm.MaxHealthLength" />
-                <label for="health-notes">What staff should do (optional)</label>
+                <label for="health-notes">@L["What staff should do (optional)"]</label>
                 <InputTextArea id="health-notes" rows="3" @bind-Value="Input.HealthNotes" maxlength="@EnrollmentForm.MaxHealthNotesLength" />
             </fieldset>
 
@@ -83,53 +83,52 @@ else
             {
                 var i = n;
                 <fieldset data-testid="enrollment-person">
-                    <legend>Person @(i + 1)@(i == 0 ? "" : " (optional)")</legend>
-                    <label for="person-@i-name">Full name</label>
+                    <legend>@(i == 0 ? L["Person {0}", i + 1] : L["Person {0} (optional)", i + 1])</legend>
+                    <label for="person-@i-name">@L["Full name"]</label>
                     <InputText id="@($"person-{i}-name")" @bind-Value="Input.People[i].FullName" maxlength="@Contact.MaxNameLength" />
-                    <label for="person-@i-relationship">Relationship to your child</label>
+                    <label for="person-@i-relationship">@L["Relationship to your child"]</label>
                     <InputText id="@($"person-{i}-relationship")" @bind-Value="Input.People[i].Relationship" maxlength="@ChildContact.MaxRelationshipLength" />
-                    <label for="person-@i-phone">Phone</label>
+                    <label for="person-@i-phone">@L["Phone"]</label>
                     <InputText id="@($"person-{i}-phone")" type="tel" @bind-Value="Input.People[i].Phone" maxlength="@Contact.MaxPhoneLength" />
-                    <label for="person-@i-email">Email (optional)</label>
+                    <label for="person-@i-email">@L["Email (optional)"]</label>
                     <InputText id="@($"person-{i}-email")" type="email" @bind-Value="Input.People[i].Email" maxlength="@Contact.MaxEmailLength" />
-                    <label class="check"><InputCheckbox id="@($"person-{i}-guardian")" @bind-Value="Input.People[i].IsGuardian" /> Parent or guardian</label>
-                    <label class="check"><InputCheckbox id="@($"person-{i}-emergency")" @bind-Value="Input.People[i].IsEmergencyContact" /> Emergency contact</label>
-                    <label class="check"><InputCheckbox id="@($"person-{i}-pickup")" @bind-Value="Input.People[i].MayPickUp" /> May pick up @view.Input.ChildFirstName</label>
+                    <label class="check"><InputCheckbox id="@($"person-{i}-guardian")" @bind-Value="Input.People[i].IsGuardian" /> @L["Parent or guardian"]</label>
+                    <label class="check"><InputCheckbox id="@($"person-{i}-emergency")" @bind-Value="Input.People[i].IsEmergencyContact" /> @L["Emergency contact"]</label>
+                    <label class="check"><InputCheckbox id="@($"person-{i}-pickup")" @bind-Value="Input.People[i].MayPickUp" /> @L["May pick up {0}", view.Input.ChildFirstName]</label>
                 </fieldset>
             }
 
             <fieldset>
-                <legend>Consents</legend>
-                <p class="question" id="photos-question">May @view.CentreName take photos of @view.Input.ChildFirstName and share them with you?</p>
+                <legend>@L["Consents"]</legend>
+                <p class="question" id="photos-question">@L["May {0} take photos of {1} and share them with you?", view.CentreName, view.Input.ChildFirstName]</p>
                 <InputRadioGroup @bind-Value="Input.Photos">
-                    <label class="check"><InputRadio Value="@("yes")" aria-describedby="photos-question" /> Yes, photos are allowed</label>
-                    <label class="check"><InputRadio Value="@("no")" aria-describedby="photos-question" /> No photos</label>
+                    <label class="check"><InputRadio Value="@("yes")" aria-describedby="photos-question" /> @L["Yes, photos are allowed"]</label>
+                    <label class="check"><InputRadio Value="@("no")" aria-describedby="photos-question" /> @L["No photos"]</label>
                 </InputRadioGroup>
-                <p class="question" id="skin-question">May staff put sunscreen, lotion, lip balm, insect repellent, hand sanitizer and diaper cream on @view.Input.ChildFirstName?</p>
+                <p class="question" id="skin-question">@L["May staff put sunscreen, lotion, lip balm, insect repellent, hand sanitizer and diaper cream on {0}?", view.Input.ChildFirstName]</p>
                 <InputRadioGroup @bind-Value="Input.SkinProducts">
-                    <label class="check"><InputRadio Value="@("yes")" aria-describedby="skin-question" /> Yes, skin products are allowed</label>
-                    <label class="check"><InputRadio Value="@("no")" aria-describedby="skin-question" /> No skin products</label>
+                    <label class="check"><InputRadio Value="@("yes")" aria-describedby="skin-question" /> @L["Yes, skin products are allowed"]</label>
+                    <label class="check"><InputRadio Value="@("no")" aria-describedby="skin-question" /> @L["No skin products"]</label>
                 </InputRadioGroup>
             </fieldset>
 
             <fieldset>
-                <legend>Sign</legend>
-                <p class="muted">Check everything, then sign. Once signed, the forms can't be changed here: tell the centre if something changes.</p>
-                <label class="check"><InputCheckbox id="confirm" @bind-Value="Input.Confirmed" /> I confirm these forms are correct</label>
-                <label for="signed-name">Type your full name to sign</label>
+                <legend>@L["Sign"]</legend>
+                <p class="muted">@L["Check everything, then sign. Once signed, the forms can't be changed here: tell the centre if something changes."]</p>
+                <label class="check"><InputCheckbox id="confirm" @bind-Value="Input.Confirmed" /> @L["I confirm these forms are correct"]</label>
+                <label for="signed-name">@L["Type your full name to sign"]</label>
                 <InputText id="signed-name" @bind-Value="Input.SignedName" maxlength="@EnrollmentForm.MaxSignerLength" autocomplete="name" />
             </fieldset>
 
             <div class="buttons">
-                <button type="submit" name="Input.Action" value="sign">Sign and send</button>
-                <button type="submit" name="Input.Action" value="save" class="secondary">Save for later</button>
+                <button type="submit" name="Input.Action" value="sign">@L["Sign and send"]</button>
+                <button type="submit" name="Input.Action" value="save" class="secondary">@L["Save for later"]</button>
             </div>
         </EditForm>
     }
 }
 
 @code {
-    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-CA");
     private EnrollmentFormView? view;
     private List<string> problems = [];
     private bool saved;

@@ -1,4 +1,4 @@
-using System.Globalization;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Shared;
 
@@ -13,12 +13,12 @@ public static class DisplayTime
     public static readonly TimeZoneInfo DefaultTimeZone =
         TimeZoneInfo.TryFindSystemTimeZoneById(OntarioZoneId, out var zone) ? zone : TimeZoneInfo.Utc;
 
-    /// <summary>For example "November 3, 2026 at 2:04 PM EST".</summary>
+    /// <summary>For example "November 3, 2026 at 2:04 PM EST", or in French "3 novembre 2026 à 14 h 04 HNE".</summary>
     public static string Format(DateTimeOffset utc, TimeZoneInfo? timeZone = null)
     {
         var zone = timeZone ?? DefaultTimeZone;
         var local = TimeZoneInfo.ConvertTime(utc, zone);
-        return local.ToString("MMMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture) + " " + Abbreviation(zone, local);
+        return Dates.Format(local, "MMMM d, yyyy 'at' h:mm tt") + " " + Abbreviation(zone, local);
     }
 
     private static string Abbreviation(TimeZoneInfo zone, DateTimeOffset local)
@@ -30,7 +30,10 @@ public static class DisplayTime
 
         if (zone.HasSameRules(DefaultTimeZone) && DefaultTimeZone != TimeZoneInfo.Utc)
         {
-            return zone.IsDaylightSavingTime(local) ? "EDT" : "EST";
+            // In French, heure avancée / normale de l'Est (Claude's French, to be reviewed with the rest).
+            return zone.IsDaylightSavingTime(local)
+                ? (Dates.IsFrench ? "HAE" : "EDT")
+                : (Dates.IsFrench ? "HNE" : "EST");
         }
 
         return zone.Id;

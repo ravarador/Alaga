@@ -1,3 +1,5 @@
+using Alaga.Ratios.Localization;
+
 namespace Alaga.Web.Children;
 
 /// <summary>A change to a child's record that is refused, with a message for the person making it.</summary>
@@ -55,16 +57,16 @@ public static class ChildRules
         if (months < 1)
         {
             var days = today.DayNumber - dateOfBirth.DayNumber;
-            return days == 1 ? "1 day" : $"{Math.Max(days, 0)} days";
+            return days == 1 ? Words.Of("1 day") : Words.Of("{0} days", Math.Max(days, 0));
         }
         if (months < 24)
         {
-            return months == 1 ? "1 month" : $"{months} months";
+            return months == 1 ? Words.Of("1 month") : Words.Of("{0} months", months);
         }
 
         var years = months / 12;
         var rest = months % 12;
-        var yearText = $"{years} years";
-        return rest == 0 ? yearText : rest == 1 ? $"{yearText} 1 month" : $"{yearText} {rest} months";
+        var yearText = Words.Of("{0} years", years);
+        return rest == 0 ? yearText : rest == 1 ? Words.Of("{0} 1 month", yearText) : Words.Of("{0} {1} months", yearText, rest);
     }
 }

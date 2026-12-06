@@ -11,22 +11,22 @@
    classroom tablets. The page is static, so sending is a form that posts and loads the page again
    at the newest message. *@
 
-<PageTitle>Messages · @(conversation?.ChildName ?? "Child") · @Product.Name</PageTitle>
-<p class="back"><a href="@($"app/family/{ChildId}")">← @(conversation?.ChildName ?? "Back")</a></p>
+<PageTitle>@L["Messages"] · @(conversation?.ChildName ?? L["Child"]) · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(conversation?.ChildName ?? L["Back"])</a></p>
 
 @if (conversation is null)
 {
-    <h1>Child not found</h1>
-    <p data-testid="child-not-found">There's no child here that you can see.</p>
+    <h1>@L["Child not found"]</h1>
+    <p data-testid="child-not-found">@L["There's no child here that you can see."]</p>
 }
 else
 {
-    <h1>Messages about @conversation.ChildName</h1>
-    <p class="muted">With @conversation.CentreName. The centre's staff and @(conversation.ChildName)'s guardians see these messages. For anything urgent, call the centre.</p>
+    <h1>@L["Messages about {0}", conversation.ChildName]</h1>
+    <p class="muted">@L["With {0}. The centre's staff and {1}'s guardians see these messages. For anything urgent, call the centre.", conversation.CentreName, conversation.ChildName]</p>
 
     @if (conversation.Messages.Count == 0)
     {
-        <p data-testid="no-family-messages">No messages yet. Write below and the centre's staff will see it on their tablets and office pages.</p>
+        <p data-testid="no-family-messages">@L["No messages yet. Write below and the centre's staff will see it on their tablets and office pages."]</p>
     }
     else
     {
@@ -35,8 +35,8 @@ else
             {
                 var m = conversation.Messages[i];
                 <li id="@(i == conversation.Messages.Count - 1 ? "latest" : null)" class="@(m.FromFamily ? "from-family" : "from-centre")" data-testid="family-message">
-                    <strong>@(m.IsMine ? "You" : m.FromFamily ? m.SenderName : $"{m.SenderName}, {conversation.CentreName}")</strong>
-                    <span class="muted">@m.At.ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)</span>
+                    <strong>@(m.IsMine ? L["You"] : m.FromFamily ? m.SenderName : $"{m.SenderName}, {conversation.CentreName}")</strong>
+                    <span class="muted">@Dates.Format(m.At, "MMM d, h:mm tt")</span>
                     <p>@m.Text</p>
                 </li>
             }
@@ -45,13 +45,13 @@ else
 
     <form method="post" @formname="send-message" @onsubmit="SendAsync" class="send">
         <AntiforgeryToken />
-        <label for="message-text">Write to @conversation.CentreName</label>
+        <label for="message-text">@L["Write to {0}", conversation.CentreName]</label>
         <textarea id="message-text" name="MessageText" rows="4" maxlength="@Alaga.Data.Entities.Message.MaxTextLength">@entered</textarea>
         @if (problem is not null)
         {
             <p class="error" role="alert" data-testid="family-message-problem">@problem</p>
         }
-        <button type="submit">Send</button>
+        <button type="submit">@L["Send"]</button>
     </form>
 }
 

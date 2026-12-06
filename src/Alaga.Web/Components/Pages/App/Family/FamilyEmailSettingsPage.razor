@@ -8,44 +8,44 @@
 @* Milestone 1.5, task 3: a guardian turns each kind of email off or on. The page is static, so
    saving is a form that posts and loads the page again. *@
 
-<PageTitle>Email settings · @Product.Name</PageTitle>
-<p class="back"><a href="app/family">← My children</a></p>
-<h1>Email settings</h1>
+<PageTitle>@L["Email settings"] · @Product.Name</PageTitle>
+<p class="back"><a href="app/family">← @L["My children"]</a></p>
+<h1>@L["Email settings"]</h1>
 
 @if (settings is null)
 {
-    <p data-testid="no-email-settings">@FamilyEmailSettingsService.NotAGuardian Ask the director if you should be one.</p>
+    <p data-testid="no-email-settings">@L[FamilyEmailSettingsService.NotAGuardian] @L["Ask the director if you should be one."]</p>
 }
 else
 {
     @if (settings.Addresses.Count == 0)
     {
-        <p data-testid="email-settings-address">The centre has no email address for you, so you get no emails. Ask the director to add one.</p>
+        <p data-testid="email-settings-address">@L["The centre has no email address for you, so you get no emails. Ask the director to add one."]</p>
     }
     else
     {
-        <p data-testid="email-settings-address">Emails go to @string.Join(" and ", settings.Addresses). To change the address, ask the director.</p>
+        <p data-testid="email-settings-address">@L["Emails go to {0}. To change the address, ask the director.", string.Join(L[" and "], settings.Addresses)]</p>
     }
 
     <form method="post" @formname="email-settings" @onsubmit="SaveAsync" class="settings">
         <AntiforgeryToken />
         <fieldset>
-            <legend>Email me about</legend>
-            <label><input type="checkbox" name="DailyReports" value="on" checked="@settings.Choices.DailyReports" /> Daily reports</label>
-            <label><input type="checkbox" name="Messages" value="on" checked="@settings.Choices.Messages" /> Replies from the centre to my messages</label>
-            <label><input type="checkbox" name="Announcements" value="on" checked="@settings.Choices.Announcements" /> Announcements</label>
-            <label><input type="checkbox" name="Photos" value="on" checked="@settings.Choices.Photos" /> New photos of my child (at most one email an hour)</label>
+            <legend>@L["Email me about"]</legend>
+            <label><input type="checkbox" name="DailyReports" value="on" checked="@settings.Choices.DailyReports" /> @L["Daily reports"]</label>
+            <label><input type="checkbox" name="Messages" value="on" checked="@settings.Choices.Messages" /> @L["Replies from the centre to my messages"]</label>
+            <label><input type="checkbox" name="Announcements" value="on" checked="@settings.Choices.Announcements" /> @L["Announcements"]</label>
+            <label><input type="checkbox" name="Photos" value="on" checked="@settings.Choices.Photos" /> @L["New photos of my child (at most one email an hour)"]</label>
         </fieldset>
-        <p class="muted" data-testid="email-settings-always">Supply alerts, when your child needs something brought in, always come by email. Everything also shows on your child's page.</p>
+        <p class="muted" data-testid="email-settings-always">@L["Supply alerts, when your child needs something brought in, always come by email. Everything also shows on your child's page."]</p>
         @if (problem is not null)
         {
             <p class="error" role="alert" data-testid="email-settings-problem">@problem</p>
         }
         @if (Saved == true && problem is null)
         {
-            <p class="status" role="status" data-testid="email-settings-status">Your email settings are saved.</p>
+            <p class="status" role="status" data-testid="email-settings-status">@L["Your email settings are saved."]</p>
         }
-        <button type="submit">Save the settings</button>
+        <button type="submit">@L["Save the settings"]</button>
     </form>
 }
 

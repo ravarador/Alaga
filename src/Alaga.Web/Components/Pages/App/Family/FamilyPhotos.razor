@@ -13,46 +13,46 @@
 <ul class="family-photos" data-testid="family-photos">
     @foreach (var photo in Photos)
     {
-        var when = photo.TakenAt.ToString(ShowDay ? "dddd, MMMM d, h:mm tt" : "h:mm tt", CultureInfo.InvariantCulture);
+        var when = Dates.Format(photo.TakenAt, ShowDay ? "dddd, MMMM d, h:mm tt" : "h:mm tt");
         var likedBy = photo.LikedBy ?? [];
         var comments = photo.Comments ?? [];
         <li id="@($"photo-{photo.Id:N}")" data-testid="family-photo">
             @if (photo.Url is not null)
             {
-                <img src="@photo.Url" alt="@($"{photo.Caption ?? "Photo"}, {when}")" loading="lazy" />
+                <img src="@photo.Url" alt="@($"{photo.Caption ?? L["Photo"]}, {when}")" loading="lazy" />
             }
-            <span class="caption" data-testid="family-photo-caption">@(photo.Caption ?? "Photo")</span>
+            <span class="caption" data-testid="family-photo-caption">@(photo.Caption ?? L["Photo"])</span>
             <span class="muted" data-testid="family-photo-time">@when</span>
 
             <form method="post" @formname="@($"like-{photo.Id:N}")" @onsubmit="() => LikeAsync(photo)" class="like">
                 <AntiforgeryToken />
                 <button type="submit" class="@(photo.LikedByMe ? "liked" : "secondary")" aria-pressed="@(photo.LikedByMe ? "true" : "false")"
-                        aria-label="@($"Like {photo.Caption ?? "the photo"} at {when}")">@(photo.LikedByMe ? "♥ Liked" : "♡ Like")</button>
+                        aria-label="@L["Like {0} at {1}", photo.Caption ?? L["the photo"], when]">@(photo.LikedByMe ? L["♥ Liked"] : L["♡ Like"])</button>
                 @if (likedBy.Count > 0)
                 {
-                    <span class="muted" data-testid="family-photo-likes">Liked by @LikedByText(likedBy)</span>
+                    <span class="muted" data-testid="family-photo-likes">@L["Liked by {0}", LikedByText(likedBy)]</span>
                 }
             </form>
 
             @if (comments.Count > 0)
             {
-                <ul class="comments" aria-label="Comments">
+                <ul class="comments" aria-label="@L["Comments"]">
                     @foreach (var comment in comments)
                     {
                         <li data-testid="family-photo-comment">
-                            <strong>@(comment.IsMine ? "You" : comment.Name)</strong>
+                            <strong>@(comment.IsMine ? L["You"] : comment.Name)</strong>
                             <span>@comment.Text</span>
-                            <span class="muted">@comment.At.ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)</span>
+                            <span class="muted">@Dates.Format(comment.At, "MMM d, h:mm tt")</span>
                         </li>
                     }
                 </ul>
             }
             <form method="post" @formname="@($"comment-{photo.Id:N}")" @onsubmit="() => CommentAsync(photo)" class="comment-form">
                 <AntiforgeryToken />
-                <label for="@($"comment-{photo.Id:N}")">Comment</label>
+                <label for="@($"comment-{photo.Id:N}")">@L["Comment"]</label>
                 <textarea id="@($"comment-{photo.Id:N}")" name="CommentText" rows="2" maxlength="@Alaga.Data.Entities.PhotoComment.MaxTextLength">@(problemFor == photo.Id ? entered : null)</textarea>
-                <button type="submit" class="secondary">Send the comment</button>
-                <span class="muted">Seen by the centre's staff and @(ChildName)'s family only.</span>
+                <button type="submit" class="secondary">@L["Send the comment"]</button>
+                <span class="muted">@L["Seen by the centre's staff and {0}'s family only.", ChildName]</span>
             </form>
             @if (problemFor == photo.Id)
             {
@@ -82,8 +82,8 @@
     /// <summary>"you", "Ana Santos", "you and Ana Santos", "you, Ana Santos and Carlos Santos".</summary>
     internal static string LikedByText(IReadOnlyList<string> names)
     {
-        var shown = names.Select(n => n == "You" ? "you" : n).ToList();
-        return shown.Count == 1 ? shown[0] : $"{string.Join(", ", shown.SkipLast(1))} and {shown[^1]}";
+        var shown = names.Select(n => n == "You" ? Words.Of("you") : n).ToList();
+        return shown.Count == 1 ? shown[0] : Words.Of("{0} and {1}", string.Join(", ", shown.SkipLast(1)), shown[^1]);
     }
 
     private async Task LikeAsync(FamilyPhoto photo)
