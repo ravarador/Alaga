@@ -1,0 +1,338 @@
+using System.Security.Cryptography;
+using Alaga.Data;
+using Alaga.Data.Auditing;
+using Alaga.Data.Entities;
+using Alaga.Data.Rules;
+using Alaga.Data.Tenancy;
+using Alaga.Shared.Classroom;
+using Alaga.Web.Identity;
+using Alaga.Web.Setup;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Enrollment;
+
+/// <summary>One child waiting, as the centre sees it: their place in their age group, and how to reach the family.</summary>
+public sealed record WaitlistEntry(
+    Guid Id, int Position, string ChildName, DateOnly ChildDateOfBirth, DateOnly WantedStartDate, CareDays Days,
+    WaitlistPriority Priority, string ParentName, string ParentEmail, string? ParentPhone, string? Notes, DateTimeOffset ReceivedAt);
+
+/// <summary>
+/// The children waiting for one age group, in order. <see cref="AgeGroup"/> is null for children
+/// no age group fits on the day they'd start.
+/// </summary>
+public sealed record WaitlistGroup(AgeGroup? AgeGroup, string Title, IReadOnlyList<WaitlistEntry> Entries);
+
+/// <summary>A child taken off the waitlist, why, by whom and when.</summary>
+public sealed record ClosedWaitlistEntry(
+    Guid Id, string ChildName, string ParentName, DateTimeOffset ReceivedAt, DateTimeOffset ClosedAt, string Reason, string ClosedBy);
+
+/// <summary>A centre's waitlist: the groups in age order, the children taken off it, and its written policy.</summary>
+public sealed record Waitlist(IReadOnlyList<WaitlistGroup> Groups, IReadOnlyList<ClosedWaitlistEntry> Closed, string? Policy, DateOnly Today);
+
+/// <summary>
+/// What the family's link shows: the centre, the start date they asked for, and the child's place.
+/// No name: the link goes to whatever address the form was given, so it shows nothing typed on the
+/// form but dates. <see cref="Position"/> is null when the child is no longer on the waitlist.
+/// </summary>
+public sealed record WaitlistPosition(
+    string CentreName, DateOnly WantedStartDate, string GroupTitle, int? Position, int Waiting, string? Policy);
+
+/// <summary>
+/// How Alaga orders a centre's waitlist (Milestone 2.5, task 2). O. Reg. 137/15, s. 75.1(2)(a)
+/// requires the centre's written policy to explain how it decides the order of offers; these are
+/// the rules the screens apply, and the centre's policy should say the same:
+/// <list type="number">
+/// <item>Each child waits in one age group: the first Schedule 1 group, in the regulation's order,
+/// that covers their age in whole months on the day they'd start, from the ratio rules in force for
+/// the centre's province that day. A child not born yet counts as 0 months.</item>
+/// <item>Within a group, children the centre gave a priority (a sibling, a staff member's child, or
+/// another reason its policy names) go first, then everyone by when they asked.</item>
+/// </list>
+/// Source: O. Reg. 137/15, s. 75.1, added by O. Reg. 274/16 (e-Laws, read Dec 5, 2026).
+/// </summary>
+public static class WaitlistRules
+{
+    /// <summary>The age group a child waits in, or null when none covers them on <paramref name="start"/>.</summary>
+    public static AgeGroup? AgeGroupFor(IEnumerable<RatioRule> rules, DateOnly born, DateOnly start)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var months = ClassroomState.AgeInMonths(born, start);
+        return rules
+            .Where(r => r.RulePack.EffectiveFrom <= start && (r.RulePack.EffectiveTo is null || r.RulePack.EffectiveTo >= start))
+            .GroupBy(r => r.AgeGroup)
+            .Select(g => g.OrderByDescending(r => r.RulePack.EffectiveFrom).First())
+            .Where(r => r.MinAgeMonths <= months && months < r.MaxAgeMonths)
+            .OrderBy(r => r.AgeGroup)
+            .Select(r => (AgeGroup?)r.AgeGroup)
+            .FirstOrDefault();
+    }
+
+    /// <summary>Children in waitlist order: a priority first, then by when they asked.</summary>
+    public static IEnumerable<Inquiry> InOrder(IEnumerable<Inquiry> waiting) =>
+        waiting
+            .OrderBy(i => i.Priority == WaitlistPriority.None ? 1 : 0)
+            .ThenBy(i => i.ReceivedAtUtc)
+            .ThenBy(i => i.Id);
+
+    /// <summary>A group's heading: "Toddler", or "No age group" for a child none covers.</summary>
+    public static string Title(AgeGroup? ageGroup)
+    {
+        if (ageGroup is not { } group)
+        {
+            return "No age group";
+        }
+        var words = AgeGroupNames.Describe(group);
+        return char.ToUpperInvariant(words[0]) + words[1..];
+    }
+
+    /// <summary>The priority as the centre reads it.</summary>
+    public static string Describe(WaitlistPriority priority) => priority switch
+    {
+        WaitlistPriority.None => "None",
+        WaitlistPriority.Sibling => "Sibling at the centre",
+        WaitlistPriority.StaffChild => "Staff member's child",
+        WaitlistPriority.Other => "Other, as the policy says",
+        _ => throw new ArgumentOutOfRangeException(nameof(priority), priority, null),
+    };
+}
+
+/// <summary>
+/// The family's private link to their child's place on the waitlist (s. 75.1(2)(b): families can
+/// see their child's position without seeing anyone else's details). The link holds a random
+/// secret; only its SHA-256 is kept, so the database alone can't make a link.
+/// </summary>
+public static class WaitlistLinks
+{
+    public const int SecretBytes = 32;
+
+    /// <summary>A new secret for the link, and the hash to keep.</summary>
+    public static (string Token, byte[] Hash) Create()
+    {
+        var secret = RandomNumberGenerator.GetBytes(SecretBytes);
+        return (Convert.ToBase64String(secret).TrimEnd('=').Replace('+', '-').Replace('/', '_'), SHA256.HashData(secret));
+    }
+
+    /// <summary>The hash for a link's token, or null when the token isn't one of ours.</summary>
+    public static byte[]? HashOf(string? token)
+    {
+        if (string.IsNullOrEmpty(token) || token.Length != 43 || token.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '-' or '_')))
+        {
+            return null;
+        }
+        try
+        {
+            var secret = Convert.FromBase64String(token.Replace('-', '+').Replace('_', '/') + "=");
+            return secret.Length == SecretBytes ? SHA256.HashData(secret) : null;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    public static string Path(string token) => $"/waitlist/{token}";
+
+    public static string Build(string baseUri, string token)
+    {
+        ArgumentNullException.ThrowIfNull(baseUri);
+        return baseUri.TrimEnd('/') + Path(token);
+    }
+}
+
+/// <summary>
+/// A centre's ranked waitlist (Milestone 2.5, task 2). Every inquiry still open is a child waiting;
+/// the centre's managers (<see cref="SetupAccess.CanManageEnrollment"/>) see the list by age group,
+/// give a child a priority, take a child off with a reason (and put them back), and write the
+/// centre's waitlist policy, which families see on the inquiry form and on their link. Waiting
+/// costs nothing: s. 75.1(1) forbids a fee or deposit for the waitlist, and Alaga has none.
+/// Every change is audited under the signed-in person.
+/// </summary>
+public sealed class WaitlistService(
+    IDbContextFactory<AlagaDbContext> dbFactory,
+    DbContextOptions<AlagaDbContext> options,
+    CurrentUser currentUser,
+    TimeProvider time)
+{
+    public const string NotAllowed = "You can't change this centre's waitlist.";
+
+    public const string NotFound = "That child isn't on this centre's list any more. Reload the page.";
+
+    /// <summary>A centre's waitlist, with positions counted within each age group.</summary>
+    public async Task<Waitlist> LoadAsync(Guid centreId, CancellationToken cancellationToken = default)
+    {
+        Require(centreId);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
+        if (centre is null)
+        {
+            return new Waitlist([], [], null, DateOnly.MinValue);
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var inquiries = await db.Inquiries.AsNoTracking().Where(i => i.CentreId == centreId).ToListAsync(cancellationToken);
+        var rules = await RulesAsync(db, centre.Province, cancellationToken);
+
+        var groups = Grouped(inquiries.Where(i => i.ClosedAtUtc is null), rules)
+            .Select(g => new WaitlistGroup(g.AgeGroup, WaitlistRules.Title(g.AgeGroup), g.Children.Select((i, n) => new WaitlistEntry(
+                i.Id, n + 1, $"{i.ChildFirstName} {i.ChildLastName}", i.ChildDateOfBirth, i.WantedStartDate, i.Days, i.Priority,
+                i.ParentName, i.ParentEmail, i.ParentPhone, i.Notes, TimeZoneInfo.ConvertTime(i.ReceivedAtUtc, zone))).ToList()))
+            .ToList();
+        var closed = inquiries
+            .Where(i => i.ClosedAtUtc is not null)
+            .OrderByDescending(i => i.ClosedAtUtc)
+            .Select(i => new ClosedWaitlistEntry(
+                i.Id, $"{i.ChildFirstName} {i.ChildLastName}", i.ParentName, TimeZoneInfo.ConvertTime(i.ReceivedAtUtc, zone),
+                TimeZoneInfo.ConvertTime(i.ClosedAtUtc!.Value, zone), i.ClosedReason!, i.ClosedByName!))
+            .ToList();
+        return new Waitlist(groups, closed, centre.WaitlistPolicy, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime));
+    }
+
+    /// <summary>Gives a waiting child a priority, or takes it away with <see cref="WaitlistPriority.None"/>.</summary>
+    public async Task<string?> SetPriorityAsync(Guid inquiryId, WaitlistPriority priority, CancellationToken cancellationToken = default)
+    {
+        if (!Enum.IsDefined(priority))
+        {
+            return "Choose a priority from the list.";
+        }
+        return await ChangeAsync(inquiryId, i =>
+        {
+            if (i.ClosedAtUtc is not null)
+            {
+                return NotFound;
+            }
+            i.Priority = priority;
+            return null;
+        }, cancellationToken);
+    }
+
+    /// <summary>Takes a child off the waitlist, for example once the family no longer needs care.</summary>
+    public async Task<string?> CloseAsync(Guid inquiryId, string? reason, CancellationToken cancellationToken = default)
+    {
+        var trimmed = reason?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return "Say why the child is coming off the waitlist.";
+        }
+        if (trimmed.Length > Inquiry.MaxReasonLength)
+        {
+            return $"The reason can be at most {Inquiry.MaxReasonLength} characters.";
+        }
+        var name = AlagaClaims.DisplayNameOf(currentUser.User);
+        name = name.Length > 200 ? name[..200] : name;
+        return await ChangeAsync(inquiryId, i =>
+        {
+            if (i.ClosedAtUtc is not null)
+            {
+                return "That child is already off the waitlist.";
+            }
+            i.ClosedAtUtc = time.GetUtcNow();
+            i.ClosedReason = trimmed;
+            i.ClosedByName = name.Length > 0 ? name : "The centre";
+            return null;
+        }, cancellationToken);
+    }
+
+    /// <summary>Puts a child back on the waitlist in the place their inquiry's date gives them.</summary>
+    public Task<string?> ReopenAsync(Guid inquiryId, CancellationToken cancellationToken = default) =>
+        ChangeAsync(inquiryId, i =>
+        {
+            if (i.ClosedAtUtc is null)
+            {
+                return "That child is already on the waitlist.";
+            }
+            i.ClosedAtUtc = null;
+            i.ClosedReason = null;
+            i.ClosedByName = null;
+            return null;
+        }, cancellationToken);
+
+    /// <summary>Saves the centre's written waitlist policy; blank removes it.</summary>
+    public async Task<string?> SavePolicyAsync(Guid centreId, string? policy, CancellationToken cancellationToken = default)
+    {
+        Require(centreId);
+        var trimmed = string.IsNullOrWhiteSpace(policy) ? null : policy.Trim();
+        if (trimmed is { Length: > Centre.MaxWaitlistPolicyLength })
+        {
+            return $"The policy can be at most {Centre.MaxWaitlistPolicyLength} characters.";
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
+        if (centre is null)
+        {
+            return NotAllowed;
+        }
+        centre.WaitlistPolicy = trimmed;
+        await db.SaveChangesAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>
+    /// What a family's link shows, or null when the link isn't one of ours. Signed out: the link
+    /// itself is the family's key, so this reads across organisations and shows only their child.
+    /// </summary>
+    public async Task<WaitlistPosition?> PositionAsync(string? token, CancellationToken cancellationToken = default)
+    {
+        if (WaitlistLinks.HashOf(token) is not { } hash)
+        {
+            return null;
+        }
+        await using var db = new AlagaDbContext(options, new FixedTenantContext(TenantScope.System), FixedAuditActor.System, time);
+        var inquiry = await db.Inquiries.AsNoTracking().Include(i => i.Centre)
+            .SingleOrDefaultAsync(i => i.PositionLinkHash == hash, cancellationToken);
+        if (inquiry is null)
+        {
+            return null;
+        }
+        var rules = await RulesAsync(db, inquiry.Centre.Province, cancellationToken);
+        var ageGroup = WaitlistRules.AgeGroupFor(rules, inquiry.ChildDateOfBirth, inquiry.WantedStartDate);
+        var waiting = await db.Inquiries.AsNoTracking()
+            .Where(i => i.CentreId == inquiry.CentreId && i.ClosedAtUtc == null)
+            .ToListAsync(cancellationToken);
+        var group = Grouped(waiting, rules).FirstOrDefault(g => g.AgeGroup == ageGroup).Children ?? [];
+        var index = group.FindIndex(i => i.Id == inquiry.Id);
+        return new WaitlistPosition(
+            inquiry.Centre.Name, inquiry.WantedStartDate, WaitlistRules.Title(ageGroup),
+            index < 0 ? null : index + 1, group.Count, inquiry.Centre.WaitlistPolicy);
+    }
+
+    private async Task<string?> ChangeAsync(Guid inquiryId, Func<Inquiry, string?> change, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var inquiry = await db.Inquiries.SingleOrDefaultAsync(i => i.Id == inquiryId, cancellationToken);
+        if (inquiry is null)
+        {
+            return NotFound;
+        }
+        if (!SetupAccess.CanManageEnrollment(currentUser.User, inquiry.CentreId))
+        {
+            return NotAllowed;
+        }
+        if (change(inquiry) is { } problem)
+        {
+            return problem;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return null;
+    }
+
+    private void Require(Guid centreId)
+    {
+        if (!SetupAccess.CanManageEnrollment(currentUser.User, centreId))
+        {
+            throw new InvalidOperationException(NotAllowed);
+        }
+    }
+
+    private static Task<List<RatioRule>> RulesAsync(AlagaDbContext db, string province, CancellationToken cancellationToken) =>
+        db.RatioRules.AsNoTracking().Include(r => r.RulePack)
+            .Where(r => r.RulePack.Province == province)
+            .ToListAsync(cancellationToken);
+
+    /// <summary>Waiting children by age group, in age-group order (none fits last), each group in waitlist order.</summary>
+    private static List<(AgeGroup? AgeGroup, List<Inquiry> Children)> Grouped(IEnumerable<Inquiry> waiting, IReadOnlyList<RatioRule> rules) =>
+        waiting
+            .GroupBy(i => WaitlistRules.AgeGroupFor(rules, i.ChildDateOfBirth, i.WantedStartDate))
+            .OrderBy(g => g.Key is null ? 1 : 0)
+            .ThenBy(g => g.Key)
+            .Select(g => (g.Key, WaitlistRules.InOrder(g).ToList()))
+            .ToList();
+}

@@ -105,3 +105,22 @@
     height: 1px;
     overflow: hidden;
 }
+
+.inquiry .policy {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    margin: 0 0 1rem;
+}
+
+.inquiry .policy summary {
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+}
+
+.inquiry .policy-text {
+    white-space: pre-line;
+}

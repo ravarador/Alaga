@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205224605_Inquiries";
+    public override string LastMigrationId => "20261205230729_Waitlist";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -391,6 +391,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("nvarchar(64)")
                     .HasDefaultValue("America/Toronto");
+
+                b.Property<string>("WaitlistPolicy")
+                    .HasMaxLength(4000)
+                    .HasColumnType("nvarchar(4000)");
 
                 b.HasKey("Id");
 
@@ -833,6 +837,17 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("nvarchar(100)");
 
+                b.Property<DateTimeOffset?>("ClosedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("ClosedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("ClosedReason")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
                 b.Property<int>("Days")
                     .HasColumnType("int");
 
@@ -857,6 +872,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(40)
                     .HasColumnType("nvarchar(40)");
 
+                b.Property<byte[]>("PositionLinkHash")
+                    .HasMaxLength(32)
+                    .HasColumnType("varbinary(32)");
+
+                b.Property<string>("Priority")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
                 b.Property<DateTimeOffset>("ReceivedAtUtc")
                     .HasColumnType("datetimeoffset");
 
@@ -867,6 +891,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasAlternateKey("OrganisationId", "Id");
 
+                b.HasIndex("PositionLinkHash")
+                    .IsUnique()
+                    .HasFilter("[PositionLinkHash] IS NOT NULL");
+
                 b.HasIndex("CentreId", "ReceivedAtUtc");
 
                 b.HasIndex("OrganisationId", "CentreId");
@@ -875,9 +903,13 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_Inquiries_ChildName", "LEN([ChildFirstName]) > 0 AND LEN([ChildLastName]) > 0");
 
+                        t.HasCheckConstraint("CK_Inquiries_Closed", "([ClosedAtUtc] IS NULL AND [ClosedReason] IS NULL AND [ClosedByName] IS NULL) OR ([ClosedAtUtc] IS NOT NULL AND LEN([ClosedReason]) > 0 AND [ClosedByName] IS NOT NULL)");
+
                         t.HasCheckConstraint("CK_Inquiries_Days", "[Days] > 0 AND [Days] <= 31");
 
                         t.HasCheckConstraint("CK_Inquiries_Parent", "LEN([ParentName]) > 0 AND LEN([ParentEmail]) > 0");
+
+                        t.HasCheckConstraint("CK_Inquiries_Priority", "[Priority] IN ('None', 'Sibling', 'StaffChild', 'Other')");
                     });
             });
 

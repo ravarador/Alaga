@@ -19,7 +19,7 @@ public static class AuditWords
     {
         "Id", "OrganisationId", "CreatedAtUtc", "CentreId", "UserId", "RulePackId",
         "RoomId", "ChildId", "ContactId",
-        "SecretHash", "RegisteredAtUtc", "RegisteredByUserId", "RevokedByUserId",
+        "SecretHash", "PositionLinkHash", "RegisteredAtUtc", "RegisteredByUserId", "RevokedByUserId",
     };
 
     private static readonly Dictionary<string, string> Things = new(StringComparer.Ordinal)
@@ -53,7 +53,7 @@ public static class AuditWords
     private static readonly HashSet<string> QuietWhenEmpty = new(StringComparer.Ordinal)
     {
         "ProfilePhotoId", "RestPeriodStartsAt", "RestPeriodMinutes", "OpensAt", "ClosesAt",
-        "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes",
+        "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes", "WaitlistPolicy",
     };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
@@ -98,6 +98,7 @@ public static class AuditWords
         ["MessageEmailsOff"] = "Message emails",
         ["AnnouncementEmailsOff"] = "Announcement emails",
         ["PhotoEmailsOff"] = "Photo emails",
+        ["WaitlistPolicy"] = "Waitlist policy",
     };
 
     // A guardian's email settings (Milestone 1.5, task 3): shown as "on" or "off", and not at all
@@ -240,9 +241,26 @@ public static class AuditWords
             {
                 inquiryDetails.Add($"From: {parent}");
             }
-            return (action == AuditAction.Added
-                ? $"Inquiry received: {(child.Length > 0 ? child : currentName ?? "a child")}"
-                : $"Inquiry changed: {currentName ?? (child.Length > 0 ? child : "a child")}", inquiryDetails);
+            if (action == AuditAction.Added)
+            {
+                return ($"Inquiry received: {(child.Length > 0 ? child : currentName ?? "a child")}", inquiryDetails);
+            }
+            // Milestone 2.5, task 2: the waitlist's changes.
+            var named = currentName ?? (child.Length > 0 ? child : "a child");
+            if (changes.ContainsKey("ClosedAtUtc"))
+            {
+                return Value(changes, "ClosedAtUtc", "new") is null
+                    ? ($"Back on the waitlist: {named}", [])
+                    : ($"Taken off the waitlist: {named}", Value(changes, "ClosedReason", "new") is { } why ? [$"Why: {why}"] : []);
+            }
+            if (changes.ContainsKey("Priority"))
+            {
+                var priority = Enum.TryParse<Alaga.Data.Entities.WaitlistPriority>(Value(changes, "Priority", "new"), out var given)
+                    ? Alaga.Web.Enrollment.WaitlistRules.Describe(given)
+                    : Value(changes, "Priority", "new") ?? "None";
+                return ($"Waitlist priority set: {named}", [$"Priority: {priority}"]);
+            }
+            return ($"Inquiry changed: {named}", inquiryDetails);
         }
         if (entityType == "AnnouncementRecipient")
         {

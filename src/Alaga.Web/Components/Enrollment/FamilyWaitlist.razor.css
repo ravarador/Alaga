@@ -1,0 +1,42 @@
+.waitlist {
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: 2.5rem 1rem 3rem;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1f2328;
+    line-height: 1.45;
+}
+
+.waitlist h1 {
+    margin: 0 0 0.75rem;
+    font-size: 1.75rem;
+}
+
+.waitlist h2 {
+    font-size: 1.15rem;
+    margin: 1.5rem 0 0.5rem;
+}
+
+.waitlist .asked {
+    color: #57606a;
+}
+
+.waitlist .place {
+    font-size: 1.2rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    background: #f6f8fa;
+}
+
+.waitlist .policy-text {
+    white-space: pre-line;
+}
+
+.waitlist .error {
+    color: #a40e26;
+    background: #fff5f5;
+    border: 1px solid #f3c4c4;
+    border-radius: 6px;
+    padding: 0.5rem 1rem;
+}

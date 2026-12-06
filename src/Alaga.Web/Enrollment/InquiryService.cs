@@ -11,8 +11,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.Web.Enrollment;
 
-/// <summary>A centre as the public inquiry form shows it.</summary>
-public sealed record InquiryCentre(Guid Id, string Name);
+/// <summary>
+/// A centre as the public inquiry form shows it, with its written waitlist policy (Milestone 2.5,
+/// task 2) when the form shows one.
+/// </summary>
+public sealed record InquiryCentre(Guid Id, string Name, string? WaitlistPolicy = null);
 
 /// <summary>What a family types on the inquiry form. Dates come as the form's yyyy-MM-dd text.</summary>
 public sealed record InquiryInput(
@@ -68,7 +71,7 @@ public sealed class InquiryLimiter : IDisposable
 /// signing in. The link names the centre by its ID, which the director copies from the Enrollment
 /// page. An inquiry is written as "Inquiry form" and audited; the family gets an email that it
 /// arrived, which repeats nothing they typed, so the form can't be used to send others a message.
-/// The centre's managers (<see cref="SetupAccess.CanManageRooms"/>) list a centre's inquiries.
+/// The centre's managers (<see cref="SetupAccess.CanManageEnrollment"/>) list a centre's inquiries.
 /// </summary>
 public sealed class InquiryService(
     IDbContextFactory<AlagaDbContext> dbFactory,
@@ -101,7 +104,7 @@ public sealed class InquiryService(
         await using var db = SystemContext();
         return await db.Centres.AsNoTracking()
             .Where(c => c.Id == centreId)
-            .Select(c => new InquiryCentre(c.Id, c.Name))
+            .Select(c => new InquiryCentre(c.Id, c.Name, c.WaitlistPolicy))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -179,12 +182,15 @@ public sealed class InquiryService(
     /// <summary>
     /// Sends an inquiry to the centre. <paramref name="sender"/> identifies who sent it (their
     /// address), for <see cref="InquiryLimiter"/>. A form with the hidden trap field filled in is a
-    /// robot's: it looks sent, and nothing is kept.
+    /// robot's: it looks sent, and nothing is kept. The family's email carries their private link
+    /// to their child's place on the waitlist (task 2), on <paramref name="baseUri"/>.
     /// </summary>
-    public async Task<InquiryResult> SubmitAsync(Guid centreId, InquiryInput input, string sender, CancellationToken cancellationToken = default)
+    public async Task<InquiryResult> SubmitAsync(
+        Guid centreId, InquiryInput input, string sender, string baseUri, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentException.ThrowIfNullOrEmpty(sender);
+        ArgumentException.ThrowIfNullOrEmpty(baseUri);
         Centre? centre;
         await using (var system = SystemContext())
         {
@@ -211,6 +217,7 @@ public sealed class InquiryService(
         }
 
         var parentEmail = input.ParentEmail!.Trim();
+        var (token, hash) = WaitlistLinks.Create();
         await using (var db = new AlagaDbContext(
             options, new FixedTenantContext(TenantScope.ForOrganisation(centre.OrganisationId)), new FixedAuditActor(null, ActorName), time))
         {
@@ -223,17 +230,21 @@ public sealed class InquiryService(
                 ParentPhone = string.IsNullOrWhiteSpace(input.ParentPhone) ? null : input.ParentPhone.Trim(),
                 Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim(),
                 ReceivedAtUtc = time.GetUtcNow(),
+                PositionLinkHash = hash,
             });
             await db.SaveChangesAsync(cancellationToken);
         }
 
         try
         {
+            var link = WaitlistLinks.Build(baseUri, token);
             await email.SendAsync(new EmailMessage(
                 parentEmail,
                 $"Your inquiry to {centre.Name}",
                 $"{centre.Name} has your inquiry about a place for your child. The centre will contact you.\n\n"
-                + "If you didn't send it, you can ignore this email."), cancellationToken);
+                + $"Your child is now on the centre's waitlist, at no cost. See their place on it here: {link}\n"
+                + "Keep this link to yourself: anyone with it sees your child's place.\n\n"
+                + "If you didn't send it, you can ignore this email.", link), cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -248,7 +259,7 @@ public sealed class InquiryService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return (await db.Centres.AsNoTracking().OrderBy(c => c.Name).ToListAsync(cancellationToken))
-            .Where(c => SetupAccess.CanManageRooms(currentUser.User, c.Id))
+            .Where(c => SetupAccess.CanManageEnrollment(currentUser.User, c.Id))
             .Select(c => new InquiryCentre(c.Id, c.Name))
             .ToList();
     }
@@ -256,7 +267,7 @@ public sealed class InquiryService(
     /// <summary>A centre's inquiries, newest first, with the times local to the centre.</summary>
     public async Task<IReadOnlyList<InquiryRow>> ListAsync(Guid centreId, CancellationToken cancellationToken = default)
     {
-        if (!SetupAccess.CanManageRooms(currentUser.User, centreId))
+        if (!SetupAccess.CanManageEnrollment(currentUser.User, centreId))
         {
             throw new InvalidOperationException(NotAllowed);
         }

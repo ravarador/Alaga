@@ -20,7 +20,7 @@
     padding: 0.75rem 1rem;
 }
 
-.inquiries h3 {
+.inquiries h4 {
     margin: 0 0 0.5rem;
     font-size: 1.1rem;
 }
@@ -42,4 +42,82 @@
 
 .inquiries .notes {
     white-space: pre-wrap;
+}
+
+.hint {
+    color: #57606a;
+}
+
+.warning {
+    color: #7d4e00;
+    background: #fff8c5;
+    border: 1px solid #d4a72c;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+}
+
+.error {
+    color: #a40e26;
+}
+
+.group {
+    margin: 1.25rem 0 0.25rem;
+    font-size: 1.1rem;
+}
+
+.group .count {
+    font-weight: 400;
+    color: #57606a;
+}
+
+.position {
+    color: #0f5e5a;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.actions input {
+    flex: 1 1 16rem;
+}
+
+.buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+textarea {
+    width: 100%;
+    max-width: 48rem;
+    font: inherit;
+    display: block;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.45rem 0.9rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: #fff;
+    color: #0f5e5a;
+    border: 1px solid #0f5e5a;
+}
+
+button:disabled {
+    background: #8c959f;
+    color: #fff;
+    border-color: #8c959f;
+    cursor: default;
 }
