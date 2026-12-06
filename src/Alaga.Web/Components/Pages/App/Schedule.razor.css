@@ -61,3 +61,43 @@ button.link {
     grid-column: 2;
     margin: 0;
 }
+
+/* Task 3: the ratio check. */
+.schedule-check {
+    margin: 1.5rem 0;
+}
+
+.schedule-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+}
+
+.check-table {
+    border-collapse: collapse;
+}
+
+.check-table th,
+.check-table td {
+    border: 1px solid #d0d7de;
+    padding: 0.3rem 0.45rem;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.check-table th[scope="row"] {
+    text-align: left;
+}
+
+.check-table td.breach {
+    background: #ffebe9;
+    color: #82071e;
+    font-weight: 600;
+    border-color: #cf222e;
+}
+
+.breach-summary {
+    color: #82071e;
+    font-weight: 600;
+}

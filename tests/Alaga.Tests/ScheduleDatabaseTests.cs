@@ -175,4 +175,52 @@ public class ScheduleDatabaseTests(AspireAppFixture fixture)
         });
         await Assert.ThrowsAsync<TenantViolationException>(() => db.SaveChangesAsync());
     }
+
+    [Fact]
+    public async Task TheWeek_ChecksEachHour_AgainstTheChildrensUsualWeeks()
+    {
+        // Milestone 3.4, task 3: six toddlers come Monday to Friday, 10:00 to 2:00; Ava has no week.
+        var place = await SavedPlaceAsync("Schedule check");
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            var now = DateTimeOffset.UtcNow;
+            foreach (var i in Enumerable.Range(1, 7))
+            {
+                var child = new Child
+                {
+                    Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, CentreId = place.Centre.Id, RoomId = place.Bees.Id,
+                    FirstName = i == 7 ? "Ava" : $"Toddler{i}", LastName = "Test", DateOfBirth = Today.AddMonths(-24), StartDate = Today.AddMonths(-1), CreatedAtUtc = now,
+                };
+                db.Children.Add(child);
+                if (i < 7)
+                {
+                    var usual = new ChildSchedule
+                    {
+                        Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, ChildId = child.Id, StartsOn = Today.AddMonths(-1), RecordedAtUtc = now, RecordedByName = "Test",
+                    };
+                    foreach (var day in new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday })
+                    {
+                        usual.Set(day, (new TimeOnly(10, 0), new TimeOnly(14, 0)));
+                    }
+                    db.ChildSchedules.Add(usual);
+                }
+            }
+            await db.SaveChangesAsync();
+        }
+        var director = Schedule(Director(place));
+        Assert.Empty(await director.AddAsync(place.Centre.Id, Shift(place.Grace, NextMonday, place.Bees, "07:00", "15:00")));
+        Assert.Empty(await director.AddAsync(place.Centre.Id, Shift(place.Liam, NextMonday, place.Bees, "12:00", "17:00", 0)));
+
+        var week = await director.WeekAsync(place.Centre.Id, null);
+        Assert.Equal(["Ava Test"], week!.Uncounted);
+        Assert.Equal(5, week.Checks.Count);
+        var monday = week.Checks[0];
+        var bees = monday.Rooms.Single(r => r.RoomName == "Busy Bees").Hours;
+        // The centre has no opening hours set, so 7 AM to 6 PM is checked.
+        Assert.Equal(["10 AM", "11 AM"], bees.Where(h => h.Breaks).Select(h => h.Label));
+        Assert.Equal((6, 1, 2), (bees[3].Children, bees[3].CountingStaff, bees[3].StaffRequired));
+        Assert.Equal(["10 AM", "11 AM"], monday.Premises.Where(h => h.Breaks).Select(h => h.Label));
+        // Tuesday has no shifts at all: every hour with children breaks.
+        Assert.Equal(["10 AM", "11 AM", "12 PM", "1 PM"], week.Checks[1].Rooms.Single(r => r.RoomName == "Busy Bees").Hours.Where(h => h.Breaks).Select(h => h.Label));
+    }
 }
