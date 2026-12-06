@@ -209,17 +209,6 @@ public sealed class TimeClockService(
             .Select(p => new PunchRow(p.Id, p.StaffMemberId, p.Kind, p.AtUtc))
             .ToListAsync(cancellationToken);
 
-    private sealed record Session(Guid OrganisationId, Guid CentreId, Guid StaffId, Guid TabletId);
-
-    private async Task<Session?> SessionAsync(CancellationToken cancellationToken)
-    {
-        var user = currentUser.User;
-        if (TabletClaims.CentreIdOf(user) is not { } centreId || TabletClaims.StaffMemberIdOf(user) is not { } staffId
-            || TabletClaims.TabletIdOf(user) is not { } tabletId || AlagaClaims.OrganisationIdOf(user) is not { } organisationId
-            || !await tablets.IsSessionValidAsync(user, cancellationToken))
-        {
-            return null;
-        }
-        return new Session(organisationId, centreId, staffId, tabletId);
-    }
+    private Task<TabletStaffSession?> SessionAsync(CancellationToken cancellationToken) =>
+        TabletStaffSession.OfAsync(currentUser, tablets, cancellationToken);
 }

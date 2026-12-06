@@ -110,3 +110,36 @@ button.link {
 .on-the-clock ul {
     margin: 0.25rem 0 0.5rem;
 }
+
+/* Task 5: approved time off, and shifts on it that need someone else. */
+.schedule-table td.off {
+    background: #f6f8fa;
+}
+
+.time-off-day {
+    font-weight: 600;
+    color: #57606a;
+}
+
+.shift.gap {
+    border-left: 3px solid #b42318;
+    padding-left: 0.4rem;
+}
+
+.gap-flag {
+    display: block;
+    color: #b42318;
+    font-weight: 600;
+}
+
+.gap-summary {
+    color: #b42318;
+}
+
+.schedule-time-off li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin-bottom: 0.4rem;
+}

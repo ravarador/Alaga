@@ -68,6 +68,7 @@ public static class RowLevelSecurity
         ("ChildSchedules", "OrganisationId"),
         ("StaffShifts", "OrganisationId"),
         ("TimePunches", "OrganisationId"),
+        ("TimeOffRequests", "OrganisationId"),
         ("Observations", "OrganisationId"),
         ("ObservationChildren", "OrganisationId"),
         ("PlannedActivities", "OrganisationId"),

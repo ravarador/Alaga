@@ -439,6 +439,31 @@ public static class AuditWords
                 _ => $"Shift changed: {currentName ?? "a staff member"}",
             }, shiftDetails);
         }
+        if (entityType == "TimeOffRequest")
+        {
+            // Milestone 3.4, task 5: "Time off requested: Grace Mensah", then approved or declined.
+            if (action == AuditAction.Added)
+            {
+                var requestDetails = new List<string>();
+                if (DateOnly.TryParse(Value(changes, "FirstDay", "new"), System.Globalization.CultureInfo.InvariantCulture, out var firstDay)
+                    && DateOnly.TryParse(Value(changes, "LastDay", "new"), System.Globalization.CultureInfo.InvariantCulture, out var lastDay))
+                {
+                    requestDetails.Add(Alaga.Web.Schedule.TimeOffRules.Days(firstDay, lastDay));
+                }
+                if (Value(changes, "Note", "new") is { } requestNote)
+                {
+                    requestDetails.Add($"Note: {requestNote}");
+                }
+                return ($"Time off requested: {currentName ?? "a staff member"}", requestDetails);
+            }
+            var decided = Value(changes, "State", "new") switch
+            {
+                nameof(TimeOffState.Approved) => "approved",
+                nameof(TimeOffState.Declined) => "declined",
+                _ => "changed",
+            };
+            return ($"Time off {decided}: {currentName ?? "a staff member"}", []);
+        }
         if (entityType == "TimePunch")
         {
             // Milestone 3.4, task 4: "Clocked in: Grace Mensah". A punch is never changed or removed.
@@ -1080,6 +1105,17 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 }
             }
         }
+        // A time off request (3.4, task 5) is named by its staff member; its decision doesn't say who, so look it up.
+        var requestIds = batch.Where(e => e.EntityType == "TimeOffRequest" && Guid.TryParse(e.EntityId, out _))
+            .Select(e => Guid.Parse(e.EntityId)).Distinct().ToList();
+        if (requestIds.Count > 0)
+        {
+            foreach (var r in await db.TimeOffRequests.Where(r => requestIds.Contains(r.Id))
+                .Join(db.Staff, r => r.StaffMemberId, m => m.Id, (r, m) => new { r.Id, m.FullName }).ToListAsync(cancellationToken))
+            {
+                names[("TimeOffRequest", r.Id.ToString())] = r.FullName;
+            }
+        }
         foreach (var a in await db.PlannedActivities.Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, a.Title }).ToListAsync(cancellationToken))
         {
             names[("PlannedActivity", a.Id.ToString())] = a.Title;
@@ -1256,6 +1292,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffShift" or "TimePunch" => AuditWords.CentreIn(entry.Changes),
+            "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffCredential" => await db.Staff.Where(m => m.Id == AuditWords.IdIn(entry.Changes, "StaffMemberId"))

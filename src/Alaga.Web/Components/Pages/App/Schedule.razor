@@ -4,6 +4,7 @@
 @using Alaga.Web.Schedule
 @inject ScheduleService ScheduleData
 @inject TimeClockService ClockData
+@inject TimeOffService TimeOffData
 
 @* Milestone 3.4, task 2: the staff schedule. The centre's managers plan each staff member's
    shifts, Monday to Friday, in a room or in none, with an unpaid break, and see each person's
@@ -99,11 +100,21 @@ else
                                     <th scope="row" data-testid="schedule-staff">@member.FullName</th>
                                     @foreach (var day in week.Days)
                                     {
-                                        <td data-testid="schedule-cell" aria-label="@($"{member.FullName}, {PlannerRules.Day(day)}")">
+                                        var off = week.IsOff(member.Id, day);
+                                        <td data-testid="schedule-cell" aria-label="@($"{member.FullName}, {PlannerRules.Day(day)}")" class="@(off ? "off" : null)">
+                                            @if (off)
+                                            {
+                                                @* Task 5: approved time off. *@
+                                                <div class="time-off-day" data-testid="schedule-time-off">Time off</div>
+                                            }
                                             @foreach (var shift in member.Shifts.Where(s => s.Day == day))
                                             {
-                                                <div class="shift" data-testid="schedule-shift">
+                                                <div class="@(off ? "shift gap" : "shift")" data-testid="schedule-shift">
                                                     <span data-testid="schedule-shift-text">@shift.Text</span>
+                                                    @if (off)
+                                                    {
+                                                        <span class="gap-flag" data-testid="schedule-gap">Gap: on time off</span>
+                                                    }
                                                     @if (day >= week.Today)
                                                     {
                                                         <button type="button" class="link" @onclick="() => RemoveAsync(shift.Id)" disabled="@busy"
@@ -119,6 +130,55 @@ else
                         </tbody>
                     </table>
                 </div>
+
+                <section class="schedule-time-off" aria-labelledby="schedule-time-off-heading" data-testid="schedule-time-off-requests">
+                    @* Task 5: requests from the tablets, decided once, and the approved time off this week. *@
+                    <h3 id="schedule-time-off-heading">Time off</h3>
+                    @if (week.Waiting.Count == 0)
+                    {
+                        <p class="muted" data-testid="schedule-no-requests">No time off requests are waiting.</p>
+                    }
+                    else
+                    {
+                        <ul>
+                            @foreach (var request in week.Waiting)
+                            {
+                                <li data-testid="schedule-request">
+                                    <span data-testid="schedule-request-text">@request.StaffName: @request.Days</span>
+                                    @if (request.Note is { } note)
+                                    {
+                                        <span class="muted"> ("@note")</span>
+                                    }
+                                    <button type="button" @onclick="() => DecideAsync(request, approve: true)" disabled="@busy"
+                                            aria-label="@($"Approve {request.StaffName}'s time off, {request.Days}")">Approve</button>
+                                    <button type="button" class="secondary" @onclick="() => DecideAsync(request, approve: false)" disabled="@busy"
+                                            aria-label="@($"Decline {request.StaffName}'s time off, {request.Days}")">Decline</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    @if (week.TimeOff.Count > 0)
+                    {
+                        <p>Approved this week:</p>
+                        <ul data-testid="schedule-approved">
+                            @foreach (var request in week.TimeOff)
+                            {
+                                <li data-testid="schedule-approved-request">@request.StaffName: @request.Days</li>
+                            }
+                        </ul>
+                    }
+                    @{
+                        var gaps = week.Gaps.ToList();
+                    }
+                    @if (gaps.Count > 0)
+                    {
+                        <p class="gap-summary" data-testid="schedule-gaps">
+                            @(gaps.Count == 1 ? "1 shift falls" : $"{gaps.Count} shifts fall") on approved time off, so the ratio check leaves
+                            @(gaps.Count == 1 ? "it" : "them") out: @string.Join("; ", gaps.Select(g => $"{week.Staff.First(m => m.Id == g.StaffId).FullName}, {PlannerRules.Day(g.Day)}")).
+                            Plan someone else, then remove @(gaps.Count == 1 ? "it" : "them").
+                        </p>
+                    }
+                </section>
 
                 <section class="schedule-check" aria-labelledby="schedule-check-heading" data-testid="schedule-check">
                     <h3 id="schedule-check-heading">Ratio check</h3>
@@ -375,6 +435,25 @@ else
                 1 => "Copied 1 shift from the week before.",
                 _ => $"Copied {copied} shifts from the week before.",
             };
+            week = await ScheduleData.WeekAsync(id, week.Monday);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task DecideAsync(TimeOffRow request, bool approve)
+    {
+        if (centreId is not { } id || week is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            status = await TimeOffData.DecideAsync(request.Id, approve)
+                ?? $"{(approve ? "Approved" : "Declined")} {request.StaffName}'s time off: {request.Days}.";
             week = await ScheduleData.WeekAsync(id, week.Monday);
         }
         finally
