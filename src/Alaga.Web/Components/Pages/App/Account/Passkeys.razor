@@ -12,17 +12,11 @@
 @* Static, not interactive: adding a passkey posts the browser's answer as a form, like the
    .NET 10 Blazor Web App template's Manage/Passkeys page this follows. *@
 
-<PageTitle>Passkeys · @Product.Name</PageTitle>
-<h1>Passkeys</h1>
+<PageTitle>@L["Passkeys"] · @Product.Name</PageTitle>
+<h1>@L["Passkeys"]</h1>
 
-<p>
-    A passkey lets you sign in with your fingerprint, face or device PIN instead of a password,
-    for example Windows Hello, Face ID or a phone. It's tied to this site, so it can't be phished.
-</p>
-<p>
-    Your password keeps working. If you lose the device a passkey is on, sign in with your
-    password, or reset it from the sign-in page, then remove the lost passkey here.
-</p>
+<p>@L["A passkey lets you sign in with your fingerprint, face or device PIN instead of a password, for example Windows Hello, Face ID or a phone. It's tied to this site, so it can't be phished."]</p>
+<p>@L["Your password keeps working. If you lose the device a passkey is on, sign in with your password, or reset it from the sign-in page, then remove the lost passkey here."]</p>
 
 @if (Status is not null)
 {
@@ -32,19 +26,19 @@
 @if (passkeys is { Count: > 0 })
 {
     <table data-testid="passkeys">
-        <thead><tr><th>Name</th><th>Added</th><th></th></tr></thead>
+        <thead><tr><th>@L["Name"]</th><th>@L["Added"]</th><th></th></tr></thead>
         <tbody>
             @foreach (var passkey in passkeys)
             {
                 var credentialId = Base64Url.EncodeToString(passkey.CredentialId);
                 <tr>
-                    <td>@(passkey.Name ?? "Unnamed passkey")</td>
-                    <td>@passkey.CreatedAt.ToString("MMM d, yyyy")</td>
+                    <td>@(passkey.Name ?? L["Unnamed passkey"])</td>
+                    <td>@Languages.ShortDate(passkey.CreatedAt)</td>
                     <td>
                         <form @formname="@($"remove-passkey-{credentialId}")" @onsubmit="RemoveAsync" method="post">
                             <AntiforgeryToken />
                             <input type="hidden" name="CredentialId" value="@credentialId" />
-                            <button type="submit" class="secondary">Remove</button>
+                            <button type="submit" class="secondary">@L["Remove"]</button>
                         </form>
                     </td>
                 </tr>
@@ -54,20 +48,20 @@
 }
 else if (passkeys is not null)
 {
-    <p data-testid="no-passkeys">You haven't added a passkey yet.</p>
+    <p data-testid="no-passkeys">@L["You haven't added a passkey yet."]</p>
 }
 
 @if (passkeys is { Count: >= MaxPasskeys })
 {
-    <p>You have @MaxPasskeys passkeys, the most allowed. Remove one to add another.</p>
+    <p>@L["You have {0} passkeys, the most allowed. Remove one to add another.", MaxPasskeys]</p>
 }
 else
 {
     <form @formname="add-passkey" @onsubmit="AddAsync" method="post" class="add">
         <AntiforgeryToken />
-        <label for="passkey-name">Name it, so you can tell it apart later</label>
-        <input id="passkey-name" name="PasskeyName" value="@PasskeyName" maxlength="@MaxNameLength" placeholder="For example, Work laptop" />
-        <PasskeySubmit Operation="PasskeyOperation.Create" Name="Input">Add a passkey</PasskeySubmit>
+        <label for="passkey-name">@L["Name it, so you can tell it apart later"]</label>
+        <input id="passkey-name" name="PasskeyName" value="@PasskeyName" maxlength="@MaxNameLength" placeholder="@L["For example, Work laptop"]" />
+        <PasskeySubmit Operation="PasskeyOperation.Create" Name="Input">@L["Add a passkey"]</PasskeySubmit>
     </form>
 }
 
@@ -106,17 +100,17 @@ else
         }
         if (!string.IsNullOrEmpty(Input.Error))
         {
-            Done($"The passkey wasn't added: {Input.Error}", isError: true);
+            Done(Words.Of("The passkey wasn't added: {0}", Input.Error), isError: true);
             return;
         }
         if (string.IsNullOrEmpty(Input.CredentialJson))
         {
-            Done("The browser didn't provide a passkey. Try again.", isError: true);
+            Done(Words.Of("The browser didn't provide a passkey. Try again."), isError: true);
             return;
         }
         if (passkeys.Count >= MaxPasskeys)
         {
-            Done($"You already have {MaxPasskeys} passkeys. Remove one first.", isError: true);
+            Done(Words.Of("You already have {0} passkeys. Remove one first.", MaxPasskeys), isError: true);
             return;
         }
 
@@ -124,7 +118,7 @@ else
         if (!attestation.Succeeded)
         {
             Logger.LogWarning("A passkey could not be added: {Reason}", attestation.Failure.Message);
-            Done("The passkey couldn't be added. Try again.", isError: true);
+            Done(Words.Of("The passkey couldn't be added. Try again."), isError: true);
             return;
         }
 
@@ -134,12 +128,12 @@ else
         var added = await UserManager.AddOrUpdatePasskeyAsync(user, passkey);
         if (!added.Succeeded)
         {
-            Done("The passkey couldn't be added. Try again.", isError: true);
+            Done(Words.Of("The passkey couldn't be added. Try again."), isError: true);
             return;
         }
 
         Logger.LogInformation("A passkey was added");
-        Done("Passkey added. Next time, choose \"Sign in with a passkey\".");
+        Done(Words.Of("Passkey added. Next time, choose \"Sign in with a passkey\"."));
     }
 
     private async Task RemoveAsync()
@@ -155,12 +149,12 @@ else
         }
         catch (FormatException)
         {
-            Done("That passkey wasn't found.", isError: true);
+            Done(Words.Of("That passkey wasn't found."), isError: true);
             return;
         }
 
         var removed = await UserManager.RemovePasskeyAsync(user, credentialId);
-        Done(removed.Succeeded ? "Passkey removed." : "That passkey couldn't be removed.", isError: !removed.Succeeded);
+        Done(removed.Succeeded ? Words.Of("Passkey removed.") : Words.Of("That passkey couldn't be removed."), isError: !removed.Succeeded);
     }
 
     // Redirect after each post, so a refresh doesn't post the form again.

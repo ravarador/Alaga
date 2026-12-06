@@ -16,15 +16,16 @@
         <AuthorizeView>
             <OrganisationSwitcher User="context.User" />
         </AuthorizeView>
-        <a class="account" href="@SignInEndpoints.PasskeysPath">Passkeys</a>
+        <LanguageSwitch />
+        <a class="account" href="@SignInEndpoints.PasskeysPath">@L["Passkeys"]</a>
         <SignOutButton />
     </header>
 
     <AuthorizeView>
-        <nav class="app-menu" aria-label="Main menu" data-testid="menu">
+        <nav class="app-menu" aria-label="@L["Main menu"]" data-testid="menu">
             @foreach (var area in AppAreas.MenuFor(context.User))
             {
-                <NavLink href="@area.PathFor(context.User)" Match="@(area == AppAreas.Home ? NavLinkMatch.All : NavLinkMatch.Prefix)">@area.LabelFor(context.User)</NavLink>
+                <NavLink href="@area.PathFor(context.User)" Match="@(area == AppAreas.Home ? NavLinkMatch.All : NavLinkMatch.Prefix)">@L[area.LabelFor(context.User)]</NavLink>
             }
         </nav>
     </AuthorizeView>
@@ -35,7 +36,7 @@
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    @L["An unhandled error has occurred."]
+    <a href="." class="reload">@L["Reload"]</a>
     <span class="dismiss">🗙</span>
 </div>

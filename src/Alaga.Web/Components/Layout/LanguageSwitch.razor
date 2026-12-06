@@ -1,0 +1,29 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+@* Milestone 4.4: switches between English and French. A plain form post, like signing out: the
+   server keeps the choice (on the account when signed in, and on this device) and reloads the
+   page, so every part of it, including the interactive connection, comes back in the new language. *@
+<form action="@Languages.ChoosePath" method="post" class="language-switch" data-testid="language-switch">
+    <AntiforgeryToken />
+    <input type="hidden" name="language" value="@other.Code" />
+    <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+    <button type="submit" class="language-choice" lang="@other.Code" data-testid="language-choice">@other.Name</button>
+</form>
+
+@code {
+    private (string Code, string Name) other;
+
+    // The page to come back to, as a local path with its query.
+    private string ReturnUrl => "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0];
+
+    protected override void OnInitialized()
+    {
+        other = Languages.Other;
+        // The header stays put while an interactive page moves to another, so follow the address.
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

@@ -9,18 +9,18 @@
 @inject NavigationManager Navigation
 @inject ILogger<AcceptInvitation> Logger
 
-<PageTitle>Accept your invitation · @Product.Name</PageTitle>
+<PageTitle>@L["Accept your invitation"] · @Product.Name</PageTitle>
 
 <AccountPage>
-    <h1>Welcome to @Product.Name</h1>
+    <h1>@L["Welcome to {0}", Product.Name]</h1>
 
     @if (Email is null || Code is null)
     {
-        <p class="error" role="alert" data-testid="invitation-error">This link isn't complete. Open the link from your invitation email again.</p>
+        <p class="error" role="alert" data-testid="invitation-error">@L["This link isn't complete. Open the link from your invitation email again."]</p>
     }
     else
     {
-        <p>Choose a password for <strong>@Email</strong>. You'll use it with this email to sign in.</p>
+        <p>@L["Choose a password for"] <strong>@Email</strong>. @L["You'll use it with this email to sign in."]</p>
 
         @foreach (var problem in problems)
         {
@@ -29,13 +29,13 @@
 
         <EditForm Model="Input" method="post" OnValidSubmit="AcceptAsync" FormName="accept-invitation" novalidate>
             <DataAnnotationsValidator />
-            <label for="password">Password</label>
+            <label for="password">@L["Password"]</label>
             <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" autofocus />
             <ValidationMessage For="() => Input.Password" />
-            <label for="confirm">Type it again</label>
+            <label for="confirm">@L["Type it again"]</label>
             <InputText id="confirm" type="password" @bind-Value="Input.ConfirmPassword" autocomplete="new-password" />
             <ValidationMessage For="() => Input.ConfirmPassword" />
-            <button type="submit">Choose password and sign in</button>
+            <button type="submit">@L["Choose password and sign in"]</button>
         </EditForm>
     }
 </AccountPage>
@@ -64,7 +64,7 @@
         if (user is null || token is null || user.EmailConfirmed || await UserManager.HasPasswordAsync(user)
             || !await UserManager.VerifyUserTokenAsync(user, InvitationTokenProvider.ProviderName, InvitationTokenProvider.Purpose, token))
         {
-            problems = [InvitationLinks.ExpiredMessage];
+            problems = [Words.Of(InvitationLinks.ExpiredMessage)];
             return;
         }
 
@@ -88,10 +88,10 @@
 
     private sealed class AcceptForm
     {
-        [Required(ErrorMessage = "Choose a password.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.ChoosePassword))]
         public string Password { get; set; } = "";
 
-        [Compare(nameof(Password), ErrorMessage = "The two passwords don't match.")]
+        [Compare(nameof(Password), ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.PasswordsDontMatch))]
         public string ConfirmPassword { get; set; } = "";
     }
 }

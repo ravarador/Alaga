@@ -12,15 +12,15 @@
 @inject CurrentUser CurrentUser
 @using Alaga.Web.Setup
 
-<PageTitle>Today · @Product.Name</PageTitle>
+<PageTitle>@L["Today"] · @Product.Name</PageTitle>
 
 <AuthorizeView>
-    <h1>Welcome, <span data-testid="display-name">@AlagaClaims.DisplayNameOf(context.User)</span></h1>
-    <p class="who">Signed in as <span data-testid="signed-in-email">@context.User.Identity?.Name</span>.</p>
+    <h1>@L["Welcome,"] <span data-testid="display-name">@AlagaClaims.DisplayNameOf(context.User)</span></h1>
+    <p class="who">@L["Signed in as"] <span data-testid="signed-in-email">@context.User.Identity?.Name</span>.</p>
 
     @if (AlagaClaims.OrganisationIdOf(context.User) is null)
     {
-        <p data-testid="no-organisation">Your account isn't part of any organisation yet.</p>
+        <p data-testid="no-organisation">@L["Your account isn't part of any organisation yet."]</p>
     }
     else if (setup is { AllDone: false })
     {
@@ -50,7 +50,7 @@
 
 @if (centres is { Count: > 0 })
 {
-    <h2>Centres</h2>
+    <h2>@L["Centres"]</h2>
     <ul data-testid="centres">
         @foreach (var centre in centres)
         {

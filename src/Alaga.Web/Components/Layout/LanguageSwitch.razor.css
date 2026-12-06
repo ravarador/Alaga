@@ -1,0 +1,16 @@
+.language-switch {
+    margin: 0;
+}
+
+/* A link-like button, so it sits quietly in the header and above the sign-in form. */
+.language-switch .language-choice {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #0f5e5a;
+    font: inherit;
+    font-weight: 400;
+    text-decoration: underline;
+    cursor: pointer;
+}

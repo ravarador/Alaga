@@ -25,6 +25,13 @@ public static class AlagaClaims
     /// </summary>
     public const string Role = "alaga:role";
 
+    /// <summary>The language the person chose (Milestone 4.4): "fr", or none for English.</summary>
+    public const string Language = "alaga:language";
+
+    /// <summary>The signed-in person's chosen language, or null when they chose none or are signed out.</summary>
+    public static string? LanguageOf(ClaimsPrincipal user) =>
+        user.Identity?.IsAuthenticated == true ? user.FindFirstValue(Language) : null;
+
     /// <summary>The signed-in person's display name, falling back to their email.</summary>
     public static string DisplayNameOf(ClaimsPrincipal user) =>
         user.FindFirstValue(DisplayName) ?? user.Identity?.Name ?? "";
@@ -139,6 +146,11 @@ public class AlagaClaimsPrincipalFactory(
     {
         var identity = await base.GenerateClaimsAsync(user);
         identity.AddClaim(new Claim(AlagaClaims.DisplayName, user.DisplayName));
+        // A person who chose no language follows this device's choice (the language cookie).
+        if (user.Language is { } language)
+        {
+            identity.AddClaim(new Claim(AlagaClaims.Language, Localization.Languages.Normalize(language)));
+        }
 
         var memberships = await membershipReader.ForUserAsync(user.Id);
         foreach (var organisation in memberships.DistinctBy(m => m.OrganisationId))
