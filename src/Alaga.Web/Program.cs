@@ -112,6 +112,11 @@ builder.Services.AddScoped<Alaga.Web.Announcements.AnnouncementService>();
 // Milestone 2.5: the public inquiry form, and its per-sender limit kept in this server's memory.
 builder.Services.AddSingleton<Alaga.Web.Enrollment.InquiryLimiter>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.InquiryService>();
+// Milestone 4.1, task 1: public sign-up, open in development and wherever SignUp:Open is true.
+builder.Services.Configure<Alaga.Web.SignUp.SignUpOptions>(options =>
+    options.Open = builder.Configuration.GetValue($"{Alaga.Web.SignUp.SignUpOptions.Section}:Open", builder.Environment.IsDevelopment()));
+builder.Services.AddSingleton<Alaga.Web.SignUp.SignUpLimiter>();
+builder.Services.AddScoped<Alaga.Web.SignUp.SignUpService>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.WaitlistService>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.EnrollmentFormService>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.OfferService>();

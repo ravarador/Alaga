@@ -1,0 +1,92 @@
+@page "/sign-up"
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Data.Entities
+@using Alaga.Web.SignUp
+@inject SignUpService SignUps
+@inject NavigationManager Navigation
+
+@* Milestone 4.1, task 1. Public sign-up: someone creates an organisation on Alaga. Server-rendered
+   with a plain form, as the other signed-out pages are. Nothing is created until they open the
+   link we email them. *@
+
+<PageTitle>Create your organisation · @Product.Name</PageTitle>
+
+<AccountPage>
+    <p class="back"><a href="/">&larr; @Product.Name home</a></p>
+    <h1>Create your organisation</h1>
+
+    @if (!SignUps.IsOpen)
+    {
+        <p class="error" role="alert" data-testid="sign-up-closed">@SignUpService.Closed To try @Product.Name, <a href="/start">apply to the pilot</a>.</p>
+    }
+    else if (sent)
+    {
+        <p class="notice" role="status" data-testid="sign-up-sent">Check your email. We've sent a link to finish creating your organisation. It works once, for @SignUpService.LinkLifespanText.</p>
+    }
+    else
+    {
+        <p>Start with your organisation's name, then add its centres and rooms. We'll email you a link to finish.</p>
+
+        @if (problems.Count > 0)
+        {
+            <div class="error" role="alert" data-testid="sign-up-problems">
+                <ul>
+                    @foreach (var problem in problems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <EditForm Model="Input" method="post" OnSubmit="SendAsync" FormName="sign-up" novalidate>
+            <label for="organisation">Organisation name</label>
+            <InputText id="organisation" @bind-Value="Input.OrganisationName" maxlength="@SignUpRequest.MaxOrganisationNameLength" autocomplete="organization" />
+            <label for="owner">Your name</label>
+            <InputText id="owner" @bind-Value="Input.OwnerName" maxlength="@SignUpRequest.MaxOwnerNameLength" autocomplete="name" />
+            <label for="email">Your email</label>
+            <InputText id="email" type="email" @bind-Value="Input.Email" maxlength="@SignUpRequest.MaxEmailLength" autocomplete="email" />
+
+            @* A field people don't see: a robot that fills in every box fills this one in too. *@
+            <div class="trap" aria-hidden="true">
+                <label for="website">Website</label>
+                <InputText id="website" @bind-Value="Input.Website" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <p class="fine">You'll be the organisation's owner. @Product.Name keeps your name and email for your account.</p>
+            <button type="submit">Email me the link</button>
+        </EditForm>
+
+        <p class="forgot">Already use @Product.Name? <a href="/signin">Sign in</a></p>
+    }
+</AccountPage>
+
+@code {
+    private List<string> problems = [];
+    private bool sent;
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "sign-up")] private SignUpModel Input { get; set; } = default!;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task SendAsync()
+    {
+        var sender = HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var result = await SignUps.SubmitAsync(new SignUpInput(Input.OrganisationName, Input.OwnerName, Input.Email, Input.Website), sender, Navigation.BaseUri);
+        sent = result.Sent;
+        problems = [.. result.Problems];
+    }
+
+    private sealed class SignUpModel
+    {
+        public string? OrganisationName { get; set; }
+
+        public string? OwnerName { get; set; }
+
+        public string? Email { get; set; }
+
+        public string? Website { get; set; }
+    }
+}

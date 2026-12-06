@@ -1,0 +1,145 @@
+@page "/sign-up/{Token}"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@using Alaga.Data.Entities
+@using Alaga.Web.Identity
+@using Alaga.Web.SignUp
+@using Microsoft.AspNetCore.Identity
+@inject SignUpService SignUps
+@inject SignInManager<AlagaUser> SignInManager
+@inject NavigationManager Navigation
+
+@* Milestone 4.1, task 1. The emailed sign-up link: opening it proves the email is theirs, and
+   finishing creates the organisation with them as its owner. A new email chooses a password; an
+   email that already signs in to Alaga signs in first and adds the organisation to its account. *@
+
+<PageTitle>Finish creating your organisation · @Product.Name</PageTitle>
+
+<AccountPage>
+    <h1>Finish creating your organisation</h1>
+
+    @if (link.State == SignUpLinkState.Used)
+    {
+        <p class="notice" role="status" data-testid="sign-up-used">This link has created its organisation. <a href="/signin">Sign in</a> to open it.</p>
+    }
+    else if (link.State != SignUpLinkState.Ready)
+    {
+        <p class="error" role="alert" data-testid="sign-up-link-error">@SignUpService.LinkProblem <a href="@SignUpService.Path">Sign up</a></p>
+    }
+    else
+    {
+        <p data-testid="sign-up-organisation"><strong>@link.OrganisationName</strong>, with @link.Email as its owner.</p>
+
+        @foreach (var problem in problems)
+        {
+            <p class="error" role="alert" data-testid="sign-up-error">@problem</p>
+        }
+
+        @if (!link.HasAccount)
+        {
+            <p>Choose a password. You'll use it with @link.Email to sign in.</p>
+            <EditForm Model="Password" method="post" OnValidSubmit="FinishWithPasswordAsync" FormName="finish-password" novalidate>
+                <DataAnnotationsValidator />
+                <label for="password">Password</label>
+                <InputText id="password" type="password" @bind-Value="Password.Password" autocomplete="new-password" autofocus />
+                <ValidationMessage For="() => Password.Password" />
+                <label for="confirm">Type it again</label>
+                <InputText id="confirm" type="password" @bind-Value="Password.ConfirmPassword" autocomplete="new-password" />
+                <ValidationMessage For="() => Password.ConfirmPassword" />
+                <button type="submit">Create the organisation</button>
+            </EditForm>
+        }
+        else if (signedInEmail is null)
+        {
+            <p data-testid="sign-up-has-account">You already have a @Product.Name account with @link.Email. Sign in with it, and the organisation is added to your account.</p>
+            <p class="forgot"><a href="/signin?returnUrl=@Uri.EscapeDataString(SignUpService.LinkPath(Token))">Sign in to continue</a></p>
+        }
+        else if (!string.Equals(signedInEmail, link.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            <p class="error" role="alert" data-testid="sign-up-other-account">You're signed in as @signedInEmail, but this link was sent to @link.Email. Sign out, then open the link again.</p>
+        }
+        else
+        {
+            <EditForm Model="Account" method="post" OnSubmit="FinishForAccountAsync" FormName="finish-account" novalidate>
+                <button type="submit">Add @link.OrganisationName to my account</button>
+            </EditForm>
+        }
+    }
+</AccountPage>
+
+@code {
+    private SignUpLink link = new(SignUpLinkState.NotFound);
+    private string? signedInEmail;
+    private List<string> problems = [];
+
+    [Parameter] public string Token { get; set; } = "";
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "finish-password")] private PasswordForm Password { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "finish-account")] private AccountForm Account { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Password ??= new();
+        Account ??= new();
+        link = await SignUps.OpenAsync(Token);
+        if (AlagaClaims.UserIdOf(HttpContext.User) is not null)
+        {
+            signedInEmail = (await SignInManager.UserManager.GetUserAsync(HttpContext.User))?.Email;
+        }
+    }
+
+    private async Task FinishWithPasswordAsync()
+    {
+        var done = await SignUps.FinishWithPasswordAsync(Token, Password.Password);
+        await OpenAsync(done, refresh: false);
+    }
+
+    private async Task FinishForAccountAsync()
+    {
+        if (AlagaClaims.UserIdOf(HttpContext.User) is not { } userId)
+        {
+            problems = ["Sign in first."];
+            return;
+        }
+        var done = await SignUps.FinishForAccountAsync(Token, userId);
+        await OpenAsync(done, refresh: true);
+    }
+
+    /// <summary>Signs the owner in to the new organisation and opens it.</summary>
+    private async Task OpenAsync(SignUpDone done, bool refresh)
+    {
+        if (done.OrganisationId is not { } organisationId || done.Owner is not { } owner)
+        {
+            problems = [.. done.Problems];
+            link = await SignUps.OpenAsync(Token);
+            return;
+        }
+        OrganisationChoice.Write(HttpContext, organisationId);
+        if (refresh)
+        {
+            await SignInManager.RefreshSignInAsync(owner);
+        }
+        else
+        {
+            await SignInManager.SignInAsync(owner, isPersistent: false);
+        }
+        // Outside any try/catch: in a static page this redirect ends the request.
+        Navigation.NavigateTo(SignUpService.FirstPage);
+    }
+
+    private sealed class PasswordForm
+    {
+        [Required(ErrorMessage = "Choose a password.")]
+        public string Password { get; set; } = "";
+
+        [Compare(nameof(Password), ErrorMessage = "The two passwords don't match.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+
+    private sealed class AccountForm
+    {
+    }
+}

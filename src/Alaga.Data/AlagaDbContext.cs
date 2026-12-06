@@ -56,6 +56,8 @@ public class AlagaDbContext(
 
     public DbSet<DemoClockSetting> DemoClock => Set<DemoClockSetting>();
 
+    public DbSet<SignUpRequest> SignUpRequests => Set<SignUpRequest>();
+
     public DbSet<Organisation> Organisations => Set<Organisation>();
 
     public DbSet<Centre> Centres => Set<Centre>();
@@ -339,6 +341,19 @@ public class AlagaDbContext(
         modelBuilder.Entity<AlagaUser>(entity =>
         {
             entity.Property(e => e.DisplayName).HasMaxLength(200);
+        });
+
+        // Milestone 4.1, task 1. Belongs to no organisation, so it has no tenant filter.
+        modelBuilder.Entity<SignUpRequest>(entity =>
+        {
+            entity.ToTable("SignUpRequests");
+            entity.Property(e => e.OrganisationName).HasMaxLength(SignUpRequest.MaxOrganisationNameLength);
+            entity.Property(e => e.OwnerName).HasMaxLength(SignUpRequest.MaxOwnerNameLength);
+            entity.Property(e => e.Email).HasMaxLength(SignUpRequest.MaxEmailLength);
+            entity.Property(e => e.LinkHash).HasMaxLength(32);
+            entity.HasIndex(e => e.LinkHash).IsUnique();
+            entity.HasIndex(e => e.Email);
+            entity.HasIndex(e => e.RequestedAtUtc);
         });
 
         modelBuilder.Entity<Organisation>(entity =>
