@@ -10,27 +10,28 @@
    their phone: accept, decline and stay on the waitlist, or decline and come off it. Server-
    rendered with a plain form, like the inquiry form. *@
 
-<PageTitle>Offer of a place · @Product.Name</PageTitle>
+<PageTitle>@L["Offer of a place"] · @Product.Name</PageTitle>
 <HeadContent>
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
 </HeadContent>
 
 <main class="offer">
+    <div class="language"><LanguageSwitch /></div>
     @if (offer is null)
     {
-        <h1>Offer of a place</h1>
-        <p class="error" role="alert" data-testid="offer-not-found">This offer's link isn't right. Use the link in the centre's email, or ask the centre.</p>
+        <h1>@L["Offer of a place"]</h1>
+        <p class="error" role="alert" data-testid="offer-not-found">@L["This offer's link isn't right. Use the link in the centre's email, or ask the centre."]</p>
     }
     else
     {
-        <h1>A place for @offer.ChildFirstName at @offer.CentreName</h1>
+        <h1>@L["A place for {0} at {1}", offer.ChildFirstName, offer.CentreName]</h1>
         <dl class="details">
-            <dt>Room</dt>
+            <dt>@L["Room"]</dt>
             <dd>@offer.RoomName</dd>
-            <dt>First day</dt>
-            <dd>@offer.StartDate.ToString("dddd, MMMM d, yyyy", Culture)</dd>
-            <dt>Days</dt>
+            <dt>@L["First day"]</dt>
+            <dd>@Dates.Format(offer.StartDate, "dddd, MMMM d, yyyy")</dd>
+            <dt>@L["Days"]</dt>
             <dd>@InquiryService.Describe(offer.Days)</dd>
         </dl>
 
@@ -42,35 +43,34 @@
         @switch (offer.State)
         {
             case OfferState.Open:
-                <p>Please answer by the end of <strong>@offer.AnswerBy.ToString("dddd, MMMM d, yyyy", Culture)</strong>. If you don't, the offer lapses.</p>
+                <p>@L["Please answer by the end of {0}. If you don't, the offer lapses.", Dates.Format(offer.AnswerBy, "dddd, MMMM d, yyyy")]</p>
                 <form method="post" @formname="offer-answer" @onsubmit="AnswerAsync" class="answers">
                     <AntiforgeryToken />
-                    <button type="submit" name="Answer" value="@OfferAnswer.Accepted">Accept the place</button>
-                    <button type="submit" name="Answer" value="@OfferAnswer.Declined" class="secondary">Decline, and stay on the waitlist</button>
-                    <button type="submit" name="Answer" value="@OfferAnswer.DeclinedAndLeft" class="secondary">Decline, and take my child off the waitlist</button>
+                    <button type="submit" name="Answer" value="@OfferAnswer.Accepted">@L["Accept the place"]</button>
+                    <button type="submit" name="Answer" value="@OfferAnswer.Declined" class="secondary">@L["Decline, and stay on the waitlist"]</button>
+                    <button type="submit" name="Answer" value="@OfferAnswer.DeclinedAndLeft" class="secondary">@L["Decline, and take my child off the waitlist"]</button>
                 </form>
                 break;
             case OfferState.Accepted:
-                <p role="status" data-testid="offer-answer">You accepted the place. Next come @(offer.ChildFirstName)'s enrollment forms: we've emailed you a link to your @Product.Name account, where you fill them in and sign them.</p>
+                <p role="status" data-testid="offer-answer">@L["You accepted the place. Next come {0}'s enrollment forms: we've emailed you a link to your {1} account, where you fill them in and sign them.", offer.ChildFirstName, Product.Name]</p>
                 break;
             case OfferState.Declined:
-                <p role="status" data-testid="offer-answer">You declined the place. Your child is still on @offer.CentreName's waitlist.</p>
+                <p role="status" data-testid="offer-answer">@L["You declined the place. Your child is still on {0}'s waitlist.", offer.CentreName]</p>
                 break;
             case OfferState.DeclinedAndLeft:
-                <p role="status" data-testid="offer-answer">You declined the place, and your child is off @offer.CentreName's waitlist.</p>
+                <p role="status" data-testid="offer-answer">@L["You declined the place, and your child is off {0}'s waitlist.", offer.CentreName]</p>
                 break;
             case OfferState.Lapsed:
-                <p role="status" data-testid="offer-answer">This offer lapsed: it wasn't answered by @offer.AnswerBy.ToString("MMMM d, yyyy", Culture). If you still want a place, contact the centre.</p>
+                <p role="status" data-testid="offer-answer">@L["This offer lapsed: it wasn't answered by {0}. If you still want a place, contact the centre.", Dates.Format(offer.AnswerBy, "MMMM d, yyyy")]</p>
                 break;
             default:
-                <p role="status" data-testid="offer-answer">The centre withdrew this offer. If you have questions, contact the centre.</p>
+                <p role="status" data-testid="offer-answer">@L["The centre withdrew this offer. If you have questions, contact the centre."]</p>
                 break;
         }
     }
 </main>
 
 @code {
-    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-CA");
     private Alaga.Web.Enrollment.FamilyOffer? offer;
     private string? problem;
 
@@ -84,7 +84,7 @@
     {
         problem = Enum.TryParse<OfferAnswer>(Answer, out var answer)
             ? await Offers.AnswerAsync(Token, answer, Navigation.BaseUri)
-            : "Choose to accept or decline.";
+            : Words.Of("Choose to accept or decline.");
         offer = await Offers.FamilyOfferAsync(Token);
     }
 }

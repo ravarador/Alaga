@@ -94,6 +94,14 @@ public class LocalizationTests
                 Alaga.Web.Safety.SeriousOccurrenceService.AlreadyRecorded,
                 Alaga.Web.Safety.SeriousOccurrenceService.NoticeFirst,
                 Alaga.Web.Safety.DrillService.CentreNotFound,
+                // Task 5c: the enrollment screens' messages.
+                Alaga.Web.Enrollment.OfferService.NotAllowed,
+                Alaga.Web.Enrollment.OfferService.NotOpen,
+                Alaga.Web.Enrollment.WaitlistService.NotAllowed,
+                Alaga.Web.Enrollment.WaitlistService.NotFound,
+                Alaga.Web.Enrollment.WaitlistService.AcceptedPlace,
+                Alaga.Web.Enrollment.InquiryService.TooMany,
+                Alaga.Web.Enrollment.EnrollmentFormService.SignedAlready,
             ])
             // Milestone 4.4, task 4: kept in English in the database, translated as shown.
             .Concat(Alaga.Web.Safety.SeriousOccurrenceRules.Categories.SelectMany(Alaga.Web.Safety.SeriousOccurrenceRules.Subcategories))

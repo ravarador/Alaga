@@ -79,27 +79,27 @@ public static class OfferRules
         var problems = new List<string>();
         if (input.RoomId is null)
         {
-            problems.Add("Choose the room.");
+            problems.Add(Words.Of("Choose the room."));
         }
         if (input.StartDate is not { } start)
         {
-            problems.Add("Enter the first day of care.");
+            problems.Add(Words.Of("Enter the first day of care."));
         }
         else if (start < today || start > today.AddYears(3))
         {
-            problems.Add("The first day should be from today to three years from now.");
+            problems.Add(Words.Of("The first day should be from today to three years from now."));
         }
         if ((input.Days & CareDays.Weekdays) == CareDays.None || (input.Days & ~CareDays.Weekdays) != CareDays.None)
         {
-            problems.Add("Choose at least one day of the week.");
+            problems.Add(Words.Of("Choose at least one day of the week."));
         }
         if (input.AnswerBy is not { } answerBy)
         {
-            problems.Add("Enter the last day the family can answer.");
+            problems.Add(Words.Of("Enter the last day the family can answer."));
         }
         else if (answerBy < today || (input.StartDate is { } first && answerBy > first))
         {
-            problems.Add("The family should answer from today to the first day of care.");
+            problems.Add(Words.Of("The family should answer from today to the first day of care."));
         }
         return problems;
     }
@@ -107,12 +107,12 @@ public static class OfferRules
     /// <summary>The state as the centre reads it.</summary>
     public static string Describe(OfferState state) => state switch
     {
-        OfferState.Open => "Waiting for the family",
-        OfferState.Accepted => "Accepted",
-        OfferState.Declined => "Declined; still on the waitlist",
-        OfferState.DeclinedAndLeft => "Declined, and left the waitlist",
-        OfferState.Lapsed => "Lapsed: not answered in time",
-        OfferState.Withdrawn => "Withdrawn",
+        OfferState.Open => Words.Of("Waiting for the family"),
+        OfferState.Accepted => Words.Of("Accepted"),
+        OfferState.Declined => Words.Of("Declined; still on the waitlist"),
+        OfferState.DeclinedAndLeft => Words.Of("Declined, and left the waitlist"),
+        OfferState.Lapsed => Words.Of("Lapsed: not answered in time"),
+        OfferState.Withdrawn => Words.Of("Withdrawn"),
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
     };
 }
@@ -185,15 +185,15 @@ public sealed class OfferService(
         var inquiry = await db.Inquiries.Include(i => i.Centre).SingleOrDefaultAsync(i => i.Id == input.InquiryId, cancellationToken);
         if (inquiry is null)
         {
-            return WaitlistService.NotFound;
+            return Words.Of(WaitlistService.NotFound);
         }
         if (!SetupAccess.CanManageEnrollment(currentUser.User, inquiry.CentreId))
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         if (inquiry.ClosedAtUtc is not null)
         {
-            return "That child is no longer on the waitlist.";
+            return Words.Of("That child is no longer on the waitlist.");
         }
         var today = Today(inquiry.Centre.TimeZoneId);
         if (OfferRules.Check(input, today) is { Count: > 0 } problems)
@@ -203,17 +203,17 @@ public sealed class OfferService(
         var earlier = await db.PlaceOffers.AsNoTracking().Where(o => o.InquiryId == inquiry.Id).ToListAsync(cancellationToken);
         if (earlier.Any(o => OfferRules.StateOf(o, childOffWaitlist: false, today) == OfferState.Open))
         {
-            return "This child already has an offer waiting for an answer. Withdraw it first to offer another.";
+            return Words.Of("This child already has an offer waiting for an answer. Withdraw it first to offer another.");
         }
         var room = await db.Rooms.SingleOrDefaultAsync(r => r.Id == input.RoomId && r.CentreId == inquiry.CentreId, cancellationToken);
         if (room is null)
         {
-            return "Choose one of this centre's rooms.";
+            return Words.Of("Choose one of this centre's rooms.");
         }
         var taken = (await TakenAsync(db, inquiry.CentreId, today, cancellationToken)).GetValueOrDefault(room.Id);
         if (taken >= room.LicensedCapacity)
         {
-            return $"{room.Name} is full: its {room.LicensedCapacity} licensed places are taken by its children and the places offered in it.";
+            return Words.Of("{0} is full: its {1} licensed places are taken by its children and the places offered in it.", room.Name, room.LicensedCapacity);
         }
 
         var (token, hash) = WaitlistLinks.Create();
@@ -248,7 +248,7 @@ public sealed class OfferService(
             offer.WithdrawnAtUtc = time.GetUtcNow();
             offer.WithdrawnByName = name;
             await db.SaveChangesAsync(CancellationToken.None);
-            return "The email to the family didn't go out, so the offer was withdrawn. Try again later.";
+            return Words.Of("The email to the family didn't go out, so the offer was withdrawn. Try again later.");
         }
         return null;
     }
@@ -261,15 +261,15 @@ public sealed class OfferService(
             .SingleOrDefaultAsync(o => o.Id == offerId, cancellationToken);
         if (offer is null)
         {
-            return "That offer isn't there any more. Reload the page.";
+            return Words.Of("That offer isn't there any more. Reload the page.");
         }
         if (!SetupAccess.CanManageEnrollment(currentUser.User, offer.CentreId))
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         if (OfferRules.StateOf(offer, offer.Inquiry.ClosedAtUtc is not null, Today(offer.Inquiry.Centre.TimeZoneId)) != OfferState.Open)
         {
-            return "Only an offer waiting for an answer can be withdrawn.";
+            return Words.Of("Only an offer waiting for an answer can be withdrawn.");
         }
         var name = AlagaClaims.DisplayNameOf(currentUser.User);
         offer.WithdrawnAtUtc = time.GetUtcNow();
@@ -302,7 +302,7 @@ public sealed class OfferService(
         ArgumentException.ThrowIfNullOrEmpty(baseUri);
         if (!Enum.IsDefined(answer))
         {
-            return "Choose to accept or decline.";
+            return Words.Of("Choose to accept or decline.");
         }
         Guid organisationId;
         Guid offerId;
@@ -310,7 +310,7 @@ public sealed class OfferService(
         {
             if (await FindAsync(system, token, cancellationToken) is not { } found)
             {
-                return "This offer's link isn't right. Use the link in the centre's email.";
+                return Words.Of("This offer's link isn't right. Use the link in the centre's email.");
             }
             (organisationId, offerId) = (found.OrganisationId, found.Id);
         }
@@ -321,7 +321,7 @@ public sealed class OfferService(
             .SingleAsync(o => o.Id == offerId, cancellationToken);
         if (OfferRules.StateOf(offer, offer.Inquiry.ClosedAtUtc is not null, Today(offer.Centre.TimeZoneId)) != OfferState.Open)
         {
-            return NotOpen;
+            return Words.Of(NotOpen);
         }
         var now = time.GetUtcNow();
         offer.Answer = answer;

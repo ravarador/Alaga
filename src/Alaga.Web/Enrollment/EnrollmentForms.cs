@@ -446,11 +446,11 @@ public sealed class EnrollmentFormService(
             .SingleOrDefaultAsync(f => f.Id == formId, cancellationToken);
         if (form is null)
         {
-            return [NotYours];
+            return [Words.Of(NotYours)];
         }
         if (form.SignedAtUtc is not null)
         {
-            return [SignedAlready];
+            return [Words.Of(SignedAlready)];
         }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(form.Centre.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);

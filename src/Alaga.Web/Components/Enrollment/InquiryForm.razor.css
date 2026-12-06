@@ -124,3 +124,8 @@
 .inquiry .policy-text {
     white-space: pre-line;
 }
+
+.language {
+    display: flex;
+    justify-content: flex-end;
+}
