@@ -1,3 +1,5 @@
+using Alaga.Ratios.Localization;
+
 namespace Alaga.Ratios;
 
 /// <summary>When a sleeping child's next check is due, as the tablet shows it.</summary>
@@ -44,7 +46,7 @@ public static class SleepChecks
 
     /// <summary>What is wrong with a room's interval, or null; null means the room has no timed checks.</summary>
     public static string? CheckInterval(int? minutes) => minutes is { } m && (m < MinIntervalMinutes || m > MaxIntervalMinutes)
-        ? $"Sleep checks are every {MinIntervalMinutes} to {MaxIntervalMinutes} minutes, or leave it empty for none."
+        ? Words.Of("Sleep checks are every {0} to {1} minutes, or leave it empty for none.", MinIntervalMinutes, MaxIntervalMinutes)
         : null;
 
     /// <summary>The nap a child is in at <paramref name="nowUtc"/>: the latest started by then and not ended, if any.</summary>

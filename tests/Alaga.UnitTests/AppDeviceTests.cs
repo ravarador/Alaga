@@ -132,6 +132,35 @@ public sealed class AppDeviceTests
         Assert.Equal("The website couldn't do that just now (error 502). Try again.", (await setup.SignInAsync("a@b.c", "p")).Message);
     }
 
+    [Fact]
+    public async Task InFrench_TheSetupSaysSoInFrench_AndAsksTheWebsiteForFrench()
+    {
+        var before = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("fr-CA");
+        try
+        {
+            var (setup, fake) = Setup();
+            string? asked = null;
+            fake.Answer = request =>
+            {
+                asked = request.Headers.TryGetValues(ApiClassroomStore.LanguageHeader, out var values) ? values.Single() : null;
+                throw new HttpRequestException("No route to host");
+            };
+            Assert.Equal(
+                "Le site Web n'a pas pu être joint. Vérifiez son adresse et la connexion de cette tablette, puis réessayez.",
+                (await setup.SignInAsync("a@b.c", "p")).Message);
+            Assert.Equal("fr", asked);
+
+            fake.Answer = _ => new HttpResponseMessage(HttpStatusCode.BadGateway);
+            Assert.Equal("Le site Web n'a pas pu le faire pour l'instant (erreur 502). Réessayez.", (await setup.SignInAsync("a@b.c", "p")).Message);
+            Assert.Equal("Entrez votre courriel et votre mot de passe.", (await setup.SignInAsync("", "")).Message);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = before;
+        }
+    }
+
     private static AppDevice Device(MemorySecrets secrets, MemoryDeviceCopy copy, List<Uri>? connected = null, Uri? defaultSite = null) =>
         new(secrets, copy, TimeProvider.System, site =>
         {

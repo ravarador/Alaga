@@ -10,17 +10,16 @@
    types their PIN. Server-rendered with a plain form, so unlocking works on a weak connection and
    sets the tablet's session cookie (docs/design/phase-1-spike.md, section 5). *@
 
-<PageTitle>Unlock · @Product.Name</PageTitle>
+<PageTitle>@L["Unlock"] · @Product.Name</PageTitle>
 
 <AccountPage>
     @if (tablet is null)
     {
-        <h1>Not a classroom tablet</h1>
+        <h1>@L["Not a classroom tablet"]</h1>
         <p data-testid="not-a-tablet">
-            This device isn't registered as a classroom tablet, or its registration was revoked.
-            A director can register it: sign in, open Tablets, and choose "Use this device as a tablet".
+            @L["This device isn't registered as a classroom tablet, or its registration was revoked. A director can register it: sign in, open Tablets, and choose \"Use this device as a tablet\"."]
         </p>
-        <p><a href="/signin">Sign in</a></p>
+        <p><a href="/signin">@L["Sign in"]</a></p>
     }
     else
     {
@@ -29,11 +28,11 @@
 
         @if (Registered && error is null)
         {
-            <p class="notice" role="status" data-testid="tablet-registered">This device is now a classroom tablet. You've been signed out here.</p>
+            <p class="notice" role="status" data-testid="tablet-registered">@L["This device is now a classroom tablet. You've been signed out here."]</p>
         }
         @if (Locked && error is null)
         {
-            <p class="notice" role="status" data-testid="tablet-locked">Locked.</p>
+            <p class="notice" role="status" data-testid="tablet-locked">@L["Locked."]</p>
         }
         @if (error is not null)
         {
@@ -42,14 +41,14 @@
 
         @if (staff.Count == 0)
         {
-            <p data-testid="no-pins">No staff here have a PIN yet. A director sets PINs on the Tablets page.</p>
+            <p data-testid="no-pins">@L["No staff here have a PIN yet. A director sets PINs on the Tablets page."]</p>
         }
         else
         {
             <form method="post" @formname="unlock" @onsubmit="UnlockAsync" novalidate>
                 <AntiforgeryToken />
                 <fieldset class="who">
-                    <legend>Who are you?</legend>
+                    <legend>@L["Who are you?"]</legend>
                     @foreach (var member in staff)
                     {
                         <label class="person">
@@ -58,10 +57,10 @@
                         </label>
                     }
                 </fieldset>
-                <label for="pin">Your PIN</label>
+                <label for="pin">@L["Your PIN"]</label>
                 <input id="pin" name="Input.Pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
                        maxlength="@TabletRules.MaxPinLength" />
-                <button type="submit">Unlock</button>
+                <button type="submit">@L["Unlock"]</button>
             </form>
         }
     }
@@ -102,7 +101,7 @@
         }
         if (Input?.StaffMemberId is not { } staffMemberId)
         {
-            error = "Choose your name.";
+            error = L["Choose your name."];
             return;
         }
 

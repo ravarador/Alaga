@@ -1,4 +1,3 @@
-@using System.Globalization
 @inject IClassroomStore Store
 
 @* Milestone 1.5, task 1: a child's conversation with their family, on the tablet. Opening it marks
@@ -6,15 +5,15 @@
    so a reply waits for the server's answer. A new message from the family shows when the room
    screen loads the day again, which it does as soon as one arrives. *@
 
-<section class="messages-panel" data-testid="messages" aria-label="@($"Messages with {Child.Name}'s family")">
-    <h4>Messages with @(Child.Name)'s family</h4>
+<section class="messages-panel" data-testid="messages" aria-label="@Words.Of("Messages with {0}'s family", Child.Name)">
+    <h4>@Words.Of("Messages with {0}'s family", Child.Name)</h4>
     @if (messages is null)
     {
-        <p class="muted">Loading the messages…</p>
+        <p class="muted">@Words.Of("Loading the messages…")</p>
     }
     else if (messages.Count == 0)
     {
-        <p class="muted" data-testid="no-messages">No messages yet. A reply here goes to @(Child.Name)'s family by email too.</p>
+        <p class="muted" data-testid="no-messages">@Words.Of("No messages yet. A reply here goes to {0}'s family by email too.", Child.Name)</p>
     }
     else
     {
@@ -22,22 +21,22 @@
             @foreach (var m in messages)
             {
                 <li class="@(m.FromFamily ? "from-family" : "from-centre")" data-testid="message">
-                    <span class="who">@m.SenderName@(m.FromFamily ? " (family)" : "")</span>
-                    <span class="when muted">@TimeZoneInfo.ConvertTime(m.SentAtUtc, Zone).ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)</span>
+                    <span class="who">@m.SenderName@(m.FromFamily ? " " + Words.Of("(family)") : "")</span>
+                    <span class="when muted">@Dates.Format(TimeZoneInfo.ConvertTime(m.SentAtUtc, Zone), "MMM d, h:mm tt")</span>
                     <p class="text" data-testid="message-text">@m.Text</p>
                 </li>
             }
         </ol>
     }
-    <label for="@($"reply-{Child.Id:N}")">Reply to @(Child.Name)'s family</label>
+    <label for="@($"reply-{Child.Id:N}")">@Words.Of("Reply to {0}'s family", Child.Name)</label>
     <textarea id="@($"reply-{Child.Id:N}")" rows="3" maxlength="@MaxLength" @bind="reply" @bind:event="oninput" disabled="@sending"></textarea>
     @if (problem is not null)
     {
         <p class="error" role="alert" data-testid="message-problem">@problem</p>
     }
     <div class="actions">
-        <button type="button" @onclick="SendAsync" disabled="@sending">@(sending ? "Sending…" : "Send the reply")</button>
-        <button type="button" class="secondary" @onclick="OnClose">Close the messages</button>
+        <button type="button" @onclick="SendAsync" disabled="@sending">@(sending ? Words.Of("Sending…") : Words.Of("Send the reply"))</button>
+        <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close the messages")</button>
     </div>
 </section>
 
@@ -82,7 +81,7 @@
         catch (Exception)
         {
             messages ??= [];
-            problem = "The messages couldn't be loaded: no connection to the server. Try again when it's back.";
+            problem = Words.Of("The messages couldn't be loaded: no connection to the server. Try again when it's back.");
         }
     }
 
@@ -92,7 +91,7 @@
         var text = reply?.Trim();
         if (string.IsNullOrEmpty(text))
         {
-            problem = "Write a message first.";
+            problem = Words.Of("Write a message first.");
             return;
         }
         sending = true;
@@ -101,7 +100,7 @@
             var result = await Store.SendMessageAsync(Child.Id, text);
             if (!result.Saved)
             {
-                problem = $"The reply wasn't sent: {result.Reason}";
+                problem = Words.Of("The reply wasn't sent: {0}", result.Reason);
                 return;
             }
             reply = null;
@@ -113,7 +112,7 @@
         }
         catch (Exception)
         {
-            problem = "The reply wasn't sent: no connection to the server. Messages need a connection; try again when it's back.";
+            problem = Words.Of("The reply wasn't sent: no connection to the server. Messages need a connection; try again when it's back.");
         }
         finally
         {

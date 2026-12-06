@@ -8,38 +8,38 @@
    sends it and the form waits for the answer, keeping what was typed if it doesn't go. The report
    keeps one id while it is retried, so sending twice stores it once. *@
 
-<section class="incident-form" data-testid="incident-form" aria-label="@($"Incident report for {Child.Name}")">
-    <h4>Incident report for @Child.Name</h4>
+<section class="incident-form" data-testid="incident-form" aria-label="@Words.Of("Incident report for {0}", Child.Name)">
+    <h4>@Words.Of("Incident report for {0}", Child.Name)</h4>
     @if (Logged.Count > 0)
     {
-        <p class="muted">Already logged today:</p>
+        <p class="muted">@Words.Of("Already logged today:")</p>
         <ul class="logged" data-testid="incidents-today">
             @foreach (var incident in Logged)
             {
                 <li data-testid="incident-today">
-                    <span class="when">@State.LocalTime(incident.OccurredAtUtc).ToString("h:mm tt", CultureInfo.InvariantCulture)</span>
-                    <span>@($"{incident.Location}: {incident.WhatHappened}{(incident.RecordedBy is null ? "" : $" ({incident.RecordedBy})")}")</span>
+                    <span class="when">@Dates.Format(State.LocalTime(incident.OccurredAtUtc), "h:mm tt")</span>
+                    <span>@(Words.Of("{0}: {1}", incident.Location, incident.WhatHappened) + (incident.RecordedBy is null ? "" : $" ({incident.RecordedBy})"))</span>
                 </li>
             }
         </ul>
     }
 
-    <label for="@Id("time")">When it happened</label>
+    <label for="@Id("time")">@Words.Of("When it happened")</label>
     <input id="@Id("time")" type="time" value="@when" @onchange="e => when = e.Value?.ToString()" disabled="@busy" />
 
-    <label for="@Id("location")">Where</label>
+    <label for="@Id("location")">@Words.Of("Where")</label>
     <input id="@Id("location")" @bind="location" maxlength="@IncidentRules.MaxLocationLength" disabled="@busy" />
 
-    <label for="@Id("what")">What happened</label>
+    <label for="@Id("what")">@Words.Of("What happened")</label>
     <textarea id="@Id("what")" rows="3" @bind="whatHappened" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
 
-    <label for="@Id("injury")">Injury (leave empty if there was none)</label>
+    <label for="@Id("injury")">@Words.Of("Injury (leave empty if there was none)")</label>
     <textarea id="@Id("injury")" rows="2" @bind="injury" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
 
-    <label for="@Id("first-aid")">First aid given</label>
+    <label for="@Id("first-aid")">@Words.Of("First aid given")</label>
     <textarea id="@Id("first-aid")" rows="2" @bind="firstAid" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
 
-    <label for="@Id("told")">Who at the centre was told (for example, the director)</label>
+    <label for="@Id("told")">@Words.Of("Who at the centre was told (for example, the director)")</label>
     <input id="@Id("told")" @bind="whoWasTold" maxlength="@IncidentRules.MaxWhoWasToldLength" disabled="@busy" />
 
     @if (problem is not null)
@@ -47,8 +47,8 @@
         <p class="error" role="alert" data-testid="incident-problem">@problem</p>
     }
     <div class="actions">
-        <button type="button" @onclick="SaveAsync" disabled="@busy">@(busy ? "Saving…" : "Save the incident report")</button>
-        <button type="button" class="secondary" @onclick="OnCancel" disabled="@busy">Cancel</button>
+        <button type="button" @onclick="SaveAsync" disabled="@busy">@(busy ? Words.Of("Saving…") : Words.Of("Save the incident report"))</button>
+        <button type="button" class="secondary" @onclick="OnCancel" disabled="@busy">@Words.Of("Cancel")</button>
     </div>
 </section>
 
@@ -91,13 +91,13 @@
         problem = null;
         if (!TimeOnly.TryParseExact(when, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
         {
-            problem = "Choose when it happened.";
+            problem = Words.Of("Choose when it happened.");
             return;
         }
         var occurred = State.ToUtc(local);
         if (occurred > Time.GetUtcNow())
         {
-            problem = "That time is later than now. Choose when it happened.";
+            problem = Words.Of("That time is later than now. Choose when it happened.");
             return;
         }
         var incident = IncidentRules.Tidy(new IncidentRecord(

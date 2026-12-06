@@ -10,13 +10,13 @@
     @switch (screen)
     {
         case Screen.Starting:
-            <p class="muted" data-testid="app-starting">Starting…</p>
+            <p class="muted" data-testid="app-starting">@Words.Of("Starting…")</p>
             break;
 
         case Screen.SignIn:
             <main class="app-panel">
-                <h1>Set up this tablet</h1>
-                <p>A director signs in once to register this tablet for a centre. Staff then unlock it with their PIN.</p>
+                <h1>@Words.Of("Set up this tablet")</h1>
+                <p>@Words.Of("A director signs in once to register this tablet for a centre. Staff then unlock it with their PIN.")</p>
                 @if (notice is not null)
                 {
                     <p class="notice" role="status" data-testid="setup-notice">@notice</p>
@@ -26,27 +26,27 @@
                     <p class="error" role="alert" data-testid="setup-error">@error</p>
                 }
                 <form @onsubmit="SignInAsync" novalidate>
-                    <label for="site">Website address</label>
+                    <label for="site">@Words.Of("Website address")</label>
                     <input id="site" type="url" inputmode="url" autocomplete="url" placeholder="https://" @bind="siteText" />
-                    <label for="email">Your email</label>
+                    <label for="email">@Words.Of("Your email")</label>
                     <input id="email" type="email" autocomplete="username" @bind="email" />
-                    <label for="password">Password</label>
+                    <label for="password">@Words.Of("Password")</label>
                     <input id="password" type="password" autocomplete="current-password" @bind="password" />
-                    <button type="submit" disabled="@busy">Sign in</button>
+                    <button type="submit" disabled="@busy">@Words.Of("Sign in")</button>
                 </form>
             </main>
             break;
 
         case Screen.Register:
             <main class="app-panel">
-                <h1>Register this tablet</h1>
+                <h1>@Words.Of("Register this tablet")</h1>
                 @if (error is not null)
                 {
                     <p class="error" role="alert" data-testid="setup-error">@error</p>
                 }
                 <form @onsubmit="RegisterAsync" novalidate>
                     <fieldset class="choices">
-                        <legend>Which centre is it for?</legend>
+                        <legend>@Words.Of("Which centre is it for?")</legend>
                         @foreach (var centre in centres)
                         {
                             <label class="choice">
@@ -55,17 +55,17 @@
                             </label>
                         }
                     </fieldset>
-                    <label for="tablet-name">Name for this tablet</label>
-                    <input id="tablet-name" type="text" placeholder="For example, Busy Bees tablet" @bind="tabletName" />
-                    <button type="submit" disabled="@busy">Register this tablet</button>
-                    <button type="button" class="secondary" @onclick="StartOver">Back</button>
+                    <label for="tablet-name">@Words.Of("Name for this tablet")</label>
+                    <input id="tablet-name" type="text" placeholder="@Words.Of("For example, Busy Bees tablet")" @bind="tabletName" />
+                    <button type="submit" disabled="@busy">@Words.Of("Register this tablet")</button>
+                    <button type="button" class="secondary" @onclick="StartOver">@Words.Of("Back")</button>
                 </form>
             </main>
             break;
 
         case Screen.Locked:
             <main class="app-panel">
-                <h1 data-testid="tablet-name">@(lockScreen?.TabletName ?? "Classroom tablet")</h1>
+                <h1 data-testid="tablet-name">@(lockScreen?.TabletName ?? Words.Of("Classroom tablet"))</h1>
                 @if (lockScreen?.CentreName is { } centreName)
                 {
                     <p class="muted" data-testid="tablet-centre">@centreName</p>
@@ -84,23 +84,23 @@
                 }
                 @if (lockScreen is null)
                 {
-                    <p class="muted">Loading…</p>
+                    <p class="muted">@Words.Of("Loading…")</p>
                 }
                 else if (lockScreen.State == LockScreenState.Unavailable)
                 {
                     <p class="error" role="alert" data-testid="lock-unavailable">@lockScreen.Message</p>
-                    <button type="button" @onclick="LoadLockScreenAsync" disabled="@busy">Try again</button>
+                    <button type="button" @onclick="LoadLockScreenAsync" disabled="@busy">@Words.Of("Try again")</button>
                 }
                 else if (lockScreen.Staff.Count == 0)
                 {
-                    <p data-testid="no-pins">No staff here have a PIN yet. A director sets PINs on the Tablets page.</p>
-                    <button type="button" @onclick="LoadLockScreenAsync" disabled="@busy">Try again</button>
+                    <p data-testid="no-pins">@Words.Of("No staff here have a PIN yet. A director sets PINs on the Tablets page.")</p>
+                    <button type="button" @onclick="LoadLockScreenAsync" disabled="@busy">@Words.Of("Try again")</button>
                 }
                 else
                 {
                     <form @onsubmit="UnlockAsync" novalidate>
                         <fieldset class="choices">
-                            <legend>Who are you?</legend>
+                            <legend>@Words.Of("Who are you?")</legend>
                             @foreach (var person in lockScreen.Staff)
                             {
                                 <label class="choice">
@@ -109,13 +109,13 @@
                                 </label>
                             }
                         </fieldset>
-                        <label for="pin">Your PIN</label>
+                        <label for="pin">@Words.Of("Your PIN")</label>
                         <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="6" @bind="pin" />
-                        <button type="submit" disabled="@busy">Unlock</button>
+                        <button type="submit" disabled="@busy">@Words.Of("Unlock")</button>
                     </form>
                     @if (lockScreen.State == LockScreenState.Offline)
                     {
-                        <button type="button" class="secondary" @onclick="LoadLockScreenAsync" disabled="@busy">Check the connection again</button>
+                        <button type="button" class="secondary" @onclick="LoadLockScreenAsync" disabled="@busy">@Words.Of("Check the connection again")</button>
                     }
                 }
             </main>
@@ -127,7 +127,7 @@
                     <h1 data-testid="unlocked-as">@unlockedAs</h1>
                     <p data-testid="unlocked-on">@lockScreen?.TabletName · @lockScreen?.CentreName</p>
                 </div>
-                <button type="button" @onclick="LockAsync" data-testid="lock">Lock</button>
+                <button type="button" @onclick="LockAsync" data-testid="lock">@Words.Of("Lock")</button>
             </header>
             <main class="app-room">
                 <RoomScreen OnLocked="LockedAsync" />
@@ -194,7 +194,7 @@
         notice = null;
         if (TabletSetup.ParseSite(siteText) is not { } site)
         {
-            error = TabletSetup.AddressNeeded;
+            error = Words.Of(TabletSetup.AddressNeeded);
             return;
         }
         busy = true;
@@ -232,7 +232,7 @@
         error = null;
         if (centreId is not { } centre)
         {
-            error = "Choose the centre.";
+            error = Words.Of("Choose the centre.");
             return;
         }
         if (directorToken is null || setupSite is null)
@@ -254,7 +254,7 @@
             directorToken = null;
             email = null;
             centres = [];
-            notice = "This tablet is registered. Staff can now unlock it with their PIN.";
+            notice = Words.Of("This tablet is registered. Staff can now unlock it with their PIN.");
             screen = Screen.Locked;
             lockScreen = null;
             await LoadLockScreenAsync();
@@ -311,7 +311,7 @@
         }
         if (chosen is not { } who)
         {
-            error = "Choose your name.";
+            error = Words.Of("Choose your name.");
             return;
         }
         var typed = pin;
@@ -345,7 +345,7 @@
     private async Task LockAsync()
     {
         Device.Tablet?.Lock();
-        notice = "Locked.";
+        notice = Words.Of("Locked.");
         error = null;
         screen = Screen.Locked;
         await LoadLockScreenAsync();

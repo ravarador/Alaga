@@ -8,10 +8,10 @@
    id made when the button is shown, so a press sent twice is recorded once. *@
 
 <section class="time-clock" aria-labelledby="time-clock-heading" data-testid="time-clock">
-    <h2 id="time-clock-heading" class="visually-hidden">Time clock</h2>
+    <h2 id="time-clock-heading" class="visually-hidden">@L["Time clock"]</h2>
     @if (clock is null)
     {
-        <p class="muted">Loading the time clock…</p>
+        <p class="muted">@L["Loading the time clock…"]</p>
     }
     else
     {
@@ -29,11 +29,11 @@
         @if (clock.Today.Count > 0)
         {
             <details data-testid="time-clock-today">
-                <summary>Today (@clock.Today.Count)</summary>
+                <summary>@L["Today ({0})", clock.Today.Count]</summary>
                 <ul>
                     @foreach (var punch in clock.Today)
                     {
-                        <li data-testid="time-clock-punch">@TimeClockRules.Describe(punch.Kind) at @TimeClockRules.At(punch.AtUtc, Zone, Today)</li>
+                        <li data-testid="time-clock-punch">@L["{0} at {1}", TimeClockRules.Describe(punch.Kind), TimeClockRules.At(punch.AtUtc, Zone, Today)]</li>
                     }
                 </ul>
             </details>
@@ -64,7 +64,7 @@
             {
                 punchId = Guid.NewGuid();
                 message = clock?.Today.LastOrDefault() is { } done
-                    ? $"{TimeClockRules.Describe(done.Kind)} at {TimeClockRules.At(done.AtUtc, Zone, Today)}."
+                    ? L["{0} at {1}.", TimeClockRules.Describe(done.Kind), TimeClockRules.At(done.AtUtc, Zone, Today)].Value
                     : null;
             }
             else

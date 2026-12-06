@@ -1,3 +1,5 @@
+using Alaga.Ratios.Localization;
+
 namespace Alaga.Data.Entities
 {
     /// <summary>
@@ -48,7 +50,7 @@ namespace Alaga.Ratios
         /// <summary>What is wrong with a PIN, or null when it can be used.</summary>
         public static string? CheckPin(string? pin) =>
             pin is null || pin.Length < MinPinLength || pin.Length > MaxPinLength || !pin.All(char.IsAsciiDigit)
-                ? $"A PIN is {MinPinLength} to {MaxPinLength} digits."
+                ? Words.Of("A PIN is {0} to {1} digits.", MinPinLength, MaxPinLength)
                 : null;
 
         /// <summary>

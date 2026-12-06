@@ -1,4 +1,6 @@
-﻿namespace Alaga.Ratios;
+﻿using Alaga.Ratios.Localization;
+
+namespace Alaga.Ratios;
 
 /// <summary>
 /// What a daily report entry records (Milestone 1.3, task 1; build plan, "1.3 Daily reports").
@@ -182,53 +184,53 @@ public static class ReportEntryRules
         ArgumentNullException.ThrowIfNull(entry);
         if (entry.Id == Guid.Empty)
         {
-            return "The entry has no id.";
+            return Words.Of("The entry has no id.");
         }
         if (entry.Text is { Length: > MaxTextLength })
         {
-            return $"The text is longer than {MaxTextLength} characters.";
+            return Words.Of("The text is longer than {0} characters.", MaxTextLength);
         }
         if (entry.Text is { } text && string.IsNullOrWhiteSpace(text))
         {
-            return "The text is empty.";
+            return Words.Of("The text is empty.");
         }
         if (entry.ReplacesEntryId == entry.Id)
         {
-            return "An entry can't replace itself.";
+            return Words.Of("An entry can't replace itself.");
         }
 
         var has = new Fields(entry);
         return entry.Kind switch
         {
             ReportEntryKind.Meal => has.Only(Field.Meal | Field.Eaten | Field.Text) ?? (entry.Meal is null || entry.Eaten is null
-                ? "A meal needs which meal it was and how much was eaten."
+                ? Words.Of("A meal needs which meal it was and how much was eaten.")
                 : null),
             ReportEntryKind.Drink => has.Only(Field.AmountMl | Field.Text) ?? entry.AmountMl switch
             {
-                null => "A drink needs how much, in millilitres.",
-                < 1 or > MaxDrinkMl => $"A drink is between 1 and {MaxDrinkMl} ml.",
+                null => Words.Of("A drink needs how much, in millilitres."),
+                < 1 or > MaxDrinkMl => Words.Of("A drink is between 1 and {0} ml.", MaxDrinkMl),
                 _ => null,
             },
             ReportEntryKind.Nap => has.Only(Field.Started | Field.Ended) ?? CheckNap(entry),
             ReportEntryKind.Diaper => has.Only(Field.Bathroom) ?? (entry.Bathroom is { } diaper && DiaperResults.Contains(diaper)
                 ? null
-                : "A diaper change needs what it found: dry, wet, a bowel movement, or both."),
+                : Words.Of("A diaper change needs what it found: dry, wet, a bowel movement, or both.")),
             ReportEntryKind.Toilet => has.Only(Field.Bathroom) ?? (entry.Bathroom is { } toilet && ToiletResults.Contains(toilet)
                 ? null
-                : "A toilet visit needs what happened: wet, a bowel movement, both, tried, or an accident."),
-            ReportEntryKind.Mood => has.Only(Field.Mood) ?? (entry.Mood is null ? "A mood entry needs the mood." : null),
-            ReportEntryKind.Activity => has.Only(Field.Text) ?? (entry.Text is null ? "An activity needs what the child did." : null),
+                : Words.Of("A toilet visit needs what happened: wet, a bowel movement, both, tried, or an accident.")),
+            ReportEntryKind.Mood => has.Only(Field.Mood) ?? (entry.Mood is null ? Words.Of("A mood entry needs the mood.") : null),
+            ReportEntryKind.Activity => has.Only(Field.Text) ?? (entry.Text is null ? Words.Of("An activity needs what the child did.") : null),
             ReportEntryKind.Health => has.Only(Field.Temperature | Field.Text) ?? CheckHealth(entry),
-            ReportEntryKind.Note => has.Only(Field.Text) ?? (entry.Text is null ? "A note needs its text." : null),
+            ReportEntryKind.Note => has.Only(Field.Text) ?? (entry.Text is null ? Words.Of("A note needs its text.") : null),
             ReportEntryKind.SupplyAlert => has.Only(Field.Supply | Field.Text) ?? entry.Supply switch
             {
-                null => "A supply alert needs what to bring.",
-                Supply.Other when entry.Text is null => "Say what to bring.",
+                null => Words.Of("A supply alert needs what to bring."),
+                Supply.Other when entry.Text is null => Words.Of("Say what to bring."),
                 _ => null,
             },
-            ReportEntryKind.Removed => has.Only(Field.None) ?? (entry.ReplacesEntryId is null ? "Say which entry to take out." : null),
+            ReportEntryKind.Removed => has.Only(Field.None) ?? (entry.ReplacesEntryId is null ? Words.Of("Say which entry to take out.") : null),
             ReportEntryKind.SleepCheck => has.Only(Field.Position),
-            _ => "Unknown kind of entry.",
+            _ => Words.Of("Unknown kind of entry."),
         };
     }
 
@@ -236,25 +238,25 @@ public static class ReportEntryRules
     {
         if (entry.StartedAtUtc is not { } started)
         {
-            return "A nap needs when the child fell asleep.";
+            return Words.Of("A nap needs when the child fell asleep.");
         }
         if (entry.EndedAtUtc is { } woke && woke <= started)
         {
-            return "The child woke before they fell asleep. Check the times.";
+            return Words.Of("The child woke before they fell asleep. Check the times.");
         }
         if (started > entry.OccurredAtUtc)
         {
-            return "A nap can't start later than now.";
+            return Words.Of("A nap can't start later than now.");
         }
         if (entry.EndedAtUtc is { } ended)
         {
             if (ended - started > MaxNap)
             {
-                return $"A nap of more than {MaxNap.TotalHours:0} hours is almost surely a mistyped time. Check the times.";
+                return Words.Of("A nap of more than {0:0} hours is almost surely a mistyped time. Check the times.", MaxNap.TotalHours);
             }
             if (ended > entry.OccurredAtUtc)
             {
-                return "A nap can't end later than now.";
+                return Words.Of("A nap can't end later than now.");
             }
         }
         return null;
@@ -262,8 +264,8 @@ public static class ReportEntryRules
 
     private static string? CheckHealth(ReportEntryRecord entry) => entry.TemperatureC switch
     {
-        null when entry.Text is null => "A health entry needs a temperature or a note.",
-        < MinTemperatureC or > MaxTemperatureC => $"A temperature is between {MinTemperatureC:0.0} and {MaxTemperatureC:0.0} °C. Check it was typed right.",
+        null when entry.Text is null => Words.Of("A health entry needs a temperature or a note."),
+        < MinTemperatureC or > MaxTemperatureC => Words.Of("A temperature is between {0:0.0} and {1:0.0} °C. Check it was typed right.", MinTemperatureC, MaxTemperatureC),
         _ => null,
     };
 
@@ -301,7 +303,7 @@ public static class ReportEntryRules
 
         /// <summary>A refusal when the entry carries anything beyond <paramref name="allowed"/>.</summary>
         public string? Only(Field allowed) =>
-            (Present & ~allowed) == 0 ? null : $"A {Describe(entry.Kind)} entry carries something it doesn't use.";
+            (Present & ~allowed) == 0 ? null : Words.Of("A {0} entry carries something it doesn't use.", Describe(entry.Kind));
 
         private static string Describe(ReportEntryKind kind) => kind switch
         {

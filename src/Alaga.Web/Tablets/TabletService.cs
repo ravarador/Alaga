@@ -8,6 +8,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Staff;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Tablets;
 
@@ -111,12 +112,12 @@ public sealed class TabletService(
         }
         if (trimmed.Length > ClassroomTablet.MaxNameLength)
         {
-            throw new TabletRefusedException($"Keep the name under {ClassroomTablet.MaxNameLength} characters.");
+            throw new TabletRefusedException(Words.Of("Keep the name under {0} characters.", ClassroomTablet.MaxNameLength));
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new TabletRefusedException("Centre not found.");
+            ?? throw new TabletRefusedException(Words.Of("Centre not found."));
         var tabletId = Guid.NewGuid();
         var credential = TabletAuthentication.DeviceCredential.New(centre.OrganisationId, tabletId);
         db.ClassroomTablets.Add(new ClassroomTablet
@@ -138,7 +139,7 @@ public sealed class TabletService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var tablet = await db.ClassroomTablets.SingleOrDefaultAsync(t => t.Id == tabletId, cancellationToken)
-            ?? throw new TabletRefusedException("Tablet not found.");
+            ?? throw new TabletRefusedException(Words.Of("Tablet not found."));
         Require(tablet.CentreId);
         if (tablet.IsRevoked)
         {
@@ -154,11 +155,11 @@ public sealed class TabletService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var tablet = await db.ClassroomTablets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == tabletId, cancellationToken)
-            ?? throw new TabletRefusedException("Tablet not found.");
+            ?? throw new TabletRefusedException(Words.Of("Tablet not found."));
         Require(tablet.CentreId);
         if (!await db.Staff.AnyAsync(s => s.Id == staffMemberId && s.CentreId == tablet.CentreId, cancellationToken))
         {
-            throw new TabletRefusedException("Staff member not found.");
+            throw new TabletRefusedException(Words.Of("Staff member not found."));
         }
         db.TabletUnlocks.Add(new TabletUnlock
         {
@@ -183,7 +184,7 @@ public sealed class TabletService(
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var member = await db.Staff.SingleOrDefaultAsync(s => s.Id == staffMemberId, cancellationToken)
-            ?? throw new TabletRefusedException("Staff member not found.");
+            ?? throw new TabletRefusedException(Words.Of("Staff member not found."));
         Require(member.CentreId);
         member.PinHash = pin is null ? null : pinHasher.HashPassword(member, pin);
         await db.SaveChangesAsync(cancellationToken);
@@ -193,7 +194,7 @@ public sealed class TabletService(
     {
         if (!StaffAccess.CanManage(currentUser.User, centreId))
         {
-            throw new TabletRefusedException("You can't manage tablets at this centre.");
+            throw new TabletRefusedException(Words.Of("You can't manage tablets at this centre."));
         }
     }
 
@@ -246,7 +247,7 @@ public sealed class TabletService(
         }
         if (member is null)
         {
-            return new UnlockResult(false, "Choose your name from the list.", null);
+            return new UnlockResult(false, Words.Of("Choose your name from the list."), null);
         }
 
         await using var db = TabletContext(tablet.OrganisationId, new FixedAuditActor(null, $"{member.FullName} on tablet {tablet.TabletName}"));
@@ -295,7 +296,7 @@ public sealed class TabletService(
             TabletUnlockOutcome.WhileLockedOut => new UnlockResult(false, TabletRules.LockedOutMessage, null),
             _ when TabletRules.LockedUntil(tries.Append(new PinTry(TabletUnlockOutcome.WrongPin, now)), now) is not null
                 => new UnlockResult(false, TabletRules.LockedOutMessage, null),
-            _ => new UnlockResult(false, "That PIN isn't right. Try again.", null),
+            _ => new UnlockResult(false, Words.Of("That PIN isn't right. Try again."), null),
         };
     }
 
@@ -346,7 +347,7 @@ public sealed class TabletService(
         ArgumentNullException.ThrowIfNull(tries);
         if (tries.Count > MaxOfflineTries)
         {
-            throw new TabletRefusedException($"Send at most {MaxOfflineTries} tries at a time.");
+            throw new TabletRefusedException(Words.Of("Send at most {0} tries at a time.", MaxOfflineTries));
         }
         var now = time.GetUtcNow();
         Dictionary<Guid, string> names;
@@ -445,7 +446,7 @@ public sealed class TabletService(
         var id = string.IsNullOrWhiteSpace(pushId) ? null : pushId.Trim();
         if (id is not null && (id.Length > ClassroomTablet.MaxPushIdLength || !id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ':' or '.')))
         {
-            throw new TabletRefusedException("That push ID isn't one Firebase gives.");
+            throw new TabletRefusedException(Words.Of("That push ID isn't one Firebase gives."));
         }
         await using var db = TabletContext(tablet.OrganisationId, new FixedAuditActor(null, tablet.TabletName));
         var row = await db.ClassroomTablets.SingleAsync(t => t.Id == tablet.TabletId, cancellationToken);

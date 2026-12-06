@@ -4,13 +4,13 @@
    order, is shown in red at the top before anyone is chosen. The server checks the list again, so
    a release to someone who may not pick up is refused there too. *@
 
-<section class="check-out" aria-label="@($"Check out {Child.Name}")" data-testid="check-out">
-    <h3>Check out @Child.Name</h3>
+<section class="check-out" aria-label="@Words.Of("Check out {0}", Child.Name)" data-testid="check-out">
+    <h3>@Words.Of("Check out {0}", Child.Name)</h3>
 
     @foreach (var restricted in Child.PickupList.Where(p => p.Status == PickupStatus.MayNotPickUp))
     {
         <div class="pickup-restricted" role="note" data-testid="pickup-restricted">
-            <span aria-hidden="true">⛔ </span><strong>Never release @Child.Name to @restricted.Name</strong>
+            <span aria-hidden="true">⛔ </span><strong>@Words.Of("Never release {0} to {1}", Child.Name, restricted.Name)</strong>
             (@restricted.Relationship).@(string.IsNullOrWhiteSpace(restricted.Note) ? "" : $" {restricted.Note}")
         </div>
     }
@@ -23,13 +23,13 @@
     @if (Child.PickupList.All(p => p.Status != PickupStatus.MayPickUp))
     {
         <p class="no-pickup" data-testid="no-pickup">
-            No one is on @(Child.Name)'s pickup list. Don't release @Child.Name until a director or a guardian confirms who may.
+            @Words.Of("No one is on {0}'s pickup list. Don't release {0} until a director or a guardian confirms who may.", Child.Name)
         </p>
     }
 
     @if (Child.PickupList.Count > 0)
     {
-        <p>Who has come for @Child.Name?</p>
+        <p>@Words.Of("Who has come for {0}?", Child.Name)</p>
         <ul class="pickup-list">
             @foreach (var person in Child.PickupList)
             {
@@ -46,20 +46,20 @@
                     </div>
                     @if (person.Status == PickupStatus.MayPickUp)
                     {
-                        <button type="button" aria-label="@($"Release {Child.Name} to {person.Name}")" @onclick="() => OnRelease.InvokeAsync(person)">
-                            Release to @person.Name
+                        <button type="button" aria-label="@Words.Of("Release {0} to {1}", Child.Name, person.Name)" @onclick="() => OnRelease.InvokeAsync(person)">
+                            @Words.Of("Release to {0}", person.Name)
                         </button>
                     }
                     else
                     {
-                        <button type="button" class="secondary" @onclick="() => Refuse(person)">@person.Name is here</button>
+                        <button type="button" class="secondary" @onclick="() => Refuse(person)">@Words.Of("{0} is here", person.Name)</button>
                     }
                 </li>
             }
         </ul>
     }
 
-    <button type="button" class="secondary" @onclick="OnCancel">Cancel</button>
+    <button type="button" class="secondary" @onclick="OnCancel">@Words.Of("Cancel")</button>
 </section>
 
 @code {
@@ -77,17 +77,18 @@
     {
         alertIsBlock = person.Status == PickupStatus.MayNotPickUp;
         alert = alertIsBlock
-            ? $"Do not release {Child.Name} to {person.Name}. {person.Name} may not pick up {Child.Name}"
-              + (string.IsNullOrWhiteSpace(person.Note) ? "." : $": {person.Note.Trim().TrimEnd('.')}.")
-              + $" Keep {Child.Name} with you and tell the director now."
-            : $"{person.Name} isn't on {Child.Name}'s pickup list. Don't release {Child.Name} until a guardian confirms; a director can add {person.Name} to the list.";
+            ? (string.IsNullOrWhiteSpace(person.Note)
+                ? Words.Of("Do not release {0} to {1}. {1} may not pick up {0}.", Child.Name, person.Name)
+                : Words.Of("Do not release {0} to {1}. {1} may not pick up {0}: {2}.", Child.Name, person.Name, person.Note.Trim().TrimEnd('.')))
+              + " " + Words.Of("Keep {0} with you and tell the director now.", Child.Name)
+            : Words.Of("{0} isn't on {1}'s pickup list. Don't release {1} until a guardian confirms; a director can add {0} to the list.", person.Name, Child.Name);
     }
 
     private static string StatusText(PickupStatus status) => status switch
     {
-        PickupStatus.MayPickUp => "On the pickup list",
-        PickupStatus.MayNotPickUp => "May not pick up",
-        _ => "Not on the pickup list",
+        PickupStatus.MayPickUp => Words.Of("On the pickup list"),
+        PickupStatus.MayNotPickUp => Words.Of("[pickup status] May not pick up"),
+        _ => Words.Of("Not on the pickup list"),
     };
 
     private static string Css(PickupStatus status) => status switch

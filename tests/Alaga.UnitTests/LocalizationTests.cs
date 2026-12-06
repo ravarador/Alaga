@@ -55,6 +55,24 @@ public class LocalizationTests
                 Alaga.Web.Messages.MessageService.CantSee,
                 InvitationTokenProviderOptions.LifespanText,
                 Alaga.Web.SignUp.SignUpService.LinkLifespanText,
+                // Milestone 4.4, task 5: the tablet's messages, kept as constants the tests compare.
+                Alaga.Shared.Classroom.OfflineUnlock.WrongPin,
+                Alaga.Shared.Classroom.OfflineUnlock.ChooseYourName,
+                Alaga.Shared.Classroom.OfflineUnlock.Expired,
+                Alaga.Shared.Classroom.AppTablet.NothingKept,
+                Alaga.Shared.Classroom.AppTablet.OfflineNotice,
+                Alaga.Shared.Classroom.AppTablet.Locked,
+                Alaga.Shared.Classroom.TabletSetup.NoConnection,
+                Alaga.Shared.Classroom.TabletSetup.AddressNeeded,
+                Alaga.Shared.Classroom.TabletSetup.NotAlaga,
+                Alaga.Shared.Classroom.AppDevice.NotRegistered,
+                Alaga.Shared.Classroom.ApiClassroomStore.UnknownTablet,
+                Alaga.Web.App.AppEndpoints.UnknownTablet,
+                Alaga.Web.App.AppEndpoints.WrongPassword,
+                Alaga.Web.Schedule.TimeOffService.Locked,
+                Alaga.Web.Schedule.TimeOffService.RequestNotFound,
+                Alaga.Web.Schedule.TimeOffService.AlreadyDecided,
+                Alaga.Web.Schedule.TimeClockService.Locked,
             ])
             // Milestone 4.4, task 4: kept in English in the database, translated as shown.
             .Concat(Alaga.Web.Safety.SeriousOccurrenceRules.Categories.SelectMany(Alaga.Web.Safety.SeriousOccurrenceRules.Subcategories))
@@ -234,6 +252,31 @@ public class LocalizationTests
     [InlineData("", "en")]
     [InlineData("es", "en")]
     public void Only_French_or_English_is_kept(string? asked, string kept) => Assert.Equal(kept, Languages.Normalize(asked));
+
+    // Milestone 4.4, task 5: the tablet app has no cookie; it says its language in a header.
+    [Theory]
+    [InlineData("fr", null, "fr-CA")]
+    [InlineData("fr-CA", null, "fr-CA")]
+    [InlineData("en", null, "en")]
+    [InlineData(null, null, null)]
+    [InlineData("fr", "en", "en")]
+    public async Task The_tablet_apps_language_header_chooses_the_words_after_the_cookie(string? header, string? cookie, string? chosen)
+    {
+        Assert.Equal(Alaga.Shared.Classroom.ApiClassroomStore.LanguageHeader, Languages.LanguageHeader);
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        if (header is not null)
+        {
+            context.Request.Headers[Languages.LanguageHeader] = header;
+        }
+        if (cookie is not null)
+        {
+            context.Request.Headers.Cookie = Languages.CookieName + "=" + Uri.EscapeDataString(
+                Microsoft.AspNetCore.Localization.CookieRequestCultureProvider.MakeCookieValue(new(Languages.CultureOf(cookie))));
+        }
+        var provider = Assert.Single(Languages.Options().RequestCultureProviders);
+        var result = await provider.DetermineProviderCultureResult(context);
+        Assert.Equal(chosen, result?.UICultures.Single().Value);
+    }
 
     [Fact]
     public void The_switch_offers_the_other_language_in_its_own_words()

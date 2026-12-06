@@ -20,6 +20,19 @@ public sealed class ApiClassroomStore : IClassroomStore
     public const string DeviceHeader = "Alaga-Device";
 
     /// <summary>What the website says of a tablet it doesn't know or that was revoked (a unit test holds it equal to the website's).</summary>
+    /// <summary>
+    /// The header that carries the language the tablet shows (Milestone 4.4, task 5), so the
+    /// server's messages come back in it. The website's own pages follow the language cookie.
+    /// </summary>
+    public const string LanguageHeader = "Alaga-Language";
+
+    /// <summary>The language the tablet shows now: "fr" or "en", as the server's <c>Languages</c> keeps them.</summary>
+    public static string Language => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+
+    /// <summary>Whether the server's message says the tablet was removed, in English or in the tablet's language.</summary>
+    public static bool IsUnknownTablet(string? message) =>
+        message == UnknownTablet || message == Alaga.Ratios.Localization.Words.Of(UnknownTablet);
+
     public const string UnknownTablet = "This tablet isn't registered, or it was removed. A director needs to register it again.";
 
     /// <summary>What the app keeps: the device credential (in <c>SecureStorage</c>) and the session's token.</summary>
@@ -128,6 +141,7 @@ public sealed class ApiClassroomStore : IClassroomStore
         using var request = new HttpRequestMessage(method, Prefix + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credentials.SessionToken);
         request.Headers.Add(DeviceHeader, credentials.DeviceCredential);
+        request.Headers.Add(LanguageHeader, Language);
         if (body is not null)
         {
             request.Content = JsonContent.Create(body, body.GetType());
@@ -138,7 +152,7 @@ public sealed class ApiClassroomStore : IClassroomStore
             var problem = response.Content.Headers.ContentType?.MediaType == "application/json"
                 ? await response.Content.ReadFromJsonAsync<Problem>(cancellationToken)
                 : null;
-            throw new ClassroomLockedException(problem?.Message ?? "This tablet was locked or is no longer registered.");
+            throw new ClassroomLockedException(problem?.Message ?? Alaga.Ratios.Localization.Words.Of("This tablet was locked or is no longer registered."));
         }
         // Anything else that isn't an answer is the connection's or the server's trouble: try again later.
         response.EnsureSuccessStatusCode();

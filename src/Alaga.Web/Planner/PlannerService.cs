@@ -51,7 +51,7 @@ public static class PlannerRules
     public static string WeekOf(DateOnly monday) => $"Week of {monday.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)}";
 
     /// <summary>A day's heading: "Monday, December 7".</summary>
-    public static string Day(DateOnly day) => day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture);
+    public static string Day(DateOnly day) => Alaga.Ratios.Localization.Dates.Format(day, "dddd, MMMM d");
 
     /// <summary>What is wrong with an activity to plan, in the form's order, or nothing.</summary>
     public static IReadOnlyList<string> Check(PlannedActivityInput input, DateOnly today)

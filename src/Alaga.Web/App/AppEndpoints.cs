@@ -1,4 +1,5 @@
 ﻿using Alaga.Data.Entities;
+using Alaga.Ratios.Localization;
 using Alaga.Web.Identity;
 using Alaga.Web.Staff;
 using Alaga.Web.Tablets;
@@ -122,23 +123,23 @@ public static class AppEndpoints
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrEmpty(request.Password))
         {
-            return Refused(StatusCodes.Status400BadRequest, "Enter your email and password.");
+            return Refused(StatusCodes.Status400BadRequest, Words.Of("Enter your email and password."));
         }
         var user = await users.FindByNameAsync(request.Email.Trim());
         if (user is null)
         {
-            return Refused(StatusCodes.Status401Unauthorized, WrongPassword);
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(WrongPassword));
         }
         // Each wrong password counts toward the same timed lockout as on the web (SignInRules).
         var result = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
         if (result.IsLockedOut)
         {
             loggers.CreateLogger(typeof(AppEndpoints)).LogWarning("An app sign-in was refused because the account is locked");
-            return Refused(StatusCodes.Status401Unauthorized, SignInRules.LockedOutMessage);
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(SignInRules.LockedOutMessage));
         }
         if (!result.Succeeded)
         {
-            return Refused(StatusCodes.Status401Unauthorized, WrongPassword);
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(WrongPassword));
         }
         var principal = await signIn.CreateUserPrincipalAsync(user);
         return TypedResults.SignIn(principal, authenticationScheme: DirectorScheme);
@@ -150,7 +151,7 @@ public static class AppEndpoints
         currentUser.User = context.User;
         var centres = await tablets.LoadAsync(context.RequestAborted);
         return centres.Count == 0
-            ? Refused(StatusCodes.Status403Forbidden, "Only a director can register a classroom tablet.")
+            ? Refused(StatusCodes.Status403Forbidden, Words.Of("Only a director can register a classroom tablet."))
             : TypedResults.Ok(centres.Select(c => new CentreAnswer(c.CentreId, c.CentreName)).ToList());
     }
 
@@ -160,7 +161,7 @@ public static class AppEndpoints
         currentUser.User = context.User;
         if (!StaffAccess.CanManage(context.User, request.CentreId))
         {
-            return Refused(StatusCodes.Status403Forbidden, "You can't manage tablets at this centre.");
+            return Refused(StatusCodes.Status403Forbidden, Words.Of("You can't manage tablets at this centre."));
         }
         try
         {
@@ -178,7 +179,7 @@ public static class AppEndpoints
     {
         if (await IdentifyAsync(context, tablets) is not { } tablet)
         {
-            return Refused(StatusCodes.Status401Unauthorized, UnknownTablet);
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(UnknownTablet));
         }
         var staff = await tablets.StaffForAsync(tablet, context.RequestAborted);
         return TypedResults.Ok(new TabletAnswer(tablet.CentreName, tablet.TabletName, staff.Select(s => new StaffAnswer(s.Id, s.FullName)).ToList()));
@@ -189,12 +190,12 @@ public static class AppEndpoints
     {
         if (await IdentifyAsync(context, tablets) is not { } tablet)
         {
-            return Refused(StatusCodes.Status401Unauthorized, UnknownTablet);
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(UnknownTablet));
         }
         var result = await tablets.UnlockAsync(tablet, request.StaffMemberId, request.Pin, context.RequestAborted);
         return result is { Succeeded: true, Principal: { } principal }
             ? TypedResults.SignIn(principal, authenticationScheme: TabletScheme)
-            : Refused(StatusCodes.Status401Unauthorized, result.Message ?? "That PIN isn't right. Try again.");
+            : Refused(StatusCodes.Status401Unauthorized, result.Message ?? Words.Of("That PIN isn't right. Try again."));
     }
 
     /// <summary>
@@ -206,7 +207,7 @@ public static class AppEndpoints
     {
         if (await SessionTabletAsync(context, tablets) is not { } tablet)
         {
-            return Refused(StatusCodes.Status401Unauthorized, UnknownTablet);
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(UnknownTablet));
         }
         return TypedResults.Ok(new SessionAnswer(
             AlagaClaims.DisplayNameOf(context.User), tablet.TabletName, tablet.CentreName));
@@ -220,7 +221,7 @@ public static class AppEndpoints
     {
         if (await SessionTabletAsync(context, tablets) is not { } tablet)
         {
-            return Refused(StatusCodes.Status401Unauthorized, UnknownTablet);
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(UnknownTablet));
         }
         var issuedAt = time.GetUtcNow();
         return TypedResults.Ok(new PinsAnswer(issuedAt, await tablets.OfflinePinsAsync(tablet, context.RequestAborted)));
@@ -234,7 +235,7 @@ public static class AppEndpoints
     {
         if (await IdentifyAsync(context, tablets) is not { } tablet)
         {
-            return Refused(StatusCodes.Status401Unauthorized, UnknownTablet);
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(UnknownTablet));
         }
         try
         {
@@ -254,7 +255,7 @@ public static class AppEndpoints
     {
         if (await IdentifyAsync(context, tablets) is not { } tablet)
         {
-            return Refused(StatusCodes.Status401Unauthorized, UnknownTablet);
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(UnknownTablet));
         }
         try
         {

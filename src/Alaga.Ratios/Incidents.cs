@@ -1,3 +1,5 @@
+using Alaga.Ratios.Localization;
+
 namespace Alaga.Ratios;
 
 /// <summary>
@@ -49,33 +51,33 @@ public static class IncidentRules
         ArgumentNullException.ThrowIfNull(incident);
         if (incident.Id == Guid.Empty)
         {
-            return "The incident report has no id.";
+            return Words.Of("The incident report has no id.");
         }
         if (string.IsNullOrWhiteSpace(incident.Location))
         {
-            return "Say where it happened.";
+            return Words.Of("Say where it happened.");
         }
         if (incident.Location.Length > MaxLocationLength)
         {
-            return $"Where it happened is longer than {MaxLocationLength} characters.";
+            return Words.Of("Where it happened is longer than {0} characters.", MaxLocationLength);
         }
         if (string.IsNullOrWhiteSpace(incident.WhatHappened))
         {
-            return "Say what happened.";
+            return Words.Of("Say what happened.");
         }
         if (incident.WhatHappened.Length > MaxTextLength
             || incident.Injury is { Length: > MaxTextLength }
             || incident.FirstAid is { Length: > MaxTextLength })
         {
-            return $"Each part of the report must be {MaxTextLength} characters or fewer.";
+            return Words.Of("Each part of the report must be {0} characters or fewer.", MaxTextLength);
         }
         if (incident.WhoWasTold is { Length: > MaxWhoWasToldLength })
         {
-            return $"Who was told is longer than {MaxWhoWasToldLength} characters.";
+            return Words.Of("Who was told is longer than {0} characters.", MaxWhoWasToldLength);
         }
         if (!string.IsNullOrWhiteSpace(incident.Injury) && string.IsNullOrWhiteSpace(incident.FirstAid))
         {
-            return "Say what first aid was given for the injury, or write that none was needed.";
+            return Words.Of("Say what first aid was given for the injury, or write that none was needed.");
         }
         return null;
     }
