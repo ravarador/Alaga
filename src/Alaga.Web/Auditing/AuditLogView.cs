@@ -478,6 +478,15 @@ public static class AuditWords
                 ? ($"On the roll call: {rollCallName}", Value(changes, "RoomName", "new") is { } rollCallRoom ? [$"Room: {rollCallRoom}"] : [])
                 : ("Roll call: accounted for", Value(changes, "AccountedByName", "new") is { } accountedBy ? [$"By: {accountedBy}"] : []);
         }
+        if (entityType == "SafetyDrill")
+        {
+            // Milestone 3.5, task 4: "Drill recorded: Fire drill".
+            var drillKind = Value(changes, "Kind", "new");
+            var drillText = Enum.TryParse<SafetyDrillKind>(drillKind, out var parsedDrill)
+                ? Alaga.Web.Safety.DrillRules.Describe(parsedDrill)
+                : drillKind ?? "a drill";
+            return ($"Drill recorded: {drillText}", Value(changes, "Notes", "new") is { } drillNotes ? [$"Notes: {drillNotes}"] : []);
+        }
         if (entityType == "SeriousOccurrence")
         {
             // Milestone 3.5, task 1: "Serious occurrence started: Category 5: Unplanned disruption of service (Fire)".
@@ -1379,6 +1388,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.EmergencyRollCalls.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "EmergencyRollCallEntry" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.EmergencyRollCallEntries.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "SafetyDrill" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.SafetyDrills.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),

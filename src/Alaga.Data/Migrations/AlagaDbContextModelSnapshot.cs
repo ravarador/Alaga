@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206101136_EmergencyRollCalls";
+    public override string LastMigrationId => "20261206102430_SafetyDrills";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2723,6 +2723,64 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.SafetyDrill", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int?>("ChildrenCount")
+                    .HasColumnType("int");
+
+                b.Property<int?>("DurationSeconds")
+                    .HasColumnType("int");
+
+                b.Property<DateTimeOffset>("HeldAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<int?>("StaffCount")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "HeldAtUtc");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("SafetyDrills", t =>
+                    {
+                        t.HasTrigger("TR_SafetyDrills_Stays");
+
+                        t.HasCheckConstraint("CK_SafetyDrills_Counts", "([DurationSeconds] IS NULL OR [DurationSeconds] >= 0) AND ([ChildrenCount] IS NULL OR [ChildrenCount] >= 0) AND ([StaffCount] IS NULL OR [StaffCount] >= 0)");
+
+                        t.HasCheckConstraint("CK_SafetyDrills_RecordedByName", "LEN([RecordedByName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.SeriousOccurrence", b =>
             {
                 b.Property<Guid>("Id")
@@ -4347,6 +4405,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Centre");
 
                 b.Navigation("Organisation");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.SafetyDrill", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.SeriousOccurrence", b =>

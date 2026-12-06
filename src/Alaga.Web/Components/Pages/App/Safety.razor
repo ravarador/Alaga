@@ -5,6 +5,7 @@
 @using Alaga.Web.Safety
 @inject SeriousOccurrenceService Occurrences
 @inject RollCallService RollCalls
+@inject DrillService Drills
 @inject NavigationManager Navigation
 
 @* Milestone 3.5, task 1: serious occurrences (O. Reg. 137/15, s. 38). The centre's managers start
@@ -164,6 +165,110 @@ else
             </div>
         </section>
     }
+    @if (drills is not null)
+    {
+        @* Task 4: the drill log, and where the required drills stand (O. Reg. 137/15, s. 68). *@
+        <section aria-labelledby="drills-heading" data-testid="safety-drills">
+            <h2 id="drills-heading">Drills and tests</h2>
+            <ul class="drill-statuses">
+                @foreach (var status in drills.Statuses)
+                {
+                    <li class="@(status.Alert switch { DrillAlert.Overdue => "overdue", DrillAlert.DueSoon => "due-soon", _ => "" })" data-testid="safety-drill-status">
+                        <span>@status.Text</span>
+                        @if (status.Missed.Count > 0)
+                        {
+                            <span class="missed" data-testid="safety-drill-missed">None recorded in: @string.Join(", ", status.Missed).</span>
+                        }
+                        <span class="muted">@status.Source</span>
+                    </li>
+                }
+            </ul>
+
+            <h3>Record a drill or test</h3>
+            <div class="occurrence-form" data-testid="safety-drill-form">
+                <label for="drill-kind">Drill or test</label>
+                <select id="drill-kind" value="@(drillKind?.ToString() ?? "")" @onchange="ChangeDrillKind" disabled="@busy">
+                    <option value="">Choose…</option>
+                    @foreach (var option in DrillRules.Kinds)
+                    {
+                        <option value="@option">@DrillRules.Describe(option)</option>
+                    }
+                </select>
+                <fieldset>
+                    <legend>When it was held</legend>
+                    <label for="drill-day">Day held</label>
+                    <input id="drill-day" type="date" value="@DayText(drillDay)" @onchange="e => drillDay = ParseDay(e.Value)" disabled="@busy" />
+                    <label for="drill-at">Time held</label>
+                    <input id="drill-at" type="time" value="@TimeText(drillAt)" @onchange="e => drillAt = ParseTime(e.Value)" disabled="@busy" />
+                </fieldset>
+                @if (drillKind is null || DrillRules.IsDrill(drillKind.Value))
+                {
+                    <fieldset>
+                        <legend>How long everyone took to get out or be accounted for</legend>
+                        <label for="drill-minutes">Minutes taken</label>
+                        <input id="drill-minutes" type="number" min="0" max="120" value="@drillMinutes" @onchange="e => drillMinutes = ParseCount(e.Value)" disabled="@busy" />
+                        <label for="drill-seconds">Seconds taken</label>
+                        <input id="drill-seconds" type="number" min="0" max="59" value="@drillSeconds" @onchange="e => drillSeconds = ParseCount(e.Value)" disabled="@busy" />
+                    </fieldset>
+                    <fieldset>
+                        <legend>Who took part</legend>
+                        <label for="drill-children">Children who took part</label>
+                        <input id="drill-children" type="number" min="0" value="@drillChildren" @onchange="e => drillChildren = ParseCount(e.Value)" disabled="@busy" />
+                        <label for="drill-staff">Staff who took part</label>
+                        <input id="drill-staff" type="number" min="0" value="@drillStaff" @onchange="e => drillStaff = ParseCount(e.Value)" disabled="@busy" />
+                    </fieldset>
+                }
+                <label for="drill-notes">Drill notes (optional)</label>
+                <textarea id="drill-notes" rows="3" maxlength="@SafetyDrill.MaxNotesLength" @bind="drillNotes" disabled="@busy"></textarea>
+                @if (drillProblems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="safety-drill-problems">
+                        @foreach (var problem in drillProblems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                @if (drillSaved is not null)
+                {
+                    <p class="notice" role="status" data-testid="safety-drill-saved">@drillSaved</p>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="RecordDrillAsync" disabled="@busy">Record it</button>
+                </div>
+            </div>
+
+            <h3>The log</h3>
+            <p class="optional">Records of fire drills and of fire alarm and equipment tests are to be kept at least 12 months (O. Reg. 137/15, s. 68(1)(e)). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record.</p>
+            @if (drills.Drills.Count == 0)
+            {
+                <p class="muted" data-testid="safety-no-drills">None recorded.</p>
+            }
+            else
+            {
+                var drillZone = TimeZoneInfo.FindSystemTimeZoneById(drills.TimeZoneId);
+                <table class="drill-log" data-testid="safety-drill-log">
+                    <thead>
+                        <tr><th scope="col">What</th><th scope="col">When</th><th scope="col">Time taken</th><th scope="col">Children</th><th scope="col">Staff</th><th scope="col">Notes</th><th scope="col">Recorded by</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in drills.Drills)
+                        {
+                            <tr data-testid="safety-drill-row">
+                                <td>@DrillRules.Describe(row.Kind)</td>
+                                <td>@Alaga.Shared.DisplayTime.Format(row.HeldAtUtc, drillZone)</td>
+                                <td>@(row.DurationSeconds is { } seconds ? DrillRules.Duration(seconds) : "")</td>
+                                <td>@row.ChildrenCount</td>
+                                <td>@row.StaffCount</td>
+                                <td>@row.Notes</td>
+                                <td>@row.RecordedByName</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+    }
 }
 
 @code {
@@ -173,6 +278,17 @@ else
     private CentreRollCalls? rollCalls;
     private string? rollCallReason;
     private IReadOnlyList<string> rollCallProblems = [];
+    private CentreDrills? drills;
+    private SafetyDrillKind? drillKind;
+    private DateOnly? drillDay;
+    private TimeOnly? drillAt;
+    private int? drillMinutes;
+    private int? drillSeconds;
+    private int? drillChildren;
+    private int? drillStaff;
+    private string? drillNotes;
+    private string? drillSaved;
+    private IReadOnlyList<string> drillProblems = [];
     private bool busy;
 
     private SeriousOccurrenceCategory? category;
@@ -206,6 +322,12 @@ else
     {
         list = centreId is { } id ? await Occurrences.ListAsync(id) : null;
         rollCalls = centreId is { } centre ? await RollCalls.ListAsync(centre) : null;
+        drills = centreId is { } drillCentre ? await Drills.LogAsync(drillCentre) : null;
+        if (drills is not null)
+        {
+            drillDay ??= drills.Today;
+            drillAt ??= drills.Now;
+        }
         if (list is not null)
         {
             // Becoming aware is usually now; when it happened, the director fills in.
@@ -236,6 +358,46 @@ else
             busy = false;
         }
     }
+
+    private void ChangeDrillKind(ChangeEventArgs e)
+    {
+        drillKind = Enum.TryParse<SafetyDrillKind>(e.Value?.ToString(), out var chosen) ? chosen : null;
+        drillSaved = null;
+    }
+
+    private async Task RecordDrillAsync()
+    {
+        if (drills is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var kind = drillKind;
+            drillProblems = await Drills.RecordAsync(drills.CentreId,
+                new DrillInput(kind, drillDay, drillAt, drillMinutes, drillSeconds, drillChildren, drillStaff, drillNotes));
+            if (drillProblems.Count == 0)
+            {
+                drillSaved = $"Recorded: {DrillRules.Describe(kind!.Value)}.";
+                drillKind = null;
+                drillMinutes = drillSeconds = drillChildren = drillStaff = null;
+                drillNotes = null;
+                drills = await Drills.LogAsync(drills.CentreId);
+            }
+            else
+            {
+                drillSaved = null;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static int? ParseCount(object? value) =>
+        int.TryParse(value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
 
     private void ChangeCategory(ChangeEventArgs e)
     {

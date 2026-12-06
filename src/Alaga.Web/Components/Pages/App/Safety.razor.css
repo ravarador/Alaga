@@ -50,3 +50,45 @@
     gap: 0.5rem;
     align-items: center;
 }
+
+/* Task 4: the drill log. */
+.drill-statuses {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.drill-statuses li {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    background: #fff;
+}
+
+.drill-statuses li.due-soon {
+    border-color: #bf8700;
+    background: #fff8c5;
+}
+
+.drill-statuses li.overdue {
+    border-color: #cf222e;
+    background: #fff1f0;
+}
+
+.drill-statuses span {
+    display: block;
+}
+
+.drill-log {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.drill-log th,
+.drill-log td {
+    border-bottom: 1px solid #d0d7de;
+    padding: 0.25rem 0.5rem;
+    text-align: left;
+    vertical-align: top;
+}
