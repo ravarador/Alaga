@@ -1,0 +1,43 @@
+/* Milestone 3.4, task 6: timesheets. */
+.timesheet-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.timesheet-table {
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+
+.timesheet-table th,
+.timesheet-table td {
+    border: 1px solid #d0d7de;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.timesheet-table tr.problem td {
+    background: #fff1f0;
+}
+
+.timesheet-punches li.voided [data-testid="timesheets-punch-text"] {
+    text-decoration: line-through;
+}
+
+.timesheet-correct {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 40rem;
+}
+
+.timesheet-correct fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}

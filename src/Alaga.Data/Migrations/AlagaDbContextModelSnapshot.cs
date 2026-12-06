@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206082400_TimeOffRequests";
+    public override string LastMigrationId => "20261206084654_TimePunchCorrections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2996,6 +2996,65 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.TimePunchCorrection", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("AtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("CorrectedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CorrectedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Kind")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<Guid>("StaffMemberId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("VoidsPunchId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("StaffMemberId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "StaffMemberId");
+
+                b.ToTable("TimePunchCorrections", t =>
+                    {
+                        t.HasTrigger("TR_TimePunchCorrections_Stays");
+
+                        t.HasCheckConstraint("CK_TimePunchCorrections_CorrectedByName", "LEN([CorrectedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_TimePunchCorrections_Reason", "LEN([Reason]) > 0");
+
+                        t.HasCheckConstraint("CK_TimePunchCorrections_What", "([VoidsPunchId] IS NOT NULL AND [Kind] IS NULL AND [AtUtc] IS NULL) OR ([VoidsPunchId] IS NULL AND [Kind] IS NOT NULL AND [AtUtc] IS NOT NULL)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
             {
                 var id = b.Property<int>("Id")
@@ -4111,6 +4170,29 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.TimePunch", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.StaffMember", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "StaffMemberId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.TimePunchCorrection", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
                     .WithMany()
