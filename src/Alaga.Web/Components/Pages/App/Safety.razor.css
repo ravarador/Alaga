@@ -1,0 +1,44 @@
+/* Milestone 3.5, task 1: serious occurrences. */
+.safety-controls {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.occurrences {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.occurrences li {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    background: #fff;
+}
+
+.occurrences li.overdue {
+    border-color: #cf222e;
+    background: #fff1f0;
+}
+
+.occurrences span {
+    display: block;
+}
+
+.occurrence-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 40rem;
+}
+
+.occurrence-form fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}

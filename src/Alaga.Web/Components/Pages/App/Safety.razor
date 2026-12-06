@@ -1,0 +1,206 @@
+@page "/app/safety"
+@attribute [Authorize(Policy = AppAreas.SafetyPolicy)]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Safety
+@inject SeriousOccurrenceService Occurrences
+@inject NavigationManager Navigation
+
+@* Milestone 3.5, task 1: serious occurrences (O. Reg. 137/15, s. 38). The centre's managers start
+   one, and its page counts down the 24 hours to report it and keeps the filing checklist. *@
+
+<PageTitle>Safety · @Product.Name</PageTitle>
+<h1>Safety</h1>
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="safety-no-centres">There are no centres whose safety records you keep.</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="safety-controls">
+            <label for="safety-centre">Centre</label>
+            <select id="safety-centre" value="@centreId" @onchange="e => ChooseCentreAsync(e.Value?.ToString())" disabled="@busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        </div>
+    }
+
+    @if (list is not null)
+    {
+        <section aria-labelledby="occurrences-heading" data-testid="safety-occurrences">
+            <h2 id="occurrences-heading">Serious occurrences at @list.CentreName</h2>
+            @if (list.Occurrences.Count == 0)
+            {
+                <p class="muted" data-testid="safety-no-occurrences">None recorded.</p>
+            }
+            else
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(list.TimeZoneId);
+                <ul class="occurrences">
+                    @foreach (var row in list.Occurrences)
+                    {
+                        <li class="@(row.Countdown.State is CountdownState.Overdue ? "overdue" : "")" data-testid="safety-occurrence">
+                            <a href="/app/safety/occurrences/@row.Id">@SeriousOccurrenceRules.Describe(row.Category, row.Subcategory)</a>,
+                            @Alaga.Shared.DisplayTime.Format(row.OccurredAtUtc, zone).
+                            <span data-testid="safety-occurrence-countdown">@row.Countdown.Text</span>
+                            <span class="muted" data-testid="safety-occurrence-left">@(row.ItemsLeft == 0 ? "Checklist done." : row.ItemsLeft == 1 ? "1 checklist item left." : $"{row.ItemsLeft} checklist items left.")</span>
+                        </li>
+                    }
+                </ul>
+            }
+
+            <h3>Start a serious occurrence</h3>
+            <p class="optional">
+                The ministry is to have a report within 24 hours of the licensee or supervisor becoming aware of it
+                (O. Reg. 137/15, s. 38(1)(b)). Starting it here keeps the clock and the checklist; the report itself is
+                made in the Child Care Licensing System.
+            </p>
+            <div class="occurrence-form" data-testid="safety-start-form">
+                <label for="occurrence-category">Kind of serious occurrence</label>
+                <select id="occurrence-category" value="@(category?.ToString() ?? "")" @onchange="ChangeCategory" disabled="@busy">
+                    <option value="">Choose…</option>
+                    @foreach (var option in SeriousOccurrenceRules.Categories)
+                    {
+                        <option value="@option">@SeriousOccurrenceRules.Describe(option)</option>
+                    }
+                </select>
+                @if (category is { } chosen && SeriousOccurrenceRules.Subcategories(chosen).Count > 0)
+                {
+                    <label for="occurrence-subcategory">Sub-category@(SeriousOccurrenceRules.NeedsSubcategory(chosen) ? "" : " (optional)")</label>
+                    <select id="occurrence-subcategory" value="@(subcategory ?? "")" @onchange="e => subcategory = e.Value?.ToString()" disabled="@busy">
+                        <option value="">Choose…</option>
+                        @foreach (var option in SeriousOccurrenceRules.Subcategories(chosen))
+                        {
+                            <option value="@option">@option</option>
+                        }
+                    </select>
+                }
+                <fieldset>
+                    <legend>When it happened</legend>
+                    <label for="occurrence-occurred-day">Day it happened</label>
+                    <input id="occurrence-occurred-day" type="date" value="@DayText(occurredDay)" @onchange="e => occurredDay = ParseDay(e.Value)" disabled="@busy" />
+                    <label for="occurrence-occurred-at">Time it happened</label>
+                    <input id="occurrence-occurred-at" type="time" value="@TimeText(occurredAt)" @onchange="e => occurredAt = ParseTime(e.Value)" disabled="@busy" />
+                </fieldset>
+                <fieldset>
+                    <legend>When you became aware of it</legend>
+                    <label for="occurrence-aware-day">Day you became aware</label>
+                    <input id="occurrence-aware-day" type="date" value="@DayText(awareDay)" @onchange="e => awareDay = ParseDay(e.Value)" disabled="@busy" />
+                    <label for="occurrence-aware-at">Time you became aware</label>
+                    <input id="occurrence-aware-at" type="time" value="@TimeText(awareAt)" @onchange="e => awareAt = ParseTime(e.Value)" disabled="@busy" />
+                </fieldset>
+                <label for="occurrence-what">What happened</label>
+                <textarea id="occurrence-what" rows="5" maxlength="@SeriousOccurrence.MaxWhatHappenedLength" @bind="whatHappened" disabled="@busy"></textarea>
+                <label for="occurrence-action">What was done straight away</label>
+                <textarea id="occurrence-action" rows="3" maxlength="@SeriousOccurrence.MaxActionTakenLength" @bind="actionTaken" disabled="@busy"></textarea>
+                @if (problems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="safety-start-problems">
+                        @foreach (var problem in problems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="StartAsync" disabled="@busy">Start the serious occurrence</button>
+                </div>
+            </div>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<SafetyCentre>? centres;
+    private Guid? centreId;
+    private CentreOccurrences? list;
+    private bool busy;
+
+    private SeriousOccurrenceCategory? category;
+    private string? subcategory;
+    private DateOnly? occurredDay;
+    private TimeOnly? occurredAt;
+    private DateOnly? awareDay;
+    private TimeOnly? awareAt;
+    private string? whatHappened;
+    private string? actionTaken;
+    private IReadOnlyList<string> problems = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        centres = await Occurrences.CentresAsync();
+        centreId = centres.FirstOrDefault()?.Id;
+        await LoadAsync();
+    }
+
+    private async Task ChooseCentreAsync(string? value)
+    {
+        if (Guid.TryParse(value, out var id))
+        {
+            centreId = id;
+            problems = [];
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        list = centreId is { } id ? await Occurrences.ListAsync(id) : null;
+        if (list is not null)
+        {
+            // Becoming aware is usually now; when it happened, the director fills in.
+            awareDay ??= list.Today;
+            awareAt ??= list.Now;
+            occurredDay ??= list.Today;
+        }
+    }
+
+    private void ChangeCategory(ChangeEventArgs e)
+    {
+        category = Enum.TryParse<SeriousOccurrenceCategory>(e.Value?.ToString(), out var chosen) ? chosen : null;
+        subcategory = null;
+    }
+
+    private async Task StartAsync()
+    {
+        if (list is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var (id, refused) = await Occurrences.StartAsync(list.CentreId,
+                new StartOccurrenceInput(category, subcategory, occurredDay, occurredAt, awareDay, awareAt, whatHappened, actionTaken));
+            problems = refused;
+            if (id is { } started)
+            {
+                Navigation.NavigateTo($"/app/safety/occurrences/{started}");
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static string TimeText(TimeOnly? value) => value?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "";
+
+    private static TimeOnly? ParseTime(object? value) =>
+        TimeOnly.TryParseExact(value?.ToString(), ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : null;
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}

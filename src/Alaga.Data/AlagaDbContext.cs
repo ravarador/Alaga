@@ -113,6 +113,10 @@ public class AlagaDbContext(
 
     public DbSet<TimePunchCorrection> TimePunchCorrections => Set<TimePunchCorrection>();
 
+    public DbSet<SeriousOccurrence> SeriousOccurrences => Set<SeriousOccurrence>();
+
+    public DbSet<SeriousOccurrenceStep> SeriousOccurrenceSteps => Set<SeriousOccurrenceStep>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1052,6 +1056,75 @@ public class AlagaDbContext(
             // A centre's week, and a staff member's.
             entity.HasIndex(e => new { e.CentreId, e.Day });
             entity.HasIndex(e => new { e.StaffMemberId, e.Day });
+        });
+
+        modelBuilder.Entity<SeriousOccurrence>(entity =>
+        {
+            // Never changed or deleted: what follows is kept as steps beside it (Milestone 3.5, task 1).
+            entity.ToTable("SeriousOccurrences", t =>
+            {
+                t.HasTrigger("TR_SeriousOccurrences_Stays");
+                t.HasCheckConstraint("CK_SeriousOccurrences_Aware", "[AwareAtUtc] >= [OccurredAtUtc]");
+                t.HasCheckConstraint("CK_SeriousOccurrences_WhatHappened", "LEN([WhatHappened]) > 0");
+                t.HasCheckConstraint("CK_SeriousOccurrences_StartedByName", "LEN([StartedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Category).HasConversion<string>().HasMaxLength(40);
+            entity.Property(e => e.Subcategory).HasMaxLength(SeriousOccurrence.MaxSubcategoryLength);
+            entity.Property(e => e.WhatHappened).HasMaxLength(SeriousOccurrence.MaxWhatHappenedLength);
+            entity.Property(e => e.ActionTaken).HasMaxLength(SeriousOccurrence.MaxActionTakenLength);
+            entity.Property(e => e.StartedByName).HasMaxLength(SeriousOccurrence.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The steps point at the occurrence with its centre, so they stay at the same centre.
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+            // A centre's occurrences, newest first.
+            entity.HasIndex(e => new { e.CentreId, e.AwareAtUtc });
+        });
+
+        modelBuilder.Entity<SeriousOccurrenceStep>(entity =>
+        {
+            // Never changed or deleted; each kind but an update is recorded once (Milestone 3.5, task 1).
+            entity.ToTable("SeriousOccurrenceSteps", t =>
+            {
+                t.HasTrigger("TR_SeriousOccurrenceSteps_Stays");
+                t.HasCheckConstraint("CK_SeriousOccurrenceSteps_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Reference).HasMaxLength(SeriousOccurrenceStep.MaxReferenceLength);
+            entity.Property(e => e.Note).HasMaxLength(SeriousOccurrenceStep.MaxNoteLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(SeriousOccurrence.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SeriousOccurrence>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.SeriousOccurrenceId })
+                .HasPrincipalKey(o => new { o.CentreId, o.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // Once each, but updates: two people recording the ministry report at once store one.
+            entity.HasIndex(e => new { e.SeriousOccurrenceId, e.Kind })
+                .IsUnique()
+                .HasFilter("[Kind] <> 'Update'");
         });
 
         modelBuilder.Entity<TimePunch>(entity =>

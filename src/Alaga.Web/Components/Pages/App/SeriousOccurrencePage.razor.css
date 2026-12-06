@@ -1,0 +1,58 @@
+/* Milestone 3.5, task 1: one serious occurrence. */
+.countdown {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+    max-width: 48rem;
+}
+
+.countdown.running {
+    border-color: #bf8700;
+    background: #fff8c5;
+}
+
+.countdown.overdue,
+.countdown.late {
+    border-color: #cf222e;
+    background: #fff1f0;
+}
+
+.countdown.reported {
+    border-color: #1a7f37;
+    background: #dafbe1;
+}
+
+.multiline {
+    white-space: pre-wrap;
+}
+
+.checklist {
+    display: grid;
+    gap: 0.5rem;
+    padding-left: 1.5rem;
+    max-width: 48rem;
+}
+
+.checklist li {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    background: #fff;
+}
+
+.checklist li > span {
+    display: block;
+}
+
+.checklist li.done {
+    border-color: #1a7f37;
+}
+
+.step-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 32rem;
+    margin-top: 0.5rem;
+}
