@@ -14,6 +14,7 @@ using Alaga.Web.Tablets;
 using Alaga.Web.Components;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
+using Alaga.Web.Localization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Identity;
@@ -25,6 +26,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
 // Add services to the container.
+// Milestone 4.4: the app's words in French come from Resources/Strings.fr.resx.
+builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
@@ -96,6 +100,7 @@ builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options
     .AddEntityFrameworkStores<AlagaDbContext>()
     .AddSignInManager()
     .AddClaimsPrincipalFactory<AlagaClaimsPrincipalFactory>()
+    .AddErrorDescriber<LocalizedIdentityErrors>()
     .AddDefaultTokenProviders()
     .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.ProviderName);
 builder.Services.AddScoped<InvitationService>();
@@ -208,6 +213,8 @@ app.UsePublicSite();
 app.UseRouting();
 
 app.UseAuthentication();
+// Milestone 4.4: each person's language, after sign-in so it can be read from their account.
+app.UseRequestLocalization(Alaga.Web.Localization.Languages.Options());
 app.UseCurrentUser();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -216,6 +223,7 @@ app.MapStaticAssets();
 
 app.MapDefaultEndpoints();
 app.MapSignOutEndpoint();
+app.MapLanguageEndpoint();
 Alaga.Web.Family.FamilyAppEndpoints.MapFamilyAppStart(app);
 Alaga.Web.Incidents.IncidentEndpoints.MapIncidentPdfs(app);
 Alaga.Web.Enrollment.EnrollmentEndpoints.MapEnrollmentPdfs(app);

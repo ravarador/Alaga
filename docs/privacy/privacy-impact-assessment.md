@@ -68,7 +68,7 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 | --- | --- | --- |
 | Staff: full name, phone, email, kind, qualification and its reference number (for example an RECE number), start and end dates, PIN hash | `Staff` | Ratios (qualified staff), tablet sign-in |
 | Tablet unlocks, including wrong PINs | `TabletUnlocks` | Security |
-| Accounts: email, display name, password hash, passkeys, lockout state, roles | ASP.NET Core Identity tables, `RoleAssignments` | Sign-in |
+| Accounts: email, display name, password hash, passkeys, lockout state, roles, chosen language (English or French, 4.4) | ASP.NET Core Identity tables, `RoleAssignments` | Sign-in; the language of the app and, later, of the emails sent to the person |
 | Sign-up requests: the organisation's name, the person's name and email, the link's hash, when it was asked and used. Belong to no organisation; deleted a week after they were made | `SignUpRequests` | Public sign-up (4.1), until the emailed link is opened |
 | Classroom tablets: name, secret hash, push ID | `ClassroomTablets` | Device registration, push notifications |
 

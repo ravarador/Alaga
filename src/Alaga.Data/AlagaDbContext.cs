@@ -343,6 +343,9 @@ public class AlagaDbContext(
         modelBuilder.Entity<AlagaUser>(entity =>
         {
             entity.Property(e => e.DisplayName).HasMaxLength(200);
+            // Milestone 4.4: English (null) or French.
+            entity.Property(e => e.Language).HasMaxLength(2);
+            entity.ToTable(t => t.HasCheckConstraint("CK_AspNetUsers_Language", "[Language] IN ('en', 'fr')"));
         });
 
         // Milestone 4.1, task 1. Belongs to no organisation, so it has no tenant filter.

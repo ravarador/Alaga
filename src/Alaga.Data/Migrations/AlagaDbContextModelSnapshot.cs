@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206153120_ChildMoves";
+    public override string LastMigrationId => "20261206162956_UserLanguage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -55,6 +55,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool>("EmailConfirmed")
                     .HasColumnType("bit");
+
+                b.Property<string>("Language")
+                    .HasMaxLength(2)
+                    .HasColumnType("nvarchar(2)");
 
                 b.Property<bool>("LockoutEnabled")
                     .HasColumnType("bit");
@@ -100,7 +104,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("UserNameIndex")
                     .HasFilter("[NormalizedUserName] IS NOT NULL");
 
-                b.ToTable("AspNetUsers");
+                b.ToTable("AspNetUsers", t =>
+                    {
+                        t.HasCheckConstraint("CK_AspNetUsers_Language", "[Language] IN ('en', 'fr')");
+                    });
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Announcement", b =>

@@ -9,15 +9,15 @@
 @inject ILogger<SignIn> Logger
 @inject Alaga.Web.SignUp.SignUpService SignUps
 
-<PageTitle>Sign in · @Product.Name</PageTitle>
+<PageTitle>@L["Sign in"] · @Product.Name</PageTitle>
 
 <AccountPage>
-    <p class="back"><a href="/">&larr; @Product.Name home</a></p>
-    <h1>Sign in</h1>
+    <p class="back"><a href="/">&larr; @L["{0} home", Product.Name]</a></p>
+    <h1>@L["Sign in"]</h1>
 
     @if (SignedOut && error is null)
     {
-        <p class="notice" role="status" data-testid="signed-out">You're signed out.</p>
+        <p class="notice" role="status" data-testid="signed-out">@L["You're signed out."]</p>
     }
     @if (error is not null)
     {
@@ -27,29 +27,29 @@
     <EditForm EditContext="editContext" method="post" OnSubmit="SignInAsync" FormName="signin" novalidate>
         <DataAnnotationsValidator />
 
-        <label for="email">Email</label>
+        <label for="email">@L["Email"]</label>
         <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username webauthn" autofocus />
         <ValidationMessage For="() => Input.Email" />
 
-        <label for="password">Password</label>
+        <label for="password">@L["Password"]</label>
         <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
         <ValidationMessage For="() => Input.Password" />
 
         <label class="remember">
             <InputCheckbox @bind-Value="Input.RememberMe" />
-            Keep me signed in on this device
+            @L["Keep me signed in on this device"]
         </label>
 
-        <button type="submit">Sign in</button>
+        <button type="submit">@L["Sign in"]</button>
 
-        <p class="or">or</p>
-        <PasskeySubmit Operation="PasskeyOperation.Request" Name="Input.Passkey" EmailName="Input.Email" class="passkey">Sign in with a passkey</PasskeySubmit>
+        <p class="or">@L["or"]</p>
+        <PasskeySubmit Operation="PasskeyOperation.Request" Name="Input.Passkey" EmailName="Input.Email" class="passkey">@L["Sign in with a passkey"]</PasskeySubmit>
     </EditForm>
 
-    <p class="forgot"><a href="/forgot-password">Forgot your password?</a></p>
+    <p class="forgot"><a href="/forgot-password">@L["Forgot your password?"]</a></p>
     @if (SignUps.IsOpen)
     {
-        <p class="forgot">New to @Product.Name? <a href="@Alaga.Web.SignUp.SignUpService.Path" data-testid="sign-up-link">Create an organisation</a></p>
+        <p class="forgot">@L["New to {0}?", Product.Name] <a href="@Alaga.Web.SignUp.SignUpService.Path" data-testid="sign-up-link">@L["Create an organisation"]</a></p>
     }
 </AccountPage>
 
@@ -78,7 +78,7 @@
     {
         if (!string.IsNullOrEmpty(Input.Passkey?.Error))
         {
-            error = $"The passkey didn't work: {Input.Passkey.Error}";
+            error = Words.Of("The passkey didn't work: {0}", Input.Passkey.Error);
             return;
         }
 
@@ -111,24 +111,24 @@
         if (result.IsLockedOut)
         {
             Logger.LogWarning("A sign-in was refused because the account is locked");
-            error = SignInRules.LockedOutMessage;
+            error = Words.Of(SignInRules.LockedOutMessage);
             return;
         }
 
         // The same message whether the email is unknown or the password is wrong, so the form
         // doesn't tell anyone which emails have accounts.
         error = !string.IsNullOrEmpty(Input.Passkey?.CredentialJson)
-            ? "That passkey isn't linked to an account here. Sign in with your password instead."
-            : "That email and password don't match an account.";
+            ? Words.Of("That passkey isn't linked to an account here. Sign in with your password instead.")
+            : Words.Of("That email and password don't match an account.");
     }
 
     private sealed class SignInForm
     {
-        [Required(ErrorMessage = "Enter your email.")]
-        [EmailAddress(ErrorMessage = "Enter an email address, like name@example.com.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterEmail))]
+        [EmailAddress(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterEmailAddress))]
         public string Email { get; set; } = "";
 
-        [Required(ErrorMessage = "Enter your password.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterPassword))]
         [DataType(DataType.Password)]
         public string Password { get; set; } = "";
 

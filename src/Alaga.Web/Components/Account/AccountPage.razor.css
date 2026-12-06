@@ -148,3 +148,8 @@
     color: #59636e;
     font-size: 0.9rem;
 }
+
+.language {
+    display: flex;
+    justify-content: flex-end;
+}

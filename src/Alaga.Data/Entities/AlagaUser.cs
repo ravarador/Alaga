@@ -14,5 +14,11 @@ public class AlagaUser : IdentityUser<Guid>
 
     public DateTimeOffset CreatedAtUtc { get; set; }
 
+    /// <summary>
+    /// The language the person chose for the app and the emails Alaga sends them (Milestone 4.4):
+    /// "en" or "fr", or null until they choose one (then the device's choice applies, and emails are in English).
+    /// </summary>
+    public string? Language { get; set; }
+
     public List<RoleAssignment> RoleAssignments { get; } = [];
 }
