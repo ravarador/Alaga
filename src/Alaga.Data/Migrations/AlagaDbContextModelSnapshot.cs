@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206014901_ImmunizationRecords";
+    public override string LastMigrationId => "20261206021350_Observations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1497,6 +1497,91 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OrganisationId", "ChildId");
 
                 b.ToTable("MessageThreads");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.Observation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Foundations")
+                    .HasColumnType("int");
+
+                b.Property<DateOnly>("ObservedOn")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("PhotoId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("RecordedByUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<bool>("SharedWithFamily")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PhotoId");
+
+                b.HasIndex("CentreId", "ObservedOn");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("Observations", t =>
+                    {
+                        t.HasCheckConstraint("CK_Observations_Foundations", "[Foundations] BETWEEN 1 AND 15");
+
+                        t.HasCheckConstraint("CK_Observations_RecordedByName", "LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_Observations_Text", "LEN([Text]) > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ObservationChild", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ObservationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChildId");
+
+                b.HasIndex("ObservationId", "ChildId")
+                    .IsUnique();
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.HasIndex("OrganisationId", "ObservationId");
+
+                b.ToTable("ObservationChildren");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Organisation", b =>
@@ -3096,6 +3181,46 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.Observation", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Photo", null)
+                    .WithMany()
+                    .HasForeignKey("PhotoId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ObservationChild", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Observation", "Observation")
+                    .WithMany("Children")
+                    .HasForeignKey("OrganisationId", "ObservationId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Observation");
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.Photo", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
@@ -3536,6 +3661,11 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Alaga.Data.Entities.MessageThread", b =>
             {
                 b.Navigation("Messages");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.Observation", b =>
+            {
+                b.Navigation("Children");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Organisation", b =>

@@ -4,6 +4,7 @@
 @using Alaga.Web.Children
 @inject ChildrenService ChildrenData
 @inject CurrentUser CurrentUser
+@inject Alaga.Web.Observations.ObservationService ObservationData
 
 @* Milestone 1.1, task 2. A child's page: their health alerts and pickup flags at the top, their
    details, their contacts and their alerts. Managers change them here; educators read them. *@
@@ -228,7 +229,7 @@ else
         @if (child.CanManage)
         {
             <h3>Record what the centre received</h3>
-            <div class="immunization-form" data-testid="immunization-form">
+            <div class="record-form" data-testid="immunization-form">
                 <label for="immunization-status">What the centre received</label>
                 <select id="immunization-status" value="@immunizationStatus" @onchange="ChangeImmunizationStatus" disabled="@busy">
                     @foreach (var option in Enum.GetValues<Alaga.Data.Entities.ImmunizationStatus>())
@@ -271,6 +272,102 @@ else
             </div>
         }
     </section>
+
+    @if (observations is not null)
+    {
+        <section aria-labelledby="observations-heading" data-testid="child-observations">
+            @* Milestone 3.1, task 1: observations tagged to How Does Learning Happen?. *@
+            <h2 id="observations-heading">Observations</h2>
+            @if (observations.Observations.Count == 0)
+            {
+                <p data-testid="no-observations">No observations of @observations.ChildName yet.</p>
+            }
+            else
+            {
+                <ul class="observations">
+                    @foreach (var row in observations.Observations)
+                    {
+                        <li class="observation" data-testid="observation">
+                            <p class="heading">
+                                <strong>@Alaga.Web.Observations.ObservationService.Day(row.ObservedOn)</strong>
+                                @foreach (var foundation in Alaga.Web.Observations.ObservationRules.Foundations.Where(f => row.Foundations.HasFlag(f)))
+                                {
+                                    <span class="foundation" data-testid="observation-foundation">@Alaga.Web.Observations.ObservationRules.Describe(foundation)</span>
+                                }
+                            </p>
+                            @if (row.PhotoUrl is { } url)
+                            {
+                                <img src="@url" alt="Photo with this observation" class="observation-photo" data-testid="observation-photo" />
+                            }
+                            <p data-testid="observation-text">@row.Text</p>
+                            @if (row.OtherChildren.Count > 0)
+                            {
+                                <p class="optional">With @string.Join(", ", row.OtherChildren)</p>
+                            }
+                            <p class="optional">
+                                By @row.RecordedByName.
+                                <span data-testid="observation-shared">@(row.SharedWithFamily ? "Shared with the family." : "Not shared with the family.")</span>
+                                <button type="button" class="link" @onclick="() => SetSharedAsync(row.Id, !row.SharedWithFamily)" disabled="@busy">@(row.SharedWithFamily ? "Stop sharing" : "Share with the family")</button>
+                            </p>
+                        </li>
+                    }
+                </ul>
+            }
+
+            <h3>Log an observation</h3>
+            <div class="record-form" data-testid="observation-form">
+                <label for="observation-day">Day</label>
+                <input id="observation-day" type="date" value="@DateText(observationDay ?? observations.Today)" max="@DateText(observations.Today)" @onchange="e => observationDay = ParseDate(e.Value)" disabled="@busy" />
+                <label for="observation-text">What you saw</label>
+                <textarea id="observation-text" rows="3" maxlength="@Observation.MaxTextLength" value="@observationText" @onchange="e => observationText = e.Value?.ToString()" disabled="@busy"></textarea>
+                <span class="label">Foundations it shows</span>
+                <div class="radios">
+                    @foreach (var foundation in Alaga.Web.Observations.ObservationRules.Foundations)
+                    {
+                        <label class="check"><input type="checkbox" checked="@observationFoundations.HasFlag(foundation)" @onchange="e => ToggleFoundation(foundation, e.Value is true)" disabled="@busy" /> @Alaga.Web.Observations.ObservationRules.Describe(foundation)</label>
+                    }
+                </div>
+                @if (observations.Classmates.Count > 0)
+                {
+                    <span class="label">Also in it <span class="optional">(optional)</span></span>
+                    <div class="radios">
+                        @foreach (var classmate in observations.Classmates)
+                        {
+                            <label class="check"><input type="checkbox" checked="@observationOthers.Contains(classmate.Id)" @onchange="e => ToggleOther(classmate.Id, e.Value is true)" disabled="@busy" /> @classmate.Name</label>
+                        }
+                    </div>
+                }
+                <span class="label">Photo <span class="optional">(from the last @Alaga.Web.Observations.ObservationRules.PhotoDays days)</span></span>
+                <div class="photo-choices" data-testid="observation-photos">
+                    <label class="check"><input type="radio" name="observation-photo" checked="@(observationPhotoId is null)" @onchange="() => observationPhotoId = null" disabled="@busy" /> No photo</label>
+                    @foreach (var photo in observations.Photos)
+                    {
+                        <label class="check photo-choice">
+                            <input type="radio" name="observation-photo" checked="@(observationPhotoId == photo.Id)" @onchange="() => observationPhotoId = photo.Id" disabled="@busy" data-testid="observation-photo-choice" />
+                            @if (photo.Url is { } url)
+                            {
+                                <img src="@url" alt="@(photo.Caption ?? $"Photo taken {Alaga.Shared.DisplayTime.Format(photo.TakenAt)}")" />
+                            }
+                        </label>
+                    }
+                </div>
+                <span class="label">Family</span>
+                <label class="check"><input type="checkbox" id="observation-shared" checked="@observationShared" @onchange="e => observationShared = e.Value is true" disabled="@busy" /> Share with the family of each child in it</label>
+                @if (observationProblems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="observation-problems">
+                        @foreach (var problem in observationProblems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="AddObservationAsync" disabled="@busy">Log the observation</button>
+                </div>
+            </div>
+        </section>
+    }
 
     @if (child.Enrollment is { } enrollment)
     {
@@ -450,6 +547,7 @@ else
     {
         child = ChildrenAccess.IsOnlyParent(CurrentUser.User) ? null : await ChildrenData.LoadChildAsync(ChildId);
         notFound = child is null;
+        observations = child is null ? null : await ObservationData.ForChildAsync(ChildId);
     }
 
     private void StartEditingDetails()
@@ -530,6 +628,53 @@ else
 
     private static DateOnly? ParseDate(object? value) =>
         DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) ? day : null;
+
+    private Alaga.Web.Observations.ChildObservations? observations;
+    private DateOnly? observationDay;
+    private string? observationText;
+    private LearningFoundation observationFoundations;
+    private HashSet<Guid> observationOthers = [];
+    private Guid? observationPhotoId;
+    private bool observationShared;
+    private IReadOnlyList<string> observationProblems = [];
+
+    private void ToggleFoundation(LearningFoundation foundation, bool on) =>
+        observationFoundations = on ? observationFoundations | foundation : observationFoundations & ~foundation;
+
+    private void ToggleOther(Guid childId, bool on)
+    {
+        if (on)
+        {
+            observationOthers.Add(childId);
+        }
+        else
+        {
+            observationOthers.Remove(childId);
+        }
+    }
+
+    private Task AddObservationAsync() => RunAsync(async () =>
+    {
+        observationProblems = await ObservationData.AddAsync(new Alaga.Web.Observations.ObservationInput(
+            [ChildId, .. observationOthers], observationDay ?? observations?.Today, observationText, observationFoundations, observationPhotoId, observationShared));
+        if (observationProblems.Count > 0)
+        {
+            return null;
+        }
+        observationDay = null;
+        observationText = null;
+        observationFoundations = LearningFoundation.None;
+        observationOthers = [];
+        observationPhotoId = null;
+        observationShared = false;
+        return "Logged the observation.";
+    });
+
+    private Task SetSharedAsync(Guid observationId, bool shared) => RunAsync(async () =>
+    {
+        await ObservationData.SetSharedAsync(observationId, shared);
+        return shared ? "Shared the observation with the family." : "Stopped sharing the observation.";
+    });
 
     private Task RecordConsentAsync() => RunAsync(async () =>
     {
