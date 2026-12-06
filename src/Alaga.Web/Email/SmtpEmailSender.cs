@@ -91,6 +91,9 @@ public sealed class SmtpOptions
 /// </summary>
 public sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<SmtpEmailSender> logger) : IEmailSender
 {
+    /// <summary>What a screen shows when the server didn't take the email; kept in English, translated as shown.</summary>
+    public const string NotSent = "The email couldn't be sent. Try again in a few minutes.";
+
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
         var settings = options.Value;
@@ -110,7 +113,7 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<SmtpE
         catch (Exception failure) when (failure is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.LogError(failure, "An email couldn't be sent through {Host}:{Port}", settings.Host, settings.Port);
-            throw new EmailNotSentException("The email couldn't be sent. Try again in a few minutes.", failure);
+            throw new EmailNotSentException(NotSent, failure);
         }
     }
 

@@ -6,7 +6,7 @@
 <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
     @foreach (var zone in OpeningHours.TimeZones)
     {
-        <option value="@zone.Id">@zone.Name</option>
+        <option value="@zone.Id">@Words.Of(zone.Name)</option>
     }
 </InputSelect>
 <label class="check"><InputCheckbox id="hours-24" @bind-Value="Hours.IsOpen24Hours" /> @L["Open 24 hours"]</label>

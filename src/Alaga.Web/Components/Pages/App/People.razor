@@ -10,11 +10,11 @@
 @inject NavigationManager Navigation
 
 <PageTitle>@L["People"] · @Product.Name</PageTitle>
-<h1>People</h1>
+<h1>@L["People"]</h1>
 
 <section class="invite">
-    <h2>Invite someone</h2>
-    <p>They get an email with a link to choose a password. The link works for @InvitationTokenProviderOptions.LifespanText.</p>
+    <h2>@L["Invite someone"]</h2>
+    <p>@L["They get an email with a link to choose a password. The link works for {0}.", Words.Of(InvitationTokenProviderOptions.LifespanText)]</p>
 
     @if (result is not null)
     {
@@ -27,15 +27,15 @@
 
     <EditForm Model="Input" OnValidSubmit="InviteAsync" FormName="invite" novalidate>
         <DataAnnotationsValidator />
-        <label for="invite-name">Name</label>
+        <label for="invite-name">@L["Name"]</label>
         <InputText id="invite-name" @bind-Value="Input.Name" autocomplete="off" />
         <ValidationMessage For="() => Input.Name" />
 
-        <label for="invite-email">Email</label>
+        <label for="invite-email">@L["Email"]</label>
         <InputText id="invite-email" type="email" @bind-Value="Input.Email" autocomplete="off" />
         <ValidationMessage For="() => Input.Email" />
 
-        <label for="invite-role">Role</label>
+        <label for="invite-role">@L["Role"]</label>
         <InputSelect id="invite-role" @bind-Value="Input.Role">
             @foreach (var role in roles)
             {
@@ -47,7 +47,7 @@
         {
             @* Milestone 4.3, task 1: a regional manager looks after several centres, and sees only those. *@
             <fieldset class="centres" data-testid="invite-centres">
-                <legend>Centres</legend>
+                <legend>@L["Centres"]</legend>
                 @foreach (var centre in centres)
                 {
                     <label class="centre"><input type="checkbox" checked="@regionCentres.Contains(centre.Id)" @onchange="e => ToggleCentre(centre.Id, e)" /> @centre.Name</label>
@@ -56,9 +56,9 @@
         }
         else if (!InvitationRules.OrganisationWide.Contains(Input.Role))
         {
-            <label for="invite-centre">Centre</label>
+            <label for="invite-centre">@L["Centre"]</label>
             <InputSelect id="invite-centre" @bind-Value="Input.CentreId">
-                <option value="">Choose a centre</option>
+                <option value="">@L["Choose a centre"]</option>
                 @foreach (var centre in centres)
                 {
                     <option value="@centre.Id">@centre.Name</option>
@@ -66,21 +66,21 @@
             </InputSelect>
         }
 
-        <button type="submit" disabled="@busy">Send invitation</button>
+        <button type="submit" disabled="@busy">@L["Send invitation"]</button>
     </EditForm>
 </section>
 
 <section>
-    <h2>Everyone with a role here</h2>
+    <h2>@L["Everyone with a role here"]</h2>
     @if (people is null)
     {
-        <p>Loading…</p>
+        <p>@L["Loading…"]</p>
     }
     else
     {
         <table data-testid="people">
             <thead>
-                <tr><th>Name</th><th>Email</th><th>Role</th><th>Centre</th><th>Status</th></tr>
+                <tr><th>@L["Name"]</th><th>@L["Email"]</th><th>@L["Role"]</th><th>@L["Centre"]</th><th>@L["Status"]</th></tr>
             </thead>
             <tbody>
                 @foreach (var person in people)
@@ -89,8 +89,8 @@
                         <td>@person.Name</td>
                         <td>@person.Email</td>
                         <td>@RoleNames.Of(person.Role)</td>
-                        <td>@(person.CentreName ?? "Whole organisation")</td>
-                        <td>@(person.Accepted ? "Active" : "Invited")</td>
+                        <td>@(person.CentreName ?? L["Whole organisation"])</td>
+                        <td>@(person.Accepted ? Words.Of("[person] Active") : Words.Of("[person] Invited"))</td>
                     </tr>
                 }
             </tbody>
@@ -169,17 +169,17 @@
                 : [InvitationRules.OrganisationWide.Contains(Input.Role) ? null : Input.CentreId];
             if (Input.Role == Role.RegionalManager && centreIds.Count == 0)
             {
-                error = "Choose the centres this regional manager looks after.";
+                error = L["Choose the centres this regional manager looks after."];
                 return;
             }
             var outcome = await Invitations.InviteAsync(Input.Email, Input.Name, Input.Role, centreIds, Navigation.BaseUri);
             var email = Input.Email.Trim();
             result = outcome switch
             {
-                InvitationOutcome.Invited => $"Invitation sent to {email}.",
-                InvitationOutcome.InvitedAgain => $"{email} hadn't accepted yet, so we sent the invitation again.",
-                InvitationOutcome.RoleAdded => $"{email} already has an account. We added the role and let them know.",
-                _ => $"{email} already has that role here. Nothing changed.",
+                InvitationOutcome.Invited => L["Invitation sent to {0}.", email],
+                InvitationOutcome.InvitedAgain => L["{0} hadn't accepted yet, so we sent the invitation again.", email],
+                InvitationOutcome.RoleAdded => L["{0} already has an account. We added the role and let them know.", email],
+                _ => L["{0} already has that role here. Nothing changed.", email],
             };
             Input = new() { Role = Input.Role, CentreId = Input.CentreId };
             regionCentres.Clear();
@@ -191,11 +191,11 @@
         }
         catch (Alaga.Web.Email.EmailNotConfiguredException)
         {
-            error = "Email isn't set up on this server yet, so the invitation couldn't be sent.";
+            error = L["Email isn't set up on this server yet, so the invitation couldn't be sent."];
         }
         catch (Alaga.Web.Email.EmailNotSentException notSent)
         {
-            error = $"{notSent.Message} The invitation is saved, so sending it again is safe.";
+            error = L["{0} The invitation is saved, so sending it again is safe.", Words.Of(notSent.Message)];
         }
         finally
         {

@@ -101,6 +101,18 @@ public class OpeningHoursTests
     }
 
     [Fact]
+    public void Hours_ReadInFrench_WithTheTimeZoneInFrench()
+    {
+        var (hours, allDay, none) = Alaga.Web.Localization.Languages.In(Alaga.Web.Localization.Languages.French, () => (
+            SetupService.HoursText(Seven, Six, false, "America/Toronto"),
+            SetupService.HoursText(null, null, true, "America/Winnipeg"),
+            SetupService.HoursText(null, null, false, "America/Toronto")));
+        Assert.Equal("7 h 00 à 18 h 00, heure de l'Est", hours);
+        Assert.Equal("Ouvert 24 heures sur 24, heure du Centre", allDay);
+        Assert.Equal("Non précisé", none);
+    }
+
+    [Fact]
     public void BothOntarioTimeZones_AreKnownToThisMachine()
     {
         // The guard turns local times into moments with these; an unknown id would fail at check-in.
