@@ -1,0 +1,199 @@
+@page "/app/inspection"
+@attribute [Authorize(Policy = AppAreas.InspectionPolicy)]
+@using Alaga.Web.Inspection
+@using Alaga.Web.Staff
+@inject InspectionService Inspections
+
+@* Milestone 3.6, task 1: the inspection dashboard. What an inspector would find missing in a
+   centre's records over a period: unsigned incident reports, staff credentials missing or
+   expired, and gaps in sleep checks. *@
+
+<PageTitle>Inspection · @Product.Name</PageTitle>
+<h1>Inspection</h1>
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="inspection-no-centres">There are no centres whose records you keep.</p>
+}
+else
+{
+    <p class="optional">What an inspector would find missing in the centre's records. Each line links to the record to fix.</p>
+    <div class="inspection-controls" data-testid="inspection-controls">
+        @if (centres.Count > 1)
+        {
+            <label for="inspection-centre">Centre</label>
+            <select id="inspection-centre" value="@centreId" @onchange="e => ChooseCentreAsync(e.Value?.ToString())" disabled="@busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        }
+        <label for="inspection-from">From</label>
+        <input id="inspection-from" type="date" value="@Iso(from)" @onchange="e => from = ParseDay(e.Value)" disabled="@busy" />
+        <label for="inspection-to">To</label>
+        <input id="inspection-to" type="date" value="@Iso(to)" @onchange="e => to = ParseDay(e.Value)" disabled="@busy" />
+        <button type="button" @onclick="LoadAsync" disabled="@busy">Show</button>
+    </div>
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="inspection-problem">@problem</p>
+    }
+
+    @if (dashboard is not null)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(dashboard.TimeZoneId);
+        <p class="@(dashboard.Count == 0 ? "notice" : "inspection-summary")" data-testid="inspection-summary">
+            @dashboard.CentreName, @InspectionRules.Period(dashboard.From, dashboard.To): @InspectionRules.Summary(dashboard.Count)
+        </p>
+
+        <section aria-labelledby="inspection-incidents-heading" data-testid="inspection-incidents">
+            <h2 id="inspection-incidents-heading">Incident reports not signed (@dashboard.UnsignedIncidents.Count)</h2>
+            @if (dashboard.UnsignedIncidents.Count == 0)
+            {
+                <p data-testid="inspection-incidents-none">Every incident report in the period is signed by the family.</p>
+            }
+            else
+            {
+                <ul class="inspection-list">
+                    @foreach (var incident in dashboard.UnsignedIncidents)
+                    {
+                        <li data-testid="inspection-incident">
+                            <a href="/app/children/@incident.ChildId">@incident.ChildName</a>,
+                            @Alaga.Shared.DisplayTime.Format(incident.OccurredAtUtc, zone), @incident.Location.
+                            <span>@InspectionRules.FamilyText(incident, zone)</span>
+                        </li>
+                    }
+                </ul>
+            }
+            <p class="optional">A report from today isn't listed: families usually sign at pick-up.</p>
+        </section>
+
+        <section aria-labelledby="inspection-credentials-heading" data-testid="inspection-credentials">
+            <h2 id="inspection-credentials-heading">Staff checks missing or expired (@dashboard.Credentials.Sum(c => c.Flagged.Count))</h2>
+            @if (dashboard.Credentials.Count == 0)
+            {
+                <p data-testid="inspection-credentials-none">No staff member's credentials are missing or expired today.</p>
+            }
+            else
+            {
+                <ul class="inspection-list">
+                    @foreach (var member in dashboard.Credentials)
+                    {
+                        <li data-testid="inspection-credential">
+                            <a href="/app/staff/@member.StaffId">@member.FullName</a>:
+                            @string.Join("; ", member.Flagged.Select(f => f.Flag)).
+                        </li>
+                    }
+                </ul>
+            }
+            <p class="optional">As of today, whatever the period. Credentials due soon are on the Staff page.</p>
+        </section>
+
+        <section aria-labelledby="inspection-sleep-heading" data-testid="inspection-sleep">
+            <h2 id="inspection-sleep-heading">Gaps in sleep checks (@(dashboard.SleepGaps.Count + dashboard.RoomsWithoutInterval.Count))</h2>
+            @if (dashboard.RoomsWithoutInterval.Count > 0)
+            {
+                <ul class="inspection-list">
+                    @foreach (var room in dashboard.RoomsWithoutInterval)
+                    {
+                        <li data-testid="inspection-room-without-interval">
+                            <a href="/app/rooms">@room.Name</a>: no sleep check interval is set, so its sleeping children's checks can't be judged.
+                        </li>
+                    }
+                </ul>
+            }
+            @if (dashboard.SleepGaps.Count == 0)
+            {
+                <p data-testid="inspection-sleep-none">No sleeping child went unchecked for longer than their room's interval.</p>
+            }
+            else
+            {
+                <ul class="inspection-list">
+                    @foreach (var gap in dashboard.SleepGaps)
+                    {
+                        <li data-testid="inspection-sleep-gap">
+                            <a href="/app/children/@gap.ChildId">@gap.ChildName</a>, @InspectionRules.GapText(gap, zone, dashboard.NowUtc)
+                        </li>
+                    }
+                </ul>
+            }
+            <p class="optional">Each room's interval is the one set now in Rooms, from the centre's sleep policy (O. Reg. 137/15, s. 33.1).</p>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<InspectionCentre>? centres;
+    private Guid? centreId;
+    private DateOnly? from;
+    private DateOnly? to;
+    private InspectionDashboard? dashboard;
+    private string? problem;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        centres = await Inspections.CentresAsync();
+        centreId = centres.FirstOrDefault()?.Id;
+        await DefaultPeriodAsync();
+        await LoadAsync();
+    }
+
+    private async Task ChooseCentreAsync(string? value)
+    {
+        if (Guid.TryParse(value, out var id))
+        {
+            centreId = id;
+            await LoadAsync();
+        }
+    }
+
+    private async Task DefaultPeriodAsync()
+    {
+        if (centreId is { } id && await Inspections.TodayAsync(id) is { } today)
+        {
+            from = InspectionRules.DefaultFrom(today);
+            to = today;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        if (centreId is not { } id)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var today = await Inspections.TodayAsync(id);
+            if (today is null)
+            {
+                dashboard = null;
+                problem = "That centre wasn't found.";
+                return;
+            }
+            problem = InspectionRules.CheckPeriod(from, to, today.Value);
+            if (problem is null)
+            {
+                dashboard = await Inspections.DashboardAsync(id, from!.Value, to!.Value);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string? Iso(DateOnly? day) => day?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day)
+            ? day
+            : null;
+}

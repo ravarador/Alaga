@@ -7,6 +7,16 @@ namespace Alaga.Ratios;
 /// <param name="IsLate">The check is overdue.</param>
 public sealed record SleepCheckDue(ReportEntryRecord Nap, DateTimeOffset? LastCheckUtc, DateTimeOffset DueAtUtc, bool IsLate);
 
+/// <summary>A stretch of a nap longer than the room's interval with no sleep check (Milestone 3.6, task 1).</summary>
+/// <param name="Nap">The nap it is in.</param>
+/// <param name="FromUtc">The check before it or, before the first, when the child fell asleep.</param>
+/// <param name="ToUtc">The next check or, after the last, when the child woke; null when the nap hasn't been ended and no check has followed.</param>
+public sealed record SleepCheckGap(ReportEntryRecord Nap, DateTimeOffset FromUtc, DateTimeOffset? ToUtc)
+{
+    /// <summary>How long the child went unchecked, to <paramref name="nowUtc"/> when the gap hasn't closed.</summary>
+    public TimeSpan Length(DateTimeOffset nowUtc) => (ToUtc ?? nowUtc) - FromUtc;
+}
+
 /// <summary>
 /// Sleep checks (Milestone 1.6, task 3). A centre's sleep supervision policy says how often staff
 /// look at each sleeping child of an age group; the room's setting holds that interval, and the
@@ -91,6 +101,51 @@ public static class SleepChecks
             }
         }
         return late;
+    }
+
+    /// <summary>
+    /// The gaps in a report's sleep checks (Milestone 3.6, task 1): in each nap started by
+    /// <paramref name="nowUtc"/>, every stretch longer than the interval from the child falling
+    /// asleep or a check to the next check or waking. A nap not ended is open to now, so one still
+    /// unchecked past the interval is a gap with no end. None when the room has no interval.
+    /// <paramref name="report"/> is the report as it stands (<see cref="DailyReport.Current"/>).
+    /// </summary>
+    public static IReadOnlyList<SleepCheckGap> Gaps(IReadOnlyList<ReportEntryRecord> report, int? intervalMinutes, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        var gaps = new List<SleepCheckGap>();
+        if (intervalMinutes is not { } minutes)
+        {
+            return gaps;
+        }
+        var interval = TimeSpan.FromMinutes(minutes);
+        var naps = report
+            .Where(e => e.Kind == ReportEntryKind.Nap && e.StartedAtUtc is { } started && started <= nowUtc)
+            .OrderBy(e => e.StartedAtUtc);
+        foreach (var nap in naps)
+        {
+            var previous = nap.StartedAtUtc!.Value;
+            foreach (var check in ChecksIn(report, previous, nap.EndedAtUtc ?? nowUtc))
+            {
+                if (check.OccurredAtUtc - previous > interval)
+                {
+                    gaps.Add(new SleepCheckGap(nap, previous, check.OccurredAtUtc));
+                }
+                previous = check.OccurredAtUtc;
+            }
+            if (nap.EndedAtUtc is { } ended)
+            {
+                if (ended - previous > interval)
+                {
+                    gaps.Add(new SleepCheckGap(nap, previous, ended));
+                }
+            }
+            else if (nowUtc - previous > interval)
+            {
+                gaps.Add(new SleepCheckGap(nap, previous, null));
+            }
+        }
+        return gaps;
     }
 
     private static IEnumerable<ReportEntryRecord> ChecksIn(IEnumerable<ReportEntryRecord> report, DateTimeOffset from, DateTimeOffset? until) =>

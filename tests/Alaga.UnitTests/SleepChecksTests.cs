@@ -89,4 +89,43 @@ public class SleepChecksTests
         Assert.Equal(2, DailyReport.Current(entries).Count);
         Assert.Equal([nap], DailyReport.ForFamily(entries));
     }
+    [Fact]
+    public void AGap_IsAnyStretchOfANapLongerThanTheInterval_FromFallingAsleepOrACheck_ToTheNextCheckOrWaking()
+    {
+        // 9:30 to 10:30: checks at 9:45, 10:05 (20 minutes after the one before) and 10:15; woke at 10:30, 15 minutes after the last.
+        var morning = Nap(NineThirty, NineThirty.AddHours(1));
+        IReadOnlyList<ReportEntryRecord> report =
+            [morning, Check(NineThirty.AddMinutes(15)), Check(NineThirty.AddMinutes(35)), Check(NineThirty.AddMinutes(45))];
+        var gap = Assert.Single(SleepChecks.Gaps(report, 15, NineThirty.AddHours(3)));
+        Assert.Equal((morning, NineThirty.AddMinutes(15), (DateTimeOffset?)NineThirty.AddMinutes(35)), (gap.Nap, gap.FromUtc, gap.ToUtc));
+        Assert.Equal(TimeSpan.FromMinutes(20), gap.Length(NineThirty.AddHours(3)));
+        // Exactly the interval isn't a gap.
+        Assert.Empty(SleepChecks.Gaps(report, 20, NineThirty.AddHours(3)));
+
+        // No check at all in a nap longer than the interval: one gap, asleep to awake.
+        var noChecks = Nap(NineThirty, NineThirty.AddMinutes(40));
+        gap = Assert.Single(SleepChecks.Gaps([noChecks], 15, NineThirty.AddHours(3)));
+        Assert.Equal((NineThirty, (DateTimeOffset?)NineThirty.AddMinutes(40)), (gap.FromUtc, gap.ToUtc));
+
+        // Too long from the last check to waking.
+        gap = Assert.Single(SleepChecks.Gaps([Nap(NineThirty, NineThirty.AddMinutes(50)), Check(NineThirty.AddMinutes(10))], 15, NineThirty.AddHours(3)));
+        Assert.Equal((NineThirty.AddMinutes(10), (DateTimeOffset?)NineThirty.AddMinutes(50)), (gap.FromUtc, gap.ToUtc));
+    }
+
+    [Fact]
+    public void ANapNotEnded_IsOpenToNow_AndChecksElsewhereDontCount()
+    {
+        var nap = Nap(NineThirty);
+        var check = Check(NineThirty.AddMinutes(10));
+        // Not yet past the interval since the last check: no gap.
+        Assert.Empty(SleepChecks.Gaps([nap, check], 15, NineThirty.AddMinutes(25)));
+        var gap = Assert.Single(SleepChecks.Gaps([nap, check], 15, NineThirty.AddMinutes(40)));
+        Assert.Equal((NineThirty.AddMinutes(10), (DateTimeOffset?)null), (gap.FromUtc, gap.ToUtc));
+        Assert.Equal(TimeSpan.FromMinutes(30), gap.Length(NineThirty.AddMinutes(40)));
+
+        // A check before the nap, or a nap starting after now, counts for nothing; no interval means no gaps.
+        Assert.Single(SleepChecks.Gaps([Check(NineThirty.AddMinutes(-5)), Nap(NineThirty, NineThirty.AddMinutes(20))], 15, NineThirty.AddHours(1)));
+        Assert.Empty(SleepChecks.Gaps([Nap(NineThirty.AddHours(2))], 15, NineThirty));
+        Assert.Empty(SleepChecks.Gaps([Nap(NineThirty, NineThirty.AddHours(2))], null, NineThirty.AddHours(3)));
+    }
 }

@@ -1,0 +1,34 @@
+/* Milestone 3.6, task 1: the inspection dashboard. */
+.inspection-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.inspection-summary {
+    border: 1px solid #cf222e;
+    background: #fff1f0;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    font-weight: 600;
+}
+
+.inspection-list {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.inspection-list li {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    background: #fff;
+}
+
+.inspection-list span {
+    display: block;
+}
