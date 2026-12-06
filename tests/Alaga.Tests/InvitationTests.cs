@@ -123,7 +123,7 @@ public class InvitationTests(AspireAppFixture fixture) : IAsyncLifetime
 
         var options = await owner.GetByLabel("Role").Locator("option").AllTextContentsAsync();
 
-        Assert.Equal(["Educator", "Parent", "Director", "Billing admin", "Owner"], options);
+        Assert.Equal(["Educator", "Parent", "Director", "Regional manager", "Billing admin", "Owner"], options);
     }
 
     [Fact]

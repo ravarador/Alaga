@@ -187,11 +187,14 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
         Assert.Equal([tryMade], saved.Tries);
         foreach (var file in Directory.GetFiles(folder))
         {
-            var text = System.Text.Encoding.Latin1.GetString(await File.ReadAllBytesAsync(file));
+            var bytes = await File.ReadAllBytesAsync(file);
+            var text = System.Text.Encoding.Latin1.GetString(bytes);
             Assert.DoesNotContain("Maya", text, StringComparison.Ordinal);
             Assert.DoesNotContain("liams-hash", text, StringComparison.Ordinal);
             Assert.DoesNotContain("Liam", text, StringComparison.Ordinal);
-            Assert.NotEqual('{', text[0]);
+            // Not JSON. (It used to check only that the first byte wasn't "{", which an encrypted
+            // file's random first byte is once in 256 runs.)
+            Assert.ThrowsAny<JsonException>(() => JsonDocument.Parse(bytes));
         }
     }
 

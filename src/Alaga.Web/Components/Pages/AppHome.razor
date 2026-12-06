@@ -9,6 +9,7 @@
 @inject IDbContextFactory<AlagaDbContext> DbFactory
 @inject StaffCredentialService CredentialData
 @inject Alaga.Web.Setup.GetStartedService GetStarted
+@inject CurrentUser CurrentUser
 @using Alaga.Web.Setup
 
 <PageTitle>Today · @Product.Name</PageTitle>
@@ -67,7 +68,12 @@
     {
         // Read through the signed-in person's tenant scope: only their organisation's centres come back.
         await using var db = await DbFactory.CreateDbContextAsync();
-        centres = await db.Centres.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
+        // Someone with an organisation-wide role sees every centre; anyone else the centres their
+        // roles are at, such as a regional manager's region (Milestone 4.3, task 1).
+        var roles = AlagaClaims.RolesOf(CurrentUser.User);
+        var everyCentre = roles.Any(r => r.CentreId is null);
+        var own = roles.Where(r => r.CentreId is not null).Select(r => r.CentreId!.Value).Distinct().ToList();
+        centres = await db.Centres.AsNoTracking().Where(c => everyCentre || own.Contains(c.Id)).OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
         setup = await GetStarted.ProgressAsync();
         credentialAlerts = await CredentialData.AlertsAsync();
     }

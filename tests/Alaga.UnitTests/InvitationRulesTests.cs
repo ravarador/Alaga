@@ -52,7 +52,7 @@ public class InvitationRulesTests
     public void Director_CantInviteToAnotherCentre()
     {
         Assert.Equal(
-            "You can only invite people to a centre you direct.",
+            "You can only invite people to a centre you look after.",
             InvitationRules.Refusal(As(Role.Director, OwnCentre), Role.Educator, OtherCentre));
     }
 
@@ -76,6 +76,52 @@ public class InvitationRulesTests
 
         Assert.Empty(InvitationRules.RolesFor(user));
         Assert.NotNull(InvitationRules.Refusal(user, Role.Parent, OwnCentre));
+    }
+
+    // Milestone 4.3, task 1: regional managers.
+    private static readonly Guid ThirdCentre = new("77777777-7777-4777-8777-777777777777");
+
+    private static ClaimsPrincipal RegionalManager(params Guid[] centres) =>
+        new(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+             .. centres.Select(c => new Claim(AlagaClaims.Role, AlagaClaims.RoleValue(Role.RegionalManager, c)))],
+            authenticationType: "Identity.Application"));
+
+    [Fact]
+    public void Owner_InvitesARegionalManager_ToEachOfTheirCentres_NotTheWholeOrganisation()
+    {
+        Assert.Contains(Role.RegionalManager, InvitationRules.RolesFor(As(Role.Owner)));
+        Assert.Null(InvitationRules.Refusal(As(Role.Owner), Role.RegionalManager, OwnCentre));
+        Assert.Equal("Choose the centre this person will be regional manager at.", InvitationRules.Refusal(As(Role.Owner), Role.RegionalManager, null));
+    }
+
+    [Fact]
+    public void ARegionalManager_InvitesCentreStaff_AtTheirCentresOnly()
+    {
+        var manager = RegionalManager(OwnCentre, OtherCentre);
+
+        Assert.Equal([Role.Educator, Role.Parent, Role.Director], InvitationRules.RolesFor(manager));
+        Assert.Equal(new HashSet<Guid> { OwnCentre, OtherCentre }, InvitationRules.CentresFor(manager));
+        Assert.Null(InvitationRules.Refusal(manager, Role.Director, OtherCentre));
+        Assert.Equal("You can only invite people to a centre you look after.", InvitationRules.Refusal(manager, Role.Educator, ThirdCentre));
+        Assert.NotNull(InvitationRules.Refusal(manager, Role.RegionalManager, OwnCentre));
+        Assert.NotNull(InvitationRules.Refusal(manager, Role.Owner, null));
+    }
+
+    [Fact]
+    public void ARegionalManager_SeesTheAuditLogOfTheirCentres()
+    {
+        Assert.Equal(new HashSet<Guid> { OwnCentre, OtherCentre }, Alaga.Web.Auditing.AuditLogAccess.CentresFor(RegionalManager(OwnCentre, OtherCentre)));
+    }
+
+    [Theory]
+    [InlineData(new string[0], "")]
+    [InlineData(new[] { "Maple" }, "Maple")]
+    [InlineData(new[] { "Maple", "Oak" }, "Maple and Oak")]
+    [InlineData(new[] { "Maple", "Oak", "Pine" }, "Maple, Oak and Pine")]
+    public void CentreNames_AreListedInWords(string[] names, string expected)
+    {
+        Assert.Equal(expected, RoleNames.List(names));
     }
 
     [Fact]

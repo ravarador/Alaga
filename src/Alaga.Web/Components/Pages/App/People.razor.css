@@ -56,3 +56,30 @@ th, td {
     padding: 0.4rem 0.6rem;
     border-bottom: 1px solid #d0d7de;
 }
+
+/* Milestone 4.3, task 1: a regional manager's centres, one tick each. */
+.invite ::deep fieldset.centres {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    padding: 0.5rem 0.8rem 0.7rem;
+    margin: 0;
+}
+
+.invite ::deep fieldset.centres legend {
+    font-weight: 600;
+    padding: 0 0.3rem;
+}
+
+.invite ::deep label.centre {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.invite ::deep label.centre input {
+    padding: 0;
+}

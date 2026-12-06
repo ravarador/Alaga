@@ -1088,7 +1088,8 @@ public static class AuditLogAccess
         {
             return null;
         }
-        return roles.Where(r => r.Role == Role.Director && r.CentreId is not null).Select(r => r.CentreId!.Value).ToHashSet();
+        // A director sees their centre's entries; a regional manager each of theirs (Milestone 4.3, task 1).
+        return roles.Where(r => r.Role is Role.Director or Role.RegionalManager && r.CentreId is not null).Select(r => r.CentreId!.Value).ToHashSet();
     }
 }
 
