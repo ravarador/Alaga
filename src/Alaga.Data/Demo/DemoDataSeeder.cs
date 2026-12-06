@@ -306,6 +306,33 @@ public class DemoDataSeeder(
         }
         await db.SaveChangesAsync(cancellationToken);
 
+        // Observations (Milestone 3.1, task 5): each one once, by its id, when its children are there.
+        var observed = await db.Observations
+            .Where(o => o.OrganisationId == DemoData.OrganisationId)
+            .Select(o => o.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var demo in DemoData.Observations.Where(o => !observed.Contains(o.Id) && o.Children.All(c => existing.Contains(c.Id))))
+        {
+            var observation = new Observation
+            {
+                Id = demo.Id,
+                OrganisationId = DemoData.OrganisationId,
+                CentreId = DemoData.CentreId,
+                ObservedOn = today.AddDays(-demo.DaysAgo),
+                Text = demo.Text,
+                Foundations = demo.Foundations,
+                SharedWithFamily = demo.SharedWithFamily,
+                RecordedAtUtc = now,
+                RecordedByName = "Demo data",
+            };
+            observation.Children.AddRange(demo.Children.Select(c => new ObservationChild
+            {
+                Id = Guid.NewGuid(), OrganisationId = DemoData.OrganisationId, ObservationId = demo.Id, ChildId = c.Id,
+            }));
+            db.Observations.Add(observation);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
         void AddAlertIfMissing(Guid id, Guid childId, HealthAlertKind kind, string name, bool isSevere, string instructions)
         {
             if (db.HealthAlerts.Any(a => a.Id == id) || !db.Children.Any(c => c.Id == childId))

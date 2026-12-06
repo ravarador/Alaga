@@ -91,7 +91,9 @@ public partial class TabletObservationScreenTests(AspireAppFixture fixture) : IA
             {
                 await office.GotoAsync(WebUrl($"/app/children/{child.Id}"));
                 await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
-                var observation = office.GetByTestId("child-observations").GetByTestId("observation");
+                // The demo data has observations of Maya and Aria too: this one is found by its text.
+                var observation = office.GetByTestId("child-observations").GetByTestId("observation")
+                    .Filter(new() { HasText = "Built a ramp from blocks and took turns rolling cars down it." });
                 await Assertions.Expect(observation).ToHaveCountAsync(1);
                 await Assertions.Expect(observation.GetByTestId("observation-text")).ToHaveTextAsync("Built a ramp from blocks and took turns rolling cars down it.");
                 await Assertions.Expect(observation.GetByTestId("observation-foundation")).ToHaveTextAsync(["Belonging", "Engagement"]);
