@@ -18,7 +18,7 @@ public static class TabletRules
     public static readonly TimeSpan LockoutLength = PinRules.LockoutLength;
 
     public static string LockedOutMessage =>
-        $"Too many wrong PINs. You can't unlock this tablet for {LockoutLength.TotalMinutes:0} minutes, unless a director clears it from Tablets.";
+        Alaga.Ratios.Localization.Words.Of("Too many wrong PINs. You can't unlock this tablet for {0:0} minutes, unless a director clears it from Tablets.", LockoutLength.TotalMinutes);
 
     /// <summary>What is wrong with a new PIN, or null when it can be used.</summary>
     public static string? CheckPin(string? pin) => PinRules.CheckPin(pin);

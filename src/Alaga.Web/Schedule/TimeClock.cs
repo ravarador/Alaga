@@ -5,6 +5,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Staff;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Schedule;
 
@@ -63,27 +64,27 @@ public static class TimeClockRules
     public static string? Refusal(ClockState state, TimePunchKind kind) =>
         Next(state).Contains(kind) ? null : state switch
         {
-            ClockState.Out => "You're not clocked in.",
-            ClockState.OnBreak => "You're on a break: end it first.",
-            _ => kind == TimePunchKind.ClockIn ? "You're already clocked in." : "You're not on a break.",
+            ClockState.Out => Words.Of("You're not clocked in."),
+            ClockState.OnBreak => Words.Of("You're on a break: end it first."),
+            _ => kind == TimePunchKind.ClockIn ? Words.Of("You're already clocked in.") : Words.Of("You're not on a break."),
         };
 
     /// <summary>The button: "Clock in".</summary>
     public static string Button(TimePunchKind kind) => kind switch
     {
-        TimePunchKind.ClockIn => "Clock in",
-        TimePunchKind.BreakStart => "Start a break",
-        TimePunchKind.BreakEnd => "End the break",
-        _ => "Clock out",
+        TimePunchKind.ClockIn => Words.Of("Clock in"),
+        TimePunchKind.BreakStart => Words.Of("Start a break"),
+        TimePunchKind.BreakEnd => Words.Of("End the break"),
+        _ => Words.Of("Clock out"),
     };
 
     /// <summary>What happened: "Clocked in".</summary>
     public static string Describe(TimePunchKind kind) => kind switch
     {
-        TimePunchKind.ClockIn => "Clocked in",
-        TimePunchKind.BreakStart => "Break started",
-        TimePunchKind.BreakEnd => "Break ended",
-        _ => "Clocked out",
+        TimePunchKind.ClockIn => Words.Of("Clocked in"),
+        TimePunchKind.BreakStart => Words.Of("Break started"),
+        TimePunchKind.BreakEnd => Words.Of("Break ended"),
+        _ => Words.Of("Clocked out"),
     };
 
     /// <summary>A time at the centre: "7:02 AM" today, "December 5 at 7:02 AM" another day.</summary>
@@ -91,8 +92,8 @@ public static class TimeClockRules
     {
         ArgumentNullException.ThrowIfNull(zone);
         var local = TimeZoneInfo.ConvertTime(utc, zone);
-        var time = local.ToString("h:mm tt", CultureInfo.InvariantCulture);
-        return DateOnly.FromDateTime(local.DateTime) == today ? time : $"{local.ToString("MMMM d", CultureInfo.InvariantCulture)} at {time}";
+        var time = Dates.Format(local, "h:mm tt");
+        return DateOnly.FromDateTime(local.DateTime) == today ? time : Words.Of("{0} at {1}", Dates.Format(local, "MMMM d"), time);
     }
 
     /// <summary>"Clocked in since 7:02 AM", "On a break since 10:15 AM", "Clocked out".</summary>
@@ -101,9 +102,9 @@ public static class TimeClockRules
         ArgumentNullException.ThrowIfNull(status);
         return status switch
         {
-            { State: ClockState.In, SinceUtc: { } since } => $"Clocked in since {At(since, zone, today)}",
-            { State: ClockState.OnBreak, SinceUtc: { } since } => $"On a break since {At(since, zone, today)}",
-            _ => "Clocked out",
+            { State: ClockState.In, SinceUtc: { } since } => Words.Of("Clocked in since {0}", At(since, zone, today)),
+            { State: ClockState.OnBreak, SinceUtc: { } since } => Words.Of("On a break since {0}", At(since, zone, today)),
+            _ => Words.Of("Clocked out"),
         };
     }
 }
@@ -144,7 +145,7 @@ public sealed class TimeClockService(
     {
         if (await SessionAsync(cancellationToken) is not { } session)
         {
-            return Locked;
+            return Words.Of(Locked);
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (await db.TimePunches.AnyAsync(p => p.Id == punchId, cancellationToken))

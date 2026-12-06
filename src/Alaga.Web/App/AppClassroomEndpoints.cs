@@ -58,7 +58,7 @@ public static class AppClassroomEndpoints
         context.RequestServices.GetRequiredService<CurrentUser>().User = context.User;
         if (await AppEndpoints.SessionTabletAsync(context, tablets) is null)
         {
-            return TypedResults.Json(new AppEndpoints.Problem(AppEndpoints.UnknownTablet), statusCode: StatusCodes.Status401Unauthorized);
+            return TypedResults.Json(new AppEndpoints.Problem(Alaga.Ratios.Localization.Words.Of(AppEndpoints.UnknownTablet)), statusCode: StatusCodes.Status401Unauthorized);
         }
         try
         {

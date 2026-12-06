@@ -7,11 +7,11 @@
 {
     @if (entry.IsLate(Now))
     {
-        <span class="saving late" role="status" data-testid="not-saved" data-waiting="@Description">Not saved yet: waiting for the connection</span>
+        <span class="saving late" role="status" data-testid="not-saved" data-waiting="@Description">@Words.Of("Not saved yet: waiting for the connection")</span>
     }
     else
     {
-        <span class="saving" role="status" data-testid="saving" data-waiting="@Description">Saving…</span>
+        <span class="saving" role="status" data-testid="saving" data-waiting="@Description">@Words.Of("Saving…")</span>
     }
 }
 

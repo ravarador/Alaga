@@ -11,6 +11,7 @@ using Alaga.Web.Photos;
 using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Classroom;
 
@@ -35,7 +36,7 @@ public sealed class ServerClassroomStore(
     Medications.MedicationService? medications = null,
     Observations.ObservationService? observations = null) : IClassroomStore
 {
-    private const string LockedMessage = "This tablet was locked or is no longer registered.";
+    private static string LockedMessage => Words.Of("This tablet was locked or is no longer registered.");
 
     public async Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default)
     {
@@ -143,7 +144,7 @@ public sealed class ServerClassroomStore(
                 entry.ChildId, entry.StaffMemberId, entry.RoomId, entry.Note, PickedUpByContactId: entry.PickedUpBy),
             cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
-            ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
+            ? ClassroomSaveResult.Refuse(result.Reason ?? Words.Of("The server refused it."))
             : ClassroomSaveResult.Ok;
     }
 
@@ -154,7 +155,7 @@ public sealed class ServerClassroomStore(
         var centreId = await RequireSessionAsync(cancellationToken);
         if (reports is null)
         {
-            return ClassroomSaveResult.Refuse("Daily reports aren't available here.");
+            return ClassroomSaveResult.Refuse(Words.Of("Daily reports aren't available here."));
         }
         var result = await reports.RecordAsync(
             new ReportEntryInput(
@@ -163,7 +164,7 @@ public sealed class ServerClassroomStore(
                 entry.Bathroom, entry.Mood, entry.TemperatureC, entry.Supply, entry.Position),
             cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
-            ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
+            ? ClassroomSaveResult.Refuse(result.Reason ?? Words.Of("The server refused it."))
             : ClassroomSaveResult.Ok;
     }
 
@@ -174,11 +175,11 @@ public sealed class ServerClassroomStore(
         var centreId = await RequireSessionAsync(cancellationToken);
         if (classroomPhotos is null)
         {
-            return ClassroomSaveResult.Refuse("Photos aren't available here.");
+            return ClassroomSaveResult.Refuse(Words.Of("Photos aren't available here."));
         }
         var result = await classroomPhotos.SaveAsync(centreId, photo, cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
-            ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
+            ? ClassroomSaveResult.Refuse(result.Reason ?? Words.Of("The server refused it."))
             : ClassroomSaveResult.Ok;
     }
 
@@ -187,11 +188,11 @@ public sealed class ServerClassroomStore(
         var centreId = await RequireSessionAsync(cancellationToken);
         if (classroomPhotos is null)
         {
-            return ClassroomSaveResult.Refuse("Photos aren't available here.");
+            return ClassroomSaveResult.Refuse(Words.Of("Photos aren't available here."));
         }
         var result = await classroomPhotos.RemoveAsync(centreId, photoId, cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
-            ? ClassroomSaveResult.Refuse(result.Reason ?? "The server refused it.")
+            ? ClassroomSaveResult.Refuse(result.Reason ?? Words.Of("The server refused it."))
             : ClassroomSaveResult.Ok;
     }
 
@@ -207,7 +208,7 @@ public sealed class ServerClassroomStore(
         await RequireSessionAsync(cancellationToken);
         if (messages is null)
         {
-            return ClassroomSaveResult.Refuse("Messages aren't available here.");
+            return ClassroomSaveResult.Refuse(Words.Of("Messages aren't available here."));
         }
         return await messages.SendFromCentreAsync(childId, text, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)
@@ -221,7 +222,7 @@ public sealed class ServerClassroomStore(
         var centreId = await RequireSessionAsync(cancellationToken);
         if (incidents is null)
         {
-            return ClassroomSaveResult.Refuse("Incident reports aren't available here.");
+            return ClassroomSaveResult.Refuse(Words.Of("Incident reports aren't available here."));
         }
         return await incidents.RecordAsync(centreId, incident, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)
@@ -235,7 +236,7 @@ public sealed class ServerClassroomStore(
         var centreId = await RequireSessionAsync(cancellationToken);
         if (medications is null)
         {
-            return ClassroomSaveResult.Refuse("Medication isn't available here.");
+            return ClassroomSaveResult.Refuse(Words.Of("Medication isn't available here."));
         }
         return await medications.RecordDoseAsync(centreId, dose, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)
@@ -249,7 +250,7 @@ public sealed class ServerClassroomStore(
         var centreId = await RequireSessionAsync(cancellationToken);
         if (observations is null)
         {
-            return ClassroomSaveResult.Refuse("Observations aren't available here.");
+            return ClassroomSaveResult.Refuse(Words.Of("Observations aren't available here."));
         }
         return await observations.RecordAsync(centreId, observation, classroomPhotos, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)

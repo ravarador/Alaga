@@ -10,7 +10,7 @@
    room screen itself lives in Alaga.Shared and talks only to IClassroomStore. Lock is a plain form
    post, because ending the tablet session clears a cookie. *@
 
-<PageTitle>Classroom · @Product.Name</PageTitle>
+<PageTitle>@L["Classroom"] · @Product.Name</PageTitle>
 
 <AuthorizeView Policy="@TabletAuthentication.Policy">
     <Authorized>
@@ -18,12 +18,12 @@
         <header class="tablet-header">
             <div>
                 <h1 data-testid="tablet-unlocked-as">@AlagaClaims.DisplayNameOf(context.User)</h1>
-                <p class="muted" data-testid="tablet-name">Unlocked on @TabletClaims.TabletNameOf(context.User)</p>
+                <p class="muted" data-testid="tablet-name">@L["Unlocked on {0}", TabletClaims.TabletNameOf(context.User) ?? ""]</p>
             </div>
             <TimeClock />
             <form method="post" action="/tablet/lock">
                 <AntiforgeryToken />
-                <button type="submit">Lock</button>
+                <button type="submit">@L["Lock"]</button>
             </form>
         </header>
         <TimeOff />

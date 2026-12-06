@@ -7,16 +7,16 @@
    form is shown, so a request sent twice is recorded once. *@
 
 <details class="time-off" data-testid="time-off">
-    <summary>Time off@(Summary)</summary>
+    <summary>@L["Time off"]@(Summary)</summary>
     @if (mine is null)
     {
-        <p class="muted">Loading your time off…</p>
+        <p class="muted">@L["Loading your time off…"]</p>
     }
     else
     {
         @if (mine.Requests.Count == 0)
         {
-            <p class="muted" data-testid="time-off-none">You haven't asked for any time off to come.</p>
+            <p class="muted" data-testid="time-off-none">@L["You haven't asked for any time off to come."]</p>
         }
         else
         {
@@ -36,18 +36,18 @@
         }
         <form class="time-off-form" data-testid="time-off-form" @onsubmit="AskAsync">
             <label>
-                First day off
+                @L["First day off"]
                 <input type="date" @bind="firstDay" min="@mine.Today.ToString("yyyy-MM-dd")" />
             </label>
             <label>
-                Last day off
+                @L["Last day off"]
                 <input type="date" @bind="lastDay" min="@mine.Today.ToString("yyyy-MM-dd")" />
             </label>
             <label class="note">
-                Note for the director (optional)
+                @L["Note for the director (optional)"]
                 <input type="text" @bind="note" maxlength="@TimeOffRequest.MaxNoteLength" />
             </label>
-            <button type="submit" disabled="@busy">Ask for time off</button>
+            <button type="submit" disabled="@busy">@L["Ask for time off"]</button>
         </form>
         @if (problems.Count > 0)
         {
@@ -76,7 +76,7 @@
     private bool busy;
 
     private string Summary => mine?.Requests.Count(r => r.State == TimeOffState.Requested) is int waiting and > 0
-        ? $" ({waiting} waiting)"
+        ? " " + L["({0} waiting)", waiting]
         : "";
 
     protected override async Task OnInitializedAsync() => mine = await TimeOffData.MineAsync();
@@ -90,7 +90,7 @@
             problems = await TimeOffData.RequestAsync(requestId, new TimeOffInput(firstDay, lastDay ?? firstDay, note));
             if (problems.Count == 0)
             {
-                message = $"Asked for {TimeOffRules.Days(firstDay!.Value, (lastDay ?? firstDay).Value)}. The director will decide.";
+                message = L["Asked for {0}. The director will decide.", TimeOffRules.Days(firstDay!.Value, (lastDay ?? firstDay).Value)];
                 requestId = Guid.NewGuid();
                 firstDay = lastDay = null;
                 note = null;

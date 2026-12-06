@@ -55,24 +55,24 @@ public static class ObservationRules
         var problems = new List<string>();
         if (observedOn is null)
         {
-            problems.Add("Choose the day you saw it.");
+            problems.Add(Words.Of("Choose the day you saw it."));
         }
         else if (observedOn > today)
         {
-            problems.Add("The day can't be in the future.");
+            problems.Add(Words.Of("The day can't be in the future."));
         }
         if (string.IsNullOrWhiteSpace(text))
         {
-            problems.Add("Write what you saw.");
+            problems.Add(Words.Of("Write what you saw."));
         }
         else if (text.Trim().Length > MaxTextLength)
         {
-            problems.Add($"What you saw can be at most {MaxTextLength} characters.");
+            problems.Add(Words.Of("What you saw can be at most {0} characters.", MaxTextLength));
         }
         if ((foundations & ~(LearningFoundation.Belonging | LearningFoundation.WellBeing | LearningFoundation.Engagement | LearningFoundation.Expression)) != 0
             || foundations == LearningFoundation.None)
         {
-            problems.Add("Choose at least one foundation it shows.");
+            problems.Add(Words.Of("Choose at least one foundation it shows."));
         }
         return problems;
     }

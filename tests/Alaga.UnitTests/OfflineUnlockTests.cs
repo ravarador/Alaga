@@ -251,4 +251,37 @@ public class OfflineUnlockTests
         Assert.Single(copy.Tries);
         Assert.Equal(new UnlockAnswer(false, false, ApiClassroomStore.UnknownTablet, Gone: true), await tablet.UnlockAsync(Liam, "1357"));
     }
+
+    [Fact]
+    public async Task InFrench_TheOfflineLockScreenSpeaksFrench_AndAFrenchGoneMessageStillMeansGone()
+    {
+        var before = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("fr-CA");
+        try
+        {
+            var (tablet, server, _, _) = NewTablet(Pins());
+            server.Offline = true;
+            Assert.Equal("Pas de connexion : votre NIP est vérifié sur cette tablette.", (await tablet.LockScreenAsync()).Message);
+            Assert.Equal(new UnlockAnswer(false, true, "Ce NIP n'est pas le bon. Réessayez."), await tablet.UnlockAsync(Liam, "0000"));
+
+            // The server answers in the tablet's language (the Alaga-Language header): the French
+            // words for an unknown tablet still make the tablet forget its day.
+            (tablet, server, var copy, _) = NewTablet(Pins());
+            string? asked = null;
+            var french = Alaga.Ratios.Localization.Words.Of(ApiClassroomStore.UnknownTablet);
+            Assert.StartsWith("Cette tablette n'est pas enregistrée", french, StringComparison.Ordinal);
+            server.Answer = request =>
+            {
+                asked = request.Headers.TryGetValues(ApiClassroomStore.LanguageHeader, out var values) ? values.Single() : null;
+                return Json(new { message = french }, HttpStatusCode.Unauthorized);
+            };
+            Assert.Equal(new UnlockAnswer(false, false, french, Gone: true), await tablet.UnlockAsync(Liam, "1357"));
+            Assert.Equal("fr", asked);
+            Assert.Null(copy.Pins);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = before;
+        }
+    }
 }

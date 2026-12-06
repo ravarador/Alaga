@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
+using Alaga.Ratios.Localization;
 using Microsoft.AspNetCore.Identity;
 
 namespace Alaga.Shared.Classroom;
@@ -58,7 +59,7 @@ public static class OfflineUnlock
     public const string ChooseYourName = "Choose your name from the list.";
 
     public static string LockedOut =>
-        $"Too many wrong PINs. You can't unlock this tablet for {PinRules.LockoutLength.TotalMinutes:0} minutes.";
+        Words.Of("Too many wrong PINs. You can't unlock this tablet for {0:0} minutes.", PinRules.LockoutLength.TotalMinutes);
 
     public const string Expired =
         "This tablet has had no connection for more than 24 hours, so it can't be unlocked offline. Connect it to the internet.";
@@ -89,11 +90,11 @@ public static class OfflineUnlock
         ArgumentNullException.ThrowIfNull(verifier);
         if (HasExpired(pins, nowUtc))
         {
-            return new(OfflineUnlockOutcome.Expired, Expired, null);
+            return new(OfflineUnlockOutcome.Expired, Words.Of(Expired), null);
         }
         if (pins.Staff.FirstOrDefault(s => s.Id == staffMemberId) is not { } kept)
         {
-            return new(OfflineUnlockOutcome.UnknownStaff, ChooseYourName, null);
+            return new(OfflineUnlockOutcome.UnknownStaff, Words.Of(ChooseYourName), null);
         }
         LocalTry Try(TabletUnlockOutcome outcome) => new(Guid.NewGuid(), staffMemberId, outcome, nowUtc);
 
@@ -109,7 +110,7 @@ public static class OfflineUnlock
         }
         var wrong = Try(TabletUnlockOutcome.WrongPin);
         var nowLocked = PinRules.LockedUntil([.. tries, new PinTry(wrong.Outcome, nowUtc, Offline: true)], nowUtc, offlineUnlocksCount: true) is not null;
-        return new(nowLocked ? OfflineUnlockOutcome.LockedOut : OfflineUnlockOutcome.WrongPin, nowLocked ? LockedOut : WrongPin, wrong);
+        return new(nowLocked ? OfflineUnlockOutcome.LockedOut : OfflineUnlockOutcome.WrongPin, nowLocked ? LockedOut : Words.Of(WrongPin), wrong);
     }
 }
 
@@ -221,16 +222,16 @@ public sealed class AppTablet : ApiClassroomStore.ISession
             var pins = (await copy.ReadAsync(cancellationToken)).Pins;
             if (pins is null)
             {
-                return new LockScreen(LockScreenState.Unavailable, null, null, [], NothingKept);
+                return new LockScreen(LockScreenState.Unavailable, null, null, [], Words.Of(NothingKept));
             }
             if (OfflineUnlock.HasExpired(pins, time.GetUtcNow()))
             {
                 await copy.ForgetAsync(cancellationToken);
-                return new LockScreen(LockScreenState.Unavailable, pins.CentreName, pins.TabletName, [], OfflineUnlock.Expired);
+                return new LockScreen(LockScreenState.Unavailable, pins.CentreName, pins.TabletName, [], Words.Of(OfflineUnlock.Expired));
             }
             return new LockScreen(LockScreenState.Offline, pins.CentreName, pins.TabletName,
                 pins.Staff.Select(s => new LockScreenPerson(s.Id, s.FullName)).OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
-                OfflineNotice);
+                Words.Of(OfflineNotice));
         }
     }
 
@@ -244,7 +245,7 @@ public sealed class AppTablet : ApiClassroomStore.ISession
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
                 var message = await MessageOfAsync(response, cancellationToken);
-                if (message == ApiClassroomStore.UnknownTablet)
+                if (ApiClassroomStore.IsUnknownTablet(message))
                 {
                     await GoneAsync(message, cancellationToken);
                     return new UnlockAnswer(false, false, message, Gone: true);
@@ -272,7 +273,7 @@ public sealed class AppTablet : ApiClassroomStore.ISession
             var saved = await copy.ReadAsync(cancellationToken);
             if (saved.Pins is null)
             {
-                return new UnlockAnswer(false, true, NothingKept);
+                return new UnlockAnswer(false, true, Words.Of(NothingKept));
             }
             check = OfflineUnlock.Check(saved.Pins, saved.Tries, staffMember, pin, time.GetUtcNow(), verifier);
             if (check.Try is { } made)
@@ -314,7 +315,7 @@ public sealed class AppTablet : ApiClassroomStore.ISession
     {
         if (staffMemberId is not { } member)
         {
-            throw new ClassroomLockedException(Locked);
+            throw new ClassroomLockedException(Words.Of(Locked));
         }
         if (token is not null)
         {
@@ -327,7 +328,7 @@ public sealed class AppTablet : ApiClassroomStore.ISession
         {
             var message = await MessageOfAsync(response, cancellationToken);
             Lock();
-            if (message == ApiClassroomStore.UnknownTablet)
+            if (ApiClassroomStore.IsUnknownTablet(message))
             {
                 await GoneAsync(message, cancellationToken);
             }
@@ -457,6 +458,7 @@ public sealed class AppTablet : ApiClassroomStore.ISession
     {
         using var request = new HttpRequestMessage(method, ApiClassroomStore.Prefix + path);
         request.Headers.Add(ApiClassroomStore.DeviceHeader, deviceCredential);
+        request.Headers.Add(ApiClassroomStore.LanguageHeader, ApiClassroomStore.Language);
         if (bearer is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
@@ -470,10 +472,10 @@ public sealed class AppTablet : ApiClassroomStore.ISession
 
     private static async Task<string> MessageOfAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
         response.Content.Headers.ContentType?.MediaType == "application/json"
-            ? (await response.Content.ReadFromJsonAsync<Problem>(cancellationToken))?.Message ?? Locked
-            : Locked;
+            ? (await response.Content.ReadFromJsonAsync<Problem>(cancellationToken))?.Message ?? Words.Of(Locked)
+            : Words.Of(Locked);
 
-    private const string Locked = "This tablet is locked.";
+    public const string Locked = "This tablet is locked.";
 
     /// <summary>No connection, a timeout, or a server error: anything that sending again later may fix.</summary>
     private static bool IsConnectionProblem(Exception e, CancellationToken cancellationToken) =>

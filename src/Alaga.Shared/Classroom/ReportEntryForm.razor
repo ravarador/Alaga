@@ -10,7 +10,7 @@
 <div class="report-form" data-testid="report-form">
     @if (Existing is null)
     {
-        <label for="@Id("kind")">What</label>
+        <label for="@Id("kind")">@Words.Of("What")</label>
         <select id="@Id("kind")" value="@kind" @onchange="ChangeKind">
             @foreach (var option in Kinds)
             {
@@ -22,51 +22,53 @@
     @switch (kind)
     {
         case ReportEntryKind.Meal:
-            <label for="@Id("meal")">Which meal</label>
+            <label for="@Id("meal")">@Words.Of("Which meal")</label>
             <select id="@Id("meal")" value="@meal" @onchange="ChangeMeal">
                 @foreach (var option in Enum.GetValues<MealKind>())
                 {
                     <option value="@option">@ReportWords.Meal(option)</option>
                 }
             </select>
-            <label for="@Id("eaten")">How much was eaten</label>
+            <label for="@Id("eaten")">@Words.Of("How much was eaten")</label>
             <select id="@Id("eaten")" @bind="eaten">
-                <option value="">Choose</option>
+                <option value="">@Words.Of("Choose")</option>
                 @foreach (var option in Enum.GetValues<AmountEaten>())
                 {
                     <option value="@option">@Capital(ReportWords.Eaten(option))</option>
                 }
             </select>
-            <label for="@Id("text")">Food (optional)</label>
+            <label for="@Id("text")">@Words.Of("Food (optional)")</label>
             <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
             @if (prefilled is not null && text == prefilled)
             {
-                <p class="hint" data-testid="menu-prefilled">From today's menu.</p>
+                <p class="hint" data-testid="menu-prefilled">@Words.Of("From today's menu.")</p>
             }
             @* Milestone 2.6, task 1: a food that may go against a child's allergy or dietary need. *@
             @foreach (var (name, conflict) in Conflicts())
             {
                 <p class="@(conflict.IsSevere ? "conflict severe" : "conflict")" role="alert" data-testid="menu-conflict-warning">
-                    Check before serving: @name has @(conflict.IsSevere ? "a severe " : "a ")@conflict.Kind.ToLowerInvariant(), @conflict.AlertName ("@conflict.Word").
+                    @(conflict.IsSevere
+                        ? Words.Of("Check before serving: {0} has a severe {1}, {2} (\"{3}\").", name, Words.Of(conflict.Kind).ToLowerInvariant(), conflict.AlertName, conflict.Word)
+                        : Words.Of("Check before serving: {0} has a {1}, {2} (\"{3}\").", name, Words.Of(conflict.Kind).ToLowerInvariant(), conflict.AlertName, conflict.Word))
                 </p>
             }
             break;
         case ReportEntryKind.Drink:
-            <label for="@Id("ml")">Amount (ml)</label>
+            <label for="@Id("ml")">@Words.Of("Amount (ml)")</label>
             <input id="@Id("ml")" type="number" min="1" max="@ReportEntryRules.MaxDrinkMl" inputmode="numeric" @bind="amountMl" />
-            <label for="@Id("text")">Drink (optional)</label>
+            <label for="@Id("text")">@Words.Of("Drink (optional)")</label>
             <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
             break;
         case ReportEntryKind.Nap:
-            <label for="@Id("asleep")">Fell asleep</label>
+            <label for="@Id("asleep")">@Words.Of("Fell asleep")</label>
             <input id="@Id("asleep")" type="time" value="@asleep" @onchange="e => asleep = e.Value?.ToString()" />
-            <label for="@Id("woke")">Woke (leave empty while still asleep)</label>
+            <label for="@Id("woke")">@Words.Of("Woke (leave empty while still asleep)")</label>
             <input id="@Id("woke")" type="time" value="@woke" @onchange="e => woke = e.Value?.ToString()" />
             break;
         case ReportEntryKind.Diaper or ReportEntryKind.Toilet:
-            <label for="@Id("bathroom")">What happened</label>
+            <label for="@Id("bathroom")">@Words.Of("What happened")</label>
             <select id="@Id("bathroom")" @bind="bathroom">
-                <option value="">Choose</option>
+                <option value="">@Words.Of("Choose")</option>
                 @foreach (var option in kind == ReportEntryKind.Diaper ? ReportEntryRules.DiaperResults : ReportEntryRules.ToiletResults)
                 {
                     <option value="@option">@Capital(ReportWords.Bathroom(option))</option>
@@ -74,9 +76,9 @@
             </select>
             break;
         case ReportEntryKind.Mood:
-            <label for="@Id("mood")">Mood</label>
+            <label for="@Id("mood")">@Words.Of("Mood")</label>
             <select id="@Id("mood")" @bind="mood">
-                <option value="">Choose</option>
+                <option value="">@Words.Of("Choose")</option>
                 @foreach (var option in Enum.GetValues<Mood>())
                 {
                     <option value="@option">@Capital(ReportWords.Mood(option))</option>
@@ -84,25 +86,25 @@
             </select>
             break;
         case ReportEntryKind.Health:
-            <label for="@Id("temperature")">Temperature in °C (optional)</label>
+            <label for="@Id("temperature")">@Words.Of("Temperature in °C (optional)")</label>
             <input id="@Id("temperature")" type="number" step="0.1" min="@ReportEntryRules.MinTemperatureC" max="@ReportEntryRules.MaxTemperatureC" inputmode="decimal" @bind="temperature" />
-            <label for="@Id("text")">Note (optional)</label>
+            <label for="@Id("text")">@Words.Of("Note (optional)")</label>
             <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
             break;
         case ReportEntryKind.SupplyAlert:
-            <label for="@Id("supply")">What to bring</label>
+            <label for="@Id("supply")">@Words.Of("What to bring")</label>
             <select id="@Id("supply")" @bind="supply">
-                <option value="">Choose</option>
+                <option value="">@Words.Of("Choose")</option>
                 @foreach (var option in Enum.GetValues<Supply>())
                 {
                     <option value="@option">@Capital(ReportWords.Supply(option))</option>
                 }
             </select>
-            <label for="@Id("text")">@(supply == Supply.Other ? "Say what" : "Note (optional)")</label>
+            <label for="@Id("text")">@(supply == Supply.Other ? Words.Of("Say what") : Words.Of("Note (optional)"))</label>
             <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
             break;
         default:
-            <label for="@Id("text")">@(kind == ReportEntryKind.Activity ? "What they did" : "Note")</label>
+            <label for="@Id("text")">@(kind == ReportEntryKind.Activity ? Words.Of("What they did") : Words.Of("Note"))</label>
             <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
             break;
     }
@@ -113,7 +115,7 @@
     }
     <div class="report-form-actions">
         <button type="button" @onclick="SaveAsync">@SaveLabel</button>
-        <button type="button" class="secondary" @onclick="OnCancel">Cancel</button>
+        <button type="button" class="secondary" @onclick="OnCancel">@Words.Of("Cancel")</button>
     </div>
 </div>
 
@@ -172,7 +174,7 @@
     private string Id(string field) => $"{IdPrefix}-{field}";
 
     private string SaveLabel =>
-        Existing is not null ? "Save the change" : ForCount > 1 ? $"Save for {ForCount} children" : "Save";
+        Existing is not null ? Words.Of("Save the change") : ForCount > 1 ? Words.Of("Save for {0} children", ForCount) : Words.Of("Save");
 
     protected override void OnParametersSet()
     {
@@ -253,7 +255,7 @@
         {
             if (ParseTime(asleep) is not { } asleepAt)
             {
-                error = "Enter when the child fell asleep.";
+                error = Words.Of("Enter when the child fell asleep.");
                 return;
             }
             started = State.ToUtc(asleepAt);
@@ -261,7 +263,7 @@
             {
                 if (ParseTime(woke) is not { } wokeAt)
                 {
-                    error = "Enter when the child woke, or leave it empty.";
+                    error = Words.Of("Enter when the child woke, or leave it empty.");
                     return;
                 }
                 ended = State.ToUtc(wokeAt);

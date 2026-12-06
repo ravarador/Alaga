@@ -1,5 +1,6 @@
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Ratios;
 
@@ -105,10 +106,12 @@ public static class RatioGuard
         // R1.
         if (counting < required)
         {
-            var reduced = reducedUntil is null ? "" : $", even at the reduced ratio of {ratioStaff}:{ratioChildren}";
             findings.Add(new Finding(
                 "R1",
-                $"{room.RoomName} needs {required} staff for {Count(childCount, "child", "children")}{reduced}; {counting} signed in.",
+                reducedUntil is null
+                    ? Words.Of("{0} needs {1} staff for {2}; {3} signed in.", room.RoomName, required, Children(childCount), counting)
+                    : Words.Of("{0} needs {1} staff for {2}, even at the reduced ratio of {3}:{4}; {5} signed in.",
+                        room.RoomName, required, Children(childCount), ratioStaff, ratioChildren, counting),
                 reducedUntil is null ? RatioSource : ReducedSource));
             if (reducedUntil is null && WhyNotReduced(room, applied) is { } why)
             {
@@ -121,7 +124,7 @@ public static class RatioGuard
         {
             findings.Add(new Finding(
                 "R2",
-                $"{room.RoomName} has {Count(childCount, "child", "children")}; {Article(AgeGroupNames.Describe(applied.AgeGroup))} group may have at most {applied.MaxGroupSize}.",
+                Words.Of("{0} has {1}; {2} may have at most {3}.", room.RoomName, Children(childCount), AgeGroupNames.Group(applied.AgeGroup), applied.MaxGroupSize),
                 RatioSource));
         }
 
@@ -155,10 +158,11 @@ public static class RatioGuard
         {
             return new PremisesVerdict(RoomState.Ok, required, adultsPresent, null);
         }
-        var children = Count(infants + otherChildren, "child", "children");
+        var children = Children(infants + otherChildren);
         return new PremisesVerdict(RoomState.Over, required, adultsPresent, new Finding(
             "R6",
-            $"The centre needs at least {Count(required, "adult", "adults")} on the premises for {children}; {adultsPresent} {(adultsPresent == 1 ? "is" : "are")} here.",
+            Words.Of("The centre needs at least {0} on the premises for {1}; {2}.",
+                Count(required, Words.Of("{0} adult"), Words.Of("{0} adults")), children, Count(adultsPresent, Words.Of("{0} is here"), Words.Of("{0} are here"))),
             PremisesSource));
     }
 
@@ -179,7 +183,8 @@ public static class RatioGuard
         }
         return new QualifiedCheck(false, enrolled, staff, needed, qualifiedEmployed, new Finding(
             "R7",
-            $"{roomName} needs {Count(needed, "qualified staff member", "qualified staff")} for {Count(enrolled, "child", "children")} enrolled; {qualifiedEmployed} assigned.",
+            Words.Of("{0} needs {1} for {2} enrolled; {3} assigned.",
+                roomName, Count(needed, Words.Of("{0} qualified staff member"), Words.Of("{0} qualified staff")), Children(enrolled), qualifiedEmployed),
             QualifiedSource));
     }
 
@@ -205,21 +210,21 @@ public static class RatioGuard
         {
             findings.Add(new Finding(
                 "R9",
-                $"{room.RoomName} needs {required} staff for {Count(childCount, "child", "children")}, {under24} under 24 months; {counting} signed in.",
+                Words.Of("{0} needs {1} staff for {2}, {3} under 24 months; {4} signed in.", room.RoomName, required, Children(childCount), under24, counting),
                 FamilySource));
         }
         if (childCount > rule.MaxChildren)
         {
             findings.Add(new Finding(
                 "R9",
-                $"{room.RoomName} has {Count(childCount, "child", "children")}; a family age group may have at most {rule.MaxChildren}.",
+                Words.Of("{0} has {1}; a family age group may have at most {2}.", room.RoomName, Children(childCount), rule.MaxChildren),
                 FamilySource));
         }
         if (under24 > rule.MaxUnder24Months)
         {
             findings.Add(new Finding(
                 "R9",
-                $"{room.RoomName} has {under24} children under 24 months; a family age group may have at most {rule.MaxUnder24Months}.",
+                Words.Of("{0} has {1} children under 24 months; a family age group may have at most {2}.", room.RoomName, under24, rule.MaxUnder24Months),
                 FamilySource));
         }
         AddWhoCounts(room.Adults, room.SupervisorCounts, childCount, findings);
@@ -256,15 +261,16 @@ public static class RatioGuard
             return own;
         }
         var youngest = GroupFor(rules, younger.Min(c => c.AgeMonths)) ?? own;
-        var ownWords = AgeGroupNames.Describe(own.AgeGroup);
+        var ownGroup = AgeGroupNames.Group(own.AgeGroup);
         var youngestWords = AgeGroupNames.Describe(youngest.AgeGroup);
-        var youngerText = Count(younger.Count, "child", "children") + $" younger than {Article(ownWords)} group";
+        var youngerText = Words.Of("{0} younger than {1}", Children(younger.Count), ownGroup);
 
         if (room.MixedAgeApproval is null || own.MixedAgePercent is null)
         {
             findings.Add(new Finding(
                 "R8",
-                $"{room.RoomName} has {youngerText}. {Capitalised(Article(ownWords))} group may include younger children only with the Ministry director's approval; until then {youngestWords} rules apply to the whole room.",
+                Words.Of("{0} has {1}. {2} may include younger children only with the Ministry director's approval; until then {3} rules apply to the whole room.",
+                    room.RoomName, youngerText, Capitalised(ownGroup), youngestWords),
                 MixedAgeSource));
             return youngest;
         }
@@ -276,7 +282,8 @@ public static class RatioGuard
         }
         findings.Add(new Finding(
             "R8",
-            $"{room.RoomName} has {youngerText}, more than the {allowed} its approval allows ({own.MixedAgePercent}% of {room.LicensedCapacity}), so {youngestWords} rules apply to the whole room.",
+            Words.Of("{0} has {1}, more than the {2} its approval allows ({3}% of {4}), so {5} rules apply to the whole room.",
+                room.RoomName, youngerText, allowed, own.MixedAgePercent, room.LicensedCapacity, youngestWords),
             MixedAgeSource,
             IsBreach: false));
         return youngest;
@@ -302,9 +309,9 @@ public static class RatioGuard
         }
         if (!applied.MayBeReduced)
         {
-            return $"{Capitalised(Article(AgeGroupNames.Describe(applied.AgeGroup)))} group never runs at a reduced ratio.";
+            return Words.Of("{0} never runs at a reduced ratio.", Capitalised(AgeGroupNames.Group(applied.AgeGroup)));
         }
-        return room.IsOutdoors ? "No group runs at a reduced ratio outdoors." : null;
+        return room.IsOutdoors ? Words.Of("No group runs at a reduced ratio outdoors.") : null;
     }
 
     /// <summary>R3: notes on people who don't count, and the breach when children are left with only them.</summary>
@@ -315,10 +322,10 @@ public static class RatioGuard
             var n = group.Count();
             var (message, source) = group.Key switch
             {
-                AdultKind.Supervisor => ("The supervisor doesn't count toward the ratio right now.", "O. Reg. 137/15, s. 8(5)."),
-                AdultKind.Volunteer => ($"{Count(n, "volunteer", "volunteers")} signed in {(n == 1 ? "doesn't" : "don't")} count toward the ratio.", "O. Reg. 137/15, s. 11."),
-                AdultKind.Student => ($"{Count(n, "student", "students")} who {(n == 1 ? "isn't an employee doesn't" : "aren't employees don't")} count toward the ratio.", "O. Reg. 137/15, s. 11."),
-                _ => ($"{Count(n, "resource consultant", "resource consultants")} signed in {(n == 1 ? "doesn't" : "don't")} count toward the ratio.", "O. Reg. 137/15, s. 10."),
+                AdultKind.Supervisor => (Words.Of("The supervisor doesn't count toward the ratio right now."), "O. Reg. 137/15, s. 8(5)."),
+                AdultKind.Volunteer => (Count(n, Words.Of("{0} volunteer signed in doesn't count toward the ratio."), Words.Of("{0} volunteers signed in don't count toward the ratio.")), "O. Reg. 137/15, s. 11."),
+                AdultKind.Student => (Count(n, Words.Of("{0} student who isn't an employee doesn't count toward the ratio."), Words.Of("{0} students who aren't employees don't count toward the ratio.")), "O. Reg. 137/15, s. 11."),
+                _ => (Count(n, Words.Of("{0} resource consultant signed in doesn't count toward the ratio."), Words.Of("{0} resource consultants signed in don't count toward the ratio.")), "O. Reg. 137/15, s. 10."),
             };
             findings.Add(new Finding("R3", message, source, IsBreach: false));
         }
@@ -329,7 +336,7 @@ public static class RatioGuard
         {
             findings.Add(new Finding(
                 "R3",
-                "Children are left with only a volunteer or a student who isn't an employee.",
+                Words.Of("Children are left with only a volunteer or a student who isn't an employee."),
                 "O. Reg. 137/15, s. 11(1)."));
         }
     }
@@ -338,10 +345,10 @@ public static class RatioGuard
     private static bool IsStaff(AdultKind kind) =>
         kind is AdultKind.Employee or AdultKind.Supervisor or AdultKind.EmployeeStudent or AdultKind.DutyParent;
 
-    private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+    /// <summary>"1 child" or "3 children", in the words shown now: <paramref name="one"/> and <paramref name="many"/> are translated, with {0} for the number.</summary>
+    private static string Count(int n, string one, string many) => string.Format(System.Globalization.CultureInfo.CurrentCulture, n == 1 ? one : many, n);
 
-    /// <summary>"an infant", "a toddler": every age group's name starts with a letter whose sound is its own.</summary>
-    private static string Article(string words) => ("aeiou".Contains(words[0], StringComparison.Ordinal) ? "an " : "a ") + words;
+    private static string Children(int n) => Count(n, Words.Of("{0} child"), Words.Of("{0} children"));
 
     private static string Capitalised(string words) => char.ToUpperInvariant(words[0]) + words[1..];
 }

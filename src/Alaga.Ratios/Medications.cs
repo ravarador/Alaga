@@ -184,12 +184,12 @@ public static class MedicationDoseRules
         ArgumentNullException.ThrowIfNull(dose);
         if (dose.Id == Guid.Empty)
         {
-            return "The dose has no id.";
+            return Words.Of("The dose has no id.");
         }
         if (dose.AuthorizationId == Guid.Empty)
         {
-            return "Choose which medication was given.";
+            return Words.Of("Choose which medication was given.");
         }
-        return dose.Note is { Length: > MaxNoteLength } ? $"The note is longer than {MaxNoteLength} characters." : null;
+        return dose.Note is { Length: > MaxNoteLength } ? Words.Of("The note is longer than {0} characters.", MaxNoteLength) : null;
     }
 }

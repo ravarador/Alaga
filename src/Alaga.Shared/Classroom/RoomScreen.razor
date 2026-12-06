@@ -18,16 +18,16 @@
 {
     <div class="load-error" role="alert" data-testid="room-load-error">
         <p>@loadError</p>
-        <button type="button" @onclick="LoadAsync">Try again</button>
+        <button type="button" @onclick="LoadAsync">@Words.Of("Try again")</button>
     </div>
 }
 else if (state is null)
 {
-    <p data-testid="room-loading">Loading today's attendance…</p>
+    <p data-testid="room-loading">@Words.Of("Loading today's attendance…")</p>
 }
 else if (state.Day.Rooms.Count == 0)
 {
-    <p data-testid="no-rooms">@state.Day.CentreName has no rooms yet. A director adds them on the Rooms page.</p>
+    <p data-testid="no-rooms">@Words.Of("{0} has no rooms yet. A director adds them on the Rooms page.", state.Day.CentreName)</p>
 }
 else
 {
@@ -38,7 +38,7 @@ else
     var rows = state.ChildrenFor(room.Id);
     var inRoom = state.StaffIn(room.Id);
 
-    <nav class="room-tabs" aria-label="Rooms">
+    <nav class="room-tabs" aria-label="@Words.Of("Rooms")">
         @foreach (var tab in state.Day.Rooms)
         {
             var tabVerdict = tab.Id == room.Id ? verdict : state.Verdict(tab, now);
@@ -48,7 +48,7 @@ else
                 <span class="room-count" data-testid="room-count">@state.ChildrenPresentIn(tab.Id)</span>
                 @if (tabVerdict.State == RoomState.Over)
                 {
-                    <span class="visually-hidden">, over ratio</span>
+                    <span class="visually-hidden">@Words.Of(", over ratio")</span>
                 }
             </button>
         }
@@ -57,7 +57,7 @@ else
     @foreach (var refused in state.Pending.Where(p => p.Status == EntryStatus.Refused).ToList())
     {
         <div class="refused" role="alert" data-testid="entry-refused">
-            <span>Not saved: @Describe(refused). @refused.Reason</span>
+            <span>@Words.Of("Not saved: {0}.", Describe(refused)) @refused.Reason</span>
             <button type="button" class="secondary" @onclick="() => state.Dismiss(refused)">OK</button>
         </div>
     }
@@ -70,21 +70,21 @@ else
     <section class="ratio" aria-labelledby="room-heading" data-testid="ratio">
         <h2 id="room-heading">@room.Name</h2>
         <p class="ratio-summary" data-testid="ratio-summary">
-            @Count(verdict.Children, "child", "children") here · @Count(verdict.CountingStaff, "staff member counting", "staff counting") · @verdict.StaffRequired needed
+            @Count(verdict.Children, Words.Of("{0} child here"), Words.Of("{0} children here")) · @Count(verdict.CountingStaff, Words.Of("{0} staff member counting"), Words.Of("{0} staff counting")) · @Words.Of("{0} needed", verdict.StaffRequired)
         </p>
         <p class="ratio-rule" data-testid="ratio-rule">@RuleText(verdict)</p>
         @if (offline)
         {
             @* docs/design/phase-1-spike.md, section 3: offline, the ratio comes from this tablet's own entries. *@
             <p class="ratio-offline" role="status" data-testid="ratio-offline">
-                No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since @LocalTimeText(loadedAt) aren't counted.
+                @Words.Of("No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since {0} aren't counted.", LocalTimeText(loadedAt))
             </p>
         }
         @switch (verdict.State)
         {
             case RoomState.Over:
                 <div class="ratio-warning" role="alert" data-testid="ratio-warning">
-                    <strong>Over ratio.</strong>
+                    <strong>@Words.Of("Over ratio.")</strong>
                     @foreach (var finding in verdict.Findings.Where(f => f.IsBreach))
                     {
                         <p>@finding.Text</p>
@@ -92,10 +92,10 @@ else
                 </div>
                 break;
             case RoomState.AtTheLimit:
-                <p class="ratio-full" role="status" data-testid="ratio-full">At the limit: one more child needs another staff member or a smaller group.</p>
+                <p class="ratio-full" role="status" data-testid="ratio-full">@Words.Of("At the limit: one more child needs another staff member or a smaller group.")</p>
                 break;
             default:
-                <p class="ratio-ok" role="status" data-testid="ratio-ok">Within ratio.</p>
+                <p class="ratio-ok" role="status" data-testid="ratio-ok">@Words.Of("Within ratio.")</p>
                 break;
         }
         @foreach (var note in verdict.Findings.Where(f => !f.IsBreach))
@@ -105,10 +105,10 @@ else
     </section>
 
     <section class="room-staff" aria-labelledby="staff-heading" data-testid="room-staff">
-        <h3 id="staff-heading">Staff in @room.Name</h3>
+        <h3 id="staff-heading">@Words.Of("Staff in {0}", room.Name)</h3>
         @if (inRoom.Count == 0)
         {
-            <p data-testid="no-staff-in-room">Nobody is signed in to this room.</p>
+            <p data-testid="no-staff-in-room">@Words.Of("Nobody is signed in to this room.")</p>
         }
         else
         {
@@ -120,10 +120,10 @@ else
                         <span>@member.Name</span>
                         @if (!RatioGuard.Counts(member.Kind, member.Kind != AdultKind.Supervisor || state.SupervisorCounts(member.Id, now)))
                         {
-                            <span class="muted"> (doesn't count toward the ratio)</span>
+                            <span class="muted"> @Words.Of("(doesn't count toward the ratio)")</span>
                         }
                         <SavingNote Entry="pendingStaff" Now="now" Description="@(pendingStaff is null ? null : Describe(pendingStaff))" />
-                        <button type="button" class="secondary" aria-label="@($"Sign out {member.Name}")" @onclick="() => SignOut(member)">Sign out</button>
+                        <button type="button" class="secondary" aria-label="@Words.Of("Sign out {0}", member.Name)" @onclick="() => SignOut(member)">@Words.Of("Sign out")</button>
                     </li>
                 }
             </ul>
@@ -134,20 +134,20 @@ else
         @if (others.Count > 0)
         {
             <div class="sign-in">
-                <label for="staff-sign-in">Staff member</label>
+                <label for="staff-sign-in">@Words.Of("Staff member")</label>
                 <select id="staff-sign-in" @bind="staffToSignIn">
                     @foreach (var member in others)
                     {
-                        <option value="@member.Id">@member.Name@(state.RoomOf(member.Id) is { } elsewhere ? $" (in {state.Room(elsewhere)?.Name})" : "")</option>
+                        <option value="@member.Id">@member.Name@(state.RoomOf(member.Id) is { } elsewhere ? " " + Words.Of("(in {0})", state.Room(elsewhere)?.Name) : "")</option>
                     }
                 </select>
-                <button type="button" @onclick="() => SignIn(room)">Sign in to @room.Name</button>
+                <button type="button" @onclick="() => SignIn(room)">@Words.Of("Sign in to {0}", room.Name)</button>
             </div>
         }
     </section>
 
     <section class="children" aria-labelledby="children-heading">
-        <h3 id="children-heading">Children</h3>
+        <h3 id="children-heading">@Words.Of("Children")</h3>
         @if (message is not null)
         {
             <p class="room-message" role="status" data-testid="room-message">@message</p>
@@ -155,34 +155,34 @@ else
 
         @if (rows.Count == 0)
         {
-            <p data-testid="no-children">No children belong to @room.Name.</p>
+            <p data-testid="no-children">@Words.Of("No children belong to {0}.", room.Name)</p>
         }
         else
         {
             <div class="group-actions" data-testid="group-actions">
-                <span data-testid="selected-count">@selected.Count selected</span>
-                <button type="button" disabled="@(selected.Count == 0)" @onclick="() => CheckInSelected(room)">Check in selected</button>
-                <label for="absent-reason">Reason for absence (optional)</label>
+                <span data-testid="selected-count">@Words.Of("{0} selected", selected.Count)</span>
+                <button type="button" disabled="@(selected.Count == 0)" @onclick="() => CheckInSelected(room)">@Words.Of("Check in selected")</button>
+                <label for="absent-reason">@Words.Of("Reason for absence (optional)")</label>
                 <input id="absent-reason" @bind="absentReason" maxlength="200" />
-                <button type="button" disabled="@(selected.Count == 0)" @onclick="MarkSelectedAbsent">Mark selected absent</button>
+                <button type="button" disabled="@(selected.Count == 0)" @onclick="MarkSelectedAbsent">@Words.Of("Mark selected absent")</button>
                 @if (state.Day.Rooms.Count > 1)
                 {
-                    <label for="move-to">Move to</label>
+                    <label for="move-to">@Words.Of("Move to")</label>
                     <select id="move-to" @bind="moveTo">
-                        <option value="">Choose a room</option>
+                        <option value="">@Words.Of("Choose a room")</option>
                         @foreach (var target in state.Day.Rooms.Where(r => r.Id != room.Id))
                         {
                             <option value="@target.Id">@target.Name</option>
                         }
                     </select>
-                    <button type="button" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">Move selected</button>
+                    <button type="button" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">@Words.Of("Move selected")</button>
                 }
                 <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(bulkReport ? "true" : "false")"
-                        @onclick="() => bulkReport = !bulkReport">Add to the report of selected</button>
+                        @onclick="() => bulkReport = !bulkReport">@Words.Of("Add to the report of selected")</button>
                 <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(photoForm ? "true" : "false")"
-                        @onclick="() => TogglePhotoForm()">Add a photo of selected</button>
+                        @onclick="() => TogglePhotoForm()">@Words.Of("Add a photo of selected")</button>
                 <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(observationForm ? "true" : "false")"
-                        @onclick="ToggleObservationForm">Log an observation of selected</button>
+                        @onclick="ToggleObservationForm">@Words.Of("Log an observation of selected")</button>
             </div>
             @if (observationForm && selected.Count > 0)
             {
@@ -211,7 +211,7 @@ else
                     var checkboxId = $"select-{child.Id:N}";
                     <li class="@(row.IsPresent && row.Presence!.RoomId == room.Id ? "child-row here" : "child-row")" data-testid="child-row">
                         <input type="checkbox" id="@checkboxId" checked="@selected.Contains(child.Id)"
-                               aria-label="@($"Select {child.Name}")" @onchange="e => Toggle(child.Id, e)" />
+                               aria-label="@Words.Of("Select {0}", child.Name)" @onchange="e => Toggle(child.Id, e)" />
                         <Avatar Name="@child.Name" PhotoUrl="@child.PhotoUrl" />
                         <span class="child-name" data-testid="child-name">@child.Name</span>
                         <HealthBadges Badges="child.Badges" />
@@ -221,53 +221,53 @@ else
                         <SavingNote Entry="row.Pending" Now="now" Description="@(row.Pending is null ? null : Describe(row.Pending))" />
                         @if (!row.IsPresent)
                         {
-                            <button type="button" aria-label="@($"Check in {child.Name}")" @onclick="() => CheckIn(child, room)">Check in</button>
+                            <button type="button" aria-label="@Words.Of("Check in {0}", child.Name)" @onclick="() => CheckIn(child, room)">@Words.Of("Check in")</button>
                         }
                         else if (row.Presence!.RoomId == room.Id)
                         {
-                            <button type="button" class="secondary" aria-label="@($"Check out {child.Name}")" aria-expanded="@(checkingOut == child.Id ? "true" : "false")"
-                                    @onclick="() => ToggleCheckOut(child.Id)">Check out</button>
+                            <button type="button" class="secondary" aria-label="@Words.Of("Check out {0}", child.Name)" aria-expanded="@(checkingOut == child.Id ? "true" : "false")"
+                                    @onclick="() => ToggleCheckOut(child.Id)">@Words.Of("Check out")</button>
                         }
                         @if (state.ReportIsOpen(child.Id))
                         {
-                            <button type="button" class="secondary" aria-label="@($"Report for {child.Name}")" aria-expanded="@(reportFor == child.Id ? "true" : "false")"
-                                    @onclick="() => ToggleReport(child.Id)">Report</button>
+                            <button type="button" class="secondary" aria-label="@Words.Of("Report for {0}", child.Name)" aria-expanded="@(reportFor == child.Id ? "true" : "false")"
+                                    @onclick="() => ToggleReport(child.Id)">@Words.Of("Report")</button>
                         }
                         @if (SleepCheckFor(child, room) is { } sleep)
                         {
                             @* Milestone 1.6, task 3: a sleeping child's next check, and the button to record one. *@
                             <span class="@(sleep.Due.IsLate ? "sleep-check late" : "sleep-check")" data-testid="sleep-check-due" role="@(sleep.Due.IsLate ? "alert" : null)">
-                                @(sleep.Due.IsLate ? "Sleep check late: was due at " : "Sleep check due at ")@LocalTimeText(sleep.Due.DueAtUtc)
+                                @(sleep.Due.IsLate ? Words.Of("Sleep check late: was due at {0}", LocalTimeText(sleep.Due.DueAtUtc)) : Words.Of("Sleep check due at {0}", LocalTimeText(sleep.Due.DueAtUtc)))
                             </span>
                             @if (state.ReportFor(child.Id).LastOrDefault(e => e.Kind == ReportEntryKind.SleepCheck) is { } lastCheck)
                             {
                                 @* The check just made, until the store confirms it, as for any other entry. *@
                                 <SavingNote Entry="state.PendingReport(lastCheck.Id)" Now="now"
-                                            Description="@($"{child.Name}: {ReportWords.Describe(lastCheck, state.TimeZone).TrimEnd('.')}")" />
+                                            Description="@Words.Of("{0}: {1}", child.Name, ReportWords.Describe(lastCheck, state.TimeZone).TrimEnd('.'))" />
                             }
                             @if (sleep.AsksPosition && choosingPosition == child.Id)
                             {
-                                <span role="group" aria-label="@($"How is {child.Name} lying?")" class="positions">
+                                <span role="group" aria-label="@Words.Of("How is {0} lying?", child.Name)" class="positions">
                                     @foreach (var position in Enum.GetValues<SleepPosition>())
                                     {
-                                        <button type="button" aria-label="@($"{child.Name} is {ReportWords.Position(position)}")"
+                                        <button type="button" aria-label="@Words.Of("{0} is {1}", child.Name, ReportWords.Position(position))"
                                                 @onclick="() => RecordSleepCheck(child, position)">@char.ToUpperInvariant(ReportWords.Position(position)[0])@ReportWords.Position(position)[1..]</button>
                                     }
-                                    <button type="button" class="secondary" @onclick="() => choosingPosition = null">Cancel</button>
+                                    <button type="button" class="secondary" @onclick="() => choosingPosition = null">@Words.Of("Cancel")</button>
                                 </span>
                             }
                             else
                             {
-                                <button type="button" aria-label="@($"Sleep check for {child.Name}")" data-testid="sleep-check-button"
-                                        @onclick="() => StartSleepCheck(child, sleep.AsksPosition)">Sleep check</button>
+                                <button type="button" aria-label="@Words.Of("Sleep check for {0}", child.Name)" data-testid="sleep-check-button"
+                                        @onclick="() => StartSleepCheck(child, sleep.AsksPosition)">@Words.Of("Sleep check")</button>
                             }
                         }
                         @if (state.ReportIsOpen(child.Id))
                         {
-                            <button type="button" class="secondary" aria-label="@($"Log an incident for {child.Name}")" aria-expanded="@(incidentFor == child.Id ? "true" : "false")"
-                                    data-testid="incident-button" @onclick="() => ToggleIncident(child.Id)">Incident</button>
-                            <button type="button" class="secondary" aria-label="@($"Medication for {child.Name}")" aria-expanded="@(medicationFor == child.Id ? "true" : "false")"
-                                    data-testid="medication-button" @onclick="() => ToggleMedication(child.Id)">Medication</button>
+                            <button type="button" class="secondary" aria-label="@Words.Of("Log an incident for {0}", child.Name)" aria-expanded="@(incidentFor == child.Id ? "true" : "false")"
+                                    data-testid="incident-button" @onclick="() => ToggleIncident(child.Id)">@Words.Of("Incident")</button>
+                            <button type="button" class="secondary" aria-label="@Words.Of("Medication for {0}", child.Name)" aria-expanded="@(medicationFor == child.Id ? "true" : "false")"
+                                    data-testid="medication-button" @onclick="() => ToggleMedication(child.Id)">@Words.Of("Medication")</button>
                         }
                         @if (checkingOut == child.Id && row.IsPresent)
                         {
@@ -277,7 +277,7 @@ else
                             var unread = state.Day.UnreadMessages.GetValueOrDefault(child.Id);
                         }
                         <button type="button" class="@(unread > 0 ? "messages-button unread" : "messages-button secondary")"
-                                aria-label="@($"Messages for {child.Name}{(unread > 0 ? $" ({unread} new)" : "")}")"
+                                aria-label="@(unread > 0 ? Words.Of("Messages for {0} ({1} new)", child.Name, unread) : Words.Of("Messages for {0}", child.Name))"
                                 aria-expanded="@(messagesFor == child.Id ? "true" : "false")"
                                 data-testid="messages-button"
                                 @onclick="() => ToggleMessages(child.Id)">✉@(unread > 0 ? $" {unread}" : "")</button>
@@ -417,8 +417,8 @@ else
             else
             {
                 var kept = saved?.Queue.Count ?? 0;
-                loadError = "Today's attendance couldn't be loaded. Check the connection, then try again."
-                    + (kept == 0 ? "" : $" {Count(kept, "entry", "entries")} made on this tablet {(kept == 1 ? "is" : "are")} kept on it and sent when the connection is back.");
+                loadError = Words.Of("Today's attendance couldn't be loaded. Check the connection, then try again.")
+                    + (kept == 0 ? "" : " " + Count(kept, Words.Of("1 entry made on this tablet is kept on it and sent when the connection is back."), Words.Of("{0} entries made on this tablet are kept on it and sent when the connection is back.")));
             }
         }
         catch (Exception)
@@ -627,10 +627,10 @@ else
             var result = await Store.SaveIncidentAsync(incident);
             if (!result.Saved)
             {
-                return $"The incident report wasn't saved: {result.Reason}";
+                return Words.Of("The incident report wasn't saved: {0}", result.Reason);
             }
             incidentFor = null;
-            message = $"Incident report saved for {child.Name}. A director can see it on {child.Name}'s page in the office.";
+            message = Words.Of("Incident report saved for {0}. A director can see it on {0}'s page in the office.", child.Name);
             await LoadAsync();
             StateHasChanged();
             return null;
@@ -642,7 +642,7 @@ else
         }
         catch (Exception)
         {
-            return "The incident report wasn't saved: no connection to the server. Incident reports need a connection; try again when it's back.";
+            return Words.Of("The incident report wasn't saved: no connection to the server. Incident reports need a connection; try again when it's back.");
         }
     }
 
@@ -664,10 +664,10 @@ else
             var result = await Store.SaveDoseAsync(dose);
             if (!result.Saved)
             {
-                return $"The dose wasn't saved: {result.Reason}";
+                return Words.Of("The dose wasn't saved: {0}", result.Reason);
             }
             medicationFor = null;
-            message = $"Dose saved for {child.Name}: {medication.Medication}, {medication.Amount} at {state!.LocalTime(dose.GivenAtUtc).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture)}.";
+            message = Words.Of("Dose saved for {0}: {1}, {2} at {3}.", child.Name, medication.Medication, medication.Amount, Dates.Format(state!.LocalTime(dose.GivenAtUtc), "h:mm tt"));
             await LoadAsync();
             StateHasChanged();
             return null;
@@ -679,7 +679,7 @@ else
         }
         catch (Exception)
         {
-            return "The dose wasn't saved: no connection to the server. Medication needs a connection; try again when it's back.";
+            return Words.Of("The dose wasn't saved: no connection to the server. Medication needs a connection; try again when it's back.");
         }
     }
 
@@ -730,8 +730,8 @@ else
         var now = Time.GetUtcNow();
         RecordReport(new ReportEntryRecord(Guid.Empty, child.Id, ReportEntryKind.SleepCheck, now, now, Position: position), child.Id);
         message = position is { } p
-            ? $"Sleep check saved for {child.Name}: {ReportWords.Position(p)}."
-            : $"Sleep check saved for {child.Name}.";
+            ? Words.Of("Sleep check saved for {0}: {1}.", child.Name, ReportWords.Position(p))
+            : Words.Of("Sleep check saved for {0}.", child.Name);
     }
 
     private void RecordReport(ReportEntryRecord entry, Guid childId)
@@ -751,7 +751,8 @@ else
             RecordReport(entry, row.Child.Id);
         }
         bulkReport = false;
-        message = Summary($"Added to the report ({ReportWords.Kind(entry.Kind).ToLowerInvariant()})", todo.Count, skipped, "not checked in today, so their report isn't open");
+        message = Summary(Words.Of("Added to the report ({0})", ReportWords.Kind(entry.Kind).ToLowerInvariant()), todo.Count, skipped,
+            Words.Of("1 child was not checked in today, so their report isn't open."), Words.Of("{0} children were not checked in today, so their report isn't open."));
     }
 
     private void ToggleCheckOut(Guid childId)
@@ -766,7 +767,7 @@ else
         Record(new ClassroomEntry(
             Guid.NewGuid(), AttendanceKind.ChildCheckedOut, Time.GetUtcNow(), ChildId: child.Id, PickedUpBy: person.ContactId));
         checkingOut = null;
-        message = $"{child.Name} released to {person.Name}.";
+        message = Words.Of("{0} released to {1}.", child.Name, person.Name);
     }
 
     private void CheckInSelected(ClassroomRoom room)
@@ -776,7 +777,7 @@ else
         {
             Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, Time.GetUtcNow(), ChildId: row.Child.Id, RoomId: room.Id));
         }
-        message = Summary("Checked in", todo.Count, skipped, "already here");
+        message = Summary(Words.Of("Checked in"), todo.Count, skipped, Words.Of("1 child was already here."), Words.Of("{0} children were already here."));
     }
 
     private void MarkSelectedAbsent()
@@ -789,14 +790,14 @@ else
             Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildAbsent, Time.GetUtcNow(), ChildId: row.Child.Id, Note: note));
         }
         absentReason = null;
-        message = Summary("Marked absent", todo.Count, skipped, "checked in, so not marked absent");
+        message = Summary(Words.Of("Marked absent"), todo.Count, skipped, Words.Of("1 child was checked in, so not marked absent."), Words.Of("{0} children were checked in, so not marked absent."));
     }
 
     private void MoveSelected(ClassroomRoom room)
     {
         if (moveTo is not { } targetId || state!.Room(targetId) is not { } target)
         {
-            message = "Choose the room to move them to.";
+            message = Words.Of("Choose the room to move them to.");
             return;
         }
         var (todo, skipped) = Split(row => row.IsPresent, room);
@@ -804,7 +805,7 @@ else
         {
             Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildMoved, Time.GetUtcNow(), ChildId: row.Child.Id, RoomId: target.Id));
         }
-        message = Summary($"Moved to {target.Name}", todo.Count, skipped, "not checked in, so not moved");
+        message = Summary(Words.Of("Moved to {0}", target.Name), todo.Count, skipped, Words.Of("1 child was not checked in, so not moved."), Words.Of("{0} children were not checked in, so not moved."));
     }
 
     private void SignIn(ClassroomRoom room)
@@ -851,7 +852,7 @@ else
         var children = state!.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).Select(r => r.Child).ToList();
         if (children.Count == 0)
         {
-            message = "Select the children you saw.";
+            message = Words.Of("Select the children you saw.");
             return;
         }
         savingObservation = true;
@@ -866,14 +867,14 @@ else
                 Guid.NewGuid(), now, room.Id, childIds, draft.Text, draft.Foundations, draft.SharedWithFamily, photo));
             if (!result.Saved)
             {
-                message = $"The observation wasn't saved: {result.Reason}";
+                message = Words.Of("The observation wasn't saved: {0}", result.Reason);
                 return;
             }
-            message = $"Observation logged for {string.Join(", ", children.Select(c => c.Name))}."
-                + (draft.SharedWithFamily ? " Shared with the family." : "")
-                + (photo is null ? "" : " The photo is in their report.")
+            message = Words.Of("Observation logged for {0}.", string.Join(", ", children.Select(c => c.Name)))
+                + (draft.SharedWithFamily ? " " + Words.Of("Shared with the family.") : "")
+                + (photo is null ? "" : " " + Words.Of("The photo is in their report."))
                 + (photo is not null && children.Where(c => c.NoPhotos).Select(c => c.Name).ToList() is { Count: > 0 } noConsent
-                    ? $" It isn't shared with families: {string.Join(", ", noConsent)} {(noConsent.Count == 1 ? "has" : "have")} no photo consent."
+                    ? " " + NotShared(noConsent)
                     : "");
             selected.Clear();
             observationForm = false;
@@ -888,7 +889,7 @@ else
         }
         catch (Exception)
         {
-            message = "The observation wasn't saved: no connection to the server. Observations need a connection; try again when it's back.";
+            message = Words.Of("The observation wasn't saved: no connection to the server. Observations need a connection; try again when it's back.");
         }
         finally
         {
@@ -908,7 +909,7 @@ else
             .ToList();
         if (children.Count == 0)
         {
-            message = "None of the selected children is checked in today, so they can't be in a photo.";
+            message = Words.Of("None of the selected children is checked in today, so they can't be in a photo.");
             return;
         }
         savingPhoto = true;
@@ -918,12 +919,12 @@ else
                 Guid.NewGuid(), Time.GetUtcNow(), room.Id, children.Select(c => c.Id).ToList(), photo.Caption, photo.Image));
             if (!result.Saved)
             {
-                message = $"The photo wasn't saved: {result.Reason}";
+                message = Words.Of("The photo wasn't saved: {0}", result.Reason);
                 return;
             }
             var noConsent = children.Where(c => c.NoPhotos).Select(c => c.Name).ToList();
-            message = $"Photo saved for {string.Join(", ", children.Select(c => c.Name))}."
-                + (noConsent.Count == 0 ? "" : $" It isn't shared with families: {string.Join(", ", noConsent)} {(noConsent.Count == 1 ? "has" : "have")} no photo consent.");
+            message = Words.Of("Photo saved for {0}.", string.Join(", ", children.Select(c => c.Name)))
+                + (noConsent.Count == 0 ? "" : " " + NotShared(noConsent));
             selected.Clear();
             photoForm = false;
             await LoadAsync();
@@ -934,7 +935,7 @@ else
         }
         catch (Exception)
         {
-            message = "The photo wasn't saved: no connection to the server. Photos need a connection; try again when it's back.";
+            message = Words.Of("The photo wasn't saved: no connection to the server. Photos need a connection; try again when it's back.");
         }
         finally
         {
@@ -948,7 +949,7 @@ else
         try
         {
             var result = await Store.RemovePhotoAsync(photoId);
-            message = result.Saved ? "Photo removed." : $"The photo wasn't removed: {result.Reason}";
+            message = result.Saved ? Words.Of("Photo removed.") : Words.Of("The photo wasn't removed: {0}", result.Reason);
             await LoadAsync();
         }
         catch (ClassroomLockedException locked)
@@ -957,7 +958,7 @@ else
         }
         catch (Exception)
         {
-            message = "The photo wasn't removed: no connection to the server. Try again when it's back.";
+            message = Words.Of("The photo wasn't removed: no connection to the server. Try again when it's back.");
         }
     }
 
@@ -969,10 +970,15 @@ else
         return (todo, rows.Count - todo.Count);
     }
 
-    private static string Summary(string done, int count, int skipped, string why) =>
-        skipped == 0
-            ? $"{done}: {Count(count, "child", "children")}."
-            : $"{done}: {Count(count, "child", "children")}. {Count(skipped, "child was", "children were")} {why}.";
+    /// <summary>"Checked in: 3 children. 1 child was already here."; <paramref name="whyOne"/> and <paramref name="whyMany"/> are translated, as for <see cref="Count"/>.</summary>
+    private static string Summary(string done, int count, int skipped, string whyOne, string whyMany) =>
+        Words.Of("{0}: {1}.", done, Count(count, Words.Of("{0} child"), Words.Of("{0} children")))
+        + (skipped == 0 ? "" : " " + Count(skipped, whyOne, whyMany));
+
+    /// <summary>"It isn't shared with families: Maya has no photo consent."</summary>
+    private static string NotShared(IReadOnlyList<string> noConsent) => noConsent.Count == 1
+        ? Words.Of("It isn't shared with families: {0} has no photo consent.", noConsent[0])
+        : Words.Of("It isn't shared with families: {0} have no photo consent.", string.Join(", ", noConsent));
 
     private void Record(ClassroomEntry entry)
     {
@@ -1009,7 +1015,7 @@ else
                     }
                     else
                     {
-                        ClassroomState.MarkRefused(item, result.Reason ?? "The server refused it.");
+                        ClassroomState.MarkRefused(item, result.Reason ?? Words.Of("The server refused it."));
                     }
                     QueueChanged();
                 }
@@ -1089,42 +1095,42 @@ else
         var presence = row.Presence;
         if (presence is null)
         {
-            return "Not here yet";
+            return Words.Of("Not here yet");
         }
         var at = LocalTimeText(presence.SinceUtc);
         return presence.Status switch
         {
             ChildStatus.Present when presence.RoomId == room.Id && row.Child.RoomId is { } own && own != room.Id
-                => $"Here since {at}, from {state!.Room(own)?.Name ?? "another room"}",
-            ChildStatus.Present when presence.RoomId == room.Id => $"Here since {at}",
-            ChildStatus.Present => $"In {state!.Room(presence.RoomId!.Value)?.Name ?? "another room"} since {at}",
-            ChildStatus.Absent => "Absent today",
-            _ => $"Gone home at {at}",
+                => Words.Of("Here since {0}, from {1}", at, state!.Room(own)?.Name ?? Words.Of("another room")),
+            ChildStatus.Present when presence.RoomId == room.Id => Words.Of("Here since {0}", at),
+            ChildStatus.Present => Words.Of("In {0} since {1}", state!.Room(presence.RoomId!.Value)?.Name ?? Words.Of("another room"), at),
+            ChildStatus.Absent => Words.Of("Absent today"),
+            _ => Words.Of("Gone home at {0}", at),
         };
     }
 
     private string LocalTimeText(DateTimeOffset utc)
     {
         var local = TimeZoneInfo.ConvertTime(utc, state!.TimeZone);
-        return local.ToString("h:mm tt", CultureInfo.InvariantCulture);
+        return Dates.Format(local, "h:mm tt");
     }
 
     private string RuleText(RoomVerdict verdict)
     {
         var rule = state!.Day.Rules.For(verdict.RuleApplied);
         var group = AgeGroupNames.Describe(verdict.RuleApplied);
-        var name = char.ToUpperInvariant(group[0]) + group[1..];
         if (verdict.IsReduced && verdict.ReducedUntil is { } until)
         {
-            return $"Reduced {group} ratio {rule.ReducedStaff}:{rule.ReducedChildren} until {until.ToString("h:mm tt", CultureInfo.InvariantCulture)}, groups of up to {verdict.MaxGroupSize}";
+            return Words.Of("Reduced {0} ratio {1}:{2} until {3}, groups of up to {4}", group, rule.ReducedStaff, rule.ReducedChildren, Dates.Format(until, "h:mm tt"), verdict.MaxGroupSize);
         }
-        return $"{name} ratio {rule.Staff}:{rule.Children}, groups of up to {verdict.MaxGroupSize}";
+        var text = Words.Of("{0} ratio {1}:{2}, groups of up to {3}", group, rule.Staff, rule.Children, verdict.MaxGroupSize);
+        return char.ToUpperInvariant(text[0]) + text[1..];
     }
 
     private string Describe(PendingEntry item) =>
         item.Entry is { } entry
             ? Describe(entry)
-            : $"{state!.Child(item.Report!.ChildId)?.Name}: {ReportWords.Describe(item.Report, state.TimeZone).TrimEnd('.')}";
+            : Words.Of("{0}: {1}", state!.Child(item.Report!.ChildId)?.Name, ReportWords.Describe(item.Report, state.TimeZone).TrimEnd('.'));
 
     private string Describe(ClassroomEntry entry)
     {
@@ -1132,15 +1138,15 @@ else
         var room = entry.RoomId is { } r ? state!.Room(r)?.Name : null;
         return entry.Kind switch
         {
-            AttendanceKind.ChildCheckedIn => $"{who} checked in to {room}",
-            AttendanceKind.ChildAbsent => $"{who} marked absent",
-            AttendanceKind.ChildMoved => $"{who} moved to {room}",
+            AttendanceKind.ChildCheckedIn => Words.Of("{0} checked in to {1}", who, room),
+            AttendanceKind.ChildAbsent => Words.Of("{0} marked absent", who),
+            AttendanceKind.ChildMoved => Words.Of("{0} moved to {1}", who, room),
             AttendanceKind.ChildCheckedOut when entry.PickedUpBy is { } contact && entry.ChildId is { } childId
-                => $"{who} released to {state!.Child(childId)?.PickupList.FirstOrDefault(p => p.ContactId == contact)?.Name ?? "someone on the pickup list"}",
-            AttendanceKind.ChildCheckedOut => $"{who} checked out",
-            AttendanceKind.StaffSignedIn => $"{who} signed in to {room}",
-            AttendanceKind.StaffSignedOut => $"{who} signed out",
-            _ => "An entry",
+                => Words.Of("{0} released to {1}", who, state!.Child(childId)?.PickupList.FirstOrDefault(p => p.ContactId == contact)?.Name ?? Words.Of("someone on the pickup list")),
+            AttendanceKind.ChildCheckedOut => Words.Of("{0} checked out", who),
+            AttendanceKind.StaffSignedIn => Words.Of("{0} signed in to {1}", who, room),
+            AttendanceKind.StaffSignedOut => Words.Of("{0} signed out", who),
+            _ => Words.Of("An entry"),
         };
     }
 
@@ -1151,7 +1157,8 @@ else
         _ => "ok",
     };
 
-    private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+    /// <summary>"1 child" or "3 children": <paramref name="one"/> and <paramref name="many"/> are the translated words, with {0} for the number.</summary>
+    private static string Count(int n, string one, string many) => string.Format(CultureInfo.CurrentCulture, n == 1 ? one : many, n);
 
     public void Dispose()
     {

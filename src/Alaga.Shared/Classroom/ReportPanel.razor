@@ -5,11 +5,11 @@
    so far, in the order they happened, each with "Change" and "Remove"; and a form to add one. A
    change or a removal is a new entry that replaces the old one (task 1). *@
 
-<section class="report-panel" data-testid="report" aria-label="@($"{Child.Name}'s report")">
-    <h4>@Child.Name's report</h4>
+<section class="report-panel" data-testid="report" aria-label="@Words.Of("{0}'s report", Child.Name)">
+    <h4>@Words.Of("{0}'s report", Child.Name)</h4>
     @if (entries.Count == 0 && photos.Count == 0)
     {
-        <p class="muted" data-testid="report-empty">Nothing in today's report yet.</p>
+        <p class="muted" data-testid="report-empty">@Words.Of("Nothing in today's report yet.")</p>
     }
     else
     {
@@ -24,28 +24,28 @@
                     <span class="report-text" data-testid="report-text">@ReportWords.Describe(entry, State.TimeZone)</span>
                     @if (late.Contains(entry.Id))
                     {
-                        <span class="late" data-testid="sleep-check-late">Late: more than @SleepCheckMinutes minutes after the one before</span>
+                        <span class="late" data-testid="sleep-check-late">@Words.Of("Late: more than {0} minutes after the one before", SleepCheckMinutes)</span>
                     }
                     @if (entry.RecordedBy is { } by)
                     {
-                        <span class="muted">by @by</span>
+                        <span class="muted">@Words.Of("by {0}", by)</span>
                     }
-                    <SavingNote Entry="pending" Now="Now" Description="@($"{Child.Name}: {ReportWords.Describe(entry, State.TimeZone).TrimEnd('.')}")" />
+                    <SavingNote Entry="pending" Now="Now" Description="@Words.Of("{0}: {1}", Child.Name, ReportWords.Describe(entry, State.TimeZone).TrimEnd('.'))" />
                     @if (removing == entry.Id)
                     {
-                        <span role="group" aria-label="Remove this entry?">
-                            <span>Remove this entry?</span>
-                            <button type="button" class="danger" @onclick="() => RemoveAsync(entry)">Yes, remove</button>
-                            <button type="button" class="secondary" @onclick="() => removing = null">No</button>
+                        <span role="group" aria-label="@Words.Of("Remove this entry?")">
+                            <span>@Words.Of("Remove this entry?")</span>
+                            <button type="button" class="danger" @onclick="() => RemoveAsync(entry)">@Words.Of("Yes, remove")</button>
+                            <button type="button" class="secondary" @onclick="() => removing = null">@Words.Of("No")</button>
                         </span>
                     }
                     else
                     {
                         @if (entry.Kind != ReportEntryKind.SleepCheck)
                         {
-                            <button type="button" class="secondary" aria-label="@($"Change the {what} at {time}")" @onclick="() => StartChange(entry.Id)">Change</button>
+                            <button type="button" class="secondary" aria-label="@Words.Of("Change the {0} at {1}", what, time)" @onclick="() => StartChange(entry.Id)">@Words.Of("Change")</button>
                         }
-                        <button type="button" class="secondary" aria-label="@($"Remove the {what} at {time}")" @onclick="() => StartRemove(entry.Id)">Remove</button>
+                        <button type="button" class="secondary" aria-label="@Words.Of("Remove the {0} at {1}", what, time)" @onclick="() => StartRemove(entry.Id)">@Words.Of("Remove")</button>
                     }
                     @if (changing == entry.Id)
                     {
@@ -60,7 +60,7 @@
     @if (photos.Count > 0)
     {
         @* Milestone 1.4, task 2: the day's photos this child is in. *@
-        <ul class="report-photos" aria-label="@($"Photos of {Child.Name} today")">
+        <ul class="report-photos" aria-label="@Words.Of("Photos of {0} today", Child.Name)">
             @foreach (var photo in photos)
             {
                 var others = photo.ChildIds.Where(id => id != Child.Id).Select(NameOf).OfType<string>().ToList();
@@ -69,29 +69,29 @@
                 <li data-testid="report-photo">
                     @if (photo.Url is not null)
                     {
-                        <img src="@photo.Url" alt="@($"Photo at {time} of {string.Join(", ", photo.ChildIds.Select(NameOf).OfType<string>())}")" loading="lazy" />
+                        <img src="@photo.Url" alt="@Words.Of("Photo at {0} of {1}", time, string.Join(", ", photo.ChildIds.Select(NameOf).OfType<string>()))" loading="lazy" />
                     }
                     <span class="report-time">@time</span>
-                    <span class="report-text" data-testid="report-photo-text">@(photo.Caption ?? "Photo")@(others.Count > 0 ? $" (with {string.Join(", ", others)})" : "")</span>
+                    <span class="report-text" data-testid="report-photo-text">@(photo.Caption ?? Words.Of("Photo"))@(others.Count > 0 ? " " + Words.Of("(with {0})", string.Join(", ", others)) : "")</span>
                     @if (noConsent.Count > 0)
                     {
-                        <span class="not-shared" data-testid="photo-not-shared">Not shared: no photo consent for @string.Join(", ", noConsent)</span>
+                        <span class="not-shared" data-testid="photo-not-shared">@Words.Of("Not shared: no photo consent for {0}", string.Join(", ", noConsent))</span>
                     }
                     @if (photo.Reactions is { Count: > 0 } reactions)
                     {
                         @* Milestone 1.4, task 4: what families said about it; each family sees only their own. *@
-                        <ul class="photo-reactions" aria-label="From families">
+                        <ul class="photo-reactions" aria-label="@Words.Of("From families")">
                             @foreach (var reaction in reactions)
                             {
-                                var family = NameOf(reaction.ChildId) is { } child ? $" ({child}'s family)" : "";
+                                var family = NameOf(reaction.ChildId) is { } child ? " " + Words.Of("({0}'s family)", child) : "";
                                 <li data-testid="@(reaction.Text is null ? "photo-like" : "photo-comment")">
                                     @if (reaction.Text is null)
                                     {
-                                        <span>♥ @(reaction.Name + family) liked it</span>
+                                        <span>♥ @Words.Of("{0} liked it", reaction.Name + family)</span>
                                     }
                                     else
                                     {
-                                        <span>💬 @(reaction.Name + family): @reaction.Text</span>
+                                        <span>💬 @Words.Of("{0}: {1}", reaction.Name + family, reaction.Text)</span>
                                     }
                                 </li>
                             }
@@ -99,15 +99,15 @@
                     }
                     @if (removingPhoto == photo.Id)
                     {
-                        <span role="group" aria-label="Remove this photo?">
-                            <span>Remove this photo for everyone in it?</span>
-                            <button type="button" class="danger" @onclick="() => RemovePhotoAsync(photo.Id)">Yes, remove</button>
-                            <button type="button" class="secondary" @onclick="() => removingPhoto = null">No</button>
+                        <span role="group" aria-label="@Words.Of("Remove this photo?")">
+                            <span>@Words.Of("Remove this photo for everyone in it?")</span>
+                            <button type="button" class="danger" @onclick="() => RemovePhotoAsync(photo.Id)">@Words.Of("Yes, remove")</button>
+                            <button type="button" class="secondary" @onclick="() => removingPhoto = null">@Words.Of("No")</button>
                         </span>
                     }
                     else
                     {
-                        <button type="button" class="secondary" aria-label="@($"Remove the photo at {time}")" @onclick="() => removingPhoto = photo.Id">Remove</button>
+                        <button type="button" class="secondary" aria-label="@Words.Of("Remove the photo at {0}", time)" @onclick="() => removingPhoto = photo.Id">@Words.Of("Remove")</button>
                     }
                 </li>
             }
@@ -121,8 +121,8 @@
     else
     {
         <div class="report-panel-actions">
-            <button type="button" @onclick="StartAdd">Add an entry</button>
-            <button type="button" class="secondary" @onclick="OnClose">Close the report</button>
+            <button type="button" @onclick="StartAdd">@Words.Of("Add an entry")</button>
+            <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close the report")</button>
         </div>
     }
 </section>

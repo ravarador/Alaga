@@ -25,6 +25,12 @@ public static class Languages
     /// <summary>The cookie that keeps the choice on this device, as ASP.NET Core's request localization names it.</summary>
     public static readonly string CookieName = CookieRequestCultureProvider.DefaultCookieName;
 
+    /// <summary>
+    /// The header the classroom tablet app sends with the language it shows (Milestone 4.4,
+    /// task 5), so the messages the app's endpoints answer with come back in it.
+    /// </summary>
+    public const string LanguageHeader = "Alaga-Language";
+
     /// <summary>The cultures the app's text comes in: the UI culture picks the words.</summary>
     public static readonly CultureInfo EnglishCulture = CultureInfo.GetCultureInfo("en");
 
@@ -73,7 +79,7 @@ public static class Languages
     /// <summary>
     /// Request localization for every request, including the one that opens an interactive page's
     /// connection, so the page keeps the language: the signed-in person's choice, then this
-    /// device's cookie, then English. Only the UI culture (the words) changes; how numbers and
+    /// device's cookie, then the tablet app's <see cref="LanguageHeader"/>, then English. Only the UI culture (the words) changes; how numbers and
     /// dates are formatted stays as it was, and each screen picks French formats as it is translated.
     /// </summary>
     public static RequestLocalizationOptions Options()
@@ -93,7 +99,8 @@ public static class Languages
                 ?? (context.Request.Cookies.TryGetValue(CookieName, out var cookie)
                     && CookieRequestCultureProvider.ParseCookieValue(cookie) is { } parsed && parsed.UICultures.Count > 0
                         ? parsed.UICultures[0].Value
-                        : null);
+                        : null)
+                ?? (context.Request.Headers[LanguageHeader].FirstOrDefault() is { Length: > 0 } header ? header : null);
             return Task.FromResult<ProviderCultureResult?>(
                 language is null ? null : new ProviderCultureResult(formats.Name, CultureOf(language).Name));
         }));

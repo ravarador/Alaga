@@ -5,6 +5,7 @@ using Alaga.Web.Planner;
 using Alaga.Web.Staff;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Schedule;
 
@@ -30,14 +31,14 @@ public static class TimeOffRules
 {
     /// <summary>"Monday, December 14", or "Monday, December 14 to Friday, December 18".</summary>
     public static string Days(DateOnly first, DateOnly last) =>
-        first == last ? PlannerRules.Day(first) : $"{PlannerRules.Day(first)} to {PlannerRules.Day(last)}";
+        first == last ? PlannerRules.Day(first) : Words.Of("{0} to {1}", PlannerRules.Day(first), PlannerRules.Day(last));
 
     /// <summary>"Waiting for a decision", "Approved", "Declined".</summary>
     public static string StateText(TimeOffState state) => state switch
     {
-        TimeOffState.Approved => "Approved",
-        TimeOffState.Declined => "Declined",
-        _ => "Waiting for a decision",
+        TimeOffState.Approved => Words.Of("Approved"),
+        TimeOffState.Declined => Words.Of("Declined"),
+        _ => Words.Of("Waiting for a decision"),
     };
 
     /// <summary>What is wrong with a request, in the form's order, or nothing.</summary>
@@ -49,30 +50,30 @@ public static class TimeOffRules
         var problems = new List<string>();
         if (input.FirstDay is null)
         {
-            problems.Add("Choose the first day off.");
+            problems.Add(Words.Of("Choose the first day off."));
         }
         if (input.LastDay is null)
         {
-            problems.Add("Choose the last day off.");
+            problems.Add(Words.Of("Choose the last day off."));
         }
         if (input is { FirstDay: { } from, LastDay: { } to })
         {
             if (from < today)
             {
-                problems.Add("That day has passed: ask from today on.");
+                problems.Add(Words.Of("That day has passed: ask from today on."));
             }
             else if (to < from)
             {
-                problems.Add("The last day can't be before the first.");
+                problems.Add(Words.Of("The last day can't be before the first."));
             }
             else if (others.FirstOrDefault(o => o.FirstDay <= to && from <= o.LastDay) is { } overlap)
             {
-                problems.Add($"You've already asked for {overlap.Days}.");
+                problems.Add(Words.Of("You've already asked for {0}.", overlap.Days));
             }
         }
         if (input.Note?.Trim() is { Length: > TimeOffRequest.MaxNoteLength })
         {
-            problems.Add($"Keep the note to {TimeOffRequest.MaxNoteLength} characters.");
+            problems.Add(Words.Of("Keep the note to {0} characters.", TimeOffRequest.MaxNoteLength));
         }
         return problems;
     }
@@ -117,7 +118,7 @@ public sealed class TimeOffService(
         ArgumentNullException.ThrowIfNull(input);
         if (await TabletStaffSession.OfAsync(currentUser, tablets, cancellationToken) is not { } session)
         {
-            return [Locked];
+            return [Words.Of(Locked)];
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (await db.TimeOffRequests.AnyAsync(r => r.Id == requestId, cancellationToken))
@@ -156,11 +157,11 @@ public sealed class TimeOffService(
         var request = await db.TimeOffRequests.SingleOrDefaultAsync(r => r.Id == requestId, cancellationToken);
         if (request is null || !StaffAccess.CanManage(currentUser.User, request.CentreId))
         {
-            return RequestNotFound;
+            return Words.Of(RequestNotFound);
         }
         if (request.State != TimeOffState.Requested)
         {
-            return AlreadyDecided;
+            return Words.Of(AlreadyDecided);
         }
         request.State = approve ? TimeOffState.Approved : TimeOffState.Declined;
         request.DecidedAtUtc = time.GetUtcNow();

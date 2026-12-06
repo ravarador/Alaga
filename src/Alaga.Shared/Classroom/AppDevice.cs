@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Shared.Classroom;
 
@@ -40,6 +41,8 @@ public sealed class TabletSetup(HttpClient http)
         "The website couldn't be reached. Check its address and this tablet's connection, then try again.";
 
     public const string AddressNeeded = "Enter the website's address, starting with https://.";
+
+    public const string NotAlaga = "That address answered, but it isn't an Alaga website. Check the address.";
 
     private sealed record SignInRequest(string? Email, string? Password);
 
@@ -83,7 +86,7 @@ public sealed class TabletSetup(HttpClient http)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
         {
-            return SetupAnswer<string>.Refused("Enter your email and password.");
+            return SetupAnswer<string>.Refused(Words.Of("Enter your email and password."));
         }
         var answer = await CallAsync<TokenAnswer>(HttpMethod.Post, "/signin", new SignInRequest(email.Trim(), password), null, cancellationToken);
         return answer.Value is { } token ? SetupAnswer<string>.Ok(token.AccessToken) : SetupAnswer<string>.Refused(answer.Message!);
@@ -113,6 +116,7 @@ public sealed class TabletSetup(HttpClient http)
         try
         {
             using var request = new HttpRequestMessage(method, ApiClassroomStore.Prefix + path);
+            request.Headers.Add(ApiClassroomStore.LanguageHeader, ApiClassroomStore.Language);
             if (token is not null)
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -132,16 +136,16 @@ public sealed class TabletSetup(HttpClient http)
                 return SetupAnswer<T>.Refused(message);
             }
             return SetupAnswer<T>.Refused(response.StatusCode == HttpStatusCode.NotFound
-                ? "That address answered, but it isn't an Alaga website. Check the address."
-                : $"The website couldn't do that just now (error {(int)response.StatusCode}). Try again.");
+                ? Words.Of(NotAlaga)
+                : Words.Of("The website couldn't do that just now (error {0}). Try again.", (int)response.StatusCode));
         }
         catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return SetupAnswer<T>.Refused(NoConnection);
+            return SetupAnswer<T>.Refused(Words.Of(NoConnection));
         }
         catch (System.Text.Json.JsonException)
         {
-            return SetupAnswer<T>.Refused("That address answered, but it isn't an Alaga website. Check the address.");
+            return SetupAnswer<T>.Refused(Words.Of(NotAlaga));
         }
     }
 }
@@ -296,7 +300,7 @@ public sealed class AppDevice : ApiClassroomStore.ISession
     }
 
     public Task<ApiClassroomStore.Credentials> CredentialsAsync(CancellationToken cancellationToken = default) =>
-        Tablet is { } tablet ? tablet.CredentialsAsync(cancellationToken) : throw new ClassroomLockedException(NotRegistered);
+        Tablet is { } tablet ? tablet.CredentialsAsync(cancellationToken) : throw new ClassroomLockedException(Words.Of(NotRegistered));
 
     public Task DayLoadedAsync(CancellationToken cancellationToken = default) =>
         Tablet?.DayLoadedAsync(cancellationToken) ?? Task.CompletedTask;

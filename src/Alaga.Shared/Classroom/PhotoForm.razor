@@ -5,28 +5,30 @@
    the screen waits for the server's answer. Children whose family hasn't agreed to photos are
    named first: the photo can still be kept in their report, but it's never shared with families. *@
 
-<section class="photo-form" data-testid="photo-form" aria-label="Add a photo">
-    <p>In the photo: <strong data-testid="photo-children">@string.Join(", ", Children.Select(c => c.Name))</strong></p>
+<section class="photo-form" data-testid="photo-form" aria-label="@Words.Of("Add a photo")">
+    <p>@Words.Of("In the photo:") <strong data-testid="photo-children">@string.Join(", ", Children.Select(c => c.Name))</strong></p>
     @if (NoPhotos.Count > 0)
     {
         <p class="no-photos-warning" role="alert" data-testid="photo-no-consent">
-            @Names(NoPhotos) @(NoPhotos.Count == 1 ? "has" : "have") no photo consent: this photo won't be shared with any family.
-            Take another without them if you want families to see it.
+            @(NoPhotos.Count == 1
+                ? Words.Of("{0} has no photo consent: this photo won't be shared with any family.", Names(NoPhotos))
+                : Words.Of("{0} have no photo consent: this photo won't be shared with any family.", Names(NoPhotos)))
+            @Words.Of("Take another without them if you want families to see it.")
         </p>
     }
     @if (Skipped.Count > 0)
     {
-        <p class="muted" data-testid="photo-skipped">Not in the photo, because not checked in today: @Names(Skipped).</p>
+        <p class="muted" data-testid="photo-skipped">@Words.Of("Not in the photo, because not checked in today: {0}.", Names(Skipped))</p>
     }
 
-    <label for="@($"{IdPrefix}-file")">Take or choose the photo</label>
+    <label for="@($"{IdPrefix}-file")">@Words.Of("Take or choose the photo")</label>
     <InputFile id="@($"{IdPrefix}-file")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
     @if (fileName is not null)
     {
         <span class="muted" data-testid="photo-chosen">@fileName</span>
     }
 
-    <label for="@($"{IdPrefix}-caption")">Caption (optional)</label>
+    <label for="@($"{IdPrefix}-caption")">@Words.Of("Caption (optional)")</label>
     <input id="@($"{IdPrefix}-caption")" @bind="caption" maxlength="@MaxCaptionLength" disabled="@Busy" />
 
     @if (problem is not null)
@@ -34,8 +36,8 @@
         <p class="error" role="alert" data-testid="photo-problem">@problem</p>
     }
     <div class="photo-form-actions">
-        <button type="button" disabled="@(Busy || image is null)" @onclick="SaveAsync">@(Busy ? "Saving the photo…" : "Save the photo")</button>
-        <button type="button" class="secondary" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+        <button type="button" disabled="@(Busy || image is null)" @onclick="SaveAsync">@(Busy ? Words.Of("Saving the photo…") : Words.Of("Save the photo"))</button>
+        <button type="button" class="secondary" disabled="@Busy" @onclick="OnCancel">@Words.Of("Cancel")</button>
     </div>
 </section>
 
@@ -77,7 +79,7 @@
         var file = e.File;
         if (file.Size > MaxUploadBytes)
         {
-            problem = $"The photo is larger than {MaxUploadBytes / 1024 / 1024} MB.";
+            problem = Words.Of("The photo is larger than {0} MB.", MaxUploadBytes / 1024 / 1024);
             return;
         }
         using var buffer = new MemoryStream();
@@ -93,7 +95,7 @@
     {
         if (image is null)
         {
-            problem = "Take or choose the photo first.";
+            problem = Words.Of("Take or choose the photo first.");
             return;
         }
         await OnSave.InvokeAsync((image, string.IsNullOrWhiteSpace(caption) ? null : caption.Trim()));
