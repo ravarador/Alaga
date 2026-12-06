@@ -8,18 +8,18 @@
    was emailed, who signed and when, and the signed PDF. *@
 
 <section aria-labelledby="incidents-heading" data-testid="office-incidents">
-    <h2 id="incidents-heading">Incident reports</h2>
+    <h2 id="incidents-heading">@L["Incident reports"]</h2>
     @if (status is not null)
     {
         <p class="notice" role="status" data-testid="incident-status">@status</p>
     }
     @if (incidents is null)
     {
-        <p class="muted">Loading the incident reports…</p>
+        <p class="muted">@L["Loading the incident reports…"]</p>
     }
     else if (incidents.Incidents.Count == 0)
     {
-        <p data-testid="no-incidents">No incident reports. Educators log them on the classroom tablet.</p>
+        <p data-testid="no-incidents">@L["No incident reports. Educators log them on the classroom tablet."]</p>
     }
     else
     {
@@ -30,25 +30,25 @@
                     @if (editing == incident.Id)
                     {
                         <EditForm Model="Correction" OnSubmit="() => SaveAsync(incident.Id)" FormName="@($"correct-incident-{incident.Id:N}")" class="grid">
-                            <label for="incident-when">When it happened</label>
+                            <label for="incident-when">@L["When it happened"]</label>
                             <InputDate id="incident-when" Type="InputDateType.DateTimeLocal" @bind-Value="Correction.When" disabled="@busy" />
-                            <label for="incident-location">Where</label>
+                            <label for="incident-location">@L["Where"]</label>
                             <InputText id="incident-location" @bind-Value="Correction.Location" maxlength="@IncidentRules.MaxLocationLength" disabled="@busy" />
-                            <label for="incident-what">What happened</label>
+                            <label for="incident-what">@L["What happened"]</label>
                             <InputTextArea id="incident-what" rows="3" @bind-Value="Correction.WhatHappened" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
-                            <label for="incident-injury">Injury <span class="optional">(empty if none)</span></label>
+                            <label for="incident-injury">@L["Injury"] <span class="optional">@L["(empty if none)"]</span></label>
                             <InputTextArea id="incident-injury" rows="2" @bind-Value="Correction.Injury" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
-                            <label for="incident-first-aid">First aid given</label>
+                            <label for="incident-first-aid">@L["First aid given"]</label>
                             <InputTextArea id="incident-first-aid" rows="2" @bind-Value="Correction.FirstAid" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
-                            <label for="incident-told">Who at the centre was told</label>
+                            <label for="incident-told">@L["Who at the centre was told"]</label>
                             <InputText id="incident-told" @bind-Value="Correction.WhoWasTold" maxlength="@IncidentRules.MaxWhoWasToldLength" disabled="@busy" />
                             @if (problem is not null)
                             {
                                 <p class="error" role="alert" data-testid="incident-problem">@problem</p>
                             }
                             <div class="actions">
-                                <button type="submit" disabled="@busy">Save the correction</button>
-                                <button type="button" class="secondary" disabled="@busy" @onclick="() => editing = null">Cancel</button>
+                                <button type="submit" disabled="@busy">@L["Save the correction"]</button>
+                                <button type="button" class="secondary" disabled="@busy" @onclick="() => editing = null">@L["Cancel"]</button>
                             </div>
                         </EditForm>
                     }
@@ -59,45 +59,45 @@
                             <span data-testid="incident-location">@incident.Location</span>
                         </p>
                         <dl class="details" data-testid="incident-details">
-                            <dt>What happened</dt><dd>@incident.WhatHappened</dd>
-                            <dt>Injury</dt><dd>@(incident.Injury ?? "None")</dd>
+                            <dt>@L["What happened"]</dt><dd>@incident.WhatHappened</dd>
+                            <dt>@L["Injury"]</dt><dd>@(incident.Injury ?? L["None"])</dd>
                             @if (incident.FirstAid is not null)
                             {
-                                <dt>First aid given</dt><dd>@incident.FirstAid</dd>
+                                <dt>@L["First aid given"]</dt><dd>@incident.FirstAid</dd>
                             }
-                            <dt>Who at the centre was told</dt><dd>@(incident.WhoWasTold ?? "Not recorded")</dd>
+                            <dt>@L["Who at the centre was told"]</dt><dd>@(incident.WhoWasTold ?? L["Not recorded"])</dd>
                         </dl>
                         <p class="muted" data-testid="incident-logged">
-                            Logged by @incident.RecordedByName on @Alaga.Shared.DisplayTime.Format(incident.RecordedAtUtc, incidents.TimeZone).@if (incident.CorrectedAtUtc is { } corrected)
+                            @L["Logged by {0} on {1}.", incident.RecordedByName, Alaga.Shared.DisplayTime.Format(incident.RecordedAtUtc, incidents.TimeZone)]@if (incident.CorrectedAtUtc is { } corrected)
                             {
-                                <text> Corrected by @incident.CorrectedByName on @Alaga.Shared.DisplayTime.Format(corrected, incidents.TimeZone).</text>
+                                <text> @L["Corrected by {0} on {1}.", incident.CorrectedByName ?? "", Alaga.Shared.DisplayTime.Format(corrected, incidents.TimeZone)]</text>
                             }
                         </p>
                         <p class="family" data-testid="incident-family">
                             @if (incident.SignedAtUtc is { } signed)
                             {
-                                <strong>Signed by @incident.SignedByName on @Alaga.Shared.DisplayTime.Format(signed, incidents.TimeZone).</strong>
+                                <strong>@L["Signed by {0} on {1}.", incident.SignedByName ?? "", Alaga.Shared.DisplayTime.Format(signed, incidents.TimeZone)]</strong>
                                 @if (incident.HasPdf)
                                 {
-                                    <a href="@IncidentService.OfficePdfPath(incident.Id).TrimStart('/')" data-testid="incident-pdf" target="_blank">Signed report (PDF)</a>
+                                    <a href="@IncidentService.OfficePdfPath(incident.Id).TrimStart('/')" data-testid="incident-pdf" target="_blank">@L["Signed report (PDF)"]</a>
                                 }
                             }
                             else
                             {
-                                <span>Not signed by the family yet.</span>
+                                <span>@L["Not signed by the family yet."]</span>
                                 <span class="muted">@(incident.FamilyEmailCount switch
                                 {
                                     null => "",
-                                    0 => "No guardian was emailed (no email address on file): the family sees it on their page.",
-                                    1 => "Emailed to 1 guardian.",
-                                    var n => $"Emailed to {n} guardians.",
+                                    0 => Words.Of("No guardian was emailed (no email address on file): the family sees it on their page."),
+                                    1 => Words.Of("Emailed to 1 guardian."),
+                                    var n => Words.Of("Emailed to {0} guardians.", n),
                                 })</span>
                             }
                         </p>
                         @if (incidents.CanCorrect && incident.SignedAtUtc is null)
                         {
-                            <button type="button" class="secondary" aria-label="@($"Correct this report, of {Alaga.Shared.DisplayTime.Format(incident.OccurredAtUtc, incidents.TimeZone)}")"
-                                    @onclick="() => StartCorrecting(incident)">Correct this report</button>
+                            <button type="button" class="secondary" aria-label="@L["Correct this report, of {0}", Alaga.Shared.DisplayTime.Format(incident.OccurredAtUtc, incidents.TimeZone)]"
+                                    @onclick="() => StartCorrecting(incident)">@L["Correct this report"]</button>
                         }
                     }
                 </li>
@@ -143,7 +143,7 @@
         problem = null;
         if (Correction.When is not { } when)
         {
-            problem = "Choose when it happened.";
+            problem = Words.Of("Choose when it happened.");
             return;
         }
         busy = true;
@@ -154,7 +154,7 @@
             if (problem is null)
             {
                 editing = null;
-                status = "The incident report is corrected. The audit log keeps what it said before.";
+                status = Words.Of("The incident report is corrected. The audit log keeps what it said before.");
                 incidents = await IncidentData.ForChildAsync(ChildId) ?? incidents;
             }
         }

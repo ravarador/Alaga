@@ -7,7 +7,7 @@
    authorizes a new one for a different amount, schedule or dates. *@
 
 <section aria-labelledby="medications-heading" data-testid="office-medications">
-    <h2 id="medications-heading">Medication authorizations</h2>
+    <h2 id="medications-heading">@L["Medication authorizations"]</h2>
     @if (status is not null)
     {
         <p class="notice" role="status" data-testid="medication-status">@status</p>
@@ -18,11 +18,11 @@
     }
     @if (list is null)
     {
-        <p class="muted">Loading the medication authorizations…</p>
+        <p class="muted">@L["Loading the medication authorizations…"]</p>
     }
     else if (list.Authorizations.Count == 0)
     {
-        <p data-testid="no-medications">No medication authorized. A guardian authorizes medication on the family pages.</p>
+        <p data-testid="no-medications">@L["No medication authorized. A guardian authorizes medication on the family pages."]</p>
     }
     else
     {
@@ -36,17 +36,17 @@
                         <span class="state" data-testid="medication-state">@MedicationView.StateText(state)</span>
                     </p>
                     <dl class="details">
-                        <dt>How much and when</dt><dd data-testid="medication-schedule">@m.ScheduleText</dd>
-                        <dt>Dates</dt><dd data-testid="medication-dates">@m.DatesText</dd>
+                        <dt>@L["How much and when"]</dt><dd data-testid="medication-schedule">@m.ScheduleText</dd>
+                        <dt>@L["Dates"]</dt><dd data-testid="medication-dates">@m.DatesText</dd>
                         @if (m.Instructions is not null)
                         {
-                            <dt>Instructions</dt><dd data-testid="medication-instructions">@m.Instructions</dd>
+                            <dt>@L["Instructions"]</dt><dd data-testid="medication-instructions">@m.Instructions</dd>
                         }
                     </dl>
                     @if (m.Doses.Count > 0)
                     {
                         <details class="doses" data-testid="medication-doses">
-                            <summary>Given @(m.Doses.Count == 1 ? "once" : $"{m.Doses.Count} times"), last on @Alaga.Shared.DisplayTime.Format(m.Doses[0].GivenAt, list.TimeZone)</summary>
+                            <summary>@(m.Doses.Count == 1 ? L["Given once, last on {0}", Alaga.Shared.DisplayTime.Format(m.Doses[0].GivenAt, list.TimeZone)] : L["Given {0} times, last on {1}", m.Doses.Count, Alaga.Shared.DisplayTime.Format(m.Doses[0].GivenAt, list.TimeZone)])</summary>
                             <ul>
                                 @foreach (var dose in m.Doses)
                                 {
@@ -56,25 +56,25 @@
                         </details>
                     }
                     <p class="muted" data-testid="medication-authorized">
-                        Authorized by @m.AuthorizedByText on @Alaga.Shared.DisplayTime.Format(m.AuthorizedAt, list.TimeZone).@if (m.EndedAt is { } ended)
+                        @L["Authorized by {0} on {1}.", m.AuthorizedByText, Alaga.Shared.DisplayTime.Format(m.AuthorizedAt, list.TimeZone)]@if (m.EndedAt is { } ended)
                         {
-                            <text> Ended by @m.EndedByName on @Alaga.Shared.DisplayTime.Format(ended, list.TimeZone).</text>
+                            <text> @L["Ended by {0} on {1}.", m.EndedByName ?? "", Alaga.Shared.DisplayTime.Format(ended, list.TimeZone)]</text>
                         }
                     </p>
                     @if (list.CanEnd && m.EndedAt is null && state is not MedicationState.Finished)
                     {
                         @if (confirming == m.Id)
                         {
-                            <span class="confirm" role="group" aria-label="@($"End the authorization for {m.Medication}?")">
-                                <span>Staff will give no more @m.Medication. End it?</span>
-                                <button type="button" class="danger" disabled="@busy" @onclick="() => EndAsync(m.Id)">Yes, end it</button>
-                                <button type="button" class="secondary" disabled="@busy" @onclick="() => confirming = null">Keep it</button>
+                            <span class="confirm" role="group" aria-label="@(Words.Of("End the authorization for {0}?", m.Medication))">
+                                <span>@L["Staff will give no more {0}. End it?", m.Medication]</span>
+                                <button type="button" class="danger" disabled="@busy" @onclick="() => EndAsync(m.Id)">@L["Yes, end it"]</button>
+                                <button type="button" class="secondary" disabled="@busy" @onclick="() => confirming = null">@L["Keep it"]</button>
                             </span>
                         }
                         else
                         {
-                            <button type="button" class="secondary" aria-label="@($"End the authorization for {m.Medication}")"
-                                    @onclick="() => { confirming = m.Id; status = null; problem = null; }">End this authorization</button>
+                            <button type="button" class="secondary" aria-label="@L["End the authorization for {0}", m.Medication]"
+                                    @onclick="() => { confirming = m.Id; status = null; problem = null; }">@L["End this authorization"]</button>
                         }
                     }
                 </li>
@@ -104,7 +104,7 @@
             confirming = null;
             if (problem is null)
             {
-                status = "The authorization is ended. Staff will give no more of it.";
+                status = Words.Of("The authorization is ended. Staff will give no more of it.");
                 list = await MedicationData.ForChildAsync(ChildId) ?? list;
             }
         }

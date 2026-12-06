@@ -6,8 +6,8 @@
 
 <span class="photo-picker">
     <label class="choose" for="@Id">
-        @(HasPhoto ? "Change photo" : "Add a photo")
-        <span class="visually-hidden"> for @Name</span>
+        @(HasPhoto ? L["Change photo"] : L["Add a photo"])
+        <span class="visually-hidden"> @L["for {0}", Name]</span>
     </label>
     <InputFile id="@Id" class="visually-hidden" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" data-testid="photo-input" />
     @if (HasPhoto)
@@ -38,7 +38,7 @@
         var file = e.File;
         if (file.Size > PhotoProcessor.MaxUploadBytes)
         {
-            await OnRefused.InvokeAsync($"The photo is larger than {PhotoProcessor.MaxUploadBytes / 1024 / 1024} MB.");
+            await OnRefused.InvokeAsync(Words.Of("The photo is larger than {0} MB.", PhotoProcessor.MaxUploadBytes / 1024 / 1024));
             return;
         }
         using var buffer = new MemoryStream();

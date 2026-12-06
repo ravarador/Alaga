@@ -132,10 +132,10 @@
 
     private sealed class PasswordForm
     {
-        [Required(ErrorMessage = "Choose a password.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.ChoosePassword))]
         public string Password { get; set; } = "";
 
-        [Compare(nameof(Password), ErrorMessage = "The two passwords don't match.")]
+        [Compare(nameof(Password), ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.PasswordsDontMatch))]
         public string ConfirmPassword { get; set; } = "";
     }
 

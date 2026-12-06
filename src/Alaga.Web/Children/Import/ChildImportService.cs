@@ -2,6 +2,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Children.Import;
 
@@ -157,7 +158,7 @@ public sealed class ChildImportService(IDbContextFactory<AlagaDbContext> dbFacto
     private async Task<ImportPreview> CheckAsync(AlagaDbContext db, Guid centreId, byte[] file, CancellationToken cancellationToken)
     {
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new ChildrenRefusedException("That centre wasn't found.");
+            ?? throw new ChildrenRefusedException(Words.Of("That centre wasn't found."));
         var read = ChildImportFile.Read(file, children.Today());
         if (read.Error is not null)
         {
@@ -187,8 +188,8 @@ public sealed class ChildImportService(IDbContextFactory<AlagaDbContext> dbFacto
                 else
                 {
                     problems.Add(rooms.Count == 0
-                        ? $"There's no room \"{row.RoomName}\": {centre.Name} has no rooms yet. Add them on Rooms first."
-                        : $"There's no room \"{row.RoomName}\" at {centre.Name}. Its rooms are {string.Join(", ", rooms.Values.Select(r => r.Name).Distinct().Order())}.");
+                        ? Words.Of("There's no room \"{0}\": {1} has no rooms yet. Add them on Rooms first.", row.RoomName, centre.Name)
+                        : Words.Of("There's no room \"{0}\" at {1}. Its rooms are {2}.", row.RoomName, centre.Name, string.Join(", ", rooms.Values.Select(r => r.Name).Distinct().Order())));
                 }
             }
 
@@ -202,7 +203,7 @@ public sealed class ChildImportService(IDbContextFactory<AlagaDbContext> dbFacto
                 }
                 else if (inFile.TryGetValue(key, out var firstLine))
                 {
-                    problems.Add($"The same child is on line {firstLine}.");
+                    problems.Add(Words.Of("The same child is on line {0}.", firstLine));
                 }
                 else
                 {
@@ -227,7 +228,7 @@ public sealed class ChildImportService(IDbContextFactory<AlagaDbContext> dbFacto
     {
         if (!ChildrenAccess.CanManage(currentUser.User, centreId))
         {
-            throw new ChildrenRefusedException("You can't change children's records at that centre.");
+            throw new ChildrenRefusedException(Words.Of("You can't change children's records at that centre."));
         }
     }
 }

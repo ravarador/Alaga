@@ -19,11 +19,11 @@ public static class ChildRules
         var cleaned = name?.Trim() ?? "";
         if (cleaned.Length == 0)
         {
-            return required ? throw new ChildrenRefusedException($"Enter {what}.") : "";
+            return required ? throw new ChildrenRefusedException(Words.Of("Enter {0}.", what)) : "";
         }
         if (cleaned.Length > maxLength)
         {
-            throw new ChildrenRefusedException($"{char.ToUpperInvariant(what[0])}{what[1..]} is too long. Keep it under {maxLength} characters.");
+            throw new ChildrenRefusedException(Words.Of("{0} is too long. Keep it under {1} characters.", char.ToUpperInvariant(what[0]) + what[1..], maxLength));
         }
         return cleaned;
     }
@@ -33,11 +33,11 @@ public static class ChildRules
     {
         if (dateOfBirth > today)
         {
-            throw new ChildrenRefusedException("The date of birth can't be in the future.");
+            throw new ChildrenRefusedException(Words.Of("The date of birth can't be in the future."));
         }
         if (dateOfBirth <= today.AddYears(-ChildUnderYears))
         {
-            throw new ChildrenRefusedException($"Child care is for children under {ChildUnderYears}. Check the date of birth.");
+            throw new ChildrenRefusedException(Words.Of("Child care is for children under {0}. Check the date of birth.", ChildUnderYears));
         }
     }
 

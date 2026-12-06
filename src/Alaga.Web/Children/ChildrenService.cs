@@ -128,7 +128,7 @@ public sealed class ChildrenService(
             var noRoom = atCentre.Where(c => c.RoomId is null).ToList();
             if (noRoom.Count > 0)
             {
-                groups.Add(new RoomChildren(null, "No room yet", Rows(noRoom, today, user, withConsent, immunizations)));
+                groups.Add(new RoomChildren(null, Words.Of("No room yet"), Rows(noRoom, today, user, withConsent, immunizations)));
             }
 
             result.Add(new CentreChildren(centre.Id, centre.Name, ChildrenAccess.CanManage(user, centre.Id), rooms, groups));
@@ -252,7 +252,7 @@ public sealed class ChildrenService(
             OrganisationId = child.OrganisationId,
             ChildId = child.Id,
             IsGiven = isGiven,
-            GivenBy = ChildRules.CleanName(givenBy, "who in the family answered", PhotoConsent.MaxGivenByLength),
+            GivenBy = ChildRules.CleanName(givenBy, Words.Of("who in the family answered"), PhotoConsent.MaxGivenByLength),
             RecordedAtUtc = time.GetUtcNow(),
             RecordedByUserId = AlagaClaims.UserIdOf(currentUser.User),
         });
@@ -345,7 +345,7 @@ public sealed class ChildrenService(
         RequireManager(input.CentreId);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == input.CentreId, cancellationToken)
-            ?? throw new ChildrenRefusedException("That centre wasn't found.");
+            ?? throw new ChildrenRefusedException(Words.Of("That centre wasn't found."));
 
         var child = new Child
         {
@@ -372,7 +372,7 @@ public sealed class ChildrenService(
             RequireManager(input.CentreId);
             if (!await db.Centres.AnyAsync(c => c.Id == input.CentreId, cancellationToken))
             {
-                throw new ChildrenRefusedException("That centre wasn't found.");
+                throw new ChildrenRefusedException(Words.Of("That centre wasn't found."));
             }
             child.CentreId = input.CentreId;
         }
@@ -445,9 +445,9 @@ public sealed class ChildrenService(
             OrganisationId = child.OrganisationId,
             ChildId = child.Id,
             Kind = input.Kind,
-            Name = ChildRules.CleanName(input.Name, "what the alert is about", HealthAlert.MaxNameLength),
+            Name = ChildRules.CleanName(input.Name, Words.Of("what the alert is about"), HealthAlert.MaxNameLength),
             IsSevere = input.IsSevere,
-            Instructions = Optional(ChildRules.CleanName(input.Instructions, "the instructions", HealthAlert.MaxInstructionsLength, required: false)),
+            Instructions = Optional(ChildRules.CleanName(input.Instructions, Words.Of("the instructions"), HealthAlert.MaxInstructionsLength, required: false)),
             CreatedAtUtc = time.GetUtcNow(),
         };
         db.HealthAlerts.Add(alert);
@@ -459,7 +459,7 @@ public sealed class ChildrenService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var alert = await db.HealthAlerts.Include(a => a.Child).SingleOrDefaultAsync(a => a.Id == alertId, cancellationToken)
-            ?? throw new ChildrenRefusedException("That health alert wasn't found.");
+            ?? throw new ChildrenRefusedException(Words.Of("That health alert wasn't found."));
         RequireManager(alert.Child.CentreId);
         db.HealthAlerts.Remove(alert);
         await db.SaveChangesAsync(cancellationToken);
@@ -483,9 +483,9 @@ public sealed class ChildrenService(
 
     public static string PickupText(PickupPermission pickup) => pickup switch
     {
-        PickupPermission.MayPickUp => "May pick up",
-        PickupPermission.NotOnPickupList => "Not on the pickup list",
-        PickupPermission.MayNotPickUp => "May not pick up",
+        PickupPermission.MayPickUp => Words.Of("[pickup status] May pick up"),
+        PickupPermission.NotOnPickupList => Words.Of("Not on the pickup list"),
+        PickupPermission.MayNotPickUp => Words.Of("[pickup status] May not pick up"),
         _ => pickup.ToString(),
     };
 
@@ -508,49 +508,49 @@ public sealed class ChildrenService(
 
     private async Task ApplyAsync(AlagaDbContext db, Child child, ChildInput input, CancellationToken cancellationToken)
     {
-        child.FirstName = ChildRules.CleanName(input.FirstName, "the child's first name", Child.MaxNameLength);
-        child.LastName = ChildRules.CleanName(input.LastName, "the child's last name", Child.MaxNameLength);
-        child.PreferredName = Optional(ChildRules.CleanName(input.PreferredName, "the preferred name", Child.MaxNameLength, required: false));
+        child.FirstName = ChildRules.CleanName(input.FirstName, Words.Of("the child's first name"), Child.MaxNameLength);
+        child.LastName = ChildRules.CleanName(input.LastName, Words.Of("the child's last name"), Child.MaxNameLength);
+        child.PreferredName = Optional(ChildRules.CleanName(input.PreferredName, Words.Of("the preferred name"), Child.MaxNameLength, required: false));
         if (input.DateOfBirth is not { } dateOfBirth)
         {
-            throw new ChildrenRefusedException("Enter the child's date of birth.");
+            throw new ChildrenRefusedException(Words.Of("Enter the child's date of birth."));
         }
         ChildRules.CheckDateOfBirth(dateOfBirth, Today());
         child.DateOfBirth = dateOfBirth;
         if (input.StartDate is { } start && start < dateOfBirth)
         {
-            throw new ChildrenRefusedException("The start date can't be before the date of birth.");
+            throw new ChildrenRefusedException(Words.Of("The start date can't be before the date of birth."));
         }
         child.StartDate = input.StartDate;
 
         if (input.RoomId is { } roomId
             && !await db.Rooms.AnyAsync(r => r.Id == roomId && r.CentreId == child.CentreId, cancellationToken))
         {
-            throw new ChildrenRefusedException("That room isn't at this centre.");
+            throw new ChildrenRefusedException(Words.Of("That room isn't at this centre."));
         }
         child.RoomId = input.RoomId;
     }
 
     private static void Apply(Contact contact, ChildContact link, ContactInput input)
     {
-        contact.FullName = ChildRules.CleanName(input.FullName, "the contact's name", Contact.MaxNameLength);
-        contact.Phone = Optional(ChildRules.CleanName(input.Phone, "the phone number", Contact.MaxPhoneLength, required: false));
-        var email = ChildRules.CleanName(input.Email, "the email address", Contact.MaxEmailLength, required: false);
+        contact.FullName = ChildRules.CleanName(input.FullName, Words.Of("the contact's name"), Contact.MaxNameLength);
+        contact.Phone = Optional(ChildRules.CleanName(input.Phone, Words.Of("the phone number"), Contact.MaxPhoneLength, required: false));
+        var email = ChildRules.CleanName(input.Email, Words.Of("the email address"), Contact.MaxEmailLength, required: false);
         if (email.Length > 0 && !System.Net.Mail.MailAddress.TryCreate(email, out _))
         {
-            throw new ChildrenRefusedException("Check the email address.");
+            throw new ChildrenRefusedException(Words.Of("Check the email address."));
         }
         contact.Email = Optional(email);
 
-        link.Relationship = ChildRules.CleanName(input.Relationship, "the relationship to the child", ChildContact.MaxRelationshipLength);
+        link.Relationship = ChildRules.CleanName(input.Relationship, Words.Of("the relationship to the child"), ChildContact.MaxRelationshipLength);
         link.IsGuardian = input.IsGuardian;
         link.IsEmergencyContact = input.IsEmergencyContact;
         link.Pickup = input.Pickup;
-        link.PickupNote = Optional(ChildRules.CleanName(input.PickupNote, "the pickup note", ChildContact.MaxNoteLength, required: false));
+        link.PickupNote = Optional(ChildRules.CleanName(input.PickupNote, Words.Of("the pickup note"), ChildContact.MaxNoteLength, required: false));
         if (link.IsGuardian && link.Pickup == PickupPermission.MayNotPickUp && link.PickupNote is null)
         {
             // A guardian who may not collect their own child is unusual enough that staff need the reason.
-            throw new ChildrenRefusedException("Add a note saying why this guardian may not pick up, for example the court order.");
+            throw new ChildrenRefusedException(Words.Of("Add a note saying why this guardian may not pick up, for example the court order."));
         }
     }
 
@@ -559,7 +559,7 @@ public sealed class ChildrenService(
         var child = await db.Children.SingleOrDefaultAsync(c => c.Id == childId, cancellationToken);
         if (child is null || !ChildrenAccess.CanSee(currentUser.User, child.CentreId))
         {
-            throw new ChildrenRefusedException("That child wasn't found.");
+            throw new ChildrenRefusedException(Words.Of("That child wasn't found."));
         }
         RequireManager(child.CentreId);
         return child;
@@ -571,7 +571,7 @@ public sealed class ChildrenService(
             .Include(l => l.Contact)
             .Include(l => l.Child)
             .SingleOrDefaultAsync(l => l.Id == linkId, cancellationToken)
-            ?? throw new ChildrenRefusedException("That contact wasn't found.");
+            ?? throw new ChildrenRefusedException(Words.Of("That contact wasn't found."));
         RequireManager(link.Child.CentreId);
         return link;
     }
@@ -580,7 +580,7 @@ public sealed class ChildrenService(
     {
         if (!ChildrenAccess.CanManage(currentUser.User, centreId))
         {
-            throw new ChildrenRefusedException("You can't change children's records at that centre.");
+            throw new ChildrenRefusedException(Words.Of("You can't change children's records at that centre."));
         }
     }
 

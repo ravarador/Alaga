@@ -9,7 +9,7 @@
    they hold, which the ratio guard uses from Milestone 1.2. Milestone 3.3, task 2: credentials
    missing, overdue or due within 30 days are flagged on each row and counted for each centre. *@
 
-<PageTitle>Staff · @Product.Name</PageTitle>
+<PageTitle>@L["Staff"] · @Product.Name</PageTitle>
 <h1>Staff</h1>
 
 @if (status is not null)
@@ -217,7 +217,7 @@ else
     {
         public Guid CentreId { get; set; }
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the staff member's name.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterTheStaffMemberName))]
         [System.ComponentModel.DataAnnotations.StringLength(StaffMember.MaxNameLength)]
         public string FullName { get; set; } = "";
 

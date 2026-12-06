@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Data.Rules;
 
@@ -16,8 +17,8 @@ public static class RoomCheck
         if (licensedCapacity > rule.MaxGroupSize)
         {
             warnings.Add(
-                $"The capacity of {licensedCapacity} is more than the maximum group of {rule.MaxGroupSize} " +
-                $"for {AgeGroupNames.Describe(rule.AgeGroup)} rooms.");
+                Words.Of("The capacity of {0} is more than the maximum group of {1} for {2} rooms.",
+                    licensedCapacity, rule.MaxGroupSize, AgeGroupNames.Describe(rule.AgeGroup)));
         }
 
         return warnings;

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Alaga.Data.Entities;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Children.Import;
 
@@ -100,22 +101,22 @@ public static class ChildImportFile
     {
         if (bytes.Length == 0)
         {
-            return Failed("The file is empty.");
+            return Failed(Words.Of("The file is empty."));
         }
         if (bytes.Length > MaxBytes)
         {
-            return Failed($"The file is larger than {MaxBytes / 1024 / 1024} MB. Split it into smaller files.");
+            return Failed(Words.Of("The file is larger than {0} MB. Split it into smaller files.", MaxBytes / 1024 / 1024));
         }
         if (bytes.Length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04)
         {
             // An .xlsx file is a zip archive, which starts with "PK".
-            return Failed("This looks like an Excel workbook. In Excel, choose File, Save As, \"CSV UTF-8\", and choose that file.");
+            return Failed(Words.Of("This looks like an Excel workbook. In Excel, choose File, Save As, \"CSV UTF-8\", and choose that file."));
         }
 
         var lines = CsvFile.Read(CsvFile.Decode(bytes));
         if (lines.Count == 0)
         {
-            return Failed("The file is empty.");
+            return Failed(Words.Of("The file is empty."));
         }
 
         var header = lines[0].Cells.Select(c => c.Trim()).ToList();
@@ -143,18 +144,18 @@ public static class ChildImportFile
         if (missing.Count > 0)
         {
             return Failed(
-                $"The first line must hold the column headings. Missing: {string.Join(", ", missing.Select(m => $"\"{m}\""))}. Download the template to see them.",
+                Words.Of("The first line must hold the column headings. Missing: {0}. Download the template to see them.", string.Join(", ", missing.Select(m => $"\"{m}\""))),
                 ignored);
         }
 
         var rows = lines.Skip(1).ToList();
         if (rows.Count == 0)
         {
-            return Failed("The file has headings but no children.", ignored);
+            return Failed(Words.Of("The file has headings but no children."), ignored);
         }
         if (rows.Count > MaxRows)
         {
-            return Failed($"The file has {rows.Count} children. Import at most {MaxRows} at a time.", ignored);
+            return Failed(Words.Of("The file has {0} children. Import at most {1} at a time.", rows.Count, MaxRows), ignored);
         }
 
         return new ImportedFile(rows.Select(r => ReadRow(r, index, today)).ToList(), null, ignored);
@@ -167,12 +168,12 @@ public static class ChildImportFile
             index.TryGetValue(column, out var i) && i < row.Cells.Count ? row.Cells[i].Trim() : "";
         string? Optional(string column) => Cell(column) is { Length: > 0 } value ? value : null;
 
-        var firstName = Name(Cell(FirstName), "the first name", Child.MaxNameLength, problems);
-        var lastName = Name(Cell(LastName), "the last name", Child.MaxNameLength, problems);
+        var firstName = Name(Cell(FirstName), Words.Of("the first name"), Child.MaxNameLength, problems);
+        var lastName = Name(Cell(LastName), Words.Of("the last name"), Child.MaxNameLength, problems);
         var preferred = Optional(GoesBy);
         if (preferred is { Length: > Child.MaxNameLength })
         {
-            problems.Add($"\"Goes by\" is too long. Keep it under {Child.MaxNameLength} characters.");
+            problems.Add(Words.Of("\"Goes by\" is too long. Keep it under {0} characters.", Child.MaxNameLength));
         }
 
         var dateOfBirth = ReadDate(Cell(DateOfBirth), DateOfBirth, required: true, problems);
@@ -190,22 +191,22 @@ public static class ChildImportFile
         var startDate = ReadDate(Cell(FirstDay), FirstDay, required: false, problems);
         if (startDate is { } start && dateOfBirth is { } born && start < born)
         {
-            problems.Add("The first day can't be before the date of birth.");
+            problems.Add(Words.Of("The first day can't be before the date of birth."));
         }
 
         var contacts = new List<ImportedContact>();
         for (var n = 1; n <= 2; n++)
         {
-            AddContact(contacts, problems, $"Guardian {n}",
+            AddContact(contacts, problems, Words.Of("Guardian {0}", n),
                 Cell(GuardianName(n)), Cell(GuardianRelationship(n)), Cell(GuardianPhone(n)), Cell(GuardianEmail(n)),
                 isGuardian: true, defaultRelationship: "Guardian");
         }
-        AddContact(contacts, problems, "The emergency contact",
+        AddContact(contacts, problems, Words.Of("The emergency contact"),
             Cell(EmergencyName), Cell(EmergencyRelationship), Cell(EmergencyPhone), "",
             isGuardian: false, defaultRelationship: "Emergency contact");
         if (contacts.Select(c => c.Key).Distinct().Count() < contacts.Count)
         {
-            problems.Add("The same person is listed twice for this child.");
+            problems.Add(Words.Of("The same person is listed twice for this child."));
         }
 
         var alerts = new List<ImportedAlert>();
@@ -224,11 +225,11 @@ public static class ChildImportFile
     {
         if (value.Length == 0)
         {
-            problems.Add($"Enter {what}.");
+            problems.Add(Words.Of("Enter {0}.", what));
         }
         else if (value.Length > maxLength)
         {
-            problems.Add($"{char.ToUpperInvariant(what[0])}{what[1..]} is too long. Keep it under {maxLength} characters.");
+            problems.Add(Words.Of("{0} is too long. Keep it under {1} characters.", char.ToUpperInvariant(what[0]) + what[1..], maxLength));
         }
         return value;
     }
@@ -239,7 +240,7 @@ public static class ChildImportFile
         {
             if (required)
             {
-                problems.Add($"Enter the {column.ToLowerInvariant()}.");
+                problems.Add(Words.Of("Enter the {0}.", column.ToLowerInvariant()));
             }
             return null;
         }
@@ -249,7 +250,7 @@ public static class ChildImportFile
         {
             return date;
         }
-        problems.Add($"\"{value}\" in {column} isn't a date we can read. Write it as year-month-day, for example 2025-02-04.");
+        problems.Add(Words.Of("\"{0}\" in {1} isn't a date we can read. Write it as year-month-day, for example 2025-02-04.", value, column));
         return null;
     }
 
@@ -261,25 +262,25 @@ public static class ChildImportFile
         {
             if (relationship.Length > 0 || phone.Length > 0 || email.Length > 0)
             {
-                problems.Add($"{who} has details but no name.");
+                problems.Add(Words.Of("{0} has details but no name.", who));
             }
             return;
         }
         if (name.Length > Contact.MaxNameLength)
         {
-            problems.Add($"{who}'s name is too long.");
+            problems.Add(Words.Of("{0}'s name is too long.", who));
         }
         if (relationship.Length > ChildContact.MaxRelationshipLength)
         {
-            problems.Add($"{who}'s relationship is too long.");
+            problems.Add(Words.Of("{0}'s relationship is too long.", who));
         }
         if (phone.Length > Contact.MaxPhoneLength)
         {
-            problems.Add($"{who}'s phone number is too long.");
+            problems.Add(Words.Of("{0}'s phone number is too long.", who));
         }
         if (email.Length > 0 && (email.Length > Contact.MaxEmailLength || !System.Net.Mail.MailAddress.TryCreate(email, out _)))
         {
-            problems.Add($"{who}'s email \"{email}\" doesn't look like an email address.");
+            problems.Add(Words.Of("{0}'s email \"{1}\" doesn't look like an email address.", who, email));
         }
 
         contacts.Add(new ImportedContact(
@@ -300,7 +301,7 @@ public static class ChildImportFile
         {
             if (name.Length > HealthAlert.MaxNameLength)
             {
-                problems.Add($"The health alert \"{name[..40]}…\" is too long.");
+                problems.Add(Words.Of("The health alert \"{0}…\" is too long.", name[..40]));
                 continue;
             }
             if (alerts.Any(a => a.Kind == kind && string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase)))

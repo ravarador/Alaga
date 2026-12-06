@@ -10,8 +10,8 @@
    share from the centre's rule pack, and warns when its capacity is over the maximum group.
    Educators see their centres' rooms; owners, regional managers and directors also change them. *@
 
-<PageTitle>Rooms · @Product.Name</PageTitle>
-<h1>Rooms</h1>
+<PageTitle>@L["Rooms"] · @Product.Name</PageTitle>
+<h1>@L["Rooms"]</h1>
 
 @if (status is not null)
 {
@@ -24,11 +24,11 @@
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="no-centres">There are no centres you can see rooms for.</p>
+    <p data-testid="no-centres">@L["There are no centres you can see rooms for."]</p>
 }
 else
 {
@@ -38,18 +38,18 @@ else
             <h2 id="@($"centre-{centre.CentreId}")">@centre.CentreName</h2>
             @if (centre.Rooms.Count == 0)
             {
-                <p>No rooms yet.</p>
+                <p>@L["No rooms yet."]</p>
             }
             else
             {
                 <table data-testid="rooms">
                     <thead>
                         <tr>
-                            <th>Room</th><th>Age group</th><th>Ratio</th><th>Maximum group</th>
-                            <th>Qualified staff</th><th>Licensed capacity</th><th>Rest period</th><th>Sleep checks</th>
+                            <th>@L["Room"]</th><th>@L["Age group"]</th><th>@L["Ratio"]</th><th>@L["Maximum group"]</th>
+                            <th>@L["Qualified staff"]</th><th>@L["Licensed capacity"]</th><th>@L["Rest period"]</th><th>@L["Sleep checks"]</th>
                             @if (centre.CanManage)
                             {
-                                <th><span class="visually-hidden">Change</span></th>
+                                <th><span class="visually-hidden">@L["Change"]</span></th>
                             }
                         </tr>
                     </thead>
@@ -61,13 +61,13 @@ else
                                 <td>@AgeGroupTitle(room.AgeGroup)</td>
                                 <td>@(room.Rule?.RatioText ?? "–")</td>
                                 <td>@(room.Rule?.MaxGroupSize.ToString() ?? "–")</td>
-                                <td>@(room.Rule?.QualifiedStaffText ?? "–")</td>
+                                <td>@(room.Rule is { } qualified ? L["{0} of {1} staff", qualified.QualifiedStaff, qualified.QualifiedStaffOf] : "–")</td>
                                 <td>@room.LicensedCapacity</td>
-                                <td data-testid="room-rest-period">@(room.RestPeriodText ?? "None")</td>
-                                <td data-testid="room-sleep-checks">@(room.SleepCheckText ?? "None")</td>
+                                <td data-testid="room-rest-period">@(room.RestPeriodText ?? L["None"])</td>
+                                <td data-testid="room-sleep-checks">@(room.SleepCheckText ?? L["None"])</td>
                                 @if (centre.CanManage)
                                 {
-                                    <td><button type="button" class="secondary" @onclick="() => StartEditing(centre, room)" aria-label="@($"Change {room.Name}")">Change</button></td>
+                                    <td><button type="button" class="secondary" @onclick="() => StartEditing(centre, room)" aria-label="@L["Change {0}", room.Name]">@L["Change"]</button></td>
                                 }
                             </tr>
                             @foreach (var warning in room.Warnings)
@@ -86,13 +86,13 @@ else
     @if (manageable.Count > 0)
     {
         <section class="room-form">
-            <h2>@(editingRoomId is null ? "Add a room" : $"Change {editingName}")</h2>
+            <h2>@(editingRoomId is null ? L["Add a room"] : L["Change {0}", editingName ?? ""])</h2>
             <EditForm Model="Input" OnValidSubmit="SaveAsync" FormName="room" novalidate>
                 <DataAnnotationsValidator />
 
                 @if (editingRoomId is null && manageable.Count > 1)
                 {
-                    <label for="room-centre">Centre</label>
+                    <label for="room-centre">@L["Centre"]</label>
                     <InputSelect id="room-centre" @bind-Value="Input.CentreId">
                         @foreach (var centre in manageable)
                         {
@@ -101,11 +101,11 @@ else
                     </InputSelect>
                 }
 
-                <label for="room-name">Room name</label>
+                <label for="room-name">@L["Room name"]</label>
                 <InputText id="room-name" @bind-Value="Input.Name" autocomplete="off" />
                 <ValidationMessage For="() => Input.Name" />
 
-                <label for="room-age-group">Age group</label>
+                <label for="room-age-group">@L["Age group"]</label>
                 <InputSelect id="room-age-group" @bind-Value="Input.AgeGroup">
                     @foreach (var ageGroup in Enum.GetValues<AgeGroup>())
                     {
@@ -113,31 +113,31 @@ else
                     }
                 </InputSelect>
 
-                <label for="room-capacity">Licensed capacity</label>
+                <label for="room-capacity">@L["Licensed capacity"]</label>
                 <InputNumber id="room-capacity" @bind-Value="Input.LicensedCapacity" min="1" max="@SetupService.MaxLicensedCapacity" />
                 <ValidationMessage For="() => Input.LicensedCapacity" />
 
                 @if (OpeningHours.RestPeriodAgeGroups.Contains(Input.AgeGroup))
                 {
-                    <label for="room-rest-start">Rest period starts <span class="optional">(optional)</span></label>
+                    <label for="room-rest-start">@L["Rest period starts"] <span class="optional">@L["(optional)"]</span></label>
                     <InputDate id="room-rest-start" Type="InputDateType.Time" @bind-Value="Input.RestStartsAt" />
 
-                    <label for="room-rest-minutes">Rest period lasts <span class="optional">(minutes, up to @OpeningHours.MaxRestPeriodMinutes)</span></label>
+                    <label for="room-rest-minutes">@L["Rest period lasts"] <span class="optional">@L["(minutes, up to {0})", OpeningHours.MaxRestPeriodMinutes]</span></label>
                     <InputNumber id="room-rest-minutes" @bind-Value="Input.RestMinutes" min="1" max="@OpeningHours.MaxRestPeriodMinutes" />
-                    <p class="hint">During the rest period, a toddler or preschool room may run at a reduced ratio.</p>
+                    <p class="hint">@L["During the rest period, a toddler or preschool room may run at a reduced ratio."]</p>
                 }
 
-                <label for="room-sleep-checks">Check each sleeping child every <span class="optional">(minutes, from your sleep supervision policy; leave empty for none)</span></label>
+                <label for="room-sleep-checks">@L["Check each sleeping child every"] <span class="optional">@L["(minutes, from your sleep supervision policy; leave empty for none)"]</span></label>
                 <InputNumber id="room-sleep-checks" @bind-Value="Input.SleepCheckMinutes" min="@Alaga.Ratios.SleepChecks.MinIntervalMinutes" max="@Alaga.Ratios.SleepChecks.MaxIntervalMinutes" />
                 @* O. Reg. 137/15, s. 33.1(2)(a) and (c)(vi), read on e-Laws on Dec 5, 2026: staff periodically check each
                    sleeping child in a licensed infant or toddler age group, as often as the centre's written sleep policy says. *@
-                <p class="hint" data-testid="room-sleep-checks-hint">While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1).</p>
+                <p class="hint" data-testid="room-sleep-checks-hint">@L["While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1)."]</p>
 
                 <div class="actions">
-                    <button type="submit" disabled="@busy">@(editingRoomId is null ? "Add room" : "Save changes")</button>
+                    <button type="submit" disabled="@busy">@(editingRoomId is null ? L["Add room"] : L["Save changes"])</button>
                     @if (editingRoomId is not null)
                     {
-                        <button type="button" class="secondary" @onclick="StopEditing">Cancel</button>
+                        <button type="button" class="secondary" @onclick="StopEditing">@L["Cancel"]</button>
                     }
                 </div>
             </EditForm>
@@ -217,8 +217,8 @@ else
             await LoadAsync();
             var saved = centres!.SelectMany(c => c.Rooms).Single(r => r.Id == roomId);
             status = saved.Warnings.Count == 0
-                ? $"Saved {saved.Name}."
-                : $"Saved {saved.Name}, with a warning: {string.Join(" ", saved.Warnings)}";
+                ? Words.Of("Saved {0}.", saved.Name)
+                : Words.Of("Saved {0}, with a warning: {1}", saved.Name, string.Join(" ", saved.Warnings));
         }
         catch (SetupRefusedException refused)
         {
@@ -240,14 +240,14 @@ else
     {
         public Guid CentreId { get; set; }
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter a name for the room.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterRoomName))]
         [System.ComponentModel.DataAnnotations.StringLength(SetupService.MaxNameLength)]
         public string Name { get; set; } = "";
 
         public AgeGroup AgeGroup { get; set; } = AgeGroup.Toddler;
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the licensed capacity.")]
-        [System.ComponentModel.DataAnnotations.Range(1, SetupService.MaxLicensedCapacity, ErrorMessage = "Enter the licensed capacity, from 1 to 500.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterCapacity))]
+        [System.ComponentModel.DataAnnotations.Range(1, SetupService.MaxLicensedCapacity, ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.CapacityRange))]
         public int? LicensedCapacity { get; set; }
 
         public TimeOnly? RestStartsAt { get; set; }

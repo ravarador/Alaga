@@ -2,6 +2,7 @@ using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Shared.Classroom;
 using Alaga.Web.Schedule;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Dashboard;
 
@@ -21,10 +22,10 @@ public sealed record RatioCompliance(int Checked, int Over)
     public int PercentInRatio => Checked == 0 ? 100 : (int)Math.Floor(100.0 * (Checked - Over) / Checked);
 
     public string Text => Checked == 0
-        ? "No children checked in yet"
+        ? Words.Of("No children checked in yet")
         : Over == 0
-            ? $"In ratio at all {Checked} quarter hours"
-            : $"{PercentInRatio}% in ratio: over at {Over} of {Checked} quarter hours";
+            ? Words.Of("In ratio at all {0} quarter hours", Checked)
+            : Words.Of("{0}% in ratio: over at {1} of {2} quarter hours", PercentInRatio, Over, Checked);
 }
 
 /// <summary>

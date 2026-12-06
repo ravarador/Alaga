@@ -7,14 +7,14 @@
    goes to the child's guardians by email too. *@
 
 <section aria-labelledby="messages-heading" data-testid="office-messages">
-    <h2 id="messages-heading">Messages with the family</h2>
+    <h2 id="messages-heading">@L["Messages with the family"]</h2>
     @if (messages is null)
     {
-        <p class="muted">Loading the messages…</p>
+        <p class="muted">@L["Loading the messages…"]</p>
     }
     else if (messages.Count == 0)
     {
-        <p data-testid="no-office-messages">No messages yet. A reply here goes to @(ChildName)'s guardians by email too.</p>
+        <p data-testid="no-office-messages">@L["No messages yet. A reply here goes to {0}'s guardians by email too.", ChildName]</p>
     }
     else
     {
@@ -22,7 +22,7 @@
             @foreach (var m in messages)
             {
                 <li class="@(m.FromFamily ? "from-family" : "from-centre")" data-testid="office-message">
-                    <strong>@m.SenderName@(m.FromFamily ? " (family)" : "")</strong>
+                    <strong>@m.SenderName@(m.FromFamily ? " " + L["(family)"] : "")</strong>
                     <span class="muted">@Alaga.Shared.DisplayTime.Format(m.SentAtUtc)</span>
                     <p>@m.Text</p>
                 </li>
@@ -30,14 +30,14 @@
         </ol>
     }
     <EditForm Model="Reply" OnSubmit="SendAsync" FormName="child-message" class="grid">
-        <label for="office-reply">Reply to @(ChildName)'s family</label>
+        <label for="office-reply">@L["Reply to {0}'s family", ChildName]</label>
         <InputTextArea id="office-reply" rows="3" maxlength="@Alaga.Data.Entities.Message.MaxTextLength" @bind-Value="Reply.Text" disabled="@sending" />
         @if (problem is not null)
         {
             <p class="error" role="alert" data-testid="office-message-problem">@problem</p>
         }
         <div class="actions">
-            <button type="submit" disabled="@sending">@(sending ? "Sending…" : "Send the reply")</button>
+            <button type="submit" disabled="@sending">@(sending ? L["Sending…"] : L["Send the reply"])</button>
         </div>
     </EditForm>
 </section>
