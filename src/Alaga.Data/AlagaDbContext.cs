@@ -129,6 +129,8 @@ public class AlagaDbContext(
 
     public DbSet<HazardStep> HazardSteps => Set<HazardStep>();
 
+    public DbSet<SeriousOccurrenceAnalysis> SeriousOccurrenceAnalyses => Set<SeriousOccurrenceAnalysis>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1330,6 +1332,34 @@ public class AlagaDbContext(
             entity.HasIndex(e => new { e.HazardId, e.Kind })
                 .IsUnique()
                 .HasFilter("[Kind] <> 'Update'");
+        });
+
+        modelBuilder.Entity<SeriousOccurrenceAnalysis>(entity =>
+        {
+            // Never changed or deleted: a new one replaces it, and the earlier is kept (Milestone 3.5, task 6).
+            entity.ToTable("SeriousOccurrenceAnalyses", t =>
+            {
+                t.HasTrigger("TR_SeriousOccurrenceAnalyses_Stays");
+                t.HasCheckConstraint("CK_SeriousOccurrenceAnalyses_Patterns", "LEN([Patterns]) > 0");
+                t.HasCheckConstraint("CK_SeriousOccurrenceAnalyses_Actions", "LEN([Actions]) > 0");
+                t.HasCheckConstraint("CK_SeriousOccurrenceAnalyses_PreparedByName", "LEN([PreparedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Patterns).HasMaxLength(SeriousOccurrenceAnalysis.MaxTextLength);
+            entity.Property(e => e.Actions).HasMaxLength(SeriousOccurrenceAnalysis.MaxTextLength);
+            entity.Property(e => e.PreparedByName).HasMaxLength(SeriousOccurrenceAnalysis.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.CentreId, e.Year, e.PreparedAtUtc });
         });
 
         modelBuilder.Entity<TimePunch>(entity =>

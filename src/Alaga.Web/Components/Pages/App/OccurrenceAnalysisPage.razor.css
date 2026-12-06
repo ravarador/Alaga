@@ -1,0 +1,54 @@
+/* Milestone 3.5, task 6: the yearly analysis. */
+.counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    align-items: flex-start;
+}
+
+.counts table {
+    border-collapse: collapse;
+}
+
+.counts caption {
+    text-align: left;
+    font-weight: 600;
+    padding-bottom: 0.25rem;
+}
+
+.counts th,
+.counts td {
+    border-bottom: 1px solid #d0d7de;
+    padding: 0.2rem 0.5rem;
+    text-align: left;
+    font-weight: normal;
+}
+
+.counts td {
+    text-align: right;
+}
+
+textarea {
+    display: block;
+    width: 100%;
+    max-width: 48rem;
+}
+
+.multiline {
+    white-space: pre-wrap;
+}
+
+.each {
+    display: grid;
+    gap: 0.75rem;
+    padding-left: 1.5rem;
+    max-width: 48rem;
+}
+
+.each span {
+    display: block;
+}
+
+.actions {
+    margin-top: 0.5rem;
+}

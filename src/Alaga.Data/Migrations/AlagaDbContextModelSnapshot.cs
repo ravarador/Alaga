@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206104043_Hazards";
+    public override string LastMigrationId => "20261206105553_SeriousOccurrenceAnalyses";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2959,6 +2959,58 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.SeriousOccurrenceAnalysis", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Actions")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("nvarchar(4000)");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Patterns")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("nvarchar(4000)");
+
+                b.Property<DateTimeOffset>("PreparedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PreparedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<int>("Year")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("CentreId", "Year", "PreparedAtUtc");
+
+                b.ToTable("SeriousOccurrenceAnalyses", t =>
+                    {
+                        t.HasTrigger("TR_SeriousOccurrenceAnalyses_Stays");
+
+                        t.HasCheckConstraint("CK_SeriousOccurrenceAnalyses_Actions", "LEN([Actions]) > 0");
+
+                        t.HasCheckConstraint("CK_SeriousOccurrenceAnalyses_Patterns", "LEN([Patterns]) > 0");
+
+                        t.HasCheckConstraint("CK_SeriousOccurrenceAnalyses_PreparedByName", "LEN([PreparedByName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.SeriousOccurrenceNotice", b =>
             {
                 b.Property<Guid>("Id")
@@ -4577,6 +4629,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.SeriousOccurrence", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.SeriousOccurrenceAnalysis", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
                     .WithMany()
