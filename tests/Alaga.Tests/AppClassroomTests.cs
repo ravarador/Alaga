@@ -65,17 +65,12 @@ public class AppClassroomTests(AspireAppFixture fixture)
         var ethan = day.Children.Single(c => c.Name == "Ethan Singh");
         Assert.Equal(explorers.Id, ethan.RoomId);
 
-        // Made twenty minutes ago while offline, and sent twice when the connection came back. Just
-        // after midnight at the centre, twenty minutes ago is the day before, so it is made earlier
-        // today instead: halfway between midnight and now.
-        var now = DateTimeOffset.UtcNow;
-        var toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
-        var sinceMidnight = TimeZoneInfo.ConvertTime(now, toronto).TimeOfDay;
-        var ago = sinceMidnight > TimeSpan.FromMinutes(21) ? TimeSpan.FromMinutes(20) : sinceMidnight / 2;
-        var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, ToTheSecond(now - ago), ChildId: ethan.Id, RoomId: explorers.Id);
+        // Made twenty minutes ago while offline (earlier today, just after midnight), and sent twice
+        // when the connection came back.
+        var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, ToTheSecond(RecentTimes.MinutesAgo(20)), ChildId: ethan.Id, RoomId: explorers.Id);
         Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(checkIn));
         Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(checkIn));
-        var note = new ReportEntryRecord(Guid.NewGuid(), ethan.Id, ReportEntryKind.Note, checkIn.OccurredAtUtc + ago / 4, default, Text: "Built a tall tower");
+        var note = new ReportEntryRecord(Guid.NewGuid(), ethan.Id, ReportEntryKind.Note, ToTheSecond(RecentTimes.MinutesAgo(15)), default, Text: "Built a tall tower");
         Assert.Equal(ClassroomSaveResult.Ok, await store.SaveReportAsync(note));
 
         var after = await store.LoadDayAsync();

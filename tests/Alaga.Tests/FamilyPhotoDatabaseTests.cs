@@ -90,7 +90,7 @@ public class FamilyPhotoDatabaseTests(AspireAppFixture fixture) : IDisposable
         foreach (var child in new[] { place.Maya, place.Leo, place.Aria })
         {
             Assert.Equal(AttendanceOutcome.Stored, (await attendance.RecordAsync(new AttendanceInput(
-                Guid.NewGuid(), centre.Id, AttendanceKind.ChildCheckedIn, now.AddMinutes(-10), ChildId: child.Id, RoomId: room.Id))).Outcome);
+                Guid.NewGuid(), centre.Id, AttendanceKind.ChildCheckedIn, RecentTimes.MinutesAgo(10, now), ChildId: child.Id, RoomId: room.Id))).Outcome);
         }
         return place;
     }
@@ -121,11 +121,11 @@ public class FamilyPhotoDatabaseTests(AspireAppFixture fixture) : IDisposable
         var educator = Person(place, Role.Educator);
         var photos = new ClassroomPhotoService(new SignedInDatabase(fixture, educator), new CurrentUser { User = educator }, TimeProvider.System,
             new FileSystemPhotoStore(storeRoot));
-        var start = DateTimeOffset.UtcNow.AddMinutes(-5);
+        var now = DateTimeOffset.UtcNow;
         var ids = new List<Guid>();
         foreach (var (children, i) in new[] { new[] { place.Maya }, [place.Maya, place.Leo], [place.Leo], [place.Leo, place.Aria] }.Select((c, i) => (c, i)))
         {
-            var upload = new ClassroomPhotoUpload(Guid.NewGuid(), start.AddMinutes(i), place.Room.Id, children.Select(c => c.Id).ToList(), $"Photo {i + 1}", PhonePhoto);
+            var upload = new ClassroomPhotoUpload(Guid.NewGuid(), RecentTimes.MinutesAgo(5 - i, now), place.Room.Id, children.Select(c => c.Id).ToList(), $"Photo {i + 1}", PhonePhoto);
             Assert.Equal(AttendanceOutcome.Stored, (await photos.SaveAsync(place.Centre.Id, upload)).Outcome);
             ids.Add(upload.Id);
         }
@@ -180,7 +180,7 @@ public class FamilyPhotoDatabaseTests(AspireAppFixture fixture) : IDisposable
         var ana = FamilyFor(Person(place, Role.Parent, place.Ana.Id));
 
         var zone = TimeZoneInfo.FindSystemTimeZoneById(place.Centre.TimeZoneId);
-        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow.AddMinutes(-5), zone).DateTime);
+        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(RecentTimes.MinutesAgo(5), zone).DateTime);
         Assert.Null(await ana.ReportAsync(place.Maya.Id, day));
         await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
         {

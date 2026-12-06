@@ -162,7 +162,7 @@ public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
         var family = await AddFamilyAsync(place);
         var (_, _, grace) = await UnlockedAsync(place);
         var store = await StoreForAsync(grace);
-        await store.SaveAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, DateTimeOffset.UtcNow.AddMinutes(-1), ChildId: place.Maya.Id, RoomId: place.BusyBees.Id));
+        await store.SaveAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, RecentTimes.MinutesAgo(1), ChildId: place.Maya.Id, RoomId: place.BusyBees.Id));
         ClassroomEntry CheckOut(Contact contact) =>
             new(Guid.NewGuid(), AttendanceKind.ChildCheckedOut, DateTimeOffset.UtcNow, ChildId: place.Maya.Id, PickedUpBy: contact.Id);
 

@@ -83,7 +83,7 @@ public class PhotoReactionDatabaseTests(AspireAppFixture fixture) : IDisposable
         foreach (var child in new[] { place.Maya, place.Leo })
         {
             Assert.Equal(AttendanceOutcome.Stored, (await attendance.RecordAsync(new AttendanceInput(
-                Guid.NewGuid(), centre.Id, AttendanceKind.ChildCheckedIn, now.AddMinutes(-10), ChildId: child.Id, RoomId: room.Id))).Outcome);
+                Guid.NewGuid(), centre.Id, AttendanceKind.ChildCheckedIn, RecentTimes.MinutesAgo(10, now), ChildId: child.Id, RoomId: room.Id))).Outcome);
         }
         return place;
     }
@@ -117,7 +117,7 @@ public class PhotoReactionDatabaseTests(AspireAppFixture fixture) : IDisposable
 
     private async Task<Guid> PhotoAsync(Place place, params Child[] children)
     {
-        var upload = new ClassroomPhotoUpload(Guid.NewGuid(), DateTimeOffset.UtcNow.AddMinutes(-1), place.Room.Id, children.Select(c => c.Id).ToList(), "Painting", PhonePhoto);
+        var upload = new ClassroomPhotoUpload(Guid.NewGuid(), RecentTimes.MinutesAgo(1), place.Room.Id, children.Select(c => c.Id).ToList(), "Painting", PhonePhoto);
         Assert.Equal(AttendanceOutcome.Stored, (await PhotosFor(place).SaveAsync(place.Centre.Id, upload)).Outcome);
         return upload.Id;
     }
