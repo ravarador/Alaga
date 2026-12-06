@@ -69,6 +69,12 @@ public class ReportEntry : ITenantOwned
     /// <summary>On a tablet, the staff member who unlocked it with their PIN.</summary>
     public Guid? RecordedByStaffMemberId { get; set; }
 
+    /// <summary>
+    /// For an activity put in the report from the weekly planner (Milestone 3.2, task 2), the
+    /// planned activity. A correction of it made later doesn't carry it.
+    /// </summary>
+    public Guid? PlannedActivityId { get; set; }
+
     public ReportEntryRecord ToRecord(string? recordedBy = null) =>
         new(Id, ChildId, Kind, OccurredAtUtc, ReceivedAtUtc, ReplacesEntryId, Meal, Eaten, Text, AmountMl,
             StartedAtUtc, EndedAtUtc, Bathroom, Mood, TemperatureC, Supply, recordedBy, Position);

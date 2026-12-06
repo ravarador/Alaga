@@ -677,6 +677,8 @@ public class AlagaDbContext(
                 // before saving. Each required value is tested IS NOT NULL as well: a comparison
                 // with NULL is unknown, and a CHECK constraint lets unknown through.
                 t.HasCheckConstraint("CK_ReportEntries_Shape", ReportEntryShape());
+                // Milestone 3.2, task 2: only an activity comes from the weekly planner.
+                t.HasCheckConstraint("CK_ReportEntries_PlannedActivity", "[PlannedActivityId] IS NULL OR [Kind] = 'Activity'");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
@@ -720,6 +722,12 @@ public class AlagaDbContext(
                 .WithMany()
                 .HasForeignKey(e => new { e.OrganisationId, e.RecordedByStaffMemberId })
                 .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The planned activity must be at the entry's centre.
+            entity.HasOne<PlannedActivity>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.PlannedActivityId })
+                .HasPrincipalKey(a => new { a.CentreId, a.Id })
                 .OnDelete(DeleteBehavior.Restrict);
 
             // A centre's day, and one child's entries, read in the order they happened.
@@ -852,13 +860,19 @@ public class AlagaDbContext(
                 t.HasCheckConstraint("CK_PlannedActivities_Title", "LEN([Title]) > 0");
                 t.HasCheckConstraint("CK_PlannedActivities_Foundations", "[Foundations] BETWEEN 0 AND 15");
                 t.HasCheckConstraint("CK_PlannedActivities_PlannedByName", "LEN([PlannedByName]) > 0");
+                // Task 2: done means when and by whom.
+                t.HasCheckConstraint("CK_PlannedActivities_Done", "([DoneAtUtc] IS NULL AND [DoneByName] IS NULL) OR ([DoneAtUtc] IS NOT NULL AND LEN([DoneByName]) > 0)");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Title).HasMaxLength(PlannedActivity.MaxTitleLength);
             entity.Property(e => e.Description).HasMaxLength(PlannedActivity.MaxDescriptionLength);
             entity.Property(e => e.PlannedByName).HasMaxLength(PlannedActivity.MaxNameLength);
+            entity.Property(e => e.DoneByName).HasMaxLength(PlannedActivity.MaxNameLength);
+            // Marking done checks it wasn't done in the meantime (task 2).
+            entity.Property(e => e.DoneAtUtc).IsConcurrencyToken();
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
             entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
 
             entity.HasOne<Organisation>()
                 .WithMany()

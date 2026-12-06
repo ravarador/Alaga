@@ -99,3 +99,27 @@ button.link {
     display: block;
     margin-top: 0.2rem;
 }
+
+.done {
+    color: #1a7f37;
+}
+
+.taking-part {
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    padding: 0.4rem 0.6rem;
+    margin: 0.3rem 0 0;
+    display: grid;
+    gap: 0.3rem;
+}
+
+.taking-part legend {
+    font-weight: 600;
+    padding: 0 0.2rem;
+}
+
+.taking-part .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}

@@ -7,7 +7,8 @@
 
 @* Milestone 3.2, task 1: the weekly planner. The room's educators plan its activities day by day,
    Monday to Friday, with the foundations of "How does learning happen?" each means to support.
-   It opens on next week, as planning is done ahead. *@
+   It opens on next week, as planning is done ahead. Task 2: on its day, an activity is marked
+   done with the children who took part, and goes into each one's daily report. *@
 
 <PageTitle>Planner · @Product.Name</PageTitle>
 <h1>Planner</h1>
@@ -68,8 +69,47 @@ else
                                     {
                                         <p data-testid="planned-activity-description">@description</p>
                                     }
-                                    <button type="button" class="link" @onclick="() => RemoveAsync(activity)" disabled="@busy"
-                                            aria-label="@($"Take {activity.Title} off the plan")">Take off the plan</button>
+                                    @if (activity.IsDone)
+                                    {
+                                        <p class="done" data-testid="planned-activity-done">Done: in the reports of @string.Join(", ", activity.DoneFor ?? []).</p>
+                                    }
+                                    else if (marking?.Id == activity.Id)
+                                    {
+                                        <fieldset class="taking-part" data-testid="planner-done-form">
+                                            <legend>Who took part?</legend>
+                                            @if (takingPart.Count == 0)
+                                            {
+                                                <p class="muted" data-testid="planner-none-checked-in">No one in @week.RoomName is checked in today, so no report is open.</p>
+                                            }
+                                            @foreach (var child in takingPart)
+                                            {
+                                                <label class="check"><input type="checkbox" checked="@tookPart.Contains(child.Id)" @onchange="e => TookPart(child.Id, e.Value is true)" disabled="@busy" /> @child.Name</label>
+                                            }
+                                            @if (doneProblems.Count > 0)
+                                            {
+                                                <ul class="error" role="alert" data-testid="planner-done-problems">
+                                                    @foreach (var problem in doneProblems)
+                                                    {
+                                                        <li>@problem</li>
+                                                    }
+                                                </ul>
+                                            }
+                                            <div class="actions">
+                                                <button type="button" @onclick="MarkDoneAsync" disabled="@busy">Put it in their reports</button>
+                                                <button type="button" class="secondary" @onclick="StopMarking" disabled="@busy">Cancel</button>
+                                            </div>
+                                        </fieldset>
+                                    }
+                                    else
+                                    {
+                                        @if (activity.Day == week.Today)
+                                        {
+                                            <button type="button" class="secondary" @onclick="() => StartMarkingAsync(activity)" disabled="@busy"
+                                                    aria-label="@($"Mark {activity.Title} done")">Mark done</button>
+                                        }
+                                        <button type="button" class="link" @onclick="() => RemoveAsync(activity)" disabled="@busy"
+                                                aria-label="@($"Take {activity.Title} off the plan")">Take off the plan</button>
+                                    }
                                 </li>
                             }
                         </ul>
@@ -127,6 +167,12 @@ else
     private string? description;
     private LearningFoundation foundations;
     private IReadOnlyList<string> problems = [];
+
+    // Task 2: the activity being marked done, the children who can take part, and those ticked.
+    private PlannedActivityRow? marking;
+    private IReadOnlyList<TakingPartChild> takingPart = [];
+    private HashSet<Guid> tookPart = [];
+    private IReadOnlyList<string> doneProblems = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -203,8 +249,71 @@ else
         }
     }
 
+    private async Task StartMarkingAsync(PlannedActivityRow activity)
+    {
+        busy = true;
+        try
+        {
+            marking = activity;
+            takingPart = await PlannerData.TakingPartAsync(activity.Id);
+            // Everyone checked in in the room is ticked: untick those who didn't take part.
+            tookPart = takingPart.Select(c => c.Id).ToHashSet();
+            doneProblems = [];
+            status = null;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void TookPart(Guid childId, bool on)
+    {
+        if (on)
+        {
+            tookPart.Add(childId);
+        }
+        else
+        {
+            tookPart.Remove(childId);
+        }
+    }
+
+    private void StopMarking()
+    {
+        marking = null;
+        takingPart = [];
+        tookPart = [];
+        doneProblems = [];
+    }
+
+    private async Task MarkDoneAsync()
+    {
+        if (marking is not { } activity || roomId is not { } id || week is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var children = takingPart.Where(c => tookPart.Contains(c.Id)).ToList();
+            doneProblems = await PlannerData.MarkDoneAsync(activity.Id, children.Select(c => c.Id).ToList());
+            if (doneProblems.Count == 0)
+            {
+                status = $"{activity.Title} is done, and in the reports of {string.Join(", ", children.Select(c => c.Name))}.";
+                StopMarking();
+                week = await PlannerData.WeekAsync(id, week.Monday);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
     private void ClearForm(bool keepStatus = false)
     {
+        StopMarking();
         day = null;
         title = null;
         description = null;
