@@ -253,6 +253,8 @@ else
 @code {
     private IReadOnlyList<InspectionCentre>? centres;
     private Guid? centreId;
+
+    [SupplyParameterFromQuery] private Guid? Centre { get; set; }
     private DateOnly? from;
     private DateOnly? to;
     private InspectionDashboard? dashboard;
@@ -266,7 +268,8 @@ else
     protected override async Task OnInitializedAsync()
     {
         centres = await Inspections.CentresAsync();
-        centreId = centres.FirstOrDefault()?.Id;
+        // The organisation dashboard (Milestone 4.3, task 2) links to a centre's gaps.
+        centreId = centres.FirstOrDefault(c => c.Id == Centre)?.Id ?? centres.FirstOrDefault()?.Id;
         await DefaultPeriodAsync();
         await LoadAsync();
     }

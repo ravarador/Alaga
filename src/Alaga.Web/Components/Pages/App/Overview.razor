@@ -1,0 +1,69 @@
+@page "/app/overview"
+@attribute [Authorize(Policy = AppAreas.OverviewPolicy)]
+@using Alaga.Web.Dashboard
+@inject OrganisationDashboardService Dashboard
+
+@* Milestone 4.3, task 2. The organisation dashboard: each centre the person manages, side by
+   side, so an owner or regional manager can compare them. Nothing here is stored. *@
+
+<PageTitle>Centres · @Product.Name</PageTitle>
+<h1>Centres</h1>
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="overview-none">There are no centres you manage.</p>
+}
+else
+{
+    <p class="lead">Each centre you manage, side by side. Ratios are this month's, checked every 15 minutes through the opening hours from the attendance kept; records to follow up are the inspection dashboard's, for the 30 days to today.</p>
+    <table class="overview" data-testid="overview">
+        <thead>
+            <tr>
+                <th scope="col">Centre</th>
+                <th scope="col">Enrollment</th>
+                <th scope="col">Ratios this month</th>
+                <th scope="col">Staff checks missing or expired</th>
+                <th scope="col">Records to follow up</th>
+                <th scope="col">Balances</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var centre in centres)
+            {
+                <tr data-testid="overview-centre">
+                    <th scope="row" data-testid="overview-name">@centre.Name</th>
+                    <td data-testid="overview-enrollment">
+                        @centre.PlacesText
+                        @if (centre.StartingLater > 0)
+                        {
+                            <span class="muted">, @centre.StartingLater to start</span>
+                        }
+                    </td>
+                    <td data-testid="overview-ratio" class="@(centre.Ratio.Over > 0 ? "warn" : "")">@centre.Ratio.Text</td>
+                    <td data-testid="overview-staff-checks" class="@(centre.StaffChecks > 0 ? "warn" : "")">@centre.StaffChecks</td>
+                    <td data-testid="overview-gaps">
+                        @if (centre.InspectionGaps == 0)
+                        {
+                            <span>None</span>
+                        }
+                        else
+                        {
+                            <a href="@($"/app/inspection?centre={centre.CentreId}")" class="warn">@centre.InspectionGaps</a>
+                        }
+                    </td>
+                    <td class="muted" data-testid="overview-balance">With invoicing</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<CentreOverview>? centres;
+
+    protected override async Task OnInitializedAsync() => centres = await Dashboard.CentresAsync();
+}

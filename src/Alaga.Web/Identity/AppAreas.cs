@@ -46,6 +46,8 @@ public static class AppAreas
     /// </summary>
     public const string SignedInOrTabletPolicy = "SignedInOrTablet";
 
+    public const string OverviewPolicy = "Area.Overview";
+
     public const string RoomsPolicy = "Area.Rooms";
 
     public const string ChildrenPolicy = "Area.Children";
@@ -85,6 +87,11 @@ public static class AppAreas
     public static readonly AppArea Home = new(
         HomePolicy, "Today", "/app",
         new HashSet<Role>(Enum.GetValues<Role>()));
+
+    /// <summary>The organisation dashboard: each centre side by side (Milestone 4.3, task 2).</summary>
+    public static readonly AppArea Overview = new(
+        OverviewPolicy, "Centres", "/app/overview",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager });
 
     public static readonly AppArea Rooms = new(
         RoomsPolicy, "Rooms", "/app/rooms",
@@ -175,7 +182,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Observations, Planner, Staff, Schedule, Safety, Inspection, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Overview, Rooms, Children, Observations, Planner, Staff, Schedule, Safety, Inspection, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

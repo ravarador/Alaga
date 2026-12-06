@@ -1,0 +1,102 @@
+using Alaga.Data;
+using Alaga.Data.Rules;
+using Alaga.Ratios;
+using Alaga.Web.Classroom;
+using Alaga.Web.Identity;
+using Alaga.Web.Inspection;
+using Alaga.Web.Staff;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Dashboard;
+
+/// <summary>One centre's line on the organisation dashboard.</summary>
+public sealed record CentreOverview(
+    Guid CentreId, string Name, DateOnly Today, DateOnly MonthStart,
+    int Enrolled, int StartingLater, int LicensedPlaces,
+    RatioCompliance Ratio, int StaffChecks, int InspectionGaps)
+{
+    /// <summary>"12 of 15 places", or "No rooms yet".</summary>
+    public string PlacesText => LicensedPlaces == 0
+        ? $"{Enrolled} enrolled, no rooms yet"
+        : $"{Enrolled} of {LicensedPlaces} places ({(int)Math.Round(100.0 * Enrolled / LicensedPlaces)}%)";
+}
+
+/// <summary>
+/// The organisation dashboard (Milestone 4.3, task 2): each centre the person manages, side by
+/// side. Enrollment: children who have started, against the rooms' licensed places, and those
+/// still to start. Ratios: this month to now, from the attendance kept (<see cref="RatioHistory"/>).
+/// Staff checks missing or expired today, and everything the inspection dashboard finds in the 30
+/// days to today. Balances come with invoicing (Milestone 2.2). Nothing is stored.
+/// </summary>
+public sealed class OrganisationDashboardService(
+    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, InspectionService inspection)
+{
+    public const string Path = "/app/overview";
+
+    public async Task<IReadOnlyList<CentreOverview>> CentresAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centres = (await db.Centres.AsNoTracking().ToListAsync(cancellationToken))
+            .Where(c => StaffAccess.CanManage(currentUser.User, c.Id))
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        var now = time.GetUtcNow();
+        var lines = new List<CentreOverview>();
+        foreach (var centre in centres)
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
+
+            var children = await db.Children.AsNoTracking().Where(c => c.CentreId == centre.Id)
+                .Select(c => new { c.Id, c.DateOfBirth, c.StartDate }).ToListAsync(cancellationToken);
+            var rooms = await db.Rooms.AsNoTracking().Where(r => r.CentreId == centre.Id).ToListAsync(cancellationToken);
+            var enrolled = children.Count(c => c.StartDate is not { } start || start <= today);
+
+            var ratio = await RatioAsync(db, centre, rooms, children.ToDictionary(c => c.Id, c => c.DateOfBirth), zone, monthStart, today, now, cancellationToken);
+            var gaps = await inspection.DashboardAsync(centre.Id, InspectionRules.DefaultFrom(today), today, cancellationToken);
+            lines.Add(new CentreOverview(
+                centre.Id, centre.Name, today, monthStart,
+                enrolled, children.Count - enrolled, rooms.Sum(r => r.LicensedCapacity),
+                ratio, gaps?.Credentials.Sum(c => c.Flagged.Count) ?? 0, gaps?.Count ?? 0));
+        }
+        return lines;
+    }
+
+    private static async Task<RatioCompliance> RatioAsync(
+        AlagaDbContext db, Data.Entities.Centre centre, List<Data.Entities.Room> rooms, Dictionary<Guid, DateOnly> birthdays, TimeZoneInfo zone,
+        DateOnly monthStart, DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var pack = await db.RulePacks.AsNoTracking()
+            .Include(p => p.RatioRules)
+            .Where(p => p.Province == centre.Province && p.EffectiveFrom <= today && (p.EffectiveTo == null || p.EffectiveTo >= today))
+            .OrderByDescending(p => p.EffectiveFrom)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (pack is null || rooms.Count == 0)
+        {
+            return new RatioCompliance(0, 0);
+        }
+        var fromUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(monthStart.ToDateTime(TimeOnly.MinValue), zone), TimeSpan.Zero);
+        var events = await db.AttendanceEvents.AsNoTracking()
+            .Where(e => e.CentreId == centre.Id && e.OccurredAtUtc >= fromUtc && e.OccurredAtUtc <= now)
+            .Select(e => new AttendanceRecord(e.Id, e.Kind, e.OccurredAtUtc, e.ReceivedAtUtc, e.ChildId, e.StaffMemberId, e.RoomId, e.UndoesEventId))
+            .ToListAsync(cancellationToken);
+        var byDay = events
+            .GroupBy(e => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.OccurredAtUtc, zone).DateTime))
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<AttendanceRecord>)g.ToList());
+        var staff = await db.Staff.AsNoTracking().Where(s => s.CentreId == centre.Id)
+            .ToDictionaryAsync(
+                s => s.Id,
+                s => new HistoryAdult(s.FullName, ServerClassroomStore.AdultKindOf(s.Kind), s.Qualification != Data.Entities.StaffQualification.None),
+                cancellationToken);
+        var historyRooms = rooms
+            .Select(r => new HistoryRoom(r.Id, r.Name, r.AgeGroup, r.LicensedCapacity,
+                r.RestPeriodStartsAt is { } start && r.RestPeriodMinutes is { } minutes ? new RestPeriod(start, minutes) : null))
+            .ToList();
+        var days = Enumerable.Range(0, today.DayNumber - monthStart.DayNumber + 1).Select(monthStart.AddDays);
+        return RatioHistory.Check(
+            days, day => byDay.GetValueOrDefault(day) ?? [], historyRooms, birthdays, staff,
+            new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours), zone,
+            GuardRuleBook.ToGuardRules(pack, pack.RatioRules), now);
+    }
+}
