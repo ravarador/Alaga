@@ -1,0 +1,126 @@
+@page "/app/observations"
+@attribute [Authorize(Policy = AppAreas.ObservationsPolicy)]
+@using Alaga.Shared.Observations
+@using Alaga.Web.Observations
+@inject ObservationService ObservationData
+
+@* Milestone 3.1, task 4: a room's evidence report. For the month chosen, how many observations of
+   the room's children show each foundation of "How does learning happen?", and the children with
+   none yet, so the room's educators see where its documentation is thin. Observations are logged
+   on the child's page and on the tablet. *@
+
+<PageTitle>Observations · @Product.Name</PageTitle>
+<h1>Observations</h1>
+
+@if (rooms is null)
+{
+    <p>Loading…</p>
+}
+else if (rooms.Count == 0)
+{
+    <p data-testid="evidence-no-rooms">There are no rooms you can see yet.</p>
+}
+else
+{
+    <div class="evidence-controls">
+        <label for="evidence-room">Room</label>
+        <select id="evidence-room" value="@roomId" @onchange="e => ChooseRoomAsync(e.Value?.ToString())">
+            @foreach (var room in rooms)
+            {
+                <option value="@room.Id">@room.CentreName · @room.Name</option>
+            }
+        </select>
+    </div>
+
+    @if (report is not null)
+    {
+        var previous = report.Month.AddMonths(-1);
+        var next = report.Month.AddMonths(1);
+        <section aria-labelledby="evidence-heading" data-testid="evidence-report">
+            <h2 id="evidence-heading" data-testid="evidence-heading">@report.RoomName, @ObservationRules.Month(report.Month)</h2>
+            <div class="evidence-months">
+                <button type="button" class="secondary" @onclick="() => ChooseMonthAsync(previous)">← @ObservationRules.Month(previous)</button>
+                @if (next <= RoomEvidence.MonthOf(report.Today))
+                {
+                    <button type="button" class="secondary" @onclick="() => ChooseMonthAsync(next)">@ObservationRules.Month(next) →</button>
+                }
+            </div>
+            <p data-testid="evidence-total">
+                @report.Total observation@(report.Total == 1 ? "" : "s") of @report.Children.Count child@(report.Children.Count == 1 ? "" : "ren") in @report.RoomName.
+            </p>
+
+            <table class="evidence-foundations" data-testid="evidence-foundations">
+                <thead>
+                    <tr><th scope="col">Foundation</th><th scope="col">Observations</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var foundation in report.Foundations)
+                    {
+                        <tr data-testid="evidence-foundation" class="@(foundation.Observations == 0 ? "none" : null)">
+                            <th scope="row">@foundation.Name</th>
+                            <td>@foundation.Observations</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <h3>Children</h3>
+            @if (report.Children.Count == 0)
+            {
+                <p data-testid="evidence-no-children">No children are in @report.RoomName.</p>
+            }
+            else if (report.WithNone.Count == 0)
+            {
+                <p data-testid="evidence-all-observed">Every child in @report.RoomName has at least one observation in @ObservationRules.Month(report.Month).</p>
+            }
+            else
+            {
+                <p class="evidence-none" data-testid="evidence-with-none">
+                    No observation yet: @string.Join(", ", report.WithNone.Select(c => c.Name)).
+                </p>
+            }
+            <ul class="evidence-children">
+                @foreach (var child in report.Children)
+                {
+                    <li data-testid="evidence-child">
+                        <a href="@($"app/children/{child.Id}")">@child.Name</a>
+                        <span class="muted">@child.Observations observation@(child.Observations == 1 ? "" : "s")</span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<EvidenceRoomChoice>? rooms;
+    private Guid? roomId;
+    private RoomEvidenceReport? report;
+
+    protected override async Task OnInitializedAsync()
+    {
+        rooms = await ObservationData.EvidenceRoomsAsync();
+        roomId = rooms.FirstOrDefault()?.Id;
+        if (roomId is { } id)
+        {
+            report = await ObservationData.EvidenceAsync(id, month: null);
+        }
+    }
+
+    private async Task ChooseRoomAsync(string? value)
+    {
+        if (Guid.TryParse(value, out var id))
+        {
+            roomId = id;
+            report = await ObservationData.EvidenceAsync(id, report?.Month);
+        }
+    }
+
+    private async Task ChooseMonthAsync(DateOnly month)
+    {
+        if (roomId is { } id)
+        {
+            report = await ObservationData.EvidenceAsync(id, month);
+        }
+    }
+}

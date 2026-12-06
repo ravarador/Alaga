@@ -1,0 +1,55 @@
+.evidence-controls,
+.evidence-months {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.5rem 0;
+}
+
+.evidence-foundations {
+    border-collapse: collapse;
+    margin: 0.5rem 0 1rem;
+    min-width: 18rem;
+}
+
+.evidence-foundations th,
+.evidence-foundations td {
+    border-bottom: 1px solid #d0d7de;
+    padding: 0.35rem 0.75rem;
+    text-align: left;
+}
+
+.evidence-foundations td {
+    text-align: right;
+}
+
+.evidence-foundations tr.none th,
+.evidence-foundations tr.none td {
+    color: #9a6700;
+    font-weight: 600;
+}
+
+.evidence-none {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #d4a72c;
+    border-radius: 4px;
+    background: #fff8c5;
+    max-width: 40rem;
+}
+
+.evidence-children {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.25rem;
+}
+
+.evidence-children li {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.muted {
+    color: #59636e;
+}

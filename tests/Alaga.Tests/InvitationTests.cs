@@ -55,7 +55,7 @@ public class InvitationTests(AspireAppFixture fixture) : IAsyncLifetime
         await invited.WaitForURLAsync(WebUrl("/app"));
         await Assertions.Expect(invited.GetByTestId("display-name")).ToHaveTextAsync("Nina Educator");
         await Assertions.Expect(invited.GetByTestId("organisation-name")).ToHaveTextAsync(DemoData.OrganisationName);
-        await Assertions.Expect(invited.GetByTestId("menu").GetByRole(AriaRole.Link)).ToHaveTextAsync(["Today", "Rooms", "Children"]);
+        await Assertions.Expect(invited.GetByTestId("menu").GetByRole(AriaRole.Link)).ToHaveTextAsync(["Today", "Rooms", "Children", "Observations"]);
 
         await director.ReloadAsync();
         await Assertions.Expect(director.GetByTestId("people").Locator("tr", new() { HasText = email })).ToContainTextAsync("Active");
