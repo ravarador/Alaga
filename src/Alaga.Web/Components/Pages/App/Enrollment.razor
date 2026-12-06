@@ -7,11 +7,13 @@
 @inject InquiryService InquiryData
 @inject WaitlistService WaitlistData
 @inject OfferService OfferData
+@inject EnrollmentFormService FormData
 @inject NavigationManager Navigation
 
-@* Milestone 2.5, tasks 1 to 3. The centre's link to its public inquiry form, its ranked
+@* Milestone 2.5, tasks 1 to 4. The centre's link to its public inquiry form, its ranked
    waitlist by age group (every inquiry still open is a child waiting) with offers of a place, the
-   children taken off it, and the centre's written waitlist policy (O. Reg. 137/15, s. 75.1(2)). *@
+   children taken off it, the places accepted with where each family's enrollment forms are, and
+   the centre's written waitlist policy (O. Reg. 137/15, s. 75.1(2)). *@
 
 <PageTitle>Enrollment · @Product.Name</PageTitle>
 <h1>Enrollment</h1>
@@ -169,6 +171,45 @@ else
         }
     </section>
 
+    @if (forms.Count > 0)
+    {
+        <section aria-labelledby="accepted-heading">
+            <h2 id="accepted-heading">Places accepted</h2>
+            <ul class="inquiries">
+                @foreach (var form in forms)
+                {
+                    <li data-testid="accepted-place" @key="form.Id">
+                        <h4>@form.ChildName</h4>
+                        <dl>
+                            <dt>Place</dt>
+                            <dd>@form.RoomName, from @form.StartDate.ToString("MMMM d, yyyy", Culture)</dd>
+                            <dt>Enrollment forms</dt>
+                            <dd data-testid="forms-state">
+                                @if (form.SignedAt is { } signedAt)
+                                {
+                                    <text>Signed by @form.SignedByName on @signedAt.ToString("MMMM d, yyyy", Culture). </text>
+                                    <a href="@($"app/enrollment/forms/{form.Id}/pdf")" target="_blank" data-testid="forms-pdf">Signed forms (PDF)</a>
+                                }
+                                else if (!form.AccountReady)
+                                {
+                                    <text>Waiting for the family to set up their account (@form.ParentEmail)</text>
+                                }
+                                else if (form.SavedAt is { } savedAt)
+                                {
+                                    <text>Being filled in; last saved @savedAt.ToString("MMMM d, yyyy", Culture)</text>
+                                }
+                                else
+                                {
+                                    <text>Account set up; not started</text>
+                                }
+                            </dd>
+                        </dl>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     @if (waitlist is { Closed.Count: > 0 })
     {
         <section aria-labelledby="closed-heading">
@@ -223,6 +264,7 @@ else
     private IReadOnlyList<InquiryCentre>? centres;
     private IReadOnlyList<OfferRoom>? rooms;
     private IReadOnlyList<OfferRow> offers = [];
+    private IReadOnlyList<EnrollmentFormRow> forms = [];
     private Guid? offering;
     private Guid? offerRoomId;
     private DateOnly? offerStart;
@@ -257,6 +299,7 @@ else
         policy = waitlist.Policy;
         rooms = await OfferData.RoomsAsync(centreId);
         offers = await OfferData.OffersAsync(centreId);
+        forms = await FormData.ForCentreAsync(centreId);
     }
 
     private OfferRow? LatestOffer(Guid inquiryId) => offers.FirstOrDefault(o => o.InquiryId == inquiryId);

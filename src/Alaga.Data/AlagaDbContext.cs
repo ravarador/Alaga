@@ -111,6 +111,8 @@ public class AlagaDbContext(
 
     public DbSet<PlaceOffer> PlaceOffers => Set<PlaceOffer>();
 
+    public DbSet<EnrollmentForm> EnrollmentForms => Set<EnrollmentForm>();
+
     public DbSet<PhotoEmailSend> PhotoEmailSends => Set<PhotoEmailSend>();
 
     public DbSet<AnnouncementRecipient> AnnouncementRecipients => Set<AnnouncementRecipient>();
@@ -1359,6 +1361,53 @@ public class AlagaDbContext(
                 .WithMany()
                 .HasForeignKey(e => new { e.CentreId, e.RoomId })
                 .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Lets the enrollment forms point at "this offer at this centre" (task 4).
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+        });
+
+        modelBuilder.Entity<EnrollmentForm>(entity =>
+        {
+            entity.ToTable("EnrollmentForms", t =>
+            {
+                t.HasCheckConstraint("CK_EnrollmentForms_Child", "LEN([ChildFirstName]) > 0 AND LEN([ChildLastName]) > 0");
+                t.HasCheckConstraint("CK_EnrollmentForms_Signed",
+                    "([SignedAtUtc] IS NULL AND [SignedByName] IS NULL AND [SignedPdf] IS NULL)"
+                    + " OR ([SignedAtUtc] IS NOT NULL AND LEN([SignedByName]) > 0 AND [SignedPdf] IS NOT NULL)");
+                t.HasTrigger("TR_EnrollmentForms_SignedStays");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.ChildFirstName).HasMaxLength(EnrollmentForm.MaxNameLength);
+            entity.Property(e => e.ChildLastName).HasMaxLength(EnrollmentForm.MaxNameLength);
+            entity.Property(e => e.ChildPreferredName).HasMaxLength(EnrollmentForm.MaxNameLength);
+            entity.Property(e => e.Allergies).HasMaxLength(EnrollmentForm.MaxHealthLength);
+            entity.Property(e => e.MedicalNeeds).HasMaxLength(EnrollmentForm.MaxHealthLength);
+            entity.Property(e => e.DietaryNeeds).HasMaxLength(EnrollmentForm.MaxHealthLength);
+            entity.Property(e => e.HealthNotes).HasMaxLength(EnrollmentForm.MaxHealthNotesLength);
+            entity.Property(e => e.SignedByName).HasMaxLength(EnrollmentForm.MaxSignerLength);
+            entity.HasIndex(e => e.PlaceOfferId).IsUnique();
+            entity.HasIndex(e => e.UserId);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must be the forms' own organisation's, and the offer that centre's.
+            entity.HasOne(e => e.Centre)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.PlaceOffer)
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.PlaceOfferId })
+                .HasPrincipalKey(o => new { o.CentreId, o.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AlagaUser>()
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

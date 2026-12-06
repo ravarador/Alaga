@@ -131,6 +131,7 @@ public sealed class OfferService(
     CurrentUser currentUser,
     TimeProvider time,
     IEmailSender email,
+    EnrollmentFormService forms,
     ILogger<OfferService> logger)
 {
     /// <summary>The name the audit log shows for a family's answer.</summary>
@@ -290,11 +291,14 @@ public sealed class OfferService(
     }
 
     /// <summary>
-    /// The family's answer, from their link, signed out. Accepting takes the child off the waitlist;
-    /// declining keeps them on it unless the family says to take them off.
+    /// The family's answer, from their link, signed out. Accepting takes the child off the waitlist
+    /// and starts the enrollment forms (task 4), with an email on <paramref name="baseUri"/> to set up
+    /// the family's account; declining keeps the child on the waitlist unless the family says to
+    /// take them off.
     /// </summary>
-    public async Task<string?> AnswerAsync(string? token, OfferAnswer answer, CancellationToken cancellationToken = default)
+    public async Task<string?> AnswerAsync(string? token, OfferAnswer answer, string baseUri, CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrEmpty(baseUri);
         if (!Enum.IsDefined(answer))
         {
             return "Choose to accept or decline.";
@@ -334,6 +338,10 @@ public sealed class OfferService(
             offer.Inquiry.ClosedByName = offer.Inquiry.ParentName;
         }
         await db.SaveChangesAsync(cancellationToken);
+        if (answer == OfferAnswer.Accepted)
+        {
+            await forms.StartAsync(offer.Id, baseUri, ActorName, cancellationToken);
+        }
         return null;
     }
 

@@ -86,12 +86,19 @@ public static class IncidentPdfMaker
     }
 
     /// <summary>The report's lines, wrapped to the page's width and split into pages.</summary>
-    public static IReadOnlyList<Line> Lines(IncidentPdfContent content)
+    public static IReadOnlyList<Line> Lines(IncidentPdfContent content) => Lines(Parts(content));
+
+    /// <summary>
+    /// Any document's lines, wrapped to the page's width and split into pages. The enrollment
+    /// forms (Milestone 2.5, task 4) are laid out the same way.
+    /// </summary>
+    public static IReadOnlyList<Line> Lines(IEnumerable<(Style Style, string Text)> parts)
     {
+        ArgumentNullException.ThrowIfNull(parts);
         var lines = new List<Line>();
         var page = 1;
         var y = Margin;
-        foreach (var (style, text) in Parts(content))
+        foreach (var (style, text) in parts)
         {
             using var font = FontFor(style);
             var (before, height) = Spacing(style);
@@ -114,18 +121,28 @@ public static class IncidentPdfMaker
     public static byte[] Make(IncidentPdfContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        var lines = Lines(content);
+        return Make(Parts(content), $"Incident report: {content.ChildName}", content.CentreName, content.SignedAtUtc,
+            $"{content.ChildName}, incident report");
+    }
+
+    /// <summary>
+    /// Any document as a PDF: its parts laid out on US Letter pages, with
+    /// "<paramref name="footer"/>, page n of m" at the foot of each.
+    /// </summary>
+    public static byte[] Make(IEnumerable<(Style Style, string Text)> parts, string title, string author, DateTimeOffset madeAtUtc, string footer)
+    {
+        var lines = Lines(parts);
         var pages = lines.Count == 0 ? 1 : lines[^1].Page;
         using var output = new MemoryStream();
         using (var stream = new SKManagedWStream(output))
         using (var document = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata
         {
-            Title = $"Incident report: {content.ChildName}",
-            Author = content.CentreName,
+            Title = title,
+            Author = author,
             Creator = "Alaga",
             Producer = "Alaga",
-            Creation = content.SignedAtUtc.UtcDateTime,
-            Modified = content.SignedAtUtc.UtcDateTime,
+            Creation = madeAtUtc.UtcDateTime,
+            Modified = madeAtUtc.UtcDateTime,
         }))
         using (var ink = new SKPaint { Color = SKColors.Black, IsAntialias = true })
         using (var grey = new SKPaint { Color = new SKColor(0x59, 0x63, 0x6e), IsAntialias = true })
@@ -138,9 +155,9 @@ public static class IncidentPdfMaker
                     using var font = FontFor(line.Style);
                     canvas.DrawText(line.Text, Margin, line.Y, SKTextAlign.Left, font, line.Style is Style.Label or Style.Small or Style.Subtitle ? grey : ink);
                 }
-                using (var footer = FontFor(Style.Small))
+                using (var small = FontFor(Style.Small))
                 {
-                    canvas.DrawText($"{content.ChildName}, incident report, page {number} of {pages}", Margin, PageHeight - Margin + 12, SKTextAlign.Left, footer, grey);
+                    canvas.DrawText($"{footer}, page {number} of {pages}", Margin, PageHeight - Margin + 12, SKTextAlign.Left, small, grey);
                 }
                 document.EndPage();
             }

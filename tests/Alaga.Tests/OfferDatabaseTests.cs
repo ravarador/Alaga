@@ -5,6 +5,7 @@ using Alaga.Data.Tenancy;
 using Alaga.Web.Email;
 using Alaga.Web.Enrollment;
 using Alaga.Web.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -18,8 +19,14 @@ namespace Alaga.Tests;
 /// audited; only the centre's managers offer places, and another organisation sees no offers.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
-public class OfferDatabaseTests(AspireAppFixture fixture)
+public class OfferDatabaseTests(AspireAppFixture fixture) : IAsyncLifetime
 {
+    private ServiceProvider identity = null!;
+
+    public async Task InitializeAsync() => identity = await TestAccounts.ServicesAsync(fixture);
+
+    public async Task DisposeAsync() => await identity.DisposeAsync();
+
     private const string BaseUri = "https://alaga.example/";
 
     private static readonly ClaimsPrincipal SignedOut = new(new ClaimsIdentity());
@@ -61,9 +68,15 @@ public class OfferDatabaseTests(AspireAppFixture fixture)
         return new Place(organisation, centre, west, toddlers, small, westRoom);
     }
 
-    private async Task<OfferService> OffersAsync(ClaimsPrincipal? user = null, IEmailSender? email = null, TimeProvider? time = null) =>
-        new(new SignedInDatabase(fixture, user ?? SignedOut), await fixture.DatabaseOptionsAsync(), new CurrentUser { User = user ?? SignedOut },
-            time ?? TimeProvider.System, email ?? new DevelopmentOutbox(), NullLogger<OfferService>.Instance);
+    private async Task<OfferService> OffersAsync(ClaimsPrincipal? user = null, IEmailSender? email = null, TimeProvider? time = null)
+    {
+        var current = new CurrentUser { User = user ?? SignedOut };
+        var options = await fixture.DatabaseOptionsAsync();
+        var mail = email ?? new DevelopmentOutbox();
+        var forms = new EnrollmentFormService(new SignedInDatabase(fixture, user ?? SignedOut), options, current, time ?? TimeProvider.System,
+            identity.CreateScope().ServiceProvider.GetRequiredService<UserManager<AlagaUser>>(), mail, NullLogger<EnrollmentFormService>.Instance);
+        return new(new SignedInDatabase(fixture, user ?? SignedOut), options, current, time ?? TimeProvider.System, mail, forms, NullLogger<OfferService>.Instance);
+    }
 
     private async Task<WaitlistService> WaitlistAsync(ClaimsPrincipal user) =>
         new(new SignedInDatabase(fixture, user), await fixture.DatabaseOptionsAsync(), new CurrentUser { User = user }, TimeProvider.System);
@@ -90,7 +103,7 @@ public class OfferDatabaseTests(AspireAppFixture fixture)
 
     private static string TokenIn(DevelopmentOutbox outbox, string to)
     {
-        var link = Assert.Single(outbox.Newest(), m => m.To == to).Link!;
+        var link = Assert.Single(outbox.Newest(), m => m.To == to && m.Link?.Contains("/offer/", StringComparison.Ordinal) == true).Link!;
         Assert.StartsWith($"{BaseUri}offer/", link);
         return link[(link.LastIndexOf('/') + 1)..];
     }
@@ -117,10 +130,10 @@ public class OfferDatabaseTests(AspireAppFixture fixture)
         var room = (await director.RoomsAsync(place.Centre.Id)).Single(r => r.Id == place.Toddlers.Id);
         Assert.Equal(1, room.Taken); // Promised while open.
 
-        Assert.Null(await family.AnswerAsync(token, OfferAnswer.Accepted));
+        Assert.Null(await family.AnswerAsync(token, OfferAnswer.Accepted, BaseUri));
 
         Assert.Equal(OfferState.Accepted, (await family.FamilyOfferAsync(token))!.State);
-        Assert.Equal(OfferService.NotOpen, await family.AnswerAsync(token, OfferAnswer.Declined));
+        Assert.Equal(OfferService.NotOpen, await family.AnswerAsync(token, OfferAnswer.Declined, BaseUri));
         Assert.Equal(OfferState.Accepted, Assert.Single(await director.OffersAsync(place.Centre.Id)).State);
         Assert.Equal(1, (await director.RoomsAsync(place.Centre.Id)).Single(r => r.Id == place.Toddlers.Id).Taken); // Taken once accepted.
         var waitlist = await (await WaitlistAsync(Director(place))).LoadAsync(place.Centre.Id);
@@ -151,9 +164,9 @@ public class OfferDatabaseTests(AspireAppFixture fixture)
         var today = TodayInToronto(TimeProvider.System);
 
         Assert.Null(await director.OfferAsync(Input(ava, place.Toddlers, today), BaseUri));
-        Assert.Null(await family.AnswerAsync(TokenIn(outbox, "ava@family.example"), OfferAnswer.Declined));
+        Assert.Null(await family.AnswerAsync(TokenIn(outbox, "ava@family.example"), OfferAnswer.Declined, BaseUri));
         Assert.Null(await director.OfferAsync(Input(ben, place.Toddlers, today), BaseUri));
-        Assert.Null(await family.AnswerAsync(TokenIn(outbox, "ben@family.example"), OfferAnswer.DeclinedAndLeft));
+        Assert.Null(await family.AnswerAsync(TokenIn(outbox, "ben@family.example"), OfferAnswer.DeclinedAndLeft, BaseUri));
 
         var waitlist = await (await WaitlistAsync(Director(place))).LoadAsync(place.Centre.Id);
         Assert.Equal(["Ava Test"], waitlist.Groups.SelectMany(g => g.Entries).Select(e => e.ChildName));
@@ -194,12 +207,12 @@ public class OfferDatabaseTests(AspireAppFixture fixture)
         var family = await OffersAsync();
         var avaToken = TokenIn(outbox, "ava@family.example");
         Assert.Equal(OfferState.Withdrawn, (await family.FamilyOfferAsync(avaToken))!.State);
-        Assert.Equal(OfferService.NotOpen, await family.AnswerAsync(avaToken, OfferAnswer.Accepted));
+        Assert.Equal(OfferService.NotOpen, await family.AnswerAsync(avaToken, OfferAnswer.Accepted, BaseUri));
         Assert.Null(await director.OfferAsync(Input(ben, place.Small, today), BaseUri));
 
         // A child taken off the waitlist: an open offer can't be answered, and no new offer can be made.
         Assert.Null(await (await WaitlistAsync(Director(place))).CloseAsync(ben, "Moved away"));
-        Assert.Equal(OfferService.NotOpen, await family.AnswerAsync(TokenIn(outbox, "ben@family.example"), OfferAnswer.Accepted));
+        Assert.Equal(OfferService.NotOpen, await family.AnswerAsync(TokenIn(outbox, "ben@family.example"), OfferAnswer.Accepted, BaseUri));
         Assert.Equal("That child is no longer on the waitlist.", await director.OfferAsync(Input(ben, place.Toddlers, today), BaseUri));
 
         // The email doesn't go out: the offer is withdrawn, so no one waits on an answer that can't come.
@@ -227,7 +240,7 @@ public class OfferDatabaseTests(AspireAppFixture fixture)
         Assert.Equal(OfferState.Open, (await family.FamilyOfferAsync(token))!.State);
         clock.Now = clock.Now.AddDays(1);
         Assert.Equal(OfferState.Lapsed, (await family.FamilyOfferAsync(token))!.State);
-        Assert.Equal(OfferService.NotOpen, await family.AnswerAsync(token, OfferAnswer.Accepted));
+        Assert.Equal(OfferService.NotOpen, await family.AnswerAsync(token, OfferAnswer.Accepted, BaseUri));
         Assert.Equal(OfferState.Lapsed, Assert.Single(await director.OffersAsync(place.Centre.Id)).State);
         Assert.Equal(0, (await director.RoomsAsync(place.Centre.Id)).Single(r => r.Id == place.Toddlers.Id).Taken);
 
