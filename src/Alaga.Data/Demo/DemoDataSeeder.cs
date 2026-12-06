@@ -333,6 +333,36 @@ public class DemoDataSeeder(
         }
         await db.SaveChangesAsync(cancellationToken);
 
+        // Busy Bees' plan for next week (Milestone 3.2, task 3): each activity once, by its id.
+        var planned = await db.PlannedActivities
+            .Where(a => a.OrganisationId == DemoData.OrganisationId)
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken);
+        if (await db.Rooms.AnyAsync(r => r.Id == DemoData.ToddlerRoom.Id, cancellationToken))
+        {
+            // Next week at the centre, in its own time zone, as the planner shows it.
+            var zone = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
+            var local = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+            var nextMonday = local.AddDays(7 - (((int)local.DayOfWeek + 6) % 7));
+            foreach (var demo in DemoData.PlannedActivities.Where(a => !planned.Contains(a.Id)))
+            {
+                db.PlannedActivities.Add(new PlannedActivity
+                {
+                    Id = demo.Id,
+                    OrganisationId = DemoData.OrganisationId,
+                    CentreId = DemoData.CentreId,
+                    RoomId = DemoData.ToddlerRoom.Id,
+                    Day = nextMonday.AddDays(demo.Weekday),
+                    Title = demo.Title,
+                    Description = demo.Description,
+                    Foundations = demo.Foundations,
+                    PlannedAtUtc = now,
+                    PlannedByName = "Demo data",
+                });
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         void AddAlertIfMissing(Guid id, Guid childId, HealthAlertKind kind, string name, bool isSevere, string instructions)
         {
             if (db.HealthAlerts.Any(a => a.Id == id) || !db.Children.Any(c => c.Id == childId))

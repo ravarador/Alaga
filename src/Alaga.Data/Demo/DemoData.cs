@@ -138,6 +138,31 @@ public static class DemoData
     ];
 
     /// <summary>
+    /// A demo activity in Busy Bees' plan (Milestone 3.2, task 3): its id, the weekday of the week
+    /// after the seeding day (0 is Monday), and what is planned.
+    /// </summary>
+    public sealed record DemoPlannedActivity(Guid Id, int Weekday, string Title, string? Description, LearningFoundation Foundations);
+
+    /// <summary>
+    /// Busy Bees' plan for the week after the demo data is first made, so the planner opens on a
+    /// planned week: something each weekday, Wednesday with two. None is done: marking one done is
+    /// for its own day, with children checked in.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoPlannedActivity> PlannedActivities =
+    [
+        new(new("0a1a6a00-0000-4000-8000-000000005001"), 0, "Leaf rubbings", "Crayons and leaves from the yard, on the patio if it's dry.",
+            LearningFoundation.Engagement | LearningFoundation.Expression),
+        new(new("0a1a6a00-0000-4000-8000-000000005002"), 1, "Music circle", "Shakers and the hello song; each child picks a verse.",
+            LearningFoundation.Belonging | LearningFoundation.Expression),
+        new(new("0a1a6a00-0000-4000-8000-000000005003"), 2, "Water table", null, LearningFoundation.WellBeing | LearningFoundation.Engagement),
+        new(new("0a1a6a00-0000-4000-8000-000000005004"), 2, "Story walk", "Around the block, stopping at each page of the story.",
+            LearningFoundation.Belonging | LearningFoundation.WellBeing),
+        new(new("0a1a6a00-0000-4000-8000-000000005005"), 3, "Painting with sponges", null, LearningFoundation.Expression),
+        new(new("0a1a6a00-0000-4000-8000-000000005006"), 4, "Building a block road", "For the toy cars, with ramps.",
+            LearningFoundation.Engagement),
+    ];
+
+    /// <summary>
     /// What the centre holds about each child's immunization (Milestone 2.6, task 3), so the 2.6
     /// checklist needs no setting up: Kai's updated record is 10 days overdue, Sofia has a medical
     /// exemption, and every other child's record was received when they started, with an update due

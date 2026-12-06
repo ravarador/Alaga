@@ -282,6 +282,37 @@ public class DemoDataTests(AspireAppFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task FreshStart_HasBusyBeesPlanForNextWeek_AndSeedingAgainAddsNone()
+    {
+        // Milestone 3.2, task 3: something each weekday next week, at the centre's local days.
+        await using var services = await CreateServicesAsync();
+        var ids = DemoData.PlannedActivities.Select(a => a.Id).ToList();
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            var planned = await db.PlannedActivities.Where(a => ids.Contains(a.Id)).ToListAsync();
+            Assert.Equal(DemoData.PlannedActivities.Count, planned.Count);
+            // The week after the day the demo data was made, at the centre (not the day this test runs).
+            var seededOn = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(planned.Min(a => a.PlannedAtUtc), TimeZoneInfo.FindSystemTimeZoneById("America/Toronto")).DateTime);
+            var nextMonday = Alaga.Web.Planner.PlannerRules.MondayOf(seededOn).AddDays(7);
+            Assert.All(planned, a => Assert.Equal((DemoData.CentreId, DemoData.ToddlerRoom.Id, "Demo data", (DateTimeOffset?)null), (a.CentreId, a.RoomId, a.PlannedByName, a.DoneAtUtc)));
+            Assert.Equal(Enumerable.Range(0, 5).Select(i => nextMonday.AddDays(i)), planned.Select(a => a.Day).Distinct().Order());
+            Assert.Equal(DemoData.PlannedActivities.Select(d => (d.Title, nextMonday.AddDays(d.Weekday))).Order(),
+                planned.Select(a => (a.Title, a.Day)).Order());
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            Assert.Equal(DemoData.PlannedActivities.Count, await db.PlannedActivities.CountAsync(a => ids.Contains(a.Id)));
+        }
+    }
+
     private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts, int Consents)> CountChildrenAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
