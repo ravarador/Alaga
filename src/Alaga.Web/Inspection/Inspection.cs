@@ -2,7 +2,10 @@ using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
+using Alaga.Web.Children;
+using Alaga.Web.Documents;
 using Alaga.Web.Identity;
+using Alaga.Web.Safety;
 using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +26,25 @@ public sealed record SleepGapRow(Guid ChildId, string ChildName, string RoomName
 /// <summary>An infant or toddler room with no sleep check interval set.</summary>
 public sealed record RoomWithoutInterval(Guid RoomId, string Name, AgeGroup AgeGroup);
 
-/// <summary>What the inspection dashboard found for a centre and a period (Milestone 3.6, task 1).</summary>
+/// <summary>A child whose immunization record is missing or overdue today.</summary>
+public sealed record ImmunizationGap(Guid ChildId, string ChildName, string? RoomName, ImmunizationState State);
+
+/// <summary>A child whose family hasn't signed the current version of the handbook or program statement.</summary>
+public sealed record DocumentGap(DocumentKind Kind, int Version, Guid ChildId, string ChildName, DateOnly? StartsOn, IReadOnlyList<string> Unsigned);
+
+/// <summary>A serious occurrence with filing checklist items left, or its ministry report overdue.</summary>
+public sealed record OccurrenceGap(Guid OccurrenceId, string What, DateTimeOffset OccurredAtUtc, int ItemsLeft, OccurrenceCountdown Countdown);
+
+/// <summary>A required drill missed in a month, or overdue now.</summary>
+public sealed record DrillGap(SafetyDrillKind Kind, string Text);
+
+/// <summary>An open hazard whose families are still to be told.</summary>
+public sealed record HazardGap(Guid HazardId, string Location, DateOnly FoundOn);
+
+/// <summary>A child checked in on a day before today and never checked out.</summary>
+public sealed record CheckOutGap(Guid ChildId, string ChildName, DateOnly Day, string? RoomName, DateTimeOffset SinceUtc);
+
+/// <summary>What the inspection dashboard found for a centre and a period (Milestone 3.6, tasks 1 and 2).</summary>
 public sealed record InspectionDashboard(
     Guid CentreId, string CentreName, string TimeZoneId, DateOnly From, DateOnly To, DateOnly Today, DateTimeOffset NowUtc,
     IReadOnlyList<UnsignedIncident> UnsignedIncidents,
@@ -31,8 +52,24 @@ public sealed record InspectionDashboard(
     IReadOnlyList<RoomWithoutInterval> RoomsWithoutInterval,
     IReadOnlyList<SleepGapRow> SleepGaps)
 {
-    /// <summary>Everything found: each incident, each credential, each room and each gap.</summary>
-    public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + RoomsWithoutInterval.Count + SleepGaps.Count;
+    public IReadOnlyList<ImmunizationGap> Immunizations { get; init; } = [];
+
+    /// <summary>The handbook or program statement not published in Alaga at all.</summary>
+    public IReadOnlyList<DocumentKind> DocumentsMissing { get; init; } = [];
+
+    public IReadOnlyList<DocumentGap> DocumentsUnsigned { get; init; } = [];
+
+    public IReadOnlyList<OccurrenceGap> Occurrences { get; init; } = [];
+
+    public IReadOnlyList<DrillGap> Drills { get; init; } = [];
+
+    public IReadOnlyList<HazardGap> Hazards { get; init; } = [];
+
+    public IReadOnlyList<CheckOutGap> NotCheckedOut { get; init; } = [];
+
+    /// <summary>Everything found: each line the page lists, and each flag of a staff member.</summary>
+    public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + RoomsWithoutInterval.Count + SleepGaps.Count
+        + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + Occurrences.Count + Drills.Count + Hazards.Count + NotCheckedOut.Count;
 }
 
 /// <summary>
@@ -50,6 +87,14 @@ public sealed record InspectionDashboard(
 /// or toddler age group, at the interval the centre's written sleep policy sets; so an infant or
 /// toddler room with no interval set is listed too, as its checks can't be judged.</item>
 /// </list>
+/// Task 2 adds, from records Alaga already keeps: immunization records missing or overdue today
+/// (<see cref="ImmunizationRules"/>, s. 35); the parent handbook and program statement not
+/// published, or a family that hasn't signed the current version (s. 45 and 46 ask for it to be
+/// given to families; the signature is the centre's own record of it); serious occurrences with
+/// filing checklist items left or the ministry report overdue (s. 38); required drills missed in the
+/// period or overdue (s. 68 and 68.2, <see cref="DrillRules"/>); open hazards whose families are
+/// still to be told (s. 24.3(2), from January 1, 2027); and children never checked out of a day
+/// before today.
 /// </summary>
 public static class InspectionRules
 {
@@ -117,6 +162,79 @@ public static class InspectionRules
             ? $"no check for {minutes} minutes, from {from} to {Time(to, zone)}"
             : $"no check since {from} ({minutes} minutes), and the nap hasn't been ended";
         return $"{Day(TimesheetRules.LocalDay(gap.Nap.StartedAtUtc!.Value, zone))}: {what}. {row.RoomName} checks every {row.IntervalMinutes} minutes.";
+    }
+
+    /// <summary>
+    /// The drills an inspector would find missing (task 2): each month of the period with no
+    /// required monthly drill (from <see cref="DrillRules.Statuses"/>, which looks back 12 months),
+    /// and a drill every few months that is overdue now.
+    /// </summary>
+    public static IReadOnlyList<DrillGap> DrillGaps(IReadOnlyList<DrillStatus> statuses, DateOnly from, DateOnly to)
+    {
+        ArgumentNullException.ThrowIfNull(statuses);
+        var gaps = new List<DrillGap>();
+        var firstMonth = new DateOnly(from.Year, from.Month, 1);
+        foreach (var status in statuses)
+        {
+            foreach (var month in status.Missed)
+            {
+                var start = DateOnly.ParseExact(month, "MMMM yyyy", CultureInfo.InvariantCulture);
+                if (start >= firstMonth && start <= to)
+                {
+                    gaps.Add(new DrillGap(status.Kind, $"No {DrillRules.Describe(status.Kind).ToLowerInvariant()} recorded in {month} ({status.Source})."));
+                }
+            }
+            if (status.Alert == DrillAlert.Overdue)
+            {
+                gaps.Add(new DrillGap(status.Kind, $"{status.Text} ({status.Source})"));
+            }
+        }
+        return gaps;
+    }
+
+    /// <summary>
+    /// The children still checked in at the end of a day (task 2): from each day's attendance, the
+    /// children whose last event left them present. A day's record that never says when a child
+    /// left is a gap in the attendance record; Alaga's check, not a rule read in the regulation.
+    /// </summary>
+    public static IReadOnlyList<(Guid ChildId, ChildPresence Presence)> NeverCheckedOut(IEnumerable<AttendanceRecord> day) =>
+        AttendanceReplay.Replay(day).Children
+            .Where(c => c.Value.Status == ChildStatus.Present)
+            .Select(c => (c.Key, c.Value))
+            .ToList();
+
+    public static string DocumentName(DocumentKind kind) => kind == DocumentKind.ParentHandbook ? "parent handbook" : "program statement";
+
+    public static string DocumentMissingText(DocumentKind kind) => kind == DocumentKind.ParentHandbook
+        ? "No parent handbook is published in Alaga, so families' receipt of it isn't on record (O. Reg. 137/15, s. 45)."
+        : "No program statement is published in Alaga, so families' receipt of it isn't on record (O. Reg. 137/15, s. 45(1)(b) and s. 46).";
+
+    public static string DocumentGapText(DocumentGap gap)
+    {
+        ArgumentNullException.ThrowIfNull(gap);
+        var who = gap.Unsigned.Count == 0 ? "no guardian has an account to sign it" : $"not signed by {string.Join(", ", gap.Unsigned)}";
+        var starts = gap.StartsOn is { } day ? $" (starts {Day(day)})" : "";
+        return $"{char.ToUpperInvariant(DocumentName(gap.Kind)[0])}{DocumentName(gap.Kind)[1..]}, version {gap.Version}{starts}: {who}.";
+    }
+
+    public static string OccurrenceGapText(OccurrenceGap gap)
+    {
+        ArgumentNullException.ThrowIfNull(gap);
+        var left = gap.ItemsLeft switch
+        {
+            0 => null,
+            1 => "1 filing checklist item left",
+            var n => $"{n} filing checklist items left",
+        };
+        var overdue = gap.Countdown.State == CountdownState.Overdue ? gap.Countdown.Text : null;
+        return string.Join(" ", new[] { left is null ? null : left + ".", overdue }.Where(t => t is not null));
+    }
+
+    public static string CheckOutText(CheckOutGap gap, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(gap);
+        var where = gap.RoomName is null ? "" : $" in {gap.RoomName}";
+        return $"{Day(gap.Day)}: never checked out (last checked in or moved{where} at {Time(gap.SinceUtc, zone)}).";
     }
 
     private static string Time(DateTimeOffset utc, TimeZoneInfo zone) =>
@@ -236,10 +354,98 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             }
         }
 
+        // Task 2: the children's own records, as of today.
+        var roomNames = rooms.ToDictionary(r => r.Key, r => r.Value.Name);
+        var childRows = await db.Children.AsNoTracking()
+            .Where(c => c.CentreId == centreId)
+            .Select(c => new { c.Id, c.FirstName, c.LastName, c.PreferredName, c.RoomId, c.StartDate })
+            .ToListAsync(cancellationToken);
+        var immunizationRecords = await ImmunizationRules.LatestAsync(db, childRows.Select(c => c.Id).ToList(), cancellationToken);
+        var immunizations = childRows
+            .Select(c => new ImmunizationGap(
+                c.Id, $"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}",
+                c.RoomId is { } room ? roomNames.GetValueOrDefault(room) : null,
+                ImmunizationRules.StateOf(immunizationRecords.GetValueOrDefault(c.Id), c.StartDate, today)))
+            .Where(g => g.State.Alert is ImmunizationAlert.Missing or ImmunizationAlert.Overdue)
+            .OrderBy(g => g.ChildName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        var centreEntity = await db.Centres.AsNoTracking().SingleAsync(c => c.Id == centreId, cancellationToken);
+        var documents = await DocumentService.LoadAsync(db, centreEntity, now, cancellationToken);
+        var documentsMissing = Enum.GetValues<DocumentKind>().Where(k => documents.Current.All(d => d.Current.Kind != k)).ToList();
+        var documentsUnsigned = documents.Current
+            .SelectMany(d => d.Families.Where(f => f.SignedAt is null)
+                .Select(f => new DocumentGap(d.Current.Kind, d.Current.Version, f.ChildId, f.ChildName, f.StartsOn, f.Unsigned)))
+            .OrderBy(g => g.Kind).ThenBy(g => g.ChildName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        // Safety records: open now, or missed in the period.
+        var occurrences = ((await new SeriousOccurrenceService(dbFactory, currentUser, time).ListAsync(centreId, cancellationToken))?.Occurrences ?? [])
+            .Where(o => o.ItemsLeft > 0 || o.Countdown.State == CountdownState.Overdue)
+            .Select(o => new OccurrenceGap(o.Id, SeriousOccurrenceRules.Describe(o.Category, o.Subcategory), o.OccurredAtUtc, o.ItemsLeft, o.Countdown))
+            .ToList();
+        var drillLog = await new DrillService(dbFactory, currentUser, time).LogAsync(centreId, cancellationToken);
+        var drills = drillLog is null ? [] : InspectionRules.DrillGaps(drillLog.Statuses, from, to);
+        var hazards = await HazardGapsAsync(db, centreId, today, cancellationToken);
+        var notCheckedOut = await CheckOutGapsAsync(db, centreId, zone, fromUtc, untilUtc < todayUtc ? untilUtc : todayUtc, roomNames, NameOf, cancellationToken);
+
         return new InspectionDashboard(
             centre.Id, centre.Name, centre.TimeZoneId, from, to, today, now,
             incidents, credentials, withoutInterval,
-            gaps.OrderByDescending(g => g.Gap.FromUtc).ThenBy(g => g.ChildName, StringComparer.CurrentCultureIgnoreCase).ToList());
+            gaps.OrderByDescending(g => g.Gap.FromUtc).ThenBy(g => g.ChildName, StringComparer.CurrentCultureIgnoreCase).ToList())
+        {
+            Immunizations = immunizations,
+            DocumentsMissing = documentsMissing,
+            DocumentsUnsigned = documentsUnsigned,
+            Occurrences = occurrences,
+            Drills = drills,
+            Hazards = hazards,
+            NotCheckedOut = notCheckedOut,
+        };
+    }
+
+    /// <summary>Open hazards, not common ones, whose families are still to be told on <paramref name="today"/>.</summary>
+    private static async Task<List<HazardGap>> HazardGapsAsync(AlagaDbContext db, Guid centreId, DateOnly today, CancellationToken cancellationToken)
+    {
+        var hazards = await db.Hazards.AsNoTracking()
+            .Where(h => h.CentreId == centreId)
+            .Select(h => new
+            {
+                h.Id, h.Location, h.FoundOn, h.IsCommon,
+                Told = db.HazardSteps.Any(s => s.HazardId == h.Id && s.Kind == HazardStepKind.FamiliesTold),
+                Removed = db.HazardSteps.Any(s => s.HazardId == h.Id && s.Kind == HazardStepKind.Removed),
+            })
+            .ToListAsync(cancellationToken);
+        return hazards
+            .Where(h => !h.Removed && HazardRules.Notice(h.IsCommon, h.Told, today) == HazardNotice.Due)
+            .OrderByDescending(h => h.FoundOn)
+            .Select(h => new HazardGap(h.Id, h.Location, h.FoundOn))
+            .ToList();
+    }
+
+    /// <summary>The children checked in on a day of the period before today and never checked out, newest day first.</summary>
+    private static async Task<List<CheckOutGap>> CheckOutGapsAsync(
+        AlagaDbContext db, Guid centreId, TimeZoneInfo zone, DateTimeOffset fromUtc, DateTimeOffset untilUtc,
+        Dictionary<Guid, string> roomNames, Func<Guid, string> nameOf, CancellationToken cancellationToken)
+    {
+        if (untilUtc <= fromUtc)
+        {
+            return [];
+        }
+        var events = await db.AttendanceEvents.AsNoTracking()
+            .Where(e => e.CentreId == centreId && e.StaffMemberId == null && e.OccurredAtUtc >= fromUtc && e.OccurredAtUtc < untilUtc)
+            .Select(e => new AttendanceRecord(e.Id, e.Kind, e.OccurredAtUtc, e.ReceivedAtUtc, e.ChildId, e.StaffMemberId, e.RoomId, e.UndoesEventId))
+            .ToListAsync(cancellationToken);
+        var gaps = new List<CheckOutGap>();
+        foreach (var day in events.GroupBy(e => TimesheetRules.LocalDay(e.OccurredAtUtc, zone)))
+        {
+            foreach (var (childId, presence) in InspectionRules.NeverCheckedOut(day))
+            {
+                gaps.Add(new CheckOutGap(childId, nameOf(childId), day.Key,
+                    presence.RoomId is { } room ? roomNames.GetValueOrDefault(room) : null, presence.SinceUtc));
+            }
+        }
+        return gaps.OrderByDescending(g => g.Day).ThenBy(g => g.ChildName, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     /// <summary>

@@ -4,9 +4,10 @@
 @using Alaga.Web.Staff
 @inject InspectionService Inspections
 
-@* Milestone 3.6, task 1: the inspection dashboard. What an inspector would find missing in a
-   centre's records over a period: unsigned incident reports, staff credentials missing or
-   expired, and gaps in sleep checks. *@
+@* Milestone 3.6, tasks 1 and 2: the inspection dashboard. What an inspector would find missing
+   in a centre's records over a period: unsigned incident reports, staff credentials missing or
+   expired, gaps in sleep checks, children never checked out, immunization records, the
+   handbook's signatures, and open serious occurrences, missed drills and hazards. *@
 
 <PageTitle>Inspection · @Product.Name</PageTitle>
 <h1>Inspection</h1>
@@ -123,6 +124,99 @@ else
                 </ul>
             }
             <p class="optional">Each room's interval is the one set now in Rooms, from the centre's sleep policy (O. Reg. 137/15, s. 33.1).</p>
+        </section>
+
+        @* Task 2: the other records an inspector looks at. *@
+        <section aria-labelledby="inspection-attendance-heading" data-testid="inspection-attendance">
+            <h2 id="inspection-attendance-heading">Children never checked out (@dashboard.NotCheckedOut.Count)</h2>
+            @if (dashboard.NotCheckedOut.Count == 0)
+            {
+                <p data-testid="inspection-attendance-none">Every child checked in during the period was checked out.</p>
+            }
+            else
+            {
+                <ul class="inspection-list">
+                    @foreach (var gap in dashboard.NotCheckedOut)
+                    {
+                        <li data-testid="inspection-not-checked-out">
+                            <a href="/app/children/@gap.ChildId">@gap.ChildName</a>, @InspectionRules.CheckOutText(gap, zone)
+                        </li>
+                    }
+                </ul>
+            }
+            <p class="optional">Days before today only.</p>
+        </section>
+
+        <section aria-labelledby="inspection-children-heading" data-testid="inspection-children">
+            <h2 id="inspection-children-heading">Immunization records (@dashboard.Immunizations.Count)</h2>
+            @if (dashboard.Immunizations.Count == 0)
+            {
+                <p data-testid="inspection-immunizations-none">No child's immunization record is missing or overdue today.</p>
+            }
+            else
+            {
+                <ul class="inspection-list">
+                    @foreach (var gap in dashboard.Immunizations)
+                    {
+                        <li data-testid="inspection-immunization">
+                            <a href="/app/children/@gap.ChildId">@gap.ChildName</a>@(gap.RoomName is null ? "" : $" ({gap.RoomName})"): @gap.State.Text
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section aria-labelledby="inspection-documents-heading" data-testid="inspection-documents">
+            <h2 id="inspection-documents-heading">Parent handbook and program statement (@(dashboard.DocumentsMissing.Count + dashboard.DocumentsUnsigned.Count))</h2>
+            @if (dashboard.DocumentsMissing.Count + dashboard.DocumentsUnsigned.Count == 0)
+            {
+                <p data-testid="inspection-documents-none">Every family has signed the current handbook and program statement.</p>
+            }
+            else
+            {
+                <ul class="inspection-list">
+                    @foreach (var kind in dashboard.DocumentsMissing)
+                    {
+                        <li data-testid="inspection-document-missing"><a href="/app/documents">@InspectionRules.DocumentMissingText(kind)</a></li>
+                    }
+                    @foreach (var gap in dashboard.DocumentsUnsigned)
+                    {
+                        <li data-testid="inspection-document-unsigned">
+                            <a href="/app/children/@gap.ChildId">@gap.ChildName</a>: @InspectionRules.DocumentGapText(gap)
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section aria-labelledby="inspection-safety-heading" data-testid="inspection-safety">
+            <h2 id="inspection-safety-heading">Serious occurrences, drills and hazards (@(dashboard.Occurrences.Count + dashboard.Drills.Count + dashboard.Hazards.Count))</h2>
+            @if (dashboard.Occurrences.Count + dashboard.Drills.Count + dashboard.Hazards.Count == 0)
+            {
+                <p data-testid="inspection-safety-none">No serious occurrence is open, no required drill was missed, and the families were told of every hazard.</p>
+            }
+            else
+            {
+                <ul class="inspection-list">
+                    @foreach (var gap in dashboard.Occurrences)
+                    {
+                        <li data-testid="inspection-occurrence">
+                            <a href="/app/safety/occurrences/@gap.OccurrenceId">@gap.What</a>, @Alaga.Shared.DisplayTime.Format(gap.OccurredAtUtc, zone): @InspectionRules.OccurrenceGapText(gap)
+                        </li>
+                    }
+                    @foreach (var gap in dashboard.Drills)
+                    {
+                        <li data-testid="inspection-drill"><a href="/app/safety">@gap.Text</a></li>
+                    }
+                    @foreach (var gap in dashboard.Hazards)
+                    {
+                        <li data-testid="inspection-hazard">
+                            <a href="/app/safety/hazards/@gap.HazardId">@gap.Location</a>, found @InspectionRules.Day(gap.FoundOn): the families are still to be told (O. Reg. 137/15, s. 24.3(2)).
+                        </li>
+                    }
+                </ul>
+            }
+            <p class="optional">Serious occurrences and hazards as they stand today; drills missed in the period's months.</p>
         </section>
     }
 }

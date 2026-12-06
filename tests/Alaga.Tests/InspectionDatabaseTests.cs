@@ -4,6 +4,7 @@ using Alaga.Data.Tenancy;
 using Alaga.Ratios;
 using Alaga.Web.Identity;
 using Alaga.Web.Inspection;
+using Alaga.Web.Safety;
 using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
 
@@ -110,8 +111,8 @@ public class InspectionDatabaseTests(AspireAppFixture fixture)
         Kind = ReportEntryKind.SleepCheck, Position = SleepPosition.Back, OccurredAtUtc = at, ReceivedAtUtc = at,
     };
 
-    private InspectionService Inspections(ClaimsPrincipal user) =>
-        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, new SettableTime(Now));
+    private InspectionService Inspections(ClaimsPrincipal user, DateTimeOffset? now = null) =>
+        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, new SettableTime(now ?? Now));
 
     private static ClaimsPrincipal Director(Place place) =>
         SignedInDatabase.Person(place.Organisation.Id, Role.Director, place.Centre.Id, "Dana Director");
@@ -182,7 +183,15 @@ public class InspectionDatabaseTests(AspireAppFixture fixture)
             dashboard.SleepGaps.Select(g => (g.ChildId, g.RoomName, g.Gap.FromUtc, g.Gap.ToUtc)));
         Assert.Equal("December 2, 2026: no check for 32 minutes, from 1:10 PM to 1:42 PM. Tiny Steps checks every 15 minutes.",
             InspectionRules.GapText(dashboard.SleepGaps[1], Toronto, Now));
-        Assert.Equal(2 + grace.Flagged.Count + 1 + 2, dashboard.Count);
+        // Task 2's lines too: neither child has an immunization record, neither document is
+        // published, and no one was checked out on December 2 or 3 (today's check-in isn't counted).
+        Assert.Equal(2, dashboard.Immunizations.Count);
+        Assert.Equal(2, dashboard.DocumentsMissing.Count);
+        Assert.Equal(
+            [(place.Isla.Id, dec3), (place.Isla.Id, dec2), (place.Leo.Id, dec2)],
+            dashboard.NotCheckedOut.Select(g => (g.ChildId, g.Day)));
+        Assert.Empty(dashboard.Drills);
+        Assert.Equal(2 + grace.Flagged.Count + 1 + 2 + 2 + 2 + 3, dashboard.Count);
 
         // A longer period finds October's; a period of one earlier day finds only that day's.
         var longer = (await inspections.DashboardAsync(place.Centre.Id, new DateOnly(2026, 9, 1), Today))!;
@@ -192,6 +201,97 @@ public class InspectionDatabaseTests(AspireAppFixture fixture)
         Assert.Equal([At(dec2, 13, 10)], oneDay.SleepGaps.Select(g => g.Gap.FromUtc));
 
         await Assert.ThrowsAsync<ArgumentException>(() => inspections.DashboardAsync(place.Centre.Id, Today, Today.AddDays(1)));
+    }
+
+    [Fact]
+    public async Task TheDashboard_AlsoFindsImmunizations_Signatures_OpenOccurrences_MissedDrills_UntoldHazards_AndNoCheckOut()
+    {
+        // Friday, January 15, 2027, when the hazard notice is in force (s. 24.3(2)).
+        var jan15 = new DateOnly(2027, 1, 15);
+        var now = At(jan15, 10, 0);
+        var place = await SavedPlaceAsync("Inspection more gaps");
+        var org = place.Organisation.Id;
+        var centre = place.Centre.Id;
+        var occurrence = new SeriousOccurrence
+        {
+            Id = Guid.NewGuid(), OrganisationId = org, CentreId = centre, Category = SeriousOccurrenceCategory.MissingOrUnsupervised,
+            OccurredAtUtc = At(jan15.AddDays(-2), 11, 0), AwareAtUtc = At(jan15.AddDays(-2), 11, 5), WhatHappened = "Leo left through the gate.",
+            ActionTaken = "Found at once.", StartedAtUtc = At(jan15.AddDays(-2), 11, 10), StartedByName = "Dana Director",
+        };
+        var gate = new Hazard
+        {
+            Id = Guid.NewGuid(), OrganisationId = org, CentreId = centre, Location = "North gate", Description = "Latch sticks.",
+            Steps = "Padlocked.", FoundOn = jan15.AddDays(-3), RecordedAtUtc = At(jan15.AddDays(-3), 9, 0), RecordedByName = "Dana Director",
+        };
+        var outlets = new Hazard
+        {
+            Id = Guid.NewGuid(), OrganisationId = org, CentreId = centre, Location = "Hall", Description = "Uncovered outlet.",
+            Steps = "Covered.", IsCommon = true, FoundOn = jan15.AddDays(-3), RecordedAtUtc = At(jan15.AddDays(-3), 9, 5), RecordedByName = "Dana Director",
+        };
+        var handbook = new CentreDocument
+        {
+            Id = Guid.NewGuid(), OrganisationId = org, CentreId = centre, Kind = DocumentKind.ParentHandbook, Version = 1, Title = "Parent handbook",
+            FileName = "handbook.pdf", Content = "%PDF-1.4"u8.ToArray(), Sha256 = new byte[32], PublishedAtUtc = At(jan15.AddDays(-30), 9, 0), PublishedByName = "Dana Director",
+        };
+        AttendanceEvent Event(Child child, AttendanceKind kind, DateOnly day, int hour) => new()
+        {
+            Id = Guid.NewGuid(), OrganisationId = org, CentreId = centre, Kind = kind, ChildId = child.Id,
+            RoomId = kind == AttendanceKind.ChildCheckedIn ? child.RoomId : null, OccurredAtUtc = At(day, hour, 0), ReceivedAtUtc = At(day, hour, 0),
+        };
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            db.AddRange(
+                occurrence, gate, outlets, handbook,
+                // Leo has a medical exemption; Isla has nothing on file.
+                new ImmunizationRecord
+                {
+                    Id = Guid.NewGuid(), OrganisationId = org, ChildId = place.Leo.Id, Status = ImmunizationStatus.MedicalExemption,
+                    ReceivedOn = new DateOnly(2026, 9, 1), RecordedAtUtc = At(new DateOnly(2026, 9, 1), 9, 0), RecordedByName = "Dana Director",
+                },
+                // The last fire drill was in November: December is missed; January's is still to come.
+                new SafetyDrill
+                {
+                    Id = Guid.NewGuid(), OrganisationId = org, CentreId = centre, Kind = SafetyDrillKind.FireDrill, HeldAtUtc = At(new DateOnly(2026, 11, 10), 10, 0),
+                    DurationSeconds = 150, ChildrenCount = 20, StaffCount = 4, RecordedAtUtc = At(new DateOnly(2026, 11, 10), 10, 30), RecordedByName = "Dana Director",
+                },
+                // Yesterday Isla went home and Leo was never checked out; today Leo is in again.
+                Event(place.Isla, AttendanceKind.ChildCheckedIn, jan15.AddDays(-1), 8), Event(place.Isla, AttendanceKind.ChildCheckedOut, jan15.AddDays(-1), 16),
+                Event(place.Leo, AttendanceKind.ChildCheckedIn, jan15.AddDays(-1), 9), Event(place.Leo, AttendanceKind.ChildCheckedIn, jan15, 9));
+            await db.SaveChangesAsync();
+        }
+
+        var dashboard = (await Inspections(Director(place), now).DashboardAsync(centre, InspectionRules.DefaultFrom(jan15), jan15))!;
+
+        var isla = Assert.Single(dashboard.Immunizations);
+        Assert.Equal((place.Isla.Id, "Isla Campbell", "Tiny Steps", "No immunization record"), (isla.ChildId, isla.ChildName, isla.RoomName, isla.State.Flag));
+
+        Assert.Equal([DocumentKind.ProgramStatement], dashboard.DocumentsMissing);
+        Assert.Equal(
+            [(DocumentKind.ParentHandbook, place.Isla.Id), (DocumentKind.ParentHandbook, place.Leo.Id)],
+            dashboard.DocumentsUnsigned.Select(d => (d.Kind, d.ChildId)));
+        Assert.All(dashboard.DocumentsUnsigned, d => Assert.Empty(d.Unsigned));
+
+        var open = Assert.Single(dashboard.Occurrences);
+        Assert.Equal((occurrence.Id, CountdownState.Overdue), (open.OccurrenceId, open.Countdown.State));
+        Assert.True(open.ItemsLeft > 0);
+
+        Assert.Equal(["No fire drill recorded in December 2026 (O. Reg. 137/15, s. 68(2))."], dashboard.Drills.Select(d => d.Text));
+        Assert.Equal([gate.Id], dashboard.Hazards.Select(h => h.HazardId));
+
+        var leo = Assert.Single(dashboard.NotCheckedOut);
+        Assert.Equal((place.Leo.Id, jan15.AddDays(-1), "Busy Bees"), (leo.ChildId, leo.Day, leo.RoomName));
+
+        // Once the families are told and the hazard removed, it's no longer listed; a common one never is.
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            db.Add(new HazardStep
+            {
+                Id = Guid.NewGuid(), OrganisationId = org, CentreId = centre, HazardId = gate.Id, Kind = HazardStepKind.FamiliesTold,
+                Note = "Told.", RecordedAtUtc = now, RecordedByName = "Dana Director",
+            });
+            await db.SaveChangesAsync();
+        }
+        Assert.Empty((await Inspections(Director(place), now).DashboardAsync(centre, jan15, jan15))!.Hazards);
     }
 
     [Fact]
