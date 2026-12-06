@@ -2,6 +2,7 @@ using Alaga.Data;
 using Alaga.Data.Auditing;
 using Alaga.Data.Demo;
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Microsoft.AspNetCore.Identity;
 using Alaga.Data.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -481,6 +482,59 @@ public class DemoDataTests(AspireAppFixture fixture)
             Assert.Equal(6, await db.SeriousOccurrenceSteps.CountAsync(s => occurrenceIds.Contains(s.SeriousOccurrenceId) && s.Kind != SeriousOccurrenceStepKind.Update));
             Assert.Equal(6, await db.SafetyDrills.CountAsync(d => drillIds.Contains(d.Id)));
             Assert.Equal(2, await db.Hazards.CountAsync(h => hazardIds.Contains(h.Id)));
+        }
+    }
+
+    [Fact]
+    public async Task FreshStart_HasTheRecords_The36ChecklistNeeds_AndSeedingAgainAddsNone()
+    {
+        // Milestone 3.6, task 4: Aria's unsigned incident and Isla's nap three days back, Jordan's
+        // expired first aid, and every weekday of last month for Aria and Olivia in Busy Bees.
+        await using var services = await CreateServicesAsync();
+        var toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
+        var sleepIds = Enumerable.Range(0, 6).Select(DemoData.SleepRecordId).ToList();
+        var packIds = Enumerable.Range(1, 31).SelectMany(d => Enumerable.Range(0, 2).SelectMany(c => Enumerable.Range(0, 4).Select(k => DemoData.PackRecordId(d, c, k)))).ToList();
+        int packAttendance, packEntries;
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            var incident = await db.Incidents.SingleAsync(i => i.Id == DemoData.UnsignedIncidentId);
+            Assert.Equal((DemoData.Aria.Id, (DateTimeOffset?)null, (int?)0), (incident.ChildId, incident.SignedAtUtc, incident.FamilyEmailCount));
+            var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(incident.OccurredAtUtc, toronto).DateTime);
+            var seededOn = day.AddDays(DemoData.InspectionDaysAgo);
+
+            Assert.Equal(2, await db.AttendanceEvents.CountAsync(e => sleepIds.Contains(e.Id)));
+            var nap = await db.ReportEntries.SingleAsync(e => e.Id == DemoData.SleepRecordId(1));
+            Assert.Equal((DemoData.Isla.Id, day), (nap.ChildId, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nap.StartedAtUtc!.Value, toronto).DateTime)));
+            var checks = await db.ReportEntries.Where(e => sleepIds.Contains(e.Id) && e.Kind == ReportEntryKind.SleepCheck).OrderBy(e => e.OccurredAtUtc).ToListAsync();
+            Assert.Equal([TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(40)], checks.Zip(checks.Skip(1), (a, b) => b.OccurredAtUtc - a.OccurredAtUtc));
+
+            var jordan = await db.StaffCredentials.SingleAsync(c => c.Id == new Guid("0a1a6a00-0000-4000-8000-000000006013"));
+            Assert.Equal(seededOn.AddDays(-10), jordan.ExpiresOn);
+
+            var first = new DateOnly(seededOn.Year, seededOn.Month, 1).AddMonths(-1);
+            var weekdays = Enumerable.Range(0, first.AddMonths(1).DayNumber - first.DayNumber).Select(first.AddDays)
+                .Count(d => d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday));
+            var packEvents = await db.AttendanceEvents.Where(e => packIds.Contains(e.Id)).ToListAsync();
+            packAttendance = packEvents.Count;
+            packEntries = await db.ReportEntries.CountAsync(e => packIds.Contains(e.Id));
+            Assert.All(packEvents, e => Assert.Equal(first.Month, TimeZoneInfo.ConvertTime(e.OccurredAtUtc, toronto).Month));
+            Assert.All(packEvents.Where(e => e.Kind == AttendanceKind.ChildCheckedIn), e => Assert.Equal(DemoData.ToddlerRoom.Id, e.RoomId));
+            // Each weekday: two check-ins and two check-outs; two lunches and Aria's nap.
+            Assert.Equal((weekdays * 4, weekdays * 3), (packAttendance, packEntries));
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            Assert.Equal(1, await db.Incidents.CountAsync(i => i.Id == DemoData.UnsignedIncidentId));
+            Assert.Equal(6, await db.AttendanceEvents.CountAsync(e => sleepIds.Contains(e.Id)) + await db.ReportEntries.CountAsync(e => sleepIds.Contains(e.Id)));
+            Assert.Equal(packAttendance, await db.AttendanceEvents.CountAsync(e => packIds.Contains(e.Id)));
+            Assert.Equal(packEntries, await db.ReportEntries.CountAsync(e => packIds.Contains(e.Id)));
         }
     }
 

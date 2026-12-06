@@ -46,34 +46,6 @@ else
         <p class="error" role="alert" data-testid="inspection-problem">@problem</p>
     }
 
-    @* Task 3: a room's records for a month as one PDF. *@
-    <section aria-labelledby="inspection-pack-heading" data-testid="inspection-pack">
-        <h2 id="inspection-pack-heading">Room records pack</h2>
-        @if (rooms.Count == 0)
-        {
-            <p>This centre has no rooms yet.</p>
-        }
-        else
-        {
-            <div class="inspection-controls">
-                <label for="inspection-pack-room">Room</label>
-                <select id="inspection-pack-room" value="@packRoomId" @onchange="e => packRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null">
-                    @foreach (var room in rooms)
-                    {
-                        <option value="@room.Id">@room.Name</option>
-                    }
-                </select>
-                <label for="inspection-pack-month">Month</label>
-                <input id="inspection-pack-month" type="month" value="@packMonth" @onchange="e => packMonth = e.Value?.ToString()" />
-                @if (PackLink() is { } link)
-                {
-                    <a href="@link" download data-testid="inspection-pack-download">Download the room's records (PDF)</a>
-                }
-            </div>
-            <p class="optional">One PDF with every day of the month: attendance, staff in the room, daily reports with sleep checks, incidents, medication given and observations. This month's runs to today.</p>
-        }
-    </section>
-
     @if (dashboard is not null)
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(dashboard.TimeZoneId);
@@ -248,6 +220,34 @@ else
             <p class="optional">Serious occurrences and hazards as they stand today; drills missed in the period's months.</p>
         </section>
     }
+
+    @* Task 3: a room's records for a month as one PDF. *@
+    <section aria-labelledby="inspection-pack-heading" data-testid="inspection-pack">
+        <h2 id="inspection-pack-heading">Room records pack</h2>
+        @if (rooms.Count == 0)
+        {
+            <p>This centre has no rooms yet.</p>
+        }
+        else
+        {
+            <div class="inspection-controls">
+                <label for="inspection-pack-room">Room</label>
+                <select id="inspection-pack-room" value="@packRoomId" @onchange="e => packRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null">
+                    @foreach (var room in rooms)
+                    {
+                        <option value="@room.Id">@room.Name</option>
+                    }
+                </select>
+                <label for="inspection-pack-month">Month</label>
+                <input id="inspection-pack-month" type="month" value="@packMonth" @onchange="e => packMonth = e.Value?.ToString()" />
+                @if (PackLink() is { } link)
+                {
+                    <a href="@link" download data-testid="inspection-pack-download">Download the room's records (PDF)</a>
+                }
+            </div>
+            <p class="optional">One PDF with every day of the month: attendance, staff in the room, daily reports with sleep checks, incidents, medication given and observations. This month's runs to today.</p>
+        }
+    </section>
 }
 
 @code {

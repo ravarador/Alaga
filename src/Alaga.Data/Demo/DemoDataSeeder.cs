@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,7 @@ public class DemoDataSeeder(
         await SeedStaffAsync(cancellationToken);
         await SeedScheduleAsync(cancellationToken);
         await SeedSafetyAsync(cancellationToken);
+        await SeedInspectionAsync(cancellationToken);
         await SeedWaitlistAsync(cancellationToken);
 
         logger.LogInformation("Demo data is in place; added {Count} test logins", added);
@@ -467,6 +469,112 @@ public class DemoDataSeeder(
                 Kind = HazardStepKind.Removed, Note = "Everything is in the locked cabinet; staff reminded at the team meeting.",
                 RecordedAtUtc = At(found, new TimeOnly(9, 30)), RecordedByName = director,
             });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// What the 3.6 inspection checklist needs (Milestone 3.6, task 4): Aria's unsigned incident
+    /// report, Isla's nap with a gap in its sleep checks, and a month of Busy Bees for the room
+    /// records pack (<see cref="DemoData.PackChildren"/>). Each row is added once, by its id; days
+    /// count from the day the demo data is first made, at the centre.
+    /// </summary>
+    private async Task SeedInspectionAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var zoneId = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        DateTimeOffset At(DateOnly day, int hour, int minute) => new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, minute)), zone), TimeSpan.Zero);
+        var day = today.AddDays(-DemoData.InspectionDaysAgo);
+        var org = DemoData.OrganisationId;
+        var centre = DemoData.CentreId;
+
+        if (!await db.Incidents.AnyAsync(i => i.Id == DemoData.UnsignedIncidentId, cancellationToken))
+        {
+            db.Incidents.Add(new Incident
+            {
+                Id = DemoData.UnsignedIncidentId, OrganisationId = org, CentreId = centre, ChildId = DemoData.Aria.Id,
+                OccurredAtUtc = At(day, 10, 30), Location = "Playground", WhatHappened = "Aria tripped on the edge of the sandbox and fell forward.",
+                Injury = "A small scrape on her left knee.", FirstAid = "Washed with water and covered with a bandage.", WhoWasTold = "Grace Mensah",
+                RecordedAtUtc = At(day, 10, 40), RecordedByName = "Liam Fraser", FamilyEmailedAtUtc = At(day, 10, 40), FamilyEmailCount = 0,
+            });
+        }
+
+        var sleepIds = Enumerable.Range(0, 6).Select(DemoData.SleepRecordId).ToList();
+        var attendancePresent = await db.AttendanceEvents.Where(e => sleepIds.Contains(e.Id)).Select(e => e.Id).ToListAsync(cancellationToken);
+        var entriesPresent = await db.ReportEntries.Where(e => sleepIds.Contains(e.Id)).Select(e => e.Id).ToListAsync(cancellationToken);
+        var isla = DemoData.Isla.Id;
+        void Attendance(Guid id, AttendanceKind kind, Guid childId, Guid? roomId, DateTimeOffset at, ICollection<Guid> present)
+        {
+            if (!present.Contains(id))
+            {
+                db.AttendanceEvents.Add(new AttendanceEvent
+                {
+                    Id = id, OrganisationId = org, CentreId = centre, Kind = kind, ChildId = childId, RoomId = roomId, OccurredAtUtc = at, ReceivedAtUtc = at,
+                });
+            }
+        }
+        void Entry(ReportEntry entry, ICollection<Guid> present)
+        {
+            if (!present.Contains(entry.Id))
+            {
+                entry.OrganisationId = org;
+                entry.CentreId = centre;
+                entry.ReceivedAtUtc = entry.OccurredAtUtc;
+                db.ReportEntries.Add(entry);
+            }
+        }
+        Attendance(DemoData.SleepRecordId(0), AttendanceKind.ChildCheckedIn, isla, DemoData.InfantRoom.Id, At(day, 8, 0), attendancePresent);
+        Entry(new ReportEntry
+        {
+            Id = DemoData.SleepRecordId(1), ChildId = isla, Kind = ReportEntryKind.Nap,
+            StartedAtUtc = At(day, 12, 30), EndedAtUtc = At(day, 13, 50), OccurredAtUtc = At(day, 13, 50),
+        }, entriesPresent);
+        var checks = new[] { (12, 45), (13, 0), (13, 40) };
+        for (var index = 0; index < checks.Length; index++)
+        {
+            Entry(new ReportEntry
+            {
+                Id = DemoData.SleepRecordId(2 + index), ChildId = isla, Kind = ReportEntryKind.SleepCheck, Position = SleepPosition.Back,
+                OccurredAtUtc = At(day, checks[index].Item1, checks[index].Item2),
+            }, entriesPresent);
+        }
+        Attendance(DemoData.SleepRecordId(5), AttendanceKind.ChildCheckedOut, isla, null, At(day, 16, 0), attendancePresent);
+        await db.SaveChangesAsync(cancellationToken);
+
+        // The month before: every weekday, Aria and Olivia in Busy Bees.
+        var first = new DateOnly(today.Year, today.Month, 1).AddMonths(-1);
+        var weekdays = Enumerable.Range(0, first.AddMonths(1).DayNumber - first.DayNumber)
+            .Select(first.AddDays)
+            .Where(d => d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+            .ToList();
+        var packIds = weekdays.SelectMany(d => Enumerable.Range(0, DemoData.PackChildren.Count)
+            .SelectMany(c => Enumerable.Range(0, 4).Select(k => DemoData.PackRecordId(d.Day, c, k)))).ToList();
+        var packAttendance = await db.AttendanceEvents.Where(e => packIds.Contains(e.Id)).Select(e => e.Id).ToListAsync(cancellationToken);
+        var packEntries = await db.ReportEntries.Where(e => packIds.Contains(e.Id)).Select(e => e.Id).ToListAsync(cancellationToken);
+        string[] lunches = ["Pasta with tomato sauce", "Chicken and rice", "Lentil soup and bread", "Fish, potatoes and peas", "Vegetable stir-fry with noodles"];
+        foreach (var weekday in weekdays)
+        {
+            for (var c = 0; c < DemoData.PackChildren.Count; c++)
+            {
+                var child = DemoData.PackChildren[c].Id;
+                Attendance(DemoData.PackRecordId(weekday.Day, c, 0), AttendanceKind.ChildCheckedIn, child, DemoData.ToddlerRoom.Id, At(weekday, 8, c * 15), packAttendance);
+                Attendance(DemoData.PackRecordId(weekday.Day, c, 1), AttendanceKind.ChildCheckedOut, child, null, At(weekday, 16, 30 + (c * 15)), packAttendance);
+                Entry(new ReportEntry
+                {
+                    Id = DemoData.PackRecordId(weekday.Day, c, 2), ChildId = child, Kind = ReportEntryKind.Meal, Meal = MealKind.Lunch,
+                    Text = lunches[(int)weekday.DayOfWeek - 1], Eaten = c == 0 ? AmountEaten.Most : AmountEaten.Half, OccurredAtUtc = At(weekday, 11, 50),
+                }, packEntries);
+                if (c == 0)
+                {
+                    Entry(new ReportEntry
+                    {
+                        Id = DemoData.PackRecordId(weekday.Day, c, 3), ChildId = child, Kind = ReportEntryKind.Nap,
+                        StartedAtUtc = At(weekday, 12, 45), EndedAtUtc = At(weekday, 14, 15), OccurredAtUtc = At(weekday, 14, 15),
+                    }, packEntries);
+                }
+            }
         }
         await db.SaveChangesAsync(cancellationToken);
     }
