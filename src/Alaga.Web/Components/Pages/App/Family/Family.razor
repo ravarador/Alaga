@@ -4,6 +4,7 @@
 @using Alaga.Web.Family
 @inject FamilyService FamilyData
 @inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
+@inject Alaga.Web.Enrollment.EnrollmentFormService EnrollmentForms
 
 @* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
    works the same on a weak phone signal (docs/design/phase-1-spike.md, section 2). *@
@@ -11,7 +12,28 @@
 <PageTitle>My children · @Product.Name</PageTitle>
 <h1>My children</h1>
 
-@if (children.Count == 0)
+@* Milestone 2.5, task 4: enrollment forms for a place the family accepted. *@
+@if (forms.Count > 0)
+{
+    <section class="enrollment-forms" aria-labelledby="enrollment-forms-heading">
+        <h2 id="enrollment-forms-heading">Enrollment forms</h2>
+        <ul>
+            @foreach (var form in forms)
+            {
+                <li data-testid="family-enrollment-form">
+                    <a href="@Alaga.Web.Enrollment.EnrollmentFormService.FormPath(form.Id).TrimStart('/')">@form.ChildName, @form.CentreName</a>:
+                    @(form.Signed ? "signed" : "to fill in and sign")
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (children.Count == 0 && forms.Count > 0)
+{
+    <p data-testid="no-family-children">Your child appears here from their first day at the centre.</p>
+}
+else if (children.Count == 0)
 {
     <p data-testid="no-family-children">
         No children are linked to your account here yet. If your child attends this centre, ask the
@@ -45,10 +67,12 @@ else
 @code {
     private IReadOnlyList<FamilyChild> children = [];
     private IReadOnlyList<Alaga.Web.Announcements.FamilyAnnouncement> announcements = [];
+    private IReadOnlyList<Alaga.Web.Enrollment.MyEnrollmentForm> forms = [];
 
     protected override async Task OnInitializedAsync()
     {
         children = await FamilyData.LoadMyChildrenAsync();
+        forms = await EnrollmentForms.MineAsync();
         announcements = children.Count == 0 ? [] : await AnnouncementData.ForFamilyAsync();
     }
 }

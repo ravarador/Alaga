@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205232757_PlaceOffers";
+    public override string LastMigrationId => "20261205235247_EnrollmentForms";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -630,6 +630,108 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_DemoClock_SingleRow", "[Id] = 1");
                     });
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.EnrollmentForm", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Allergies")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<bool>("AllergyIsSevere")
+                    .HasColumnType("bit");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("ChildDateOfBirth")
+                    .HasColumnType("date");
+
+                b.Property<string>("ChildFirstName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("ChildLastName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("ChildPreferredName")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("DietaryNeeds")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("HealthNotes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("MedicalNeeds")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("PeopleJson")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<bool?>("PhotosAllowed")
+                    .HasColumnType("bit");
+
+                b.Property<Guid>("PlaceOfferId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("SavedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset?>("SignedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("SignedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("SignedPdf")
+                    .HasColumnType("varbinary(max)");
+
+                b.Property<bool?>("SkinProductsAllowed")
+                    .HasColumnType("bit");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("PlaceOfferId")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("CentreId", "PlaceOfferId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("EnrollmentForms", t =>
+                    {
+                        t.HasTrigger("TR_EnrollmentForms_SignedStays");
+
+                        t.HasCheckConstraint("CK_EnrollmentForms_Child", "LEN([ChildFirstName]) > 0 AND LEN([ChildLastName]) > 0");
+
+                        t.HasCheckConstraint("CK_EnrollmentForms_Signed", "([SignedAtUtc] IS NULL AND [SignedByName] IS NULL AND [SignedPdf] IS NULL) OR ([SignedAtUtc] IS NOT NULL AND LEN([SignedByName]) > 0 AND [SignedPdf] IS NOT NULL)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.HealthAlert", b =>
@@ -2503,6 +2605,39 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.SetNull);
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.EnrollmentForm", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.AlagaUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.PlaceOffer", "PlaceOffer")
+                    .WithMany()
+                    .HasForeignKey("CentreId", "PlaceOfferId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", "Centre")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Centre");
+
+                b.Navigation("PlaceOffer");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.HealthAlert", b =>

@@ -1,0 +1,242 @@
+@page "/app/family/enrollment/{FormId:guid}"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Enrollment
+@inject EnrollmentFormService Forms
+
+@* Milestone 2.5, task 4: a family fills in their child's enrollment forms on their account, on
+   their phone: the child, health needs, the people who are guardians, emergency contacts or may
+   pick the child up, and two consents. "Save for later" keeps what they have; "Sign and send"
+   needs it complete, their typed name and a tick. A PDF of the signed forms is kept, and the forms
+   can't change afterwards. Server-rendered, like the other family pages. *@
+
+<PageTitle>Enrollment forms · @Product.Name</PageTitle>
+<p class="back"><a href="@AppAreas.FamilyPath.TrimStart('/')">← My children</a></p>
+
+@if (view is null)
+{
+    <h1>Enrollment forms not found</h1>
+    <p data-testid="enrollment-not-found">@EnrollmentFormService.NotYours</p>
+}
+else
+{
+    <h1>Enrollment forms for @view.Input.ChildFirstName</h1>
+    <p class="place" data-testid="enrollment-place">
+        @view.CentreName, @view.RoomName, from @view.StartDate.ToString("MMMM d, yyyy", Culture), @InquiryService.Describe(view.Days).
+    </p>
+
+    @if (view.SignedAt is { } signedAt)
+    {
+        <p class="notice" role="status" data-testid="enrollment-signed">
+            Signed by @view.SignedByName on @signedAt.ToString("MMMM d, yyyy 'at' h:mm tt", Culture). @view.CentreName has the signed forms.
+        </p>
+        <p><a href="@($"app/family/enrollment/{view.Id}/pdf")" data-testid="enrollment-pdf">Download the signed forms (PDF)</a></p>
+    }
+    else
+    {
+        @if (saved)
+        {
+            <p class="notice" role="status" data-testid="enrollment-saved">Saved. You can finish later from My children.</p>
+        }
+        @if (problems.Count > 0)
+        {
+            <div class="error" role="alert" data-testid="enrollment-problems">
+                <p>Please check:</p>
+                <ul>
+                    @foreach (var problem in problems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <EditForm Model="Input" method="post" OnSubmit="SubmitAsync" FormName="enrollment-forms" novalidate>
+            <fieldset>
+                <legend>Your child</legend>
+                <label for="child-first">First name</label>
+                <InputText id="child-first" @bind-Value="Input.ChildFirstName" maxlength="@EnrollmentForm.MaxNameLength" />
+                <label for="child-last">Last name</label>
+                <InputText id="child-last" @bind-Value="Input.ChildLastName" maxlength="@EnrollmentForm.MaxNameLength" />
+                <label for="child-goes-by">Goes by (optional)</label>
+                <InputText id="child-goes-by" @bind-Value="Input.ChildPreferredName" maxlength="@EnrollmentForm.MaxNameLength" />
+                <label for="child-born">Date of birth</label>
+                <InputDate id="child-born" @bind-Value="Input.ChildDateOfBirth" />
+            </fieldset>
+
+            <fieldset>
+                <legend>Health</legend>
+                <label for="allergies">Allergies (leave empty if none)</label>
+                <InputText id="allergies" @bind-Value="Input.Allergies" maxlength="@EnrollmentForm.MaxHealthLength" />
+                <label class="check"><InputCheckbox @bind-Value="Input.AllergyIsSevere" /> The allergy can cause a severe reaction (anaphylaxis)</label>
+                <label for="medical">Medical needs (leave empty if none)</label>
+                <InputText id="medical" @bind-Value="Input.MedicalNeeds" maxlength="@EnrollmentForm.MaxHealthLength" />
+                <label for="diet">Dietary needs (leave empty if none)</label>
+                <InputText id="diet" @bind-Value="Input.DietaryNeeds" maxlength="@EnrollmentForm.MaxHealthLength" />
+                <label for="health-notes">What staff should do (optional)</label>
+                <InputTextArea id="health-notes" rows="3" @bind-Value="Input.HealthNotes" maxlength="@EnrollmentForm.MaxHealthNotesLength" />
+            </fieldset>
+
+            @for (var n = 0; n < EnrollmentFormRules.PeopleSlots; n++)
+            {
+                var i = n;
+                <fieldset data-testid="enrollment-person">
+                    <legend>Person @(i + 1)@(i == 0 ? "" : " (optional)")</legend>
+                    <label for="person-@i-name">Full name</label>
+                    <InputText id="@($"person-{i}-name")" @bind-Value="Input.People[i].FullName" maxlength="@Contact.MaxNameLength" />
+                    <label for="person-@i-relationship">Relationship to your child</label>
+                    <InputText id="@($"person-{i}-relationship")" @bind-Value="Input.People[i].Relationship" maxlength="@ChildContact.MaxRelationshipLength" />
+                    <label for="person-@i-phone">Phone</label>
+                    <InputText id="@($"person-{i}-phone")" type="tel" @bind-Value="Input.People[i].Phone" maxlength="@Contact.MaxPhoneLength" />
+                    <label for="person-@i-email">Email (optional)</label>
+                    <InputText id="@($"person-{i}-email")" type="email" @bind-Value="Input.People[i].Email" maxlength="@Contact.MaxEmailLength" />
+                    <label class="check"><InputCheckbox id="@($"person-{i}-guardian")" @bind-Value="Input.People[i].IsGuardian" /> Parent or guardian</label>
+                    <label class="check"><InputCheckbox id="@($"person-{i}-emergency")" @bind-Value="Input.People[i].IsEmergencyContact" /> Emergency contact</label>
+                    <label class="check"><InputCheckbox id="@($"person-{i}-pickup")" @bind-Value="Input.People[i].MayPickUp" /> May pick up @view.Input.ChildFirstName</label>
+                </fieldset>
+            }
+
+            <fieldset>
+                <legend>Consents</legend>
+                <p class="question" id="photos-question">May @view.CentreName take photos of @view.Input.ChildFirstName and share them with you?</p>
+                <InputRadioGroup @bind-Value="Input.Photos">
+                    <label class="check"><InputRadio Value="@("yes")" aria-describedby="photos-question" /> Yes, photos are allowed</label>
+                    <label class="check"><InputRadio Value="@("no")" aria-describedby="photos-question" /> No photos</label>
+                </InputRadioGroup>
+                <p class="question" id="skin-question">May staff put sunscreen, lotion, lip balm, insect repellent, hand sanitizer and diaper cream on @view.Input.ChildFirstName?</p>
+                <InputRadioGroup @bind-Value="Input.SkinProducts">
+                    <label class="check"><InputRadio Value="@("yes")" aria-describedby="skin-question" /> Yes, skin products are allowed</label>
+                    <label class="check"><InputRadio Value="@("no")" aria-describedby="skin-question" /> No skin products</label>
+                </InputRadioGroup>
+            </fieldset>
+
+            <fieldset>
+                <legend>Sign</legend>
+                <p class="muted">Check everything, then sign. Once signed, the forms can't be changed here: tell the centre if something changes.</p>
+                <label class="check"><InputCheckbox id="confirm" @bind-Value="Input.Confirmed" /> I confirm these forms are correct</label>
+                <label for="signed-name">Type your full name to sign</label>
+                <InputText id="signed-name" @bind-Value="Input.SignedName" maxlength="@EnrollmentForm.MaxSignerLength" autocomplete="name" />
+            </fieldset>
+
+            <div class="buttons">
+                <button type="submit" name="Input.Action" value="sign">Sign and send</button>
+                <button type="submit" name="Input.Action" value="save" class="secondary">Save for later</button>
+            </div>
+        </EditForm>
+    }
+}
+
+@code {
+    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-CA");
+    private EnrollmentFormView? view;
+    private List<string> problems = [];
+    private bool saved;
+
+    [Parameter] public Guid FormId { get; set; }
+
+    [SupplyParameterFromForm(FormName = "enrollment-forms")] private FormModel Input { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        view = await Forms.LoadAsync(FormId);
+        if (Input is null)
+        {
+            Input = view is null ? new() : FormModel.From(view.Input);
+        }
+        Input.Fill();
+    }
+
+    private async Task SubmitAsync()
+    {
+        var input = Input.ToInput();
+        var result = Input.Action == "sign"
+            ? await Forms.SignAsync(FormId, input, Input.SignedName, Input.Confirmed)
+            : await Forms.SaveAsync(FormId, input);
+        problems = [.. result];
+        saved = problems.Count == 0 && Input.Action != "sign";
+        view = await Forms.LoadAsync(FormId);
+    }
+
+    private sealed class PersonModel
+    {
+        public string? FullName { get; set; }
+
+        public string? Relationship { get; set; }
+
+        public string? Phone { get; set; }
+
+        public string? Email { get; set; }
+
+        public bool IsGuardian { get; set; }
+
+        public bool IsEmergencyContact { get; set; }
+
+        public bool MayPickUp { get; set; }
+    }
+
+    private sealed class FormModel
+    {
+        public string? ChildFirstName { get; set; }
+
+        public string? ChildLastName { get; set; }
+
+        public string? ChildPreferredName { get; set; }
+
+        public DateOnly? ChildDateOfBirth { get; set; }
+
+        public string? Allergies { get; set; }
+
+        public bool AllergyIsSevere { get; set; }
+
+        public string? MedicalNeeds { get; set; }
+
+        public string? DietaryNeeds { get; set; }
+
+        public string? HealthNotes { get; set; }
+
+        public List<PersonModel> People { get; set; } = [];
+
+        public string? Photos { get; set; }
+
+        public string? SkinProducts { get; set; }
+
+        public bool Confirmed { get; set; }
+
+        public string? SignedName { get; set; }
+
+        public string? Action { get; set; }
+
+        /// <summary>Makes sure every person slot exists, for the page and for a post that left some out.</summary>
+        public void Fill()
+        {
+            while (People.Count < EnrollmentFormRules.PeopleSlots)
+            {
+                People.Add(new PersonModel());
+            }
+        }
+
+        public static FormModel From(EnrollmentFormInput input) => new()
+        {
+            ChildFirstName = input.ChildFirstName, ChildLastName = input.ChildLastName, ChildPreferredName = input.ChildPreferredName,
+            ChildDateOfBirth = input.ChildDateOfBirth, Allergies = input.Allergies, AllergyIsSevere = input.AllergyIsSevere,
+            MedicalNeeds = input.MedicalNeeds, DietaryNeeds = input.DietaryNeeds, HealthNotes = input.HealthNotes,
+            People = input.People.Select(p => new PersonModel
+            {
+                FullName = p.FullName, Relationship = p.Relationship, Phone = p.Phone, Email = p.Email,
+                IsGuardian = p.IsGuardian, IsEmergencyContact = p.IsEmergencyContact, MayPickUp = p.MayPickUp,
+            }).ToList(),
+            Photos = Answer(input.PhotosAllowed), SkinProducts = Answer(input.SkinProductsAllowed),
+        };
+
+        public EnrollmentFormInput ToInput() => new(
+            ChildFirstName, ChildLastName, ChildPreferredName, ChildDateOfBirth, Allergies, AllergyIsSevere, MedicalNeeds, DietaryNeeds, HealthNotes,
+            People.Select(p => new EnrollmentPerson(p.FullName, p.Relationship, p.Phone, p.Email, p.IsGuardian, p.IsEmergencyContact, p.MayPickUp)).ToList(),
+            Yes(Photos), Yes(SkinProducts));
+
+        private static string? Answer(bool? yes) => yes switch { true => "yes", false => "no", null => null };
+
+        private static bool? Yes(string? answer) => answer switch { "yes" => true, "no" => false, _ => null };
+    }
+}

@@ -262,6 +262,19 @@ public static class AuditWords
             }
             return ($"Inquiry changed: {named}", inquiryDetails);
         }
+        if (entityType == "EnrollmentForm")
+        {
+            // Milestone 2.5, task 4: the forms' own fields are in the signed PDF, not repeated here.
+            var formChild = currentName
+                ?? ($"{Value(changes, "ChildFirstName", "new")} {Value(changes, "ChildLastName", "new")}".Trim() is { Length: > 0 } typedChild ? typedChild : "a child");
+            if (action == AuditAction.Added)
+            {
+                return ($"Enrollment forms started: {formChild}", []);
+            }
+            return Value(changes, "SignedAtUtc", "new") is not null
+                ? ($"Enrollment forms signed: {formChild}", Value(changes, "SignedByName", "new") is { } signer ? [$"Signed by: {signer}"] : [])
+                : ($"Enrollment forms saved: {formChild}", []);
+        }
         if (entityType == "PlaceOffer")
         {
             return DescribeOffer(action, changes, currentName);
@@ -858,6 +871,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("Inquiry", i.Id.ToString())] = $"{i.ChildFirstName} {i.ChildLastName}";
         }
+        foreach (var f in await db.EnrollmentForms.Where(f => ids.Contains(f.Id)).Select(f => new { f.Id, f.ChildFirstName, f.ChildLastName }).ToListAsync(cancellationToken))
+        {
+            names[("EnrollmentForm", f.Id.ToString())] = $"{f.ChildFirstName} {f.ChildLastName}";
+        }
         foreach (var o in await db.PlaceOffers.Where(o => ids.Contains(o.Id))
             .Select(o => new { o.Id, o.Inquiry.ChildFirstName, o.Inquiry.ChildLastName, Room = o.Room.Name }).ToListAsync(cancellationToken))
         {
@@ -1042,6 +1059,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.Announcements.Where(a => a.Id == id).Select(a => (Guid?)a.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Inquiry" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Inquiries.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "EnrollmentForm" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.EnrollmentForms.Where(f => f.Id == id).Select(f => (Guid?)f.CentreId).SingleOrDefaultAsync(cancellationToken),
             "PlaceOffer" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.PlaceOffers.Where(o => o.Id == id).Select(o => (Guid?)o.CentreId).SingleOrDefaultAsync(cancellationToken),
             "AnnouncementRecipient" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),

@@ -3,6 +3,7 @@ using Alaga.Data.Auditing;
 using Alaga.Data.Demo;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,11 @@ public static class TestAccounts
             .AddSingleton<ITenantContext>(new FixedTenantContext(TenantScope.System))
             .AddSingleton<IAuditActor>(FixedAuditActor.System)
             .AddDbContext<AlagaDbContext>(options => options.UseSqlServer(connectionString));
-        services.AddIdentityCore<AlagaUser>().AddEntityFrameworkStores<AlagaDbContext>();
+        // Data protection and the invitation token let a test start an account as the site does
+        // (Milestone 2.5, task 4); the keys are this test's own.
+        services.AddDataProtection();
+        services.AddIdentityCore<AlagaUser>().AddEntityFrameworkStores<AlagaDbContext>()
+            .AddTokenProvider<Alaga.Web.Identity.InvitationTokenProvider>(Alaga.Web.Identity.InvitationTokenProvider.ProviderName);
         return services.BuildServiceProvider();
     }
 

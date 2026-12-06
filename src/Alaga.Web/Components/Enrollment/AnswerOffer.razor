@@ -4,6 +4,7 @@
 @using Alaga.Data.Entities
 @using Alaga.Web.Enrollment
 @inject OfferService Offers
+@inject NavigationManager Navigation
 
 @* Milestone 2.5, task 3. The family's private link to answer an offer of a place, signed out on
    their phone: accept, decline and stay on the waitlist, or decline and come off it. Server-
@@ -50,7 +51,7 @@
                 </form>
                 break;
             case OfferState.Accepted:
-                <p role="status" data-testid="offer-answer">You accepted the place. @offer.CentreName will be in touch about the enrollment forms.</p>
+                <p role="status" data-testid="offer-answer">You accepted the place. Next come @(offer.ChildFirstName)'s enrollment forms: we've emailed you a link to your @Product.Name account, where you fill them in and sign them.</p>
                 break;
             case OfferState.Declined:
                 <p role="status" data-testid="offer-answer">You declined the place. Your child is still on @offer.CentreName's waitlist.</p>
@@ -82,7 +83,7 @@
     private async Task AnswerAsync()
     {
         problem = Enum.TryParse<OfferAnswer>(Answer, out var answer)
-            ? await Offers.AnswerAsync(Token, answer)
+            ? await Offers.AnswerAsync(Token, answer, Navigation.BaseUri)
             : "Choose to accept or decline.";
         offer = await Offers.FamilyOfferAsync(Token);
     }

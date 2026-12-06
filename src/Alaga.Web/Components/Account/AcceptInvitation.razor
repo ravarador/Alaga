@@ -47,6 +47,9 @@
 
     [SupplyParameterFromQuery] private string? Code { get; set; }
 
+    /// <summary>Where to go after choosing a password, for example a family's enrollment forms (Milestone 2.5, task 4). Only a local path.</summary>
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
     [SupplyParameterFromForm] private AcceptForm Input { get; set; } = default!;
 
     protected override void OnInitialized() => Input ??= new();
@@ -80,7 +83,7 @@
 
         await SignInManager.SignInAsync(user, isPersistent: false);
         // Outside any try/catch: in a static page this redirect ends the request.
-        Navigation.NavigateTo(LocalUrl.AppHome);
+        Navigation.NavigateTo(LocalUrl.OrDefault(ReturnUrl));
     }
 
     private sealed class AcceptForm
