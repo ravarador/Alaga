@@ -311,6 +311,54 @@ public sealed class ObservationService(
                     : null)).ToList());
     }
 
+    /// <summary>The rooms whose evidence report the person can open, by centre and name (Milestone 3.1, task 4).</summary>
+    public async Task<IReadOnlyList<EvidenceRoomChoice>> EvidenceRoomsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var rooms = await db.Rooms.AsNoTracking()
+            .Select(r => new { r.Id, r.Name, r.CentreId, CentreName = r.Centre.Name })
+            .ToListAsync(cancellationToken);
+        return rooms.Where(r => ChildrenAccess.CanSee(currentUser.User, r.CentreId))
+            .OrderBy(r => r.CentreName, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(r => new EvidenceRoomChoice(r.Id, r.Name, r.CentreName))
+            .ToList();
+    }
+
+    /// <summary>
+    /// A room's evidence report for the month <paramref name="month"/> is in (this month at the
+    /// centre when null), or null when the room isn't the person's to see. The room's children are
+    /// those in it now who have started by the month's end.
+    /// </summary>
+    public async Task<RoomEvidenceReport?> EvidenceAsync(Guid roomId, DateOnly? month, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var room = await db.Rooms.AsNoTracking()
+            .Where(r => r.Id == roomId)
+            .Select(r => new { r.Id, r.Name, r.CentreId, CentreName = r.Centre.Name })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (room is null || !ChildrenAccess.CanSee(currentUser.User, room.CentreId))
+        {
+            return null;
+        }
+        var today = await TodayAtAsync(db, room.CentreId, cancellationToken);
+        var first = RoomEvidence.MonthOf(month ?? today);
+        var next = first.AddMonths(1);
+        var children = (await db.Children.AsNoTracking()
+                .Where(c => c.RoomId == roomId && (c.StartDate == null || c.StartDate < next))
+                .Select(c => new { c.Id, c.FirstName, c.LastName, c.PreferredName })
+                .ToListAsync(cancellationToken))
+            .Select(c => (c.Id, Name: $"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}"))
+            .ToList();
+        var childIds = children.Select(c => c.Id).ToList();
+        var observations = await db.Observations.AsNoTracking()
+            .Where(o => o.CentreId == room.CentreId && o.ObservedOn >= first && o.ObservedOn < next && o.Children.Any(l => childIds.Contains(l.ChildId)))
+            .Select(o => new { o.ObservedOn, o.Foundations, ChildIds = o.Children.Select(l => l.ChildId).ToList() })
+            .ToListAsync(cancellationToken);
+        var (total, foundations, perChild) = RoomEvidence.Count(
+            first, children, observations.Select(o => new EvidenceObservation(o.ObservedOn, o.Foundations, o.ChildIds)));
+        return new RoomEvidenceReport(room.Id, room.Name, room.CentreName, first, today, total, foundations, perChild);
+    }
+
     /// <summary>The path of a child's portfolio on their family's pages.</summary>
     public static string FamilyPortfolioPath(Guid childId) => $"/app/family/{childId}/portfolio";
 

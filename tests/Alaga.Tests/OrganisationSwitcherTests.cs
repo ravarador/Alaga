@@ -55,7 +55,7 @@ public class OrganisationSwitcherTests(AspireAppFixture fixture) : IAsyncLifetim
         // Sunrise, where the same person is an educator: its centre only, and an educator's menu.
         await ExpectOrganisationAsync(page, DemoData.OrganisationName, DemoData.CentreName);
         await Assertions.Expect(page.GetByTestId("menu").GetByRole(AriaRole.Link))
-            .ToHaveTextAsync(["Today", "Rooms", "Children"]);
+            .ToHaveTextAsync(["Today", "Rooms", "Children", "Observations"]);
         await Assertions.Expect(page.GetByTestId("centres")).Not.ToContainTextAsync(DemoData.SecondCentreName);
 
         // A Maple Grove-only page is now out of reach.
