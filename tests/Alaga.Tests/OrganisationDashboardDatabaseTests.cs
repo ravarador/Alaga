@@ -69,6 +69,8 @@ public class OrganisationDashboardDatabaseTests(AspireAppFixture fixture)
         db.Rooms.AddRange(northRoom, eastRoom);
         db.Children.AddRange(nora, Child(north, northRoom, "Noah", startDate: new DateOnly(2026, 12, 1)), Child(east, eastRoom, "Ethan"), Child(west, null, "Wren"));
         db.Staff.Add(grace);
+        // A cook, who never signs in to a room, doesn't stop the ratios being worked out.
+        db.Staff.Add(new StaffMember { Id = Guid.NewGuid(), OrganisationId = id, CentreId = north.Id, FullName = "Carlos Cook", Kind = StaffKind.Other, CreatedAtUtc = Now });
         // Nora arrives at 9:00 with no one signed in to the Owls; Grace signs in at 9:30.
         db.AttendanceEvents.AddRange(
             Event(AttendanceKind.ChildCheckedIn, 14, 0, child: nora.Id),
