@@ -254,8 +254,9 @@ public static class DemoData
 
     /// <summary>
     /// The demo staff's credentials: each has what O. Reg. 137/15 asks of them (see
-    /// <c>CredentialRules</c>), and only Liam's first aid needs following up, expiring in 20 days, so
-    /// the director's home page shows one alert, not six. First aid certificates last about three
+    /// <c>CredentialRules</c>), but two need following up: Liam's first aid expires in 20 days, and
+    /// Jordan's expired 10 days ago (for the 3.6 inspection checklist), so the director's home page
+    /// shows two alerts, not six. First aid certificates last about three
     /// years and registrations are renewed each year; the numbers are made up.
     /// </summary>
     public static readonly IReadOnlyList<DemoCredential> StaffCredentials =
@@ -276,7 +277,9 @@ public static class DemoData
         new(new("0a1a6a00-0000-4000-8000-000000006011"), Staff[2].Id, StaffCredentialKind.VulnerableSectorCheck, 380, null, "VSC-DEMO-3003"),
         new(new("0a1a6a00-0000-4000-8000-000000006012"), Staff[2].Id, StaffCredentialKind.OffenceDeclaration, 20, null, null),
         // Jordan Lee, an employee counted toward the ratios: first aid and screening, no registration.
-        new(new("0a1a6a00-0000-4000-8000-000000006013"), Staff[3].Id, StaffCredentialKind.FirstAid, 200, 895, "FA-DEMO-2004"),
+        // Jordan's first aid expired 10 days before the demo data is made (Milestone 3.6, task 4), so
+        // the inspection dashboard has an expired check to list.
+        new(new("0a1a6a00-0000-4000-8000-000000006013"), Staff[3].Id, StaffCredentialKind.FirstAid, 1105, -10, "FA-DEMO-2004"),
         new(new("0a1a6a00-0000-4000-8000-000000006014"), Staff[3].Id, StaffCredentialKind.VulnerableSectorCheck, 390, null, "VSC-DEMO-3004"),
         new(new("0a1a6a00-0000-4000-8000-000000006015"), Staff[3].Id, StaffCredentialKind.OffenceDeclaration, 25, null, null),
         // Sam Rivera, a student on placement, and Rosa Bianchi, the cook: screening only.
@@ -447,4 +450,33 @@ public static class DemoData
 
     /// <summary>The step that marked the cupboard hazard removed.</summary>
     public static readonly Guid CupboardRemovedId = new("0a1a6a00-0000-4000-8000-00000000c012");
+    /// <summary>
+    /// An incident report no guardian has signed (Milestone 3.6, task 4): Aria fell in the playground
+    /// three days before the demo data is made, and no guardian of hers has an email address, so the
+    /// inspection dashboard lists it.
+    /// </summary>
+    public static readonly Guid UnsignedIncidentId = new("0a1a6a00-0000-4000-8000-00000000e001");
+
+    /// <summary>How many days before the demo data is made Aria's incident and Isla's nap were.</summary>
+    public const int InspectionDaysAgo = 3;
+
+    /// <summary>
+    /// Isla's day in Tiny Steps three days before the demo data is made (Milestone 3.6, task 4):
+    /// checked in at 8:00, asleep 12:30 to 1:50 PM with checks at 12:45, 1:00 and 1:40, and checked
+    /// out at 4:00. Once Tiny Steps checks every 15 minutes (the walk-through sets it, as in 1.6),
+    /// the 40 minutes from 1:00 to 1:40 is a gap in sleep checks. Index 0 is the check-in, 1 the nap,
+    /// 2 to 4 the checks and 5 the check-out.
+    /// </summary>
+    public static Guid SleepRecordId(int index) => new($"0a1a6a00-0000-4000-8000-00000000e1{index:D2}");
+
+    /// <summary>
+    /// The children whose month in Busy Bees fills the room records pack (Milestone 3.6, task 4):
+    /// every weekday of the month before the demo data is made, each checks in and out, has lunch,
+    /// and Aria naps. Children no other test follows.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoChild> PackChildren = [Aria, Olivia];
+
+    /// <summary>The id of a record of the pack month: the day of the month, the child (0 or 1), and what it is (0 in, 1 out, 2 lunch, 3 nap).</summary>
+    public static Guid PackRecordId(int dayOfMonth, int child, int kind) =>
+        new($"0a1a6a00-0000-4000-8000-0000d0{dayOfMonth:D2}{child:D2}{kind:D2}");
 }
