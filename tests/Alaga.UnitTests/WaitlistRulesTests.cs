@@ -159,4 +159,17 @@ public sealed class WaitlistRulesTests
         Id = Guid.NewGuid(), ChildFirstName = name, ChildLastName = "Test", ParentName = "Parent", ParentEmail = "p@example.ca",
         ReceivedAtUtc = at, Priority = priority,
     };
+
+    [Fact]
+    public void TheDemoWaitlist_HasOneChildInEachOfThreeGroups()
+    {
+        // Milestone 2.5, task 6: the demo data counts ages from the day it is added; any day will do.
+        foreach (var today in new[] { new DateOnly(2027, 1, 31), new DateOnly(2027, 3, 1), Start })
+        {
+            var groups = Alaga.Data.Demo.DemoData.Waitlist
+                .Select(i => WaitlistRules.AgeGroupFor(Ontario(), today.AddMonths(-i.AgeInMonths), today.AddMonths(i.StartsInMonths)))
+                .ToList();
+            Assert.Equal([AgeGroup.Infant, AgeGroup.Toddler, AgeGroup.Preschool], groups);
+        }
+    }
 }
