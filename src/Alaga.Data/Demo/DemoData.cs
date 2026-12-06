@@ -1,4 +1,4 @@
-using Alaga.Data.Entities;
+﻿using Alaga.Data.Entities;
 
 namespace Alaga.Data.Demo;
 
@@ -220,6 +220,19 @@ public static class DemoData
 
     /// <summary>Leo's grandmother, an emergency contact who may pick him up.</summary>
     public static readonly Guid GrandmotherContactId = new("0a1a6a00-0000-4000-8000-000000003003");
+
+    /// <summary>
+    /// A French-speaking parent at the English-speaking demo centre (Milestone 4.4, task 6): Chloe
+    /// Gagnon's mother, whose account is in French, so the 4.4 checklist's "a French-speaking parent
+    /// receives system notices in French from an English-speaking centre" can be tried.
+    /// </summary>
+    public static readonly Login FrenchParent = new("parent.fr@demo.alaga.test", "Camille Gagnon", Role.Parent, WholeOrganisation: false);
+
+    /// <summary>The language on <see cref="FrenchParent"/>'s account.</summary>
+    public const string FrenchParentLanguage = "fr";
+
+    /// <summary><see cref="FrenchParent"/> as Chloe's mother and guardian.</summary>
+    public static readonly Guid FrenchParentContactId = new("0a1a6a00-0000-4000-8000-000000003004");
 
     /// <summary>A staff member at the demo centre.</summary>
     /// <param name="Pin">

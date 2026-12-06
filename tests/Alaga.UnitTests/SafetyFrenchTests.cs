@@ -30,6 +30,19 @@ public class SafetyFrenchTests
     }
 
     [Fact]
+    public void MissedDrills_ReadInFrench_OnTheInspectionDashboard()
+    {
+        // The missed months were once text parsed back as English, which failed in French.
+        (SafetyDrillKind, DateOnly)[] held = [(SafetyDrillKind.FireDrill, new DateOnly(2026, 8, 10)), (SafetyDrillKind.FireDrill, new DateOnly(2026, 10, 10))];
+        var today = new DateOnly(2026, 12, 6);
+        var gaps = Languages.In(Languages.French, () =>
+            InspectionRules.DrillGaps(DrillRules.Statuses(held, today), new DateOnly(2026, 9, 15), today).Select(g => g.Text).ToList());
+        Assert.Equal(
+            ["Aucun exercice d'incendie enregistré en septembre 2026 (O. Reg. 137/15, s. 68(2)).", "Aucun exercice d'incendie enregistré en novembre 2026 (O. Reg. 137/15, s. 68(2))."],
+            gaps);
+    }
+
+    [Fact]
     public void TheHazardDraft_IsWrittenInTheDirectorsLanguage()
     {
         var draft = Languages.In(Languages.French, () => HazardRules.DraftNotice("Maple Street", "Aire de jeux", "Une planche de clôture lâche.", "Zone fermée; réparation vendredi."));

@@ -1,4 +1,4 @@
-using Alaga.Data.Entities;
+﻿using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +26,7 @@ public class DemoDataSeeder(
             DemoData.SecondOrganisationId, DemoData.SecondOrganisationName, DemoData.SecondCentreId, DemoData.SecondCentreName,
             DemoData.SecondOrganisationLogins, cancellationToken);
         await SeedRoomsAndChildrenAsync(cancellationToken);
+        added += await SeedFrenchParentAsync(cancellationToken);
         added += await SeedMoreCentresAsync(cancellationToken);
         await SeedUsualWeeksAsync(cancellationToken);
         await SeedStaffAsync(cancellationToken);
@@ -654,6 +655,58 @@ public class DemoDataSeeder(
                     UserId = user.Id, Role = login.Role, OrganisationId = DemoData.OrganisationId, CentreId = centreId, CreatedAtUtc = now,
                 });
             }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return added;
+    }
+
+    /// <summary>
+    /// Milestone 4.4, task 6: a parent whose account is in French, as Chloe Gagnon's guardian at the
+    /// English-speaking demo centre. A language someone changed on staging is kept.
+    /// </summary>
+    private async Task<int> SeedFrenchParentAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var login = DemoData.FrenchParent;
+        var added = 0;
+        var user = await userManager.FindByEmailAsync(login.Email);
+        if (user is null)
+        {
+            user = new AlagaUser
+            {
+                UserName = login.Email, Email = login.Email, EmailConfirmed = true, DisplayName = login.DisplayName,
+                Language = DemoData.FrenchParentLanguage, CreatedAtUtc = now,
+            };
+            var result = await userManager.CreateAsync(user, DemoData.Password);
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Could not create test login {login.Email}: {string.Join(" ", result.Errors.Select(e => e.Description))}");
+            }
+            added++;
+        }
+        if (!await db.RoleAssignments.AnyAsync(
+                r => r.UserId == user.Id && r.Role == login.Role && r.OrganisationId == DemoData.OrganisationId && r.CentreId == DemoData.CentreId,
+                cancellationToken))
+        {
+            db.RoleAssignments.Add(new RoleAssignment
+            {
+                UserId = user.Id, Role = login.Role, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, CreatedAtUtc = now,
+            });
+        }
+        if (!await db.Contacts.AnyAsync(c => c.Id == DemoData.FrenchParentContactId, cancellationToken)
+            && await db.Children.AnyAsync(c => c.Id == DemoData.Chloe.Id, cancellationToken))
+        {
+            db.Contacts.Add(new Contact
+            {
+                Id = DemoData.FrenchParentContactId, OrganisationId = DemoData.OrganisationId, FullName = login.DisplayName,
+                Phone = "514-555-0123", Email = login.Email, UserId = user.Id, CreatedAtUtc = now,
+            });
+            db.ChildContacts.Add(new ChildContact
+            {
+                Id = Guid.NewGuid(), OrganisationId = DemoData.OrganisationId, ChildId = DemoData.Chloe.Id, ContactId = DemoData.FrenchParentContactId,
+                Relationship = "Mother", IsGuardian = true, IsEmergencyContact = true, Pickup = PickupPermission.MayPickUp, CreatedAtUtc = now,
+            });
         }
         await db.SaveChangesAsync(cancellationToken);
         return added;
