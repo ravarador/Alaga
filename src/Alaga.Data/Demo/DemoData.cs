@@ -321,6 +321,40 @@ public static class DemoData
         + "Everyone else is offered a place in the order they asked, as a place opens in their child's age group. "
         + "There is no fee to join or stay on the waitlist. Use the link in your email to see your child's place at any time.";
 
+    /// <summary>A centre added to the demo organisation for Milestone 4.3, with one room and its children.</summary>
+    public sealed record DemoCentre(Guid Id, string Name, DemoRoom Room, IReadOnlyList<DemoChild> Children);
+
+    public static readonly DemoRoom LakeshoreRoom = new(new("0a1a6a00-0000-4000-8000-000000000121"), "Sunflowers", AgeGroup.Preschool, 16);
+
+    public static readonly DemoRoom HillsideRoom = new(new("0a1a6a00-0000-4000-8000-000000000131"), "Acorns", AgeGroup.Toddler, 10);
+
+    /// <summary>
+    /// The demo organisation's second and third centres (Milestone 4.3, task 4), so the 4.3
+    /// checklist can be walked through: a regional manager of two of the three centres, the
+    /// organisation dashboard comparing them, and a child moving between them. Same hours as
+    /// Sunrise Main Street.
+    /// </summary>
+    public static readonly DemoCentre Lakeshore = new(
+        new("0a1a6a00-0000-4000-8000-000000000102"), "Sunrise Lakeshore", LakeshoreRoom,
+        [
+            new(new("0a1a6a00-0000-4000-8000-000000001101"), "Hana", "Kim", 44, LakeshoreRoom.Id),
+            new(new("0a1a6a00-0000-4000-8000-000000001102"), "Lucas", "Silva", 50, LakeshoreRoom.Id),
+        ]);
+
+    public static readonly DemoCentre Hillside = new(
+        new("0a1a6a00-0000-4000-8000-000000000103"), "Sunrise Hillside", HillsideRoom,
+        [
+            new(new("0a1a6a00-0000-4000-8000-000000001103"), "Mia", "Dubois", 22, HillsideRoom.Id),
+        ]);
+
+    public static readonly IReadOnlyList<DemoCentre> MoreCentres = [Lakeshore, Hillside];
+
+    /// <summary>A regional manager of Sunrise Main Street and Sunrise Lakeshore, not Sunrise Hillside (Milestone 4.3, task 4).</summary>
+    public static readonly Login RegionalManager = new("regional@demo.alaga.test", "Demo Regional Manager", Role.RegionalManager, WholeOrganisation: false);
+
+    /// <summary>The centres <see cref="RegionalManager"/> looks after.</summary>
+    public static readonly IReadOnlyList<Guid> RegionalManagerCentres = [CentreId, Lakeshore.Id];
+
     /// <summary>
     /// A second, separate organisation, so a tester can check that one organisation never sees
     /// another's data (Milestone 0.3 checklist). It has one centre and one owner login.
