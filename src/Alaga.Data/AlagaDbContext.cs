@@ -119,6 +119,10 @@ public class AlagaDbContext(
 
     public DbSet<SeriousOccurrenceNotice> SeriousOccurrenceNotices => Set<SeriousOccurrenceNotice>();
 
+    public DbSet<EmergencyRollCall> EmergencyRollCalls => Set<EmergencyRollCall>();
+
+    public DbSet<EmergencyRollCallEntry> EmergencyRollCallEntries => Set<EmergencyRollCallEntry>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1159,6 +1163,73 @@ public class AlagaDbContext(
                 .HasForeignKey(e => new { e.CentreId, e.SeriousOccurrenceId })
                 .HasPrincipalKey(o => new { o.CentreId, o.Id })
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<EmergencyRollCall>(entity =>
+        {
+            // Ended once, never deleted (Milestone 3.5, task 3).
+            entity.ToTable("EmergencyRollCalls", t =>
+            {
+                t.HasTrigger("TR_EmergencyRollCalls_EndedOnce");
+                t.HasCheckConstraint("CK_EmergencyRollCalls_Reason", "LEN([Reason]) > 0");
+                t.HasCheckConstraint("CK_EmergencyRollCalls_StartedByName", "LEN([StartedByName]) > 0");
+                t.HasCheckConstraint("CK_EmergencyRollCalls_Ended",
+                    "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND LEN([EndedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Reason).HasMaxLength(EmergencyRollCall.MaxReasonLength);
+            entity.Property(e => e.StartedByName).HasMaxLength(EmergencyRollCall.MaxNameLength);
+            entity.Property(e => e.EndedByName).HasMaxLength(EmergencyRollCall.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The entries point at the roll call with its centre, so they stay at the same centre.
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+            // A centre's roll calls, newest first.
+            entity.HasIndex(e => new { e.CentreId, e.StartedAtUtc });
+        });
+
+        modelBuilder.Entity<EmergencyRollCallEntry>(entity =>
+        {
+            // Accounted for once, never deleted (Milestone 3.5, task 3).
+            entity.ToTable("EmergencyRollCallEntries", t =>
+            {
+                t.HasTrigger("TR_EmergencyRollCallEntries_AccountedOnce");
+                t.HasCheckConstraint("CK_EmergencyRollCallEntries_Name", "LEN([Name]) > 0");
+                t.HasCheckConstraint("CK_EmergencyRollCallEntries_Accounted",
+                    "([AccountedAtUtc] IS NULL AND [AccountedByName] IS NULL) OR ([AccountedAtUtc] IS NOT NULL AND LEN([AccountedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(10);
+            entity.Property(e => e.Name).HasMaxLength(EmergencyRollCallEntry.MaxPersonNameLength);
+            entity.Property(e => e.RoomName).HasMaxLength(EmergencyRollCall.MaxNameLength);
+            entity.Property(e => e.AccountedByName).HasMaxLength(EmergencyRollCall.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EmergencyRollCall>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RollCallId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // Each person once in a roll call.
+            entity.HasIndex(e => new { e.RollCallId, e.Kind, e.PersonId }).IsUnique();
         });
 
         modelBuilder.Entity<TimePunch>(entity =>

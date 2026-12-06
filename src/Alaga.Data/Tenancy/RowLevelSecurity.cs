@@ -73,6 +73,8 @@ public static class RowLevelSecurity
         ("SeriousOccurrences", "OrganisationId"),
         ("SeriousOccurrenceSteps", "OrganisationId"),
         ("SeriousOccurrenceNotices", "OrganisationId"),
+        ("EmergencyRollCalls", "OrganisationId"),
+        ("EmergencyRollCallEntries", "OrganisationId"),
         ("Observations", "OrganisationId"),
         ("ObservationChildren", "OrganisationId"),
         ("PlannedActivities", "OrganisationId"),

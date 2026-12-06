@@ -464,6 +464,20 @@ public static class AuditWords
             };
             return ($"Time off {decided}: {currentName ?? "a staff member"}", []);
         }
+        if (entityType == "EmergencyRollCall")
+        {
+            // Milestone 3.5, task 3: "Emergency roll call started: Fire alarm", then "Emergency roll call ended".
+            return Value(changes, "Reason", "new") is { } rollCallReason
+                ? ($"Emergency roll call started: {rollCallReason}", [])
+                : ("Emergency roll call ended", Value(changes, "EndedByName", "new") is { } endedBy ? [$"By: {endedBy}"] : []);
+        }
+        if (entityType == "EmergencyRollCallEntry")
+        {
+            // Milestone 3.5, task 3: "On the roll call: Maya Santos" when it starts, then "Roll call: accounted for".
+            return Value(changes, "Name", "new") is { } rollCallName
+                ? ($"On the roll call: {rollCallName}", Value(changes, "RoomName", "new") is { } rollCallRoom ? [$"Room: {rollCallRoom}"] : [])
+                : ("Roll call: accounted for", Value(changes, "AccountedByName", "new") is { } accountedBy ? [$"By: {accountedBy}"] : []);
+        }
         if (entityType == "SeriousOccurrence")
         {
             // Milestone 3.5, task 1: "Serious occurrence started: Category 5: Unplanned disruption of service (Fire)".
@@ -1361,6 +1375,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffShift" or "TimePunch" or "TimePunchCorrection" => AuditWords.CentreIn(entry.Changes),
             "SeriousOccurrence" or "SeriousOccurrenceStep" or "SeriousOccurrenceNotice" => AuditWords.CentreIn(entry.Changes),
+            "EmergencyRollCall" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.EmergencyRollCalls.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "EmergencyRollCallEntry" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.EmergencyRollCallEntries.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),

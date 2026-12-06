@@ -1,0 +1,158 @@
+@page "/app/safety/roll-calls/{RollCallId:guid}"
+@attribute [Authorize(Policy = AppAreas.SafetyPolicy)]
+@implements IDisposable
+@using Alaga.Data.Entities
+@using Alaga.Web.Safety
+@inject RollCallService RollCalls
+
+@* Milestone 3.5, task 3: an emergency roll call. Each room lists the children checked in and the
+   staff who were in it when the roll call started; each is marked accounted for once. It ends
+   when everyone is, or when the director ends it. The page reads it again every few seconds, so
+   two people marking at once see each other's marks. *@
+
+<PageTitle>Emergency roll call · @Product.Name</PageTitle>
+<p><a href="/app/safety">← Safety</a></p>
+
+@if (loaded && view is null)
+{
+    <h1>Emergency roll call</h1>
+    <p data-testid="roll-call-not-found">@RollCallService.NotFound</p>
+}
+else if (view is not null)
+{
+    var zone = TimeZoneInfo.FindSystemTimeZoneById(view.TimeZoneId);
+    <h1 data-testid="roll-call-heading">Emergency roll call: @view.Reason</h1>
+    <p data-testid="roll-call-summary">
+        At @view.CentreName. Started by @view.StartedByName, @Alaga.Shared.DisplayTime.Format(view.StartedAtUtc, zone).
+        @if (view.EndedAtUtc is { } ended)
+        {
+            <span data-testid="roll-call-ended">Ended by @view.EndedByName, @Alaga.Shared.DisplayTime.Format(ended, zone).</span>
+        }
+    </p>
+    <p class="progress @(view.Total > 0 && view.Accounted == view.Total ? "all" : "")" role="status" data-testid="roll-call-progress">
+        @RollCallRules.Progress(view.Accounted, view.Total)
+    </p>
+    @if (problems.Count > 0)
+    {
+        <ul class="error" role="alert" data-testid="roll-call-problems">
+            @foreach (var problem in problems)
+            {
+                <li>@problem</li>
+            }
+        </ul>
+    }
+
+    @foreach (var room in view.Rooms)
+    {
+        <section class="room" aria-label="@room.Name" data-testid="roll-call-room">
+            <h2><span data-testid="roll-call-room-name">@room.Name</span> <span class="muted" data-testid="roll-call-room-count">@room.Accounted of @room.Total</span></h2>
+            <ul>
+                @foreach (var person in room.Children.Concat(room.Staff))
+                {
+                    <li class="@(person.Accounted ? "accounted" : "")" data-testid="roll-call-person">
+                        <span data-testid="roll-call-person-name">@person.Name@(person.Kind == RollCallPersonKind.Staff ? " (staff)" : "")</span>
+                        @if (person.Accounted)
+                        {
+                            <span class="muted" data-testid="roll-call-person-accounted">✓ Accounted for, @Alaga.Shared.DisplayTime.Format(person.AccountedAtUtc!.Value, zone), by @person.AccountedByName</span>
+                        }
+                        else if (!view.Ended)
+                        {
+                            <button type="button" @onclick="() => AccountAsync(person.EntryId)" disabled="@busy"
+                                    aria-label="Accounted for: @person.Name">Accounted for</button>
+                        }
+                        else
+                        {
+                            <strong class="missing" data-testid="roll-call-person-missing">Not accounted for</strong>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (!view.Ended)
+    {
+        @if (confirmEnd)
+        {
+            <p class="notice" role="alert">
+                @(view.Total - view.Accounted) not accounted for yet. End the roll call anyway? They stay "Not accounted for" on the record.
+                <button type="button" class="secondary" @onclick="EndAsync" disabled="@busy">End it</button>
+                <button type="button" class="secondary" @onclick="() => confirmEnd = false" disabled="@busy">Keep going</button>
+            </p>
+        }
+        else
+        {
+            <button type="button" class="secondary" @onclick="() => confirmEnd = true" disabled="@busy">End the roll call</button>
+        }
+    }
+}
+else
+{
+    <p>Loading…</p>
+}
+
+@code {
+    [Parameter] public Guid RollCallId { get; set; }
+
+    private RollCallView? view;
+    private bool loaded;
+    private bool busy;
+    private bool confirmEnd;
+    private IReadOnlyList<string> problems = [];
+    private Timer? ticker;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        view = await RollCalls.ViewAsync(RollCallId);
+        loaded = true;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && RendererInfo.IsInteractive)
+        {
+            ticker = new Timer(_ => InvokeAsync(TickAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        }
+    }
+
+    private async Task TickAsync()
+    {
+        if (busy || view is null || view.Ended)
+        {
+            return;
+        }
+        view = await RollCalls.ViewAsync(RollCallId);
+        StateHasChanged();
+    }
+
+    private async Task AccountAsync(Guid entryId)
+    {
+        busy = true;
+        try
+        {
+            problems = await RollCalls.AccountAsync(RollCallId, entryId);
+            view = await RollCalls.ViewAsync(RollCallId);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task EndAsync()
+    {
+        busy = true;
+        try
+        {
+            problems = await RollCalls.EndAsync(RollCallId);
+            confirmEnd = false;
+            view = await RollCalls.ViewAsync(RollCallId);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    public void Dispose() => ticker?.Dispose();
+}

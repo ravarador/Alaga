@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206095212_SeriousOccurrenceNotices";
+    public override string LastMigrationId => "20261206101136_EmergencyRollCalls";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -831,6 +831,119 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasTrigger("TR_DocumentAcknowledgements_Stays");
 
                         t.HasCheckConstraint("CK_DocumentAcknowledgements_Name", "LEN([SignedByName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.EmergencyRollCall", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("EndedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("EndedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset>("StartedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("StartedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "StartedAtUtc");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("EmergencyRollCalls", t =>
+                    {
+                        t.HasTrigger("TR_EmergencyRollCalls_EndedOnce");
+
+                        t.HasCheckConstraint("CK_EmergencyRollCalls_Ended", "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND LEN([EndedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_EmergencyRollCalls_Reason", "LEN([Reason]) > 0");
+
+                        t.HasCheckConstraint("CK_EmergencyRollCalls_StartedByName", "LEN([StartedByName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.EmergencyRollCallEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("AccountedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("AccountedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("nvarchar(10)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(201)
+                    .HasColumnType("nvarchar(201)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("PersonId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("RollCallId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("RoomId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("RoomName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "RollCallId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("RollCallId", "Kind", "PersonId")
+                    .IsUnique();
+
+                b.ToTable("EmergencyRollCallEntries", t =>
+                    {
+                        t.HasTrigger("TR_EmergencyRollCallEntries_AccountedOnce");
+
+                        t.HasCheckConstraint("CK_EmergencyRollCallEntries_Accounted", "([AccountedAtUtc] IS NULL AND [AccountedByName] IS NULL) OR ([AccountedAtUtc] IS NOT NULL AND LEN([AccountedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_EmergencyRollCallEntries_Name", "LEN([Name]) > 0");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -3592,6 +3705,45 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Document");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.EmergencyRollCall", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.EmergencyRollCallEntry", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.EmergencyRollCall", null)
+                    .WithMany()
+                    .HasForeignKey("CentreId", "RollCallId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.EnrollmentForm", b =>

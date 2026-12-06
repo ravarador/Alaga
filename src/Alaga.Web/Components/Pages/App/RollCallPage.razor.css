@@ -1,0 +1,49 @@
+/* Milestone 3.5, task 3: an emergency roll call, easy to tap on a phone. */
+.progress {
+    border: 1px solid #bf8700;
+    background: #fff8c5;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+    max-width: 40rem;
+}
+
+.progress.all {
+    border-color: #1a7f37;
+    background: #dafbe1;
+}
+
+.room {
+    max-width: 40rem;
+}
+
+.room ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.4rem;
+}
+
+.room li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    background: #fff;
+}
+
+.room li.accounted {
+    border-color: #1a7f37;
+}
+
+.room li button {
+    min-height: 2.75rem;
+}
+
+.missing {
+    color: #cf222e;
+}
