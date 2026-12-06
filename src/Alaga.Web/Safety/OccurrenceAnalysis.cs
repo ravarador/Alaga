@@ -107,19 +107,19 @@ public static class OccurrenceAnalysisRules
         var problems = new List<string>();
         if (string.IsNullOrWhiteSpace(input.Patterns))
         {
-            problems.Add("Write the patterns you see, or that there are none.");
+            problems.Add(Words.Of("Write the patterns you see, or that there are none."));
         }
         else if (input.Patterns.Trim().Length > SeriousOccurrenceAnalysis.MaxTextLength)
         {
-            problems.Add($"Keep the patterns to {SeriousOccurrenceAnalysis.MaxTextLength:N0} characters.");
+            problems.Add(Words.Of("Keep the patterns to {0:N0} characters.", SeriousOccurrenceAnalysis.MaxTextLength));
         }
         if (string.IsNullOrWhiteSpace(input.Actions))
         {
-            problems.Add("Write what will be done, or that nothing more is needed.");
+            problems.Add(Words.Of("Write what will be done, or that nothing more is needed."));
         }
         else if (input.Actions.Trim().Length > SeriousOccurrenceAnalysis.MaxTextLength)
         {
-            problems.Add($"Keep what will be done to {SeriousOccurrenceAnalysis.MaxTextLength:N0} characters.");
+            problems.Add(Words.Of("Keep what will be done to {0:N0} characters.", SeriousOccurrenceAnalysis.MaxTextLength));
         }
         return problems;
     }
@@ -272,12 +272,12 @@ public sealed class OccurrenceAnalysisService(IDbContextFactory<AlagaDbContext> 
         var centre = await CentreAsync(db, centreId, cancellationToken);
         if (centre is null)
         {
-            return [CentreNotFound];
+            return [Words.Of(CentreNotFound)];
         }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         if (year < 2000 || year > TimesheetRules.LocalDay(time.GetUtcNow(), zone).Year)
         {
-            return ["Choose this year or an earlier one."];
+            return [Words.Of("Choose this year or an earlier one.")];
         }
         var problems = OccurrenceAnalysisRules.Check(input);
         if (problems.Count > 0)

@@ -84,6 +84,16 @@ public class LocalizationTests
                 Alaga.Web.Planner.PlannerService.RoomNotFound,
                 Alaga.Web.Planner.PlannerService.ActivityNotFound,
                 Alaga.Web.Planner.PlannerService.AlreadyDone,
+                // Task 5c: the safety screens' messages.
+                Alaga.Web.Safety.RollCallService.NotFound,
+                Alaga.Web.Safety.RollCallService.AlreadyEnded,
+                Alaga.Web.Safety.HazardService.NotFound,
+                Alaga.Web.Safety.HazardService.AlreadyTold,
+                Alaga.Web.Safety.HazardService.AlreadyRemoved,
+                Alaga.Web.Safety.SeriousOccurrenceService.NotFound,
+                Alaga.Web.Safety.SeriousOccurrenceService.AlreadyRecorded,
+                Alaga.Web.Safety.SeriousOccurrenceService.NoticeFirst,
+                Alaga.Web.Safety.DrillService.CentreNotFound,
             ])
             // Milestone 4.4, task 4: kept in English in the database, translated as shown.
             .Concat(Alaga.Web.Safety.SeriousOccurrenceRules.Categories.SelectMany(Alaga.Web.Safety.SeriousOccurrenceRules.Subcategories))
@@ -104,6 +114,14 @@ public class LocalizationTests
             throughL.AddRange(ContextThroughL.Matches(File.ReadAllText(file)).Select(m => $"{Path.GetRelativePath(SourceFolder, file)}: {m.Value}"));
         }
         Assert.True(throughL.Count == 0, "Use Words.Of for:\n" + string.Join("\n", throughL));
+    }
+
+    [Fact]
+    public void No_key_holds_a_line_break()
+    {
+        // A key written with "\n" in the code is read here with the two characters, so its French
+        // entry would never match the line break the app looks up: join sentences instead.
+        Assert.Empty(UsedKeys().Where(k => k.Key.Contains("\\n", StringComparison.Ordinal)).Select(k => $"{k.File}: {k.Key}"));
     }
 
     private static readonly Regex ContextThroughL = new(@"\bL\[\s*""\[[^""]*""", RegexOptions.Compiled);

@@ -11,21 +11,19 @@
    filing checklist records each step, and updates follow. Nothing is changed once recorded. *@
 
 <PageTitle>@L["Serious occurrence"] · @Product.Name</PageTitle>
-<p><a href="/app/safety">← Safety</a></p>
+<p><a href="/app/safety">@L["← Safety"]</a></p>
 
 @if (loaded && detail is null)
 {
-    <h1>Serious occurrence</h1>
-    <p data-testid="occurrence-not-found">@SeriousOccurrenceService.NotFound</p>
+    <h1>@L["Serious occurrence"]</h1>
+    <p data-testid="occurrence-not-found">@Words.Of(SeriousOccurrenceService.NotFound)</p>
 }
 else if (detail is not null)
 {
     var zone = TimeZoneInfo.FindSystemTimeZoneById(detail.TimeZoneId);
     <h1 data-testid="occurrence-heading">@SeriousOccurrenceRules.Describe(detail.Category, detail.Subcategory)</h1>
     <p data-testid="occurrence-summary">
-        At @detail.CentreName. Happened @Alaga.Shared.DisplayTime.Format(detail.OccurredAtUtc, zone);
-        the licensee or supervisor became aware @Alaga.Shared.DisplayTime.Format(detail.AwareAtUtc, zone).
-        Started by @detail.StartedByName, @Alaga.Shared.DisplayTime.Format(detail.StartedAtUtc, zone).
+        @L["At {0}. Happened {1}; the licensee or supervisor became aware {2}. Started by {3}, {4}.", detail.CentreName, Alaga.Shared.DisplayTime.Format(detail.OccurredAtUtc, zone), Alaga.Shared.DisplayTime.Format(detail.AwareAtUtc, zone), detail.StartedByName, Alaga.Shared.DisplayTime.Format(detail.StartedAtUtc, zone)]
     </p>
 
     <p class="countdown @CountdownClass(detail.Countdown.State)" role="@(detail.Countdown.State is CountdownState.Overdue ? "alert" : "status")" data-testid="occurrence-countdown">
@@ -38,14 +36,14 @@ else if (detail is not null)
     }
 
     <section aria-labelledby="what-heading">
-        <h2 id="what-heading">What happened</h2>
+        <h2 id="what-heading">@L["What happened"]</h2>
         <p class="multiline" data-testid="occurrence-what">@detail.WhatHappened</p>
-        <h3>What was done straight away</h3>
+        <h3>@L["What was done straight away"]</h3>
         <p class="multiline" data-testid="occurrence-action">@detail.ActionTaken</p>
     </section>
 
     <section aria-labelledby="checklist-heading" data-testid="occurrence-checklist">
-        <h2 id="checklist-heading">Filing checklist</h2>
+        <h2 id="checklist-heading">@L["Filing checklist"]</h2>
         <ol class="checklist">
             @foreach (var item in detail.Checklist)
             {
@@ -55,23 +53,23 @@ else if (detail is not null)
                     @if (item.Done is { } done)
                     {
                         <span data-testid="occurrence-item-done">
-                            Done @Alaga.Shared.DisplayTime.Format(done.DoneAtUtc, zone)@(done.Reference is { } reference ? $" · {reference}" : "")@(done.Note is { } note ? $" · {note}" : "").
+                            @L["Done {0}", Alaga.Shared.DisplayTime.Format(done.DoneAtUtc, zone)]@(done.Reference is { } reference ? $" · {reference}" : "")@(done.Note is { } note ? $" · {note}" : "").
                             Recorded by @done.RecordedByName.
                         </span>
                     }
                     else if (open == item.Kind)
                     {
                         <div class="step-form" data-testid="occurrence-step-form">
-                            <label for="step-day">Day it was done</label>
+                            <label for="step-day">@L["Day it was done"]</label>
                             <input id="step-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
-                            <label for="step-at">Time it was done</label>
+                            <label for="step-at">@L["Time it was done"]</label>
                             <input id="step-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
                             @if (item.ReferenceLabel is { } referenceLabel)
                             {
-                                <label for="step-reference">@referenceLabel <span class="optional">(optional)</span></label>
+                                <label for="step-reference">@referenceLabel <span class="optional">@L["(optional)"]</span></label>
                                 <input id="step-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxReferenceLength" disabled="@busy" />
                             }
-                            <label for="step-note">Step note <span class="optional">(optional)</span></label>
+                            <label for="step-note">@L["Step note"] <span class="optional">@L["(optional)"]</span></label>
                             <input id="step-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxNoteLength" disabled="@busy" />
                             @if (problems.Count > 0)
                             {
@@ -83,8 +81,8 @@ else if (detail is not null)
                                 </ul>
                             }
                             <div class="actions">
-                                <button type="button" @onclick="() => RecordAsync(item.Kind)" disabled="@busy">Record it as done</button>
-                                <button type="button" class="secondary" @onclick="Close" disabled="@busy">Cancel</button>
+                                <button type="button" @onclick="() => RecordAsync(item.Kind)" disabled="@busy">@L["Record it as done"]</button>
+                                <button type="button" class="secondary" @onclick="Close" disabled="@busy">@L["Cancel"]</button>
                             </div>
                         </div>
                     }
@@ -92,7 +90,7 @@ else if (detail is not null)
                     {
                         <span>
                             <button type="button" class="secondary" @onclick="() => Open(item.Kind)" disabled="@busy"
-                                    aria-label="Mark done: @item.Label">Mark done</button>
+                                    aria-label="Mark done: @item.Label">@L["Mark done"]</button>
                         </span>
                     }
                 </li>
@@ -102,7 +100,7 @@ else if (detail is not null)
 
     @* Task 2: the summary of the report and the action taken, posted for 10 business days (s. 38(1)(c)). *@
     <section aria-labelledby="notice-heading" data-testid="occurrence-notice">
-        <h2 id="notice-heading">Posting notice</h2>
+        <h2 id="notice-heading">@L["Posting notice"]</h2>
         @if (detail.Posting is { } posting)
         {
             <p data-testid="occurrence-posting">@SeriousOccurrenceRules.PostingText(posting)</p>
@@ -110,27 +108,32 @@ else if (detail is not null)
         @if (detail.Notice is { } notice)
         {
             <dl class="notice-text">
-                <dt>Summary of the report</dt>
+                <dt>@L["Summary of the report"]</dt>
                 <dd class="multiline" data-testid="occurrence-notice-summary">@notice.Summary</dd>
-                <dt>Action taken</dt>
+                <dt>@L["Action taken"]</dt>
                 <dd class="multiline" data-testid="occurrence-notice-action">@notice.ActionTaken</dd>
             </dl>
             <p class="muted" data-testid="occurrence-notice-prepared">
-                Prepared by @notice.PreparedByName, @Alaga.Shared.DisplayTime.Format(notice.PreparedAtUtc, zone)@(detail.EarlierNotices > 0 ? $"; it replaces {(detail.EarlierNotices == 1 ? "an earlier one" : $"{detail.EarlierNotices} earlier ones")}" : "").
+                @(detail.EarlierNotices switch
+                {
+                    0 => L["Prepared by {0}, {1}.", notice.PreparedByName, Alaga.Shared.DisplayTime.Format(notice.PreparedAtUtc, zone)],
+                    1 => L["Prepared by {0}, {1}; it replaces an earlier one.", notice.PreparedByName, Alaga.Shared.DisplayTime.Format(notice.PreparedAtUtc, zone)],
+                    var n => L["Prepared by {0}, {1}; it replaces {2} earlier ones.", notice.PreparedByName, Alaga.Shared.DisplayTime.Format(notice.PreparedAtUtc, zone), n],
+                })
             </p>
-            <p><a href="/app/safety/occurrences/@detail.Id/notice.pdf" target="_blank" data-testid="occurrence-notice-pdf">Download the notice to print (PDF)</a></p>
+            <p><a href="/app/safety/occurrences/@detail.Id/notice.pdf" target="_blank" data-testid="occurrence-notice-pdf">@L["Download the notice to print (PDF)"]</a></p>
         }
         else
         {
-            <p class="muted" data-testid="occurrence-no-notice">No notice prepared yet.</p>
+            <p class="muted" data-testid="occurrence-no-notice">@L["No notice prepared yet."]</p>
         }
         @if (noticeOpen)
         {
             <div class="step-form" data-testid="occurrence-notice-form">
-                <p class="optional">Anyone at the centre can read it: don't name children, families or staff.</p>
-                <label for="notice-summary">Summary of the report</label>
+                <p class="optional">@L["Anyone at the centre can read it: don't name children, families or staff."]</p>
+                <label for="notice-summary">@L["Summary of the report"]</label>
                 <textarea id="notice-summary" rows="4" maxlength="@SeriousOccurrenceNotice.MaxSummaryLength" @bind="noticeSummary" disabled="@busy"></textarea>
-                <label for="notice-action">Action taken</label>
+                <label for="notice-action">@L["Action taken"]</label>
                 <textarea id="notice-action" rows="3" maxlength="@SeriousOccurrenceNotice.MaxActionTakenLength" @bind="noticeAction" disabled="@busy"></textarea>
                 @if (noticeProblems.Count > 0)
                 {
@@ -142,8 +145,8 @@ else if (detail is not null)
                     </ul>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="PrepareNoticeAsync" disabled="@busy">Save the notice</button>
-                    <button type="button" class="secondary" @onclick="() => noticeOpen = false" disabled="@busy">Cancel</button>
+                    <button type="button" @onclick="PrepareNoticeAsync" disabled="@busy">@L["Save the notice"]</button>
+                    <button type="button" class="secondary" @onclick="() => noticeOpen = false" disabled="@busy">@L["Cancel"]</button>
                 </div>
             </div>
         }
@@ -154,10 +157,10 @@ else if (detail is not null)
     </section>
 
     <section aria-labelledby="updates-heading" data-testid="occurrence-updates">
-        <h2 id="updates-heading">Updates</h2>
+        <h2 id="updates-heading">@L["Updates"]</h2>
         @if (detail.Updates.Count == 0)
         {
-            <p class="muted" data-testid="occurrence-no-updates">No updates yet.</p>
+            <p class="muted" data-testid="occurrence-no-updates">@L["No updates yet."]</p>
         }
         else
         {
@@ -166,7 +169,7 @@ else if (detail is not null)
                 {
                     <li data-testid="occurrence-update">
                         @Alaga.Shared.DisplayTime.Format(update.DoneAtUtc, zone): @update.Note@(update.Reference is { } reference ? $" ({reference})" : "").
-                        <span class="muted">Recorded by @update.RecordedByName.</span>
+                        <span class="muted">@L["Recorded by {0}.", update.RecordedByName]</span>
                     </li>
                 }
             </ul>
@@ -174,13 +177,13 @@ else if (detail is not null)
         @if (open == SeriousOccurrenceStepKind.Update)
         {
             <div class="step-form" data-testid="occurrence-update-form">
-                <label for="update-day">Day of the update</label>
+                <label for="update-day">@L["Day of the update"]</label>
                 <input id="update-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
-                <label for="update-at">Time of the update</label>
+                <label for="update-at">@L["Time of the update"]</label>
                 <input id="update-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
-                <label for="update-note">What's new</label>
+                <label for="update-note">@L["What's new"]</label>
                 <textarea id="update-note" rows="3" maxlength="@SeriousOccurrenceStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
-                <label for="update-reference">Reference <span class="optional">(optional)</span></label>
+                <label for="update-reference">@L["Reference"] <span class="optional">@L["(optional)"]</span></label>
                 <input id="update-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxReferenceLength" disabled="@busy" />
                 @if (problems.Count > 0)
                 {
@@ -192,20 +195,20 @@ else if (detail is not null)
                     </ul>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="() => RecordAsync(SeriousOccurrenceStepKind.Update)" disabled="@busy">Add the update</button>
-                    <button type="button" class="secondary" @onclick="Close" disabled="@busy">Cancel</button>
+                    <button type="button" @onclick="() => RecordAsync(SeriousOccurrenceStepKind.Update)" disabled="@busy">@L["Add the update"]</button>
+                    <button type="button" class="secondary" @onclick="Close" disabled="@busy">@L["Cancel"]</button>
                 </div>
             </div>
         }
         else
         {
-            <button type="button" class="secondary" @onclick="() => Open(SeriousOccurrenceStepKind.Update)" disabled="@busy">Add an update</button>
+            <button type="button" class="secondary" @onclick="() => Open(SeriousOccurrenceStepKind.Update)" disabled="@busy">@L["Add an update"]</button>
         }
     </section>
 }
 else
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 
 @code {
@@ -279,7 +282,7 @@ else
             problems = await Occurrences.RecordStepAsync(OccurrenceId, new OccurrenceStepInput(kind, doneDay, doneAt, reference, note));
             if (problems.Count == 0)
             {
-                status = kind == SeriousOccurrenceStepKind.Update ? "Added the update." : $"Recorded: {SeriousOccurrenceRules.StepText(kind)}.";
+                status = kind == SeriousOccurrenceStepKind.Update ? Words.Of("Added the update.") : Words.Of("Recorded: {0}.", SeriousOccurrenceRules.StepText(kind));
                 open = null;
                 detail = await Occurrences.DetailAsync(OccurrenceId);
             }
@@ -308,7 +311,7 @@ else
             noticeProblems = await Occurrences.PrepareNoticeAsync(OccurrenceId, noticeSummary, noticeAction);
             if (noticeProblems.Count == 0)
             {
-                status = "Saved the posting notice.";
+                status = Words.Of("Saved the posting notice.");
                 noticeOpen = false;
                 detail = await Occurrences.DetailAsync(OccurrenceId);
             }

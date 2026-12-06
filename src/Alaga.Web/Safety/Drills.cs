@@ -5,6 +5,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Safety;
 
@@ -61,11 +62,11 @@ public static class DrillRules
 
     public static string Describe(SafetyDrillKind kind) => kind switch
     {
-        SafetyDrillKind.FireDrill => "Fire drill",
-        SafetyDrillKind.MissingChildDrill => "Missing child drill",
-        SafetyDrillKind.FireAlarmTest => "Fire alarm system test",
-        SafetyDrillKind.FireEquipmentTest => "Fire protection equipment test",
-        SafetyDrillKind.OtherDrill => "Other emergency drill (lockdown, shelter in place)",
+        SafetyDrillKind.FireDrill => Words.Of("Fire drill"),
+        SafetyDrillKind.MissingChildDrill => Words.Of("Missing child drill"),
+        SafetyDrillKind.FireAlarmTest => Words.Of("Fire alarm system test"),
+        SafetyDrillKind.FireEquipmentTest => Words.Of("Fire protection equipment test"),
+        SafetyDrillKind.OtherDrill => Words.Of("Other emergency drill (lockdown, shelter in place)"),
         _ => kind.ToString(),
     };
 
@@ -79,27 +80,27 @@ public static class DrillRules
         var problems = new List<string>();
         if (input.Kind is null)
         {
-            problems.Add("Choose what was held.");
+            problems.Add(Words.Of("Choose what was held."));
         }
         if (input.Day is null || input.At is null)
         {
-            problems.Add("Say when it was held: the day and the time.");
+            problems.Add(Words.Of("Say when it was held: the day and the time."));
         }
         else if (TimesheetRules.UtcOf(input.Day.Value, input.At.Value, zone) > now)
         {
-            problems.Add("It can't have been held in the future.");
+            problems.Add(Words.Of("It can't have been held in the future."));
         }
         if (input.Minutes is < 0 or > 120 || input.Seconds is < 0 or > 59)
         {
-            problems.Add("Give how long it took in minutes (up to 120) and seconds (up to 59).");
+            problems.Add(Words.Of("Give how long it took in minutes (up to 120) and seconds (up to 59)."));
         }
         if (input.ChildrenCount is < 0 or > 1000 || input.StaffCount is < 0 or > 1000)
         {
-            problems.Add("Give how many took part as a number.");
+            problems.Add(Words.Of("Give how many took part as a number."));
         }
         if (input.Notes?.Trim() is { Length: > SafetyDrill.MaxNotesLength })
         {
-            problems.Add($"Keep the notes to {SafetyDrill.MaxNotesLength:N0} characters.");
+            problems.Add(Words.Of("Keep the notes to {0:N0} characters.", SafetyDrill.MaxNotesLength));
         }
         return problems;
     }
@@ -113,10 +114,10 @@ public static class DrillRules
         seconds >= 60 ? (seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds / 60} min {seconds % 60} s") : $"{seconds} s";
 
     /// <summary>"December 2026".</summary>
-    public static string Month(DateOnly day) => day.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+    public static string Month(DateOnly day) => Dates.Format(day, "MMMM yyyy");
 
     /// <summary>"December 3".</summary>
-    public static string Day(DateOnly day) => day.ToString("MMMM d", CultureInfo.InvariantCulture);
+    public static string Day(DateOnly day) => Dates.Format(day, "MMMM d");
 
     /// <summary>
     /// Where each required drill stands on <paramref name="today"/>, given the days drills were
@@ -137,7 +138,7 @@ public static class DrillRules
                 var next = Rules.Where(r => r.Kind == kind && r.EffectiveFrom > today).OrderBy(r => r.EffectiveFrom).FirstOrDefault();
                 if (next is not null)
                 {
-                    statuses.Add(new(kind, $"{name}s are required from {next.EffectiveFrom.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)}, at least once every {next.EveryMonths} months.",
+                    statuses.Add(new(kind, Words.Of("{0}s are required from {1}, at least once every {2} months.", name, Dates.Format(next.EffectiveFrom, "MMMM d, yyyy"), next.EveryMonths),
                         DrillAlert.None, next.Source, []));
                 }
                 continue;
@@ -162,20 +163,20 @@ public static class DrillRules
                 // The last 12 months only, as the records are kept that long (s. 68(1)(e)).
                 missed = missed.TakeLast(12).ToList();
                 statuses.Add(thisMonth != default
-                    ? new(kind, $"{name}: done this month, {Day(thisMonth)}.", DrillAlert.None, rule.Source, missed)
-                    : new(kind, $"{name}: none yet in {Month(today)}; due by {Day(monthEnd)}.",
+                    ? new(kind, Words.Of("{0}: done this month, {1}.", name, Day(thisMonth)), DrillAlert.None, rule.Source, missed)
+                    : new(kind, Words.Of("{0}: none yet in {1}; due by {2}.", name, Month(today), Day(monthEnd)),
                         (monthEnd.DayNumber - today.DayNumber) <= 7 ? DrillAlert.DueSoon : DrillAlert.None, rule.Source, missed));
             }
             else
             {
                 var last = days.Where(d => d >= rule.EffectiveFrom).DefaultIfEmpty().Last();
                 var due = (last == default ? rule.EffectiveFrom : last).AddMonths(rule.EveryMonths).AddDays(last == default ? -1 : 0);
-                var lastText = last == default ? "none recorded yet" : $"last on {last.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)}";
+                var lastText = last == default ? Words.Of("none recorded yet") : Words.Of("last on {0}", Dates.Format(last, "MMMM d, yyyy"));
                 var alert = today > due ? DrillAlert.Overdue : (due.DayNumber - today.DayNumber) <= 14 ? DrillAlert.DueSoon : DrillAlert.None;
                 statuses.Add(new(kind,
                     today > due
-                        ? $"{name}: overdue; it was due by {due.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)} ({lastText})."
-                        : $"{name}: due by {due.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)} ({lastText}).",
+                        ? Words.Of("{0}: overdue; it was due by {1} ({2}).", name, Dates.Format(due, "MMMM d, yyyy"), lastText)
+                        : Words.Of("{0}: due by {1} ({2}).", name, Dates.Format(due, "MMMM d, yyyy"), lastText),
                     alert, rule.Source, []));
             }
         }
@@ -223,7 +224,7 @@ public sealed class DrillService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         var centre = await CentreAsync(db, centreId, cancellationToken);
         if (centre is null)
         {
-            return [CentreNotFound];
+            return [Words.Of(CentreNotFound)];
         }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var problems = DrillRules.Check(input, zone, time.GetUtcNow());

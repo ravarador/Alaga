@@ -116,7 +116,7 @@ public static class SeriousOccurrenceRules
     /// <summary>"Category 5: Unplanned disruption of service (Fire)".</summary>
     public static string Describe(SeriousOccurrenceCategory category, string? subcategory) =>
         // The sub-category is kept in English (it is one of Subcategories); it is translated as shown.
-        subcategory is null ? Describe(category) : $"{Describe(category)} ({Words.Of(subcategory)})";
+        subcategory is null ? Describe(category) : Words.Of("{0} ({1})", Describe(category), Words.Of(subcategory));
 
     /// <summary>
     /// The licensing manual's sub-categories (appendix "Reportable serious occurrences"). Category 4's
@@ -145,50 +145,52 @@ public static class SeriousOccurrenceRules
         var problems = new List<string>();
         if (input.Category is not { } category)
         {
-            problems.Add("Choose the kind of serious occurrence.");
+            problems.Add(Words.Of("Choose the kind of serious occurrence."));
         }
         else if (string.IsNullOrWhiteSpace(input.Subcategory))
         {
             if (NeedsSubcategory(category))
             {
-                problems.Add("Choose what kind of " + (category == SeriousOccurrenceCategory.UnplannedDisruption ? "disruption" : "injury or illness") + " it was.");
+                problems.Add(category == SeriousOccurrenceCategory.UnplannedDisruption
+                    ? Words.Of("Choose what kind of disruption it was.")
+                    : Words.Of("Choose what kind of injury or illness it was."));
             }
         }
         else if (!Subcategories(category).Contains(input.Subcategory.Trim()))
         {
-            problems.Add("Choose a sub-category from the list.");
+            problems.Add(Words.Of("Choose a sub-category from the list."));
         }
         DateTimeOffset? occurred = null;
         if (input.OccurredDay is null || input.OccurredAt is null)
         {
-            problems.Add("Say when it happened: the day and the time.");
+            problems.Add(Words.Of("Say when it happened: the day and the time."));
         }
         else
         {
             occurred = TimesheetRules.UtcOf(input.OccurredDay.Value, input.OccurredAt.Value, zone);
             if (occurred > now)
             {
-                problems.Add("When it happened can't be in the future.");
+                problems.Add(Words.Of("When it happened can't be in the future."));
             }
         }
         if (input.AwareDay is null || input.AwareAt is null)
         {
-            problems.Add("Say when you became aware of it: the day and the time.");
+            problems.Add(Words.Of("Say when you became aware of it: the day and the time."));
         }
         else
         {
             var aware = TimesheetRules.UtcOf(input.AwareDay.Value, input.AwareAt.Value, zone);
             if (aware > now)
             {
-                problems.Add("When you became aware can't be in the future.");
+                problems.Add(Words.Of("When you became aware can't be in the future."));
             }
             else if (occurred is { } at && aware < at)
             {
-                problems.Add("You can't have become aware of it before it happened.");
+                problems.Add(Words.Of("You can't have become aware of it before it happened."));
             }
         }
-        problems.AddRange(Text(input.WhatHappened, "Say what happened.", "what happened", SeriousOccurrence.MaxWhatHappenedLength));
-        problems.AddRange(Text(input.ActionTaken, "Say what was done straight away.", "what was done", SeriousOccurrence.MaxActionTakenLength));
+        problems.AddRange(Text(input.WhatHappened, Words.Of("Say what happened."), "what happened", SeriousOccurrence.MaxWhatHappenedLength));
+        problems.AddRange(Text(input.ActionTaken, Words.Of("Say what was done straight away."), "what was done", SeriousOccurrence.MaxActionTakenLength));
         return problems;
     }
 
@@ -199,31 +201,31 @@ public static class SeriousOccurrenceRules
         var problems = new List<string>();
         if (input.DoneDay is null || input.DoneAt is null)
         {
-            problems.Add("Say when it was done: the day and the time.");
+            problems.Add(Words.Of("Say when it was done: the day and the time."));
         }
         else
         {
             var done = TimesheetRules.UtcOf(input.DoneDay.Value, input.DoneAt.Value, zone);
             if (done > now)
             {
-                problems.Add("It can't have been done in the future.");
+                problems.Add(Words.Of("It can't have been done in the future."));
             }
             else if (done < occurredAtUtc)
             {
-                problems.Add("That's before the occurrence happened.");
+                problems.Add(Words.Of("That's before the occurrence happened."));
             }
         }
         if (input.Reference?.Trim() is { Length: > SeriousOccurrenceStep.MaxReferenceLength })
         {
-            problems.Add($"Keep the reference to {SeriousOccurrenceStep.MaxReferenceLength} characters.");
+            problems.Add(Words.Of("Keep the reference to {0} characters.", SeriousOccurrenceStep.MaxReferenceLength));
         }
         if (input.Kind == SeriousOccurrenceStepKind.Update && string.IsNullOrWhiteSpace(input.Note))
         {
-            problems.Add("Say what the update is.");
+            problems.Add(Words.Of("Say what the update is."));
         }
         else if (input.Note?.Trim() is { Length: > SeriousOccurrenceStep.MaxNoteLength })
         {
-            problems.Add($"Keep the note to {SeriousOccurrenceStep.MaxNoteLength} characters.");
+            problems.Add(Words.Of("Keep the note to {0} characters.", SeriousOccurrenceStep.MaxNoteLength));
         }
         return problems;
     }
@@ -236,7 +238,7 @@ public static class SeriousOccurrenceRules
         }
         else if (value.Trim().Length > max)
         {
-            yield return $"Keep {what} to {max.ToString("N0", CultureInfo.InvariantCulture)} characters.";
+            yield return Words.Of("Keep {0} to {1} characters.", what, max.ToString("N0", CultureInfo.InvariantCulture));
         }
     }
 
@@ -255,12 +257,12 @@ public static class SeriousOccurrenceRules
         if (reportedAtUtc is { } reported)
         {
             return reported <= due
-                ? new(CountdownState.ReportedOnTime, due, $"Reported to the ministry {Alaga.Shared.DisplayTime.Format(reported, zone)}, within the 24 hours.")
-                : new(CountdownState.ReportedLate, due, $"Reported to the ministry {Alaga.Shared.DisplayTime.Format(reported, zone)}, {Span(reported - due)} after the 24 hours.");
+                ? new(CountdownState.ReportedOnTime, due, Words.Of("Reported to the ministry {0}, within the 24 hours.", Alaga.Shared.DisplayTime.Format(reported, zone)))
+                : new(CountdownState.ReportedLate, due, Words.Of("Reported to the ministry {0}, {1} after the 24 hours.", Alaga.Shared.DisplayTime.Format(reported, zone), Span(reported - due)));
         }
         return now < due
             ? new(CountdownState.Running, due, $"{Span(due - now)} left to report to the ministry: due by {dueText}.")
-            : new(CountdownState.Overdue, due, $"Report to the ministry overdue by {Span(now - due)}: it was due by {dueText}.");
+            : new(CountdownState.Overdue, due, Words.Of("Report to the ministry overdue by {0}: it was due by {1}.", Span(now - due), dueText));
     }
 
     /// <summary>"23 h 59 min", "45 min", "2 days 3 h". Whole minutes, rounded up while time is left.</summary>
@@ -290,24 +292,24 @@ public static class SeriousOccurrenceRules
         var items = new List<ChecklistItem>
         {
             new(SeriousOccurrenceStepKind.MinistryReported,
-                "Report it to the ministry in the Child Care Licensing System (CCLS) within 24 hours",
-                "O. Reg. 137/15, s. 38(1)(b)", "CCLS report number", Done(SeriousOccurrenceStepKind.MinistryReported)),
+                Words.Of("Report it to the ministry in the Child Care Licensing System (CCLS) within 24 hours"),
+                "O. Reg. 137/15, s. 38(1)(b)", Words.Of("CCLS report number"), Done(SeriousOccurrenceStepKind.MinistryReported)),
         };
         if (category == SeriousOccurrenceCategory.AbuseOrNeglect)
         {
             items.Add(new(SeriousOccurrenceStepKind.ChildrenAidReported,
-                "Report it to the children's aid society. Each person who suspects abuse or neglect reports it themselves, and doesn't rely on anyone else to",
+                Words.Of("Report it to the children's aid society. Each person who suspects abuse or neglect reports it themselves, and doesn't rely on anyone else to"),
                 "Child, Youth and Family Services Act, 2017, s. 125; licensing manual, appendix \"Reportable serious occurrences\"",
-                "Children's aid worker or file number", Done(SeriousOccurrenceStepKind.ChildrenAidReported)));
+                Words.Of("Children's aid worker or file number"), Done(SeriousOccurrenceStepKind.ChildrenAidReported)));
         }
         // UNVERIFIED: telling the families is the practice taught to Ontario early childhood
         // educators (eCampus Ontario, "6.10 Serious Occurrences": "Affected families will be
         // contacted as soon as possible"); it wasn't found as a duty in O. Reg. 137/15.
         items.Add(new(SeriousOccurrenceStepKind.FamiliesTold,
-            "Tell the families of the children involved, as soon as possible",
-            "Licensing practice (not found in O. Reg. 137/15: UNVERIFIED as a duty)", null, Done(SeriousOccurrenceStepKind.FamiliesTold)));
+            Words.Of("Tell the families of the children involved, as soon as possible"),
+            Words.Of("Licensing practice (not found in O. Reg. 137/15: UNVERIFIED as a duty)"), null, Done(SeriousOccurrenceStepKind.FamiliesTold)));
         items.Add(new(SeriousOccurrenceStepKind.Posted,
-            "Post a summary of the report and the action taken, where it can be seen, for at least 10 business days",
+            Words.Of("Post a summary of the report and the action taken, where it can be seen, for at least 10 business days"),
             "O. Reg. 137/15, s. 38(1)(c)", null, Done(SeriousOccurrenceStepKind.Posted)));
         return items;
     }
@@ -316,8 +318,8 @@ public static class SeriousOccurrenceRules
     public static IReadOnlyList<string> CheckNotice(string? summary, string? actionTaken)
     {
         var problems = new List<string>();
-        problems.AddRange(Text(summary, "Write the summary of the report.", "the summary", SeriousOccurrenceNotice.MaxSummaryLength));
-        problems.AddRange(Text(actionTaken, "Say what action was taken.", "the action taken", SeriousOccurrenceNotice.MaxActionTakenLength));
+        problems.AddRange(Text(summary, Words.Of("Write the summary of the report."), Words.Of("the summary"), SeriousOccurrenceNotice.MaxSummaryLength));
+        problems.AddRange(Text(actionTaken, Words.Of("Say what action was taken."), Words.Of("the action taken"), SeriousOccurrenceNotice.MaxActionTakenLength));
         return problems;
     }
 
@@ -338,7 +340,7 @@ public static class SeriousOccurrenceRules
     public static string PostingText(PostingPeriod posting)
     {
         ArgumentNullException.ThrowIfNull(posting);
-        var names = posting.Holidays.Select(h => $"{Words.Of(h.Name)} ({Dates.Format(h.Day, "MMMM d")})").ToList();
+        var names = posting.Holidays.Select(h => Words.Of("{0} ({1})", Words.Of(h.Name), Dates.Format(h.Day, "MMMM d"))).ToList();
         var holidays = names.Count switch
         {
             0 => "",
@@ -382,11 +384,11 @@ public static class SeriousOccurrenceRules
     /// <summary>"Reported to the ministry", for the audit log and the page.</summary>
     public static string StepText(SeriousOccurrenceStepKind kind) => kind switch
     {
-        SeriousOccurrenceStepKind.MinistryReported => "Reported to the ministry",
-        SeriousOccurrenceStepKind.ChildrenAidReported => "Reported to the children's aid society",
-        SeriousOccurrenceStepKind.FamiliesTold => "Families told",
-        SeriousOccurrenceStepKind.Posted => "Summary posted",
-        SeriousOccurrenceStepKind.Update => "Update",
+        SeriousOccurrenceStepKind.MinistryReported => Words.Of("Reported to the ministry"),
+        SeriousOccurrenceStepKind.ChildrenAidReported => Words.Of("Reported to the children's aid society"),
+        SeriousOccurrenceStepKind.FamiliesTold => Words.Of("Families told"),
+        SeriousOccurrenceStepKind.Posted => Words.Of("Summary posted"),
+        SeriousOccurrenceStepKind.Update => Words.Of("Update"),
         _ => kind.ToString(),
     };
 }
@@ -494,7 +496,7 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         var centre = await CentreAsync(db, centreId, cancellationToken);
         if (centre is null)
         {
-            return (null, [CentreNotFound]);
+            return (null, [Words.Of(CentreNotFound)]);
         }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var now = time.GetUtcNow();
@@ -531,21 +533,21 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         var centre = occurrence is null ? null : await CentreAsync(db, occurrence.CentreId, cancellationToken);
         if (occurrence is null || centre is null)
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         if (input.Kind == SeriousOccurrenceStepKind.ChildrenAidReported && occurrence.Category != SeriousOccurrenceCategory.AbuseOrNeglect)
         {
-            return ["The children's aid society step is for abuse or neglect."];
+            return [Words.Of("The children's aid society step is for abuse or neglect.")];
         }
         if (input.Kind != SeriousOccurrenceStepKind.Update
             && await db.SeriousOccurrenceSteps.AnyAsync(s => s.SeriousOccurrenceId == occurrenceId && s.Kind == input.Kind, cancellationToken))
         {
-            return [AlreadyRecorded];
+            return [Words.Of(AlreadyRecorded)];
         }
         if (input.Kind == SeriousOccurrenceStepKind.Posted
             && !await db.SeriousOccurrenceNotices.AnyAsync(n => n.SeriousOccurrenceId == occurrenceId, cancellationToken))
         {
-            return [NoticeFirst];
+            return [Words.Of(NoticeFirst)];
         }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var now = time.GetUtcNow();
@@ -575,7 +577,7 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         {
             // 2601, 2627: SQL Server's duplicate-key errors. Someone recorded the same step at
             // the same moment, and theirs was stored first.
-            return [AlreadyRecorded];
+            return [Words.Of(AlreadyRecorded)];
         }
         return [];
     }
@@ -591,7 +593,7 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         var occurrence = await db.SeriousOccurrences.AsNoTracking().SingleOrDefaultAsync(o => o.Id == occurrenceId, cancellationToken);
         if (occurrence is null || await CentreAsync(db, occurrence.CentreId, cancellationToken) is null)
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         var problems = SeriousOccurrenceRules.CheckNotice(summary, actionTaken);
         if (problems.Count > 0)

@@ -9,6 +9,7 @@ using Alaga.Web.Safety;
 using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Inspection;
 
@@ -111,17 +112,17 @@ public static class InspectionRules
     {
         if (from is not { } first || to is not { } last)
         {
-            return "Choose the first and last day.";
+            return Words.Of("Choose the first and last day.");
         }
         if (first > last)
         {
-            return "The first day must be on or before the last.";
+            return Words.Of("The first day must be on or before the last.");
         }
         if (last > today)
         {
-            return "The last day can't be after today.";
+            return Words.Of("The last day can't be after today.");
         }
-        return last.DayNumber - first.DayNumber + 1 > MaxDays ? $"Choose a period of at most {MaxDays} days." : null;
+        return last.DayNumber - first.DayNumber + 1 > MaxDays ? Words.Of("Choose a period of at most {0} days.", MaxDays) : null;
     }
 
     /// <summary>The rooms whose sleeping children must be checked: infants and toddlers (s. 33.1(2)(a)).</summary>
@@ -129,9 +130,9 @@ public static class InspectionRules
 
     public static string Summary(int count) => count switch
     {
-        0 => "Nothing missing in these records.",
-        1 => "1 thing to look at.",
-        _ => $"{count} things to look at.",
+        0 => Words.Of("Nothing missing in these records."),
+        1 => Words.Of("1 thing to look at."),
+        _ => Words.Of("{0} things to look at.", count),
     };
 
     public static string Day(DateOnly day) => Alaga.Ratios.Localization.Dates.Format(day, "MMMM d, yyyy");
@@ -144,11 +145,11 @@ public static class InspectionRules
         ArgumentNullException.ThrowIfNull(incident);
         if (incident.FamilyEmailedAtUtc is not { } emailed)
         {
-            return "The family wasn't emailed; not signed.";
+            return Words.Of("The family wasn't emailed; not signed.");
         }
         return incident.FamilyEmailCount is 0
-            ? "No guardian has an email address, so the family wasn't emailed; not signed."
-            : $"Emailed to the family {Alaga.Shared.DisplayTime.Format(emailed, zone)}; not signed.";
+            ? Words.Of("No guardian has an email address, so the family wasn't emailed; not signed.")
+            : Words.Of("Emailed to the family {0}; not signed.", Alaga.Shared.DisplayTime.Format(emailed, zone));
     }
 
     /// <summary>A gap, as the dashboard reads it.</summary>
@@ -159,9 +160,9 @@ public static class InspectionRules
         var minutes = (int)Math.Floor(gap.Length(nowUtc).TotalMinutes);
         var from = Time(gap.FromUtc, zone);
         var what = gap.ToUtc is { } to
-            ? $"no check for {minutes} minutes, from {from} to {Time(to, zone)}"
-            : $"no check since {from} ({minutes} minutes), and the nap hasn't been ended";
-        return $"{Day(TimesheetRules.LocalDay(gap.Nap.StartedAtUtc!.Value, zone))}: {what}. {row.RoomName} checks every {row.IntervalMinutes} minutes.";
+            ? Words.Of("no check for {0} minutes, from {1} to {2}", minutes, from, Time(to, zone))
+            : Words.Of("no check since {0} ({1} minutes), and the nap hasn't been ended", from, minutes);
+        return Words.Of("{0}: {1}. {2} checks every {3} minutes.", Day(TimesheetRules.LocalDay(gap.Nap.StartedAtUtc!.Value, zone)), what, row.RoomName, row.IntervalMinutes);
     }
 
     /// <summary>
@@ -181,7 +182,7 @@ public static class InspectionRules
                 var start = DateOnly.ParseExact(month, "MMMM yyyy", CultureInfo.InvariantCulture);
                 if (start >= firstMonth && start <= to)
                 {
-                    gaps.Add(new DrillGap(status.Kind, $"No {DrillRules.Describe(status.Kind).ToLowerInvariant()} recorded in {month} ({status.Source})."));
+                    gaps.Add(new DrillGap(status.Kind, Words.Of("No {0} recorded in {1} ({2}).", DrillRules.Describe(status.Kind).ToLowerInvariant(), month, status.Source)));
                 }
             }
             if (status.Alert == DrillAlert.Overdue)
@@ -203,18 +204,21 @@ public static class InspectionRules
             .Select(c => (c.Key, c.Value))
             .ToList();
 
-    public static string DocumentName(DocumentKind kind) => kind == DocumentKind.ParentHandbook ? "parent handbook" : "program statement";
+    /// <summary>"Parent handbook" or "Program statement", to start a line.</summary>
+    public static string DocumentName(DocumentKind kind) => kind == DocumentKind.ParentHandbook ? Words.Of("Parent handbook") : Words.Of("Program statement");
 
     public static string DocumentMissingText(DocumentKind kind) => kind == DocumentKind.ParentHandbook
-        ? "No parent handbook is published in Alaga, so families' receipt of it isn't on record (O. Reg. 137/15, s. 45)."
-        : "No program statement is published in Alaga, so families' receipt of it isn't on record (O. Reg. 137/15, s. 45(1)(b) and s. 46).";
+        ? Words.Of("No parent handbook is published in Alaga, so families' receipt of it isn't on record (O. Reg. 137/15, s. 45).")
+        : Words.Of("No program statement is published in Alaga, so families' receipt of it isn't on record (O. Reg. 137/15, s. 45(1)(b) and s. 46).");
 
     public static string DocumentGapText(DocumentGap gap)
     {
         ArgumentNullException.ThrowIfNull(gap);
-        var who = gap.Unsigned.Count == 0 ? "no guardian has an account to sign it" : $"not signed by {string.Join(", ", gap.Unsigned)}";
-        var starts = gap.StartsOn is { } day ? $" (starts {Day(day)})" : "";
-        return $"{char.ToUpperInvariant(DocumentName(gap.Kind)[0])}{DocumentName(gap.Kind)[1..]}, version {gap.Version}{starts}: {who}.";
+        var who = gap.Unsigned.Count == 0 ? Words.Of("no guardian has an account to sign it") : Words.Of("not signed by {0}", string.Join(", ", gap.Unsigned));
+        var name = DocumentName(gap.Kind);
+        return gap.StartsOn is { } day
+            ? Words.Of("{0}, version {1} (starts {2}): {3}.", name, gap.Version, Day(day), who)
+            : Words.Of("{0}, version {1}: {2}.", name, gap.Version, who);
     }
 
     public static string OccurrenceGapText(OccurrenceGap gap)
@@ -223,8 +227,8 @@ public static class InspectionRules
         var left = gap.ItemsLeft switch
         {
             0 => null,
-            1 => "1 filing checklist item left",
-            var n => $"{n} filing checklist items left",
+            1 => Words.Of("1 filing checklist item left"),
+            var n => Words.Of("{0} filing checklist items left", n),
         };
         var overdue = gap.Countdown.State == CountdownState.Overdue ? gap.Countdown.Text : null;
         return string.Join(" ", new[] { left is null ? null : left + ".", overdue }.Where(t => t is not null));
@@ -233,12 +237,13 @@ public static class InspectionRules
     public static string CheckOutText(CheckOutGap gap, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(gap);
-        var where = gap.RoomName is null ? "" : $" in {gap.RoomName}";
-        return $"{Day(gap.Day)}: never checked out (last checked in or moved{where} at {Time(gap.SinceUtc, zone)}).";
+        return gap.RoomName is null
+            ? Words.Of("{0}: never checked out (last checked in or moved at {1}).", Day(gap.Day), Time(gap.SinceUtc, zone))
+            : Words.Of("{0}: never checked out (last checked in or moved in {1} at {2}).", Day(gap.Day), gap.RoomName, Time(gap.SinceUtc, zone));
     }
 
     private static string Time(DateTimeOffset utc, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTime(utc, zone).ToString("h:mm tt", CultureInfo.InvariantCulture);
+        Dates.Format(TimeZoneInfo.ConvertTime(utc, zone), "h:mm tt");
 }
 
 /// <summary>
@@ -300,7 +305,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             .Where(c => c.CentreId == centreId || db.ChildMoves.Any(m => m.ChildId == c.Id && m.FromCentreId == centreId && m.MovedAtUtc != null))
             .Select(c => new { c.Id, c.FirstName, c.LastName, RoomId = c.CentreId == centreId ? c.RoomId : null })
             .ToDictionaryAsync(c => c.Id, cancellationToken);
-        string NameOf(Guid childId) => children.TryGetValue(childId, out var child) ? $"{child.FirstName} {child.LastName}" : "A child no longer on file";
+        string NameOf(Guid childId) => children.TryGetValue(childId, out var child) ? $"{child.FirstName} {child.LastName}" : Words.Of("A child no longer on file");
 
         var incidentUntil = untilUtc < todayUtc ? untilUtc : todayUtc;
         var incidents = (await db.Incidents.AsNoTracking()

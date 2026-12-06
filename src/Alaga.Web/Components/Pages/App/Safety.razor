@@ -14,22 +14,22 @@
    one, and its page counts down the 24 hours to report it and keeps the filing checklist. *@
 
 <PageTitle>@L["Safety"] · @Product.Name</PageTitle>
-<h1>Safety</h1>
+<h1>@L["Safety"]</h1>
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="safety-no-centres">There are no centres whose safety records you keep.</p>
+    <p data-testid="safety-no-centres">@L["There are no centres whose safety records you keep."]</p>
 }
 else
 {
     @if (centres.Count > 1)
     {
         <div class="safety-controls">
-            <label for="safety-centre">Centre</label>
+            <label for="safety-centre">@L["Centre"]</label>
             <select id="safety-centre" value="@centreId" @onchange="e => ChooseCentreAsync(e.Value?.ToString())" disabled="@busy">
                 @foreach (var centre in centres)
                 {
@@ -43,19 +43,19 @@ else
     {
         @* Task 3: an emergency roll call of everyone present now. *@
         <section aria-labelledby="roll-call-heading" data-testid="safety-roll-calls">
-            <h2 id="roll-call-heading">Emergency roll call</h2>
+            <h2 id="roll-call-heading">@L["Emergency roll call"]</h2>
             @{ var rollCallZone = TimeZoneInfo.FindSystemTimeZoneById(rollCalls.TimeZoneId); }
             @foreach (var call in rollCalls.RollCalls.Where(r => r.EndedAtUtc is null))
             {
                 <p class="notice" role="alert" data-testid="safety-roll-call-open">
-                    <a href="/app/safety/roll-calls/@call.Id">Roll call going: @call.Reason</a>, @RollCallRules.Progress(call.Accounted, call.Total)
+                    <a href="/app/safety/roll-calls/@call.Id">@L["Roll call going: {0}", call.Reason]</a>, @RollCallRules.Progress(call.Accounted, call.Total)
                 </p>
             }
             <div class="roll-call-start" data-testid="safety-roll-call-form">
-                <label for="roll-call-reason">Why</label>
+                <label for="roll-call-reason">@L["Why"]</label>
                 <input id="roll-call-reason" value="@rollCallReason" @onchange="e => rollCallReason = e.Value?.ToString()"
-                       maxlength="@EmergencyRollCall.MaxReasonLength" placeholder="Fire alarm" disabled="@busy" />
-                <button type="button" @onclick="StartRollCallAsync" disabled="@busy">Start a roll call</button>
+                       maxlength="@EmergencyRollCall.MaxReasonLength" placeholder="@L["Fire alarm"]" disabled="@busy" />
+                <button type="button" @onclick="StartRollCallAsync" disabled="@busy">@L["Start a roll call"]</button>
             </div>
             @if (rollCallProblems.Count > 0)
             {
@@ -66,11 +66,11 @@ else
                     }
                 </ul>
             }
-            <p class="optional">It lists, room by room, the children checked in and the staff on the clock or in a room right now.</p>
+            <p class="optional">@L["It lists, room by room, the children checked in and the staff on the clock or in a room right now."]</p>
             @if (rollCalls.RollCalls.Any(r => r.EndedAtUtc is not null))
             {
                 <details data-testid="safety-past-roll-calls">
-                    <summary>Earlier roll calls (@rollCalls.RollCalls.Count(r => r.EndedAtUtc is not null))</summary>
+                    <summary>@L["Earlier roll calls ({0})", rollCalls.RollCalls.Count(r => r.EndedAtUtc is not null)]</summary>
                     <ul>
                         @foreach (var call in rollCalls.RollCalls.Where(r => r.EndedAtUtc is not null))
                         {
@@ -87,10 +87,10 @@ else
     @if (list is not null)
     {
         <section aria-labelledby="occurrences-heading" data-testid="safety-occurrences">
-            <h2 id="occurrences-heading">Serious occurrences at @list.CentreName</h2>
+            <h2 id="occurrences-heading">@L["Serious occurrences at {0}", list.CentreName]</h2>
             @if (list.Occurrences.Count == 0)
             {
-                <p class="muted" data-testid="safety-no-occurrences">None recorded.</p>
+                <p class="muted" data-testid="safety-no-occurrences">@L["None recorded."]</p>
             }
             else
             {
@@ -102,22 +102,20 @@ else
                             <a href="/app/safety/occurrences/@row.Id">@SeriousOccurrenceRules.Describe(row.Category, row.Subcategory)</a>,
                             @Alaga.Shared.DisplayTime.Format(row.OccurredAtUtc, zone).
                             <span data-testid="safety-occurrence-countdown">@row.Countdown.Text</span>
-                            <span class="muted" data-testid="safety-occurrence-left">@(row.ItemsLeft == 0 ? "Checklist done." : row.ItemsLeft == 1 ? "1 checklist item left." : $"{row.ItemsLeft} checklist items left.")</span>
+                            <span class="muted" data-testid="safety-occurrence-left">@(row.ItemsLeft == 0 ? Words.Of("Checklist done.") : row.ItemsLeft == 1 ? Words.Of("1 checklist item left.") : Words.Of("{0} checklist items left.", row.ItemsLeft))</span>
                         </li>
                     }
                 </ul>
             }
 
-            <h3>Start a serious occurrence</h3>
+            <h3>@L["Start a serious occurrence"]</h3>
             <p class="optional">
-                The ministry is to have a report within 24 hours of the licensee or supervisor becoming aware of it
-                (O. Reg. 137/15, s. 38(1)(b)). Starting it here keeps the clock and the checklist; the report itself is
-                made in the Child Care Licensing System.
+                @L["The ministry is to have a report within 24 hours of the licensee or supervisor becoming aware of it (O. Reg. 137/15, s. 38(1)(b)). Starting it here keeps the clock and the checklist; the report itself is made in the Child Care Licensing System."]
             </p>
             <div class="occurrence-form" data-testid="safety-start-form">
-                <label for="occurrence-category">Kind of serious occurrence</label>
+                <label for="occurrence-category">@L["Kind of serious occurrence"]</label>
                 <select id="occurrence-category" value="@(category?.ToString() ?? "")" @onchange="ChangeCategory" disabled="@busy">
-                    <option value="">Choose…</option>
+                    <option value="">@L["Choose…"]</option>
                     @foreach (var option in SeriousOccurrenceRules.Categories)
                     {
                         <option value="@option">@SeriousOccurrenceRules.Describe(option)</option>
@@ -125,9 +123,9 @@ else
                 </select>
                 @if (category is { } chosen && SeriousOccurrenceRules.Subcategories(chosen).Count > 0)
                 {
-                    <label for="occurrence-subcategory">Sub-category@(SeriousOccurrenceRules.NeedsSubcategory(chosen) ? "" : " (optional)")</label>
+                    <label for="occurrence-subcategory">@L["Sub-category"]@(SeriousOccurrenceRules.NeedsSubcategory(chosen) ? "" : " " + L["(optional)"])</label>
                     <select id="occurrence-subcategory" value="@(subcategory ?? "")" @onchange="e => subcategory = e.Value?.ToString()" disabled="@busy">
-                        <option value="">Choose…</option>
+                        <option value="">@L["Choose…"]</option>
                         @foreach (var option in SeriousOccurrenceRules.Subcategories(chosen))
                         {
                             <option value="@option">@option</option>
@@ -135,22 +133,22 @@ else
                     </select>
                 }
                 <fieldset>
-                    <legend>When it happened</legend>
-                    <label for="occurrence-occurred-day">Day it happened</label>
+                    <legend>@L["When it happened"]</legend>
+                    <label for="occurrence-occurred-day">@L["Day it happened"]</label>
                     <input id="occurrence-occurred-day" type="date" value="@DayText(occurredDay)" @onchange="e => occurredDay = ParseDay(e.Value)" disabled="@busy" />
-                    <label for="occurrence-occurred-at">Time it happened</label>
+                    <label for="occurrence-occurred-at">@L["Time it happened"]</label>
                     <input id="occurrence-occurred-at" type="time" value="@TimeText(occurredAt)" @onchange="e => occurredAt = ParseTime(e.Value)" disabled="@busy" />
                 </fieldset>
                 <fieldset>
-                    <legend>When you became aware of it</legend>
-                    <label for="occurrence-aware-day">Day you became aware</label>
+                    <legend>@L["When you became aware of it"]</legend>
+                    <label for="occurrence-aware-day">@L["Day you became aware"]</label>
                     <input id="occurrence-aware-day" type="date" value="@DayText(awareDay)" @onchange="e => awareDay = ParseDay(e.Value)" disabled="@busy" />
-                    <label for="occurrence-aware-at">Time you became aware</label>
+                    <label for="occurrence-aware-at">@L["Time you became aware"]</label>
                     <input id="occurrence-aware-at" type="time" value="@TimeText(awareAt)" @onchange="e => awareAt = ParseTime(e.Value)" disabled="@busy" />
                 </fieldset>
-                <label for="occurrence-what">What happened</label>
+                <label for="occurrence-what">@L["What happened"]</label>
                 <textarea id="occurrence-what" rows="5" maxlength="@SeriousOccurrence.MaxWhatHappenedLength" @bind="whatHappened" disabled="@busy"></textarea>
-                <label for="occurrence-action">What was done straight away</label>
+                <label for="occurrence-action">@L["What was done straight away"]</label>
                 <textarea id="occurrence-action" rows="3" maxlength="@SeriousOccurrence.MaxActionTakenLength" @bind="actionTaken" disabled="@busy"></textarea>
                 @if (problems.Count > 0)
                 {
@@ -162,7 +160,7 @@ else
                     </ul>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="StartAsync" disabled="@busy">Start the serious occurrence</button>
+                    <button type="button" @onclick="StartAsync" disabled="@busy">@L["Start the serious occurrence"]</button>
                 </div>
             </div>
         </section>
@@ -171,12 +169,12 @@ else
     {
         @* Task 6: the yearly serious occurrence analysis, for the program adviser. *@
         <section aria-labelledby="analysis-heading" data-testid="safety-analysis">
-            <h2 id="analysis-heading">Yearly analysis of serious occurrences</h2>
-            <p class="optional">Each year's serious occurrences counted, what repeats, and your patterns and actions, for the program adviser's licensing visit.</p>
+            <h2 id="analysis-heading">@L["Yearly analysis of serious occurrences"]</h2>
+            <p class="optional">@L["Each year's serious occurrences counted, what repeats, and your patterns and actions, for the program adviser's licensing visit."]</p>
             <ul>
                 @foreach (var year in analysisYears)
                 {
-                    <li data-testid="safety-analysis-year"><a href="/app/safety/analysis/@analysisCentre/@year.Year">@year.Year: @(year.Count == 1 ? "1 serious occurrence" : $"{year.Count} serious occurrences")</a></li>
+                    <li data-testid="safety-analysis-year"><a href="/app/safety/analysis/@analysisCentre/@year.Year">@(year.Count == 1 ? L["{0}: 1 serious occurrence", year.Year] : L["{0}: {1} serious occurrences", year.Year, year.Count])</a></li>
                 }
             </ul>
         </section>
@@ -186,7 +184,7 @@ else
     {
         @* Task 4: the drill log, and where the required drills stand (O. Reg. 137/15, s. 68). *@
         <section aria-labelledby="drills-heading" data-testid="safety-drills">
-            <h2 id="drills-heading">Drills and tests</h2>
+            <h2 id="drills-heading">@L["Drills and tests"]</h2>
             <ul class="drill-statuses">
                 @foreach (var status in drills.Statuses)
                 {
@@ -194,48 +192,48 @@ else
                         <span>@status.Text</span>
                         @if (status.Missed.Count > 0)
                         {
-                            <span class="missed" data-testid="safety-drill-missed">None recorded in: @string.Join(", ", status.Missed).</span>
+                            <span class="missed" data-testid="safety-drill-missed">@L["None recorded in: {0}.", string.Join(", ", status.Missed)]</span>
                         }
                         <span class="muted">@status.Source</span>
                     </li>
                 }
             </ul>
 
-            <h3>Record a drill or test</h3>
+            <h3>@L["Record a drill or test"]</h3>
             <div class="occurrence-form" data-testid="safety-drill-form">
-                <label for="drill-kind">Drill or test</label>
+                <label for="drill-kind">@L["Drill or test"]</label>
                 <select id="drill-kind" value="@(drillKind?.ToString() ?? "")" @onchange="ChangeDrillKind" disabled="@busy">
-                    <option value="">Choose…</option>
+                    <option value="">@L["Choose…"]</option>
                     @foreach (var option in DrillRules.Kinds)
                     {
                         <option value="@option">@DrillRules.Describe(option)</option>
                     }
                 </select>
                 <fieldset>
-                    <legend>When it was held</legend>
-                    <label for="drill-day">Day held</label>
+                    <legend>@L["When it was held"]</legend>
+                    <label for="drill-day">@L["Day held"]</label>
                     <input id="drill-day" type="date" value="@DayText(drillDay)" @onchange="e => drillDay = ParseDay(e.Value)" disabled="@busy" />
-                    <label for="drill-at">Time held</label>
+                    <label for="drill-at">@L["Time held"]</label>
                     <input id="drill-at" type="time" value="@TimeText(drillAt)" @onchange="e => drillAt = ParseTime(e.Value)" disabled="@busy" />
                 </fieldset>
                 @if (drillKind is null || DrillRules.IsDrill(drillKind.Value))
                 {
                     <fieldset>
-                        <legend>How long everyone took to get out or be accounted for</legend>
-                        <label for="drill-minutes">Minutes taken</label>
+                        <legend>@L["How long everyone took to get out or be accounted for"]</legend>
+                        <label for="drill-minutes">@L["Minutes taken"]</label>
                         <input id="drill-minutes" type="number" min="0" max="120" value="@drillMinutes" @onchange="e => drillMinutes = ParseCount(e.Value)" disabled="@busy" />
-                        <label for="drill-seconds">Seconds taken</label>
+                        <label for="drill-seconds">@L["Seconds taken"]</label>
                         <input id="drill-seconds" type="number" min="0" max="59" value="@drillSeconds" @onchange="e => drillSeconds = ParseCount(e.Value)" disabled="@busy" />
                     </fieldset>
                     <fieldset>
-                        <legend>Who took part</legend>
-                        <label for="drill-children">Children who took part</label>
+                        <legend>@L["Who took part"]</legend>
+                        <label for="drill-children">@L["Children who took part"]</label>
                         <input id="drill-children" type="number" min="0" value="@drillChildren" @onchange="e => drillChildren = ParseCount(e.Value)" disabled="@busy" />
-                        <label for="drill-staff">Staff who took part</label>
+                        <label for="drill-staff">@L["Staff who took part"]</label>
                         <input id="drill-staff" type="number" min="0" value="@drillStaff" @onchange="e => drillStaff = ParseCount(e.Value)" disabled="@busy" />
                     </fieldset>
                 }
-                <label for="drill-notes">Drill notes (optional)</label>
+                <label for="drill-notes">@L["Drill notes (optional)"]</label>
                 <textarea id="drill-notes" rows="3" maxlength="@SafetyDrill.MaxNotesLength" @bind="drillNotes" disabled="@busy"></textarea>
                 @if (drillProblems.Count > 0)
                 {
@@ -251,22 +249,22 @@ else
                     <p class="notice" role="status" data-testid="safety-drill-saved">@drillSaved</p>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="RecordDrillAsync" disabled="@busy">Record it</button>
+                    <button type="button" @onclick="RecordDrillAsync" disabled="@busy">@L["Record it"]</button>
                 </div>
             </div>
 
-            <h3>The log</h3>
-            <p class="optional">Records of fire drills and of fire alarm and equipment tests are to be kept at least 12 months (O. Reg. 137/15, s. 68(1)(e)). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record.</p>
+            <h3>@L["The log"]</h3>
+            <p class="optional">@L["Records of fire drills and of fire alarm and equipment tests are to be kept at least 12 months (O. Reg. 137/15, s. 68(1)(e)). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record."]</p>
             @if (drills.Drills.Count == 0)
             {
-                <p class="muted" data-testid="safety-no-drills">None recorded.</p>
+                <p class="muted" data-testid="safety-no-drills">@L["None recorded."]</p>
             }
             else
             {
                 var drillZone = TimeZoneInfo.FindSystemTimeZoneById(drills.TimeZoneId);
                 <table class="drill-log" data-testid="safety-drill-log">
                     <thead>
-                        <tr><th scope="col">What</th><th scope="col">When</th><th scope="col">Time taken</th><th scope="col">Children</th><th scope="col">Staff</th><th scope="col">Notes</th><th scope="col">Recorded by</th></tr>
+                        <tr><th scope="col">@L["What"]</th><th scope="col">@L["When"]</th><th scope="col">@L["Time taken"]</th><th scope="col">@L["Children"]</th><th scope="col">@L["Staff"]</th><th scope="col">@L["Notes"]</th><th scope="col">@L["Recorded by"]</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var row in drills.Drills)
@@ -290,15 +288,13 @@ else
     {
         @* Task 5: the hazard register (O. Reg. 137/15, s. 24.3, from January 1, 2027). *@
         <section aria-labelledby="hazards-heading" data-testid="safety-hazards">
-            <h2 id="hazards-heading">Hazards</h2>
+            <h2 id="hazards-heading">@L["Hazards"]</h2>
             <p class="optional">
-                From January 1, 2027, a centre makes best efforts to remove or reduce the risk of hazards, and tells the families of enrolled
-                children about a hazard and the steps taken, unless it is a common one managed by standard safety measures
-                (O. Reg. 137/15, s. 24.3).
+                @L["From January 1, 2027, a centre makes best efforts to remove or reduce the risk of hazards, and tells the families of enrolled children about a hazard and the steps taken, unless it is a common one managed by standard safety measures (O. Reg. 137/15, s. 24.3)."]
             </p>
             @if (hazards.Open.Count == 0)
             {
-                <p class="muted" data-testid="safety-no-hazards">No hazards open.</p>
+                <p class="muted" data-testid="safety-no-hazards">@L["No hazards open."]</p>
             }
             else
             {
@@ -306,7 +302,7 @@ else
                     @foreach (var row in hazards.Open)
                     {
                         <li class="@(row.Notice is HazardNotice.Due ? "overdue" : "")" data-testid="safety-hazard">
-                            <a href="/app/safety/hazards/@row.Id">@row.Location</a>, found @HazardRules.Day(row.FoundOn).
+                            <a href="/app/safety/hazards/@row.Id">@row.Location</a>@L[", found {0}.", HazardRules.Day(row.FoundOn)]
                             <span>@row.Description</span>
                             <span class="muted" data-testid="safety-hazard-notice">@HazardNoticeShort(row.Notice)</span>
                         </li>
@@ -316,32 +312,32 @@ else
             @if (hazards.Removed.Count > 0)
             {
                 <details data-testid="safety-removed-hazards">
-                    <summary>Removed hazards (@hazards.Removed.Count)</summary>
+                    <summary>@L["Removed hazards ({0})", hazards.Removed.Count]</summary>
                     <ul>
                         @foreach (var row in hazards.Removed)
                         {
                             <li data-testid="safety-removed-hazard">
-                                <a href="/app/safety/hazards/@row.Id">@row.Location</a>, found @HazardRules.Day(row.FoundOn), removed @HazardRules.Day(row.RemovedOn!.Value).
+                                <a href="/app/safety/hazards/@row.Id">@row.Location</a>@L[", found {0}, removed {1}.", HazardRules.Day(row.FoundOn), HazardRules.Day(row.RemovedOn!.Value)]
                             </li>
                         }
                     </ul>
                 </details>
             }
 
-            <h3>Record a hazard</h3>
+            <h3>@L["Record a hazard"]</h3>
             <div class="occurrence-form" data-testid="safety-hazard-form">
-                <label for="hazard-location">Where it is</label>
+                <label for="hazard-location">@L["Where it is"]</label>
                 <input id="hazard-location" value="@hazardLocation" @onchange="e => hazardLocation = e.Value?.ToString()" maxlength="@Hazard.MaxLocationLength"
-                       placeholder="Outdoor play space, by the north gate" disabled="@busy" />
-                <label for="hazard-description">What the hazard is</label>
+                       placeholder="@L["Outdoor play space, by the north gate"]" disabled="@busy" />
+                <label for="hazard-description">@L["What the hazard is"]</label>
                 <textarea id="hazard-description" rows="3" maxlength="@Hazard.MaxDescriptionLength" @bind="hazardDescription" disabled="@busy"></textarea>
-                <label for="hazard-steps">What has been or will be done</label>
+                <label for="hazard-steps">@L["What has been or will be done"]</label>
                 <textarea id="hazard-steps" rows="3" maxlength="@Hazard.MaxStepsLength" @bind="hazardSteps" disabled="@busy"></textarea>
-                <label for="hazard-found">Day found</label>
+                <label for="hazard-found">@L["Day found"]</label>
                 <input id="hazard-found" type="date" value="@DayText(hazardFound)" @onchange="e => hazardFound = ParseDay(e.Value)" disabled="@busy" />
                 <label class="check">
                     <input type="checkbox" checked="@hazardCommon" @onchange="e => hazardCommon = e.Value is true" disabled="@busy" />
-                    A common hazard managed by standard safety measures (such as cleaning products locked away or outlet covers): the families don't need to be told
+                    @L["A common hazard managed by standard safety measures (such as cleaning products locked away or outlet covers): the families don't need to be told"]
                 </label>
                 @if (hazardProblems.Count > 0)
                 {
@@ -353,7 +349,7 @@ else
                     </ul>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="RecordHazardAsync" disabled="@busy">Record the hazard</button>
+                    <button type="button" @onclick="RecordHazardAsync" disabled="@busy">@L["Record the hazard"]</button>
                 </div>
             </div>
         </section>
@@ -487,10 +483,10 @@ else
 
     private static string HazardNoticeShort(HazardNotice notice) => notice switch
     {
-        HazardNotice.Told => "Families told.",
-        HazardNotice.NotNeeded => "Common hazard: families needn't be told.",
-        HazardNotice.NotYetRequired => "Families not told (required from January 1, 2027).",
-        _ => "Families not told yet.",
+        HazardNotice.Told => Words.Of("Families told."),
+        HazardNotice.NotNeeded => Words.Of("Common hazard: families needn't be told."),
+        HazardNotice.NotYetRequired => Words.Of("Families not told (required from January 1, 2027)."),
+        _ => Words.Of("Families not told yet."),
     };
 
     private void ChangeDrillKind(ChangeEventArgs e)
@@ -513,7 +509,7 @@ else
                 new DrillInput(kind, drillDay, drillAt, drillMinutes, drillSeconds, drillChildren, drillStaff, drillNotes));
             if (drillProblems.Count == 0)
             {
-                drillSaved = $"Recorded: {DrillRules.Describe(kind!.Value)}.";
+                drillSaved = Words.Of("Recorded: {0}.", DrillRules.Describe(kind!.Value));
                 drillKind = null;
                 drillMinutes = drillSeconds = drillChildren = drillStaff = null;
                 drillNotes = null;
