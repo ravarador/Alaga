@@ -373,6 +373,64 @@ public class DemoDataTests(AspireAppFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task FreshStart_HasTheStaffsShifts_TheLastPayPeriodsPunches_AndJordansRequest_AndSeedingAgainAddsNone()
+    {
+        // Milestone 3.4, task 7: next week's shifts and the last pay period's, with its punches, and
+        // Jordan's request for next Friday, each once, by its id, from the day the demo data was made.
+        await using var services = await CreateServicesAsync();
+        var shiftIds = new[] { -2, -1, 0 }
+            .SelectMany(w => DemoData.ShiftPatterns.SelectMany(p => Enumerable.Range(0, 5).Select(d => DemoData.ShiftId(w, p.StaffIndex, d))))
+            .ToList();
+        var toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
+        int punchCount;
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            var shifts = await db.StaffShifts.Where(x => shiftIds.Contains(x.Id)).ToListAsync();
+            Assert.Equal(90, shifts.Count);
+            var seededOn = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(shifts.Min(x => x.PlannedAtUtc), toronto).DateTime);
+            var monday = Alaga.Web.Planner.PlannerRules.MondayOf(seededOn);
+            // Each week is Monday to Friday: the two weeks before the week it was made, and the week after.
+            Assert.Equal(
+                Enumerable.Range(0, 5).Select(d => monday.AddDays(d - 14))
+                    .Concat(Enumerable.Range(0, 5).Select(d => monday.AddDays(d - 7)))
+                    .Concat(Enumerable.Range(0, 5).Select(d => monday.AddDays(d + 7))),
+                shifts.Select(x => x.Day).Distinct().Order());
+            var grace = shifts.Single(x => x.Id == DemoData.ShiftId(0, 0, 0));
+            Assert.Equal((DemoData.Staff[0].Id, DemoData.ToddlerRoom.Id, new TimeOnly(7, 0), new TimeOnly(15, 0), 30, monday.AddDays(7)),
+                (grace.StaffMemberId, grace.RoomId, grace.StartsAt, grace.EndsAt, grace.BreakMinutes, grace.Day));
+            Assert.Null(shifts.Single(x => x.Id == DemoData.ShiftId(0, 5, 0)).RoomId);
+
+            // The four educators' punches for the ten weekdays, but for Liam's missed clock out.
+            var punches = await db.TimePunches.Where(p => p.CentreId == DemoData.CentreId && p.TabletId == null).ToListAsync();
+            punchCount = punches.Count;
+            Assert.Equal(4 * 10 * 4 - 1, punches.Count(p => p.Id.ToString().StartsWith("0a1a6a00-0000-4000-8000-0009", StringComparison.Ordinal)));
+            Assert.DoesNotContain(punches, p => p.Id == DemoData.PunchId(1, DemoData.MissedClockOutDay, (int)TimePunchKind.ClockOut));
+            var graceIn = punches.Single(p => p.Id == DemoData.PunchId(0, 0, (int)TimePunchKind.ClockIn));
+            Assert.Equal(new DateTimeOffset(monday.AddDays(-14).ToDateTime(new TimeOnly(6, 58)), toronto.GetUtcOffset(monday.AddDays(-14).ToDateTime(new TimeOnly(6, 58)))),
+                graceIn.AtUtc);
+            // The demo leaves nobody on the clock: each educator's last punch is a clock out.
+            Assert.All(punches.GroupBy(p => p.StaffMemberId), g => Assert.Equal(TimePunchKind.ClockOut, g.MaxBy(p => p.AtUtc)!.Kind));
+
+            var jordan = await db.TimeOffRequests.SingleAsync(r => r.Id == DemoData.JordanTimeOffId);
+            Assert.Equal((DemoData.Staff[3].Id, monday.AddDays(11), monday.AddDays(11), "Medical appointment"),
+                (jordan.StaffMemberId, jordan.FirstDay, jordan.LastDay, jordan.Note));
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            Assert.Equal(90, await db.StaffShifts.CountAsync(x => shiftIds.Contains(x.Id)));
+            Assert.Equal(punchCount, await db.TimePunches.CountAsync(p => p.CentreId == DemoData.CentreId && p.TabletId == null));
+            Assert.Equal(1, await db.TimeOffRequests.CountAsync(r => r.Id == DemoData.JordanTimeOffId));
+        }
+    }
+
     private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts, int Consents)> CountChildrenAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();

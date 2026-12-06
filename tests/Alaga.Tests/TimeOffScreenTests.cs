@@ -57,8 +57,11 @@ public class TimeOffScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await form.GetByLabel("Unpaid break, in minutes").FillAsync("0");
         await form.GetByRole(AriaRole.Button, new() { Name = "Add the shift" }).ClickAsync();
         await Assertions.Expect(office.GetByTestId("schedule-status")).ToHaveTextAsync($"Added Sam Rivera's shift on {PlannerRules.Day(tuesday)}.");
+        // The demo data has Jordan's request waiting; nothing of Sam's yet.
         var requests = office.GetByTestId("schedule-time-off-requests");
-        await Assertions.Expect(requests.GetByTestId("schedule-no-requests")).ToHaveTextAsync("No time off requests are waiting.");
+        var sams = requests.GetByTestId("schedule-request").Filter(new() { HasText = "Sam Rivera" });
+        await Assertions.Expect(requests.GetByTestId("schedule-request").Filter(new() { HasText = "Jordan Lee" })).ToHaveCountAsync(1);
+        await Assertions.Expect(sams).ToHaveCountAsync(0);
 
         // Sam asks on the tablet. A last day before the first is refused.
         var tablet = await RegisteredTabletAsync();
@@ -82,10 +85,10 @@ public class TimeOffScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         // The director approves it on the schedule, on any week.
         await office.ReloadAsync();
         await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
-        await Assertions.Expect(requests.GetByTestId("schedule-request-text")).ToHaveTextAsync([$"Sam Rivera: {days}"]);
+        await Assertions.Expect(sams.GetByTestId("schedule-request-text")).ToHaveTextAsync($"Sam Rivera: {days}");
         await requests.GetByRole(AriaRole.Button, new() { Name = $"Approve Sam Rivera's time off, {days}" }).ClickAsync();
         await Assertions.Expect(office.GetByTestId("schedule-status")).ToHaveTextAsync($"Approved Sam Rivera's time off: {days}.");
-        await Assertions.Expect(requests.GetByTestId("schedule-no-requests")).ToBeVisibleAsync();
+        await Assertions.Expect(sams).ToHaveCountAsync(0);
 
         // In two weeks: the time off on both days, and his Tuesday shift a gap.
         await office.GetByRole(AriaRole.Button, new() { Name = "Week after →" }).ClickAsync();

@@ -210,8 +210,18 @@ public class ClassroomScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(panel.GetByTestId("pickup-name")).ToHaveTextAsync(["Ana Tester", "Daniel Tester"]);
         var photo = panel.GetByTestId("pickup-person").Filter(new() { HasText = "Ana Tester" }).GetByTestId("avatar-photo");
         await Assertions.Expect(photo).ToHaveAttributeAsync("alt", "Photo of Ana Tester");
-        await Assertions.Expect(photo).ToHaveJSPropertyAsync("complete", true);
-        Assert.True(await photo.EvaluateAsync<int>("i => i.naturalWidth") > 0, "Ana's photo didn't load on the tablet.");
+        // The panel can render again while the photo loads (its link is made afresh), so wait for the
+        // photo in the page to load rather than read it once. If it never does, say what its address answered.
+        try
+        {
+            await tablet.WaitForFunctionAsync("img => img.complete && img.naturalWidth > 0", await photo.ElementHandleAsync());
+        }
+        catch (TimeoutException)
+        {
+            var source = await photo.GetAttributeAsync("src");
+            var answer = await tablet.APIRequest.GetAsync(new Uri(new Uri(tablet.Url), source).ToString());
+            Assert.Fail($"Ana's photo didn't load on the tablet: {source} answered {answer.Status}.");
+        }
 
         // Daniel has come: blocked, with an alert, and Ava stays checked in.
         await panel.GetByRole(AriaRole.Button, new() { Name = "Daniel Tester is here" }).ClickAsync();
