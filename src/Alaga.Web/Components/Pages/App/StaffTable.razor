@@ -14,7 +14,7 @@
         @foreach (var row in Rows)
         {
             <tr data-testid="staff-row">
-                <td>@row.FullName</td>
+                <td><a href="@($"/app/staff/{row.Id}")" data-testid="staff-name">@row.FullName</a></td>
                 <td>@StaffService.KindText(row.Kind)</td>
                 <td>@(StaffService.CountsTowardRatios(row.Kind) ? "Yes" : "No")</td>
                 <td data-testid="staff-qualification">
