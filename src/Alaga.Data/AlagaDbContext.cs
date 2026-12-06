@@ -111,6 +111,8 @@ public class AlagaDbContext(
 
     public DbSet<PlaceOffer> PlaceOffers => Set<PlaceOffer>();
 
+    public DbSet<MenuPublication> MenuPublications => Set<MenuPublication>();
+
     public DbSet<EnrollmentForm> EnrollmentForms => Set<EnrollmentForm>();
 
     public DbSet<PhotoEmailSend> PhotoEmailSends => Set<PhotoEmailSend>();
@@ -1223,6 +1225,32 @@ public class AlagaDbContext(
 
             // One lunch a day at a centre; also how a day's menu is read.
             entity.HasIndex(e => new { e.CentreId, e.Date, e.Meal }).IsUnique();
+        });
+
+        modelBuilder.Entity<MenuPublication>(entity =>
+        {
+            entity.ToTable("MenuPublications", t =>
+            {
+                t.HasCheckConstraint("CK_MenuPublications_Month", "DAY([Month]) = 1");
+                t.HasTrigger("TR_MenuPublications_Stays");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.PublishedByName).HasMaxLength(MenuPublication.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A month is published once at a centre.
+            entity.HasIndex(e => new { e.CentreId, e.Month }).IsUnique();
         });
 
         modelBuilder.Entity<RulePack>(entity =>

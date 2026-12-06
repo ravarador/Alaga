@@ -279,6 +279,13 @@ public static class AuditWords
         {
             return DescribeOffer(action, changes, currentName);
         }
+        if (entityType == "MenuPublication")
+        {
+            // Milestone 2.6, task 1: "Menu published to families: January 2027".
+            return DateOnly.TryParse(Value(changes, "Month", "new"), System.Globalization.CultureInfo.InvariantCulture, out var month)
+                ? ($"Menu published to families: {month.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}", [])
+                : ("Menu published to families", []);
+        }
         if (entityType == "AnnouncementRecipient")
         {
             return ($"Announcement reached the family of: {currentName ?? "a child"}", []);
@@ -1038,6 +1045,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ReportSend" => AuditWords.CentreIn(entry.Changes),
             "SupplyAlertSend" => AuditWords.CentreIn(entry.Changes),
             "PhotoEmailSend" => AuditWords.CentreIn(entry.Changes),
+            "MenuPublication" => AuditWords.CentreIn(entry.Changes),
             // A menu item taken off the menu is gone, so a change before then finds its centre
             // in the entry that added it.
             "MenuItem" => AuditWords.CentreIn(entry.Changes)

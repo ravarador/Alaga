@@ -116,7 +116,7 @@
 
     @if (adding)
     {
-        <ReportEntryForm IdPrefix="@($"add-{Child.Id:N}")" State="State" OnSave="SaveAsync" OnCancel="() => adding = false" />
+        <ReportEntryForm IdPrefix="@($"add-{Child.Id:N}")" State="State" ChildIds="[Child.Id]" OnSave="SaveAsync" OnCancel="() => adding = false" />
     }
     else
     {
