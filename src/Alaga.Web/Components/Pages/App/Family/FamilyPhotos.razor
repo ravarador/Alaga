@@ -82,7 +82,7 @@
     /// <summary>"you", "Ana Santos", "you and Ana Santos", "you, Ana Santos and Carlos Santos".</summary>
     internal static string LikedByText(IReadOnlyList<string> names)
     {
-        var shown = names.Select(n => n == "You" ? Words.Of("you") : n).ToList();
+        var shown = names.Select(n => n == "You" ? Words.Of("[liked by] you") : n).ToList();
         return shown.Count == 1 ? shown[0] : Words.Of("{0} and {1}", string.Join(", ", shown.SkipLast(1)), shown[^1]);
     }
 

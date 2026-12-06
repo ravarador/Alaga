@@ -1,6 +1,7 @@
 using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
+using Alaga.Ratios.Localization;
 using Alaga.Web.Identity;
 using Alaga.Web.Incidents;
 using Alaga.Web.Schedule;
@@ -57,15 +58,15 @@ public static class OccurrenceAnalysisRules
             .OrderByDescending(c => c.Count).ThenBy(c => c.Label, StringComparer.Ordinal)
             .ToList();
         var byMonth = Enumerable.Range(1, 12)
-            .Select(m => new AnalysisCount(CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m), occurrences.Count(o => o.OccurredOn.Month == m)))
+            .Select(m => new AnalysisCount(Dates.Format(new DateOnly(2000, m, 1), "MMMM"), occurrences.Count(o => o.OccurredOn.Month == m)))
             .ToList();
         // The parts of the day, with how a sentence says each.
         (string Label, string Phrase, Func<int, bool> Holds)[] parts =
         [
-            ("Before 9 AM", "before 9 AM", h => h < 9),
-            ("9 AM to noon", "between 9 AM and noon", h => h is >= 9 and < 12),
-            ("Noon to 3 PM", "between noon and 3 PM", h => h is >= 12 and < 15),
-            ("3 PM and later", "at 3 PM or later", h => h >= 15),
+            (Words.Of("Before 9 AM"), Words.Of("[time of day] before 9 AM"), h => h < 9),
+            (Words.Of("9 AM to noon"), Words.Of("between 9 AM and noon"), h => h is >= 9 and < 12),
+            (Words.Of("Noon to 3 PM"), Words.Of("between noon and 3 PM"), h => h is >= 12 and < 15),
+            (Words.Of("3 PM and later"), Words.Of("at 3 PM or later"), h => h >= 15),
         ];
         var byTime = parts.Select(p => new AnalysisCount(p.Label, occurrences.Count(o => p.Holds(o.OccurredAt.Hour)))).ToList();
         var inTime = occurrences.Count(o => o.ReportedAtUtc is { } r && r <= SeriousOccurrenceRules.DueUtc(o.AwareAtUtc));
@@ -76,25 +77,25 @@ public static class OccurrenceAnalysisRules
         foreach (var kind in occurrences.GroupBy(o => SeriousOccurrenceRules.Describe(o.Category, o.Subcategory)).Where(g => g.Count() > 1)
             .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
         {
-            patterns.Add($"{kind.Count()} of the same kind: {kind.Key}.");
+            patterns.Add(Words.Of("{0} of the same kind: {1}.", kind.Count(), kind.Key));
         }
         foreach (var month in byMonth.Where(m => m.Count > 1))
         {
-            patterns.Add($"{month.Count} in {month.Label}.");
+            patterns.Add(Words.Of("{0} in {1}.", month.Count, month.Label));
         }
         // More than half at one part of the day, when there are at least three.
         var busiest = Enumerable.Range(0, parts.Length).OrderByDescending(i => byTime[i].Count).First();
         if (occurrences.Count > 2 && byTime[busiest].Count * 2 > occurrences.Count)
         {
-            patterns.Add($"{byTime[busiest].Count} of {occurrences.Count} happened {parts[busiest].Phrase}.");
+            patterns.Add(Words.Of("{0} of {1} happened {2}.", byTime[busiest].Count, occurrences.Count, parts[busiest].Phrase));
         }
         if (late > 0)
         {
-            patterns.Add(late == 1 ? "1 was reported to the ministry after the 24 hours." : $"{late} were reported to the ministry after the 24 hours.");
+            patterns.Add(late == 1 ? Words.Of("1 was reported to the ministry after the 24 hours.") : Words.Of("{0} were reported to the ministry after the 24 hours.", late));
         }
         if (notReported > 0)
         {
-            patterns.Add(notReported == 1 ? "1 has no ministry report recorded." : $"{notReported} have no ministry report recorded.");
+            patterns.Add(notReported == 1 ? Words.Of("1 has no ministry report recorded.") : Words.Of("{0} have no ministry report recorded.", notReported));
         }
         return new YearSummary(occurrences.Count, byCategory, bySubcategory, byMonth, byTime, inTime, late, notReported, patterns);
     }
@@ -127,9 +128,9 @@ public static class OccurrenceAnalysisRules
     public static string Reporting(AnalysedOccurrence occurrence)
     {
         ArgumentNullException.ThrowIfNull(occurrence);
-        return occurrence.ReportedAtUtc is not { } reported ? "No ministry report recorded"
-            : reported <= SeriousOccurrenceRules.DueUtc(occurrence.AwareAtUtc) ? "Reported within the 24 hours"
-            : "Reported after the 24 hours";
+        return occurrence.ReportedAtUtc is not { } reported ? Words.Of("No ministry report recorded")
+            : reported <= SeriousOccurrenceRules.DueUtc(occurrence.AwareAtUtc) ? Words.Of("Reported within the 24 hours")
+            : Words.Of("Reported after the 24 hours");
     }
 
     /// <summary>The analysis as a document for the program adviser: what the PDF says, in order.</summary>
@@ -139,50 +140,51 @@ public static class OccurrenceAnalysisRules
         var summary = analysis.Summary;
         var parts = new List<(IncidentPdfMaker.Style, string)>
         {
-            (IncidentPdfMaker.Style.Title, $"Serious occurrences in {analysis.Year}: yearly analysis"),
+            (IncidentPdfMaker.Style.Title, Words.Of("Serious occurrences in {0}: yearly analysis", analysis.Year)),
             (IncidentPdfMaker.Style.Subtitle, analysis.CentreName),
-            (IncidentPdfMaker.Style.Heading, "The year in numbers"),
-            (IncidentPdfMaker.Style.Text, summary.Total == 1 ? "1 serious occurrence." : $"{summary.Total} serious occurrences."),
-            (IncidentPdfMaker.Style.Label, "By category"),
-            (IncidentPdfMaker.Style.Text, string.Join("\n", summary.ByCategory.Select(c => $"{c.Label}: {c.Count}"))),
+            (IncidentPdfMaker.Style.Heading, Words.Of("The year in numbers")),
+            (IncidentPdfMaker.Style.Text, summary.Total == 1 ? Words.Of("1 serious occurrence.") : Words.Of("{0} serious occurrences.", summary.Total)),
+            (IncidentPdfMaker.Style.Label, Words.Of("By category")),
+            (IncidentPdfMaker.Style.Text, string.Join("\n", summary.ByCategory.Select(c => Words.Of("{0}: {1}", c.Label, c.Count)))),
         };
         if (summary.BySubcategory.Count > 0)
         {
-            parts.Add((IncidentPdfMaker.Style.Label, "By sub-category"));
-            parts.Add((IncidentPdfMaker.Style.Text, string.Join("\n", summary.BySubcategory.Select(c => $"{c.Label}: {c.Count}"))));
+            parts.Add((IncidentPdfMaker.Style.Label, Words.Of("By sub-category")));
+            parts.Add((IncidentPdfMaker.Style.Text, string.Join("\n", summary.BySubcategory.Select(c => Words.Of("{0}: {1}", c.Label, c.Count)))));
         }
-        parts.Add((IncidentPdfMaker.Style.Label, "By month"));
-        parts.Add((IncidentPdfMaker.Style.Text, string.Join("\n", summary.ByMonth.Where(m => m.Count > 0).Select(m => $"{m.Label}: {m.Count}")) is { Length: > 0 } months ? months : "None."));
-        parts.Add((IncidentPdfMaker.Style.Label, "By time of day"));
-        parts.Add((IncidentPdfMaker.Style.Text, string.Join("\n", summary.ByTimeOfDay.Select(t => $"{t.Label}: {t.Count}"))));
-        parts.Add((IncidentPdfMaker.Style.Label, "Reported to the ministry (O. Reg. 137/15, s. 38(1)(b))"));
-        parts.Add((IncidentPdfMaker.Style.Text,
-            $"Within the 24 hours: {summary.ReportedInTime}\nAfter the 24 hours: {summary.ReportedLate}\nNo report recorded: {summary.NotReported}"));
-        parts.Add((IncidentPdfMaker.Style.Heading, "What repeats"));
-        parts.Add((IncidentPdfMaker.Style.Text, summary.Patterns.Count > 0 ? string.Join("\n", summary.Patterns) : "Nothing repeats."));
-        parts.Add((IncidentPdfMaker.Style.Heading, "Patterns seen"));
-        parts.Add((IncidentPdfMaker.Style.Text, analysis.Analysis?.Patterns ?? "Not written yet."));
-        parts.Add((IncidentPdfMaker.Style.Heading, "What will be done"));
-        parts.Add((IncidentPdfMaker.Style.Text, analysis.Analysis?.Actions ?? "Not written yet."));
-        parts.Add((IncidentPdfMaker.Style.Heading, "Each serious occurrence"));
+        parts.Add((IncidentPdfMaker.Style.Label, Words.Of("By month")));
+        parts.Add((IncidentPdfMaker.Style.Text, string.Join("\n", summary.ByMonth.Where(m => m.Count > 0).Select(m => Words.Of("{0}: {1}", m.Label, m.Count))) is { Length: > 0 } months ? months : Words.Of("None.")));
+        parts.Add((IncidentPdfMaker.Style.Label, Words.Of("By time of day")));
+        parts.Add((IncidentPdfMaker.Style.Text, string.Join("\n", summary.ByTimeOfDay.Select(t => Words.Of("{0}: {1}", t.Label, t.Count)))));
+        parts.Add((IncidentPdfMaker.Style.Label, Words.Of("Reported to the ministry (O. Reg. 137/15, s. 38(1)(b))")));
+        parts.Add((IncidentPdfMaker.Style.Text, Words.Of("Within the 24 hours: {0}", summary.ReportedInTime) + "\n" + Words.Of("After the 24 hours: {0}", summary.ReportedLate)
+            + "\n" + Words.Of("No report recorded: {0}", summary.NotReported)));
+        parts.Add((IncidentPdfMaker.Style.Heading, Words.Of("What repeats")));
+        parts.Add((IncidentPdfMaker.Style.Text, summary.Patterns.Count > 0 ? string.Join("\n", summary.Patterns) : Words.Of("Nothing repeats.")));
+        parts.Add((IncidentPdfMaker.Style.Heading, Words.Of("Patterns seen")));
+        parts.Add((IncidentPdfMaker.Style.Text, analysis.Analysis?.Patterns ?? Words.Of("Not written yet.")));
+        parts.Add((IncidentPdfMaker.Style.Heading, Words.Of("What will be done")));
+        parts.Add((IncidentPdfMaker.Style.Text, analysis.Analysis?.Actions ?? Words.Of("Not written yet.")));
+        parts.Add((IncidentPdfMaker.Style.Heading, Words.Of("Each serious occurrence")));
         foreach (var occurrence in analysis.Occurrences)
         {
             parts.Add((IncidentPdfMaker.Style.Label,
-                $"{SeriousOccurrenceRules.LongDay(occurrence.OccurredOn)}: {SeriousOccurrenceRules.Describe(occurrence.Category, occurrence.Subcategory)}"));
-            var text = $"What happened: {occurrence.WhatHappened}\nWhat was done straight away: {occurrence.ActionTaken}\n{Reporting(occurrence)}.";
+                Words.Of("{0}: {1}", SeriousOccurrenceRules.LongDay(occurrence.OccurredOn), SeriousOccurrenceRules.Describe(occurrence.Category, occurrence.Subcategory))));
+            var text = Words.Of("What happened: {0}", occurrence.WhatHappened) + "\n" + Words.Of("What was done straight away: {0}", occurrence.ActionTaken)
+                + $"\n{Reporting(occurrence)}.";
             if (occurrence.Updates.Count > 0)
             {
-                text += "\nUpdates: " + string.Join(" / ", occurrence.Updates);
+                text += "\n" + Words.Of("Updates: {0}", string.Join(" / ", occurrence.Updates));
             }
             parts.Add((IncidentPdfMaker.Style.Text, text));
         }
         if (analysis.Occurrences.Count == 0)
         {
-            parts.Add((IncidentPdfMaker.Style.Text, "None."));
+            parts.Add((IncidentPdfMaker.Style.Text, Words.Of("None.")));
         }
         parts.Add((IncidentPdfMaker.Style.Small, analysis.Analysis is { } written
-            ? $"Analysis by {written.PreparedByName}, {written.PreparedAtUtc:yyyy-MM-dd}. Prepared with Alaga."
-            : "Prepared with Alaga."));
+            ? Words.Of("Analysis by {0}, {1}. Prepared with Alaga.", written.PreparedByName, written.PreparedAtUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+            : Words.Of("Prepared with Alaga.")));
         return parts;
     }
 }
@@ -305,8 +307,8 @@ public sealed class OccurrenceAnalysisService(IDbContextFactory<AlagaDbContext> 
         {
             return null;
         }
-        var content = IncidentPdfMaker.Make(OccurrenceAnalysisRules.Parts(analysis), $"Serious occurrences in {year}", analysis.CentreName,
-            time.GetUtcNow(), $"{analysis.CentreName}, serious occurrences in {year}");
+        var content = IncidentPdfMaker.Make(OccurrenceAnalysisRules.Parts(analysis), Words.Of("Serious occurrences in {0}", year), analysis.CentreName,
+            time.GetUtcNow(), Words.Of("{0}, serious occurrences in {1}", analysis.CentreName, year));
         return new IncidentPdfFile(content, $"serious-occurrences-{year}.pdf");
     }
 

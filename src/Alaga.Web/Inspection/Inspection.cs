@@ -134,9 +134,9 @@ public static class InspectionRules
         _ => $"{count} things to look at.",
     };
 
-    public static string Day(DateOnly day) => day.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+    public static string Day(DateOnly day) => Alaga.Ratios.Localization.Dates.Format(day, "MMMM d, yyyy");
 
-    public static string Period(DateOnly from, DateOnly to) => from == to ? Day(from) : $"{Day(from)} to {Day(to)}";
+    public static string Period(DateOnly from, DateOnly to) => from == to ? Day(from) : Alaga.Ratios.Localization.Words.Of("{0} to {1}", Day(from), Day(to));
 
     /// <summary>Where an unsigned report stands with the family.</summary>
     public static string FamilyText(UnsignedIncident incident, TimeZoneInfo zone)

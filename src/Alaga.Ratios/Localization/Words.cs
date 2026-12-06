@@ -21,9 +21,21 @@ public static class Words
 
     private static readonly ResourceManager Resources = new(BaseName, typeof(Words).Assembly);
 
-    /// <summary>The English text in the language shown now.</summary>
+    /// <summary>
+    /// The English text in the language shown now. Two keys that differ only in capitals are one
+    /// key to .NET's resources (the second is dropped when they are compiled), so a word needed in
+    /// both forms, or one that means two things, is given its context in brackets: "[amount
+    /// eaten] none". The context is the key's start; in English it is left out.
+    /// </summary>
     public static string Of(string english) =>
-        Resources.GetString(english, CultureInfo.CurrentUICulture) is { Length: > 0 } words ? words : english;
+        Resources.GetString(english, CultureInfo.CurrentUICulture) is { Length: > 0 } words ? words : WithoutContext(english);
+
+    /// <summary>"[amount eaten] none" without its context: "none".</summary>
+    public static string WithoutContext(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return key.StartsWith('[') && key.IndexOf("] ", StringComparison.Ordinal) is var end and > 0 ? key[(end + 2)..] : key;
+    }
 
     /// <summary>The English text in the language shown now, with its {0} placeholders filled in.</summary>
     public static string Of(string english, params object?[] values) =>

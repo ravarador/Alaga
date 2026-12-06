@@ -1,4 +1,4 @@
-using System.Globalization;
+using Alaga.Ratios.Localization;
 using SkiaSharp;
 
 namespace Alaga.Web.Incidents;
@@ -50,38 +50,39 @@ public static class IncidentPdfMaker
         string At(DateTimeOffset utc) => Alaga.Shared.DisplayTime.Format(utc, content.Zone);
         var parts = new List<(Style, string)>
         {
-            (Style.Title, "Incident report"),
+            (Style.Title, Words.Of("Incident report")),
             (Style.Subtitle, content.CentreName),
-            (Style.Label, "Child"),
-            (Style.Text, $"{content.ChildName}, born {content.DateOfBirth.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)}"),
-            (Style.Label, "When it happened"),
+            (Style.Label, Words.Of("Child")),
+            (Style.Text, Words.Of("{0}, born {1}", content.ChildName, Dates.Format(content.DateOfBirth, "MMMM d, yyyy"))),
+            (Style.Label, Words.Of("When it happened")),
             (Style.Text, At(content.OccurredAtUtc)),
-            (Style.Label, "Where"),
+            (Style.Label, Words.Of("Where")),
             (Style.Text, content.Location),
-            (Style.Label, "What happened"),
+            (Style.Label, Words.Of("What happened")),
             (Style.Text, content.WhatHappened),
-            (Style.Label, "Injury"),
-            (Style.Text, content.Injury ?? "None"),
+            (Style.Label, Words.Of("Injury")),
+            (Style.Text, content.Injury ?? Words.Of("None")),
         };
         if (content.FirstAid is not null)
         {
-            parts.Add((Style.Label, "First aid given"));
+            parts.Add((Style.Label, Words.Of("First aid given")));
             parts.Add((Style.Text, content.FirstAid));
         }
-        parts.Add((Style.Label, "Who at the centre was told"));
-        parts.Add((Style.Text, content.WhoWasTold ?? "Not recorded"));
-        parts.Add((Style.Label, "Logged by"));
+        parts.Add((Style.Label, Words.Of("Who at the centre was told")));
+        parts.Add((Style.Text, content.WhoWasTold ?? Words.Of("Not recorded")));
+        parts.Add((Style.Label, Words.Of("Logged by")));
         parts.Add((Style.Text, $"{content.RecordedByName}, {At(content.RecordedAtUtc)}"));
         if (content.CorrectedByName is not null && content.CorrectedAtUtc is { } corrected)
         {
-            parts.Add((Style.Label, "Last corrected by"));
+            parts.Add((Style.Label, Words.Of("Last corrected by")));
             parts.Add((Style.Text, $"{content.CorrectedByName}, {At(corrected)}"));
         }
-        parts.Add((Style.Heading, "Signed by the family"));
-        parts.Add((Style.Text,
-            $"{content.SignedByName} ({content.SignerRelationship}) read this report and signed it electronically in Alaga on {At(content.SignedAtUtc)}"
-            + (content.SignerAccount is null ? "." : $", signed in as {content.SignerAccount}.")));
-        parts.Add((Style.Small, $"Report {content.IncidentId}. Made by Alaga when the report was signed; it is kept in {content.ChildName}'s file and isn't changed afterwards."));
+        parts.Add((Style.Heading, Words.Of("Signed by the family")));
+        parts.Add((Style.Text, content.SignerAccount is null
+            ? Words.Of("{0} ({1}) read this report and signed it electronically in Alaga on {2}.", content.SignedByName, content.SignerRelationship, At(content.SignedAtUtc))
+            : Words.Of("{0} ({1}) read this report and signed it electronically in Alaga on {2}, signed in as {3}.",
+                content.SignedByName, content.SignerRelationship, At(content.SignedAtUtc), content.SignerAccount)));
+        parts.Add((Style.Small, Words.Of("Report {0}. Made by Alaga when the report was signed; it is kept in {1}'s file and isn't changed afterwards.", content.IncidentId, content.ChildName)));
         return parts;
     }
 
@@ -121,8 +122,8 @@ public static class IncidentPdfMaker
     public static byte[] Make(IncidentPdfContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return Make(Parts(content), $"Incident report: {content.ChildName}", content.CentreName, content.SignedAtUtc,
-            $"{content.ChildName}, incident report");
+        return Make(Parts(content), Words.Of("Incident report: {0}", content.ChildName), content.CentreName, content.SignedAtUtc,
+            Words.Of("{0}, incident report", content.ChildName));
     }
 
     /// <summary>
@@ -157,7 +158,7 @@ public static class IncidentPdfMaker
                 }
                 using (var small = FontFor(Style.Small))
                 {
-                    canvas.DrawText($"{footer}, page {number} of {pages}", Margin, PageHeight - Margin + 12, SKTextAlign.Left, small, grey);
+                    canvas.DrawText(Words.Of("{0}, page {1} of {2}", footer, number, pages), Margin, PageHeight - Margin + 12, SKTextAlign.Left, small, grey);
                 }
                 document.EndPage();
             }

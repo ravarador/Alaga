@@ -1,7 +1,7 @@
-using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
+using Alaga.Ratios.Localization;
 using Alaga.Shared.Observations;
 using Alaga.Shared.Reports;
 using Alaga.Web.Identity;
@@ -97,45 +97,45 @@ public static class RoomPackRules
                     if (room == roomId && was != roomId)
                     {
                         children.Add(e.Kind == AttendanceKind.ChildCheckedIn || was is null
-                            ? $"{at}: {childName(child)} checked in."
-                            : $"{at}: {childName(child)} moved in from {roomName(was.Value)}.");
+                            ? Words.Of("{0}: {1} checked in.", at, childName(child))
+                            : Words.Of("{0}: {1} moved in from {2}.", at, childName(child), roomName(was.Value)));
                         inRoom.Add(child);
                     }
                     else if (room != roomId && was == roomId)
                     {
-                        children.Add($"{at}: {childName(child)} moved to {roomName(room)}.");
+                        children.Add(Words.Of("{0}: {1} moved to {2}.", at, childName(child), roomName(room)));
                     }
                     childRoom[child] = room;
                     break;
                 case AttendanceKind.ChildCheckedOut when e.ChildId is { } child:
                     if (childRoom.GetValueOrDefault(child) == roomId)
                     {
-                        children.Add($"{at}: {childName(child)} checked out.");
+                        children.Add(Words.Of("{0}: {1} checked out.", at, childName(child)));
                     }
                     childRoom[child] = null;
                     break;
                 case AttendanceKind.ChildAbsent when e.ChildId is { } child:
                     if (centreRoomOfChild(child) == roomId)
                     {
-                        children.Add($"{childName(child)} absent{(string.IsNullOrWhiteSpace(note) ? "" : $": {note.Trim()}")}.");
+                        children.Add(string.IsNullOrWhiteSpace(note) ? Words.Of("{0} absent.", childName(child)) : Words.Of("{0} absent: {1}.", childName(child), note.Trim()));
                     }
                     break;
                 case AttendanceKind.StaffSignedIn when e is { StaffMemberId: { } member, RoomId: { } room }:
                     var before = staffRoom.GetValueOrDefault(member);
                     if (room == roomId && before != roomId)
                     {
-                        staff.Add($"{at}: {staffName(member)} signed in.");
+                        staff.Add(Words.Of("{0}: {1} signed in.", at, staffName(member)));
                     }
                     else if (room != roomId && before == roomId)
                     {
-                        staff.Add($"{at}: {staffName(member)} moved to {roomName(room)}.");
+                        staff.Add(Words.Of("{0}: {1} moved to {2}.", at, staffName(member), roomName(room)));
                     }
                     staffRoom[member] = room;
                     break;
                 case AttendanceKind.StaffSignedOut when e.StaffMemberId is { } member:
                     if (staffRoom.GetValueOrDefault(member) == roomId)
                     {
-                        staff.Add($"{at}: {staffName(member)} signed out.");
+                        staff.Add(Words.Of("{0}: {1} signed out.", at, staffName(member)));
                     }
                     staffRoom[member] = null;
                     break;
@@ -147,7 +147,7 @@ public static class RoomPackRules
     public static string Title(RoomPack pack)
     {
         ArgumentNullException.ThrowIfNull(pack);
-        return $"{pack.RoomName}: records, {InspectionRules.Period(pack.From, pack.To)}";
+        return Words.Of("{0}: records, {1}", pack.RoomName, InspectionRules.Period(pack.From, pack.To));
     }
 
     public static string FileName(RoomPack pack)
@@ -169,31 +169,30 @@ public static class RoomPackRules
         {
             (IncidentPdfMaker.Style.Title, Title(pack)),
             (IncidentPdfMaker.Style.Subtitle, pack.CentreName),
-            (IncidentPdfMaker.Style.Small,
-                "Each day: children's attendance, staff signed in to the room, each child's daily report as it stands (sleep checks included), " +
-                "incidents, medication given and observations. Times are the centre's local time."),
+            (IncidentPdfMaker.Style.Small, Words.Of(
+                "Each day: children's attendance, staff signed in to the room, each child's daily report as it stands (sleep checks included), incidents, medication given and observations. Times are the centre's local time.")),
         };
         foreach (var day in pack.Days)
         {
-            parts.Add((IncidentPdfMaker.Style.Heading, day.Day.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)));
+            parts.Add((IncidentPdfMaker.Style.Heading, Dates.Format(day.Day, "dddd, MMMM d, yyyy")));
             if (day.IsEmpty)
             {
-                parts.Add((IncidentPdfMaker.Style.Small, "Nothing recorded."));
+                parts.Add((IncidentPdfMaker.Style.Small, Words.Of("Nothing recorded.")));
                 continue;
             }
-            Section(parts, "Attendance", day.Attendance);
-            Section(parts, "Staff in the room", day.Staff);
+            Section(parts, Words.Of("Attendance"), day.Attendance);
+            Section(parts, Words.Of("Staff in the room"), day.Staff);
             if (day.Reports.Count > 0)
             {
-                parts.Add((IncidentPdfMaker.Style.Label, "Daily reports"));
+                parts.Add((IncidentPdfMaker.Style.Label, Words.Of("Daily reports")));
                 foreach (var report in day.Reports)
                 {
-                    parts.Add((IncidentPdfMaker.Style.Text, $"{report.ChildName}: {string.Join(" ", report.Entries)}"));
+                    parts.Add((IncidentPdfMaker.Style.Text, Words.Of("{0}: {1}", report.ChildName, string.Join(" ", report.Entries))));
                 }
             }
-            Section(parts, "Incidents", day.Incidents);
-            Section(parts, "Medication given", day.Medication);
-            Section(parts, "Observations", day.Observations);
+            Section(parts, Words.Of("Incidents"), day.Incidents);
+            Section(parts, Words.Of("Medication given"), day.Medication);
+            Section(parts, Words.Of("Observations"), day.Observations);
         }
         return parts;
     }
@@ -263,9 +262,9 @@ public sealed class RoomPackService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Select(r => new { r.Id, r.Name }).ToDictionaryAsync(r => r.Id, r => r.Name, cancellationToken);
         string ChildName(Guid id) => children.TryGetValue(id, out var c)
             ? $"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}"
-            : "A child no longer on file";
-        string StaffName(Guid id) => staff.GetValueOrDefault(id) ?? "A staff member no longer on file";
-        string RoomName(Guid id) => rooms.GetValueOrDefault(id) ?? "another room";
+            : Words.Of("A child no longer on file");
+        string StaffName(Guid id) => staff.GetValueOrDefault(id) ?? Words.Of("A staff member no longer on file");
+        string RoomName(Guid id) => rooms.GetValueOrDefault(id) ?? Words.Of("another room");
 
         var events = (await db.AttendanceEvents.AsNoTracking()
                 .Where(e => e.CentreId == centreId && e.OccurredAtUtc >= fromUtc && e.OccurredAtUtc < untilUtc)
@@ -304,12 +303,14 @@ public sealed class RoomPackService(IDbContextFactory<AlagaDbContext> dbFactory,
             var dayIncidents = ordered.SelectMany(child => incidents[(child, day)]).OrderBy(i => i.OccurredAtUtc)
                 .Select(i => IncidentLine(i, ChildName(i.ChildId), zone)).ToList();
             var dayDoses = ordered.SelectMany(child => doses[(child, day)]).OrderBy(d => d.GivenAtUtc)
-                .Select(d => $"{ReportWords.Time(d.GivenAtUtc, zone)}: {ChildName(d.ChildId)}, {d.Medication}, {d.Amount}; given by {d.RecordedByName}.{(d.Note is { Length: > 0 } note ? $" {note}" : "")}")
+                .Select(d => Words.Of("{0}: {1}, {2}, {3}; given by {4}.", ReportWords.Time(d.GivenAtUtc, zone), ChildName(d.ChildId), d.Medication, d.Amount, d.RecordedByName)
+                    + (d.Note is { Length: > 0 } note ? $" {note}" : ""))
                 .ToList();
             var dayObservations = observations
                 .Where(o => o.ObservedOn == day && o.Children.Any(inRoom.Contains))
                 .OrderBy(o => o.RecordedAtUtc)
-                .Select(o => $"{string.Join(", ", o.Children.Where(inRoom.Contains).Select(ChildName).Order(StringComparer.CurrentCultureIgnoreCase))}: {o.Text} ({ObservationRules.List(o.Foundations)}; by {o.RecordedByName})")
+                .Select(o => Words.Of("{0}: {1} ({2}; by {3})", string.Join(", ", o.Children.Where(inRoom.Contains).Select(ChildName).Order(StringComparer.CurrentCultureIgnoreCase)),
+                    o.Text, ObservationRules.List(o.Foundations), o.RecordedByName))
                 .ToList();
             days.Add(new RoomPackDay(day, attendance, staffLines, dayReports, dayIncidents, dayDoses, dayObservations));
         }
@@ -331,18 +332,18 @@ public sealed class RoomPackService(IDbContextFactory<AlagaDbContext> dbFactory,
 
     private static string IncidentLine(Incident incident, string childName, TimeZoneInfo zone)
     {
-        var text = $"{ReportWords.Time(incident.OccurredAtUtc, zone)}: {childName}, {incident.Location}. {incident.WhatHappened}";
+        var text = Words.Of("{0}: {1}", ReportWords.Time(incident.OccurredAtUtc, zone), $"{childName}, {incident.Location}. {incident.WhatHappened}");
         if (incident.Injury is { } injury)
         {
-            text += $" Injury: {injury}.";
+            text += " " + Words.Of("Injury: {0}.", injury);
         }
         if (incident.FirstAid is { } firstAid)
         {
-            text += $" First aid: {firstAid}.";
+            text += " " + Words.Of("First aid: {0}.", firstAid);
         }
         text += incident.SignedAtUtc is { } signed
-            ? $" Signed by {incident.SignedByName}, {Alaga.Shared.DisplayTime.Format(signed, zone)}."
-            : " Not signed by the family.";
-        return $"{text} Logged by {incident.RecordedByName}.";
+            ? " " + Words.Of("Signed by {0}, {1}.", incident.SignedByName, Alaga.Shared.DisplayTime.Format(signed, zone))
+            : " " + Words.Of("Not signed by the family.");
+        return $"{text} {Words.Of("Logged by {0}.", incident.RecordedByName)}";
     }
 }

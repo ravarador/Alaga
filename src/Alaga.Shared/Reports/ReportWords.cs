@@ -43,7 +43,7 @@ public static class ReportWords
 
     public static string Eaten(AmountEaten eaten) => eaten switch
     {
-        AmountEaten.None => Words.Of("none"),
+        AmountEaten.None => Words.Of("[amount eaten] none"),
         AmountEaten.Little => Words.Of("a little"),
         AmountEaten.Half => Words.Of("half"),
         AmountEaten.Most => Words.Of("most"),

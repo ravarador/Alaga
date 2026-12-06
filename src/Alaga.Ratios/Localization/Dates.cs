@@ -20,6 +20,7 @@ public static class Dates
         ["MMMM d"] = "d MMMM",
         ["MMM d"] = "d MMM",
         ["MMMM yyyy"] = "MMMM yyyy",
+        ["MMMM"] = "MMMM",
         ["dddd, MMMM d, yyyy"] = "dddd d MMMM yyyy",
         ["dddd, MMMM d"] = "dddd d MMMM",
         ["dddd, MMM d"] = "dddd d MMM",
