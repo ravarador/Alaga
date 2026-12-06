@@ -1,6 +1,9 @@
 using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
+using Alaga.Data.Rules;
+using Alaga.Ratios;
+using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Planner;
 using Alaga.Web.Staff;
@@ -32,10 +35,14 @@ public sealed record ScheduleStaff(Guid Id, string FullName, StaffKind Kind, IRe
     public int Minutes => Shifts.Sum(s => s.Minutes);
 }
 
-/// <summary>A centre's week, Monday to Friday, with the staff working there that week and the day today at the centre.</summary>
+/// <summary>
+/// A centre's week, Monday to Friday, with the staff working there that week and the day today at
+/// the centre; each day's ratio check (task 3), and the children it can't count, who have no usual week.
+/// </summary>
 public sealed record ScheduleWeek(
     Guid CentreId, string CentreName, DateOnly Monday, DateOnly Today, IReadOnlyList<DateOnly> Days,
-    IReadOnlyList<ScheduleRoom> Rooms, IReadOnlyList<ScheduleStaff> Staff)
+    IReadOnlyList<ScheduleRoom> Rooms, IReadOnlyList<ScheduleStaff> Staff,
+    IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted)
 {
     public IEnumerable<ShiftRow> Shifts => Staff.SelectMany(s => s.Shifts);
 }
@@ -162,12 +169,57 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
         {
             staff.AddRange(await db.Staff.AsNoTracking().Where(s => others.Contains(s.Id)).Select(s => new { s.Id, s.FullName, s.Kind }).ToListAsync(cancellationToken));
         }
-        return new ScheduleWeek(centreId, centre.Name, monday, today,
-            Enumerable.Range(0, PlannerRules.DaysShown).Select(monday.AddDays).ToList(),
+        var days = Enumerable.Range(0, PlannerRules.DaysShown).Select(monday.AddDays).ToList();
+        var (checks, uncounted) = await CheckAsync(db, centre, days, shifts, cancellationToken);
+        return new ScheduleWeek(centreId, centre.Name, monday, today, days,
             rooms,
             staff.OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
                 .Select(s => new ScheduleStaff(s.Id, s.FullName, s.Kind, shifts.Where(x => x.StaffId == s.Id).OrderBy(x => x.Day).ThenBy(x => x.StartsAt).ToList()))
-                .ToList());
+                .ToList(),
+            checks, uncounted);
+    }
+
+    /// <summary>
+    /// Task 3: each day's ratio check, from the children's usual weeks and the shifts, with the rule
+    /// pack in force on the Monday; and the children with a room who have no usual week, by name.
+    /// </summary>
+    private static async Task<(IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted)> CheckAsync(
+        AlagaDbContext db, CentreRow centre, IReadOnlyList<DateOnly> days, IReadOnlyList<ShiftRow> shifts, CancellationToken cancellationToken)
+    {
+        var rooms = (await db.Rooms.AsNoTracking().Where(r => r.CentreId == centre.Id).OrderBy(r => r.Name).ToListAsync(cancellationToken))
+            .Select(r => new CheckRoom(r.Id, r.Name, r.AgeGroup, r.LicensedCapacity,
+                r is { RestPeriodStartsAt: { } starts, RestPeriodMinutes: { } minutes } ? new RestPeriod(starts, minutes) : null))
+            .ToList();
+        var children = await db.Children.AsNoTracking()
+            .Where(c => c.CentreId == centre.Id && c.RoomId != null)
+            .Select(c => new { c.Id, c.FirstName, c.PreferredName, c.LastName, c.RoomId, c.DateOfBirth, c.StartDate })
+            .ToListAsync(cancellationToken);
+        var weeks = await ChildScheduleService.AllAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
+        var checkChildren = children
+            .Select(c => new CheckChild($"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}",
+                c.RoomId, c.DateOfBirth, c.StartDate, weeks.GetValueOrDefault(c.Id) ?? []))
+            .ToList();
+        var uncounted = checkChildren.Where(c => c.Weeks.Count == 0).Select(c => c.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+        var staffIds = shifts.Select(s => s.StaffId).Distinct().ToList();
+        var staff = await db.Staff.AsNoTracking().Where(s => staffIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, s => (s.FullName, s.Kind, s.Qualification), cancellationToken);
+        var checkShifts = shifts
+            .Where(s => staff.ContainsKey(s.StaffId))
+            .Select(s => new CheckShift(staff[s.StaffId].FullName, staff[s.StaffId].Kind, staff[s.StaffId].Qualification != StaffQualification.None,
+                s.RoomId, s.Day, s.StartsAt, s.EndsAt))
+            .ToList();
+        var pack = await db.RulePacks.AsNoTracking()
+            .Include(p => p.RatioRules)
+            .Where(p => p.Province == centre.Province && p.EffectiveFrom <= days[0] && (p.EffectiveTo == null || p.EffectiveTo >= days[0]))
+            .OrderByDescending(p => p.EffectiveFrom)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (pack is null || rooms.Count == 0)
+        {
+            return ([], uncounted);
+        }
+        var rules = GuardRuleBook.ToGuardRules(pack, pack.RatioRules);
+        var programDay = new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours);
+        return (days.Select(d => ScheduleCheck.Check(d, programDay, rooms, checkChildren, checkShifts, rules)).ToList(), uncounted);
     }
 
     /// <summary>Plans a shift at a centre. Nothing when saved; otherwise what is wrong.</summary>
@@ -302,13 +354,14 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .ToList();
     }
 
-    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId);
+    private sealed record CentreRow(
+        Guid Id, Guid OrganisationId, string Name, string TimeZoneId, string Province, TimeOnly? OpensAt, TimeOnly? ClosesAt, bool IsOpen24Hours);
 
     private async Task<CentreRow?> CentreAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
     {
         var centre = await db.Centres.AsNoTracking()
             .Where(c => c.Id == centreId)
-            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId))
+            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId, c.Province, c.OpensAt, c.ClosesAt, c.IsOpen24Hours))
             .SingleOrDefaultAsync(cancellationToken);
         return centre is not null && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
     }

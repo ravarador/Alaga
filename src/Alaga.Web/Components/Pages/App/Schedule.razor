@@ -96,6 +96,88 @@ else
                     </table>
                 </div>
 
+                <section class="schedule-check" aria-labelledby="schedule-check-heading" data-testid="schedule-check">
+                    <h3 id="schedule-check-heading">Ratio check</h3>
+                    @{
+                        var breaches = week.Checks
+                            .SelectMany(d => d.Rooms.SelectMany(r => r.Hours.Where(h => h.Breaks).Select(h => (d.Day, Where: r.RoomName, Hour: h)))
+                                .Concat(d.Premises.Where(h => h.Breaks).Select(h => (d.Day, Where: "the whole centre", Hour: h))))
+                            .ToList();
+                    }
+                    @if (week.Checks.Count == 0)
+                    {
+                        <p data-testid="schedule-check-summary">There are no rooms to check yet.</p>
+                    }
+                    else if (breaches.Count == 0)
+                    {
+                        <p data-testid="schedule-check-summary">No hour this week breaks a ratio with the shifts planned and the children's usual weeks.</p>
+                    }
+                    else
+                    {
+                        <p class="breach-summary" role="note" data-testid="schedule-check-summary">@(breaches.Count == 1 ? "1 hour this week breaks" : $"{breaches.Count} hours this week break") a ratio with the shifts planned:</p>
+                        <ul data-testid="schedule-check-problems">
+                            @foreach (var breach in breaches)
+                            {
+                                <li data-testid="schedule-check-problem">@PlannerRules.Day(breach.Day), @breach.Hour.Label, in @breach.Where. @breach.Hour.Problem</li>
+                            }
+                        </ul>
+                    }
+                    @if (week.Uncounted.Count > 0)
+                    {
+                        <p class="muted" data-testid="schedule-uncounted">Not counted, as they have no usual week on their page: @string.Join(", ", week.Uncounted).</p>
+                    }
+                    @if (week.Checks.Count > 0)
+                    {
+                        var shown = week.Checks.FirstOrDefault(c => c.Day == checkDay) ?? week.Checks[0];
+                        <div class="schedule-days" role="group" aria-label="Day to check">
+                            @foreach (var check in week.Checks)
+                            {
+                                <button type="button" class="@(check.Day == shown.Day ? "" : "secondary")" aria-pressed="@(check.Day == shown.Day ? "true" : "false")"
+                                        @onclick="() => checkDay = check.Day">@PlannerRules.Day(check.Day)@(check.Breaks ? " ⚠" : "")</button>
+                            }
+                        </div>
+                        <div class="schedule-table-wrap">
+                            <table class="check-table" data-testid="schedule-check-day" aria-label="@($"Ratio check, {PlannerRules.Day(shown.Day)}")">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Room</th>
+                                        @foreach (var hour in shown.Premises)
+                                        {
+                                            <th scope="col">@hour.Label</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var room in shown.Rooms)
+                                    {
+                                        <tr>
+                                            <th scope="row">@room.RoomName</th>
+                                            @foreach (var hour in room.Hours)
+                                            {
+                                                <td class="@(hour.Breaks ? "breach" : null)" data-testid="schedule-check-hour"
+                                                    aria-label="@($"{room.RoomName}, {hour.Label}: {hour.Children} children, {hour.CountingStaff} staff scheduled, {hour.StaffRequired} needed.{(hour.Problem is { } p ? $" {p}" : "")}")">
+                                                    @hour.Children / @hour.CountingStaff@(hour.Breaks ? $" of {hour.StaffRequired}" : "")
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                    <tr>
+                                        <th scope="row">Adults on the premises</th>
+                                        @foreach (var hour in shown.Premises)
+                                        {
+                                            <td class="@(hour.Breaks ? "breach" : null)" data-testid="schedule-check-hour"
+                                                aria-label="@($"Whole centre, {hour.Label}: {hour.Children} children, {hour.CountingStaff} adults scheduled, {hour.StaffRequired} needed.{(hour.Problem is { } p ? $" {p}" : "")}")">
+                                                @hour.Children / @hour.CountingStaff@(hour.Breaks ? $" of {hour.StaffRequired}" : "")
+                                            </td>
+                                        }
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="muted">Each hour shows the most children expected from their usual weeks, and the fewest staff scheduled who count toward the ratio (O. Reg. 137/15, s. 8 and Schedule 1). A break isn't placed in the day, so plan cover for it.</p>
+                    }
+                </section>
+
                 <h3>Add a shift</h3>
                 <div class="schedule-form" data-testid="schedule-form">
                     <label for="schedule-staff">Who</label>
@@ -160,6 +242,7 @@ else
     private TimeOnly? endsAt;
     private int? breakMinutes = 30;
     private IReadOnlyList<string> problems = [];
+    private DateOnly? checkDay;
 
     protected override async Task OnInitializedAsync()
     {
