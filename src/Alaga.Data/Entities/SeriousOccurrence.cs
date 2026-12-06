@@ -119,3 +119,32 @@ public class SeriousOccurrenceStep : ITenantOwned
 
     public required string RecordedByName { get; set; }
 }
+
+/// <summary>
+/// The summary of a serious occurrence's report and of the action taken, for posting at the
+/// centre (Milestone 3.5, task 2; O. Reg. 137/15, s. 38(1)(c)). Written for anyone to read, so it
+/// is kept apart from what happened, which may name children. The newest stands; earlier ones
+/// are kept. Rows are never changed or deleted.
+/// </summary>
+public class SeriousOccurrenceNotice : ITenantOwned
+{
+    public const int MaxSummaryLength = 2000;
+
+    public const int MaxActionTakenLength = 2000;
+
+    public Guid Id { get; set; }
+
+    public Guid OrganisationId { get; set; }
+
+    public Guid CentreId { get; set; }
+
+    public Guid SeriousOccurrenceId { get; set; }
+
+    public required string Summary { get; set; }
+
+    public required string ActionTaken { get; set; }
+
+    public DateTimeOffset PreparedAtUtc { get; set; }
+
+    public required string PreparedByName { get; set; }
+}

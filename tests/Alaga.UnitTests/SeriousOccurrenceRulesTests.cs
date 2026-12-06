@@ -123,4 +123,38 @@ public class SeriousOccurrenceRulesTests
         Assert.Equal(["Keep the reference to 100 characters."],
             SeriousOccurrenceRules.CheckStep(Step(SeriousOccurrenceStepKind.MinistryReported, 12) with { Reference = new string('x', 101) }, occurred, Toronto, Now));
     }
+
+    [Fact]
+    public void TheNotice_NeedsASummaryAndTheAction_AndSaysHowLongItStaysUp()
+    {
+        Assert.Equal(["Write the summary of the report.", "Say what action was taken."], SeriousOccurrenceRules.CheckNotice(" ", null));
+        Assert.Equal(["Keep the summary to 2,000 characters."], SeriousOccurrenceRules.CheckNotice(new string('x', 2001), "Done"));
+
+        var before = SeriousOccurrenceRules.Posting(new DateOnly(2026, 12, 10), recorded: false);
+        Assert.Equal(
+            "If posted today, Thursday, December 10, 2026, keep it up until the end of Thursday, December 24, 2026: "
+            + "10 business days after the day it goes up, not counting weekends, as O. Reg. 137/15, s. 38(1)(c) asks.",
+            SeriousOccurrenceRules.PostingText(before));
+        var posted = SeriousOccurrenceRules.Posting(new DateOnly(2026, 12, 18), recorded: true);
+        Assert.Equal(
+            "Posted Friday, December 18, 2026. Keep it up until the end of Tuesday, January 5, 2027: "
+            + "10 business days after the day it goes up, not counting weekends, Christmas Day (December 25) or New Year's Day (January 1), as O. Reg. 137/15, s. 38(1)(c) asks.",
+            SeriousOccurrenceRules.PostingText(posted));
+
+        var notice = new NoticeRow(Guid.NewGuid(), "A child left the playground and was found within minutes.", "The gate now locks.", Now, "Dana Director");
+        var parts = SeriousOccurrenceRules.NoticeParts("Sunrise Main Street", SeriousOccurrenceCategory.MissingOrUnsupervised, "Missing, child found",
+            Day, null, notice, before);
+        Assert.Equal(
+            [
+                "Serious occurrence notification", "Sunrise Main Street",
+                "Type of serious occurrence", "Category 4: Missing or temporarily unsupervised child (Missing, child found)",
+                "Date of the occurrence", "Thursday, December 10, 2026",
+                "Reported to the ministry", "Not yet",
+                "Summary of the report", "A child left the playground and was found within minutes.",
+                "Action taken", "The gate now locks.",
+                "Posting period", SeriousOccurrenceRules.PostingText(before),
+                "Posted under O. Reg. 137/15, s. 38(1)(c). Prepared by Dana Director with Alaga.",
+            ],
+            parts.Select(p => p.Text));
+    }
 }

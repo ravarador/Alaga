@@ -177,4 +177,72 @@ public class SeriousOccurrenceDatabaseTests(AspireAppFixture fixture)
         });
         await Assert.ThrowsAsync<TenantViolationException>(() => otherDb.SaveChangesAsync());
     }
+
+    [Fact]
+    public async Task TheNotice_IsPreparedBeforePosting_ShowsThe10BusinessDays_AndIsAPdf()
+    {
+        var place = await SavedPlaceAsync("Occurrence notice");
+        var clock = At(14, 30);
+        var director = Occurrences(Director(place), clock);
+        var id = (await director.StartAsync(place.Centre.Id, Allegation())).Id!.Value;
+
+        // Before a notice, the posting period is as if it went up today, and it can't be marked posted.
+        var detail = await director.DetailAsync(id);
+        Assert.Null(detail!.Notice);
+        Assert.Equal((Day, new DateOnly(2026, 12, 24), false), (detail.Posting!.PostedOn, detail.Posting.LastDay, detail.Posting.Recorded));
+        Assert.Null(await director.NoticePdfAsync(id));
+        Assert.Equal([SeriousOccurrenceService.NoticeFirst],
+            await director.RecordStepAsync(id, new(SeriousOccurrenceStepKind.Posted, Day, new TimeOnly(14, 0), null, null)));
+
+        Assert.Equal(["Write the summary of the report."], await director.PrepareNoticeAsync(id, "", "Moved away from children."));
+        Assert.Empty(await director.PrepareNoticeAsync(id, "An allegation about a staff member.", "The staff member was moved away from children."));
+        clock.Now += TimeSpan.FromMinutes(5);
+        Assert.Empty(await director.PrepareNoticeAsync(id, " An allegation that a staff member grabbed a child's arm. ", "The staff member is on leave."));
+
+        // Posted on Friday, December 11: two weeks of weekdays to Friday the 25th, Christmas, so to Monday the 28th.
+        clock.Now += TimeSpan.FromDays(1);
+        Assert.Empty(await director.RecordStepAsync(id, new(SeriousOccurrenceStepKind.Posted, Day.AddDays(1), new TimeOnly(9, 0), null, "By the front door")));
+        detail = await director.DetailAsync(id);
+        Assert.Equal(("An allegation that a staff member grabbed a child's arm.", 1), (detail!.Notice!.Summary, detail.EarlierNotices));
+        Assert.Equal((Day.AddDays(1), new DateOnly(2026, 12, 28), true), (detail.Posting!.PostedOn, detail.Posting.LastDay, detail.Posting.Recorded));
+        Assert.Equal([(new DateOnly(2026, 12, 25), "Christmas Day")], detail.Posting.Holidays);
+
+        var pdf = await director.NoticePdfAsync(id);
+        Assert.Equal("serious-occurrence-notice-2026-12-11.pdf", pdf!.FileName);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf.Content, 0, 4));
+
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
+        var notices = await db.SeriousOccurrenceNotices.Where(n => n.SeriousOccurrenceId == id).OrderBy(n => n.PreparedAtUtc).ToListAsync();
+        Assert.Equal(["Dana Director", "Dana Director"], notices.Select(n => n.PreparedByName));
+        var audit = await db.AuditLog.Where(e => e.EntityType == "SeriousOccurrenceNotice").ToListAsync();
+        Assert.Equal(["Serious occurrence: Posting notice prepared", "Serious occurrence: Posting notice prepared"],
+            audit.Select(e => AuditWords.Describe(e.EntityType, e.Action, e.Changes, null).Summary));
+        foreach (var sql in new[] { "UPDATE SeriousOccurrenceNotices SET Summary = 'Changed' WHERE Id = {0}", "DELETE FROM SeriousOccurrenceNotices WHERE Id = {0}" })
+        {
+            var error = await Assert.ThrowsAsync<SqlException>(() => db.Database.ExecuteSqlRawAsync(sql, notices[0].Id));
+            Assert.Equal(51000, error.Number);
+        }
+
+        // Nobody else prepares or downloads one, and another organisation can't add one.
+        var other = await SavedPlaceAsync("Occurrence notice elsewhere");
+        foreach (var user in new[]
+        {
+            SignedInDatabase.Person(place.Organisation.Id, Role.Educator, place.Centre.Id),
+            SignedInDatabase.Person(place.Organisation.Id, Role.Director, place.West.Id),
+            SignedInDatabase.Person(other.Organisation.Id, Role.Director, other.Centre.Id),
+        })
+        {
+            var occurrences = Occurrences(user, clock);
+            Assert.Equal([SeriousOccurrenceService.NotFound], await occurrences.PrepareNoticeAsync(id, "x", "y"));
+            Assert.Null(await occurrences.NoticePdfAsync(id));
+        }
+        await using var otherDb = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(other.Organisation.Id));
+        Assert.Equal(0, await otherDb.SeriousOccurrenceNotices.CountAsync(n => n.SeriousOccurrenceId == id));
+        otherDb.SeriousOccurrenceNotices.Add(new SeriousOccurrenceNotice
+        {
+            Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, CentreId = place.Centre.Id, SeriousOccurrenceId = id,
+            Summary = "Outsider", ActionTaken = "Outsider", PreparedAtUtc = DateTimeOffset.UtcNow, PreparedByName = "Outsider",
+        });
+        await Assert.ThrowsAsync<TenantViolationException>(() => otherDb.SaveChangesAsync());
+    }
 }

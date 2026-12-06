@@ -100,6 +100,59 @@ else if (detail is not null)
         </ol>
     </section>
 
+    @* Task 2: the summary of the report and the action taken, posted for 10 business days (s. 38(1)(c)). *@
+    <section aria-labelledby="notice-heading" data-testid="occurrence-notice">
+        <h2 id="notice-heading">Posting notice</h2>
+        @if (detail.Posting is { } posting)
+        {
+            <p data-testid="occurrence-posting">@SeriousOccurrenceRules.PostingText(posting)</p>
+        }
+        @if (detail.Notice is { } notice)
+        {
+            <dl class="notice-text">
+                <dt>Summary of the report</dt>
+                <dd class="multiline" data-testid="occurrence-notice-summary">@notice.Summary</dd>
+                <dt>Action taken</dt>
+                <dd class="multiline" data-testid="occurrence-notice-action">@notice.ActionTaken</dd>
+            </dl>
+            <p class="muted" data-testid="occurrence-notice-prepared">
+                Prepared by @notice.PreparedByName, @Alaga.Shared.DisplayTime.Format(notice.PreparedAtUtc, zone)@(detail.EarlierNotices > 0 ? $"; it replaces {(detail.EarlierNotices == 1 ? "an earlier one" : $"{detail.EarlierNotices} earlier ones")}" : "").
+            </p>
+            <p><a href="/app/safety/occurrences/@detail.Id/notice.pdf" target="_blank" data-testid="occurrence-notice-pdf">Download the notice to print (PDF)</a></p>
+        }
+        else
+        {
+            <p class="muted" data-testid="occurrence-no-notice">No notice prepared yet.</p>
+        }
+        @if (noticeOpen)
+        {
+            <div class="step-form" data-testid="occurrence-notice-form">
+                <p class="optional">Anyone at the centre can read it: don't name children, families or staff.</p>
+                <label for="notice-summary">Summary of the report</label>
+                <textarea id="notice-summary" rows="4" maxlength="@SeriousOccurrenceNotice.MaxSummaryLength" @bind="noticeSummary" disabled="@busy"></textarea>
+                <label for="notice-action">Action taken</label>
+                <textarea id="notice-action" rows="3" maxlength="@SeriousOccurrenceNotice.MaxActionTakenLength" @bind="noticeAction" disabled="@busy"></textarea>
+                @if (noticeProblems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="occurrence-notice-problems">
+                        @foreach (var problem in noticeProblems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="PrepareNoticeAsync" disabled="@busy">Save the notice</button>
+                    <button type="button" class="secondary" @onclick="() => noticeOpen = false" disabled="@busy">Cancel</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="secondary" @onclick="OpenNotice" disabled="@busy">@(detail.Notice is null ? "Prepare the posting notice" : "Prepare a new notice")</button>
+        }
+    </section>
+
     <section aria-labelledby="updates-heading" data-testid="occurrence-updates">
         <h2 id="updates-heading">Updates</h2>
         @if (detail.Updates.Count == 0)
@@ -171,6 +224,11 @@ else
     private string? note;
     private IReadOnlyList<string> problems = [];
 
+    private bool noticeOpen;
+    private string? noticeSummary;
+    private string? noticeAction;
+    private IReadOnlyList<string> noticeProblems = [];
+
     protected override async Task OnParametersSetAsync()
     {
         detail = await Occurrences.DetailAsync(OccurrenceId);
@@ -223,6 +281,35 @@ else
             {
                 status = kind == SeriousOccurrenceStepKind.Update ? "Added the update." : $"Recorded: {SeriousOccurrenceRules.StepText(kind)}.";
                 open = null;
+                detail = await Occurrences.DetailAsync(OccurrenceId);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void OpenNotice()
+    {
+        noticeOpen = true;
+        noticeProblems = [];
+        status = null;
+        // A new notice starts from the one before; the first, from what was done straight away.
+        noticeSummary = detail?.Notice?.Summary;
+        noticeAction = detail?.Notice?.ActionTaken ?? detail?.ActionTaken;
+    }
+
+    private async Task PrepareNoticeAsync()
+    {
+        busy = true;
+        try
+        {
+            noticeProblems = await Occurrences.PrepareNoticeAsync(OccurrenceId, noticeSummary, noticeAction);
+            if (noticeProblems.Count == 0)
+            {
+                status = "Saved the posting notice.";
+                noticeOpen = false;
                 detail = await Occurrences.DetailAsync(OccurrenceId);
             }
         }
