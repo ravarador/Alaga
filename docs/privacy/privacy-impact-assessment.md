@@ -58,7 +58,7 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 | --- | --- | --- |
 | Full name, phone, email, relationship, guardian flag, emergency contact flag, pickup permission and note (including custody notes such as a court order), profile photo | `Contacts`, `ChildContacts` | Pickup safety, contact in an emergency |
 | Email choices | `Contacts` | Which emails a family gets |
-| Inquiries: child's name, date of birth, wanted start, days, parent's name, email and phone, notes, waitlist priority and reason for removal | `Inquiries` | The waitlist (s. 75.1) |
+| Inquiries: child's name, date of birth, wanted start, days, parent's name, email and phone, notes, waitlist priority and reason for removal, the language of the form (English or French, 4.4) | `Inquiries` | The waitlist (s. 75.1); the language of the centre's emails to the family before they have an account |
 | Offers of a place and the family's answer | `PlaceOffers` | Enrollment |
 | Signatures on the parent handbook and program statement: typed name, time, account | `DocumentAcknowledgements` | The centre's record that the family had it (s. 45) |
 
@@ -68,7 +68,7 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 | --- | --- | --- |
 | Staff: full name, phone, email, kind, qualification and its reference number (for example an RECE number), start and end dates, PIN hash | `Staff` | Ratios (qualified staff), tablet sign-in |
 | Tablet unlocks, including wrong PINs | `TabletUnlocks` | Security |
-| Accounts: email, display name, password hash, passkeys, lockout state, roles, chosen language (English or French, 4.4) | ASP.NET Core Identity tables, `RoleAssignments` | Sign-in; the language of the app and, later, of the emails sent to the person |
+| Accounts: email, display name, password hash, passkeys, lockout state, roles, chosen language (English or French, 4.4) | ASP.NET Core Identity tables, `RoleAssignments` | Sign-in; the language of the app and of the emails sent to the person |
 | Sign-up requests: the organisation's name, the person's name and email, the link's hash, when it was asked and used. Belong to no organisation; deleted a week after they were made | `SignUpRequests` | Public sign-up (4.1), until the emailed link is opened |
 | Classroom tablets: name, secret hash, push ID | `ClassroomTablets` | Device registration, push notifications |
 

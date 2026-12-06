@@ -70,6 +70,13 @@ public class Inquiry : ITenantOwned
 
     public string? ParentPhone { get; set; }
 
+    /// <summary>
+    /// The language the family used on the form, "en" or "fr" (Milestone 4.4): the centre's emails
+    /// to them, such as an offer, are written in it, and an account made for them starts with it.
+    /// Null for an inquiry from before languages were kept, read as English.
+    /// </summary>
+    public string? Language { get; set; }
+
     public string? Notes { get; set; }
 
     public DateTimeOffset ReceivedAtUtc { get; set; }

@@ -6,6 +6,8 @@ using Alaga.Shared.Reports;
 using Alaga.Web.Attendance;
 using Alaga.Web.Email;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
+using Alaga.Web.Localization;
 
 namespace Alaga.Web.Reports;
 
@@ -84,7 +86,7 @@ public static class ReportSending
                 empty++;
                 continue;
             }
-            var to = guardians[child.Id].Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var to = FamilyRecipient.Distinct(guardians[child.Id]);
             if (to.Count == 0)
             {
                 noEmail++;
@@ -97,7 +99,7 @@ public static class ReportSending
             });
             var name = string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName;
             var link = linkBase is null ? null : linkBase.TrimEnd('/') + FamilyReportPath(child.Id, date);
-            emails.AddRange(to.Select(address => Email(address, name, centre.Name, date, report, zone, link)));
+            emails.AddRange(to.Select(r => Languages.In(r.Language, () => Email(r.Email, name, centre.Name, date, report, zone, link))));
         }
         await db.SaveChangesAsync(cancellationToken);
 
@@ -123,9 +125,11 @@ public static class ReportSending
     /// <summary>
     /// The email addresses of each child's guardians who may see the child's records on their own
     /// page (not marked "may not pick up") and who haven't turned off this kind of email (Milestone
-    /// 1.5, task 3), trimmed; a child with none has no entry. Supply alerts always go.
+    /// 1.5, task 3), trimmed; a child with none has no entry. Supply alerts always go. Each comes with
+    /// the language the guardian chose on their account, if they have one (Milestone 4.4), so the
+    /// email is written in it.
     /// </summary>
-    internal static async Task<ILookup<Guid, string>> FamilyEmailsAsync(
+    internal static async Task<ILookup<Guid, FamilyRecipient>> FamilyEmailsAsync(
         AlagaDbContext db, IReadOnlyCollection<Guid> childIds, FamilyEmail kind, CancellationToken cancellationToken) =>
         (await db.ChildContacts.AsNoTracking()
             .Where(l => childIds.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
@@ -135,27 +139,35 @@ public static class ReportSending
                 || (kind == FamilyEmail.Message && !l.Contact.MessageEmailsOff)
                 || (kind == FamilyEmail.Announcement && !l.Contact.AnnouncementEmailsOff)
                 || (kind == FamilyEmail.Photos && !l.Contact.PhotoEmailsOff))
-            .Select(l => new { l.ChildId, l.Contact.Email })
+            .Select(l => new { l.ChildId, l.Contact.Email, Language = l.Contact.User == null ? null : l.Contact.User.Language })
             .ToListAsync(cancellationToken))
-        .ToLookup(l => l.ChildId, l => l.Email!.Trim());
+        .ToLookup(l => l.ChildId, l => new FamilyRecipient(l.Email!.Trim(), l.Language));
 
     /// <summary>The email: the day's entries, each with its time, and the link to the report on the family's page.</summary>
     public static EmailMessage Email(
         string to, string childName, string centreName, DateOnly date, IReadOnlyList<ReportEntryRecord> report, TimeZoneInfo zone, string? link)
     {
-        var day = date.ToString("dddd, MMMM d", CultureInfo.InvariantCulture);
+        var day = Dates.Format(date, "dddd, MMMM d");
         var lines = new List<string>
         {
-            $"Here is {childName}'s day at {centreName} on {date.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)}.",
+            Words.Of("Here is {0}'s day at {1} on {2}.", childName, centreName, Dates.Format(date, "dddd, MMMM d, yyyy")),
             "",
         };
-        lines.AddRange(report.Select(e => $"{ReportWords.Time(e.ShownAtUtc, zone)}: {ReportWords.Describe(e, zone)}"));
+        lines.AddRange(report.Select(e => Words.Of("{0}: {1}", ReportWords.Time(e.ShownAtUtc, zone), ReportWords.Describe(e, zone))));
         lines.Add("");
         lines.Add(link is null
-            ? "You can also read it in Alaga, under My children."
-            : "You can also read it in Alaga:");
-        return new EmailMessage(to, $"{childName}'s daily report for {day}", string.Join("\n", lines), link);
+            ? Words.Of("You can also read it in Alaga, under My children.")
+            : Words.Of("You can also read it in Alaga:"));
+        return new EmailMessage(to, Words.Of("{0}'s daily report for {1}", childName, day), string.Join("\n", lines), link);
     }
+}
+
+/// <summary>A guardian an email goes to, and the language they chose (Milestone 4.4): null for none, so English.</summary>
+public sealed record FamilyRecipient(string Email, string? Language)
+{
+    /// <summary>One per address: an address shared by two guardians gets one email, in the first one's language.</summary>
+    public static List<FamilyRecipient> Distinct(IEnumerable<FamilyRecipient> recipients) =>
+        recipients.DistinctBy(r => r.Email, StringComparer.OrdinalIgnoreCase).ToList();
 }
 
 /// <summary>The kinds of email families get, for their email settings (Milestone 1.5, task 3).</summary>

@@ -193,15 +193,16 @@ public sealed class SignUpService(
         var hasAccount = await userManager.FindByEmailAsync(address) is not null;
         try
         {
+            // Milestone 4.4: in the language of the sign-up page.
             await email.SendAsync(new EmailMessage(
                 address,
-                $"Finish creating your organisation on {Product.Name}",
-                $"Someone, probably you, asked to create an organisation on {Product.Name} with this email address. "
+                Alaga.Ratios.Localization.Words.Of("Finish creating your organisation on {0}", Product.Name),
+                Alaga.Ratios.Localization.Words.Of("Someone, probably you, asked to create an organisation on {0} with this email address.", Product.Name) + " "
                 + (hasAccount
-                    ? "You already have an account with it: open the link below and sign in to add the new organisation to your account. "
-                    : "Open the link below to choose a password and finish. ")
-                + $"The link works once, for {LinkLifespanText}.\n\n"
-                + "If it wasn't you, you can ignore this email: nothing is created until the link is opened.", link), cancellationToken);
+                    ? Alaga.Ratios.Localization.Words.Of("You already have an account with it: open the link below and sign in to add the new organisation to your account.")
+                    : Alaga.Ratios.Localization.Words.Of("Open the link below to choose a password and finish.")) + " "
+                + Alaga.Ratios.Localization.Words.Of("The link works once, for {0}.", Alaga.Ratios.Localization.Words.Of(LinkLifespanText)) + "\n\n"
+                + Alaga.Ratios.Localization.Words.Of("If it wasn't you, you can ignore this email: nothing is created until the link is opened."), link), cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

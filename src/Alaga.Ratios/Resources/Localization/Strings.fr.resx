@@ -40,8 +40,14 @@
   <data name="1 month" xml:space="preserve">
     <value>1 mois</value>
   </data>
+  <data name="24 hours" xml:space="preserve">
+    <value>24 heures</value>
+  </data>
   <data name="3 hours" xml:space="preserve">
     <value>3 heures</value>
+  </data>
+  <data name="7 days" xml:space="preserve">
+    <value>7 jours</value>
   </data>
   <data name="a change of clothes" xml:space="preserve">
     <value>des vêtements de rechange</value>
@@ -49,8 +55,14 @@
   <data name="a little" xml:space="preserve">
     <value>un peu</value>
   </data>
+  <data name="a new photo of {0}" xml:space="preserve">
+    <value>une nouvelle photo de {0}</value>
+  </data>
   <data name="A passkey lets you sign in with your fingerprint, face or device PIN instead of a password, for example Windows Hello, Face ID or a phone. It's tied to this site, so it can't be phished." xml:space="preserve">
     <value>Une clé d'accès vous permet de vous connecter avec votre empreinte digitale, votre visage ou le NIP de votre appareil au lieu d'un mot de passe, par exemple avec Windows Hello, Face ID ou un téléphone. Elle est liée à ce site, alors elle ne peut pas être hameçonnée.</value>
+  </data>
+  <data name="A place for {0} at {1}" xml:space="preserve">
+    <value>Une place pour {0} à {1}</value>
   </data>
   <data name="Accept your invitation" xml:space="preserve">
     <value>Accepter votre invitation</value>
@@ -151,6 +163,9 @@
   <data name="Billing" xml:space="preserve">
     <value>Facturation</value>
   </data>
+  <data name="Billing admin" xml:space="preserve">
+    <value>Responsable de la facturation</value>
+  </data>
   <data name="bowel movement" xml:space="preserve">
     <value>selles</value>
   </data>
@@ -177,6 +192,9 @@
   </data>
   <data name="changed" xml:space="preserve">
     <value>changée</value>
+  </data>
+  <data name="Changed supply alert for {0}" xml:space="preserve">
+    <value>Demande d'articles modifiée pour {0}</value>
   </data>
   <data name="Check everything, then sign. Once signed, the forms can't be changed here: tell the centre if something changes." xml:space="preserve">
     <value>Vérifiez tout, puis signez. Une fois signés, les formulaires ne peuvent plus être modifiés ici : avisez le centre si quelque chose change.</value>
@@ -268,6 +286,9 @@
   <data name="Dinner" xml:space="preserve">
     <value>Souper</value>
   </data>
+  <data name="Director" xml:space="preserve">
+    <value>Directeur</value>
+  </data>
   <data name="Documents" xml:space="preserve">
     <value>Documents</value>
   </data>
@@ -288,6 +309,9 @@
   </data>
   <data name="dry" xml:space="preserve">
     <value>sèche</value>
+  </data>
+  <data name="Educator" xml:space="preserve">
+    <value>Éducateur</value>
   </data>
   <data name="Email" xml:space="preserve">
     <value>Courriel</value>
@@ -355,11 +379,17 @@
   <data name="Expression" xml:space="preserve">
     <value>Expression</value>
   </data>
+  <data name="Finish creating your organisation on {0}" xml:space="preserve">
+    <value>Terminez la création de votre organisation sur {0}</value>
+  </data>
   <data name="Finished" xml:space="preserve">
     <value>Terminé</value>
   </data>
   <data name="First aid given" xml:space="preserve">
     <value>Premiers soins donnés</value>
+  </data>
+  <data name="First aid given: {0}" xml:space="preserve">
+    <value>Premiers soins donnés : {0}</value>
   </data>
   <data name="First day" xml:space="preserve">
     <value>Premier jour</value>
@@ -406,6 +436,9 @@
   <data name="Health" xml:space="preserve">
     <value>Santé</value>
   </data>
+  <data name="Here is {0}'s day at {1} on {2}." xml:space="preserve">
+    <value>Voici la journée de {0} à {1} le {2}.</value>
+  </data>
   <data name="How much and when" xml:space="preserve">
     <value>Quantité et heures</value>
   </data>
@@ -427,11 +460,26 @@
   <data name="If an account uses that email, we've sent it a link to choose a new password. The link works for {0}." xml:space="preserve">
     <value>Si un compte utilise ce courriel, nous lui avons envoyé un lien pour choisir un nouveau mot de passe. Le lien est valide pendant {0}.</value>
   </data>
+  <data name="If it wasn't you, ignore this email: your password stays the same." xml:space="preserve">
+    <value>Si ce n'était pas vous, ignorez ce courriel : votre mot de passe reste le même.</value>
+  </data>
+  <data name="If it wasn't you, you can ignore this email: nothing is created until the link is opened." xml:space="preserve">
+    <value>Si ce n'était pas vous, vous pouvez ignorer ce courriel : rien n'est créé tant que le lien n'est pas ouvert.</value>
+  </data>
+  <data name="If you didn't send it, you can ignore this email." xml:space="preserve">
+    <value>Si vous ne l'avez pas envoyée, vous pouvez ignorer ce courriel.</value>
+  </data>
+  <data name="If you don't answer by then, the offer lapses." xml:space="preserve">
+    <value>Si vous ne répondez pas d'ici là, l'offre prend fin.</value>
+  </data>
   <data name="Incident report" xml:space="preserve">
     <value>Rapport d'incident</value>
   </data>
   <data name="Incident report for {0}" xml:space="preserve">
     <value>Rapport d'incident de {0}</value>
+  </data>
+  <data name="Incident report for {0}: please read and sign" xml:space="preserve">
+    <value>Rapport d'incident de {0} : veuillez le lire et le signer</value>
   </data>
   <data name="Incident report not found" xml:space="preserve">
     <value>Rapport d'incident introuvable</value>
@@ -445,6 +493,9 @@
   <data name="Injury" xml:space="preserve">
     <value>Blessure</value>
   </data>
+  <data name="Injury: {0}" xml:space="preserve">
+    <value>Blessure : {0}</value>
+  </data>
   <data name="Inspection" xml:space="preserve">
     <value>Inspection</value>
   </data>
@@ -453,6 +504,9 @@
   </data>
   <data name="Keep me signed in on this device" xml:space="preserve">
     <value>Rester connecté sur cet appareil</value>
+  </data>
+  <data name="Keep this link to yourself: anyone with it sees your child's place." xml:space="preserve">
+    <value>Gardez ce lien pour vous : toute personne qui l'a voit la place de votre enfant.</value>
   </data>
   <data name="Last day" xml:space="preserve">
     <value>Dernier jour</value>
@@ -568,6 +622,9 @@
   <data name="Napped {0} to {1} ({2})." xml:space="preserve">
     <value>Sieste de {0} à {1} ({2}).</value>
   </data>
+  <data name="New message from {0} about {1}" xml:space="preserve">
+    <value>Nouveau message de {0} au sujet de {1}</value>
+  </data>
   <data name="New password" xml:space="preserve">
     <value>Nouveau mot de passe</value>
   </data>
@@ -576,6 +633,9 @@
   </data>
   <data name="New to {0}?" xml:space="preserve">
     <value>Nouveau sur {0}?</value>
+  </data>
+  <data name="Next: {0}'s enrollment forms for {1}" xml:space="preserve">
+    <value>Prochaine étape : les formulaires d'inscription de {0} pour {1}</value>
   </data>
   <data name="No announcements from the centre in the last {0} days." xml:space="preserve">
     <value>Aucune annonce du centre au cours des {0} derniers jours.</value>
@@ -652,11 +712,20 @@
   <data name="Only a child's guardian has email settings here." xml:space="preserve">
     <value>Seul le parent ou tuteur d'un enfant a des paramètres de courriel ici.</value>
   </data>
+  <data name="Open the link below to choose a password and finish." xml:space="preserve">
+    <value>Ouvrez le lien ci-dessous pour choisir un mot de passe et terminer.</value>
+  </data>
   <data name="or" xml:space="preserve">
     <value>ou</value>
   </data>
   <data name="Organisation" xml:space="preserve">
     <value>Organisation</value>
+  </data>
+  <data name="Owner" xml:space="preserve">
+    <value>Propriétaire</value>
+  </data>
+  <data name="Parent" xml:space="preserve">
+    <value>Parent</value>
   </data>
   <data name="Parent handbook" xml:space="preserve">
     <value>Manuel des parents</value>
@@ -733,6 +802,9 @@
   <data name="Planner" xml:space="preserve">
     <value>Planification</value>
   </data>
+  <data name="Please accept or decline by the end of {0}: {1}" xml:space="preserve">
+    <value>Veuillez accepter ou refuser d'ici la fin du {0} : {1}</value>
+  </data>
   <data name="Please bring {0}." xml:space="preserve">
     <value>Veuillez apporter {0}.</value>
   </data>
@@ -741,6 +813,12 @@
   </data>
   <data name="Please read and sign" xml:space="preserve">
     <value>Veuillez lire et signer</value>
+  </data>
+  <data name="Please read the report and sign it in Alaga:" xml:space="preserve">
+    <value>Veuillez lire le rapport et le signer dans Alaga :</value>
+  </data>
+  <data name="Please read the report and sign it: open Alaga and choose Incident reports on {0}'s page." xml:space="preserve">
+    <value>Veuillez lire le rapport et le signer : ouvrez Alaga et choisissez Rapports d'incident sur la page de {0}.</value>
   </data>
   <data name="Portfolio" xml:space="preserve">
     <value>Portfolio</value>
@@ -753,6 +831,9 @@
   </data>
   <data name="Read the {0} (PDF)" xml:space="preserve">
     <value>Lire « {0} » (PDF)</value>
+  </data>
+  <data name="Regional manager" xml:space="preserve">
+    <value>Gestionnaire régional</value>
   </data>
   <data name="Relationship to your child" xml:space="preserve">
     <value>Lien avec votre enfant</value>
@@ -774,6 +855,9 @@
   </data>
   <data name="Reset your password" xml:space="preserve">
     <value>Réinitialiser votre mot de passe</value>
+  </data>
+  <data name="Reset your {0} password" xml:space="preserve">
+    <value>Réinitialiser votre mot de passe {0}</value>
   </data>
   <data name="Room" xml:space="preserve">
     <value>Salle</value>
@@ -802,6 +886,18 @@
   <data name="Schedule" xml:space="preserve">
     <value>Horaire</value>
   </data>
+  <data name="See it on {0}'s page in Alaga." xml:space="preserve">
+    <value>Voyez-la sur la page de {0} dans Alaga.</value>
+  </data>
+  <data name="See it on {0}'s page in Alaga:" xml:space="preserve">
+    <value>Voyez-la sur la page de {0} dans Alaga :</value>
+  </data>
+  <data name="See them on {0}'s page in Alaga." xml:space="preserve">
+    <value>Voyez-les sur la page de {0} dans Alaga.</value>
+  </data>
+  <data name="See them on {0}'s page in Alaga:" xml:space="preserve">
+    <value>Voyez-les sur la page de {0} dans Alaga :</value>
+  </data>
   <data name="Seen by the centre's staff and {0}'s family only." xml:space="preserve">
     <value>Vu seulement par le personnel du centre et la famille de {0}.</value>
   </data>
@@ -813,6 +909,9 @@
   </data>
   <data name="Send the link" xml:space="preserve">
     <value>Envoyer le lien</value>
+  </data>
+  <data name="Sent at {0}." xml:space="preserve">
+    <value>Envoyé à {0}.</value>
   </data>
   <data name="Severe:" xml:space="preserve">
     <value>Grave :</value>
@@ -862,6 +961,12 @@
   <data name="Sleep check: {0}." xml:space="preserve">
     <value>Vérification du sommeil : {0}.</value>
   </data>
+  <data name="Someone asked to reset the password for your {0} account. If it was you, open the link below to choose a new one. It works for {1}." xml:space="preserve">
+    <value>Quelqu'un a demandé de réinitialiser le mot de passe de votre compte {0}. Si c'était vous, ouvrez le lien ci-dessous pour en choisir un nouveau. Il est valide pendant {1}.</value>
+  </data>
+  <data name="Someone, probably you, asked to create an organisation on {0} with this email address." xml:space="preserve">
+    <value>Quelqu'un, probablement vous, a demandé de créer une organisation sur {0} avec cette adresse courriel.</value>
+  </data>
   <data name="something else" xml:space="preserve">
     <value>autre chose</value>
   </data>
@@ -877,6 +982,9 @@
   <data name="Supply alert" xml:space="preserve">
     <value>Article à apporter</value>
   </data>
+  <data name="Supply alert for {0}" xml:space="preserve">
+    <value>Articles à apporter pour {0}</value>
+  </data>
   <data name="Supply alerts" xml:space="preserve">
     <value>Articles à apporter</value>
   </data>
@@ -891,6 +999,12 @@
   </data>
   <data name="Temperature {0} °C." xml:space="preserve">
     <value>Température {0} °C.</value>
+  </data>
+  <data name="Thank you for accepting the place at {0}. Open the link below to choose a password for your {1} account, then fill in and sign {2}'s enrollment forms. The link works for {3}." xml:space="preserve">
+    <value>Merci d'avoir accepté la place à {0}. Ouvrez le lien ci-dessous pour choisir un mot de passe pour votre compte {1}, puis remplissez et signez les formulaires d'inscription de {2}. Le lien est valide pendant {3}.</value>
+  </data>
+  <data name="Thank you for accepting the place at {0}. Sign in to {1} with your usual email and password, then fill in and sign {2}'s enrollment forms." xml:space="preserve">
+    <value>Merci d'avoir accepté la place à {0}. Connectez-vous à {1} avec votre courriel et votre mot de passe habituels, puis remplissez et signez les formulaires d'inscription de {2}.</value>
   </data>
   <data name="Thank you. Your signature is saved, and a copy of the signed report is kept in {0}'s file." xml:space="preserve">
     <value>Merci. Votre signature est enregistrée, et une copie du rapport signé est conservée dans le dossier de {0}.</value>
@@ -969,6 +1083,9 @@
   </data>
   <data name="The last day can't be before the first day." xml:space="preserve">
     <value>Le dernier jour ne peut pas être avant le premier jour.</value>
+  </data>
+  <data name="The link works once, for {0}." xml:space="preserve">
+    <value>Le lien fonctionne une seule fois, pendant {0}.</value>
   </data>
   <data name="The medication's name is longer than {0} characters." xml:space="preserve">
     <value>Le nom du médicament compte plus de {0} caractères.</value>
@@ -1051,6 +1168,12 @@
   <data name="tired" xml:space="preserve">
     <value>fatigué</value>
   </data>
+  <data name="To answer, open Alaga and choose Messages on your child's page." xml:space="preserve">
+    <value>Pour répondre, ouvrez Alaga et choisissez Messages sur la page de votre enfant.</value>
+  </data>
+  <data name="To answer, open the conversation in Alaga:" xml:space="preserve">
+    <value>Pour répondre, ouvrez la conversation dans Alaga :</value>
+  </data>
   <data name="to fill in and sign" xml:space="preserve">
     <value>à remplir et à signer</value>
   </data>
@@ -1114,6 +1237,9 @@
   <data name="What happened" xml:space="preserve">
     <value>Ce qui s'est passé</value>
   </data>
+  <data name="What happened: {0}" xml:space="preserve">
+    <value>Ce qui s'est passé : {0}</value>
+  </data>
   <data name="What staff should do (optional)" xml:space="preserve">
     <value>Ce que le personnel doit faire (facultatif)</value>
   </data>
@@ -1134,6 +1260,9 @@
   </data>
   <data name="Where" xml:space="preserve">
     <value>Où</value>
+  </data>
+  <data name="Where: {0}" xml:space="preserve">
+    <value>Où : {0}</value>
   </data>
   <data name="Who at the centre was told" xml:space="preserve">
     <value>Qui a été avisé au centre</value>
@@ -1165,8 +1294,26 @@
   <data name="you" xml:space="preserve">
     <value>vous</value>
   </data>
+  <data name="You already have an account with it: open the link below and sign in to add the new organisation to your account." xml:space="preserve">
+    <value>Vous avez déjà un compte avec cette adresse : ouvrez le lien ci-dessous et connectez-vous pour ajouter la nouvelle organisation à votre compte.</value>
+  </data>
   <data name="You already have {0} passkeys. Remove one first." xml:space="preserve">
     <value>Vous avez déjà {0} clés d'accès. Retirez-en une d'abord.</value>
+  </data>
+  <data name="You can also read it in Alaga, under My children." xml:space="preserve">
+    <value>Vous pouvez aussi le lire dans Alaga, sous Mes enfants.</value>
+  </data>
+  <data name="You can also read it in Alaga:" xml:space="preserve">
+    <value>Vous pouvez aussi le lire dans Alaga :</value>
+  </data>
+  <data name="You can also see it in Alaga, under My children." xml:space="preserve">
+    <value>Vous pouvez aussi le voir dans Alaga, sous Mes enfants.</value>
+  </data>
+  <data name="You can also see it in Alaga:" xml:space="preserve">
+    <value>Vous pouvez aussi le voir dans Alaga :</value>
+  </data>
+  <data name="You get this email at most once an hour. To stop it, open Email settings from My children in Alaga." xml:space="preserve">
+    <value>Vous recevez ce courriel au plus une fois par heure. Pour l'arrêter, ouvrez Paramètres de courriel à partir de Mes enfants dans Alaga.</value>
   </data>
   <data name="You have {0} passkeys, the most allowed. Remove one to add another." xml:space="preserve">
     <value>Vous avez {0} clés d'accès, le maximum permis. Retirez-en une pour en ajouter une autre.</value>
@@ -1183,6 +1330,9 @@
   <data name="You're signed out." xml:space="preserve">
     <value>Vous êtes déconnecté.</value>
   </data>
+  <data name="You've been added to {0} on {1}" xml:space="preserve">
+    <value>Vous avez été ajouté à {0} sur {1}</value>
+  </data>
   <data name="Your account isn't part of any organisation yet." xml:space="preserve">
     <value>Votre compte ne fait encore partie d'aucune organisation.</value>
   </data>
@@ -1192,11 +1342,17 @@
   <data name="Your child appears here from their first day at the centre." xml:space="preserve">
     <value>Votre enfant apparaîtra ici à partir de son premier jour au centre.</value>
   </data>
+  <data name="Your child is now on the centre's waitlist, at no cost. See their place on it here: {0}" xml:space="preserve">
+    <value>Votre enfant est maintenant sur la liste d'attente du centre, sans frais. Voyez sa place ici : {0}</value>
+  </data>
   <data name="Your child's names can be at most {0} characters each." xml:space="preserve">
     <value>Les noms de votre enfant peuvent compter au plus {0} caractères chacun.</value>
   </data>
   <data name="Your email settings are saved." xml:space="preserve">
     <value>Vos paramètres de courriel sont enregistrés.</value>
+  </data>
+  <data name="Your inquiry to {0}" xml:space="preserve">
+    <value>Votre demande à {0}</value>
   </data>
   <data name="Your name can be at most {0} characters." xml:space="preserve">
     <value>Votre nom peut compter au plus {0} caractères.</value>
@@ -1219,26 +1375,68 @@
   <data name="{0} 1 month" xml:space="preserve">
     <value>{0} et 1 mois</value>
   </data>
+  <data name="{0} added you to {1} as {2}. Sign in with your usual email and password." xml:space="preserve">
+    <value>{0} vous a ajouté à {1} en tant que {2}. Connectez-vous avec votre courriel et votre mot de passe habituels.</value>
+  </data>
   <data name="{0} and {1}" xml:space="preserve">
     <value>{0} et {1}</value>
+  </data>
+  <data name="{0} asks you to bring something for {1}:" xml:space="preserve">
+    <value>{0} vous demande d'apporter quelque chose pour {1} :</value>
   </data>
   <data name="{0} at {1}" xml:space="preserve">
     <value>{0} à {1}</value>
   </data>
+  <data name="{0} at {1} sent this to every family at the centre:" xml:space="preserve">
+    <value>{0}, de {1}, a envoyé ceci à toutes les familles du centre :</value>
+  </data>
+  <data name="{0} at {1} sent this to the families in {2}:" xml:space="preserve">
+    <value>{0}, de {1}, a envoyé ceci aux familles de la salle {2} :</value>
+  </data>
+  <data name="{0} at {1} wrote about {2}:" xml:space="preserve">
+    <value>{0}, de {1}, a écrit au sujet de {2} :</value>
+  </data>
+  <data name="{0} changed a supply alert for {1}. It now says:" xml:space="preserve">
+    <value>{0} a modifié une demande d'articles pour {1}. Elle dit maintenant :</value>
+  </data>
   <data name="{0} days" xml:space="preserve">
     <value>{0} jours</value>
+  </data>
+  <data name="{0} for {1}" xml:space="preserve">
+    <value>{0} pour {1}</value>
   </data>
   <data name="{0} has the signed forms." xml:space="preserve">
     <value>{0} a les formulaires signés.</value>
   </data>
+  <data name="{0} has your inquiry about a place for your child. The centre will contact you." xml:space="preserve">
+    <value>{0} a reçu votre demande de place pour votre enfant. Le centre communiquera avec vous.</value>
+  </data>
   <data name="{0} home" xml:space="preserve">
     <value>Accueil de {0}</value>
+  </data>
+  <data name="{0} invited you to join {1} on {2} as {3}. Open the link below to choose a password and sign in. It works for {4}." xml:space="preserve">
+    <value>{0} vous invite à vous joindre à {1} sur {2} en tant que {3}. Ouvrez le lien ci-dessous pour choisir un mot de passe et vous connecter. Il est valide pendant {4}.</value>
+  </data>
+  <data name="{0} invited you to {1} on {2}" xml:space="preserve">
+    <value>{0} vous invite à {1} sur {2}</value>
+  </data>
+  <data name="{0} is offering {1} a place in {2} from {3}, {4}." xml:space="preserve">
+    <value>{0} offre à {1} une place dans la salle {2} à partir du {3}, {4}.</value>
+  </data>
+  <data name="{0} logged an incident involving {1} at {2}." xml:space="preserve">
+    <value>{0} a inscrit un incident concernant {1} à {2}.</value>
   </data>
   <data name="{0} months" xml:space="preserve">
     <value>{0} mois</value>
   </data>
+  <data name="{0} new photos of {1}" xml:space="preserve">
+    <value>{0} nouvelles photos de {1}</value>
+  </data>
   <data name="{0} on {1}" xml:space="preserve">
     <value>{0} le {1}</value>
+  </data>
+  <data name="{0} shared {1}." xml:space="preserve">
+    <value>{0} a partagé {1}.</value>
   </data>
   <data name="{0} to {1}" xml:space="preserve">
     <value>du {0} au {1}</value>
@@ -1248,6 +1446,9 @@
   </data>
   <data name="{0} {1} months" xml:space="preserve">
     <value>{0} et {1} mois</value>
+  </data>
+  <data name="{0}'s daily report for {1}" xml:space="preserve">
+    <value>Rapport quotidien de {0} pour le {1}</value>
   </data>
   <data name="{0}'s day" xml:space="preserve">
     <value>La journée de {0}</value>

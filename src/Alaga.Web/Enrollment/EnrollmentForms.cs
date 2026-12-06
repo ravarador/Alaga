@@ -291,6 +291,8 @@ public sealed class EnrollmentFormService(
             {
                 UserName = inquiry.ParentEmail, Email = inquiry.ParentEmail, EmailConfirmed = false,
                 DisplayName = inquiry.ParentName, CreatedAtUtc = now,
+                // Milestone 4.4: the account starts in the language of the family's inquiry.
+                Language = inquiry.Language,
             };
             var created = await userManager.CreateAsync(user);
             if (!created.Succeeded)
@@ -328,20 +330,19 @@ public sealed class EnrollmentFormService(
             {
                 var token = await userManager.GenerateUserTokenAsync(user, InvitationTokenProvider.ProviderName, InvitationTokenProvider.Purpose);
                 var link = InvitationLinks.Build(baseUri, inquiry.ParentEmail, token) + "&returnUrl=" + Uri.EscapeDataString(FormPath(form.Id));
-                await email.SendAsync(new EmailMessage(
+                await email.SendAsync(Alaga.Web.Localization.Languages.In(user.Language ?? inquiry.Language, () => new EmailMessage(
                     inquiry.ParentEmail,
-                    $"Next: {inquiry.ChildFirstName}'s enrollment forms for {offer.Centre.Name}",
-                    $"Thank you for accepting the place at {offer.Centre.Name}. Open the link below to choose a password for your "
-                    + $"{Product.Name} account, then fill in and sign {inquiry.ChildFirstName}'s enrollment forms. "
-                    + $"The link works for {InvitationTokenProviderOptions.LifespanText}.", link), cancellationToken);
+                    Words.Of("Next: {0}'s enrollment forms for {1}", inquiry.ChildFirstName, offer.Centre.Name),
+                    Words.Of("Thank you for accepting the place at {0}. Open the link below to choose a password for your {1} account, then fill in and sign {2}'s enrollment forms. The link works for {3}.",
+                        offer.Centre.Name, Product.Name, inquiry.ChildFirstName, Words.Of(InvitationTokenProviderOptions.LifespanText)), link)), cancellationToken);
             }
             else
             {
-                await email.SendAsync(new EmailMessage(
+                await email.SendAsync(Alaga.Web.Localization.Languages.In(user.Language ?? inquiry.Language, () => new EmailMessage(
                     inquiry.ParentEmail,
-                    $"Next: {inquiry.ChildFirstName}'s enrollment forms for {offer.Centre.Name}",
-                    $"Thank you for accepting the place at {offer.Centre.Name}. Sign in to {Product.Name} with your usual email and "
-                    + $"password, then fill in and sign {inquiry.ChildFirstName}'s enrollment forms.", formUrl), cancellationToken);
+                    Words.Of("Next: {0}'s enrollment forms for {1}", inquiry.ChildFirstName, offer.Centre.Name),
+                    Words.Of("Thank you for accepting the place at {0}. Sign in to {1} with your usual email and password, then fill in and sign {2}'s enrollment forms.",
+                        offer.Centre.Name, Product.Name, inquiry.ChildFirstName), formUrl)), cancellationToken);
             }
         }
         catch (Exception e) when (e is not OperationCanceledException)

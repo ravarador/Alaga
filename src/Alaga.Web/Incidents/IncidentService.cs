@@ -127,18 +127,18 @@ public sealed class IncidentService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var incident = await db.Incidents.SingleAsync(i => i.Id == incidentId, cancellationToken);
         var child = await db.Children.AsNoTracking().Include(c => c.Centre).SingleAsync(c => c.Id == incident.ChildId, cancellationToken);
-        var to = (await ReportSending.FamilyEmailsAsync(db, [child.Id], FamilyEmail.Incident, cancellationToken))[child.Id]
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [child.Id], FamilyEmail.Incident, cancellationToken))[child.Id]);
         var linkBase = configuration?[ScheduledReportSender.PublicBaseUrlSetting];
         var link = string.IsNullOrWhiteSpace(linkBase) ? null : linkBase.TrimEnd('/') + FamilyIncidentPath(child.Id, incident.Id);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
         var sent = 0;
-        foreach (var address in to)
+        foreach (var recipient in to)
         {
             try
             {
-                await email.SendAsync(Email(address, ShortName(child), child.Centre.Name, incident.ToRecord(), zone, link), cancellationToken);
+                await email.SendAsync(
+                    Alaga.Web.Localization.Languages.In(recipient.Language, () => Email(recipient.Email, ShortName(child), child.Centre.Name, incident.ToRecord(), zone, link)),
+                    cancellationToken);
                 sent++;
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -158,21 +158,21 @@ public sealed class IncidentService(
         var at = TimeZoneInfo.ConvertTime(incident.OccurredAtUtc, zone);
         var lines = new List<string>
         {
-            $"{centreName} logged an incident involving {childName} at {at.ToString("h:mm tt 'on' dddd, MMMM d", System.Globalization.CultureInfo.InvariantCulture)}.",
+            Words.Of("{0} logged an incident involving {1} at {2}.", centreName, childName, Dates.Format(at, "h:mm tt 'on' dddd, MMMM d")),
             "",
-            $"Where: {incident.Location}",
-            $"What happened: {incident.WhatHappened}",
-            $"Injury: {incident.Injury ?? "None"}",
+            Words.Of("Where: {0}", incident.Location),
+            Words.Of("What happened: {0}", incident.WhatHappened),
+            Words.Of("Injury: {0}", incident.Injury ?? Words.Of("None")),
         };
         if (incident.FirstAid is not null)
         {
-            lines.Add($"First aid given: {incident.FirstAid}");
+            lines.Add(Words.Of("First aid given: {0}", incident.FirstAid));
         }
         lines.Add("");
         lines.Add(link is null
-            ? $"Please read the report and sign it: open Alaga and choose Incident reports on {childName}'s page."
-            : "Please read the report and sign it in Alaga:");
-        return new EmailMessage(to, $"Incident report for {childName}: please read and sign", string.Join("\n", lines), link);
+            ? Words.Of("Please read the report and sign it: open Alaga and choose Incident reports on {0}'s page.", childName)
+            : Words.Of("Please read the report and sign it in Alaga:"));
+        return new EmailMessage(to, Words.Of("Incident report for {0}: please read and sign", childName), string.Join("\n", lines), link);
     }
 
     /// <summary>A child's incident reports as their guardian sees them, newest first; null when the child isn't theirs.</summary>

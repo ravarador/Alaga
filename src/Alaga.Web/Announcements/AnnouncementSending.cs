@@ -8,6 +8,7 @@ using Alaga.Web.Email;
 using Alaga.Web.Reports;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Announcements;
 
@@ -103,11 +104,9 @@ public static class AnnouncementSending
                 .Where(c => c.CentreId == announcement.CentreId && (announcement.RoomId == null || c.RoomId == announcement.RoomId))
                 .Select(c => c.Id)
                 .ToListAsync(cancellationToken);
-            var to = (await ReportSending.FamilyEmailsAsync(db, children, FamilyEmail.Announcement, cancellationToken))
+            var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, children, FamilyEmail.Announcement, cancellationToken))
                 .SelectMany(g => g)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Order(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+                .OrderBy(r => r.Email, StringComparer.OrdinalIgnoreCase));
             announcement.SentAtUtc = now;
             announcement.EmailCount = to.Count;
             announcement.Recipients.AddRange(children.Select(childId => new AnnouncementRecipient
@@ -143,7 +142,7 @@ public static class AnnouncementSending
                 : null;
             var zone = TimeZoneInfo.FindSystemTimeZoneById(announcement.TimeZoneId);
             var link = linkBase is null ? null : linkBase.TrimEnd('/') + Identity.AppAreas.FamilyPath;
-            emails.AddRange(to.Select(address => Email(address, announcement, centre.Name, room, zone, link)));
+            emails.AddRange(to.Select(r => Alaga.Web.Localization.Languages.In(r.Language, () => Email(r.Email, announcement, centre.Name, room, zone, link))));
         }
 
         var delivered = 0;
@@ -171,16 +170,18 @@ public static class AnnouncementSending
         var at = TimeZoneInfo.ConvertTime(announcement.SentAtUtc ?? announcement.CreatedAtUtc, zone);
         var lines = new List<string>
         {
-            $"{announcement.CreatedByName} at {centreName} sent this to {(roomName is null ? "every family at the centre" : $"the families in {roomName}")}:",
+            roomName is null
+                ? Words.Of("{0} at {1} sent this to every family at the centre:", announcement.CreatedByName, centreName)
+                : Words.Of("{0} at {1} sent this to the families in {2}:", announcement.CreatedByName, centreName, roomName),
             "",
             announcement.Title,
             "",
             announcement.Text,
             "",
-            $"Sent at {at.ToString("h:mm tt 'on' dddd, MMMM d", CultureInfo.InvariantCulture)}.",
+            Words.Of("Sent at {0}.", Dates.Format(at, "h:mm tt 'on' dddd, MMMM d")),
             link is null
-                ? "You can also see it in Alaga, under My children."
-                : "You can also see it in Alaga:",
+                ? Words.Of("You can also see it in Alaga, under My children.")
+                : Words.Of("You can also see it in Alaga:"),
         };
         return new EmailMessage(to, $"{centreName}: {announcement.Title}", string.Join("\n", lines), link);
     }

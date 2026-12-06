@@ -209,6 +209,8 @@ public sealed class InquiryService(
                 Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim(),
                 ReceivedAtUtc = time.GetUtcNow(),
                 PositionLinkHash = hash,
+                // Milestone 4.4: the language of the form, for the centre's later emails to the family.
+                Language = Alaga.Web.Localization.Languages.Current,
             });
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -218,11 +220,11 @@ public sealed class InquiryService(
             var link = WaitlistLinks.Build(baseUri, token);
             await email.SendAsync(new EmailMessage(
                 parentEmail,
-                $"Your inquiry to {centre.Name}",
-                $"{centre.Name} has your inquiry about a place for your child. The centre will contact you.\n\n"
-                + $"Your child is now on the centre's waitlist, at no cost. See their place on it here: {link}\n"
-                + "Keep this link to yourself: anyone with it sees your child's place.\n\n"
-                + "If you didn't send it, you can ignore this email.", link), cancellationToken);
+                Alaga.Ratios.Localization.Words.Of("Your inquiry to {0}", centre.Name),
+                Alaga.Ratios.Localization.Words.Of("{0} has your inquiry about a place for your child. The centre will contact you.", centre.Name) + "\n\n"
+                + Alaga.Ratios.Localization.Words.Of("Your child is now on the centre's waitlist, at no cost. See their place on it here: {0}", link) + "\n"
+                + Alaga.Ratios.Localization.Words.Of("Keep this link to yourself: anyone with it sees your child's place.") + "\n\n"
+                + Alaga.Ratios.Localization.Words.Of("If you didn't send it, you can ignore this email."), link), cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

@@ -53,6 +53,8 @@ public class LocalizationTests
                 Alaga.Web.Documents.DocumentService.NotYours,
                 Alaga.Web.Incidents.IncidentService.CantSee,
                 Alaga.Web.Messages.MessageService.CantSee,
+                InvitationTokenProviderOptions.LifespanText,
+                Alaga.Web.SignUp.SignUpService.LinkLifespanText,
             ]);
         var missing = keys.Where(k => !French.ContainsKey(k)).ToList();
         Assert.True(missing.Count == 0, "No French for:\n" + string.Join("\n", missing));

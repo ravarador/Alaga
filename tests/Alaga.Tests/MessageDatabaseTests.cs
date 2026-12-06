@@ -8,6 +8,7 @@ using Alaga.Web.Classroom;
 using Alaga.Web.Email;
 using Alaga.Web.Family;
 using Alaga.Web.Identity;
+using Alaga.Web.Localization;
 using Alaga.Web.Messages;
 using Alaga.Web.Photos;
 using Alaga.Web.Push;
@@ -226,6 +227,35 @@ public class MessageDatabaseTests(AspireAppFixture fixture)
         Assert.Empty((await store.LoadDayAsync()).UnreadMessages);
         Assert.Null(await director.SendFromCentreAsync(place.Maya.Id, "See you tomorrow."));
         Assert.Equal("Dana Director", (await director.ForCentreAsync(place.Maya.Id))![^1].SenderName);
+    }
+
+    [Fact]
+    public async Task EachGuardian_GetsTheReplyInTheirOwnLanguage()
+    {
+        // Milestone 4.4, task 3: Carlos chose French; Ana has never chosen, so hers is in English.
+        var place = await SavedPlaceAsync("Messages in two languages");
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            (await db.Users.SingleAsync(u => u.Id == place.Carlos.Id)).Language = "fr";
+            await db.SaveChangesAsync();
+        }
+        var outbox = new DevelopmentOutbox();
+        var director = MessagesFor(SignedInDatabase.Person(place.Organisation.Id, Role.Director, centreId: null, "Dana Director"), outbox, "https://alaga.example");
+
+        Assert.Null(await director.SendFromCentreAsync(place.Maya.Id, "See you tomorrow."));
+
+        var emails = outbox.Newest().Where(e => e.Subject.Contains(place.Centre.Name, StringComparison.Ordinal)).ToDictionary(e => e.To);
+        Assert.Equal(2, emails.Count);
+        var ana = emails[place.Ana.Email!];
+        Assert.Equal($"New message from {place.Centre.Name} about Maya", ana.Subject);
+        Assert.StartsWith($"Dana Director at {place.Centre.Name} wrote about Maya:\n\nSee you tomorrow.\n\nSent at ", ana.Body);
+        var carlos = emails[place.Carlos.Email!];
+        Assert.Equal($"Nouveau message de {place.Centre.Name} au sujet de Maya", carlos.Subject);
+        Assert.StartsWith($"Dana Director, de {place.Centre.Name}, a écrit au sujet de Maya :\n\nSee you tomorrow.\n\nEnvoyé à ", carlos.Body);
+        Assert.EndsWith("Pour répondre, ouvrez la conversation dans Alaga :", carlos.Body);
+        Assert.Equal(ana.Link, carlos.Link);
+        // The director's own page stays in English: the French was only for Carlos's email.
+        Assert.Equal("en", Languages.Current);
     }
 
     [Fact]

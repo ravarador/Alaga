@@ -81,12 +81,12 @@ public static class RoleNames
 {
     public static string Of(Role role) => role switch
     {
-        Role.Owner => "Owner",
-        Role.RegionalManager => "Regional manager",
-        Role.Director => "Director",
-        Role.Educator => "Educator",
-        Role.BillingAdmin => "Billing admin",
-        Role.Parent => "Parent",
+        Role.Owner => Alaga.Ratios.Localization.Words.Of("Owner"),
+        Role.RegionalManager => Alaga.Ratios.Localization.Words.Of("Regional manager"),
+        Role.Director => Alaga.Ratios.Localization.Words.Of("Director"),
+        Role.Educator => Alaga.Ratios.Localization.Words.Of("Educator"),
+        Role.BillingAdmin => Alaga.Ratios.Localization.Words.Of("Billing admin"),
+        Role.Parent => Alaga.Ratios.Localization.Words.Of("Parent"),
         _ => role.ToString(),
     };
 
@@ -94,7 +94,7 @@ public static class RoleNames
     public static string List(IEnumerable<string> names)
     {
         var all = names.ToList();
-        return all.Count <= 1 ? string.Concat(all) : string.Join(", ", all[..^1]) + " and " + all[^1];
+        return all.Count <= 1 ? string.Concat(all) : Alaga.Ratios.Localization.Words.Of("{0} and {1}", string.Join(", ", all[..^1]), all[^1]);
     }
 }
 
@@ -228,26 +228,30 @@ public sealed class InvitationService(
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        // Milestone 4.4: in the language the person chose, or else the one the inviter works in.
+        var language = user.Language ?? Localization.Languages.Current;
         // "as regional manager for Maple and Oak": the centres are named when there are several.
-        var asWhat = RoleNames.Of(role).ToLowerInvariant()
-            + (centreNames.Count > 1 ? " for " + RoleNames.List(centreNames.Select(c => c.Name)) : "");
+        string AsWhat() => centreNames.Count > 1
+            ? Alaga.Ratios.Localization.Words.Of("{0} for {1}", RoleNames.Of(role).ToLowerInvariant(), RoleNames.List(centreNames.Select(c => c.Name)))
+            : RoleNames.Of(role).ToLowerInvariant();
         var inviterName = AlagaClaims.DisplayNameOf(inviter);
         if (!user.EmailConfirmed)
         {
             var token = await userManager.GenerateUserTokenAsync(user, InvitationTokenProvider.ProviderName, InvitationTokenProvider.Purpose);
-            await email.SendAsync(new EmailMessage(
+            await email.SendAsync(Localization.Languages.In(language, () => new EmailMessage(
                 emailAddress,
-                $"{inviterName} invited you to {organisation.Name} on {Product.Name}",
-                $"{inviterName} invited you to join {organisation.Name} on {Product.Name} as {asWhat}. Open the link below to choose a password and sign in. It works for {InvitationTokenProviderOptions.LifespanText}.",
-                InvitationLinks.Build(baseUri, emailAddress, token)), cancellationToken);
+                Alaga.Ratios.Localization.Words.Of("{0} invited you to {1} on {2}", inviterName, organisation.Name, Product.Name),
+                Alaga.Ratios.Localization.Words.Of("{0} invited you to join {1} on {2} as {3}. Open the link below to choose a password and sign in. It works for {4}.",
+                    inviterName, organisation.Name, Product.Name, AsWhat(), Alaga.Ratios.Localization.Words.Of(InvitationTokenProviderOptions.LifespanText)),
+                InvitationLinks.Build(baseUri, emailAddress, token))), cancellationToken);
             return isNew ? InvitationOutcome.Invited : InvitationOutcome.InvitedAgain;
         }
 
-        await email.SendAsync(new EmailMessage(
+        await email.SendAsync(Localization.Languages.In(language, () => new EmailMessage(
             emailAddress,
-            $"You've been added to {organisation.Name} on {Product.Name}",
-            $"{inviterName} added you to {organisation.Name} as {asWhat}. Sign in with your usual email and password.",
-            baseUri.TrimEnd('/') + SignInEndpoints.SignInPath), cancellationToken);
+            Alaga.Ratios.Localization.Words.Of("You've been added to {0} on {1}", organisation.Name, Product.Name),
+            Alaga.Ratios.Localization.Words.Of("{0} added you to {1} as {2}. Sign in with your usual email and password.", inviterName, organisation.Name, AsWhat()),
+            baseUri.TrimEnd('/') + SignInEndpoints.SignInPath)), cancellationToken);
         return InvitationOutcome.RoleAdded;
     }
 }

@@ -8,6 +8,7 @@ using Alaga.Shared.Reports;
 using Alaga.Web.Email;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Reports;
 
@@ -122,7 +123,7 @@ public static class SupplyAlertSending
         var emails = new List<EmailMessage>();
         foreach (var entry in entries)
         {
-            var to = guardians[entry.ChildId].Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var to = FamilyRecipient.Distinct(guardians[entry.ChildId]);
             var row = new SupplyAlertSend
             {
                 Id = Guid.NewGuid(), OrganisationId = entry.OrganisationId, CentreId = entry.CentreId, ChildId = entry.ChildId,
@@ -150,8 +151,8 @@ public static class SupplyAlertSending
             var centre = centres[entry.CentreId];
             var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
             var link = linkBase is null ? null : linkBase.TrimEnd('/') + FamilyChildPath(entry.ChildId);
-            emails.AddRange(to.Select(address =>
-                Email(address, children[entry.ChildId], centre.Name, entry.ToRecord(), isUpdate: entry.ReplacesEntryId is not null, zone, link)));
+            emails.AddRange(to.Select(r => Alaga.Web.Localization.Languages.In(r.Language, () =>
+                Email(r.Email, children[entry.ChildId], centre.Name, entry.ToRecord(), isUpdate: entry.ReplacesEntryId is not null, zone, link))));
         }
 
         var sent = 0;
@@ -182,17 +183,17 @@ public static class SupplyAlertSending
         var lines = new List<string>
         {
             isUpdate
-                ? $"{centreName} changed a supply alert for {childName}. It now says:"
-                : $"{centreName} asks you to bring something for {childName}:",
+                ? Words.Of("{0} changed a supply alert for {1}. It now says:", centreName, childName)
+                : Words.Of("{0} asks you to bring something for {1}:", centreName, childName),
             "",
             ReportWords.Describe(alert, zone),
             "",
-            $"Sent at {at.ToString("h:mm tt 'on' dddd, MMMM d", CultureInfo.InvariantCulture)}.",
+            Words.Of("Sent at {0}.", Dates.Format(at, "h:mm tt 'on' dddd, MMMM d")),
             link is null
-                ? "You can also see it in Alaga, under My children."
-                : "You can also see it in Alaga:",
+                ? Words.Of("You can also see it in Alaga, under My children.")
+                : Words.Of("You can also see it in Alaga:"),
         };
-        return new EmailMessage(to, $"{(isUpdate ? "Changed supply alert" : "Supply alert")} for {childName}", string.Join("\n", lines), link);
+        return new EmailMessage(to, isUpdate ? Words.Of("Changed supply alert for {0}", childName) : Words.Of("Supply alert for {0}", childName), string.Join("\n", lines), link);
     }
 }
 
