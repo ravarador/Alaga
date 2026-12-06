@@ -414,6 +414,25 @@ public static class AuditWords
             }
             return ($"Usual week recorded: {currentName ?? "a child"}", weekDetails);
         }
+        if (entityType == "ChildMove")
+        {
+            // Milestone 4.3, task 3: "Move to another centre planned: Maya Santos", then "Moved to
+            // another centre" or "… cancelled". A move for today is planned and made in one save.
+            if (action == AuditAction.Added)
+            {
+                var moveDetails = new List<string>();
+                if (Value(changes, "MovesOn", "new") is { } movesOn)
+                {
+                    moveDetails.Add($"First day at the new centre: {movesOn}");
+                }
+                return (Value(changes, "MovedAtUtc", "new") is not null
+                    ? $"Moved to another centre: {currentName ?? "a child"}"
+                    : $"Move to another centre planned: {currentName ?? "a child"}", moveDetails);
+            }
+            return Value(changes, "CancelledAtUtc", "new") is not null
+                ? ($"Move to another centre cancelled: {currentName ?? "a child"}", [])
+                : ($"Moved to another centre: {currentName ?? "a child"}", []);
+        }
         if (entityType == "StaffShift")
         {
             // Milestone 3.4, task 2: "Shift planned: Grace Mensah", with the day, room and times.
@@ -1306,6 +1325,19 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 .Select(e => ("IncidentPdf", e.EntityId,
                     AuditWords.IdIn(e.Changes, "IncidentId") is { } incident && incidentChildren.TryGetValue(incident, out var child) ? (Guid?)child : null)));
         }
+        // A move to another centre is named by its child; a move made or cancelled records only
+        // what changed, so its child is the row's (Milestone 4.3, task 3).
+        var moveIds = batch.Where(e => e.EntityType == "ChildMove" && AuditWords.IdIn(e.Changes, "ChildId") is null)
+            .Select(e => Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null)
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+        var moveChildren = moveIds.Count > 0
+            ? await db.ChildMoves.Where(m => moveIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.ChildId, cancellationToken)
+            : [];
+        reportChildren.AddRange(batch.Where(e => e.EntityType == "ChildMove")
+            .Select(e => ("ChildMove", e.EntityId,
+                AuditWords.IdIn(e.Changes, "ChildId") ?? (Guid.TryParse(e.EntityId, out var id) && moveChildren.TryGetValue(id, out var child) ? child : (Guid?)null))));
         // A medication authorization, and a dose given under it, is named by its child and
         // medication, from the authorization, which is never deleted (Milestone 1.6, tasks 4 and 5).
         var medicationEntries = batch.Where(e => e.EntityType is "MedicationAuthorization" or "MedicationDose")
@@ -1420,6 +1452,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
             "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "ImmunizationRecord" or "ObservationChild" or "ChildSchedule" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
+            // A move belongs to both centres: shown to the managers of either (Milestone 4.3, task 3).
+            "ChildMove" => await db.ChildMoves.Where(m => m.Id == id)
+                .Select(m => (Guid?)(centres.Contains(m.FromCentreId) ? m.FromCentreId : m.ToCentreId))
+                .SingleOrDefaultAsync(cancellationToken),
             "Photo" => AuditWords.CentreIn(entry.Changes),
             "MessageThread" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.MessageThreads.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),

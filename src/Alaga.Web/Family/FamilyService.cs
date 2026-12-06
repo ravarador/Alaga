@@ -97,18 +97,26 @@ public sealed class FamilyService(
         }
         var child = links[0].Child;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        if (!await db.ReportSends.AnyAsync(s => s.ChildId == childId && s.Date == date, cancellationToken))
+        // The report is the centre's that sent it: a child who has since moved to another centre
+        // (Milestone 4.3, task 3) still sees the old centre's days as that centre recorded them.
+        var sentFrom = await db.ReportSends.AsNoTracking()
+            .Where(s => s.ChildId == childId && s.Date == date)
+            .OrderByDescending(s => s.SentAtUtc)
+            .Select(s => s.CentreId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (sentFrom == Guid.Empty)
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
+        var centre = await db.Centres.AsNoTracking().Where(c => c.Id == sentFrom).Select(c => new { c.Name, c.TimeZoneId }).SingleAsync(cancellationToken);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var (from, until) = Attendance.AttendanceService.DayInUtc(date, zone);
-        var entries = (await Reports.ReportService.EntriesInAsync(db, child.CentreId, from, until, cancellationToken))
+        var entries = (await Reports.ReportService.EntriesInAsync(db, sentFrom, from, until, cancellationToken))
             .Where(e => e.ChildId == childId)
             .Select(e => e with { RecordedBy = null });
         var photos = await SharedPhotosAsync(db, child, from, until, cancellationToken);
         return new FamilyReport(
-            childId, child.DisplayName, child.Centre.Name, date, zone, Alaga.Ratios.DailyReport.ForFamily(entries),
+            childId, child.DisplayName, centre.Name, date, zone, Alaga.Ratios.DailyReport.ForFamily(entries),
             photos.OrderBy(p => p.TakenAt).ToList());
     }
 
@@ -141,7 +149,8 @@ public sealed class FamilyService(
         Guid? photoId = null)
     {
         var query = db.Photos.AsNoTracking()
-            .Where(p => p.CentreId == child.CentreId && p.TakenAtUtc >= from && p.TakenAtUtc < until)
+            // Any centre's: a child's photos go with them when they move (Milestone 4.3, task 3).
+            .Where(p => p.TakenAtUtc >= from && p.TakenAtUtc < until)
             .Where(p => p.Tags.Any(t => t.ChildId == child.Id));
         if (photoId is { } id)
         {

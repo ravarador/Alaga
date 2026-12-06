@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206133058_SignUpRequests";
+    public override string LastMigrationId => "20261206153120_ChildMoves";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -570,6 +570,79 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OrganisationId", "ContactId");
 
                 b.ToTable("ChildContacts");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ChildMove", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("CancelledAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CancelledByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("FromCentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("MovedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateOnly>("MovesOn")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("ToCentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ToRoomId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChildId")
+                    .IsUnique()
+                    .HasDatabaseName("IX_ChildMoves_OnePending")
+                    .HasFilter("[MovedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL");
+
+                b.HasIndex("MovesOn")
+                    .HasFilter("[MovedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.HasIndex("OrganisationId", "FromCentreId");
+
+                b.HasIndex("OrganisationId", "ToCentreId");
+
+                b.HasIndex("ToCentreId", "ToRoomId");
+
+                b.ToTable("ChildMoves", t =>
+                    {
+                        t.HasTrigger("TR_ChildMoves_Stays");
+
+                        t.HasCheckConstraint("CK_ChildMoves_AnotherCentre", "[FromCentreId] <> [ToCentreId]");
+
+                        t.HasCheckConstraint("CK_ChildMoves_MadeOrCancelled", "([MovedAtUtc] IS NULL OR [CancelledAtUtc] IS NULL) AND (([CancelledAtUtc] IS NULL AND [CancelledByName] IS NULL) OR ([CancelledAtUtc] IS NOT NULL AND LEN([CancelledByName]) > 0))");
+
+                        t.HasCheckConstraint("CK_ChildMoves_RecordedByName", "LEN([RecordedByName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.ChildSchedule", b =>
@@ -3905,6 +3978,51 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Child");
 
                 b.Navigation("Contact");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ChildMove", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", "Child")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", "FromCentre")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "FromCentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", "ToCentre")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ToCentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Room", "ToRoom")
+                    .WithMany()
+                    .HasForeignKey("ToCentreId", "ToRoomId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Child");
+
+                b.Navigation("FromCentre");
+
+                b.Navigation("ToCentre");
+
+                b.Navigation("ToRoom");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.ChildSchedule", b =>
