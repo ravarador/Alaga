@@ -181,7 +181,16 @@ else
                         @onclick="() => bulkReport = !bulkReport">Add to the report of selected</button>
                 <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(photoForm ? "true" : "false")"
                         @onclick="() => TogglePhotoForm()">Add a photo of selected</button>
+                <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(observationForm ? "true" : "false")"
+                        @onclick="ToggleObservationForm">Log an observation of selected</button>
             </div>
+            @if (observationForm && selected.Count > 0)
+            {
+                var observed = state.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
+                <ObservationForm Children="observed.Select(r => r.Child).ToList()"
+                                 NotCheckedIn="observed.Where(r => !state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
+                                 Busy="savingObservation" OnSave="draft => SaveObservationAsync(draft, room)" OnCancel="() => observationForm = false" />
+            }
             @if (photoForm && selected.Count > 0)
             {
                 var chosen = state.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
@@ -329,6 +338,8 @@ else
     private bool bulkReport;
     private bool photoForm;
     private bool savingPhoto;
+    private bool observationForm;
+    private bool savingObservation;
     private DateTimeOffset loadedAt;
     private ITimer? ticker;
     private IDisposable? watcher;
@@ -545,6 +556,7 @@ else
         selected.Clear();
         bulkReport = false;
         photoForm = false;
+        observationForm = false;
         reportFor = null;
         incidentFor = null;
         medicationFor = null;
@@ -817,7 +829,71 @@ else
     {
         photoForm = !photoForm;
         bulkReport = false;
+        observationForm = false;
         message = null;
+    }
+
+    private void ToggleObservationForm()
+    {
+        observationForm = !observationForm;
+        photoForm = false;
+        bulkReport = false;
+        message = null;
+    }
+
+    /// <summary>
+    /// Sends an observation of the selected children (Milestone 3.1, task 2), with its photo when
+    /// one was taken, and waits for the answer: observations aren't queued like entries. The form
+    /// stays open with what was written when it isn't saved.
+    /// </summary>
+    private async Task SaveObservationAsync(ObservationForm.ObservationDraft draft, ClassroomRoom room)
+    {
+        var children = state!.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).Select(r => r.Child).ToList();
+        if (children.Count == 0)
+        {
+            message = "Select the children you saw.";
+            return;
+        }
+        savingObservation = true;
+        try
+        {
+            var now = Time.GetUtcNow();
+            var childIds = children.Select(c => c.Id).ToList();
+            var photo = draft.Image is { } image
+                ? new ClassroomPhotoUpload(Guid.NewGuid(), now, room.Id, childIds, null, image)
+                : null;
+            var result = await Store.SaveObservationAsync(new ClassroomObservation(
+                Guid.NewGuid(), now, room.Id, childIds, draft.Text, draft.Foundations, draft.SharedWithFamily, photo));
+            if (!result.Saved)
+            {
+                message = $"The observation wasn't saved: {result.Reason}";
+                return;
+            }
+            message = $"Observation logged for {string.Join(", ", children.Select(c => c.Name))}."
+                + (draft.SharedWithFamily ? " Shared with the family." : "")
+                + (photo is null ? "" : " The photo is in their report.")
+                + (photo is not null && children.Where(c => c.NoPhotos).Select(c => c.Name).ToList() is { Count: > 0 } noConsent
+                    ? $" It isn't shared with families: {string.Join(", ", noConsent)} {(noConsent.Count == 1 ? "has" : "have")} no photo consent."
+                    : "");
+            selected.Clear();
+            observationForm = false;
+            if (photo is not null)
+            {
+                await LoadAsync();
+            }
+        }
+        catch (ClassroomLockedException locked)
+        {
+            await LockedAsync(locked);
+        }
+        catch (Exception)
+        {
+            message = "The observation wasn't saved: no connection to the server. Observations need a connection; try again when it's back.";
+        }
+        finally
+        {
+            savingObservation = false;
+        }
     }
 
     /// <summary>

@@ -100,6 +100,9 @@ public sealed class ApiClassroomStore : IClassroomStore
     public Task<ClassroomSaveResult> SaveDoseAsync(MedicationDoseRecord dose, CancellationToken cancellationToken = default) =>
         SaveAsync(HttpMethod.Post, "/doses", dose, cancellationToken);
 
+    public Task<ClassroomSaveResult> SaveObservationAsync(ClassroomObservation observation, CancellationToken cancellationToken = default) =>
+        SaveAsync(HttpMethod.Post, "/observations", observation, cancellationToken);
+
     /// <summary>
     /// Calls when a push notification reaches the app (task 6): today, a family's message. Other
     /// tablets' check-ins send no push, so the room screen also loads the day again after each send

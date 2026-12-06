@@ -1,0 +1,59 @@
+.observation-form {
+    flex-basis: 100%;
+    display: grid;
+    gap: 0.4rem;
+    max-width: 36rem;
+    border: 2px solid #0969da;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0;
+    background: #fff;
+}
+
+.observation-form p {
+    margin: 0;
+}
+
+.observation-form fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    border: 1px solid #d0d7de;
+    border-radius: 4px;
+    margin: 0;
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.5rem;
+}
+
+.check input {
+    width: 1.4rem;
+    height: 1.4rem;
+}
+
+.no-photos-warning {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid #8250df;
+    border-radius: 4px;
+    background: #fbefff;
+    color: #6639ba;
+    font-weight: 600;
+}
+
+.observation-form-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.muted {
+    color: #57606a;
+}
+
+.error {
+    color: #cf222e;
+    margin: 0;
+}

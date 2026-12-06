@@ -1,9 +1,14 @@
 using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
+using Alaga.Shared.Classroom;
+using Alaga.Shared.Observations;
+using Alaga.Web.Attendance;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Photos;
+using Alaga.Web.Tablets;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.Web.Observations;
@@ -28,59 +33,6 @@ public sealed record ChildObservations(
 public sealed record ObservationInput(
     IReadOnlyList<Guid> ChildIds, DateOnly? ObservedOn, string? Text, LearningFoundation Foundations, Guid? PhotoId, bool SharedWithFamily);
 
-/// <summary>The rules for an observation (Milestone 3.1, task 1).</summary>
-public static class ObservationRules
-{
-    /// <summary>How far back a photo can be chosen for an observation. Alaga's choice.</summary>
-    public const int PhotoDays = 14;
-
-    /// <summary>The four foundations, in the document's order.</summary>
-    public static readonly IReadOnlyList<LearningFoundation> Foundations =
-        [LearningFoundation.Belonging, LearningFoundation.WellBeing, LearningFoundation.Engagement, LearningFoundation.Expression];
-
-    /// <summary>How a foundation is written.</summary>
-    public static string Describe(LearningFoundation foundation) => foundation switch
-    {
-        LearningFoundation.Belonging => "Belonging",
-        LearningFoundation.WellBeing => "Well-being",
-        LearningFoundation.Engagement => "Engagement",
-        LearningFoundation.Expression => "Expression",
-        _ => throw new ArgumentOutOfRangeException(nameof(foundation), foundation, null),
-    };
-
-    /// <summary>The foundations an observation shows, in order: "Belonging, Expression".</summary>
-    public static string List(LearningFoundation foundations) =>
-        string.Join(", ", Foundations.Where(f => foundations.HasFlag(f)).Select(Describe));
-
-    /// <summary>What is wrong with an observation to log, in the form's order, or nothing.</summary>
-    public static IReadOnlyList<string> Check(DateOnly? observedOn, string? text, LearningFoundation foundations, DateOnly today)
-    {
-        var problems = new List<string>();
-        if (observedOn is null)
-        {
-            problems.Add("Choose the day you saw it.");
-        }
-        else if (observedOn > today)
-        {
-            problems.Add("The day can't be in the future.");
-        }
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            problems.Add("Write what you saw.");
-        }
-        else if (text.Trim().Length > Observation.MaxTextLength)
-        {
-            problems.Add($"What you saw can be at most {Observation.MaxTextLength} characters.");
-        }
-        if ((foundations & ~(LearningFoundation.Belonging | LearningFoundation.WellBeing | LearningFoundation.Engagement | LearningFoundation.Expression)) != 0
-            || foundations == LearningFoundation.None)
-        {
-            problems.Add("Choose at least one foundation it shows.");
-        }
-        return problems;
-    }
-}
-
 /// <summary>
 /// Observations (Milestone 3.1, task 1). The centre's staff (educators, directors and above) log
 /// what they saw one or more children do, tagged to the foundations of "How does learning happen?",
@@ -90,9 +42,16 @@ public sealed class ObservationService(IDbContextFactory<AlagaDbContext> dbFacto
 {
     public const string NotFound = "That child wasn't found.";
 
-    private static readonly TimeZoneInfo Ontario = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
+    /// <summary>The day at the centre now, in its own time zone.</summary>
+    private async Task<DateOnly> TodayAtAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken) =>
+        DayAt(time.GetUtcNow(), await ZoneOfAsync(db, centreId, cancellationToken));
 
-    private DateOnly Today() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Ontario).DateTime);
+    private static DateOnly DayAt(DateTimeOffset instant, TimeZoneInfo zone) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime);
+
+    private static async Task<TimeZoneInfo> ZoneOfAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken) =>
+        TimeZoneInfo.FindSystemTimeZoneById(
+            await db.Centres.AsNoTracking().Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken));
 
     /// <summary>A child's observations and what is needed to log one, or null when the person can't see the child.</summary>
     public async Task<ChildObservations?> ForChildAsync(Guid childId, CancellationToken cancellationToken = default)
@@ -125,7 +84,7 @@ public sealed class ObservationService(IDbContextFactory<AlagaDbContext> dbFacto
             .ToDictionaryAsync(c => c.Id, c => c.FirstName + " " + c.LastName, cancellationToken);
         var user = currentUser.User;
         return new ChildObservations(
-            child.Id, child.DisplayName, Today(), classmates,
+            child.Id, child.DisplayName, await TodayAtAsync(db, child.CentreId, cancellationToken), classmates,
             photos.Select(p => new ObservationPhotoChoice(p.Id, photoLinks.For(user, child.OrganisationId, p.Id), p.TakenAtUtc, p.Caption)).ToList(),
             observations.Select(o => new ObservationRow(
                 o.Id, o.ObservedOn, o.Text, o.Foundations,
@@ -150,7 +109,7 @@ public sealed class ObservationService(IDbContextFactory<AlagaDbContext> dbFacto
         {
             return [NotFound];
         }
-        var problems = ObservationRules.Check(input.ObservedOn, input.Text, input.Foundations, Today()).ToList();
+        var problems = ObservationRules.Check(input.ObservedOn, input.Text, input.Foundations, await TodayAtAsync(db, centreIds[0], cancellationToken)).ToList();
         if (input.PhotoId is { } photoId
             && !await db.PhotoTags.AnyAsync(t => t.PhotoId == photoId && childIds.Contains(t.ChildId) && t.Photo.CentreId == centreIds[0], cancellationToken))
         {
@@ -160,7 +119,7 @@ public sealed class ObservationService(IDbContextFactory<AlagaDbContext> dbFacto
         {
             return problems;
         }
-        var name = AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } shown ? shown : "Someone";
+        var name = await NameOfAsync(db, cancellationToken);
         var observation = new Observation
         {
             Id = Guid.NewGuid(),
@@ -173,7 +132,7 @@ public sealed class ObservationService(IDbContextFactory<AlagaDbContext> dbFacto
             SharedWithFamily = input.SharedWithFamily,
             RecordedAtUtc = time.GetUtcNow(),
             RecordedByUserId = AlagaClaims.UserIdOf(currentUser.User),
-            RecordedByName = name[..Math.Min(name.Length, Observation.MaxNameLength)],
+            RecordedByName = name,
         };
         observation.Children.AddRange(childIds.Select(id => new ObservationChild
         {
@@ -182,6 +141,119 @@ public sealed class ObservationService(IDbContextFactory<AlagaDbContext> dbFacto
         db.Observations.Add(observation);
         await db.SaveChangesAsync(cancellationToken);
         return [];
+    }
+
+    /// <summary>
+    /// Logs an observation sent from a classroom tablet (Milestone 3.1, task 2), on the same rules
+    /// as <see cref="AddAsync"/>: the children are at the tablet's centre, and the day is the
+    /// centre's local day when it was seen. A new photo goes first through the photo rules
+    /// (<see cref="ClassroomPhotoService"/>), so it is of children checked in that day. Sending the
+    /// same observation again is safe. Null when saved; otherwise what is wrong, in words.
+    /// </summary>
+    public async Task<string?> RecordAsync(
+        Guid centreId, ClassroomObservation record, ClassroomPhotoService? photos, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        var user = currentUser.User;
+        if (!ChildrenAccess.CanSee(user, centreId) && TabletClaims.CentreIdOf(user) != centreId)
+        {
+            return "You can't log observations at this centre.";
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (await db.Observations.AsNoTracking().SingleOrDefaultAsync(o => o.Id == record.Id, cancellationToken) is { } stored)
+        {
+            return stored.CentreId == centreId ? null : AlreadyUsed;
+        }
+        var childIds = record.ChildIds.Distinct().ToList();
+        if (childIds.Count == 0)
+        {
+            return "Choose the children you saw.";
+        }
+        var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
+        if (centre is null)
+        {
+            return "Centre not found.";
+        }
+        if (await db.Children.CountAsync(c => childIds.Contains(c.Id) && c.CentreId == centreId, cancellationToken) != childIds.Count)
+        {
+            return "A child in the observation isn't at this centre.";
+        }
+        var now = time.GetUtcNow();
+        if (record.ObservedAtUtc > now + AttendanceService.MaxClockAhead)
+        {
+            return "The observation's time is later than now. Check the device's clock.";
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var day = DayAt(record.ObservedAtUtc, zone);
+        var problems = ObservationRules.Check(day, record.Text, record.Foundations, DayAt(now + AttendanceService.MaxClockAhead, zone));
+        if (problems.Count > 0)
+        {
+            return string.Join(" ", problems);
+        }
+
+        Guid? photoId = null;
+        if (record.Photo is { } photo)
+        {
+            if (photos is null)
+            {
+                return "Photos aren't available here.";
+            }
+            // The photo is of the children in the observation, whatever the tablet tagged.
+            var saved = await photos.SaveAsync(centreId, photo with { ChildIds = childIds, RoomId = record.RoomId ?? photo.RoomId }, cancellationToken);
+            if (saved.Outcome == AttendanceOutcome.Refused)
+            {
+                return saved.Reason ?? "The photo was refused.";
+            }
+            photoId = photo.Id;
+        }
+
+        var name = await NameOfAsync(db, cancellationToken);
+        var observation = new Observation
+        {
+            Id = record.Id,
+            OrganisationId = centre.OrganisationId,
+            CentreId = centreId,
+            ObservedOn = day,
+            Text = record.Text.Trim(),
+            Foundations = record.Foundations,
+            PhotoId = photoId,
+            SharedWithFamily = record.SharedWithFamily,
+            RecordedAtUtc = now,
+            RecordedByUserId = AlagaClaims.UserIdOf(user),
+            RecordedByName = name,
+        };
+        observation.Children.AddRange(childIds.Select(id => new ObservationChild
+        {
+            Id = Guid.NewGuid(), OrganisationId = observation.OrganisationId, ObservationId = observation.Id, ChildId = id,
+        }));
+        db.Observations.Add(observation);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2627 })
+        {
+            // 2627: the same observation arrived twice at once and the other send stored it first,
+            // or another organisation used the id.
+            await using var again = await dbFactory.CreateDbContextAsync(cancellationToken);
+            return await again.Observations.AsNoTracking().AnyAsync(o => o.Id == record.Id && o.CentreId == centreId, cancellationToken)
+                ? null
+                : AlreadyUsed;
+        }
+        return null;
+    }
+
+    private const string AlreadyUsed = "Another observation was already stored with this id.";
+
+    /// <summary>Who is logging: the staff member who unlocked the tablet, or the signed-in person.</summary>
+    private async Task<string> NameOfAsync(AlagaDbContext db, CancellationToken cancellationToken)
+    {
+        var user = currentUser.User;
+        var name = TabletClaims.StaffMemberIdOf(user) is { } staffId
+            ? await db.Staff.AsNoTracking().Where(s => s.Id == staffId).Select(s => s.FullName).SingleOrDefaultAsync(cancellationToken)
+            : AlagaClaims.DisplayNameOf(user);
+        name = string.IsNullOrWhiteSpace(name) ? "A staff member" : name.Trim();
+        return name.Length <= Observation.MaxNameLength ? name : name[..Observation.MaxNameLength];
     }
 
     /// <summary>Shares an observation with the families of the children in it, or stops sharing it. False when not found.</summary>

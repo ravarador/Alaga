@@ -1,0 +1,134 @@
+@using Alaga.Data.Entities
+@using Alaga.Shared.Observations
+@using Microsoft.AspNetCore.Components.Forms
+
+@* Milestone 3.1, task 2: an observation of the selected children, logged from the room screen,
+   with what the educator saw, the foundations of "How does learning happen?" it shows, a new photo
+   from the tablet's camera if they want one, and whether the families see it. Observations need a
+   connection, like photos, so the screen waits for the server's answer. A photo can only be of
+   children checked in today (Milestone 1.4, task 2), so it is offered only when all of them are. *@
+
+<section class="observation-form" data-testid="tablet-observation-form" aria-label="Log an observation">
+    <p>Of: <strong data-testid="tablet-observation-children">@string.Join(", ", Children.Select(c => c.Name))</strong></p>
+
+    <label for="@($"{IdPrefix}-text")">What you saw</label>
+    <textarea id="@($"{IdPrefix}-text")" rows="4" maxlength="@ObservationRules.MaxTextLength" @bind="text" disabled="@Busy"></textarea>
+
+    <fieldset>
+        <legend>Foundations it shows</legend>
+        @foreach (var foundation in ObservationRules.Foundations)
+        {
+            <label class="check">
+                <input type="checkbox" checked="@foundations.HasFlag(foundation)" disabled="@Busy"
+                       @onchange="e => Toggle(foundation, e.Value is true)" />
+                @ObservationRules.Describe(foundation)
+            </label>
+        }
+    </fieldset>
+
+    @if (NotCheckedIn.Count == 0)
+    {
+        <label for="@($"{IdPrefix}-photo")">Photo (optional): take or choose one</label>
+        <InputFile id="@($"{IdPrefix}-photo")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
+        @if (fileName is not null)
+        {
+            <span class="muted" data-testid="tablet-observation-photo-chosen">@fileName</span>
+            @if (NoPhotos.Count > 0)
+            {
+                <p class="no-photos-warning" role="alert" data-testid="tablet-observation-no-consent">
+                    @Names(NoPhotos) @(NoPhotos.Count == 1 ? "has" : "have") no photo consent: the photo won't be shared with any family.
+                </p>
+            }
+        }
+    }
+    else
+    {
+        <p class="muted" data-testid="tablet-observation-no-photo">
+            No photo: @Names(NotCheckedIn) @(NotCheckedIn.Count == 1 ? "isn't" : "aren't") checked in today.
+        </p>
+    }
+
+    <label class="check">
+        <input type="checkbox" @bind="shared" disabled="@Busy" />
+        Share with the family
+    </label>
+
+    @if (problems.Count > 0)
+    {
+        <ul class="error" role="alert" data-testid="tablet-observation-problems">
+            @foreach (var problem in problems)
+            {
+                <li>@problem</li>
+            }
+        </ul>
+    }
+    <div class="observation-form-actions">
+        <button type="button" disabled="@Busy" @onclick="SaveAsync">@(Busy ? "Saving the observation…" : "Log the observation")</button>
+        <button type="button" class="secondary" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+    </div>
+</section>
+
+@code {
+    [Parameter] public string IdPrefix { get; set; } = "tablet-observation";
+
+    /// <summary>The children the observation is of.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ClassroomChild> Children { get; set; } = [];
+
+    /// <summary>Those of <see cref="Children"/> not checked in today: with any, no photo is offered.</summary>
+    [Parameter] public IReadOnlyList<ClassroomChild> NotCheckedIn { get; set; } = [];
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback<ObservationDraft> OnSave { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback OnCancel { get; set; }
+
+    private IReadOnlyList<ClassroomChild> NoPhotos => Children.Where(c => c.NoPhotos).ToList();
+
+    private string? text;
+    private LearningFoundation foundations;
+    private bool shared;
+    private byte[]? image;
+    private string? fileName;
+    private List<string> problems = [];
+
+    private static string Names(IEnumerable<ClassroomChild> children) => string.Join(", ", children.Select(c => c.Name));
+
+    private void Toggle(LearningFoundation foundation, bool on) =>
+        foundations = on ? foundations | foundation : foundations & ~foundation;
+
+    private async Task ChosenAsync(InputFileChangeEventArgs e)
+    {
+        problems = [];
+        image = null;
+        fileName = null;
+        var file = e.File;
+        if (file.Size > PhotoForm.MaxUploadBytes)
+        {
+            problems = [$"The photo is larger than {PhotoForm.MaxUploadBytes / 1024 / 1024} MB."];
+            return;
+        }
+        using var buffer = new MemoryStream();
+        await using (var stream = file.OpenReadStream(PhotoForm.MaxUploadBytes))
+        {
+            await stream.CopyToAsync(buffer);
+        }
+        image = buffer.ToArray();
+        fileName = file.Name;
+    }
+
+    private async Task SaveAsync()
+    {
+        // The day is today on the tablet, so only the text and the foundations can be wrong here.
+        var today = DateOnly.MinValue;
+        problems = ObservationRules.Check(today, text, foundations, today).ToList();
+        if (problems.Count > 0)
+        {
+            return;
+        }
+        await OnSave.InvokeAsync(new ObservationDraft(text!.Trim(), foundations, shared, NotCheckedIn.Count == 0 ? image : null));
+    }
+
+    /// <summary>What the form hands the room screen to send.</summary>
+    public sealed record ObservationDraft(string Text, LearningFoundation Foundations, bool SharedWithFamily, byte[]? Image);
+}

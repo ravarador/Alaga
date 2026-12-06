@@ -3,24 +3,10 @@ using Alaga.Data.Tenancy;
 namespace Alaga.Data.Entities;
 
 /// <summary>
-/// The four foundations of "How does learning happen? Ontario's pedagogy for the early years"
-/// (ontario.ca, read Dec 6, 2026). An observation shows one or more.
-/// </summary>
-[Flags]
-public enum LearningFoundation
-{
-    None = 0,
-    Belonging = 1,
-    WellBeing = 2,
-    Engagement = 4,
-    Expression = 8,
-}
-
-/// <summary>
 /// What an educator saw one or more children do (Milestone 3.1, task 1): the day, the text, the
 /// foundations it shows, an optional photo of those children, and whether the families see it. It
-/// builds each child's portfolio. Staff may change the text, foundations and sharing later; the
-/// audit log keeps what it said before.
+/// builds each child's portfolio. The screens change only whether it is shared, later; the audit
+/// log keeps each change.
 /// </summary>
 public class Observation : ITenantOwned
 {

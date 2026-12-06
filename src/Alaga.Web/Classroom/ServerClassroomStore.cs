@@ -32,7 +32,8 @@ public sealed class ServerClassroomStore(
     ClassroomPhotoService? classroomPhotos = null,
     Messages.MessageService? messages = null,
     Incidents.IncidentService? incidents = null,
-    Medications.MedicationService? medications = null) : IClassroomStore
+    Medications.MedicationService? medications = null,
+    Observations.ObservationService? observations = null) : IClassroomStore
 {
     private const string LockedMessage = "This tablet was locked or is no longer registered.";
 
@@ -237,6 +238,20 @@ public sealed class ServerClassroomStore(
             return ClassroomSaveResult.Refuse("Medication isn't available here.");
         }
         return await medications.RecordDoseAsync(centreId, dose, cancellationToken) is { } problem
+            ? ClassroomSaveResult.Refuse(problem)
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>An observation (Milestone 3.1, task 2), through <see cref="Observations.ObservationService"/>.</summary>
+    public async Task<ClassroomSaveResult> SaveObservationAsync(ClassroomObservation observation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(observation);
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (observations is null)
+        {
+            return ClassroomSaveResult.Refuse("Observations aren't available here.");
+        }
+        return await observations.RecordAsync(centreId, observation, classroomPhotos, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)
             : ClassroomSaveResult.Ok;
     }
