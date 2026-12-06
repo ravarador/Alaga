@@ -1,0 +1,161 @@
+@using Alaga.Web.Children
+@inject ChildScheduleService Schedules
+
+@* Milestone 3.4, task 1: the days a child usually comes and the local times they arrive and
+   leave, on the child's office page. Everyone who sees the child reads it; the centre's managers
+   record a new week from a given day. The staff schedule is checked against it. *@
+
+<section aria-labelledby="usual-week-heading" data-testid="child-usual-week">
+    <h2 id="usual-week-heading">Usual week</h2>
+    @if (week is null)
+    {
+        <p class="muted">Loading the usual week…</p>
+    }
+    else
+    {
+        @if (week.Current is { } current)
+        {
+            <p data-testid="usual-week-current">@UsualWeekRules.Describe(current.Days).</p>
+        }
+        else
+        {
+            <p data-testid="usual-week-current">No usual week on file, so the staff schedule can't count @week.ChildName.</p>
+        }
+        @if (week.Next is { } next)
+        {
+            <p data-testid="usual-week-next">From @UsualWeekRules.Day(next.StartsOn): @UsualWeekRules.Describe(next.Days).</p>
+        }
+        @if (week.History.Count > 0)
+        {
+            <details data-testid="usual-week-history">
+                <summary>Everything recorded (@week.History.Count)</summary>
+                <ul class="consent-history">
+                    @foreach (var row in week.History)
+                    {
+                        <li>
+                            From @UsualWeekRules.Day(row.StartsOn): @UsualWeekRules.Describe(row.Days).
+                            Recorded @Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc) by @row.RecordedByName
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="usual-week-status">@status</p>
+        }
+        @if (week.CanManage)
+        {
+            <h3>Record a usual week</h3>
+            <div class="usual-week-form" data-testid="usual-week-form">
+                <label for="usual-week-starts">Starting on</label>
+                <input id="usual-week-starts" type="date" value="@DateText(startsOn)" @onchange="e => startsOn = ParseDate(e.Value)" disabled="@busy" />
+                <table>
+                    <thead>
+                        <tr><th scope="col">Day</th><th scope="col">Arrives</th><th scope="col">Leaves</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var day in UsualWeekRules.Week)
+                        {
+                            var input = days[day];
+                            <tr data-testid="usual-week-day">
+                                <th scope="row">
+                                    <label><input type="checkbox" checked="@input.Comes" @onchange="e => Toggle(day, e.Value is true)" disabled="@busy" /> @day</label>
+                                </th>
+                                <td>
+                                    <input type="time" aria-label="@($"{day}: arrives")" value="@TimeText(input.Arrives)" @onchange="e => SetArrives(day, e.Value)" disabled="@(busy || !input.Comes)" />
+                                </td>
+                                <td>
+                                    <input type="time" aria-label="@($"{day}: leaves")" value="@TimeText(input.Leaves)" @onchange="e => SetLeaves(day, e.Value)" disabled="@(busy || !input.Comes)" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                @if (problems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="usual-week-problems">
+                        @foreach (var problem in problems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="RecordAsync" disabled="@busy">Save the usual week</button>
+                </div>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ChildId { get; set; }
+
+    private ChildUsualWeek? week;
+    private DateOnly? startsOn;
+    private readonly Dictionary<DayOfWeek, DayInput> days = UsualWeekRules.Week.ToDictionary(d => d, _ => new DayInput(false, null, null));
+    private IReadOnlyList<string> problems = [];
+    private string? status;
+    private bool busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        week = await Schedules.ForAsync(ChildId);
+        Reset();
+    }
+
+    /// <summary>The form starts from the week in force (or a usual full week), from today.</summary>
+    private void Reset()
+    {
+        if (week is null)
+        {
+            return;
+        }
+        startsOn = week.Today;
+        var from = week.Next ?? week.Current;
+        foreach (var day in UsualWeekRules.Week)
+        {
+            days[day] = from?.On(day) is { } times
+                ? new DayInput(true, times.Arrives, times.Leaves)
+                : new DayInput(false, null, null);
+        }
+    }
+
+    private void Toggle(DayOfWeek day, bool comes) => days[day] = days[day] with { Comes = comes };
+
+    private void SetArrives(DayOfWeek day, object? value) => days[day] = days[day] with { Arrives = ParseTime(value) };
+
+    private void SetLeaves(DayOfWeek day, object? value) => days[day] = days[day] with { Leaves = ParseTime(value) };
+
+    private async Task RecordAsync()
+    {
+        busy = true;
+        status = null;
+        try
+        {
+            problems = await Schedules.RecordAsync(ChildId, startsOn, days);
+            if (problems.Count == 0)
+            {
+                var recordedFrom = startsOn!.Value;
+                week = await Schedules.ForAsync(ChildId);
+                Reset();
+                status = $"Saved the usual week from {UsualWeekRules.Day(recordedFrom)}.";
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string DateText(DateOnly? day) => day?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+    private static string TimeText(TimeOnly? time) => time?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDate(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) ? day : null;
+
+    private static TimeOnly? ParseTime(object? value) =>
+        TimeOnly.TryParseExact(value?.ToString(), ["HH:mm", "HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var time) ? time : null;
+}
