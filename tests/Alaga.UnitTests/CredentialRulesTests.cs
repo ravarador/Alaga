@@ -124,4 +124,27 @@ public class CredentialRulesTests
         var notQualified = State(StaffCredentialKind.EceRegistration, StaffKind.Employee, StaffQualification.None, null);
         Assert.Equal((false, CredentialAlert.None, (string?)null), (notQualified.Needed, notQualified.Alert, notQualified.Flag));
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    public void TheDemoStaff_HaveWhatTheyNeed_AndOnlyLiamsFirstAidIsFlagged(int daysLater)
+    {
+        // Milestone 3.3, task 3: the demo credentials, as the seeder adds them on a day, looked at
+        // that day and ten days later. Staff start a year before the demo data is added.
+        var seededOn = Today;
+        var today = seededOn.AddDays(daysLater);
+        var flagged = new List<string>();
+        foreach (var member in Alaga.Data.Demo.DemoData.Staff)
+        {
+            var rows = Alaga.Data.Demo.DemoData.StaffCredentials.Where(c => c.StaffId == member.Id)
+                .Select(c => new CredentialRow(c.Id, c.Kind, seededOn.AddDays(-c.IssuedDaysAgo), c.ExpiresInDays is { } d ? seededOn.AddDays(d) : null,
+                    c.Reference, null, DateTimeOffset.UnixEpoch, "Demo data"))
+                .ToList();
+            var states = CredentialRules.StatesOf(member.Kind, member.Qualification, seededOn.AddYears(-1), rows, today);
+            Assert.DoesNotContain(states, s => s.Alert is CredentialAlert.Missing or CredentialAlert.Overdue);
+            flagged.AddRange(states.Where(s => s.Flag is not null).Select(s => $"{member.FullName}: {s.Flag}"));
+        }
+        Assert.Equal([$"Liam Fraser: First aid: due {CredentialRules.Day(seededOn.AddDays(20))}"], flagged);
+    }
 }

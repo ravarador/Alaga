@@ -313,6 +313,36 @@ public class DemoDataTests(AspireAppFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task FreshStart_HasTheDemoStaffsCredentials_AndSeedingAgainAddsNone()
+    {
+        // Milestone 3.3, task 3: each demo credential once, with its days counted from the day the
+        // demo data was made, at the centre (not the day this test runs).
+        await using var services = await CreateServicesAsync();
+        var ids = DemoData.StaffCredentials.Select(c => c.Id).ToList();
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            var stored = await db.StaffCredentials.Where(c => ids.Contains(c.Id)).ToListAsync();
+            Assert.Equal(DemoData.StaffCredentials.Count, stored.Count);
+            var seededOn = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(stored.Min(c => c.RecordedAtUtc), TimeZoneInfo.FindSystemTimeZoneById("America/Toronto")).DateTime);
+            Assert.Equal(
+                DemoData.StaffCredentials.Select(d => (d.Id, d.StaffId, d.Kind, seededOn.AddDays(-d.IssuedDaysAgo), d.ExpiresInDays is { } e ? seededOn.AddDays(e) : (DateOnly?)null, d.Reference)).Order(),
+                stored.Select(c => (c.Id, c.StaffMemberId, c.Kind, c.IssuedOn, c.ExpiresOn, c.Reference)).Order());
+            Assert.All(stored, c => Assert.Equal((DemoData.OrganisationId, "Demo data"), (c.OrganisationId, c.RecordedByName)));
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            Assert.Equal(DemoData.StaffCredentials.Count, await db.StaffCredentials.CountAsync(c => ids.Contains(c.Id)));
+        }
+    }
+
     private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts, int Consents)> CountChildrenAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
