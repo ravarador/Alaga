@@ -63,5 +63,6 @@ public static class RowLevelSecurity
         ("MenuPublications", "OrganisationId"),
         ("CentreDocuments", "OrganisationId"),
         ("DocumentAcknowledgements", "OrganisationId"),
+        ("ImmunizationRecords", "OrganisationId"),
     ];
 }

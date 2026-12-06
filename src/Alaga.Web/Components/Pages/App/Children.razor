@@ -35,6 +35,17 @@ else
     {
         <section class="centre" aria-labelledby="@($"centre-{centre.CentreId}")" data-testid="centre-children">
             <h2 id="@($"centre-{centre.CentreId}")">@centre.CentreName</h2>
+            @{
+                var needed = centre.Rooms.SelectMany(r => r.Children)
+                    .Count(c => c.Immunization?.Alert is ImmunizationAlert.Missing or ImmunizationAlert.Overdue);
+            }
+            @if (needed > 0)
+            {
+                @* Milestone 2.6, task 3: O. Reg. 137/15, s. 35. *@
+                <p class="immunization-summary" role="note" data-testid="immunization-summary">
+                    @(needed == 1 ? "1 child needs" : $"{needed} children need") an immunization record or exemption now: see "No immunization record" and "Immunization record overdue" below.
+                </p>
+            }
             @if (centre.Rooms.All(r => r.Children.Count == 0))
             {
                 <p data-testid="no-children">No children yet.</p>
@@ -53,6 +64,10 @@ else
                                 <HealthBadges Badges="child.Badges" />
                                 <PickupFlags Names="child.MayNotPickUp" />
                                 <NoPhotosFlag Show="child.NoPhotos" />
+                                @if (child.Immunization?.Flag is { } flag)
+                                {
+                                    <span class="immunization-flag @(child.Immunization.Alert is ImmunizationAlert.DueSoon ? "soon" : "")" data-testid="immunization-flag" role="note">@flag</span>
+                                }
                             </li>
                         }
                     </ul>

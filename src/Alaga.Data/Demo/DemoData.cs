@@ -109,6 +109,17 @@ public static class DemoData
         : child.Id == Maya.Id ? (true, "Demo Parent, on the enrolment form")
         : (true, $"{child.FirstName}'s family, on the enrolment form");
 
+    /// <summary>
+    /// What the centre holds about each child's immunization (Milestone 2.6, task 3), so the 2.6
+    /// checklist needs no setting up: Kai's updated record is 10 days overdue, Sofia has a medical
+    /// exemption, and every other child's record was received when they started, with an update due
+    /// in a few months.
+    /// </summary>
+    public static (ImmunizationStatus Status, DateOnly ReceivedOn, DateOnly? NextDueOn) ImmunizationOf(DemoChild child, DateOnly today) =>
+        child.Id == Kai.Id ? (ImmunizationStatus.Record, today.AddDays(-200), today.AddDays(-10))
+        : child.Id == Sofia.Id ? (ImmunizationStatus.MedicalExemption, today.AddMonths(-6), null)
+        : (ImmunizationStatus.Record, today.AddMonths(-6), today.AddDays(90 + Children.ToList().IndexOf(child) * 7));
+
     /// <summary>Maya's severe peanut allergy, the badge the Milestone 1.1 checklist looks for.</summary>
     public static readonly Guid MayaPeanutAllergyId = new("0a1a6a00-0000-4000-8000-000000002001");
 

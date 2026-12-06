@@ -92,6 +92,8 @@ public class AlagaDbContext(
 
     public DbSet<PhotoConsent> PhotoConsents => Set<PhotoConsent>();
 
+    public DbSet<ImmunizationRecord> ImmunizationRecords => Set<ImmunizationRecord>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -776,6 +778,37 @@ public class AlagaDbContext(
             entity.HasIndex(e => e.ReportEntryId).IsUnique();
             // A child's alerts, latest first.
             entity.HasIndex(e => new { e.ChildId, e.SentAtUtc });
+        });
+
+        modelBuilder.Entity<ImmunizationRecord>(entity =>
+        {
+            // Append-only: a new record is a new row, so the history is kept (Milestone 2.6, task 3).
+            entity.ToTable("ImmunizationRecords", t =>
+            {
+                t.HasTrigger("TR_ImmunizationRecords_Stays");
+                t.HasCheckConstraint("CK_ImmunizationRecords_RecordedByName", "LEN([RecordedByName]) > 0");
+                // Only a record has a next due day, and it comes after the day received.
+                t.HasCheckConstraint("CK_ImmunizationRecords_NextDueOn",
+                    "[NextDueOn] IS NULL OR ([Status] = 'Record' AND [NextDueOn] > [ReceivedOn])");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Note).HasMaxLength(ImmunizationRecord.MaxNoteLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(ImmunizationRecord.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The child must belong to the row's organisation.
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A child's records, latest first.
+            entity.HasIndex(e => new { e.ChildId, e.RecordedAtUtc });
         });
 
         modelBuilder.Entity<PhotoConsent>(entity =>
