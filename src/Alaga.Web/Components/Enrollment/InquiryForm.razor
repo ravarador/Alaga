@@ -1,0 +1,168 @@
+@page "/inquire/{CentreId:guid}"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Enrollment
+@inject InquiryService Inquiries
+
+@* Milestone 2.5, task 1. The public inquiry form: a family asks a centre about a place without
+   signing in. Server-rendered with a plain form, as the family pages are (audit H6), so it works
+   on any phone and a dropped connection loses nothing until it is sent. *@
+
+<PageTitle>@(centre is null ? "Inquiry" : $"Ask {centre.Name} about a place") · @Product.Name</PageTitle>
+
+<main class="inquiry">
+    @if (centre is null)
+    {
+        <h1>Inquiry</h1>
+        <p class="error" role="alert" data-testid="inquiry-not-found">This inquiry form's link isn't right. Ask the centre for it again.</p>
+    }
+    else if (sent)
+    {
+        <h1>Thank you</h1>
+        <p role="status" data-testid="inquiry-sent">@centre.Name has your inquiry and will contact you. We've sent you an email saying it arrived.</p>
+    }
+    else
+    {
+        <h1>Ask @centre.Name about a place</h1>
+        <p>Tell the centre about your child and when you'd like care to start. The centre will contact you.</p>
+
+        @if (problems.Count > 0)
+        {
+            <div class="error" role="alert" data-testid="inquiry-problems">
+                <p>Please check:</p>
+                <ul>
+                    @foreach (var problem in problems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <EditForm Model="Input" method="post" OnSubmit="SendAsync" FormName="inquiry" novalidate>
+            <fieldset>
+                <legend>Your child</legend>
+                <label for="child-first">First name</label>
+                <InputText id="child-first" @bind-Value="Input.ChildFirstName" maxlength="@Inquiry.MaxNameLength" autocomplete="off" />
+                <label for="child-last">Last name</label>
+                <InputText id="child-last" @bind-Value="Input.ChildLastName" maxlength="@Inquiry.MaxNameLength" autocomplete="off" />
+                <label for="child-born">Date of birth (or the expected date)</label>
+                <InputDate id="child-born" @bind-Value="Input.ChildDateOfBirth" />
+            </fieldset>
+
+            <fieldset>
+                <legend>Care you'd like</legend>
+                <label for="start">Start date</label>
+                <InputDate id="start" @bind-Value="Input.WantedStartDate" min="@Today" />
+                <p class="label" id="days-label">Days</p>
+                <div class="days" role="group" aria-labelledby="days-label">
+                    <label class="day"><InputCheckbox @bind-Value="Input.Monday" /> Monday</label>
+                    <label class="day"><InputCheckbox @bind-Value="Input.Tuesday" /> Tuesday</label>
+                    <label class="day"><InputCheckbox @bind-Value="Input.Wednesday" /> Wednesday</label>
+                    <label class="day"><InputCheckbox @bind-Value="Input.Thursday" /> Thursday</label>
+                    <label class="day"><InputCheckbox @bind-Value="Input.Friday" /> Friday</label>
+                </div>
+            </fieldset>
+
+            <fieldset>
+                <legend>You</legend>
+                <label for="parent-name">Your name</label>
+                <InputText id="parent-name" @bind-Value="Input.ParentName" maxlength="@Inquiry.MaxParentNameLength" autocomplete="name" />
+                <label for="parent-email">Email</label>
+                <InputText id="parent-email" type="email" @bind-Value="Input.ParentEmail" maxlength="@Inquiry.MaxEmailLength" autocomplete="email" />
+                <label for="parent-phone">Phone (optional)</label>
+                <InputText id="parent-phone" type="tel" @bind-Value="Input.ParentPhone" maxlength="@Inquiry.MaxPhoneLength" autocomplete="tel" />
+                <label for="notes">Anything else the centre should know (optional)</label>
+                <InputTextArea id="notes" rows="4" @bind-Value="Input.Notes" maxlength="@Inquiry.MaxNotesLength" />
+            </fieldset>
+
+            @* A field people don't see: a robot that fills in every box fills this one in too. *@
+            <div class="trap" aria-hidden="true">
+                <label for="website">Website</label>
+                <InputText id="website" @bind-Value="Input.Website" tabindex="-1" autocomplete="off" />
+            </div>
+
+            <label class="consent">
+                <InputCheckbox @bind-Value="Input.Consent" />
+                @centre.Name may keep these details to contact me about a place, and to put my child on its waitlist.
+            </label>
+
+            <button type="submit">Send the inquiry</button>
+        </EditForm>
+    }
+</main>
+
+@code {
+    private InquiryCentre? centre;
+    private string? Today;
+    private List<string> problems = [];
+    private bool sent;
+
+    [Parameter] public Guid CentreId { get; set; }
+
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "inquiry")] private InquiryFormModel Input { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        centre = await Inquiries.CentreAsync(CentreId);
+        if (centre is not null && await Inquiries.TodayAtAsync(CentreId) is { } today)
+        {
+            Today = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        if (centre is null)
+        {
+            return;
+        }
+        var sender = HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var result = await Inquiries.SubmitAsync(CentreId, Input.ToInput(), sender);
+        sent = result.Sent;
+        problems = [.. result.Problems];
+    }
+
+    private sealed class InquiryFormModel
+    {
+        public string? ChildFirstName { get; set; }
+
+        public string? ChildLastName { get; set; }
+
+        public DateOnly? ChildDateOfBirth { get; set; }
+
+        public DateOnly? WantedStartDate { get; set; }
+
+        public bool Monday { get; set; }
+
+        public bool Tuesday { get; set; }
+
+        public bool Wednesday { get; set; }
+
+        public bool Thursday { get; set; }
+
+        public bool Friday { get; set; }
+
+        public string? ParentName { get; set; }
+
+        public string? ParentEmail { get; set; }
+
+        public string? ParentPhone { get; set; }
+
+        public string? Notes { get; set; }
+
+        public string? Website { get; set; }
+
+        public bool Consent { get; set; }
+
+        public InquiryInput ToInput() => new(
+            ChildFirstName, ChildLastName, ChildDateOfBirth, WantedStartDate,
+            (Monday ? CareDays.Monday : 0) | (Tuesday ? CareDays.Tuesday : 0) | (Wednesday ? CareDays.Wednesday : 0)
+                | (Thursday ? CareDays.Thursday : 0) | (Friday ? CareDays.Friday : 0),
+            ParentName, ParentEmail, ParentPhone, Notes, Consent, Website);
+    }
+}

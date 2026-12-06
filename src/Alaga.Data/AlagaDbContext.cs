@@ -106,6 +106,9 @@ public class AlagaDbContext(
 
     public DbSet<Announcement> Announcements => Set<Announcement>();
 
+    /// <summary>Families asking about a place, from the public form (Milestone 2.5, task 1).</summary>
+    public DbSet<Inquiry> Inquiries => Set<Inquiry>();
+
     public DbSet<PhotoEmailSend> PhotoEmailSends => Set<PhotoEmailSend>();
 
     public DbSet<AnnouncementRecipient> AnnouncementRecipients => Set<AnnouncementRecipient>();
@@ -1267,6 +1270,39 @@ public class AlagaDbContext(
             // One rule per age group in a pack.
             entity.HasIndex(e => new { e.RulePackId, e.AgeGroup }).IsUnique();
             entity.HasData(OntarioRules.Ratios2015);
+        });
+
+        modelBuilder.Entity<Inquiry>(entity =>
+        {
+            entity.ToTable("Inquiries", t =>
+            {
+                t.HasCheckConstraint("CK_Inquiries_ChildName", "LEN([ChildFirstName]) > 0 AND LEN([ChildLastName]) > 0");
+                t.HasCheckConstraint("CK_Inquiries_Parent", "LEN([ParentName]) > 0 AND LEN([ParentEmail]) > 0");
+                // At least one weekday, and nothing but weekdays.
+                t.HasCheckConstraint("CK_Inquiries_Days", "[Days] > 0 AND [Days] <= 31");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.ChildFirstName).HasMaxLength(Inquiry.MaxNameLength);
+            entity.Property(e => e.ChildLastName).HasMaxLength(Inquiry.MaxNameLength);
+            entity.Property(e => e.ParentName).HasMaxLength(Inquiry.MaxParentNameLength);
+            entity.Property(e => e.ParentEmail).HasMaxLength(Inquiry.MaxEmailLength);
+            entity.Property(e => e.ParentPhone).HasMaxLength(Inquiry.MaxPhoneLength);
+            entity.Property(e => e.Notes).HasMaxLength(Inquiry.MaxNotesLength);
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must be the inquiry's own organisation's.
+            entity.HasOne(e => e.Centre)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => new { e.CentreId, e.ReceivedAtUtc });
         });
 
         modelBuilder.Entity<AuditEntry>(entity =>

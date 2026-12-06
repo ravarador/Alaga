@@ -1,0 +1,45 @@
+.link .form-link {
+    word-break: break-all;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    background: #f6f8fa;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+}
+
+.inquiries {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.inquiries li {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+}
+
+.inquiries h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+}
+
+.inquiries dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0;
+}
+
+.inquiries dt {
+    font-weight: 600;
+}
+
+.inquiries dd {
+    margin: 0;
+}
+
+.inquiries .notes {
+    white-space: pre-wrap;
+}

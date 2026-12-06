@@ -57,5 +57,6 @@ public static class RowLevelSecurity
         ("IncidentPdfs", "OrganisationId"),
         ("MedicationAuthorizations", "OrganisationId"),
         ("MedicationDoses", "OrganisationId"),
+        ("Inquiries", "OrganisationId"),
     ];
 }

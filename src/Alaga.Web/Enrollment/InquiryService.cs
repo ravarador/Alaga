@@ -1,0 +1,306 @@
+using System.Net.Mail;
+using System.Threading.RateLimiting;
+using Alaga.Data;
+using Alaga.Data.Auditing;
+using Alaga.Data.Entities;
+using Alaga.Data.Tenancy;
+using Alaga.Web.Email;
+using Alaga.Web.Identity;
+using Alaga.Web.Setup;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Enrollment;
+
+/// <summary>A centre as the public inquiry form shows it.</summary>
+public sealed record InquiryCentre(Guid Id, string Name);
+
+/// <summary>What a family types on the inquiry form. Dates come as the form's yyyy-MM-dd text.</summary>
+public sealed record InquiryInput(
+    string? ChildFirstName, string? ChildLastName, DateOnly? ChildDateOfBirth, DateOnly? WantedStartDate, CareDays Days,
+    string? ParentName, string? ParentEmail, string? ParentPhone, string? Notes, bool Consent,
+    string? Trap = null);
+
+/// <summary>What sending the form gave: sent, or the sentences to show.</summary>
+public sealed record InquiryResult(bool Sent, IReadOnlyList<string> Problems)
+{
+    public static readonly InquiryResult Ok = new(true, []);
+
+    public static InquiryResult Refused(params string[] problems) => new(false, problems);
+}
+
+/// <summary>One inquiry as the centre lists it.</summary>
+public sealed record InquiryRow(
+    Guid Id, string ChildName, DateOnly ChildDateOfBirth, DateOnly WantedStartDate, CareDays Days,
+    string ParentName, string ParentEmail, string? ParentPhone, string? Notes, DateTimeOffset ReceivedAt);
+
+/// <summary>
+/// Turns away a sender who sends too many inquiries: at most <see cref="PerHour"/> an hour from
+/// one address, in this web server's memory.
+/// </summary>
+public sealed class InquiryLimiter : IDisposable
+{
+    public const int PerHour = 5;
+
+    private readonly PartitionedRateLimiter<string> limiter;
+
+    public InquiryLimiter()
+    {
+        limiter = PartitionedRateLimiter.Create<string, string>(key => RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = PerHour,
+            Window = TimeSpan.FromHours(1),
+            QueueLimit = 0,
+        }));
+    }
+
+    /// <summary>True when one more inquiry from this sender may go.</summary>
+    public bool TryTake(string sender)
+    {
+        using var lease = limiter.AttemptAcquire(sender);
+        return lease.IsAcquired;
+    }
+
+    public void Dispose() => limiter.Dispose();
+}
+
+/// <summary>
+/// The public inquiry form (Milestone 2.5, task 1): a family asks a centre about a place without
+/// signing in. The link names the centre by its ID, which the director copies from the Enrollment
+/// page. An inquiry is written as "Inquiry form" and audited; the family gets an email that it
+/// arrived, which repeats nothing they typed, so the form can't be used to send others a message.
+/// The centre's managers (<see cref="SetupAccess.CanManageRooms"/>) list a centre's inquiries.
+/// </summary>
+public sealed class InquiryService(
+    IDbContextFactory<AlagaDbContext> dbFactory,
+    DbContextOptions<AlagaDbContext> options,
+    CurrentUser currentUser,
+    TimeProvider time,
+    IEmailSender email,
+    InquiryLimiter limiter,
+    ILogger<InquiryService> logger)
+{
+    /// <summary>The name the audit log shows for an inquiry.</summary>
+    public const string ActorName = "Inquiry form";
+
+    public const string TooMany = "Too many inquiries were sent from here. Try again in an hour, or call the centre.";
+
+    public const string NotAllowed = "You can't see this centre's inquiries.";
+
+    /// <summary>
+    /// The form takes children younger than this: the Child Care and Early Years Act, 2014, s. 2(1),
+    /// defines a child as "a person who is younger than 13 years old" (e-Laws, read Dec 5, 2026).
+    /// </summary>
+    public const int OldestYears = 13;
+
+    /// <summary>The public form's address for a centre.</summary>
+    public static string FormPath(Guid centreId) => $"/inquire/{centreId}";
+
+    /// <summary>The centre the form is for, or null when there is no such centre.</summary>
+    public async Task<InquiryCentre?> CentreAsync(Guid centreId, CancellationToken cancellationToken = default)
+    {
+        await using var db = SystemContext();
+        return await db.Centres.AsNoTracking()
+            .Where(c => c.Id == centreId)
+            .Select(c => new InquiryCentre(c.Id, c.Name))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>Today at the centre, for the form's date limits.</summary>
+    public async Task<DateOnly?> TodayAtAsync(Guid centreId, CancellationToken cancellationToken = default)
+    {
+        await using var db = SystemContext();
+        var zone = await db.Centres.Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleOrDefaultAsync(cancellationToken);
+        return zone is null ? null : Today(zone);
+    }
+
+    /// <summary>
+    /// What is wrong with an inquiry, in the order the form asks, or nothing. Dates are checked
+    /// against <paramref name="today"/> at the centre.
+    /// </summary>
+    public static IReadOnlyList<string> Check(InquiryInput input, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var problems = new List<string>();
+        if (string.IsNullOrWhiteSpace(input.ChildFirstName) || string.IsNullOrWhiteSpace(input.ChildLastName))
+        {
+            problems.Add("Enter your child's first and last name.");
+        }
+        else if (input.ChildFirstName.Trim().Length > Inquiry.MaxNameLength || input.ChildLastName.Trim().Length > Inquiry.MaxNameLength)
+        {
+            problems.Add($"Your child's names can be at most {Inquiry.MaxNameLength} characters each.");
+        }
+        if (input.ChildDateOfBirth is not { } born)
+        {
+            problems.Add("Enter your child's date of birth, or the expected one.");
+        }
+        else if (born > today.AddYears(1) || born <= today.AddYears(-OldestYears))
+        {
+            problems.Add($"Check your child's date of birth: it should be within the last {OldestYears - 1} years, or the expected date within a year.");
+        }
+        if (input.WantedStartDate is not { } start)
+        {
+            problems.Add("Enter the date you'd like care to start.");
+        }
+        else if (start < today || start > today.AddYears(3))
+        {
+            problems.Add("The start date should be from today to three years from now.");
+        }
+        if ((input.Days & CareDays.Weekdays) == CareDays.None || (input.Days & ~CareDays.Weekdays) != CareDays.None)
+        {
+            problems.Add("Choose at least one day of the week.");
+        }
+        if (string.IsNullOrWhiteSpace(input.ParentName))
+        {
+            problems.Add("Enter your name.");
+        }
+        else if (input.ParentName.Trim().Length > Inquiry.MaxParentNameLength)
+        {
+            problems.Add($"Your name can be at most {Inquiry.MaxParentNameLength} characters.");
+        }
+        if (!IsEmail(input.ParentEmail))
+        {
+            problems.Add("Enter your email address, so the centre can reply.");
+        }
+        if (input.ParentPhone is { } phone && phone.Trim().Length > Inquiry.MaxPhoneLength)
+        {
+            problems.Add($"The phone number can be at most {Inquiry.MaxPhoneLength} characters.");
+        }
+        if (input.Notes is { } notes && notes.Trim().Length > Inquiry.MaxNotesLength)
+        {
+            problems.Add($"Anything else can be at most {Inquiry.MaxNotesLength} characters.");
+        }
+        if (!input.Consent)
+        {
+            problems.Add("Tick the box to let the centre keep these details and contact you.");
+        }
+        return problems;
+    }
+
+    /// <summary>
+    /// Sends an inquiry to the centre. <paramref name="sender"/> identifies who sent it (their
+    /// address), for <see cref="InquiryLimiter"/>. A form with the hidden trap field filled in is a
+    /// robot's: it looks sent, and nothing is kept.
+    /// </summary>
+    public async Task<InquiryResult> SubmitAsync(Guid centreId, InquiryInput input, string sender, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentException.ThrowIfNullOrEmpty(sender);
+        Centre? centre;
+        await using (var system = SystemContext())
+        {
+            centre = await system.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
+        }
+        if (centre is null)
+        {
+            return InquiryResult.Refused("This inquiry form's link isn't right. Ask the centre for it again.");
+        }
+        var problems = Check(input, Today(centre.TimeZoneId));
+        if (problems.Count > 0)
+        {
+            return new InquiryResult(false, problems);
+        }
+        if (!limiter.TryTake(sender))
+        {
+            logger.LogWarning("Too many inquiries from one sender to centre {CentreId}", centreId);
+            return InquiryResult.Refused(TooMany);
+        }
+        if (!string.IsNullOrEmpty(input.Trap))
+        {
+            logger.LogInformation("An inquiry to centre {CentreId} filled in the hidden field and was dropped", centreId);
+            return InquiryResult.Ok;
+        }
+
+        var parentEmail = input.ParentEmail!.Trim();
+        await using (var db = new AlagaDbContext(
+            options, new FixedTenantContext(TenantScope.ForOrganisation(centre.OrganisationId)), new FixedAuditActor(null, ActorName), time))
+        {
+            db.Inquiries.Add(new Inquiry
+            {
+                Id = Guid.NewGuid(), OrganisationId = centre.OrganisationId, CentreId = centre.Id,
+                ChildFirstName = input.ChildFirstName!.Trim(), ChildLastName = input.ChildLastName!.Trim(),
+                ChildDateOfBirth = input.ChildDateOfBirth!.Value, WantedStartDate = input.WantedStartDate!.Value, Days = input.Days,
+                ParentName = input.ParentName!.Trim(), ParentEmail = parentEmail,
+                ParentPhone = string.IsNullOrWhiteSpace(input.ParentPhone) ? null : input.ParentPhone.Trim(),
+                Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim(),
+                ReceivedAtUtc = time.GetUtcNow(),
+            });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        try
+        {
+            await email.SendAsync(new EmailMessage(
+                parentEmail,
+                $"Your inquiry to {centre.Name}",
+                $"{centre.Name} has your inquiry about a place for your child. The centre will contact you.\n\n"
+                + "If you didn't send it, you can ignore this email."), cancellationToken);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The inquiry is kept; the centre still sees it.
+            logger.LogWarning(e, "The email confirming an inquiry to centre {CentreId} didn't go out", centreId);
+        }
+        return InquiryResult.Ok;
+    }
+
+    /// <summary>The centres whose inquiries the signed-in person sees.</summary>
+    public async Task<IReadOnlyList<InquiryCentre>> CentresAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return (await db.Centres.AsNoTracking().OrderBy(c => c.Name).ToListAsync(cancellationToken))
+            .Where(c => SetupAccess.CanManageRooms(currentUser.User, c.Id))
+            .Select(c => new InquiryCentre(c.Id, c.Name))
+            .ToList();
+    }
+
+    /// <summary>A centre's inquiries, newest first, with the times local to the centre.</summary>
+    public async Task<IReadOnlyList<InquiryRow>> ListAsync(Guid centreId, CancellationToken cancellationToken = default)
+    {
+        if (!SetupAccess.CanManageRooms(currentUser.User, centreId))
+        {
+            throw new InvalidOperationException(NotAllowed);
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var zoneId = await db.Centres.Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleOrDefaultAsync(cancellationToken);
+        if (zoneId is null)
+        {
+            return [];
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var rows = await db.Inquiries.AsNoTracking()
+            .Where(i => i.CentreId == centreId)
+            .OrderByDescending(i => i.ReceivedAtUtc)
+            .ToListAsync(cancellationToken);
+        return rows.Select(i => new InquiryRow(
+            i.Id, $"{i.ChildFirstName} {i.ChildLastName}", i.ChildDateOfBirth, i.WantedStartDate, i.Days,
+            i.ParentName, i.ParentEmail, i.ParentPhone, i.Notes, TimeZoneInfo.ConvertTime(i.ReceivedAtUtc, zone))).ToList();
+    }
+
+    /// <summary>The days as the centre reads them: "Monday to Friday", or "Monday, Wednesday, Friday".</summary>
+    public static string Describe(CareDays days)
+    {
+        if ((days & CareDays.Weekdays) == CareDays.Weekdays)
+        {
+            return "Monday to Friday";
+        }
+        return string.Join(", ", Enum.GetValues<CareDays>()
+            .Where(d => d is not (CareDays.None or CareDays.Weekdays) && days.HasFlag(d))
+            .Select(d => d.ToString()));
+    }
+
+    private static bool IsEmail(string? text)
+    {
+        var trimmed = text?.Trim();
+        return !string.IsNullOrEmpty(trimmed)
+            && trimmed.Length <= Inquiry.MaxEmailLength
+            && MailAddress.TryCreate(trimmed, out var address)
+            && address.Address == trimmed
+            && address.Host.Contains('.', StringComparison.Ordinal);
+    }
+
+    private DateOnly Today(string timeZoneId) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+
+    private AlagaDbContext SystemContext() =>
+        new(options, new FixedTenantContext(TenantScope.System), FixedAuditActor.System, time);
+}

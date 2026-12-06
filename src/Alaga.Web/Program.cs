@@ -109,6 +109,9 @@ builder.Services.AddScoped<Alaga.Web.Messages.MessageService>();
 builder.Services.AddScoped<Alaga.Web.Incidents.IncidentService>();
 builder.Services.AddScoped<Alaga.Web.Medications.MedicationService>();
 builder.Services.AddScoped<Alaga.Web.Announcements.AnnouncementService>();
+// Milestone 2.5: the public inquiry form, and its per-sender limit kept in this server's memory.
+builder.Services.AddSingleton<Alaga.Web.Enrollment.InquiryLimiter>();
+builder.Services.AddScoped<Alaga.Web.Enrollment.InquiryService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
 builder.Services.AddScoped<Alaga.Web.Reports.ReportService>();
 builder.Services.AddScoped<Alaga.Web.Photos.ClassroomPhotoService>();

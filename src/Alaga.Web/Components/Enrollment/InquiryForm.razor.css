@@ -1,0 +1,107 @@
+.inquiry {
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: 2.5rem 1rem 3rem;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #1f2328;
+    line-height: 1.45;
+}
+
+.inquiry h1 {
+    margin: 0 0 0.75rem;
+    font-size: 1.75rem;
+}
+
+.inquiry ::deep form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.inquiry ::deep fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0.75rem 1rem 1rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+}
+
+.inquiry ::deep legend {
+    font-weight: 700;
+    padding: 0 0.25rem;
+}
+
+.inquiry ::deep label,
+.inquiry .label {
+    font-weight: 600;
+    margin: 0.5rem 0 0;
+}
+
+.inquiry ::deep input:not([type=checkbox]),
+.inquiry ::deep textarea {
+    font: inherit;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+.inquiry .days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+
+.inquiry ::deep .day,
+.inquiry ::deep .consent {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 400;
+    min-height: 2.75rem;
+}
+
+.inquiry ::deep .consent {
+    align-items: flex-start;
+}
+
+.inquiry ::deep input[type=checkbox] {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+    margin-top: 0.1rem;
+}
+
+.inquiry ::deep button[type=submit] {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+.inquiry .error {
+    color: #a40e26;
+    background: #fff5f5;
+    border: 1px solid #f3c4c4;
+    border-radius: 6px;
+    padding: 0.5rem 1rem;
+}
+
+.inquiry .error p {
+    margin: 0.25rem 0;
+    font-weight: 600;
+}
+
+/* The robot trap: off screen, not display:none, which some robots skip. */
+.inquiry .trap {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
