@@ -88,7 +88,7 @@ public class TabletScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         }
 
         // Lock ends the session but the device stays a tablet.
-        await device.GetByRole(AriaRole.Button, new() { Name = "Lock" }).ClickAsync();
+        await device.GetByRole(AriaRole.Button, new() { Name = "Lock", Exact = true }).ClickAsync();
         await device.WaitForURLAsync(url => url.EndsWith("/tablet?locked=true"));
         await Assertions.Expect(device.GetByTestId("tablet-locked")).ToBeVisibleAsync();
         await device.GotoAsync(WebUrl("/tablet/home"));

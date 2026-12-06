@@ -20,6 +20,7 @@
                 <h1 data-testid="tablet-unlocked-as">@AlagaClaims.DisplayNameOf(context.User)</h1>
                 <p class="muted" data-testid="tablet-name">Unlocked on @TabletClaims.TabletNameOf(context.User)</p>
             </div>
+            <TimeClock />
             <form method="post" action="/tablet/lock">
                 <AntiforgeryToken />
                 <button type="submit">Lock</button>
