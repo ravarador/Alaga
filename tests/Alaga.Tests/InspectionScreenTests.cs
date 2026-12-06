@@ -11,8 +11,10 @@ namespace Alaga.Tests;
 /// Milestone 3.6, task 1, in a real browser, in an organisation of its own: the director opens
 /// Inspection from the menu and sees an unsigned incident report, a staff member's missing
 /// checks, a toddler room with no sleep check interval and an infant's nap unchecked past the
-/// room's interval, each linking to the record; a period ending tomorrow is refused, and one
-/// before the records were made finds nothing. An educator has no Inspection in the menu.
+/// room's interval, each linking to the record; and (task 2) the child never checked out, her
+/// missing immunization record and the unpublished handbook. A period ending tomorrow is refused,
+/// and one before the records were made finds no incident, gap or missed check-out. An educator
+/// has no Inspection in the menu.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class InspectionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -100,7 +102,7 @@ public class InspectionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.WaitForURLAsync(WebUrl("/app/inspection"));
         await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
 
-        await Assertions.Expect(page.GetByTestId("inspection-summary")).ToContainTextAsync("5 things to look at.");
+        await Assertions.Expect(page.GetByTestId("inspection-summary")).ToContainTextAsync("9 things to look at.");
         var incident = page.GetByTestId("inspection-incident");
         await Assertions.Expect(incident).ToHaveCountAsync(1);
         await Assertions.Expect(incident).ToContainTextAsync("Isla Campbell");
@@ -120,6 +122,14 @@ public class InspectionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(gap).ToHaveTextAsync(
             $"Isla Campbell, {InspectionDay(day)}: no check for 50 minutes, from 1:10 PM to 2:00 PM. Tiny Steps checks every 15 minutes.");
 
+        // Task 2: Isla was never checked out, has no immunization record, and no handbook or program statement is published.
+        await Assertions.Expect(page.GetByTestId("inspection-not-checked-out")).ToHaveTextAsync(
+            $"Isla Campbell, {InspectionDay(day)}: never checked out (last checked in or moved in Tiny Steps at 8:00 AM).");
+        await Assertions.Expect(page.GetByTestId("inspection-immunization")).ToContainTextAsync("Isla Campbell (Tiny Steps): No immunization record or exemption on file.");
+        await Assertions.Expect(page.GetByTestId("inspection-document-missing")).ToHaveCountAsync(2);
+        await Assertions.Expect(page.GetByTestId("inspection-document-missing").First).ToContainTextAsync("No parent handbook is published in Alaga");
+        await Assertions.Expect(page.GetByTestId("inspection-safety-none")).ToBeVisibleAsync();
+
         // A period ending tomorrow is refused; one before the records finds no incident or gap.
         var controls = page.GetByTestId("inspection-controls");
         var today = day.AddDays(2);
@@ -133,6 +143,7 @@ public class InspectionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("inspection-summary")).ToContainTextAsync(InspectionDay(day.AddDays(-10)));
         await Assertions.Expect(page.GetByTestId("inspection-incidents-none")).ToHaveTextAsync("Every incident report in the period is signed by the family.");
         await Assertions.Expect(page.GetByTestId("inspection-sleep-none")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByTestId("inspection-attendance-none")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByTestId("inspection-credential")).ToHaveCountAsync(1);
 
         var educator = await SignedInAsync(educatorEmail);

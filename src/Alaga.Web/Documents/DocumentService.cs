@@ -173,6 +173,17 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
             ?? throw new SetupRefusedException(NotAllowed);
+        return await LoadAsync(db, centre, time.GetUtcNow(), cancellationToken);
+    }
+
+    /// <summary>
+    /// A centre's documents and every family's signature of the current versions, with no access
+    /// check: for <see cref="ForCentreAsync"/> and the inspection dashboard (Milestone 3.6, task 2),
+    /// which check it themselves.
+    /// </summary>
+    internal static async Task<CentreDocuments> LoadAsync(AlagaDbContext db, Centre centre, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var centreId = centre.Id;
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var versions = (await db.CentreDocuments.AsNoTracking()
                 .Where(d => d.CentreId == centreId)
@@ -182,7 +193,7 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Select(d => new DocumentVersion(d.Id, d.Kind, d.Version, d.Title, d.Note, d.FileName, d.Bytes, TimeZoneInfo.ConvertTime(d.PublishedAtUtc, zone), d.PublishedByName))
             .ToList();
         var current = versions.GroupBy(v => v.Kind).Select(g => g.First()).ToList();
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
 
         // Each child at the centre, including those still to start, and their guardians with an
         // account (as for the family app: not one who may not pick up).

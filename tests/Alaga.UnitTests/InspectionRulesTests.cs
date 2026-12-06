@@ -1,6 +1,7 @@
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Web.Inspection;
+using Alaga.Web.Safety;
 using Alaga.Web.Schedule;
 
 namespace Alaga.UnitTests;
@@ -64,5 +65,67 @@ public class InspectionRulesTests
         var open = closed with { Gap = new SleepCheckGap(nap, asleep.AddMinutes(10), null) };
         Assert.Equal("December 2, 2026: no check since 1:10 PM (290 minutes), and the nap hasn't been ended. Tiny Steps checks every 15 minutes.",
             InspectionRules.GapText(open, Toronto, asleep.AddHours(5)));
+    }
+    [Fact]
+    public void MissedDrills_AreTheMonthsOfThePeriodWithNone_AndAnOverdueDrill()
+    {
+        // Fire drills on October 10, 2026 and in August, none in September or November; today is December 6.
+        var held = new[] { (SafetyDrillKind.FireDrill, new DateOnly(2026, 8, 10)), (SafetyDrillKind.FireDrill, new DateOnly(2026, 10, 10)) };
+        var statuses = DrillRules.Statuses(held, Today);
+        Assert.Equal(
+            ["No fire drill recorded in November 2026 (O. Reg. 137/15, s. 68(2))."],
+            InspectionRules.DrillGaps(statuses, InspectionRules.DefaultFrom(Today), Today).Select(g => g.Text));
+        Assert.Equal(
+            ["No fire drill recorded in September 2026 (O. Reg. 137/15, s. 68(2)).", "No fire drill recorded in November 2026 (O. Reg. 137/15, s. 68(2))."],
+            InspectionRules.DrillGaps(statuses, new DateOnly(2026, 9, 15), Today).Select(g => g.Text));
+        Assert.Empty(InspectionRules.DrillGaps(statuses, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31)));
+
+        // In April 2027, with no missing child drill since the rule began, it is overdue.
+        var april = new DateOnly(2027, 4, 2);
+        var overdue = InspectionRules.DrillGaps(DrillRules.Statuses([(SafetyDrillKind.FireDrill, new DateOnly(2027, 4, 1)), (SafetyDrillKind.FireDrill, new DateOnly(2027, 3, 1)), (SafetyDrillKind.FireDrill, new DateOnly(2027, 2, 1)), (SafetyDrillKind.FireDrill, new DateOnly(2027, 1, 4)), .. held], april), new DateOnly(2027, 3, 1), april);
+        var gap = Assert.Single(overdue);
+        Assert.Equal(SafetyDrillKind.MissingChildDrill, gap.Kind);
+        Assert.StartsWith("Missing child drill: overdue; it was due by March 31, 2027", gap.Text);
+    }
+
+    [Fact]
+    public void AChildStillPresentAtTheEndOfADay_WasNeverCheckedOut()
+    {
+        var maya = Guid.NewGuid();
+        var leo = Guid.NewGuid();
+        var zara = Guid.NewGuid();
+        var room = Guid.NewGuid();
+        var at = TimesheetRules.UtcOf(new DateOnly(2026, 12, 2), new TimeOnly(8, 0), Toronto);
+        var mayaIn = new AttendanceRecord(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, at, at, maya, RoomId: room);
+        var leoOut = new AttendanceRecord(Guid.NewGuid(), AttendanceKind.ChildCheckedOut, at.AddHours(9), at.AddHours(9), leo);
+        var zaraIn = new AttendanceRecord(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, at, at, zara, RoomId: room);
+        IReadOnlyList<AttendanceRecord> day =
+        [
+            mayaIn,
+            new(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, at, at, leo, RoomId: room), leoOut,
+            zaraIn, new(Guid.NewGuid(), AttendanceKind.Undone, at.AddMinutes(5), at.AddMinutes(5), UndoesEventId: zaraIn.Id),
+            new(Guid.NewGuid(), AttendanceKind.ChildAbsent, at, at, Guid.NewGuid()),
+        ];
+        var gap = Assert.Single(InspectionRules.NeverCheckedOut(day));
+        Assert.Equal((maya, room, at), (gap.ChildId, gap.Presence.RoomId, gap.Presence.SinceUtc));
+        Assert.Equal("December 2, 2026: never checked out (last checked in or moved in Busy Bees at 8:00 AM).",
+            InspectionRules.CheckOutText(new CheckOutGap(maya, "Maya Santos", new DateOnly(2026, 12, 2), "Busy Bees", at), Toronto));
+    }
+
+    [Fact]
+    public void DocumentAndOccurrenceGaps_ReadPlainly()
+    {
+        Assert.Equal("Parent handbook, version 2: not signed by Ana Santos, Ben Santos.",
+            InspectionRules.DocumentGapText(new DocumentGap(DocumentKind.ParentHandbook, 2, Guid.NewGuid(), "Maya Santos", null, ["Ana Santos", "Ben Santos"])));
+        Assert.Equal("Program statement, version 1 (starts January 4, 2027): no guardian has an account to sign it.",
+            InspectionRules.DocumentGapText(new DocumentGap(DocumentKind.ProgramStatement, 1, Guid.NewGuid(), "Leo Okafor", new DateOnly(2027, 1, 4), [])));
+        Assert.Contains("s. 45", InspectionRules.DocumentMissingText(DocumentKind.ParentHandbook));
+        Assert.Contains("s. 46", InspectionRules.DocumentMissingText(DocumentKind.ProgramStatement));
+
+        var due = new OccurrenceCountdown(CountdownState.Overdue, DateTimeOffset.UtcNow, "Report to the ministry overdue by 2 h: it was due by now.");
+        Assert.Equal("3 filing checklist items left. Report to the ministry overdue by 2 h: it was due by now.",
+            InspectionRules.OccurrenceGapText(new OccurrenceGap(Guid.NewGuid(), "Fire", DateTimeOffset.UtcNow, 3, due)));
+        Assert.Equal("1 filing checklist item left.",
+            InspectionRules.OccurrenceGapText(new OccurrenceGap(Guid.NewGuid(), "Fire", DateTimeOffset.UtcNow, 1, due with { State = CountdownState.ReportedOnTime })));
     }
 }
