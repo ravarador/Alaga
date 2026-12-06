@@ -165,7 +165,7 @@ public static class AppAreas
 
     public static readonly AppArea People = new(
         PeoplePolicy, "People", "/app/people",
-        new HashSet<Role> { Role.Owner, Role.Director });
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
     public static readonly AppArea Organisation = new(
         OrganisationPolicy, "Organisation", "/app/organisation",
@@ -173,7 +173,7 @@ public static class AppAreas
 
     public static readonly AppArea AuditLog = new(
         AuditLogPolicy, "Audit log", "/app/audit",
-        new HashSet<Role> { Role.Owner, Role.Director });
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
     public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Observations, Planner, Staff, Schedule, Safety, Inspection, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
 

@@ -43,7 +43,18 @@
             }
         </InputSelect>
 
-        @if (!InvitationRules.OrganisationWide.Contains(Input.Role))
+        @if (Input.Role == Role.RegionalManager)
+        {
+            @* Milestone 4.3, task 1: a regional manager looks after several centres, and sees only those. *@
+            <fieldset class="centres" data-testid="invite-centres">
+                <legend>Centres</legend>
+                @foreach (var centre in centres)
+                {
+                    <label class="centre"><input type="checkbox" checked="@regionCentres.Contains(centre.Id)" @onchange="e => ToggleCentre(centre.Id, e)" /> @centre.Name</label>
+                }
+            </fieldset>
+        }
+        else if (!InvitationRules.OrganisationWide.Contains(Input.Role))
         {
             <label for="invite-centre">Centre</label>
             <InputSelect id="invite-centre" @bind-Value="Input.CentreId">
@@ -91,6 +102,7 @@
     private IReadOnlyList<Role> roles = [];
     private List<(Guid Id, string Name)> centres = [];
     private List<PersonRow>? people;
+    private readonly HashSet<Guid> regionCentres = [];
     private string? result;
     private string? error;
     private bool busy;
@@ -152,8 +164,15 @@
         busy = true;
         try
         {
-            var centreId = InvitationRules.OrganisationWide.Contains(Input.Role) ? null : Input.CentreId;
-            var outcome = await Invitations.InviteAsync(Input.Email, Input.Name, Input.Role, centreId, Navigation.BaseUri);
+            IReadOnlyList<Guid?> centreIds = Input.Role == Role.RegionalManager
+                ? centres.Where(c => regionCentres.Contains(c.Id)).Select(c => (Guid?)c.Id).ToList()
+                : [InvitationRules.OrganisationWide.Contains(Input.Role) ? null : Input.CentreId];
+            if (Input.Role == Role.RegionalManager && centreIds.Count == 0)
+            {
+                error = "Choose the centres this regional manager looks after.";
+                return;
+            }
+            var outcome = await Invitations.InviteAsync(Input.Email, Input.Name, Input.Role, centreIds, Navigation.BaseUri);
             var email = Input.Email.Trim();
             result = outcome switch
             {
@@ -163,6 +182,7 @@
                 _ => $"{email} already has that role here. Nothing changed.",
             };
             Input = new() { Role = Input.Role, CentreId = Input.CentreId };
+            regionCentres.Clear();
             await LoadPeopleAsync();
         }
         catch (InvitationRefusedException refused)
@@ -180,6 +200,18 @@
         finally
         {
             busy = false;
+        }
+    }
+
+    private void ToggleCentre(Guid centreId, ChangeEventArgs change)
+    {
+        if (change.Value is true)
+        {
+            regionCentres.Add(centreId);
+        }
+        else
+        {
+            regionCentres.Remove(centreId);
         }
     }
 

@@ -24,7 +24,13 @@ public static class InvitationRules
 
     /// <summary>The roles an invitation can give, in the order the form lists them.</summary>
     public static readonly IReadOnlyList<Role> Invitable =
-        [Role.Educator, Role.Parent, Role.Director, Role.BillingAdmin, Role.Owner];
+        [Role.Educator, Role.Parent, Role.Director, Role.RegionalManager, Role.BillingAdmin, Role.Owner];
+
+    /// <summary>
+    /// Roles held at the centres the inviter looks after, who may invite people there: a director
+    /// at their centre, a regional manager at each of theirs (Milestone 4.3, task 1).
+    /// </summary>
+    public static readonly IReadOnlySet<Role> CentreManagers = new HashSet<Role> { Role.Director, Role.RegionalManager };
 
     /// <summary>The roles this inviter may give, in form order.</summary>
     public static IReadOnlyList<Role> RolesFor(ClaimsPrincipal inviter)
@@ -34,7 +40,7 @@ public static class InvitationRules
         {
             return Invitable;
         }
-        return roles.Any(r => r.Role == Role.Director)
+        return roles.Any(r => CentreManagers.Contains(r.Role) && r.CentreId is not null)
             ? [Role.Educator, Role.Parent, Role.Director]
             : [];
     }
@@ -47,7 +53,7 @@ public static class InvitationRules
         {
             return null;
         }
-        return roles.Where(r => r.Role == Role.Director && r.CentreId is not null).Select(r => r.CentreId!.Value).ToHashSet();
+        return roles.Where(r => CentreManagers.Contains(r.Role) && r.CentreId is not null).Select(r => r.CentreId!.Value).ToHashSet();
     }
 
     /// <summary>Why this invitation isn't allowed, or null when it is.</summary>
@@ -66,7 +72,7 @@ public static class InvitationRules
             return "Choose the centre this person will be " + RoleNames.Of(role).ToLowerInvariant() + " at.";
         }
         var centres = CentresFor(inviter);
-        return centres is null || centres.Contains(centre) ? null : "You can only invite people to a centre you direct.";
+        return centres is null || centres.Contains(centre) ? null : "You can only invite people to a centre you look after.";
     }
 }
 
@@ -83,6 +89,13 @@ public static class RoleNames
         Role.Parent => "Parent",
         _ => role.ToString(),
     };
+
+    /// <summary>"Maple", "Maple and Oak", "Maple, Oak and Pine".</summary>
+    public static string List(IEnumerable<string> names)
+    {
+        var all = names.ToList();
+        return all.Count <= 1 ? string.Concat(all) : string.Join(", ", all[..^1]) + " and " + all[^1];
+    }
 }
 
 /// <summary>The invitation token: like a reset token, but it works for 7 days.</summary>
@@ -134,22 +147,42 @@ public sealed class InvitationService(
     CurrentUser currentUser,
     TimeProvider timeProvider)
 {
-    public async Task<InvitationOutcome> InviteAsync(
+    public Task<InvitationOutcome> InviteAsync(
         string emailAddress, string displayName, Role role, Guid? centreId, string baseUri,
+        CancellationToken cancellationToken = default) =>
+        InviteAsync(emailAddress, displayName, role, [centreId], baseUri, cancellationToken);
+
+    /// <summary>
+    /// Invites a person to a role at one or more centres at once, such as a regional manager for
+    /// the centres in their region (Milestone 4.3, task 1): one role for each centre, and one email.
+    /// An organisation-wide role takes a single null centre.
+    /// </summary>
+    public async Task<InvitationOutcome> InviteAsync(
+        string emailAddress, string displayName, Role role, IReadOnlyList<Guid?> centreIds, string baseUri,
         CancellationToken cancellationToken = default)
     {
         var inviter = currentUser.User;
-        if (InvitationRules.Refusal(inviter, role, centreId) is { } refusal)
+        centreIds = [.. centreIds.Distinct()];
+        if (centreIds.Count == 0)
         {
-            throw new InvitationRefusedException(refusal);
+            centreIds = [null];
+        }
+        foreach (var centreId in centreIds)
+        {
+            if (InvitationRules.Refusal(inviter, role, centreId) is { } refusal)
+            {
+                throw new InvitationRefusedException(refusal);
+            }
         }
         var organisationId = AlagaClaims.OrganisationIdOf(inviter)
             ?? throw new InvitationRefusedException("You need to be signed in to an organisation to invite people.");
-        // The tenant scope hides other organisations' centres, so this also checks the centre is ours.
+        // The tenant scope hides other organisations' centres, so this also checks the centres are ours.
         var organisation = await db.Organisations.SingleAsync(o => o.Id == organisationId, cancellationToken);
-        if (centreId is { } id && !await db.Centres.AnyAsync(c => c.Id == id, cancellationToken))
+        var wanted = centreIds.OfType<Guid>().ToList();
+        var centreNames = await db.Centres.Where(c => wanted.Contains(c.Id)).OrderBy(c => c.Name).Select(c => new { c.Id, c.Name }).ToListAsync(cancellationToken);
+        if (centreNames.Count != wanted.Count)
         {
-            throw new InvitationRefusedException("That centre isn't part of your organisation.");
+            throw new InvitationRefusedException(wanted.Count == 1 ? "That centre isn't part of your organisation." : "One of those centres isn't part of your organisation.");
         }
 
         emailAddress = emailAddress.Trim();
@@ -173,25 +206,31 @@ public sealed class InvitationService(
             }
         }
 
-        var alreadyHasRole = await db.RoleAssignments.AnyAsync(
-            r => r.UserId == user.Id && r.Role == role && r.CentreId == centreId, cancellationToken);
-        if (alreadyHasRole && user.EmailConfirmed)
+        var held = await db.RoleAssignments.Where(r => r.UserId == user.Id && r.Role == role).Select(r => r.CentreId).ToListAsync(cancellationToken);
+        var missing = centreIds.Where(c => !held.Contains(c)).ToList();
+        if (missing.Count == 0 && user.EmailConfirmed)
         {
             return InvitationOutcome.AlreadyHasRole;
         }
-        if (!alreadyHasRole)
+        if (missing.Count > 0)
         {
-            db.RoleAssignments.Add(new RoleAssignment
+            foreach (var centreId in missing)
             {
-                UserId = user.Id,
-                Role = role,
-                OrganisationId = organisationId,
-                CentreId = centreId,
-                CreatedAtUtc = now,
-            });
+                db.RoleAssignments.Add(new RoleAssignment
+                {
+                    UserId = user.Id,
+                    Role = role,
+                    OrganisationId = organisationId,
+                    CentreId = centreId,
+                    CreatedAtUtc = now,
+                });
+            }
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        // "as regional manager for Maple and Oak": the centres are named when there are several.
+        var asWhat = RoleNames.Of(role).ToLowerInvariant()
+            + (centreNames.Count > 1 ? " for " + RoleNames.List(centreNames.Select(c => c.Name)) : "");
         var inviterName = AlagaClaims.DisplayNameOf(inviter);
         if (!user.EmailConfirmed)
         {
@@ -199,7 +238,7 @@ public sealed class InvitationService(
             await email.SendAsync(new EmailMessage(
                 emailAddress,
                 $"{inviterName} invited you to {organisation.Name} on {Product.Name}",
-                $"{inviterName} invited you to join {organisation.Name} on {Product.Name} as {RoleNames.Of(role).ToLowerInvariant()}. Open the link below to choose a password and sign in. It works for {InvitationTokenProviderOptions.LifespanText}.",
+                $"{inviterName} invited you to join {organisation.Name} on {Product.Name} as {asWhat}. Open the link below to choose a password and sign in. It works for {InvitationTokenProviderOptions.LifespanText}.",
                 InvitationLinks.Build(baseUri, emailAddress, token)), cancellationToken);
             return isNew ? InvitationOutcome.Invited : InvitationOutcome.InvitedAgain;
         }
@@ -207,7 +246,7 @@ public sealed class InvitationService(
         await email.SendAsync(new EmailMessage(
             emailAddress,
             $"You've been added to {organisation.Name} on {Product.Name}",
-            $"{inviterName} added you to {organisation.Name} as {RoleNames.Of(role).ToLowerInvariant()}. Sign in with your usual email and password.",
+            $"{inviterName} added you to {organisation.Name} as {asWhat}. Sign in with your usual email and password.",
             baseUri.TrimEnd('/') + SignInEndpoints.SignInPath), cancellationToken);
         return InvitationOutcome.RoleAdded;
     }

@@ -29,6 +29,7 @@ public class AppAreasTests
     [Theory]
     [InlineData(Role.Owner, new[] { "Today", "Rooms", "Children", "Observations", "Planner", "Staff", "Schedule", "Safety", "Inspection", "Tablets", "Menus", "Daily reports", "Announcements", "Enrollment", "Documents", "Billing", "People", "Organisation", "Audit log" })]
     [InlineData(Role.Director, new[] { "Today", "Rooms", "Children", "Observations", "Planner", "Staff", "Schedule", "Safety", "Inspection", "Tablets", "Menus", "Daily reports", "Announcements", "Enrollment", "Documents", "Billing", "People", "Audit log" })]
+    [InlineData(Role.RegionalManager, new[] { "Today", "Rooms", "Children", "Observations", "Planner", "Staff", "Schedule", "Safety", "Inspection", "Tablets", "Menus", "Daily reports", "Announcements", "Enrollment", "Documents", "People", "Audit log" })]
     [InlineData(Role.Educator, new[] { "Today", "Rooms", "Children", "Observations", "Planner" })]
     [InlineData(Role.BillingAdmin, new[] { "Today", "Billing" })]
     [InlineData(Role.Parent, new[] { "Today", "My children" })]
