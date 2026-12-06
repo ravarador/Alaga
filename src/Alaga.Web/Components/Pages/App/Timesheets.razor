@@ -1,0 +1,336 @@
+@page "/app/schedule/timesheets"
+@attribute [Authorize(Policy = AppAreas.SchedulePolicy)]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Planner
+@using Alaga.Web.Schedule
+@inject ScheduleService ScheduleData
+@inject TimesheetService Sheets
+
+@* Milestone 3.4, task 6: timesheets. The centre's managers see each staff member's hours for a pay
+   period from the time clock, breaks taken off, against the shifts planned; correct the punches
+   (a correction is kept beside them, with its reason); and download the period as CSV for payroll. *@
+
+<PageTitle>Timesheets · @Product.Name</PageTitle>
+<h1>Timesheets</h1>
+<p><a href="/app/schedule">← Schedule</a></p>
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="timesheets-no-centres">There are no centres whose timesheets you keep.</p>
+}
+else
+{
+    <div class="timesheet-controls" data-testid="timesheets-period">
+        @if (centres.Count > 1)
+        {
+            <label for="timesheets-centre">Centre</label>
+            <select id="timesheets-centre" value="@centreId" @onchange="e => centreId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : centreId" disabled="@busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        }
+        <label for="timesheets-from">First day</label>
+        <input id="timesheets-from" type="date" value="@DayText(from)" @onchange="e => from = ParseDay(e.Value)" disabled="@busy" />
+        <label for="timesheets-to">Last day</label>
+        <input id="timesheets-to" type="date" value="@DayText(to)" @onchange="e => to = ParseDay(e.Value)" disabled="@busy" />
+        <button type="button" @onclick="ShowAsync" disabled="@busy">Show</button>
+    </div>
+    @if (periodProblems.Count > 0)
+    {
+        <ul class="error" role="alert" data-testid="timesheets-period-problems">
+            @foreach (var problem in periodProblems)
+            {
+                <li>@problem</li>
+            }
+        </ul>
+    }
+
+    @if (sheet is not null)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(sheet.TimeZoneId);
+        <section aria-labelledby="timesheets-heading" data-testid="timesheets">
+            <h2 id="timesheets-heading" data-testid="timesheets-heading">@sheet.CentreName: @TimeOffRules.Days(sheet.From, sheet.To)</h2>
+            <p>
+                <a class="button" data-testid="timesheets-download" download
+                   href="@($"/app/schedule/timesheets.csv?centre={sheet.CentreId}&from={DayText(sheet.From)}&to={DayText(sheet.To)}")">Download CSV for payroll</a>
+            </p>
+            @if (status is not null)
+            {
+                <p class="notice" role="status" data-testid="timesheets-status">@status</p>
+            }
+            @if (sheet.Staff.Count == 0)
+            {
+                <p data-testid="timesheets-no-staff">No staff worked here in this period.</p>
+            }
+            else
+            {
+                <table class="timesheet-table" data-testid="timesheets-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Staff member</th>
+                            <th scope="col">Worked</th>
+                            <th scope="col">Scheduled</th>
+                            <th scope="col">Difference</th>
+                            <th scope="col">To check</th>
+                            <th scope="col"><span class="visually-hidden">Punches</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var member in sheet.Staff)
+                        {
+                            <tr data-testid="timesheets-row">
+                                <th scope="row" data-testid="timesheets-staff">@member.FullName</th>
+                                <td data-testid="timesheets-worked">@ScheduleRules.Hours(member.WorkedMinutes)</td>
+                                <td data-testid="timesheets-scheduled">@ScheduleRules.Hours(member.ScheduledMinutes)</td>
+                                <td data-testid="timesheets-difference">@Difference(member.WorkedMinutes - member.ScheduledMinutes)</td>
+                                <td data-testid="timesheets-problems">@(member.ProblemCount == 0 ? "" : member.ProblemCount == 1 ? "1 problem" : $"{member.ProblemCount} problems")</td>
+                                <td>
+                                    <button type="button" class="secondary" @onclick="() => Open(member.Id)" disabled="@busy"
+                                            aria-label="@($"Punches for {member.FullName}")">Punches</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                @if (sheet.Staff.FirstOrDefault(m => m.Id == openStaffId) is { } open)
+                {
+                    <section class="timesheet-person" aria-labelledby="timesheet-person-heading" data-testid="timesheets-person">
+                        <h3 id="timesheet-person-heading">@open.FullName</h3>
+                        @if (open.Days.Count == 0)
+                        {
+                            <p class="muted">No punches or shifts in this period.</p>
+                        }
+                        else
+                        {
+                            <table class="timesheet-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Day</th>
+                                        <th scope="col">In</th>
+                                        <th scope="col">Out</th>
+                                        <th scope="col">Break</th>
+                                        <th scope="col">Worked</th>
+                                        <th scope="col">Scheduled</th>
+                                        <th scope="col">Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var day in open.Days)
+                                    {
+                                        <tr data-testid="timesheets-day" class="@(day.Problems.Count > 0 ? "problem" : null)">
+                                            <th scope="row">@PlannerRules.Day(day.Day)</th>
+                                            <td>@(day.FirstIn is { } firstIn ? TimesheetRules.Time(firstIn, zone) : "")</td>
+                                            <td>@(day.LastOut is { } lastOut ? TimesheetRules.Time(lastOut, zone) : "")</td>
+                                            <td>@(day.BreakMinutes > 0 ? $"{day.BreakMinutes} min" : "")</td>
+                                            <td data-testid="timesheets-day-worked">@ScheduleRules.Hours(day.WorkedMinutes)</td>
+                                            <td>@(day.ScheduledMinutes > 0 ? ScheduleRules.Hours(day.ScheduledMinutes) : "")</td>
+                                            <td data-testid="timesheets-day-notes">@(day.Corrected ? "Corrected. " : "")@string.Join(" ", day.Problems)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+
+                        <h4>Punches</h4>
+                        @if (open.Punches.Count == 0)
+                        {
+                            <p class="muted">No punches in this period.</p>
+                        }
+                        else
+                        {
+                            <ul class="timesheet-punches">
+                                @foreach (var punch in open.Punches)
+                                {
+                                    var text = $"{PlannerRules.Day(TimesheetRules.LocalDay(punch.AtUtc, zone))}, {TimesheetRules.Time(punch.AtUtc, zone)}: {TimeClockRules.Describe(punch.Kind)}";
+                                    <li data-testid="timesheets-punch" class="@(punch.Voided ? "voided" : null)">
+                                        <span data-testid="timesheets-punch-text">@text</span>
+                                        @if (punch.Added)
+                                        {
+                                            <span class="muted"> (added)</span>
+                                        }
+                                        @if (punch.Voided)
+                                        {
+                                            <span class="muted"> (voided)</span>
+                                        }
+                                        @if (punch.Note is { } note)
+                                        {
+                                            <span class="muted"> “@note”</span>
+                                        }
+                                        @if (!punch.Voided)
+                                        {
+                                            <button type="button" class="link" @onclick="() => VoidAsync(punch)" disabled="@busy"
+                                                    aria-label="@($"Void {text}")">Void</button>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+
+                        <div class="timesheet-correct" data-testid="timesheets-correct">
+                            <label for="timesheets-reason">Reason for a correction</label>
+                            <input id="timesheets-reason" type="text" maxlength="@TimePunchCorrection.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
+                            <fieldset>
+                                <legend>Add a missed punch</legend>
+                                <label for="timesheets-kind">Punch</label>
+                                <select id="timesheets-kind" value="@(kind?.ToString() ?? "")" @onchange="e => kind = Enum.TryParse<TimePunchKind>(e.Value?.ToString(), out var k) ? k : null" disabled="@busy">
+                                    <option value="">Choose…</option>
+                                    @foreach (var option in Enum.GetValues<TimePunchKind>())
+                                    {
+                                        <option value="@option">@TimeClockRules.Describe(option)</option>
+                                    }
+                                </select>
+                                <label for="timesheets-day">Day</label>
+                                <input id="timesheets-day" type="date" value="@DayText(addDay)" @onchange="e => addDay = ParseDay(e.Value)" disabled="@busy" />
+                                <label for="timesheets-time">Time</label>
+                                <input id="timesheets-time" type="time" value="@(addAt?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "")"
+                                       @onchange="e => addAt = ParseTime(e.Value)" disabled="@busy" />
+                                <button type="button" @onclick="AddAsync" disabled="@busy">Add the punch</button>
+                            </fieldset>
+                            @if (correctionProblems.Count > 0)
+                            {
+                                <ul class="error" role="alert" data-testid="timesheets-correct-problems">
+                                    @foreach (var problem in correctionProblems)
+                                    {
+                                        <li>@problem</li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    </section>
+                }
+            }
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<ScheduleCentre>? centres;
+    private Guid? centreId;
+    private DateOnly? from;
+    private DateOnly? to;
+    private Timesheet? sheet;
+    private IReadOnlyList<string> periodProblems = [];
+    private Guid? openStaffId;
+    private string? reason;
+    private TimePunchKind? kind;
+    private DateOnly? addDay;
+    private TimeOnly? addAt;
+    private IReadOnlyList<string> correctionProblems = [];
+    private string? status;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        centres = await ScheduleData.CentresAsync();
+        centreId = centres.FirstOrDefault()?.Id;
+        if (centreId is { } id)
+        {
+            if (await Sheets.DefaultPeriodAsync(id) is { } period)
+            {
+                (from, to) = period;
+                await LoadAsync();
+            }
+        }
+    }
+
+    private async Task ShowAsync()
+    {
+        busy = true;
+        try
+        {
+            status = null;
+            openStaffId = null;
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        periodProblems = TimesheetRules.CheckPeriod(from, to);
+        sheet = periodProblems.Count == 0 && centreId is { } id ? await Sheets.SheetAsync(id, from!.Value, to!.Value) : null;
+    }
+
+    private void Open(Guid staffId)
+    {
+        openStaffId = staffId;
+        correctionProblems = [];
+        status = null;
+        addDay ??= from;
+    }
+
+    private async Task AddAsync()
+    {
+        if (sheet is null || openStaffId is not { } staffId)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            correctionProblems = await Sheets.AddPunchAsync(sheet.CentreId, staffId, new AddPunchInput(kind, addDay, addAt, reason));
+            if (correctionProblems.Count == 0)
+            {
+                status = $"Added a punch: {TimeClockRules.Describe(kind!.Value)}, {PlannerRules.Day(addDay!.Value)} at {addAt!.Value.ToString("h:mm tt", CultureInfo.InvariantCulture)}.";
+                reason = null;
+                kind = null;
+                addAt = null;
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task VoidAsync(SheetPunch punch)
+    {
+        if (sheet is null || openStaffId is not { } staffId)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            correctionProblems = await Sheets.VoidAsync(sheet.CentreId, staffId, punch.Id, reason);
+            if (correctionProblems.Count == 0)
+            {
+                status = "Voided the punch.";
+                reason = null;
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Worked against scheduled: "1 h 30 min over", "0 h 45 min under", or "Even".</summary>
+    private static string Difference(int minutes) => minutes switch
+    {
+        0 => "Even",
+        > 0 => $"{ScheduleRules.Hours(minutes)} over",
+        _ => $"{ScheduleRules.Hours(-minutes)} under",
+    };
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static TimeOnly? ParseTime(object? value) =>
+        TimeOnly.TryParseExact(value?.ToString(), ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : null;
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}

@@ -464,6 +464,25 @@ public static class AuditWords
             };
             return ($"Time off {decided}: {currentName ?? "a staff member"}", []);
         }
+        if (entityType == "TimePunchCorrection")
+        {
+            // Milestone 3.4, task 6: "Punch added: Grace Mensah" or "Punch voided: Grace Mensah", with why.
+            var correctionDetails = new List<string>();
+            if (Enum.TryParse<TimePunchKind>(Value(changes, "Kind", "new"), out var addedKind))
+            {
+                correctionDetails.Add(Alaga.Web.Schedule.TimeClockRules.Describe(addedKind));
+            }
+            if (DateTimeOffset.TryParse(Value(changes, "AtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var addedAt))
+            {
+                correctionDetails.Add($"At: {addedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC");
+            }
+            if (Value(changes, "Reason", "new") is { } correctionReason)
+            {
+                correctionDetails.Add($"Reason: {correctionReason}");
+            }
+            var voids = Value(changes, "VoidsPunchId", "new") is not null;
+            return ($"{(voids ? "Punch voided" : "Punch added")}: {currentName ?? "a staff member"}", correctionDetails);
+        }
         if (entityType == "TimePunch")
         {
             // Milestone 3.4, task 4: "Clocked in: Grace Mensah". A punch is never changed or removed.
@@ -1089,7 +1108,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         }
         // A credential (Milestone 3.3, task 1), a shift (3.4, task 2) and a time clock punch
         // (3.4, task 4) are named by their staff member.
-        var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift" or "TimePunch")
+        var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift" or "TimePunch" or "TimePunchCorrection")
             .Select(e => (e.EntityType, e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
             .Where(c => c.Staff is not null)
             .ToList();
@@ -1291,7 +1310,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "TabletUnlock" => AuditWords.CentreIn(entry.Changes),
             "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
-            "StaffShift" or "TimePunch" => AuditWords.CentreIn(entry.Changes),
+            "StaffShift" or "TimePunch" or "TimePunchCorrection" => AuditWords.CentreIn(entry.Changes),
             "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),

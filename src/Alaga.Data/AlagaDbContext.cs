@@ -111,6 +111,8 @@ public class AlagaDbContext(
 
     public DbSet<TimeOffRequest> TimeOffRequests => Set<TimeOffRequest>();
 
+    public DbSet<TimePunchCorrection> TimePunchCorrections => Set<TimePunchCorrection>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1074,6 +1076,43 @@ public class AlagaDbContext(
                     "([State] = 'Requested' AND [DecidedAtUtc] IS NULL AND [DecidedByName] IS NULL) OR "
                     + "([State] IN ('Approved', 'Declined') AND [DecidedAtUtc] IS NOT NULL AND LEN([DecidedByName]) > 0)");
             });
+
+        modelBuilder.Entity<TimePunchCorrection>(entity =>
+        {
+            // Append-only, as the punches it sits beside (Milestone 3.4, task 6).
+            entity.ToTable("TimePunchCorrections", t =>
+            {
+                t.HasTrigger("TR_TimePunchCorrections_Stays");
+                t.HasCheckConstraint("CK_TimePunchCorrections_What",
+                    "([VoidsPunchId] IS NOT NULL AND [Kind] IS NULL AND [AtUtc] IS NULL) OR "
+                    + "([VoidsPunchId] IS NULL AND [Kind] IS NOT NULL AND [AtUtc] IS NOT NULL)");
+                t.HasCheckConstraint("CK_TimePunchCorrections_Reason", "LEN([Reason]) > 0");
+                t.HasCheckConstraint("CK_TimePunchCorrections_CorrectedByName", "LEN([CorrectedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Reason).HasMaxLength(TimePunchCorrection.MaxReasonLength);
+            entity.Property(e => e.CorrectedByName).HasMaxLength(TimePunchCorrection.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the staff member must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A staff member's corrections, read with their punches.
+            entity.HasIndex(e => e.StaffMemberId);
+        });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
             entity.Property(e => e.Note).HasMaxLength(TimeOffRequest.MaxNoteLength);
