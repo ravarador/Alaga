@@ -206,6 +206,72 @@ else
         }
     </section>
 
+    <section aria-labelledby="immunization-heading" data-testid="child-immunization">
+        @* Milestone 2.6, task 3: O. Reg. 137/15, s. 35. *@
+        <h2 id="immunization-heading">Immunization</h2>
+        @if (child.Immunization is { } immunization)
+        {
+            <p class="@(immunization.Alert is ImmunizationAlert.None ? "" : "immunization-alert")" data-testid="immunization-state" role="@(immunization.Alert is ImmunizationAlert.None ? null : "note")">@immunization.Text</p>
+        }
+        @if (child.Immunizations.Count > 0)
+        {
+            <ul class="consent-history" data-testid="immunization-history">
+                @foreach (var record in child.Immunizations)
+                {
+                    <li>
+                        @ImmunizationRules.Describe(record.Status), received @record.ReceivedOn.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)@(record.NextDueOn is { } due ? $", update due {due.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)}" : "")@(record.Note is { } note ? $": {note}" : "").
+                        Recorded @Alaga.Shared.DisplayTime.Format(record.RecordedAtUtc) by @record.RecordedByName
+                    </li>
+                }
+            </ul>
+        }
+        @if (child.CanManage)
+        {
+            <h3>Record what the centre received</h3>
+            <div class="immunization-form" data-testid="immunization-form">
+                <label for="immunization-status">What the centre received</label>
+                <select id="immunization-status" value="@immunizationStatus" @onchange="ChangeImmunizationStatus" disabled="@busy">
+                    @foreach (var option in Enum.GetValues<Alaga.Data.Entities.ImmunizationStatus>())
+                    {
+                        <option value="@option">@ImmunizationRules.Describe(option)</option>
+                    }
+                </select>
+                <label for="immunization-received">Day received</label>
+                <input id="immunization-received" type="date" value="@DateText(immunizationReceived)" @onchange="e => immunizationReceived = ParseDate(e.Value)" disabled="@busy" />
+                @if (immunizationStatus == Alaga.Data.Entities.ImmunizationStatus.Record)
+                {
+                    <label for="immunization-due">Updated record due <span class="optional">(the child's next vaccines; empty if none before school)</span></label>
+                    <input id="immunization-due" type="date" value="@DateText(immunizationDue)" @onchange="e => immunizationDue = ParseDate(e.Value)" disabled="@busy" />
+                    @if (ImmunizationRules.SuggestedNextDue(child.DateOfBirth, immunizationReceived ?? ChildrenData.Today()) is { } suggested && suggested != immunizationDue)
+                    {
+                        <p class="optional">
+                            <button type="button" class="link" @onclick="() => immunizationDue = suggested" disabled="@busy" data-testid="immunization-suggest">Use @suggested.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</button>,
+                            the next visit on Ontario's routine schedule for @child.DisplayName's age. Check it against the record.
+                        </p>
+                    }
+                }
+                else if (immunizationStatus != Alaga.Data.Entities.ImmunizationStatus.AttendsSchool)
+                {
+                    <p class="optional">Keep the signed form in the child's file.</p>
+                }
+                <label for="immunization-note">Immunization note <span class="optional">(optional)</span></label>
+                <input id="immunization-note" value="@immunizationNote" @onchange="e => immunizationNote = e.Value?.ToString()" maxlength="@Alaga.Data.Entities.ImmunizationRecord.MaxNoteLength" disabled="@busy" />
+                @if (immunizationProblems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="immunization-problems">
+                        @foreach (var problem in immunizationProblems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="RecordImmunizationAsync" disabled="@busy">Record it</button>
+                </div>
+            </div>
+        }
+    </section>
+
     @if (child.Enrollment is { } enrollment)
     {
         @* Milestone 2.5, task 5: the child started from these forms. *@
@@ -427,6 +493,44 @@ else
         return $"Removed the alert for {alert.Name}.";
     });
 
+    private Alaga.Data.Entities.ImmunizationStatus immunizationStatus = Alaga.Data.Entities.ImmunizationStatus.Record;
+    private DateOnly? immunizationReceived;
+    private DateOnly? immunizationDue;
+    private string? immunizationNote;
+    private IReadOnlyList<string> immunizationProblems = [];
+
+    private void ChangeImmunizationStatus(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<Alaga.Data.Entities.ImmunizationStatus>(e.Value?.ToString(), out var chosen))
+        {
+            immunizationStatus = chosen;
+            if (chosen != Alaga.Data.Entities.ImmunizationStatus.Record)
+            {
+                immunizationDue = null;
+            }
+        }
+    }
+
+    private Task RecordImmunizationAsync() => RunAsync(async () =>
+    {
+        immunizationProblems = await ChildrenData.RecordImmunizationAsync(ChildId, immunizationStatus, immunizationReceived, immunizationDue, immunizationNote);
+        if (immunizationProblems.Count > 0)
+        {
+            return null;
+        }
+        var recorded = ImmunizationRules.Describe(immunizationStatus);
+        immunizationStatus = Alaga.Data.Entities.ImmunizationStatus.Record;
+        immunizationReceived = null;
+        immunizationDue = null;
+        immunizationNote = null;
+        return $"Recorded: {recorded.ToLowerInvariant()}.";
+    });
+
+    private static string? DateText(DateOnly? day) => day?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static DateOnly? ParseDate(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) ? day : null;
+
     private Task RecordConsentAsync() => RunAsync(async () =>
     {
         await ChildrenData.RecordPhotoConsentAsync(ChildId, Consent.IsGiven, Consent.GivenBy);
@@ -518,7 +622,7 @@ else
         error = message;
     }
 
-    private async Task RunAsync(Func<Task<string>> change)
+    private async Task RunAsync(Func<Task<string?>> change)
     {
         status = null;
         error = null;

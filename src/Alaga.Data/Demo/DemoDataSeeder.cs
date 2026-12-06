@@ -283,6 +283,29 @@ public class DemoDataSeeder(
         }
         await db.SaveChangesAsync(cancellationToken);
 
+        // Immunization (Milestone 2.6, task 3): only for a child with no record at all, as for photo consent.
+        var recorded = await db.ImmunizationRecords
+            .Where(r => r.OrganisationId == DemoData.OrganisationId)
+            .Select(r => r.ChildId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        foreach (var child in DemoData.Children.Where(c => existing.Contains(c.Id) && !recorded.Contains(c.Id)))
+        {
+            var (status, receivedOn, nextDueOn) = DemoData.ImmunizationOf(child, today);
+            db.ImmunizationRecords.Add(new ImmunizationRecord
+            {
+                Id = Guid.NewGuid(),
+                OrganisationId = DemoData.OrganisationId,
+                ChildId = child.Id,
+                Status = status,
+                ReceivedOn = receivedOn,
+                NextDueOn = nextDueOn,
+                RecordedAtUtc = now,
+                RecordedByName = "Demo data",
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
         void AddAlertIfMissing(Guid id, Guid childId, HealthAlertKind kind, string name, bool isSevere, string instructions)
         {
             if (db.HealthAlerts.Any(a => a.Id == id) || !db.Children.Any(c => c.Id == childId))

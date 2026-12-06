@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206012211_CentreDocuments";
+    public override string LastMigrationId => "20261206014901_ImmunizationRecords";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -883,6 +883,58 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OrganisationId", "ChildId");
 
                 b.ToTable("HealthAlerts");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ImmunizationRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly?>("NextDueOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("ReceivedOn")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChildId", "RecordedAtUtc");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.ToTable("ImmunizationRecords", t =>
+                    {
+                        t.HasTrigger("TR_ImmunizationRecords_Stays");
+
+                        t.HasCheckConstraint("CK_ImmunizationRecords_NextDueOn", "[NextDueOn] IS NULL OR ([Status] = 'Record' AND [NextDueOn] > [ReceivedOn])");
+
+                        t.HasCheckConstraint("CK_ImmunizationRecords_RecordedByName", "LEN([RecordedByName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Incident", b =>
@@ -2849,6 +2901,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Child");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ImmunizationRecord", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Incident", b =>

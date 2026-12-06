@@ -319,6 +319,24 @@ public static class AuditWords
             return ($"Photo consent {(given ? "given" : "declined")}: {currentName ?? "a child"}",
                 givenBy is null ? [] : [$"Answered by: {givenBy}"]);
         }
+        if (entityType == "ImmunizationRecord")
+        {
+            // Milestone 2.6, task 3: "Immunization recorded: Maya Santos", with what was received and when.
+            var immunizationDetails = new List<string>();
+            if (Enum.TryParse<ImmunizationStatus>(Value(changes, "Status", "new"), out var immunizationStatus))
+            {
+                immunizationDetails.Add(Alaga.Web.Children.ImmunizationRules.Describe(immunizationStatus));
+            }
+            if (Value(changes, "ReceivedOn", "new") is { } receivedOn)
+            {
+                immunizationDetails.Add($"Received: {receivedOn}");
+            }
+            if (Value(changes, "NextDueOn", "new") is { } nextDueOn)
+            {
+                immunizationDetails.Add($"Updated record due: {nextDueOn}");
+            }
+            return ($"Immunization recorded: {currentName ?? "a child"}", immunizationDetails);
+        }
         if (entityType == "PhotoEmailSend")
         {
             // Milestone 1.5, task 3: "Photo update for the family: Maya Santos", with how many and who was emailed.
@@ -965,7 +983,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend")
+        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend" or "ImmunizationRecord")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         // A change to an incident report records only what changed, so its child is the row's
@@ -1084,7 +1102,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
-            "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
+            "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "ImmunizationRecord" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
             "Photo" => AuditWords.CentreIn(entry.Changes),
             "MessageThread" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.MessageThreads.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),

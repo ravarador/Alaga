@@ -12,7 +12,8 @@ public sealed record RoomChoice(Guid Id, string Name);
 /// <summary>One child on the children list.</summary>
 public sealed record ChildListRow(
     Guid Id, string DisplayName, string AgeText,
-    IReadOnlyList<HealthBadge> Badges, IReadOnlyList<string> MayNotPickUp, string? PhotoUrl = null, bool NoPhotos = false);
+    IReadOnlyList<HealthBadge> Badges, IReadOnlyList<string> MayNotPickUp, string? PhotoUrl = null, bool NoPhotos = false,
+    ImmunizationState? Immunization = null);
 
 /// <summary>A room on the children list, or the children with no room yet (<see cref="RoomId"/> null).</summary>
 public sealed record RoomChildren(Guid? RoomId, string Name, IReadOnlyList<ChildListRow> Children);
@@ -41,8 +42,12 @@ public sealed record ChildDetails(
     string FirstName, string LastName, string? PreferredName, DateOnly DateOfBirth, DateOnly? StartDate,
     string DisplayName, string AgeText, bool CanManage,
     IReadOnlyList<RoomChoice> RoomChoices, IReadOnlyList<ContactRow> Contacts, IReadOnlyList<AlertRow> Alerts,
-    string? PhotoUrl = null, IReadOnlyList<PhotoConsentRow>? PhotoConsentHistory = null, ChildEnrollment? Enrollment = null)
+    string? PhotoUrl = null, IReadOnlyList<PhotoConsentRow>? PhotoConsentHistory = null, ChildEnrollment? Enrollment = null,
+    IReadOnlyList<ImmunizationRow>? ImmunizationHistory = null, ImmunizationState? Immunization = null)
 {
+    /// <summary>The immunization records and exemptions, latest first (Milestone 2.6, task 3).</summary>
+    public IReadOnlyList<ImmunizationRow> Immunizations => ImmunizationHistory ?? [];
+
     /// <summary>The family's answers about photos, latest first (Milestone 1.4, task 1).</summary>
     public IReadOnlyList<PhotoConsentRow> PhotoConsents => PhotoConsentHistory ?? [];
 
@@ -105,6 +110,7 @@ public sealed class ChildrenService(
             .ToListAsync(cancellationToken);
 
         var withConsent = await PhotoConsents.GivenAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
+        var immunizations = await ImmunizationRules.LatestAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
         var today = Today();
         var result = new List<CentreChildren>();
         foreach (var centre in centres)
@@ -116,12 +122,12 @@ public sealed class ChildrenService(
             var atCentre = children.Where(c => c.CentreId == centre.Id).ToList();
 
             var groups = rooms
-                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today, user, withConsent)))
+                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today, user, withConsent, immunizations)))
                 .ToList();
             var noRoom = atCentre.Where(c => c.RoomId is null).ToList();
             if (noRoom.Count > 0)
             {
-                groups.Add(new RoomChildren(null, "No room yet", Rows(noRoom, today, user, withConsent)));
+                groups.Add(new RoomChildren(null, "No room yet", Rows(noRoom, today, user, withConsent, immunizations)));
             }
 
             result.Add(new CentreChildren(centre.Id, centre.Name, ChildrenAccess.CanManage(user, centre.Id), rooms, groups));
@@ -171,6 +177,11 @@ public sealed class ChildrenService(
             .Where(f => f.PlaceOffer.ChildId == childId && f.SignedAtUtc != null)
             .Select(f => new { f.Id, f.SignedByName, f.SignedAtUtc, f.PlaceOffer.Days, f.SkinProductsAllowed })
             .FirstOrDefaultAsync(cancellationToken);
+        var immunizations = await db.ImmunizationRecords.AsNoTracking()
+            .Where(r => r.ChildId == childId)
+            .OrderByDescending(r => r.RecordedAtUtc).ThenByDescending(r => r.Id)
+            .Select(r => new ImmunizationRow(r.Status, r.ReceivedOn, r.NextDueOn, r.Note, r.RecordedAtUtc, r.RecordedByName))
+            .ToListAsync(cancellationToken);
         var recorderIds = answers.Select(a => a.RecordedByUserId).OfType<Guid>().Distinct().ToList();
         var recorders = recorderIds.Count == 0
             ? []
@@ -188,7 +199,41 @@ public sealed class ChildrenService(
                 ? null
                 : new ChildEnrollment(
                     enrollment.Id, enrollment.SignedByName!, enrollment.SignedAtUtc!.Value, enrollment.Days, enrollment.SkinProductsAllowed,
-                    Setup.SetupAccess.CanManageEnrollment(user, child.CentreId)));
+                    Setup.SetupAccess.CanManageEnrollment(user, child.CentreId)),
+            immunizations,
+            ImmunizationRules.StateOf(immunizations.FirstOrDefault(), child.StartDate, Today()));
+    }
+
+    /// <summary>
+    /// Records a child's immunization record or exemption (Milestone 2.6, task 3), as a new row:
+    /// earlier ones are kept. Only people who manage the child's centre may. Nothing when saved;
+    /// otherwise what is wrong.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> RecordImmunizationAsync(
+        Guid childId, ImmunizationStatus status, DateOnly? receivedOn, DateOnly? nextDueOn, string? note, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var child = await FindChildAsync(db, childId, cancellationToken);
+        var problems = ImmunizationRules.Check(status, receivedOn, nextDueOn, note, Today());
+        if (problems.Count > 0)
+        {
+            return problems;
+        }
+        var name = AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } shown ? shown : "Someone";
+        db.ImmunizationRecords.Add(new ImmunizationRecord
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = child.OrganisationId,
+            ChildId = child.Id,
+            Status = status,
+            ReceivedOn = receivedOn!.Value,
+            NextDueOn = status == ImmunizationStatus.Record ? nextDueOn : null,
+            Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
+            RecordedAtUtc = time.GetUtcNow(),
+            RecordedByName = name[..Math.Min(name.Length, ImmunizationRecord.MaxNameLength)],
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return [];
     }
 
     /// <summary>
@@ -444,7 +489,8 @@ public sealed class ChildrenService(
     };
 
     private List<ChildListRow> Rows(
-        IEnumerable<Child> children, DateOnly today, System.Security.Claims.ClaimsPrincipal viewer, HashSet<Guid> withConsent) =>
+        IEnumerable<Child> children, DateOnly today, System.Security.Claims.ClaimsPrincipal viewer, HashSet<Guid> withConsent,
+        Dictionary<Guid, ImmunizationRow> immunizations) =>
         children
             .OrderBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .Select(c => new ChildListRow(
@@ -455,7 +501,8 @@ public sealed class ChildrenService(
                     .Order(StringComparer.CurrentCultureIgnoreCase)
                     .ToList(),
                 photoLinks.For(viewer, c.OrganisationId, c.ProfilePhotoId),
-                NoPhotos: !withConsent.Contains(c.Id)))
+                NoPhotos: !withConsent.Contains(c.Id),
+                Immunization: ImmunizationRules.StateOf(immunizations.GetValueOrDefault(c.Id), c.StartDate, today)))
             .ToList();
 
     private async Task ApplyAsync(AlagaDbContext db, Child child, ChildInput input, CancellationToken cancellationToken)
