@@ -1,0 +1,218 @@
+@page "/app/planner"
+@attribute [Authorize(Policy = AppAreas.PlannerPolicy)]
+@using Alaga.Data.Entities
+@using Alaga.Shared.Observations
+@using Alaga.Web.Planner
+@inject PlannerService PlannerData
+
+@* Milestone 3.2, task 1: the weekly planner. The room's educators plan its activities day by day,
+   Monday to Friday, with the foundations of "How does learning happen?" each means to support.
+   It opens on next week, as planning is done ahead. *@
+
+<PageTitle>Planner · @Product.Name</PageTitle>
+<h1>Planner</h1>
+
+@if (rooms is null)
+{
+    <p>Loading…</p>
+}
+else if (rooms.Count == 0)
+{
+    <p data-testid="planner-no-rooms">There are no rooms you can plan yet.</p>
+}
+else
+{
+    <div class="planner-controls">
+        <label for="planner-room">Room</label>
+        <select id="planner-room" value="@roomId" @onchange="e => ChooseRoomAsync(e.Value?.ToString())" disabled="@busy">
+            @foreach (var room in rooms)
+            {
+                <option value="@room.Id">@room.CentreName · @room.Name</option>
+            }
+        </select>
+    </div>
+
+    @if (week is not null)
+    {
+        <section aria-labelledby="planner-heading" data-testid="planner-week">
+            <h2 id="planner-heading" data-testid="planner-heading">@week.RoomName: @PlannerRules.WeekOf(week.Monday)</h2>
+            <div class="planner-weeks">
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(-7))" disabled="@busy">← Week before</button>
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Today)" disabled="@busy">This week</button>
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(7))" disabled="@busy">Week after →</button>
+            </div>
+            @if (status is not null)
+            {
+                <p class="notice" role="status" data-testid="planner-status">@status</p>
+            }
+
+            <div class="planner-days">
+                @foreach (var day in week.Days)
+                {
+                    <section class="planner-day @(day.Day == week.Today ? "today" : null)" data-testid="planner-day" aria-label="@PlannerRules.Day(day.Day)">
+                        <h3>@PlannerRules.Day(day.Day)</h3>
+                        @if (day.Activities.Count == 0)
+                        {
+                            <p class="muted" data-testid="planner-nothing">Nothing planned.</p>
+                        }
+                        <ul>
+                            @foreach (var activity in day.Activities)
+                            {
+                                <li data-testid="planned-activity">
+                                    <strong data-testid="planned-activity-title">@activity.Title</strong>
+                                    @foreach (var foundation in ObservationRules.Foundations.Where(f => activity.Foundations.HasFlag(f)))
+                                    {
+                                        <span class="foundation" data-testid="planned-activity-foundation">@ObservationRules.Describe(foundation)</span>
+                                    }
+                                    @if (activity.Description is { } description)
+                                    {
+                                        <p data-testid="planned-activity-description">@description</p>
+                                    }
+                                    <button type="button" class="link" @onclick="() => RemoveAsync(activity)" disabled="@busy"
+                                            aria-label="@($"Take {activity.Title} off the plan")">Take off the plan</button>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
+
+            <h3>Plan an activity</h3>
+            <div class="record-form" data-testid="planner-form">
+                <label for="planner-day">Day</label>
+                <select id="planner-day" value="@(day?.ToString("yyyy-MM-dd") ?? "")" @onchange="e => day = DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null" disabled="@busy">
+                    <option value="">Choose a day</option>
+                    @foreach (var option in week.Days.Where(d => d.Day >= week.Today))
+                    {
+                        <option value="@option.Day.ToString("yyyy-MM-dd")">@PlannerRules.Day(option.Day)</option>
+                    }
+                </select>
+                <label for="planner-title">Activity</label>
+                <input id="planner-title" maxlength="@PlannedActivity.MaxTitleLength" value="@title" @onchange="e => title = e.Value?.ToString()" disabled="@busy" />
+                <label for="planner-description">Description <span class="optional">(optional)</span></label>
+                <textarea id="planner-description" rows="2" maxlength="@PlannedActivity.MaxDescriptionLength" value="@description" @onchange="e => description = e.Value?.ToString()" disabled="@busy"></textarea>
+                <span class="label">Foundations it supports <span class="optional">(optional)</span></span>
+                <div class="radios">
+                    @foreach (var foundation in ObservationRules.Foundations)
+                    {
+                        <label class="check"><input type="checkbox" checked="@foundations.HasFlag(foundation)" @onchange="e => Toggle(foundation, e.Value is true)" disabled="@busy" /> @ObservationRules.Describe(foundation)</label>
+                    }
+                </div>
+                @if (problems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="planner-problems">
+                        @foreach (var problem in problems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="AddAsync" disabled="@busy">Add to the plan</button>
+                </div>
+            </div>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<PlannerRoom>? rooms;
+    private Guid? roomId;
+    private PlannerWeek? week;
+    private bool busy;
+    private string? status;
+
+    private DateOnly? day;
+    private string? title;
+    private string? description;
+    private LearningFoundation foundations;
+    private IReadOnlyList<string> problems = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        rooms = await PlannerData.RoomsAsync();
+        roomId = rooms.FirstOrDefault()?.Id;
+        if (roomId is { } id)
+        {
+            week = await PlannerData.WeekAsync(id, day: null);
+        }
+    }
+
+    private void Toggle(LearningFoundation foundation, bool on) =>
+        foundations = on ? foundations | foundation : foundations & ~foundation;
+
+    private async Task ChooseRoomAsync(string? value)
+    {
+        if (Guid.TryParse(value, out var id))
+        {
+            roomId = id;
+            week = await PlannerData.WeekAsync(id, week?.Monday);
+            ClearForm();
+        }
+    }
+
+    private async Task ChooseWeekAsync(DateOnly anyDay)
+    {
+        if (roomId is { } id)
+        {
+            week = await PlannerData.WeekAsync(id, anyDay);
+            ClearForm();
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        if (roomId is not { } id || week is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            problems = await PlannerData.AddAsync(id, new PlannedActivityInput(day, title, description, foundations));
+            if (problems.Count == 0)
+            {
+                status = $"Planned {title!.Trim()} for {PlannerRules.Day(day!.Value)}.";
+                week = await PlannerData.WeekAsync(id, week.Monday);
+                ClearForm(keepStatus: true);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RemoveAsync(PlannedActivityRow activity)
+    {
+        if (roomId is not { } id || week is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            status = await PlannerData.RemoveAsync(activity.Id)
+                ? $"Took {activity.Title} off the plan."
+                : "That activity wasn't found.";
+            week = await PlannerData.WeekAsync(id, week.Monday);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void ClearForm(bool keepStatus = false)
+    {
+        day = null;
+        title = null;
+        description = null;
+        foundations = LearningFoundation.None;
+        problems = [];
+        if (!keepStatus)
+        {
+            status = null;
+        }
+    }
+}

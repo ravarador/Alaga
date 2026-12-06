@@ -52,6 +52,8 @@ public static class AppAreas
 
     public const string ObservationsPolicy = "Area.Observations";
 
+    public const string PlannerPolicy = "Area.Planner";
+
     public const string StaffPolicy = "Area.Staff";
 
     public const string TabletsPolicy = "Area.Tablets";
@@ -91,6 +93,11 @@ public static class AppAreas
     /// <summary>A room's evidence report of observations by foundation: the centre's staff (Milestone 3.1, task 4).</summary>
     public static readonly AppArea Observations = new(
         ObservationsPolicy, "Observations", "/app/observations",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director, Role.Educator });
+
+    /// <summary>The weekly planner of a room's activities: the centre's staff (Milestone 3.2, task 1).</summary>
+    public static readonly AppArea Planner = new(
+        PlannerPolicy, "Planner", "/app/planner",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director, Role.Educator });
 
     /// <summary>A parent's own pages (Milestone 1.1, task 6), server-rendered for their phone.</summary>
@@ -147,7 +154,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Observations, Staff, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Observations, Planner, Staff, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

@@ -98,6 +98,8 @@ public class AlagaDbContext(
 
     public DbSet<ObservationChild> ObservationChildren => Set<ObservationChild>();
 
+    public DbSet<PlannedActivity> PlannedActivities => Set<PlannedActivity>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -840,6 +842,42 @@ public class AlagaDbContext(
             // A child is in an observation once; a child's portfolio.
             entity.HasIndex(e => new { e.ObservationId, e.ChildId }).IsUnique();
             entity.HasIndex(e => e.ChildId);
+        });
+
+        modelBuilder.Entity<PlannedActivity>(entity =>
+        {
+            // Milestone 3.2, task 1: the weekly planner.
+            entity.ToTable("PlannedActivities", t =>
+            {
+                t.HasCheckConstraint("CK_PlannedActivities_Title", "LEN([Title]) > 0");
+                t.HasCheckConstraint("CK_PlannedActivities_Foundations", "[Foundations] BETWEEN 0 AND 15");
+                t.HasCheckConstraint("CK_PlannedActivities_PlannedByName", "LEN([PlannedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Title).HasMaxLength(PlannedActivity.MaxTitleLength);
+            entity.Property(e => e.Description).HasMaxLength(PlannedActivity.MaxDescriptionLength);
+            entity.Property(e => e.PlannedByName).HasMaxLength(PlannedActivity.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the row's organisation, and the room to the centre.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Room>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A room's week.
+            entity.HasIndex(e => new { e.RoomId, e.Day });
         });
 
         modelBuilder.Entity<ImmunizationRecord>(entity =>

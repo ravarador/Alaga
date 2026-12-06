@@ -263,7 +263,12 @@ public class TabletDatabaseTests(AspireAppFixture fixture)
             ["ClassroomTablet Added Test director", "TabletUnlock Added Grace Mensah on tablet Busy Bees tablet",
              "TabletUnlock Added Grace Mensah on tablet Busy Bees tablet", "ClassroomTablet Modified Test director"],
             entries.Where(e => e.EntityType is "ClassroomTablet" or "TabletUnlock").Select(e => $"{e.EntityType} {e.Action} {e.ActorName}"));
-        Assert.DoesNotContain(entries, e => e.Changes.Contains(Pin, StringComparison.Ordinal));
+        // The PIN as a value of its own: four digits can turn up by chance inside a random ID, a hash
+        // or a timestamp in the entries, which isn't the PIN being stored.
+        var pinOnItsOwn = new System.Text.RegularExpressions.Regex($@"(?<![\w+/.:-]){Pin}(?![\w+/.:-])");
+        Assert.DoesNotContain(entries, e => pinOnItsOwn.IsMatch(e.Changes));
+        Assert.Matches(pinOnItsOwn, $"{{\"Pin\":{{\"new\":\"{Pin}\"}}}}");
+        Assert.DoesNotMatch(pinOnItsOwn, $"\"9f3c{Pin}-1a2b\" \"AQAA{Pin}x/\" \"04:27:43.{Pin}000Z\" \"0a1a-{Pin}-4000\"");
     }
 
     // ---- Milestone 1.7, task 5: unlocking in the app with no connection ----
