@@ -128,10 +128,11 @@ public class CredentialRulesTests
     [Theory]
     [InlineData(0)]
     [InlineData(10)]
-    public void TheDemoStaff_HaveWhatTheyNeed_AndOnlyLiamsFirstAidIsFlagged(int daysLater)
+    public void TheDemoStaff_HaveWhatTheyNeed_ButLiamsFirstAidIsDueSoon_AndJordansHasExpired(int daysLater)
     {
         // Milestone 3.3, task 3: the demo credentials, as the seeder adds them on a day, looked at
-        // that day and ten days later. Staff start a year before the demo data is added.
+        // that day and ten days later. Staff start a year before the demo data is added. Jordan's
+        // first aid expired 10 days before, for the 3.6 inspection checklist (Milestone 3.6, task 4).
         var seededOn = Today;
         var today = seededOn.AddDays(daysLater);
         var flagged = new List<string>();
@@ -142,9 +143,9 @@ public class CredentialRulesTests
                     c.Reference, null, DateTimeOffset.UnixEpoch, "Demo data"))
                 .ToList();
             var states = CredentialRules.StatesOf(member.Kind, member.Qualification, seededOn.AddYears(-1), rows, today);
-            Assert.DoesNotContain(states, s => s.Alert is CredentialAlert.Missing or CredentialAlert.Overdue);
+            Assert.DoesNotContain(states, s => s.Alert == CredentialAlert.Missing);
             flagged.AddRange(states.Where(s => s.Flag is not null).Select(s => $"{member.FullName}: {s.Flag}"));
         }
-        Assert.Equal([$"Liam Fraser: First aid: due {CredentialRules.Day(seededOn.AddDays(20))}"], flagged);
+        Assert.Equal([$"Liam Fraser: First aid: due {CredentialRules.Day(seededOn.AddDays(20))}", "Jordan Lee: First aid: overdue"], flagged);
     }
 }
