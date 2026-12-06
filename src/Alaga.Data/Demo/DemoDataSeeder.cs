@@ -161,7 +161,7 @@ public class DemoDataSeeder(
     /// <summary>
     /// The demo centre's staff, each added only if its id is missing, and each demo PIN set where
     /// the staff member has none: a PIN changed on Tablets is kept, and a PIN removed there comes
-    /// back at the next start.
+    /// back at the next start. Then their credentials, each added only if its id is missing.
     /// </summary>
     private async Task SeedStaffAsync(CancellationToken cancellationToken)
     {
@@ -190,6 +190,30 @@ public class DemoDataSeeder(
             {
                 stored.PinHash = PinHasher.HashPassword(stored, member.Pin);
             }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        // Their credentials (Milestone 3.3, task 3): each once, by its id, with days at the centre.
+        var recorded = await db.StaffCredentials
+            .Where(c => c.OrganisationId == DemoData.OrganisationId)
+            .Select(c => c.Id)
+            .ToListAsync(cancellationToken);
+        var zone = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+        foreach (var demo in DemoData.StaffCredentials.Where(c => !recorded.Contains(c.Id)))
+        {
+            db.StaffCredentials.Add(new StaffCredential
+            {
+                Id = demo.Id,
+                OrganisationId = DemoData.OrganisationId,
+                StaffMemberId = demo.StaffId,
+                Kind = demo.Kind,
+                IssuedOn = today.AddDays(-demo.IssuedDaysAgo),
+                ExpiresOn = demo.ExpiresInDays is { } days ? today.AddDays(days) : null,
+                Reference = demo.Reference,
+                RecordedAtUtc = now,
+                RecordedByName = "Demo data",
+            });
         }
         await db.SaveChangesAsync(cancellationToken);
     }

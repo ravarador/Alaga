@@ -215,6 +215,47 @@ public static class DemoData
     ];
 
     /// <summary>
+    /// A credential of a demo staff member (Milestone 3.3, task 3). Days count from the day the demo
+    /// data is added, at the centre, so they drift as time passes, like the demo children's ages.
+    /// </summary>
+    public sealed record DemoCredential(
+        Guid Id, Guid StaffId, StaffCredentialKind Kind, int IssuedDaysAgo, int? ExpiresInDays, string? Reference);
+
+    /// <summary>
+    /// The demo staff's credentials: each has what O. Reg. 137/15 asks of them (see
+    /// <c>CredentialRules</c>), and only Liam's first aid needs following up, expiring in 20 days, so
+    /// the director's home page shows one alert, not six. First aid certificates last about three
+    /// years and registrations are renewed each year; the numbers are made up.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoCredential> StaffCredentials =
+    [
+        // Grace Mensah, the supervisor and a registered early childhood educator.
+        new(new("0a1a6a00-0000-4000-8000-000000006001"), Staff[0].Id, StaffCredentialKind.EceRegistration, 200, 165, "DEMO-10001"),
+        new(new("0a1a6a00-0000-4000-8000-000000006002"), Staff[0].Id, StaffCredentialKind.FirstAid, 365, 730, "FA-DEMO-2001"),
+        new(new("0a1a6a00-0000-4000-8000-000000006003"), Staff[0].Id, StaffCredentialKind.VulnerableSectorCheck, 400, null, "VSC-DEMO-3001"),
+        new(new("0a1a6a00-0000-4000-8000-000000006004"), Staff[0].Id, StaffCredentialKind.OffenceDeclaration, 35, null, null),
+        // Liam Fraser: first aid expires in 20 days.
+        new(new("0a1a6a00-0000-4000-8000-000000006005"), Staff[1].Id, StaffCredentialKind.EceRegistration, 100, 265, "DEMO-10002"),
+        new(new("0a1a6a00-0000-4000-8000-000000006006"), Staff[1].Id, StaffCredentialKind.FirstAid, 1075, 20, "FA-DEMO-2002"),
+        new(new("0a1a6a00-0000-4000-8000-000000006007"), Staff[1].Id, StaffCredentialKind.VulnerableSectorCheck, 730, null, "VSC-DEMO-3002"),
+        new(new("0a1a6a00-0000-4000-8000-000000006008"), Staff[1].Id, StaffCredentialKind.OffenceDeclaration, 60, null, null),
+        // Amara Osei.
+        new(new("0a1a6a00-0000-4000-8000-000000006009"), Staff[2].Id, StaffCredentialKind.EceRegistration, 300, 65, "DEMO-10003"),
+        new(new("0a1a6a00-0000-4000-8000-000000006010"), Staff[2].Id, StaffCredentialKind.FirstAid, 500, 595, "FA-DEMO-2003"),
+        new(new("0a1a6a00-0000-4000-8000-000000006011"), Staff[2].Id, StaffCredentialKind.VulnerableSectorCheck, 380, null, "VSC-DEMO-3003"),
+        new(new("0a1a6a00-0000-4000-8000-000000006012"), Staff[2].Id, StaffCredentialKind.OffenceDeclaration, 20, null, null),
+        // Jordan Lee, an employee counted toward the ratios: first aid and screening, no registration.
+        new(new("0a1a6a00-0000-4000-8000-000000006013"), Staff[3].Id, StaffCredentialKind.FirstAid, 200, 895, "FA-DEMO-2004"),
+        new(new("0a1a6a00-0000-4000-8000-000000006014"), Staff[3].Id, StaffCredentialKind.VulnerableSectorCheck, 390, null, "VSC-DEMO-3004"),
+        new(new("0a1a6a00-0000-4000-8000-000000006015"), Staff[3].Id, StaffCredentialKind.OffenceDeclaration, 25, null, null),
+        // Sam Rivera, a student on placement, and Rosa Bianchi, the cook: screening only.
+        new(new("0a1a6a00-0000-4000-8000-000000006016"), Staff[4].Id, StaffCredentialKind.VulnerableSectorCheck, 390, null, "VSC-DEMO-3005"),
+        new(new("0a1a6a00-0000-4000-8000-000000006017"), Staff[4].Id, StaffCredentialKind.OffenceDeclaration, 25, null, null),
+        new(new("0a1a6a00-0000-4000-8000-000000006018"), Staff[5].Id, StaffCredentialKind.VulnerableSectorCheck, 390, null, "VSC-DEMO-3006"),
+        new(new("0a1a6a00-0000-4000-8000-000000006019"), Staff[5].Id, StaffCredentialKind.OffenceDeclaration, 25, null, null),
+    ];
+
+    /// <summary>
     /// A child on the demo centre's waitlist (Milestone 2.5, task 6), so the waitlist has something
     /// to rank before anyone sends an inquiry. Ages and dates count from the day the demo data is
     /// added, so they drift as time passes, like the demo children's. The parents' addresses are
