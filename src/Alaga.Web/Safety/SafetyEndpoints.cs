@@ -25,6 +25,20 @@ public static class SafetyEndpoints
                 return Results.File(file.Content, "application/pdf", file.FileName);
             })
             .RequireAuthorization(AppAreas.SafetyPolicy);
+        // Milestone 3.5, task 6: the yearly analysis for the program adviser.
+        endpoints.MapGet("/app/safety/analysis/{centreId:guid}/{year:int}/analysis.pdf",
+            async (Guid centreId, int year, HttpContext context, [FromServices] OccurrenceAnalysisService analyses) =>
+            {
+                var file = await analyses.PdfAsync(centreId, year, context.RequestAborted);
+                if (file is null)
+                {
+                    return Results.NotFound();
+                }
+                context.Response.Headers.CacheControl = "private, no-store";
+                context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                return Results.File(file.Content, "application/pdf", file.FileName);
+            })
+            .RequireAuthorization(AppAreas.SafetyPolicy);
         return endpoints;
     }
 }

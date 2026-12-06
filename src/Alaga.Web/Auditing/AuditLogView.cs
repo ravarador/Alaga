@@ -478,6 +478,11 @@ public static class AuditWords
                 ? ($"On the roll call: {rollCallName}", Value(changes, "RoomName", "new") is { } rollCallRoom ? [$"Room: {rollCallRoom}"] : [])
                 : ("Roll call: accounted for", Value(changes, "AccountedByName", "new") is { } accountedBy ? [$"By: {accountedBy}"] : []);
         }
+        if (entityType == "SeriousOccurrenceAnalysis")
+        {
+            // Milestone 3.5, task 6: "Serious occurrence analysis saved: 2026".
+            return ($"Serious occurrence analysis saved: {Value(changes, "Year", "new") ?? "a year"}", []);
+        }
         if (entityType == "Hazard")
         {
             // Milestone 3.5, task 5: "Hazard recorded: Outdoor play space, north gate".
@@ -1403,7 +1408,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.EmergencyRollCalls.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "EmergencyRollCallEntry" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.EmergencyRollCallEntries.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
-            "Hazard" or "HazardStep" => AuditWords.CentreIn(entry.Changes),
+            "Hazard" or "HazardStep" or "SeriousOccurrenceAnalysis" => AuditWords.CentreIn(entry.Changes),
             "SafetyDrill" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.SafetyDrills.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),

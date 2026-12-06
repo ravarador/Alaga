@@ -7,6 +7,7 @@
 @inject RollCallService RollCalls
 @inject DrillService Drills
 @inject HazardService Hazards
+@inject OccurrenceAnalysisService Analyses
 @inject NavigationManager Navigation
 
 @* Milestone 3.5, task 1: serious occurrences (O. Reg. 137/15, s. 38). The centre's managers start
@@ -166,6 +167,21 @@ else
             </div>
         </section>
     }
+    @if (analysisYears is not null && centreId is { } analysisCentre)
+    {
+        @* Task 6: the yearly serious occurrence analysis, for the program adviser. *@
+        <section aria-labelledby="analysis-heading" data-testid="safety-analysis">
+            <h2 id="analysis-heading">Yearly analysis of serious occurrences</h2>
+            <p class="optional">Each year's serious occurrences counted, what repeats, and your patterns and actions, for the program adviser's licensing visit.</p>
+            <ul>
+                @foreach (var year in analysisYears)
+                {
+                    <li data-testid="safety-analysis-year"><a href="/app/safety/analysis/@analysisCentre/@year.Year">@year.Year: @(year.Count == 1 ? "1 serious occurrence" : $"{year.Count} serious occurrences")</a></li>
+                }
+            </ul>
+        </section>
+    }
+
     @if (drills is not null)
     {
         @* Task 4: the drill log, and where the required drills stand (O. Reg. 137/15, s. 68). *@
@@ -353,6 +369,7 @@ else
     private IReadOnlyList<string> rollCallProblems = [];
     private CentreDrills? drills;
     private CentreHazards? hazards;
+    private IReadOnlyList<AnalysisYear>? analysisYears;
     private string? hazardLocation;
     private string? hazardDescription;
     private string? hazardSteps;
@@ -404,6 +421,7 @@ else
         rollCalls = centreId is { } centre ? await RollCalls.ListAsync(centre) : null;
         drills = centreId is { } drillCentre ? await Drills.LogAsync(drillCentre) : null;
         hazards = centreId is { } hazardCentre ? await Hazards.ListAsync(hazardCentre) : null;
+        analysisYears = centreId is { } analysisCentre ? await Analyses.YearsAsync(analysisCentre) : null;
         if (hazards is not null)
         {
             hazardFound ??= hazards.Today;
