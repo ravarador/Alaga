@@ -94,7 +94,7 @@ else
         else
         {
             <dl class="details" data-testid="child-details">
-                <dt>Centre</dt><dd>@child.CentreName</dd>
+                <dt>Centre</dt><dd data-testid="child-centre">@child.CentreName</dd>
                 <dt>Room</dt><dd data-testid="child-room">@(child.RoomName ?? "No room yet")</dd>
                 <dt>Date of birth</dt><dd>@child.DateOfBirth.ToString("MMMM d, yyyy") (@child.AgeText)</dd>
                 @if (child.PreferredName is not null)
@@ -274,6 +274,8 @@ else
     </section>
 
     <UsualWeekSection ChildId="child.Id" />
+
+    <ChildMoveSection ChildId="child.Id" Moved="LoadAsync" />
 
     @if (observations is not null)
     {

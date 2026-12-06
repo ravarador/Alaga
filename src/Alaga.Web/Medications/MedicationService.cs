@@ -250,7 +250,11 @@ public sealed class MedicationService(
         AlagaDbContext db, Guid centreId, DateOnly day, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
     {
         var authorizations = await db.MedicationAuthorizations.AsNoTracking()
-            .Where(m => m.CentreId == centreId && m.EndedAtUtc == null && m.StartsOn <= day && m.EndsOn >= day)
+            // The children at the centre now: an authorization goes with a child who moves to another
+            // centre of the organisation (Milestone 4.3, task 3). Whether the new centre should ask the
+            // family for a new one is a question for Ravni's advisor, listed in docs/STATUS.md.
+            .Where(m => db.Children.Any(c => c.Id == m.ChildId && c.CentreId == centreId)
+                && m.EndedAtUtc == null && m.StartsOn <= day && m.EndsOn >= day)
             .OrderBy(m => m.Medication).ThenBy(m => m.AuthorizedAtUtc)
             .ToListAsync(cancellationToken);
         var doses = await db.MedicationDoses.AsNoTracking()

@@ -20,7 +20,8 @@ public sealed class DemoClockService(
     Reports.ReportSendSchedule? reportSends = null,
     Announcements.AnnouncementWake? announcements = null,
     Photos.PhotoEmailWake? photoEmails = null,
-    Enrollment.EnrollmentStartWake? enrollmentStarts = null)
+    Enrollment.EnrollmentStartWake? enrollmentStarts = null,
+    Children.ChildMoveWake? childMoves = null)
 {
     /// <summary>The stored setting, or null when the clock shows the real time. Also puts the clock there.</summary>
     public async Task<DemoClockSetting?> LoadAsync(CancellationToken cancellationToken = default)
@@ -69,6 +70,8 @@ public sealed class DemoClockService(
         photoEmails?.Nudge();
         // A clock moved to a child's first day sets the child up now.
         enrollmentStarts?.Nudge();
+        // A clock moved to a child's first day at another centre moves them now.
+        childMoves?.Nudge();
         return null;
     }
 
@@ -83,6 +86,7 @@ public sealed class DemoClockService(
         announcements?.Nudge();
         photoEmails?.Nudge();
         enrollmentStarts?.Nudge();
+        childMoves?.Nudge();
     }
 
     private string SetByName() =>

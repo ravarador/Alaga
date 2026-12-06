@@ -294,9 +294,11 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
         var untilUtc = TimesheetRules.UtcOf(to.AddDays(1), TimeOnly.MinValue, zone);
         var todayUtc = TimesheetRules.UtcOf(today, TimeOnly.MinValue, zone);
 
+        // The centre's children, and those who have moved from it to another centre since: the
+        // centre's records still name them (Milestone 4.3, task 3).
         var children = await db.Children.AsNoTracking()
-            .Where(c => c.CentreId == centreId)
-            .Select(c => new { c.Id, c.FirstName, c.LastName, c.RoomId })
+            .Where(c => c.CentreId == centreId || db.ChildMoves.Any(m => m.ChildId == c.Id && m.FromCentreId == centreId && m.MovedAtUtc != null))
+            .Select(c => new { c.Id, c.FirstName, c.LastName, RoomId = c.CentreId == centreId ? c.RoomId : null })
             .ToDictionaryAsync(c => c.Id, cancellationToken);
         string NameOf(Guid childId) => children.TryGetValue(childId, out var child) ? $"{child.FirstName} {child.LastName}" : "A child no longer on file";
 

@@ -165,7 +165,8 @@ public sealed class MessageService(
     /// <summary>How many family messages each child at the centre has that the centre hasn't opened.</summary>
     internal static async Task<Dictionary<Guid, int>> UnreadAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken) =>
         await db.MessageThreads.AsNoTracking()
-            .Where(t => t.CentreId == centreId)
+            // The child's centre now: the conversation goes with a child who moves (Milestone 4.3, task 3).
+            .Where(t => db.Children.Any(c => c.Id == t.ChildId && c.CentreId == centreId))
             .Select(t => new
             {
                 t.ChildId,

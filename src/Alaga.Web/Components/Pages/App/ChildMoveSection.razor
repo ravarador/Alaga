@@ -1,0 +1,160 @@
+@using Alaga.Web.Children
+@inject ChildMoveService Moves
+
+@* Milestone 4.3, task 3: moving a child to another centre of the organisation, on the child's
+   office page. Everyone who sees the child sees their moves; someone who manages both centres
+   plans one (the new centre, a room there and the first day) or cancels it before its day. *@
+
+<section aria-labelledby="move-heading" data-testid="child-move">
+    <h2 id="move-heading">Moving to another centre</h2>
+    @if (moves is null)
+    {
+        <p class="muted">Loading moves…</p>
+    }
+    else
+    {
+        @if (moves.Pending is { } pending)
+        {
+            <p class="notice" data-testid="move-pending">
+                @pending.Text. Planned by @pending.RecordedByName.
+                @if (moves.CanMove)
+                {
+                    <button type="button" class="secondary" @onclick="() => CancelAsync(pending.Id)" disabled="@busy">Cancel the move</button>
+                }
+            </p>
+        }
+        @if (moves.History.Count > 0)
+        {
+            <ul class="move-history" data-testid="move-history">
+                @foreach (var row in moves.History)
+                {
+                    <li>@row.Text.</li>
+                }
+            </ul>
+        }
+        else if (moves.Pending is null)
+        {
+            <p class="muted" data-testid="move-none">@moves.ChildName has always been at @moves.CentreName.</p>
+        }
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="move-status">@status</p>
+        }
+        @if (moves.CanMove && moves.Pending is null)
+        {
+            <h3>Plan a move</h3>
+            <div class="move-form" data-testid="move-form">
+                <label for="move-centre">New centre</label>
+                <select id="move-centre" value="@(toCentreId?.ToString() ?? "")" @onchange="ChooseCentre" disabled="@busy">
+                    <option value="">Choose a centre</option>
+                    @foreach (var centre in moves.Destinations)
+                    {
+                        <option value="@centre.CentreId">@centre.Name</option>
+                    }
+                </select>
+                <label for="move-room">Room there</label>
+                <select id="move-room" value="@(toRoomId?.ToString() ?? "")" @onchange="e => toRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@(busy || toCentreId is null)">
+                    <option value="">Choose a room</option>
+                    @foreach (var room in Rooms)
+                    {
+                        <option value="@room.Id">@room.Name</option>
+                    }
+                </select>
+                <label for="move-day">First day there</label>
+                <input id="move-day" type="date" value="@DateText(movesOn)" @onchange="e => movesOn = ParseDate(e.Value)" disabled="@busy" />
+                <p class="fine">Until then @moves.ChildName stays at @moves.CentreName. Their record, contacts, health alerts, reports, observations, incidents and documents go with them; @moves.CentreName keeps its attendance and daily records.</p>
+                @if (problems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="move-problems">
+                        @foreach (var problem in problems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="RecordAsync" disabled="@busy">Plan the move</button>
+                </div>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Guid ChildId { get; set; }
+
+    /// <summary>Called when the child has moved, so the page shows their new centre and room.</summary>
+    [Parameter] public EventCallback Moved { get; set; }
+
+    private ChildMoves? moves;
+    private Guid? toCentreId;
+    private Guid? toRoomId;
+    private DateOnly? movesOn;
+    private IReadOnlyList<string> problems = [];
+    private string? status;
+    private bool busy;
+
+    private IReadOnlyList<MoveRoom> Rooms => moves?.Destinations.FirstOrDefault(d => d.CentreId == toCentreId)?.Rooms ?? [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        moves = await Moves.ForAsync(ChildId);
+        movesOn ??= moves?.Today;
+    }
+
+    private void ChooseCentre(ChangeEventArgs e)
+    {
+        toCentreId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        toRoomId = Rooms.Count == 1 ? Rooms[0].Id : null;
+    }
+
+    private async Task RecordAsync()
+    {
+        busy = true;
+        status = null;
+        try
+        {
+            var centre = moves!.Destinations.FirstOrDefault(d => d.CentreId == toCentreId)?.Name;
+            problems = await Moves.RecordAsync(ChildId, toCentreId, toRoomId, movesOn);
+            if (problems.Count == 0)
+            {
+                moves = await Moves.ForAsync(ChildId);
+                if (moves?.Pending is null)
+                {
+                    status = $"Moved to {centre}.";
+                    await Moved.InvokeAsync();
+                }
+                else
+                {
+                    status = $"Planned the move to {centre} on {ChildMoveRules.Day(moves.Pending.MovesOn)}.";
+                }
+                (toCentreId, toRoomId, movesOn) = (null, null, moves?.Today);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task CancelAsync(Guid moveId)
+    {
+        busy = true;
+        status = null;
+        try
+        {
+            var problem = await Moves.CancelAsync(moveId);
+            moves = await Moves.ForAsync(ChildId);
+            status = problem ?? "Cancelled the move.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string DateText(DateOnly? day) => day?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDate(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) ? day : null;
+}

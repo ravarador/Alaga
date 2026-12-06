@@ -40,6 +40,7 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 | Information | Table | Purpose | Who sees it |
 | --- | --- | --- | --- |
 | Name, preferred name, date of birth, start date, centre, room, profile photo | `Children` | Care, ratios, attendance | The centre's staff; the child's guardians with an account |
+| Moves to another centre of the organisation: from and to which centre, the room, the first day, who planned or cancelled it and when | `ChildMoves` | Moving a child between centres (4.3) with their history | Staff of the centres the child has been at, while they see the child |
 | Allergies, medical conditions, dietary needs, severity, instructions | `HealthAlerts` | Safety (s. 39 anaphylaxis policy), menus, the tablet | Staff; guardians |
 | Attendance: check-in, check-out, absence, room moves, who picked up | `AttendanceEvents` | Ratios, attendance records | Staff |
 | Daily report entries: meals, naps, diapers and toileting, mood, temperature, notes, supply requests, sleep checks | `ReportEntries` | Daily reports to families, sleep supervision (s. 33.1) | Staff; guardians see the sent report, but not sleep checks |

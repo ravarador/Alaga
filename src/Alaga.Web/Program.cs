@@ -132,6 +132,7 @@ builder.Services.AddScoped<Alaga.Web.Observations.ObservationService>();
 builder.Services.AddScoped<Alaga.Web.Planner.PlannerService>();
 builder.Services.AddScoped<Alaga.Web.Staff.StaffCredentialService>();
 builder.Services.AddScoped<Alaga.Web.Children.ChildScheduleService>();
+builder.Services.AddScoped<Alaga.Web.Children.ChildMoveService>();
 builder.Services.AddScoped<Alaga.Web.Schedule.ScheduleService>();
 builder.Services.AddScoped<Alaga.Web.Schedule.TimeClockService>();
 builder.Services.AddScoped<Alaga.Web.Schedule.TimeOffService>();
@@ -153,6 +154,9 @@ builder.Services.AddSingleton<Alaga.Web.Announcements.AnnouncementWake>();
 builder.Services.AddHostedService<Alaga.Web.Announcements.AnnouncementSender>();
 builder.Services.AddSingleton<Alaga.Web.Enrollment.EnrollmentStartWake>();
 builder.Services.AddHostedService<Alaga.Web.Enrollment.EnrollmentStarter>();
+// Milestone 4.3, task 3: children's moves to another centre, made on their day.
+builder.Services.AddSingleton<Alaga.Web.Children.ChildMoveWake>();
+builder.Services.AddHostedService<Alaga.Web.Children.ChildMover>();
 // Guardians hear about new photos of their child at most once an hour (Milestone 1.5, task 3).
 builder.Services.AddSingleton<Alaga.Web.Photos.PhotoEmailWake>();
 builder.Services.AddHostedService<Alaga.Web.Photos.PhotoEmailSender>();

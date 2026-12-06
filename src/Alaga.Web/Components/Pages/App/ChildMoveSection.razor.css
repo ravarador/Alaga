@@ -1,0 +1,16 @@
+/* Milestone 4.3, task 3: moving a child to another centre. */
+.move-form {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 32rem;
+    margin-bottom: 2rem;
+}
+
+.move-history {
+    padding-left: 1.25rem;
+}
+
+.fine {
+    font-size: 0.9rem;
+    color: #555;
+}

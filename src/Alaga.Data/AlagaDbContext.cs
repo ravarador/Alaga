@@ -107,6 +107,8 @@ public class AlagaDbContext(
 
     public DbSet<ChildSchedule> ChildSchedules => Set<ChildSchedule>();
 
+    public DbSet<ChildMove> ChildMoves => Set<ChildMove>();
+
     public DbSet<StaffShift> StaffShifts => Set<StaffShift>();
 
     public DbSet<TimePunch> TimePunches => Set<TimePunch>();
@@ -1044,6 +1046,57 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
             // A child's weeks, by the day they start.
             entity.HasIndex(e => new { e.ChildId, e.StartsOn });
+        });
+
+        modelBuilder.Entity<ChildMove>(entity =>
+        {
+            // Milestone 4.3, task 3: a move to another centre on a chosen day. Never deleted; made or
+            // cancelled once (the trigger refuses anything else), so where a child has been is kept.
+            entity.ToTable("ChildMoves", t =>
+            {
+                t.HasTrigger("TR_ChildMoves_Stays");
+                t.HasCheckConstraint("CK_ChildMoves_RecordedByName", "LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_ChildMoves_AnotherCentre", "[FromCentreId] <> [ToCentreId]");
+                t.HasCheckConstraint("CK_ChildMoves_MadeOrCancelled",
+                    "([MovedAtUtc] IS NULL OR [CancelledAtUtc] IS NULL) AND (([CancelledAtUtc] IS NULL AND [CancelledByName] IS NULL) OR ([CancelledAtUtc] IS NOT NULL AND LEN([CancelledByName]) > 0))");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.RecordedByName).HasMaxLength(ChildMove.MaxNameLength);
+            entity.Property(e => e.CancelledByName).HasMaxLength(ChildMove.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The child and both centres must belong to the row's organisation, and the room to the new centre.
+            entity.HasOne(e => e.Child)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.FromCentre)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.FromCentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.ToCentre)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ToCentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.ToRoom)
+                .WithMany()
+                .HasForeignKey(e => new { e.ToCentreId, e.ToRoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // One move waiting for its day per child.
+            entity.HasIndex(e => e.ChildId)
+                .IsUnique()
+                .HasFilter("[MovedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL")
+                .HasDatabaseName("IX_ChildMoves_OnePending");
+            // The moves due, for the mover.
+            entity.HasIndex(e => e.MovesOn).HasFilter("[MovedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL");
         });
 
         modelBuilder.Entity<StaffShift>(entity =>

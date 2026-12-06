@@ -293,7 +293,8 @@ public sealed class ObservationService(
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var observations = await db.Observations.AsNoTracking()
-            .Where(o => o.SharedWithFamily && o.CentreId == link.Child.CentreId && o.Children.Any(l => l.ChildId == childId))
+            // Any centre's: a child's portfolio goes with them when they move (Milestone 4.3, task 3).
+            .Where(o => o.SharedWithFamily && o.Children.Any(l => l.ChildId == childId))
             .OrderByDescending(o => o.ObservedOn).ThenByDescending(o => o.RecordedAtUtc)
             .Select(o => new { o.Id, o.OrganisationId, o.ObservedOn, o.Text, o.Foundations, o.PhotoId })
             .ToListAsync(cancellationToken);
