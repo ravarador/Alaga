@@ -1,6 +1,7 @@
 using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
+using Alaga.Ratios.Localization;
 using Alaga.Web.Identity;
 using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
@@ -96,19 +97,26 @@ public static class SeriousOccurrenceRules
     public static IReadOnlyList<SeriousOccurrenceCategory> Categories { get; } = Enum.GetValues<SeriousOccurrenceCategory>();
 
     /// <summary>"Category 4: Missing or temporarily unsupervised child".</summary>
+    /// <remarks>
+    /// Milestone 4.4: in French too. The French names are Claude's translation, UNVERIFIED against
+    /// the French licensing manual ("Guide sur la délivrance des permis des centres de garde
+    /// d'enfants", annexe "Incidents graves"), which couldn't be read from here; listed for review
+    /// in docs/STATUS.md.
+    /// </remarks>
     public static string Describe(SeriousOccurrenceCategory category) => category switch
     {
-        SeriousOccurrenceCategory.Death => "Category 1: Death of a child",
-        SeriousOccurrenceCategory.AbuseOrNeglect => "Category 2: Abuse or neglect, or an allegation of it",
-        SeriousOccurrenceCategory.LifeThreateningInjuryOrIllness => "Category 3: Life-threatening injury or illness",
-        SeriousOccurrenceCategory.MissingOrUnsupervised => "Category 4: Missing or temporarily unsupervised child",
-        SeriousOccurrenceCategory.UnplannedDisruption => "Category 5: Unplanned disruption of service",
+        SeriousOccurrenceCategory.Death => Words.Of("Category 1: Death of a child"),
+        SeriousOccurrenceCategory.AbuseOrNeglect => Words.Of("Category 2: Abuse or neglect, or an allegation of it"),
+        SeriousOccurrenceCategory.LifeThreateningInjuryOrIllness => Words.Of("Category 3: Life-threatening injury or illness"),
+        SeriousOccurrenceCategory.MissingOrUnsupervised => Words.Of("Category 4: Missing or temporarily unsupervised child"),
+        SeriousOccurrenceCategory.UnplannedDisruption => Words.Of("Category 5: Unplanned disruption of service"),
         _ => category.ToString(),
     };
 
     /// <summary>"Category 5: Unplanned disruption of service (Fire)".</summary>
     public static string Describe(SeriousOccurrenceCategory category, string? subcategory) =>
-        subcategory is null ? Describe(category) : $"{Describe(category)} ({subcategory})";
+        // The sub-category is kept in English (it is one of Subcategories); it is translated as shown.
+        subcategory is null ? Describe(category) : $"{Describe(category)} ({Words.Of(subcategory)})";
 
     /// <summary>
     /// The licensing manual's sub-categories (appendix "Reportable serious occurrences"). Category 4's
@@ -321,7 +329,7 @@ public static class SeriousOccurrenceRules
     }
 
     /// <summary>"Thursday, December 10, 2026".</summary>
-    public static string LongDay(DateOnly day) => day.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture);
+    public static string LongDay(DateOnly day) => Dates.Format(day, "dddd, MMMM d, yyyy");
 
     /// <summary>
     /// "Posted Thursday, December 10, 2026. Keep it up until the end of Thursday, December 24, 2026: …",
@@ -330,17 +338,18 @@ public static class SeriousOccurrenceRules
     public static string PostingText(PostingPeriod posting)
     {
         ArgumentNullException.ThrowIfNull(posting);
-        var names = posting.Holidays.Select(h => $"{h.Name} ({h.Day.ToString("MMMM d", CultureInfo.InvariantCulture)})").ToList();
+        var names = posting.Holidays.Select(h => $"{Words.Of(h.Name)} ({Dates.Format(h.Day, "MMMM d")})").ToList();
         var holidays = names.Count switch
         {
             0 => "",
-            1 => $" or {names[0]}",
-            _ => $", {string.Join(", ", names.SkipLast(1))} or {names[^1]}",
+            1 => Words.Of(" or {0}", names[0]),
+            _ => Words.Of(", {0} or {1}", string.Join(", ", names.SkipLast(1)), names[^1]),
         };
-        var rule = $"{OntarioBusinessDays.PostingBusinessDays} business days after the day it goes up, not counting weekends{holidays}, as O. Reg. 137/15, s. 38(1)(c) asks.";
+        var rule = Words.Of("{0} business days after the day it goes up, not counting weekends{1}, as O. Reg. 137/15, s. 38(1)(c) asks.",
+            OntarioBusinessDays.PostingBusinessDays, holidays);
         return posting.Recorded
-            ? $"Posted {LongDay(posting.PostedOn)}. Keep it up until the end of {LongDay(posting.LastDay)}: {rule}"
-            : $"If posted today, {LongDay(posting.PostedOn)}, keep it up until the end of {LongDay(posting.LastDay)}: {rule}";
+            ? Words.Of("Posted {0}. Keep it up until the end of {1}: {2}", LongDay(posting.PostedOn), LongDay(posting.LastDay), rule)
+            : Words.Of("If posted today, {0}, keep it up until the end of {1}: {2}", LongDay(posting.PostedOn), LongDay(posting.LastDay), rule);
     }
 
     /// <summary>The notice as a document: what the PDF says, in order.</summary>
@@ -352,21 +361,21 @@ public static class SeriousOccurrenceRules
         ArgumentNullException.ThrowIfNull(posting);
         return
         [
-            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Title, "Serious occurrence notification"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Title, Words.Of("Serious occurrence notification")),
             (Alaga.Web.Incidents.IncidentPdfMaker.Style.Subtitle, centreName),
-            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Type of serious occurrence"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, Words.Of("Type of serious occurrence")),
             (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, Describe(category, subcategory)),
-            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Date of the occurrence"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, Words.Of("Date of the occurrence")),
             (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, LongDay(occurredOn)),
-            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Reported to the ministry"),
-            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, reportedOn is { } reported ? LongDay(reported) : "Not yet"),
-            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Summary of the report"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, Words.Of("Reported to the ministry")),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, reportedOn is { } reported ? LongDay(reported) : Words.Of("Not yet")),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, Words.Of("Summary of the report")),
             (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, notice.Summary),
-            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Action taken"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, Words.Of("Action taken")),
             (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, notice.ActionTaken),
-            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Posting period"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, Words.Of("Posting period")),
             (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, PostingText(posting)),
-            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Small, $"Posted under O. Reg. 137/15, s. 38(1)(c). Prepared by {notice.PreparedByName} with Alaga."),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Small, Words.Of("Posted under O. Reg. 137/15, s. 38(1)(c). Prepared by {0} with Alaga.", notice.PreparedByName)),
         ];
     }
 
@@ -617,8 +626,8 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         var parts = SeriousOccurrenceRules.NoticeParts(
             detail.CentreName, detail.Category, detail.Subcategory, TimesheetRules.LocalDay(detail.OccurredAtUtc, zone),
             reported is null ? null : TimesheetRules.LocalDay(reported.DoneAtUtc, zone), notice, posting);
-        var content = Alaga.Web.Incidents.IncidentPdfMaker.Make(parts, "Serious occurrence notification", detail.CentreName, notice.PreparedAtUtc,
-            $"{detail.CentreName}, serious occurrence notification");
+        var content = Alaga.Web.Incidents.IncidentPdfMaker.Make(parts, Words.Of("Serious occurrence notification"), detail.CentreName, notice.PreparedAtUtc,
+            Words.Of("{0}, serious occurrence notification", detail.CentreName));
         return new Alaga.Web.Incidents.IncidentPdfFile(content, $"serious-occurrence-notice-{posting.PostedOn:yyyy-MM-dd}.pdf");
     }
 

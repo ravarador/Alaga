@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Mail;
 using System.Text.Json;
 using Alaga.Data;
@@ -167,57 +166,55 @@ public static class EnrollmentFormRules
         EnrollmentForm form, string centreName, string roomName, DateOnly startDate, CareDays days, string signerAccount, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(form);
-        var culture = CultureInfo.GetCultureInfo("en-CA");
-        string Date(DateOnly d) => d.ToString("MMMM d, yyyy", culture);
-        string Answer(bool? yes) => yes switch { true => "Yes", false => "No", null => "Not answered" };
+        string Date(DateOnly d) => Dates.Format(d, "MMMM d, yyyy");
+        string Answer(bool? yes) => yes switch { true => Words.Of("Yes"), false => Words.Of("No"), null => Words.Of("Not answered") };
         var name = $"{form.ChildFirstName} {form.ChildLastName}";
         var parts = new List<(IncidentPdfMaker.Style, string)>
         {
-            (IncidentPdfMaker.Style.Title, "Enrollment forms"),
+            (IncidentPdfMaker.Style.Title, Words.Of("Enrollment forms")),
             (IncidentPdfMaker.Style.Subtitle, centreName),
-            (IncidentPdfMaker.Style.Heading, "Child"),
-            (IncidentPdfMaker.Style.Label, "Name"),
-            (IncidentPdfMaker.Style.Text, form.ChildPreferredName is { Length: > 0 } goesBy ? $"{name} (goes by {goesBy})" : name),
-            (IncidentPdfMaker.Style.Label, "Date of birth"),
+            (IncidentPdfMaker.Style.Heading, Words.Of("Child")),
+            (IncidentPdfMaker.Style.Label, Words.Of("Name")),
+            (IncidentPdfMaker.Style.Text, form.ChildPreferredName is { Length: > 0 } goesBy ? Words.Of("{0} (goes by {1})", name, goesBy) : name),
+            (IncidentPdfMaker.Style.Label, Words.Of("Date of birth")),
             (IncidentPdfMaker.Style.Text, Date(form.ChildDateOfBirth)),
-            (IncidentPdfMaker.Style.Label, "Place"),
-            (IncidentPdfMaker.Style.Text, $"{roomName}, from {Date(startDate)}, {InquiryService.Describe(days)}"),
-            (IncidentPdfMaker.Style.Heading, "Health"),
-            (IncidentPdfMaker.Style.Label, "Allergies"),
-            (IncidentPdfMaker.Style.Text, (form.Allergies ?? "None") + (form.AllergyIsSevere ? " (can cause a severe reaction)" : "")),
-            (IncidentPdfMaker.Style.Label, "Medical needs"),
-            (IncidentPdfMaker.Style.Text, form.MedicalNeeds ?? "None"),
-            (IncidentPdfMaker.Style.Label, "Dietary needs"),
-            (IncidentPdfMaker.Style.Text, form.DietaryNeeds ?? "None"),
-            (IncidentPdfMaker.Style.Label, "What staff should do"),
-            (IncidentPdfMaker.Style.Text, form.HealthNotes ?? "Nothing more"),
-            (IncidentPdfMaker.Style.Heading, "People"),
+            (IncidentPdfMaker.Style.Label, Words.Of("Place")),
+            (IncidentPdfMaker.Style.Text, Words.Of("{0}, from {1}, {2}", roomName, Date(startDate), InquiryService.Describe(days))),
+            (IncidentPdfMaker.Style.Heading, Words.Of("Health")),
+            (IncidentPdfMaker.Style.Label, Words.Of("Allergies")),
+            (IncidentPdfMaker.Style.Text, (form.Allergies ?? Words.Of("None")) + (form.AllergyIsSevere ? " " + Words.Of("(can cause a severe reaction)") : "")),
+            (IncidentPdfMaker.Style.Label, Words.Of("Medical needs")),
+            (IncidentPdfMaker.Style.Text, form.MedicalNeeds ?? Words.Of("None")),
+            (IncidentPdfMaker.Style.Label, Words.Of("Dietary needs")),
+            (IncidentPdfMaker.Style.Text, form.DietaryNeeds ?? Words.Of("None")),
+            (IncidentPdfMaker.Style.Label, Words.Of("What staff should do")),
+            (IncidentPdfMaker.Style.Text, form.HealthNotes ?? Words.Of("Nothing more")),
+            (IncidentPdfMaker.Style.Heading, Words.Of("People")),
         };
         foreach (var person in Deserialize(form.PeopleJson))
         {
             var roles = new List<string>();
             if (person.IsGuardian)
             {
-                roles.Add("guardian");
+                roles.Add(Words.Of("guardian"));
             }
             if (person.IsEmergencyContact)
             {
-                roles.Add("emergency contact");
+                roles.Add(Words.Of("[person's role] emergency contact"));
             }
-            roles.Add(person.MayPickUp ? "may pick up" : "may not pick up");
+            roles.Add(person.MayPickUp ? Words.Of("may pick up") : Words.Of("may not pick up"));
             parts.Add((IncidentPdfMaker.Style.Label, $"{person.FullName} ({person.Relationship})"));
             parts.Add((IncidentPdfMaker.Style.Text, $"{person.Phone}{(person.Email is { Length: > 0 } email ? $", {email}" : "")}. {string.Join(", ", roles)}."));
         }
-        parts.Add((IncidentPdfMaker.Style.Heading, "Consents"));
-        parts.Add((IncidentPdfMaker.Style.Label, "The centre may take photos of the child and share them with the family"));
+        parts.Add((IncidentPdfMaker.Style.Heading, Words.Of("Consents")));
+        parts.Add((IncidentPdfMaker.Style.Label, Words.Of("The centre may take photos of the child and share them with the family")));
         parts.Add((IncidentPdfMaker.Style.Text, Answer(form.PhotosAllowed)));
-        parts.Add((IncidentPdfMaker.Style.Label, "Staff may apply sunscreen, lotion, lip balm, insect repellent, hand sanitizer and diaper cream (O. Reg. 137/15, s. 40(4)(a))"));
+        parts.Add((IncidentPdfMaker.Style.Label, Words.Of("Staff may apply sunscreen, lotion, lip balm, insect repellent, hand sanitizer and diaper cream (O. Reg. 137/15, s. 40(4)(a))")));
         parts.Add((IncidentPdfMaker.Style.Text, Answer(form.SkinProductsAllowed)));
-        parts.Add((IncidentPdfMaker.Style.Heading, "Signed by the family"));
-        parts.Add((IncidentPdfMaker.Style.Text,
-            $"{form.SignedByName} confirmed these forms are correct and signed them electronically in Alaga on "
-            + $"{Alaga.Shared.DisplayTime.Format(form.SignedAtUtc!.Value, zone)}, signed in as {signerAccount}."));
-        parts.Add((IncidentPdfMaker.Style.Small, $"Forms {form.Id}. Made by Alaga when the forms were signed; kept by {centreName} and not changed afterwards."));
+        parts.Add((IncidentPdfMaker.Style.Heading, Words.Of("Signed by the family")));
+        parts.Add((IncidentPdfMaker.Style.Text, Words.Of("{0} confirmed these forms are correct and signed them electronically in Alaga on {1}, signed in as {2}.",
+            form.SignedByName, Alaga.Shared.DisplayTime.Format(form.SignedAtUtc!.Value, zone), signerAccount)));
+        parts.Add((IncidentPdfMaker.Style.Small, Words.Of("Forms {0}. Made by Alaga when the forms were signed; kept by {1} and not changed afterwards.", form.Id, centreName)));
         return parts;
     }
 
@@ -500,8 +497,8 @@ public sealed class EnrollmentFormService(
             var account = currentUser.User.Identity?.Name ?? AlagaClaims.DisplayNameOf(currentUser.User);
             form.SignedPdf = IncidentPdfMaker.Make(
                 EnrollmentFormRules.PdfParts(form, form.Centre.Name, form.PlaceOffer.Room.Name, form.PlaceOffer.StartDate, form.PlaceOffer.Days, account, zone),
-                $"Enrollment forms: {form.ChildFirstName} {form.ChildLastName}", form.Centre.Name, now,
-                $"{form.ChildFirstName} {form.ChildLastName}, enrollment forms");
+                Words.Of("Enrollment forms: {0}", $"{form.ChildFirstName} {form.ChildLastName}"), form.Centre.Name, now,
+                Words.Of("{0}, enrollment forms", $"{form.ChildFirstName} {form.ChildLastName}"));
         }
         await db.SaveChangesAsync(cancellationToken);
         if (signature is not null)

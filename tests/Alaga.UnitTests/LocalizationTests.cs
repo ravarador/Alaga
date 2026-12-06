@@ -55,9 +55,36 @@ public class LocalizationTests
                 Alaga.Web.Messages.MessageService.CantSee,
                 InvitationTokenProviderOptions.LifespanText,
                 Alaga.Web.SignUp.SignUpService.LinkLifespanText,
-            ]);
+            ])
+            // Milestone 4.4, task 4: kept in English in the database, translated as shown.
+            .Concat(Alaga.Web.Safety.SeriousOccurrenceRules.Categories.SelectMany(Alaga.Web.Safety.SeriousOccurrenceRules.Subcategories))
+            .Concat(Enumerable.Range(2026, 10).SelectMany(year => Alaga.Web.Safety.OntarioBusinessDays.Holidays(year).Values).Distinct());
         var missing = keys.Where(k => !French.ContainsKey(k)).ToList();
         Assert.True(missing.Count == 0, "No French for:\n" + string.Join("\n", missing));
+    }
+
+    [Fact]
+    public void Every_French_entry_is_what_the_app_reads()
+    {
+        // .NET's resources treat keys that differ only in capitals as one, and drop the second
+        // when compiling: "none" was read in English while "None" was in French. Such a pair
+        // needs a context ("[amount eaten] none").
+        var sameButCapitals = French.Keys.GroupBy(k => k, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => string.Join(" / ", g)).ToList();
+        Assert.True(sameButCapitals.Count == 0, "Keys that differ only in capitals:\n" + string.Join("\n", sameButCapitals));
+        foreach (var (english, french) in French)
+        {
+            Assert.Equal(french, Languages.In(Languages.French, () => Words.Of(english)));
+        }
+    }
+
+    [Fact]
+    public void A_keys_context_is_left_out_in_English()
+    {
+        Assert.Equal("none", Languages.In(Languages.English, () => Words.Of("[amount eaten] none")));
+        Assert.Equal("rien", Languages.In(Languages.French, () => Words.Of("[amount eaten] none")));
+        Assert.Equal("Aucune", Languages.In(Languages.French, () => Words.Of("None")));
+        Assert.Equal("[not a context]", Words.WithoutContext("[not a context]"));
+        Assert.Equal("you", Words.WithoutContext("[liked by] you"));
     }
 
     [Fact]

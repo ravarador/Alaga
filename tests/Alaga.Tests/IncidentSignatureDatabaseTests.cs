@@ -343,6 +343,44 @@ public class IncidentSignatureDatabaseTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task AGuardianSigningInFrench_KeepsTheReportInFrench_ForTheCentreToo()
+    {
+        // Milestone 4.4, task 4: the PDF is made in the language of the page the guardian signs on,
+        // so the kept copy is the one they read. The director, in English, downloads the same file.
+        var place = await SavedPlaceAsync("Incidents signed in French");
+        var fall = await LoggedFallAsync(place);
+        var ana = IncidentsFor(Parent(place.Organisation, place.Ana));
+
+        var before = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = Alaga.Web.Localization.Languages.FrenchCulture;
+        try
+        {
+            Assert.Equal("Entrez votre nom complet pour signer.", await ana.SignAsync(place.Maya.Id, fall.Id, "  ", haveRead: true));
+            Assert.Null(await ana.SignAsync(place.Maya.Id, fall.Id, "Ana Santos", haveRead: true));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = before;
+        }
+
+        var signed = (await ana.ForFamilyAsync(place.Maya.Id, fall.Id))!;
+        var pdf = (await IncidentsFor(Staff(place, Role.Director)).PdfAsync(fall.Id))!;
+        var text = PdfText(pdf.Content);
+        var signedAt = Alaga.Web.Localization.Languages.In("fr", () => Alaga.Shared.DisplayTime.Format(signed.SignedAt!.Value, Toronto));
+        foreach (var expected in new[]
+        {
+            "Rapport d'incident", "Maya Santos, né(e) le 14 septembre 2024", "Où Playground, by the slide", "Blessure Scraped left palm",
+            $"Ana Santos (Mother) a lu ce rapport et l'a signé électroniquement dans Alaga le {signedAt}, connecté(e) en tant que {place.Ana.Email}.",
+            "Maya Santos, rapport d'incident, page 1 sur 1",
+        })
+        {
+            Assert.Contains(expected, text, StringComparison.Ordinal);
+        }
+        Assert.Contains(" HNE", signedAt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Incident report", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ASignedReport_AndItsPdf_CantBeChangedOrDeleted_EvenInTheDatabase()
     {
         var place = await SavedPlaceAsync("Incidents kept");
