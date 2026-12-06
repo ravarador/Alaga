@@ -7,21 +7,21 @@
 @* Milestone 3.5, task 6: a calendar year's serious occurrences, counted, with what repeats, and
    the director's patterns and actions, for the program adviser. *@
 
-<PageTitle>Serious occurrences in @Year · @Product.Name</PageTitle>
-<p><a href="/app/safety">← Safety</a></p>
+<PageTitle>@L["Serious occurrences in {0}", Year] · @Product.Name</PageTitle>
+<p><a href="/app/safety">@L["← Safety"]</a></p>
 
 @if (loaded && analysis is null)
 {
-    <h1>Yearly analysis</h1>
-    <p data-testid="analysis-not-found">@OccurrenceAnalysisService.CentreNotFound</p>
+    <h1>@L["Yearly analysis"]</h1>
+    <p data-testid="analysis-not-found">@Words.Of(OccurrenceAnalysisService.CentreNotFound)</p>
 }
 else if (analysis is not null)
 {
     var zone = TimeZoneInfo.FindSystemTimeZoneById(analysis.TimeZoneId);
     var summary = analysis.Summary;
-    <h1 data-testid="analysis-heading">Serious occurrences in @analysis.Year at @analysis.CentreName</h1>
+    <h1 data-testid="analysis-heading">@L["Serious occurrences in {0} at {1}", analysis.Year, analysis.CentreName]</h1>
     <p data-testid="analysis-total">@(summary.Total == 1 ? "1 serious occurrence." : $"{summary.Total} serious occurrences.")</p>
-    <p><a href="/app/safety/analysis/@analysis.CentreId/@analysis.Year/analysis.pdf" target="_blank" data-testid="analysis-pdf">Download for the program adviser (PDF)</a></p>
+    <p><a href="/app/safety/analysis/@analysis.CentreId/@analysis.Year/analysis.pdf" target="_blank" data-testid="analysis-pdf">@L["Download for the program adviser (PDF)"]</a></p>
 
     @if (status is not null)
     {
@@ -29,10 +29,10 @@ else if (analysis is not null)
     }
 
     <section aria-labelledby="analysis-numbers-heading">
-        <h2 id="analysis-numbers-heading">The year in numbers</h2>
+        <h2 id="analysis-numbers-heading">@L["The year in numbers"]</h2>
         <div class="counts">
             <table data-testid="analysis-by-category">
-                <caption>By category</caption>
+                <caption>@L["By category"]</caption>
                 <tbody>
                     @foreach (var row in summary.ByCategory)
                     {
@@ -43,7 +43,7 @@ else if (analysis is not null)
             @if (summary.BySubcategory.Count > 0)
             {
                 <table data-testid="analysis-by-subcategory">
-                    <caption>By sub-category</caption>
+                    <caption>@L["By sub-category"]</caption>
                     <tbody>
                         @foreach (var row in summary.BySubcategory)
                         {
@@ -53,7 +53,7 @@ else if (analysis is not null)
                 </table>
             }
             <table data-testid="analysis-by-month">
-                <caption>By month</caption>
+                <caption>@L["By month"]</caption>
                 <tbody>
                     @foreach (var row in summary.ByMonth)
                     {
@@ -62,7 +62,7 @@ else if (analysis is not null)
                 </tbody>
             </table>
             <table data-testid="analysis-by-time">
-                <caption>By time of day</caption>
+                <caption>@L["By time of day"]</caption>
                 <tbody>
                     @foreach (var row in summary.ByTimeOfDay)
                     {
@@ -71,18 +71,18 @@ else if (analysis is not null)
                 </tbody>
             </table>
             <table data-testid="analysis-reporting">
-                <caption>Reported to the ministry</caption>
+                <caption>@L["Reported to the ministry"]</caption>
                 <tbody>
-                    <tr><th scope="row">Within the 24 hours</th><td>@summary.ReportedInTime</td></tr>
-                    <tr><th scope="row">After the 24 hours</th><td>@summary.ReportedLate</td></tr>
-                    <tr><th scope="row">No report recorded</th><td>@summary.NotReported</td></tr>
+                    <tr><th scope="row">@L["Within the 24 hours"]</th><td>@summary.ReportedInTime</td></tr>
+                    <tr><th scope="row">@L["After the 24 hours"]</th><td>@summary.ReportedLate</td></tr>
+                    <tr><th scope="row">@L["No report recorded"]</th><td>@summary.NotReported</td></tr>
                 </tbody>
             </table>
         </div>
-        <h3>What repeats</h3>
+        <h3>@L["What repeats"]</h3>
         @if (summary.Patterns.Count == 0)
         {
-            <p class="muted" data-testid="analysis-no-patterns">Nothing repeats.</p>
+            <p class="muted" data-testid="analysis-no-patterns">@L["Nothing repeats."]</p>
         }
         else
         {
@@ -96,14 +96,14 @@ else if (analysis is not null)
     </section>
 
     <section aria-labelledby="analysis-written-heading" data-testid="analysis-written">
-        <h2 id="analysis-written-heading">Your analysis</h2>
+        <h2 id="analysis-written-heading">@L["Your analysis"]</h2>
         @if (analysis.Analysis is { } written)
         {
-            <p class="muted" data-testid="analysis-prepared">Last saved by @written.PreparedByName, @Alaga.Shared.DisplayTime.Format(written.PreparedAtUtc, zone).</p>
+            <p class="muted" data-testid="analysis-prepared">@L["Last saved by {0}, {1}.", written.PreparedByName, Alaga.Shared.DisplayTime.Format(written.PreparedAtUtc, zone)]</p>
         }
-        <label for="analysis-patterns-text">Patterns you see</label>
+        <label for="analysis-patterns-text">@L["Patterns you see"]</label>
         <textarea id="analysis-patterns-text" rows="5" maxlength="@SeriousOccurrenceAnalysis.MaxTextLength" @bind="patterns" disabled="@busy"></textarea>
-        <label for="analysis-actions-text">What will be done</label>
+        <label for="analysis-actions-text">@L["What will be done"]</label>
         <textarea id="analysis-actions-text" rows="5" maxlength="@SeriousOccurrenceAnalysis.MaxTextLength" @bind="actions" disabled="@busy"></textarea>
         @if (problems.Count > 0)
         {
@@ -115,12 +115,12 @@ else if (analysis is not null)
             </ul>
         }
         <div class="actions">
-            <button type="button" @onclick="SaveAsync" disabled="@busy">Save the analysis</button>
+            <button type="button" @onclick="SaveAsync" disabled="@busy">@L["Save the analysis"]</button>
         </div>
         @if (analysis.EarlierAnalyses.Count > 0)
         {
             <details data-testid="analysis-earlier">
-                <summary>Earlier versions (@analysis.EarlierAnalyses.Count)</summary>
+                <summary>@L["Earlier versions ({0})", analysis.EarlierAnalyses.Count]</summary>
                 @foreach (var earlier in analysis.EarlierAnalyses)
                 {
                     <p class="multiline">@earlier.PreparedByName, @Alaga.Shared.DisplayTime.Format(earlier.PreparedAtUtc, zone):
@@ -132,10 +132,10 @@ else if (analysis is not null)
     </section>
 
     <section aria-labelledby="analysis-each-heading">
-        <h2 id="analysis-each-heading">Each serious occurrence</h2>
+        <h2 id="analysis-each-heading">@L["Each serious occurrence"]</h2>
         @if (analysis.Occurrences.Count == 0)
         {
-            <p class="muted">None in @analysis.Year.</p>
+            <p class="muted">@L["None in {0}.", analysis.Year]</p>
         }
         else
         {
@@ -147,7 +147,7 @@ else if (analysis is not null)
                         @SeriousOccurrenceRules.LongDay(occurrence.OccurredOn).
                         <span class="muted">@OccurrenceAnalysisRules.Reporting(occurrence).</span>
                         <span class="multiline">@occurrence.WhatHappened</span>
-                        <span class="multiline"><strong>Done straight away:</strong> @occurrence.ActionTaken</span>
+                        <span class="multiline"><strong>@L["Done straight away:"]</strong> @occurrence.ActionTaken</span>
                     </li>
                 }
             </ol>
@@ -156,7 +156,7 @@ else if (analysis is not null)
 }
 else
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 
 @code {
@@ -195,7 +195,7 @@ else
             problems = await Analyses.SaveAsync(CentreId, Year, new AnalysisInput(patterns, actions));
             if (problems.Count == 0)
             {
-                status = "Analysis saved.";
+                status = Words.Of("Analysis saved.");
                 await LoadAsync();
             }
         }

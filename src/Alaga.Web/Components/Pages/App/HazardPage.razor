@@ -10,22 +10,22 @@
    (O. Reg. 137/15, s. 24.3). Nothing is changed once recorded: updates follow. *@
 
 <PageTitle>@L["Hazard"] · @Product.Name</PageTitle>
-<p><a href="/app/safety">← Safety</a></p>
+<p><a href="/app/safety">@L["← Safety"]</a></p>
 
 @if (loaded && detail is null)
 {
-    <h1>Hazard</h1>
-    <p data-testid="hazard-not-found">@HazardService.NotFound</p>
+    <h1>@L["Hazard"]</h1>
+    <p data-testid="hazard-not-found">@Words.Of(HazardService.NotFound)</p>
 }
 else if (detail is not null)
 {
     var zone = TimeZoneInfo.FindSystemTimeZoneById(detail.TimeZoneId);
-    <h1 data-testid="hazard-heading">Hazard: @detail.Location</h1>
+    <h1 data-testid="hazard-heading">@L["Hazard: {0}", detail.Location]</h1>
     <p data-testid="hazard-summary">
-        At @detail.CentreName. Found @HazardRules.Day(detail.FoundOn); recorded by @detail.RecordedByName, @Alaga.Shared.DisplayTime.Format(detail.RecordedAtUtc, zone).
+        @L["At {0}. Found {1}; recorded by {2}, {3}.", detail.CentreName, HazardRules.Day(detail.FoundOn), detail.RecordedByName, Alaga.Shared.DisplayTime.Format(detail.RecordedAtUtc, zone)]
         @if (detail.Removed)
         {
-            <strong data-testid="hazard-removed"> Removed.</strong>
+            <strong data-testid="hazard-removed"> @L["Removed."]</strong>
         }
     </p>
 
@@ -35,27 +35,27 @@ else if (detail is not null)
     }
 
     <section aria-labelledby="hazard-what-heading">
-        <h2 id="hazard-what-heading">What the hazard is</h2>
+        <h2 id="hazard-what-heading">@L["What the hazard is"]</h2>
         <p class="multiline" data-testid="hazard-description">@detail.Description</p>
-        <h3>What has been or will be done</h3>
+        <h3>@L["What has been or will be done"]</h3>
         <p class="multiline" data-testid="hazard-steps">@detail.Steps</p>
     </section>
 
     <section aria-labelledby="hazard-families-heading" data-testid="hazard-families">
-        <h2 id="hazard-families-heading">Telling the families</h2>
+        <h2 id="hazard-families-heading">@L["Telling the families"]</h2>
         <p class="notice-state @(detail.Notice is HazardNotice.Due ? "due" : detail.Notice is HazardNotice.Told ? "told" : "")" data-testid="hazard-notice">@detail.NoticeText</p>
         @if (detail.Notice is HazardNotice.Told)
         {
             var told = detail.History.First(s => s.Kind == HazardStepKind.FamiliesTold);
             <details>
-                <summary>What they were sent</summary>
+                <summary>@L["What they were sent"]</summary>
                 <p class="multiline" data-testid="hazard-told-text">@told.Note</p>
             </details>
         }
         else if (!detail.Removed)
         {
-            <p class="optional">It goes to the families of every child enrolled at @detail.CentreName as an announcement, by email and on their page. Change it as you need.</p>
-            <label for="hazard-message">Message to the families</label>
+            <p class="optional">@L["It goes to the families of every child enrolled at {0} as an announcement, by email and on their page. Change it as you need.", detail.CentreName]</p>
+            <label for="hazard-message">@L["Message to the families"]</label>
             <textarea id="hazard-message" rows="10" maxlength="@Announcement.MaxTextLength" @bind="message" disabled="@busy"></textarea>
             @if (tellProblems.Count > 0)
             {
@@ -67,16 +67,16 @@ else if (detail is not null)
                 </ul>
             }
             <div class="actions">
-                <button type="button" @onclick="TellAsync" disabled="@busy">Send to the families</button>
+                <button type="button" @onclick="TellAsync" disabled="@busy">@L["Send to the families"]</button>
             </div>
         }
     </section>
 
     <section aria-labelledby="hazard-history-heading" data-testid="hazard-history">
-        <h2 id="hazard-history-heading">What happened next</h2>
+        <h2 id="hazard-history-heading">@L["What happened next"]</h2>
         @if (detail.History.Count == 0)
         {
-            <p class="muted">Nothing yet.</p>
+            <p class="muted">@L["Nothing yet."]</p>
         }
         else
         {
@@ -84,7 +84,7 @@ else if (detail is not null)
                 @foreach (var step in detail.History)
                 {
                     <li data-testid="hazard-step">
-                        <strong>@HazardRules.StepText(step.Kind)</strong>, @Alaga.Shared.DisplayTime.Format(step.RecordedAtUtc, zone), by @step.RecordedByName.
+                        <strong>@HazardRules.StepText(step.Kind)</strong>@L[", {0}, by {1}.", Alaga.Shared.DisplayTime.Format(step.RecordedAtUtc, zone), step.RecordedByName]
                         @if (step.Kind is not HazardStepKind.FamiliesTold)
                         {
                             <span class="multiline" data-testid="hazard-step-note">@step.Note</span>
@@ -95,7 +95,7 @@ else if (detail is not null)
         }
         @if (!detail.Removed)
         {
-            <label for="hazard-note">What was done</label>
+            <label for="hazard-note">@L["What was done"]</label>
             <textarea id="hazard-note" rows="3" maxlength="@HazardStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
             @if (stepProblems.Count > 0)
             {
@@ -107,15 +107,15 @@ else if (detail is not null)
                 </ul>
             }
             <div class="actions">
-                <button type="button" @onclick="() => AddAsync(HazardStepKind.Update)" disabled="@busy">Add the update</button>
-                <button type="button" @onclick="() => AddAsync(HazardStepKind.Removed)" disabled="@busy">Mark it removed</button>
+                <button type="button" @onclick="() => AddAsync(HazardStepKind.Update)" disabled="@busy">@L["Add the update"]</button>
+                <button type="button" @onclick="() => AddAsync(HazardStepKind.Removed)" disabled="@busy">@L["Mark it removed"]</button>
             </div>
         }
     </section>
 }
 else
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 
 @code {
@@ -153,8 +153,9 @@ else
             if (problems.Count == 0)
             {
                 status = sent is null
-                    ? "The families were told."
-                    : $"The families were told{(sent.Emails == 1 ? ", with 1 email" : $", with {sent.Emails} emails")}.{(sent.Problems.Count > 0 ? " " + string.Join(" ", sent.Problems) : "")}";
+                    ? Words.Of("The families were told.")
+                    : (sent.Emails == 1 ? Words.Of("The families were told, with 1 email.") : Words.Of("The families were told, with {0} emails.", sent.Emails))
+                        + (sent.Problems.Count > 0 ? " " + string.Join(" ", sent.Problems) : "");
             }
             await LoadAsync();
         }
@@ -173,7 +174,7 @@ else
             if (stepProblems.Count == 0)
             {
                 note = null;
-                status = kind is HazardStepKind.Removed ? "Marked removed." : "Update added.";
+                status = kind is HazardStepKind.Removed ? Words.Of("Marked removed.") : Words.Of("Update added.");
             }
             await LoadAsync();
         }

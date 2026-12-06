@@ -6,6 +6,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Staff;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Safety;
 
@@ -61,16 +62,16 @@ public static class HazardRules
     {
         ArgumentNullException.ThrowIfNull(input);
         var problems = new List<string>();
-        Need(input.Location, Hazard.MaxLocationLength, "Say where it is.", "where it is", problems);
-        Need(input.Description, Hazard.MaxDescriptionLength, "Say what the hazard is.", "what the hazard is", problems);
-        Need(input.Steps, Hazard.MaxStepsLength, "Say what has been or will be done about it.", "what has been or will be done", problems);
+        Need(input.Location, Hazard.MaxLocationLength, Words.Of("Say where it is."), "where it is", problems);
+        Need(input.Description, Hazard.MaxDescriptionLength, Words.Of("Say what the hazard is."), "what the hazard is", problems);
+        Need(input.Steps, Hazard.MaxStepsLength, Words.Of("Say what has been or will be done about it."), "what has been or will be done", problems);
         if (input.FoundOn is null)
         {
-            problems.Add("Give the day it was found.");
+            problems.Add(Words.Of("Give the day it was found."));
         }
         else if (input.FoundOn > today)
         {
-            problems.Add("It can't have been found in the future.");
+            problems.Add(Words.Of("It can't have been found in the future."));
         }
         return problems;
     }
@@ -84,7 +85,7 @@ public static class HazardRules
         }
         else if (text.Length > max)
         {
-            problems.Add($"Keep {what} to {max:N0} characters.");
+            problems.Add(Words.Of("Keep {0} to {1:N0} characters.", what, max));
         }
     }
 
@@ -97,32 +98,36 @@ public static class HazardRules
 
     public static string NoticeText(HazardNotice notice, DateOnly? toldOn = null) => notice switch
     {
-        HazardNotice.Told => $"The families were told{(toldOn is { } day ? " on " + Day(day) : "")}.",
-        HazardNotice.NotNeeded => "A common hazard managed by standard safety measures: the families don't need to be told (O. Reg. 137/15, s. 24.3(3)).",
-        HazardNotice.NotYetRequired => "Telling the families about a hazard and the steps taken is required from January 1, 2027 (O. Reg. 137/15, s. 24.3(2)). You can tell them now.",
-        _ => "Tell the families about this hazard and the steps taken (O. Reg. 137/15, s. 24.3(2)).",
+        HazardNotice.Told => toldOn is { } day ? Words.Of("The families were told on {0}.", Day(day)) : Words.Of("The families were told."),
+        HazardNotice.NotNeeded => Words.Of("A common hazard managed by standard safety measures: the families don't need to be told (O. Reg. 137/15, s. 24.3(3))."),
+        HazardNotice.NotYetRequired => Words.Of("Telling the families about a hazard and the steps taken is required from January 1, 2027 (O. Reg. 137/15, s. 24.3(2)). You can tell them now."),
+        _ => Words.Of("Tell the families about this hazard and the steps taken (O. Reg. 137/15, s. 24.3(2))."),
     };
 
     /// <summary>The announcement's title: "Hazard at Maple Street: Outdoor play space".</summary>
     public static string Title(string centreName, string location)
     {
-        var title = $"Hazard at {centreName}: {location}";
+        var title = Words.Of("Hazard at {0}: {1}", centreName, location);
         return title.Length <= Announcement.MaxTitleLength ? title : title[..Announcement.MaxTitleLength];
     }
 
     /// <summary>A first draft of what the families are told, for the director to edit.</summary>
     public static string DraftNotice(string centreName, string location, string description, string steps) =>
-        $"We found a hazard at {centreName}.\n\nWhere: {location}\n\nWhat it is: {description}\n\n" +
-        $"What we have done or will do: {steps}\n\nPlease speak to the centre's director with any questions.";
+        string.Join("\n\n",
+            Words.Of("We found a hazard at {0}.", centreName),
+            Words.Of("Where: {0}", location),
+            Words.Of("What it is: {0}", description),
+            Words.Of("What we have done or will do: {0}", steps),
+            Words.Of("Please speak to the centre's director with any questions."));
 
     /// <summary>"December 3, 2026".</summary>
-    public static string Day(DateOnly day) => day.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+    public static string Day(DateOnly day) => Dates.Format(day, "MMMM d, yyyy");
 
     public static string StepText(HazardStepKind kind) => kind switch
     {
-        HazardStepKind.FamiliesTold => "Families told",
-        HazardStepKind.Removed => "Removed",
-        _ => "Update",
+        HazardStepKind.FamiliesTold => Words.Of("Families told"),
+        HazardStepKind.Removed => Words.Of("Removed"),
+        _ => Words.Of("Update"),
     };
 }
 
@@ -212,7 +217,7 @@ public sealed class HazardService(
         var centre = await CentreAsync(db, centreId, cancellationToken);
         if (centre is null)
         {
-            return (null, [CentreNotFound]);
+            return (null, [Words.Of(CentreNotFound)]);
         }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
@@ -250,15 +255,15 @@ public sealed class HazardService(
         var detail = await DetailAsync(id, cancellationToken);
         if (detail is null)
         {
-            return ([NotFound], null);
+            return ([Words.Of(NotFound)], null);
         }
         if (detail.Notice is HazardNotice.Told)
         {
-            return ([AlreadyTold], null);
+            return ([Words.Of(AlreadyTold)], null);
         }
         if (detail.Removed)
         {
-            return ([AlreadyRemoved], null);
+            return ([Words.Of(AlreadyRemoved)], null);
         }
         var message = text?.Trim();
         if (string.IsNullOrEmpty(message))
@@ -289,16 +294,16 @@ public sealed class HazardService(
         var detail = await DetailAsync(id, cancellationToken);
         if (detail is null)
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         if (detail.Removed)
         {
-            return [AlreadyRemoved];
+            return [Words.Of(AlreadyRemoved)];
         }
         var text = note?.Trim();
         if (string.IsNullOrEmpty(text))
         {
-            return [kind is HazardStepKind.Removed ? "Say how it was removed or made safe." : "Say what was done."];
+            return [kind is HazardStepKind.Removed ? Words.Of("Say how it was removed or made safe.") : Words.Of("Say what was done.")];
         }
         if (text.Length > HazardStep.MaxNoteLength)
         {
@@ -313,7 +318,7 @@ public sealed class HazardService(
         var hazard = await db.Hazards.AsNoTracking().SingleOrDefaultAsync(h => h.Id == id, cancellationToken);
         if (hazard is null)
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         db.HazardSteps.Add(new HazardStep
         {
@@ -333,7 +338,7 @@ public sealed class HazardService(
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
         {
             // Two people at once: the first one's stands.
-            return [kind is HazardStepKind.Removed ? AlreadyRemoved : AlreadyTold];
+            return [kind is HazardStepKind.Removed ? Words.Of(AlreadyRemoved) : Words.Of(AlreadyTold)];
         }
         return [];
     }

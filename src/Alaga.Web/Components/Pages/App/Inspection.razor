@@ -11,23 +11,23 @@
    handbook's signatures, and open serious occurrences, missed drills and hazards. *@
 
 <PageTitle>@L["Inspection"] · @Product.Name</PageTitle>
-<h1>Inspection</h1>
+<h1>@L["Inspection"]</h1>
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="inspection-no-centres">There are no centres whose records you keep.</p>
+    <p data-testid="inspection-no-centres">@L["There are no centres whose records you keep."]</p>
 }
 else
 {
-    <p class="optional">What an inspector would find missing in the centre's records. Each line links to the record to fix.</p>
+    <p class="optional">@L["What an inspector would find missing in the centre's records. Each line links to the record to fix."]</p>
     <div class="inspection-controls" data-testid="inspection-controls">
         @if (centres.Count > 1)
         {
-            <label for="inspection-centre">Centre</label>
+            <label for="inspection-centre">@L["Centre"]</label>
             <select id="inspection-centre" value="@centreId" @onchange="e => ChooseCentreAsync(e.Value?.ToString())" disabled="@busy">
                 @foreach (var centre in centres)
                 {
@@ -35,11 +35,11 @@ else
                 }
             </select>
         }
-        <label for="inspection-from">From</label>
+        <label for="inspection-from">@L["From"]</label>
         <input id="inspection-from" type="date" value="@Iso(from)" @onchange="e => from = ParseDay(e.Value)" disabled="@busy" />
-        <label for="inspection-to">To</label>
+        <label for="inspection-to">@L["To"]</label>
         <input id="inspection-to" type="date" value="@Iso(to)" @onchange="e => to = ParseDay(e.Value)" disabled="@busy" />
-        <button type="button" @onclick="LoadAsync" disabled="@busy">Show</button>
+        <button type="button" @onclick="LoadAsync" disabled="@busy">@L["Show"]</button>
     </div>
     @if (problem is not null)
     {
@@ -50,14 +50,14 @@ else
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById(dashboard.TimeZoneId);
         <p class="@(dashboard.Count == 0 ? "notice" : "inspection-summary")" data-testid="inspection-summary">
-            @dashboard.CentreName, @InspectionRules.Period(dashboard.From, dashboard.To): @InspectionRules.Summary(dashboard.Count)
+            @L["{0}, {1}: {2}", dashboard.CentreName, InspectionRules.Period(dashboard.From, dashboard.To), InspectionRules.Summary(dashboard.Count)]
         </p>
 
         <section aria-labelledby="inspection-incidents-heading" data-testid="inspection-incidents">
-            <h2 id="inspection-incidents-heading">Incident reports not signed (@dashboard.UnsignedIncidents.Count)</h2>
+            <h2 id="inspection-incidents-heading">@L["Incident reports not signed ({0})", dashboard.UnsignedIncidents.Count]</h2>
             @if (dashboard.UnsignedIncidents.Count == 0)
             {
-                <p data-testid="inspection-incidents-none">Every incident report in the period is signed by the family.</p>
+                <p data-testid="inspection-incidents-none">@L["Every incident report in the period is signed by the family."]</p>
             }
             else
             {
@@ -72,14 +72,14 @@ else
                     }
                 </ul>
             }
-            <p class="optional">A report from today isn't listed: families usually sign at pick-up.</p>
+            <p class="optional">@L["A report from today isn't listed: families usually sign at pick-up."]</p>
         </section>
 
         <section aria-labelledby="inspection-credentials-heading" data-testid="inspection-credentials">
-            <h2 id="inspection-credentials-heading">Staff checks missing or expired (@dashboard.Credentials.Sum(c => c.Flagged.Count))</h2>
+            <h2 id="inspection-credentials-heading">@L["Staff checks missing or expired ({0})", dashboard.Credentials.Sum(c => c.Flagged.Count)]</h2>
             @if (dashboard.Credentials.Count == 0)
             {
-                <p data-testid="inspection-credentials-none">No staff member's credentials are missing or expired today.</p>
+                <p data-testid="inspection-credentials-none">@L["No staff member's credentials are missing or expired today."]</p>
             }
             else
             {
@@ -93,11 +93,11 @@ else
                     }
                 </ul>
             }
-            <p class="optional">As of today, whatever the period. Credentials due soon are on the Staff page.</p>
+            <p class="optional">@L["As of today, whatever the period. Credentials due soon are on the Staff page."]</p>
         </section>
 
         <section aria-labelledby="inspection-sleep-heading" data-testid="inspection-sleep">
-            <h2 id="inspection-sleep-heading">Gaps in sleep checks (@(dashboard.SleepGaps.Count + dashboard.RoomsWithoutInterval.Count))</h2>
+            <h2 id="inspection-sleep-heading">@L["Gaps in sleep checks ({0})", dashboard.SleepGaps.Count + dashboard.RoomsWithoutInterval.Count]</h2>
             @if (dashboard.RoomsWithoutInterval.Count > 0)
             {
                 <ul class="inspection-list">
@@ -111,7 +111,7 @@ else
             }
             @if (dashboard.SleepGaps.Count == 0)
             {
-                <p data-testid="inspection-sleep-none">No sleeping child went unchecked for longer than their room's interval.</p>
+                <p data-testid="inspection-sleep-none">@L["No sleeping child went unchecked for longer than their room's interval."]</p>
             }
             else
             {
@@ -124,15 +124,15 @@ else
                     }
                 </ul>
             }
-            <p class="optional">Each room's interval is the one set now in Rooms, from the centre's sleep policy (O. Reg. 137/15, s. 33.1).</p>
+            <p class="optional">@L["Each room's interval is the one set now in Rooms, from the centre's sleep policy (O. Reg. 137/15, s. 33.1)."]</p>
         </section>
 
         @* Task 2: the other records an inspector looks at. *@
         <section aria-labelledby="inspection-attendance-heading" data-testid="inspection-attendance">
-            <h2 id="inspection-attendance-heading">Children never checked out (@dashboard.NotCheckedOut.Count)</h2>
+            <h2 id="inspection-attendance-heading">@L["Children never checked out ({0})", dashboard.NotCheckedOut.Count]</h2>
             @if (dashboard.NotCheckedOut.Count == 0)
             {
-                <p data-testid="inspection-attendance-none">Every child checked in during the period was checked out.</p>
+                <p data-testid="inspection-attendance-none">@L["Every child checked in during the period was checked out."]</p>
             }
             else
             {
@@ -145,14 +145,14 @@ else
                     }
                 </ul>
             }
-            <p class="optional">Days before today only.</p>
+            <p class="optional">@L["Days before today only."]</p>
         </section>
 
         <section aria-labelledby="inspection-children-heading" data-testid="inspection-children">
-            <h2 id="inspection-children-heading">Immunization records (@dashboard.Immunizations.Count)</h2>
+            <h2 id="inspection-children-heading">@L["Immunization records ({0})", dashboard.Immunizations.Count]</h2>
             @if (dashboard.Immunizations.Count == 0)
             {
-                <p data-testid="inspection-immunizations-none">No child's immunization record is missing or overdue today.</p>
+                <p data-testid="inspection-immunizations-none">@L["No child's immunization record is missing or overdue today."]</p>
             }
             else
             {
@@ -168,10 +168,10 @@ else
         </section>
 
         <section aria-labelledby="inspection-documents-heading" data-testid="inspection-documents">
-            <h2 id="inspection-documents-heading">Parent handbook and program statement (@(dashboard.DocumentsMissing.Count + dashboard.DocumentsUnsigned.Count))</h2>
+            <h2 id="inspection-documents-heading">@L["Parent handbook and program statement ({0})", dashboard.DocumentsMissing.Count + dashboard.DocumentsUnsigned.Count]</h2>
             @if (dashboard.DocumentsMissing.Count + dashboard.DocumentsUnsigned.Count == 0)
             {
-                <p data-testid="inspection-documents-none">Every family has signed the current handbook and program statement.</p>
+                <p data-testid="inspection-documents-none">@L["Every family has signed the current handbook and program statement."]</p>
             }
             else
             {
@@ -191,10 +191,10 @@ else
         </section>
 
         <section aria-labelledby="inspection-safety-heading" data-testid="inspection-safety">
-            <h2 id="inspection-safety-heading">Serious occurrences, drills and hazards (@(dashboard.Occurrences.Count + dashboard.Drills.Count + dashboard.Hazards.Count))</h2>
+            <h2 id="inspection-safety-heading">@L["Serious occurrences, drills and hazards ({0})", dashboard.Occurrences.Count + dashboard.Drills.Count + dashboard.Hazards.Count]</h2>
             @if (dashboard.Occurrences.Count + dashboard.Drills.Count + dashboard.Hazards.Count == 0)
             {
-                <p data-testid="inspection-safety-none">No serious occurrence is open, no required drill was missed, and the families were told of every hazard.</p>
+                <p data-testid="inspection-safety-none">@L["No serious occurrence is open, no required drill was missed, and the families were told of every hazard."]</p>
             }
             else
             {
@@ -212,40 +212,40 @@ else
                     @foreach (var gap in dashboard.Hazards)
                     {
                         <li data-testid="inspection-hazard">
-                            <a href="/app/safety/hazards/@gap.HazardId">@gap.Location</a>, found @InspectionRules.Day(gap.FoundOn): the families are still to be told (O. Reg. 137/15, s. 24.3(2)).
+                            <a href="/app/safety/hazards/@gap.HazardId">@gap.Location</a>@L[", found {0}: the families are still to be told (O. Reg. 137/15, s. 24.3(2)).", InspectionRules.Day(gap.FoundOn)]
                         </li>
                     }
                 </ul>
             }
-            <p class="optional">Serious occurrences and hazards as they stand today; drills missed in the period's months.</p>
+            <p class="optional">@L["Serious occurrences and hazards as they stand today; drills missed in the period's months."]</p>
         </section>
     }
 
     @* Task 3: a room's records for a month as one PDF. *@
     <section aria-labelledby="inspection-pack-heading" data-testid="inspection-pack">
-        <h2 id="inspection-pack-heading">Room records pack</h2>
+        <h2 id="inspection-pack-heading">@L["Room records pack"]</h2>
         @if (rooms.Count == 0)
         {
-            <p>This centre has no rooms yet.</p>
+            <p>@L["This centre has no rooms yet."]</p>
         }
         else
         {
             <div class="inspection-controls">
-                <label for="inspection-pack-room">Room</label>
+                <label for="inspection-pack-room">@L["Room"]</label>
                 <select id="inspection-pack-room" value="@packRoomId" @onchange="e => packRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null">
                     @foreach (var room in rooms)
                     {
                         <option value="@room.Id">@room.Name</option>
                     }
                 </select>
-                <label for="inspection-pack-month">Month</label>
+                <label for="inspection-pack-month">@L["Month"]</label>
                 <input id="inspection-pack-month" type="month" value="@packMonth" @onchange="e => packMonth = e.Value?.ToString()" />
                 @if (PackLink() is { } link)
                 {
-                    <a href="@link" download data-testid="inspection-pack-download">Download the room's records (PDF)</a>
+                    <a href="@link" download data-testid="inspection-pack-download">@L["Download the room's records (PDF)"]</a>
                 }
             </div>
-            <p class="optional">One PDF with every day of the month: attendance, staff in the room, daily reports with sleep checks, incidents, medication given and observations. This month's runs to today.</p>
+            <p class="optional">@L["One PDF with every day of the month: attendance, staff in the room, daily reports with sleep checks, incidents, medication given and observations. This month's runs to today."]</p>
         }
     </section>
 }
@@ -324,7 +324,7 @@ else
             if (today is null)
             {
                 dashboard = null;
-                problem = "That centre wasn't found.";
+                problem = Words.Of("That centre wasn't found.");
                 return;
             }
             problem = InspectionRules.CheckPeriod(from, to, today.Value);

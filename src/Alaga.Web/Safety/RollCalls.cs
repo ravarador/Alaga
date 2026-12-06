@@ -7,6 +7,7 @@ using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Safety;
 
@@ -44,15 +45,15 @@ public static class RollCallRules
 {
     /// <summary>What is wrong with a reason for a roll call; empty when it can start.</summary>
     public static IReadOnlyList<string> CheckReason(string? reason) =>
-        string.IsNullOrWhiteSpace(reason) ? ["Say why: for example \"Fire alarm\" or \"Fire drill\"."]
-        : reason.Trim().Length > EmergencyRollCall.MaxReasonLength ? [$"Keep the reason to {EmergencyRollCall.MaxReasonLength} characters."]
+        string.IsNullOrWhiteSpace(reason) ? [Words.Of("Say why: for example \"Fire alarm\" or \"Fire drill\".")]
+        : reason.Trim().Length > EmergencyRollCall.MaxReasonLength ? [Words.Of("Keep the reason to {0} characters.", EmergencyRollCall.MaxReasonLength)]
         : [];
 
     /// <summary>"12 of 15 accounted for", or "Everyone is accounted for: 15 of 15".</summary>
     public static string Progress(int accounted, int total) =>
-        total == 0 ? "Nobody was checked in or on the clock."
-        : accounted == total ? $"Everyone is accounted for: {accounted} of {total}."
-        : $"{accounted} of {total} accounted for.";
+        total == 0 ? Words.Of("Nobody was checked in or on the clock.")
+        : accounted == total ? Words.Of("Everyone is accounted for: {0} of {1}.", accounted, total)
+        : Words.Of("{0} of {1} accounted for.", accounted, total);
 
     /// <summary>
     /// The rooms on a roll call, in the order given, then staff in no room; within each, children
@@ -71,7 +72,7 @@ public static class RollCallRules
             .GroupBy(e => e.RoomId)
             .OrderBy(g => g.Key is { } id ? order.GetValueOrDefault(id, int.MaxValue - 1) : int.MaxValue)
             .ThenBy(g => g.First().RoomName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(g => new RollCallRoom(g.Key, g.Key is null ? "Staff not in a room" : g.First().RoomName ?? "A room",
+            .Select(g => new RollCallRoom(g.Key, g.Key is null ? Words.Of("Staff not in a room") : g.First().RoomName ?? Words.Of("A room"),
                 Of(g, RollCallPersonKind.Child), Of(g, RollCallPersonKind.Staff)))
             .ToList();
     }
@@ -125,7 +126,7 @@ public sealed class RollCallService(IDbContextFactory<AlagaDbContext> dbFactory,
         var centre = await CentreAsync(db, centreId, cancellationToken);
         if (centre is null)
         {
-            return (null, [CentreNotFound]);
+            return (null, [Words.Of(CentreNotFound)]);
         }
         if (await db.EmergencyRollCalls.Where(r => r.CentreId == centreId && r.EndedAtUtc == null).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(cancellationToken) is { } open)
         {
@@ -232,12 +233,12 @@ public sealed class RollCallService(IDbContextFactory<AlagaDbContext> dbFactory,
         var rollCall = await db.EmergencyRollCalls.SingleOrDefaultAsync(r => r.Id == rollCallId, cancellationToken);
         if (rollCall is null || await CentreAsync(db, rollCall.CentreId, cancellationToken) is null)
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         var entry = await db.EmergencyRollCallEntries.SingleOrDefaultAsync(e => e.Id == entryId && e.RollCallId == rollCallId, cancellationToken);
         if (entry is null)
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         if (entry.AccountedAtUtc is not null)
         {
@@ -245,7 +246,7 @@ public sealed class RollCallService(IDbContextFactory<AlagaDbContext> dbFactory,
         }
         if (rollCall.EndedAtUtc is not null)
         {
-            return [AlreadyEnded];
+            return [Words.Of(AlreadyEnded)];
         }
         var now = time.GetUtcNow();
         var name = NameOf();
@@ -275,7 +276,7 @@ public sealed class RollCallService(IDbContextFactory<AlagaDbContext> dbFactory,
         var rollCall = await db.EmergencyRollCalls.SingleOrDefaultAsync(r => r.Id == rollCallId, cancellationToken);
         if (rollCall is null || await CentreAsync(db, rollCall.CentreId, cancellationToken) is null)
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         if (rollCall.EndedAtUtc is not null)
         {
