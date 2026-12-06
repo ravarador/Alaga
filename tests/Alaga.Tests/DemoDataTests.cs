@@ -465,7 +465,8 @@ public class DemoDataTests(AspireAppFixture fixture)
             var hazards = await db.Hazards.Where(h => hazardIds.Contains(h.Id)).ToListAsync();
             Assert.Equal(2, hazards.Count);
             Assert.False(hazards.Single(h => h.Id == DemoData.GateHazardId).IsCommon);
-            Assert.Empty(await db.HazardSteps.Where(s => s.HazardId == DemoData.GateHazardId).ToListAsync());
+            // Still open: the demo adds no step to it (the 3.5 checklist, which may run first, tells the families).
+            Assert.DoesNotContain(HazardStepKind.Removed, await db.HazardSteps.Where(s => s.HazardId == DemoData.GateHazardId).Select(s => s.Kind).ToListAsync());
             Assert.Equal(HazardStepKind.Removed, (await db.HazardSteps.SingleAsync(s => s.HazardId == DemoData.CupboardHazardId)).Kind);
         }
 
