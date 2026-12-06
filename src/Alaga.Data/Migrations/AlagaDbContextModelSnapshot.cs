@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206092127_SeriousOccurrences";
+    public override string LastMigrationId => "20261206095212_SeriousOccurrenceNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2674,6 +2674,58 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.SeriousOccurrenceNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("ActionTaken")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("PreparedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PreparedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("SeriousOccurrenceId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Summary")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "SeriousOccurrenceId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("SeriousOccurrenceNotices", t =>
+                    {
+                        t.HasTrigger("TR_SeriousOccurrenceNotices_Stays");
+
+                        t.HasCheckConstraint("CK_SeriousOccurrenceNotices_ActionTaken", "LEN([ActionTaken]) > 0");
+
+                        t.HasCheckConstraint("CK_SeriousOccurrenceNotices_PreparedByName", "LEN([PreparedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_SeriousOccurrenceNotices_Summary", "LEN([Summary]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.SeriousOccurrenceStep", b =>
             {
                 b.Property<Guid>("Id")
@@ -4150,6 +4202,29 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
                     .WithMany()
                     .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.SeriousOccurrenceNotice", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.SeriousOccurrence", null)
+                    .WithMany()
+                    .HasForeignKey("CentreId", "SeriousOccurrenceId")
+                    .HasPrincipalKey("CentreId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 

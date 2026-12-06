@@ -48,6 +48,16 @@ public sealed record OccurrenceCountdown(CountdownState State, DateTimeOffset Du
 /// <summary>One item of the filing checklist: what to do, where the duty comes from, and whether it is done.</summary>
 public sealed record ChecklistItem(SeriousOccurrenceStepKind Kind, string Label, string Source, string? ReferenceLabel, OccurrenceStepRow? Done);
 
+/// <summary>The posting notice as prepared (Milestone 3.5, task 2).</summary>
+public sealed record NoticeRow(Guid Id, string Summary, string ActionTaken, DateTimeOffset PreparedAtUtc, string PreparedByName);
+
+/// <summary>
+/// When the summary goes up and the last day it must stay up (s. 38(1)(c)), with the holidays in
+/// between. <paramref name="Recorded"/> is false while it isn't posted yet: the days are then as if
+/// it went up today.
+/// </summary>
+public sealed record PostingPeriod(DateOnly PostedOn, DateOnly LastDay, IReadOnlyList<(DateOnly Day, string Name)> Holidays, bool Recorded);
+
 public sealed record OccurrenceSummary(
     Guid Id, SeriousOccurrenceCategory Category, string? Subcategory, DateTimeOffset OccurredAtUtc,
     OccurrenceCountdown Countdown, int ItemsLeft);
@@ -65,7 +75,10 @@ public sealed record OccurrenceDetail(
     IReadOnlyList<ChecklistItem> Checklist,
     IReadOnlyList<OccurrenceStepRow> Updates,
     DateOnly Today,
-    TimeOnly Now);
+    TimeOnly Now,
+    NoticeRow? Notice = null,
+    int EarlierNotices = 0,
+    PostingPeriod? Posting = null);
 
 /// <summary>
 /// The rules of a serious occurrence (Milestone 3.5, task 1), from O. Reg. 137/15 (e-Laws, read
@@ -291,6 +304,72 @@ public static class SeriousOccurrenceRules
         return items;
     }
 
+    /// <summary>What is wrong with a posting notice; empty when it can be saved.</summary>
+    public static IReadOnlyList<string> CheckNotice(string? summary, string? actionTaken)
+    {
+        var problems = new List<string>();
+        problems.AddRange(Text(summary, "Write the summary of the report.", "the summary", SeriousOccurrenceNotice.MaxSummaryLength));
+        problems.AddRange(Text(actionTaken, "Say what action was taken.", "the action taken", SeriousOccurrenceNotice.MaxActionTakenLength));
+        return problems;
+    }
+
+    /// <summary>The posting period for a summary that went up, or would go up, on <paramref name="postedOn"/>.</summary>
+    public static PostingPeriod Posting(DateOnly postedOn, bool recorded)
+    {
+        var last = OntarioBusinessDays.PostingLastDay(postedOn);
+        return new PostingPeriod(postedOn, last, OntarioBusinessDays.HolidaysBetween(postedOn.AddDays(1), last), recorded);
+    }
+
+    /// <summary>"Thursday, December 10, 2026".</summary>
+    public static string LongDay(DateOnly day) => day.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// "Posted Thursday, December 10, 2026. Keep it up until the end of Thursday, December 24, 2026: …",
+    /// or, before it is posted, "If posted today, …, keep it up until the end of …".
+    /// </summary>
+    public static string PostingText(PostingPeriod posting)
+    {
+        ArgumentNullException.ThrowIfNull(posting);
+        var names = posting.Holidays.Select(h => $"{h.Name} ({h.Day.ToString("MMMM d", CultureInfo.InvariantCulture)})").ToList();
+        var holidays = names.Count switch
+        {
+            0 => "",
+            1 => $" or {names[0]}",
+            _ => $", {string.Join(", ", names.SkipLast(1))} or {names[^1]}",
+        };
+        var rule = $"{OntarioBusinessDays.PostingBusinessDays} business days after the day it goes up, not counting weekends{holidays}, as O. Reg. 137/15, s. 38(1)(c) asks.";
+        return posting.Recorded
+            ? $"Posted {LongDay(posting.PostedOn)}. Keep it up until the end of {LongDay(posting.LastDay)}: {rule}"
+            : $"If posted today, {LongDay(posting.PostedOn)}, keep it up until the end of {LongDay(posting.LastDay)}: {rule}";
+    }
+
+    /// <summary>The notice as a document: what the PDF says, in order.</summary>
+    public static IReadOnlyList<(Alaga.Web.Incidents.IncidentPdfMaker.Style Style, string Text)> NoticeParts(
+        string centreName, SeriousOccurrenceCategory category, string? subcategory, DateOnly occurredOn, DateOnly? reportedOn,
+        NoticeRow notice, PostingPeriod posting)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        ArgumentNullException.ThrowIfNull(posting);
+        return
+        [
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Title, "Serious occurrence notification"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Subtitle, centreName),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Type of serious occurrence"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, Describe(category, subcategory)),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Date of the occurrence"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, LongDay(occurredOn)),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Reported to the ministry"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, reportedOn is { } reported ? LongDay(reported) : "Not yet"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Summary of the report"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, notice.Summary),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Action taken"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, notice.ActionTaken),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Label, "Posting period"),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Text, PostingText(posting)),
+            (Alaga.Web.Incidents.IncidentPdfMaker.Style.Small, $"Posted under O. Reg. 137/15, s. 38(1)(c). Prepared by {notice.PreparedByName} with Alaga."),
+        ];
+    }
+
     /// <summary>"Reported to the ministry", for the audit log and the page.</summary>
     public static string StepText(SeriousOccurrenceStepKind kind) => kind switch
     {
@@ -316,6 +395,8 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
     public const string CentreNotFound = "That centre wasn't found.";
 
     public const string AlreadyRecorded = "That's already recorded.";
+
+    public const string NoticeFirst = "Prepare the posting notice first.";
 
     public async Task<IReadOnlyList<SafetyCentre>> CentresAsync(CancellationToken cancellationToken = default)
     {
@@ -375,6 +456,13 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         var reported = steps.FirstOrDefault(s => s.Kind == SeriousOccurrenceStepKind.MinistryReported)?.DoneAtUtc;
         var now = time.GetUtcNow();
         var (today, at) = LocalNow(zone, now);
+        var notices = await db.SeriousOccurrenceNotices.AsNoTracking()
+            .Where(n => n.SeriousOccurrenceId == id)
+            .OrderByDescending(n => n.PreparedAtUtc)
+            .Select(n => new NoticeRow(n.Id, n.Summary, n.ActionTaken, n.PreparedAtUtc, n.PreparedByName))
+            .ToListAsync(cancellationToken);
+        var posted = steps.FirstOrDefault(s => s.Kind == SeriousOccurrenceStepKind.Posted);
+        var posting = SeriousOccurrenceRules.Posting(posted is null ? today : TimesheetRules.LocalDay(posted.DoneAtUtc, zone), posted is not null);
         return new OccurrenceDetail(
             occurrence.Id, centre.Id, centre.Name, centre.TimeZoneId, occurrence.Category, occurrence.Subcategory,
             occurrence.OccurredAtUtc, occurrence.AwareAtUtc, occurrence.WhatHappened, occurrence.ActionTaken,
@@ -383,7 +471,10 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
             SeriousOccurrenceRules.Checklist(occurrence.Category, steps),
             steps.Where(s => s.Kind == SeriousOccurrenceStepKind.Update).OrderBy(s => s.DoneAtUtc).ThenBy(s => s.RecordedAtUtc).ToList(),
             today,
-            at);
+            at,
+            notices.FirstOrDefault(),
+            Math.Max(0, notices.Count - 1),
+            posting);
     }
 
     /// <summary>Starts a serious occurrence at a centre: its id, or what is wrong.</summary>
@@ -442,6 +533,11 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         {
             return [AlreadyRecorded];
         }
+        if (input.Kind == SeriousOccurrenceStepKind.Posted
+            && !await db.SeriousOccurrenceNotices.AnyAsync(n => n.SeriousOccurrenceId == occurrenceId, cancellationToken))
+        {
+            return [NoticeFirst];
+        }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var now = time.GetUtcNow();
         var problems = SeriousOccurrenceRules.CheckStep(input, occurrence.OccurredAtUtc, zone, now);
@@ -473,6 +569,57 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
             return [AlreadyRecorded];
         }
         return [];
+    }
+
+    /// <summary>
+    /// Prepares the posting notice (Milestone 3.5, task 2): the summary of the report and the
+    /// action taken. A new one replaces the one before, which is kept. Nothing when saved;
+    /// otherwise what is wrong.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> PrepareNoticeAsync(Guid occurrenceId, string? summary, string? actionTaken, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var occurrence = await db.SeriousOccurrences.AsNoTracking().SingleOrDefaultAsync(o => o.Id == occurrenceId, cancellationToken);
+        if (occurrence is null || await CentreAsync(db, occurrence.CentreId, cancellationToken) is null)
+        {
+            return [NotFound];
+        }
+        var problems = SeriousOccurrenceRules.CheckNotice(summary, actionTaken);
+        if (problems.Count > 0)
+        {
+            return problems;
+        }
+        db.SeriousOccurrenceNotices.Add(new SeriousOccurrenceNotice
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = occurrence.OrganisationId,
+            CentreId = occurrence.CentreId,
+            SeriousOccurrenceId = occurrenceId,
+            Summary = summary!.Trim(),
+            ActionTaken = actionTaken!.Trim(),
+            PreparedAtUtc = time.GetUtcNow(),
+            PreparedByName = NameOf(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return [];
+    }
+
+    /// <summary>The posting notice as a PDF, or null when there is none or it isn't the person's to see.</summary>
+    public async Task<Alaga.Web.Incidents.IncidentPdfFile?> NoticePdfAsync(Guid occurrenceId, CancellationToken cancellationToken = default)
+    {
+        var detail = await DetailAsync(occurrenceId, cancellationToken);
+        if (detail?.Notice is not { } notice || detail.Posting is not { } posting)
+        {
+            return null;
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(detail.TimeZoneId);
+        var reported = detail.Checklist.FirstOrDefault(i => i.Kind == SeriousOccurrenceStepKind.MinistryReported)?.Done;
+        var parts = SeriousOccurrenceRules.NoticeParts(
+            detail.CentreName, detail.Category, detail.Subcategory, TimesheetRules.LocalDay(detail.OccurredAtUtc, zone),
+            reported is null ? null : TimesheetRules.LocalDay(reported.DoneAtUtc, zone), notice, posting);
+        var content = Alaga.Web.Incidents.IncidentPdfMaker.Make(parts, "Serious occurrence notification", detail.CentreName, notice.PreparedAtUtc,
+            $"{detail.CentreName}, serious occurrence notification");
+        return new Alaga.Web.Incidents.IncidentPdfFile(content, $"serious-occurrence-notice-{posting.PostedOn:yyyy-MM-dd}.pdf");
     }
 
     private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId);

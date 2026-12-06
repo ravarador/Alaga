@@ -56,3 +56,12 @@
     max-width: 32rem;
     margin-top: 0.5rem;
 }
+
+/* Task 2: the posting notice. */
+.notice-text dt {
+    font-weight: 600;
+}
+
+.notice-text dd {
+    margin: 0 0 0.5rem;
+}

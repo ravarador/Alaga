@@ -482,6 +482,20 @@ public static class AuditWords
                 : "a serious occurrence";
             return ($"Serious occurrence started: {occurrenceKind}", occurrenceDetails);
         }
+        if (entityType == "SeriousOccurrenceNotice")
+        {
+            // Milestone 3.5, task 2: "Posting notice prepared", with what it says.
+            var noticeDetails = new List<string>();
+            if (Value(changes, "Summary", "new") is { } noticeSummary)
+            {
+                noticeDetails.Add($"Summary: {noticeSummary}");
+            }
+            if (Value(changes, "ActionTaken", "new") is { } noticeAction)
+            {
+                noticeDetails.Add($"Action taken: {noticeAction}");
+            }
+            return ("Serious occurrence: Posting notice prepared", noticeDetails);
+        }
         if (entityType == "SeriousOccurrenceStep")
         {
             // Milestone 3.5, task 1: "Serious occurrence: Reported to the ministry", with the reference and note.
@@ -1346,7 +1360,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffShift" or "TimePunch" or "TimePunchCorrection" => AuditWords.CentreIn(entry.Changes),
-            "SeriousOccurrence" or "SeriousOccurrenceStep" => AuditWords.CentreIn(entry.Changes),
+            "SeriousOccurrence" or "SeriousOccurrenceStep" or "SeriousOccurrenceNotice" => AuditWords.CentreIn(entry.Changes),
             "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),

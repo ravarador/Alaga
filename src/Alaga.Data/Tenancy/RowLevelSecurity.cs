@@ -72,6 +72,7 @@ public static class RowLevelSecurity
         ("TimePunchCorrections", "OrganisationId"),
         ("SeriousOccurrences", "OrganisationId"),
         ("SeriousOccurrenceSteps", "OrganisationId"),
+        ("SeriousOccurrenceNotices", "OrganisationId"),
         ("Observations", "OrganisationId"),
         ("ObservationChildren", "OrganisationId"),
         ("PlannedActivities", "OrganisationId"),

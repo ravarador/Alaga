@@ -211,6 +211,7 @@ app.MapOrganisationSwitchEndpoint();
 app.MapChildImportTemplate();
 app.MapMenuTemplate();
 Alaga.Web.Schedule.TimesheetEndpoints.MapTimesheetCsv(app);
+Alaga.Web.Safety.SafetyEndpoints.MapSafetyFiles(app);
 app.MapPhotoEndpoint();
 if (app.Environment.IsDevelopment() && app.Services.GetService<DevelopmentOutbox>() is not null)
 {

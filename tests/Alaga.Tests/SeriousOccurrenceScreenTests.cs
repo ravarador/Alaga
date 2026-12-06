@@ -94,14 +94,45 @@ public class SeriousOccurrenceScreenTests(AspireAppFixture fixture) : IAsyncLife
         await update.GetByRole(AriaRole.Button, new() { Name = "Add the update" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("occurrence-update")).ToContainTextAsync("A new latch is on the side gate.");
 
+        // Task 2: the posting notice, then marking it posted, with the 10 business days.
+        await Assertions.Expect(page.GetByTestId("occurrence-no-notice")).ToHaveTextAsync("No notice prepared yet.");
+        await Assertions.Expect(page.GetByTestId("occurrence-posting")).ToContainTextAsync("If posted today, ");
+        await Assertions.Expect(page.GetByTestId("occurrence-posting")).ToContainTextAsync("10 business days after the day it goes up");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Prepare the posting notice" }).ClickAsync();
+        var notice = page.GetByTestId("occurrence-notice-form");
+        await Assertions.Expect(notice.GetByLabel("Action taken")).ToHaveValueAsync("The gate was locked and Leo's family was called.");
+        await notice.GetByLabel("Action taken").FillAsync("The side gate was locked, and a new latch is on order.");
+        await notice.GetByRole(AriaRole.Button, new() { Name = "Save the notice" }).ClickAsync();
+        await Assertions.Expect(page.GetByTestId("occurrence-notice-problems")).ToHaveTextAsync("Write the summary of the report.");
+        await notice.GetByLabel("Summary of the report").FillAsync("A child left the playground through a side gate and was found nearby within minutes.");
+        await notice.GetByRole(AriaRole.Button, new() { Name = "Save the notice" }).ClickAsync();
+        await Assertions.Expect(page.GetByTestId("occurrence-status")).ToHaveTextAsync("Saved the posting notice.");
+        await Assertions.Expect(page.GetByTestId("occurrence-notice-summary")).ToHaveTextAsync("A child left the playground through a side gate and was found nearby within minutes.");
+        var pdfPath = await page.GetByTestId("occurrence-notice-pdf").GetAttributeAsync("href") ?? "";
+        var pdf = await page.APIRequest.GetAsync(WebUrl(pdfPath));
+        Assert.Equal(200, pdf.Status);
+        Assert.Equal("application/pdf", pdf.Headers["content-type"]);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(await pdf.BodyAsync(), 0, 4));
+
+        await page.GetByRole(AriaRole.Button, new() { Name = "Mark done: Post a summary of the report and the action taken, where it can be seen, for at least 10 business days" }).ClickAsync();
+        await page.GetByTestId("occurrence-step-form").GetByRole(AriaRole.Button, new() { Name = "Record it as done" }).ClickAsync();
+        await Assertions.Expect(page.GetByTestId("occurrence-status")).ToHaveTextAsync("Recorded: Summary posted.");
+        await Assertions.Expect(page.GetByTestId("occurrence-posting")).ToContainTextAsync(". Keep it up until the end of ");
+        await Assertions.Expect(page.GetByTestId("occurrence-posting")).Not.ToContainTextAsync("If posted today");
+
         // The Safety list shows it with what is left to do.
         await page.GetByRole(AriaRole.Link, new() { Name = "← Safety" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("safety-occurrence")).ToHaveCountAsync(1);
-        await Assertions.Expect(page.GetByTestId("safety-occurrence-left")).ToHaveTextAsync("2 checklist items left.");
+        await Assertions.Expect(page.GetByTestId("safety-occurrence-left")).ToHaveTextAsync("1 checklist item left.");
 
         await page.GotoAsync(WebUrl("/app/audit"));
         await Assertions.Expect(page.GetByText("Serious occurrence started: Category 4: Missing or temporarily unsupervised child (Missing, child found)").First).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByText("Serious occurrence: Reported to the ministry").First).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByText("Serious occurrence: Posting notice prepared").First).ToBeVisibleAsync();
+
+        // An educator can't download the notice either.
+        var educatorPdf = await (await SignedInAsync(educatorEmail)).APIRequest.GetAsync(WebUrl(pdfPath), new() { MaxRedirects = 0 });
+        Assert.NotEqual("application/pdf", educatorPdf.Headers.GetValueOrDefault("content-type"));
 
         // An educator has no Safety.
         var educator = await SignedInAsync(educatorEmail);
