@@ -32,6 +32,17 @@ public sealed class ObservationRulesTests
     }
 
     [Fact]
+    public void APortfolio_CountsEachFoundation_AndWhatIsShared()
+    {
+        // Milestone 3.1, task 3: an observation counts once for each foundation it shows.
+        Assert.Equal("3 observations: Belonging 2, Well-being 0, Engagement 1, Expression 1. 1 shared with the family.",
+            ObservationRules.Summary([LearningFoundation.Belonging, LearningFoundation.Belonging | LearningFoundation.Engagement, LearningFoundation.Expression], 1));
+        Assert.Equal("1 observation: Belonging 0, Well-being 1, Engagement 0, Expression 0. 0 shared with the family.",
+            ObservationRules.Summary([LearningFoundation.WellBeing], 0));
+        Assert.Equal("December 2026", ObservationRules.Month(new DateOnly(2026, 12, 6)));
+    }
+
+    [Fact]
     public void TheTabletsLongestText_IsTheDatabases()
     {
         // The tablet's rules live where the app can use them, apart from the data model.

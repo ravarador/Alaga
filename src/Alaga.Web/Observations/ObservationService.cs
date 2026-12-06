@@ -29,6 +29,12 @@ public sealed record ChildObservations(
     Guid ChildId, string ChildName, DateOnly Today, IReadOnlyList<ObservationChildChoice> Classmates,
     IReadOnlyList<ObservationPhotoChoice> Photos, IReadOnlyList<ObservationRow> Observations);
 
+/// <summary>A shared observation as the child's family sees it, with the foundations written out, and its photo when they may see it.</summary>
+public sealed record FamilyObservation(Guid Id, DateOnly ObservedOn, string Text, IReadOnlyList<string> Foundations, string? PhotoUrl);
+
+/// <summary>A child's portfolio on their family's pages: the observations staff shared, newest first.</summary>
+public sealed record FamilyPortfolio(Guid ChildId, string ChildName, string FirstName, IReadOnlyList<FamilyObservation> Observations);
+
 /// <summary>An observation to log.</summary>
 public sealed record ObservationInput(
     IReadOnlyList<Guid> ChildIds, DateOnly? ObservedOn, string? Text, LearningFoundation Foundations, Guid? PhotoId, bool SharedWithFamily);
@@ -38,7 +44,9 @@ public sealed record ObservationInput(
 /// what they saw one or more children do, tagged to the foundations of "How does learning happen?",
 /// with an optional photo of those children; they choose whether the families see it.
 /// </summary>
-public sealed class ObservationService(IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, PhotoLinks photoLinks)
+public sealed class ObservationService(
+    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, PhotoLinks photoLinks,
+    Family.FamilyService? family = null)
 {
     public const string NotFound = "That child wasn't found.";
 
@@ -269,6 +277,42 @@ public sealed class ObservationService(IDbContextFactory<AlagaDbContext> dbFacto
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+    /// <summary>
+    /// A child's portfolio as their family sees it (Milestone 3.1, task 3): the observations staff
+    /// shared, newest first, or null when the child isn't the signed-in parent's to see
+    /// (<see cref="Family.FamilyService"/>). The other children in an observation aren't named. Its
+    /// photo shows only when the family may see it (<see cref="PhotoSharing"/>): their child is in
+    /// it and every child in it has photo consent, read now.
+    /// </summary>
+    public async Task<FamilyPortfolio?> ForFamilyAsync(Guid childId, CancellationToken cancellationToken = default)
+    {
+        if (family is null || await family.MyLinkAsync(childId, cancellationToken) is not { } link)
+        {
+            return null;
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var observations = await db.Observations.AsNoTracking()
+            .Where(o => o.SharedWithFamily && o.CentreId == link.Child.CentreId && o.Children.Any(l => l.ChildId == childId))
+            .OrderByDescending(o => o.ObservedOn).ThenByDescending(o => o.RecordedAtUtc)
+            .Select(o => new { o.Id, o.OrganisationId, o.ObservedOn, o.Text, o.Foundations, o.PhotoId })
+            .ToListAsync(cancellationToken);
+        var photoIds = observations.Where(o => o.PhotoId is not null).Select(o => o.PhotoId!.Value).Distinct().ToList();
+        var tags = (await db.PhotoTags.AsNoTracking().Where(t => photoIds.Contains(t.PhotoId)).Select(t => new { t.PhotoId, t.ChildId }).ToListAsync(cancellationToken))
+            .ToLookup(t => t.PhotoId, t => t.ChildId);
+        var withConsent = await PhotoConsents.GivenAsync(db, tags.SelectMany(t => t).Distinct().ToList(), cancellationToken);
+        var user = currentUser.User;
+        return new FamilyPortfolio(
+            childId, link.Child.DisplayName, string.IsNullOrWhiteSpace(link.Child.PreferredName) ? link.Child.FirstName : link.Child.PreferredName,
+            observations.Select(o => new FamilyObservation(
+                o.Id, o.ObservedOn, o.Text, ObservationRules.Foundations.Where(f => o.Foundations.HasFlag(f)).Select(ObservationRules.Describe).ToList(),
+                o.PhotoId is { } photoId && PhotoSharing.IsSharedWithFamilyOf(childId, tags[photoId].ToList(), withConsent)
+                    ? photoLinks.For(user, o.OrganisationId, photoId)
+                    : null)).ToList());
+    }
+
+    /// <summary>The path of a child's portfolio on their family's pages.</summary>
+    public static string FamilyPortfolioPath(Guid childId) => $"/app/family/{childId}/portfolio";
 
     /// <summary>The day as the page shows it: "Monday, March 8".</summary>
     public static string Day(DateOnly day) => day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture);

@@ -276,16 +276,23 @@ else
     @if (observations is not null)
     {
         <section aria-labelledby="observations-heading" data-testid="child-observations">
-            @* Milestone 3.1, task 1: observations tagged to How Does Learning Happen?. *@
-            <h2 id="observations-heading">Observations</h2>
+            @* Milestone 3.1, task 1: observations tagged to How Does Learning Happen?. Task 3: they
+               make the child's portfolio, month by month, with how many show each foundation; the
+               family sees the shared ones on their own page. *@
+            <h2 id="observations-heading">Observations and portfolio</h2>
             @if (observations.Observations.Count == 0)
             {
                 <p data-testid="no-observations">No observations of @observations.ChildName yet.</p>
             }
             else
             {
+                <p data-testid="portfolio-summary">@Alaga.Shared.Observations.ObservationRules.Summary(observations.Observations.Select(o => o.Foundations).ToList(), observations.Observations.Count(o => o.SharedWithFamily))</p>
+            }
+            @foreach (var month in observations.Observations.GroupBy(o => new DateOnly(o.ObservedOn.Year, o.ObservedOn.Month, 1)))
+            {
+                <h3 class="portfolio-month" data-testid="portfolio-month">@Alaga.Shared.Observations.ObservationRules.Month(month.Key)</h3>
                 <ul class="observations">
-                    @foreach (var row in observations.Observations)
+                    @foreach (var row in month)
                     {
                         <li class="observation" data-testid="observation">
                             <p class="heading">

@@ -96,6 +96,12 @@ else
         <p><a href="@Alaga.Web.Messages.MessageService.FamilyMessagesPath(child.Id).TrimStart('/')" data-testid="family-messages-link">Messages with @child.CentreName about @child.FirstName</a></p>
     </section>
 
+    <section aria-labelledby="portfolio-heading">
+        @* Milestone 3.1, task 3: the observations the centre shared. *@
+        <h2 id="portfolio-heading">Portfolio</h2>
+        <p><a href="@Alaga.Web.Observations.ObservationService.FamilyPortfolioPath(child.Id).TrimStart('/')" data-testid="family-portfolio-link">@child.FirstName's portfolio: what the educators saw @child.FirstName do</a></p>
+    </section>
+
     <section aria-labelledby="photos-heading">
         <h2 id="photos-heading">Photos</h2>
         @if (photos.Count == 0)
