@@ -28,6 +28,7 @@ public class DemoDataSeeder(
         await SeedUsualWeeksAsync(cancellationToken);
         await SeedStaffAsync(cancellationToken);
         await SeedScheduleAsync(cancellationToken);
+        await SeedSafetyAsync(cancellationToken);
         await SeedWaitlistAsync(cancellationToken);
 
         logger.LogInformation("Demo data is in place; added {Count} test logins", added);
@@ -360,6 +361,114 @@ public class DemoDataSeeder(
             });
             await db.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// The demo centre's safety records (Milestone 3.5, task 7), each added only if its id is
+    /// missing: two past serious occurrences with their checklist done and a posting notice, fire
+    /// drills on the 10th of the six months before this one but the last, a fire alarm test, the
+    /// north gate hazard still open with the families not told, and a common hazard put away.
+    /// </summary>
+    private async Task SeedSafetyAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var zoneId = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        DateTimeOffset At(DateOnly day, TimeOnly time) => new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(time), zone), TimeSpan.Zero);
+        const string director = "Demo Director";
+
+        var occurrenceIds = DemoData.Occurrences.Select(o => o.Id).ToList();
+        var present = await db.SeriousOccurrences.Where(o => occurrenceIds.Contains(o.Id)).Select(o => o.Id).ToListAsync(cancellationToken);
+        for (var index = 0; index < DemoData.Occurrences.Count; index++)
+        {
+            var demo = DemoData.Occurrences[index];
+            if (present.Contains(demo.Id))
+            {
+                continue;
+            }
+            var occurred = At(today.AddDays(-demo.DaysAgo), demo.At);
+            var reported = occurred.AddHours(demo.ReportedAfterHours);
+            db.SeriousOccurrences.Add(new SeriousOccurrence
+            {
+                Id = demo.Id, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, Category = demo.Category,
+                Subcategory = demo.Subcategory, OccurredAtUtc = occurred, AwareAtUtc = occurred, WhatHappened = demo.WhatHappened,
+                ActionTaken = demo.ActionTaken, StartedAtUtc = occurred.AddMinutes(30), StartedByName = director,
+            });
+            var steps = new List<(SeriousOccurrenceStepKind Kind, DateTimeOffset At, string? Reference)>
+            {
+                (SeriousOccurrenceStepKind.MinistryReported, reported, demo.Reference),
+                (SeriousOccurrenceStepKind.FamiliesTold, occurred.AddHours(1), null),
+                (SeriousOccurrenceStepKind.Posted, reported.AddDays(1), null),
+            };
+            db.SeriousOccurrenceNotices.Add(new SeriousOccurrenceNotice
+            {
+                Id = demo.NoticeId, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, SeriousOccurrenceId = demo.Id,
+                Summary = demo.NoticeSummary, ActionTaken = demo.ActionTaken, PreparedAtUtc = reported.AddHours(2), PreparedByName = director,
+            });
+            foreach (var (kind, at, reference) in steps)
+            {
+                db.SeriousOccurrenceSteps.Add(new SeriousOccurrenceStep
+                {
+                    Id = DemoData.OccurrenceStepId(index, kind), OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId,
+                    SeriousOccurrenceId = demo.Id, Kind = kind, DoneAtUtc = at, Reference = reference, RecordedAtUtc = at, RecordedByName = director,
+                });
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        var drillIds = Enumerable.Range(2, 5).Select(DemoData.DrillId).Append(DemoData.FireAlarmTestId).ToList();
+        var drillsPresent = await db.SafetyDrills.Where(d => drillIds.Contains(d.Id)).Select(d => d.Id).ToListAsync(cancellationToken);
+        foreach (var monthsAgo in Enumerable.Range(2, 5).Where(m => !drillsPresent.Contains(DemoData.DrillId(m))))
+        {
+            var held = At(monthStart.AddMonths(-monthsAgo).AddDays(9), new TimeOnly(10, 15));
+            db.SafetyDrills.Add(new SafetyDrill
+            {
+                Id = DemoData.DrillId(monthsAgo), OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, Kind = SafetyDrillKind.FireDrill,
+                HeldAtUtc = held, DurationSeconds = 150 + (monthsAgo * 7), ChildrenCount = 14, StaffCount = 5, RecordedAtUtc = held.AddHours(1), RecordedByName = director,
+            });
+        }
+        if (!drillsPresent.Contains(DemoData.FireAlarmTestId))
+        {
+            var tested = At(monthStart.AddMonths(-2).AddDays(2), new TimeOnly(16, 0));
+            db.SafetyDrills.Add(new SafetyDrill
+            {
+                Id = DemoData.FireAlarmTestId, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, Kind = SafetyDrillKind.FireAlarmTest,
+                HeldAtUtc = tested, Notes = "Yearly inspection by the alarm company; all devices sounded.", RecordedAtUtc = tested.AddHours(1), RecordedByName = director,
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        var gateDay = today.AddDays(-DemoData.Occurrences[0].DaysAgo);
+        if (!await db.Hazards.AnyAsync(h => h.Id == DemoData.GateHazardId, cancellationToken))
+        {
+            db.Hazards.Add(new Hazard
+            {
+                Id = DemoData.GateHazardId, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId,
+                Location = "Outdoor play space, north gate", Description = "The gate's latch doesn't always close on its own.",
+                Steps = "A staff member stays at the gate during outdoor play until a self-closing latch is fitted; the latch is ordered.",
+                FoundOn = gateDay, RecordedAtUtc = At(gateDay, new TimeOnly(15, 0)), RecordedByName = director,
+            });
+        }
+        if (!await db.Hazards.AnyAsync(h => h.Id == DemoData.CupboardHazardId, cancellationToken))
+        {
+            var found = today.AddDays(-30);
+            db.Hazards.Add(new Hazard
+            {
+                Id = DemoData.CupboardHazardId, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId,
+                Location = "Kitchen", Description = "Cleaning products were in the unlocked cupboard under the sink.",
+                Steps = "Moved to the locked cabinet.", IsCommon = true,
+                FoundOn = found, RecordedAtUtc = At(found, new TimeOnly(9, 0)), RecordedByName = director,
+            });
+            db.HazardSteps.Add(new HazardStep
+            {
+                Id = DemoData.CupboardRemovedId, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, HazardId = DemoData.CupboardHazardId,
+                Kind = HazardStepKind.Removed, Note = "Everything is in the locked cabinet; staff reminded at the team meeting.",
+                RecordedAtUtc = At(found, new TimeOnly(9, 30)), RecordedByName = director,
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

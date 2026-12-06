@@ -431,6 +431,59 @@ public class DemoDataTests(AspireAppFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task FreshStart_HasTheSafetyRecords_The35ChecklistNeeds_AndSeedingAgainAddsNone()
+    {
+        // Milestone 3.5, task 7: two past serious occurrences with their checklist and notice, fire
+        // drills with last month missed, a fire alarm test, the open gate hazard and a removed one.
+        await using var services = await CreateServicesAsync();
+        var toronto = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
+        var occurrenceIds = DemoData.Occurrences.Select(o => o.Id).ToList();
+        var drillIds = Enumerable.Range(2, 5).Select(DemoData.DrillId).Append(DemoData.FireAlarmTestId).ToList();
+        Guid[] hazardIds = [DemoData.GateHazardId, DemoData.CupboardHazardId];
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            var occurrences = await db.SeriousOccurrences.Where(o => occurrenceIds.Contains(o.Id)).OrderByDescending(o => o.OccurredAtUtc).ToListAsync();
+            Assert.Equal(
+                [(SeriousOccurrenceCategory.MissingOrUnsupervised, "Missing, child found"), (SeriousOccurrenceCategory.UnplannedDisruption, "Flood")],
+                occurrences.Select(o => (o.Category, o.Subcategory!)));
+            var seededOn = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(occurrences[0].OccurredAtUtc, toronto).DateTime).AddDays(DemoData.Occurrences[0].DaysAgo);
+            Assert.Equal(6, await db.SeriousOccurrenceSteps.CountAsync(s => occurrenceIds.Contains(s.SeriousOccurrenceId) && s.Kind != SeriousOccurrenceStepKind.Update));
+            var late = await db.SeriousOccurrenceSteps.SingleAsync(s => s.SeriousOccurrenceId == DemoData.Occurrences[1].Id && s.Kind == SeriousOccurrenceStepKind.MinistryReported);
+            Assert.Equal(TimeSpan.FromHours(26), late.DoneAtUtc - occurrences[1].AwareAtUtc);
+            Assert.Equal(2, await db.SeriousOccurrenceNotices.CountAsync(n => occurrenceIds.Contains(n.SeriousOccurrenceId)));
+
+            var drills = await db.SafetyDrills.Where(d => drillIds.Contains(d.Id)).ToListAsync();
+            Assert.Equal(6, drills.Count);
+            var monthStart = new DateOnly(seededOn.Year, seededOn.Month, 1);
+            var fireDrillDays = drills.Where(d => d.Kind == SafetyDrillKind.FireDrill)
+                .Select(d => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(d.HeldAtUtc, toronto).DateTime)).Order().ToList();
+            Assert.Equal(Enumerable.Range(2, 5).Select(m => monthStart.AddMonths(-m).AddDays(9)).Order(), fireDrillDays);
+            Assert.DoesNotContain(fireDrillDays, d => d >= monthStart.AddMonths(-1));
+
+            var hazards = await db.Hazards.Where(h => hazardIds.Contains(h.Id)).ToListAsync();
+            Assert.Equal(2, hazards.Count);
+            Assert.False(hazards.Single(h => h.Id == DemoData.GateHazardId).IsCommon);
+            // Still open: the demo adds no step to it (the 3.5 checklist, which may run first, tells the families).
+            Assert.DoesNotContain(HazardStepKind.Removed, await db.HazardSteps.Where(s => s.HazardId == DemoData.GateHazardId).Select(s => s.Kind).ToListAsync());
+            Assert.Equal(HazardStepKind.Removed, (await db.HazardSteps.SingleAsync(s => s.HazardId == DemoData.CupboardHazardId)).Kind);
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            Assert.Equal(2, await db.SeriousOccurrences.CountAsync(o => occurrenceIds.Contains(o.Id)));
+            Assert.Equal(6, await db.SeriousOccurrenceSteps.CountAsync(s => occurrenceIds.Contains(s.SeriousOccurrenceId) && s.Kind != SeriousOccurrenceStepKind.Update));
+            Assert.Equal(6, await db.SafetyDrills.CountAsync(d => drillIds.Contains(d.Id)));
+            Assert.Equal(2, await db.Hazards.CountAsync(h => hazardIds.Contains(h.Id)));
+        }
+    }
+
     private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts, int Consents)> CountChildrenAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();

@@ -392,4 +392,59 @@ public static class DemoData
     /// task 7), waiting for the director, so the 3.4 checklist can approve it and see the gap.
     /// </summary>
     public static readonly Guid JordanTimeOffId = new("0a1a6a00-0000-4000-8000-000000008001");
+
+    /// <summary>
+    /// A demo serious occurrence (Milestone 3.5, task 7), at the demo centre, a number of days before
+    /// the demo data is made, at a local time; the ministry was told some hours after, and the
+    /// summary posted the next day.
+    /// </summary>
+    public sealed record DemoOccurrence(
+        Guid Id, SeriousOccurrenceCategory Category, string Subcategory, int DaysAgo, TimeOnly At, string WhatHappened, string ActionTaken,
+        int ReportedAfterHours, string Reference, Guid NoticeId, string NoticeSummary);
+
+    /// <summary>
+    /// Two past serious occurrences, so Safety and the yearly analysis have something to show: Leo
+    /// through the north gate that didn't latch (reported in 3 hours), and a burst pipe that closed
+    /// Tiny Steps (reported after 26 hours, so the analysis names a late report). Both have their
+    /// checklist done and a posting notice. The reference numbers are made up.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoOccurrence> Occurrences =
+    [
+        new(new("0a1a6a00-0000-4000-8000-00000000a001"), SeriousOccurrenceCategory.MissingOrUnsupervised, "Missing, child found", 47, new(10, 20),
+            "During outdoor play, Leo Okafor walked through the north gate, which hadn't latched, and was found on the sidewalk by the fence within two minutes.",
+            "Leo was brought inside and checked over; his parents were called; a staff member kept the gate closed for the rest of the day.",
+            3, "DEMO-SO-1042", new("0a1a6a00-0000-4000-8000-00000000a011"),
+            "A toddler left the outdoor play space through a gate that had not latched and was found next to the fence within two minutes, unhurt."),
+        new(new("0a1a6a00-0000-4000-8000-00000000a002"), SeriousOccurrenceCategory.UnplannedDisruption, "Flood", 118, new(7, 40),
+            "Before opening, a pipe burst in the Tiny Steps washroom and water covered the floor. The infants were cared for in Little Explorers until their families came.",
+            "The water was turned off, the room closed for the day, and the plumber called; families of the infants were phoned to pick up early.",
+            26, "DEMO-SO-0977", new("0a1a6a00-0000-4000-8000-00000000a012"),
+            "A pipe burst in the infant room before opening. The room was closed for the day and the infants were cared for in another room until picked up."),
+    ];
+
+    /// <summary>The id of a step on a demo serious occurrence: the occurrence (0 or 1) and the step's kind.</summary>
+    public static Guid OccurrenceStepId(int occurrence, SeriousOccurrenceStepKind kind) =>
+        new($"0a1a6a00-0000-4000-8000-00000000a{occurrence + 1}{(int)kind}0");
+
+    /// <summary>
+    /// The demo centre's fire drills (Milestone 3.5, task 7): one on the 10th of each of the six
+    /// months before the demo data is made, but none in the month just before it, so Safety lists
+    /// that month as missed and this month's as still to do. A fire alarm test two months before.
+    /// </summary>
+    public static Guid DrillId(int monthsAgo) => new($"0a1a6a00-0000-4000-8000-00000000b0{monthsAgo:D2}");
+
+    /// <summary>The demo fire alarm test, on the 3rd of the month two months before the demo data is made.</summary>
+    public static readonly Guid FireAlarmTestId = new("0a1a6a00-0000-4000-8000-00000000b100");
+
+    /// <summary>
+    /// The north gate's latch, found the day Leo got out and still open, with the families not yet
+    /// told (Milestone 3.5, task 7), so the 3.5 checklist can tell them.
+    /// </summary>
+    public static readonly Guid GateHazardId = new("0a1a6a00-0000-4000-8000-00000000c001");
+
+    /// <summary>Cleaning products found in an unlocked cupboard, a common hazard put away the same day.</summary>
+    public static readonly Guid CupboardHazardId = new("0a1a6a00-0000-4000-8000-00000000c002");
+
+    /// <summary>The step that marked the cupboard hazard removed.</summary>
+    public static readonly Guid CupboardRemovedId = new("0a1a6a00-0000-4000-8000-00000000c012");
 }
