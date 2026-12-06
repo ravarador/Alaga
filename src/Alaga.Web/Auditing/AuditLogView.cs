@@ -319,6 +319,36 @@ public static class AuditWords
             return ($"Photo consent {(given ? "given" : "declined")}: {currentName ?? "a child"}",
                 givenBy is null ? [] : [$"Answered by: {givenBy}"]);
         }
+        if (entityType == "Observation")
+        {
+            // Milestone 3.1, task 1: the children are named in the entries beside it.
+            if (action == AuditAction.Added)
+            {
+                var observationDetails = new List<string>();
+                if (int.TryParse(Value(changes, "Foundations", "new"), out var foundations) && foundations > 0)
+                {
+                    observationDetails.Add($"Foundations: {Alaga.Web.Observations.ObservationRules.List((LearningFoundation)foundations)}");
+                }
+                else if (Enum.TryParse<LearningFoundation>(Value(changes, "Foundations", "new"), out var named) && named != LearningFoundation.None)
+                {
+                    observationDetails.Add($"Foundations: {Alaga.Web.Observations.ObservationRules.List(named)}");
+                }
+                if (Value(changes, "SharedWithFamily", "new") == "true")
+                {
+                    observationDetails.Add("Shared with the family");
+                }
+                return ("Observation logged", observationDetails);
+            }
+            if (changes.ContainsKey("SharedWithFamily") && changes.Count == 1)
+            {
+                return (Value(changes, "SharedWithFamily", "new") == "true" ? "Observation shared with the family" : "Observation no longer shared with the family", []);
+            }
+            return ("Observation changed", []);
+        }
+        if (entityType == "ObservationChild")
+        {
+            return ($"Observation of: {currentName ?? "a child"}", []);
+        }
         if (entityType == "ImmunizationRecord")
         {
             // Milestone 2.6, task 3: "Immunization recorded: Maya Santos", with what was received and when.
@@ -983,7 +1013,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend" or "ImmunizationRecord")
+        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend" or "ImmunizationRecord" or "ObservationChild")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         // A change to an incident report records only what changed, so its child is the row's
@@ -1085,6 +1115,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "PhotoEmailSend" => AuditWords.CentreIn(entry.Changes),
             "MenuPublication" => AuditWords.CentreIn(entry.Changes),
             "CentreDocument" => AuditWords.CentreIn(entry.Changes),
+            "Observation" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.Observations.Where(o => o.Id == id).Select(o => (Guid?)o.CentreId).SingleOrDefaultAsync(cancellationToken),
             "DocumentAcknowledgement" => await db.CentreDocuments.Where(d => d.Id == AuditWords.IdIn(entry.Changes, "DocumentId"))
                 .Select(d => (Guid?)d.CentreId).SingleOrDefaultAsync(cancellationToken),
             // A menu item taken off the menu is gone, so a change before then finds its centre
@@ -1102,7 +1134,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
-            "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "ImmunizationRecord" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
+            "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "ImmunizationRecord" or "ObservationChild" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
             "Photo" => AuditWords.CentreIn(entry.Changes),
             "MessageThread" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.MessageThreads.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),

@@ -94,6 +94,10 @@ public class AlagaDbContext(
 
     public DbSet<ImmunizationRecord> ImmunizationRecords => Set<ImmunizationRecord>();
 
+    public DbSet<Observation> Observations => Set<Observation>();
+
+    public DbSet<ObservationChild> ObservationChildren => Set<ObservationChild>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -778,6 +782,64 @@ public class AlagaDbContext(
             entity.HasIndex(e => e.ReportEntryId).IsUnique();
             // A child's alerts, latest first.
             entity.HasIndex(e => new { e.ChildId, e.SentAtUtc });
+        });
+
+        modelBuilder.Entity<Observation>(entity =>
+        {
+            // Milestone 3.1, task 1.
+            entity.ToTable("Observations", t =>
+            {
+                t.HasCheckConstraint("CK_Observations_Text", "LEN([Text]) > 0");
+                t.HasCheckConstraint("CK_Observations_Foundations", "[Foundations] BETWEEN 1 AND 15");
+                t.HasCheckConstraint("CK_Observations_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Text).HasMaxLength(Observation.MaxTextLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(Observation.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A removed photo leaves the observation without one. The service checks that the
+            // photo is of the observation's children, at its centre.
+            entity.HasOne<Photo>()
+                .WithMany()
+                .HasForeignKey(e => e.PhotoId)
+                .OnDelete(DeleteBehavior.SetNull);
+            // A centre's observations by day, for the room report.
+            entity.HasIndex(e => new { e.CentreId, e.ObservedOn });
+        });
+
+        modelBuilder.Entity<ObservationChild>(entity =>
+        {
+            entity.ToTable("ObservationChildren");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            // The observation and the child must both belong to the row's organisation.
+            entity.HasOne(e => e.Observation)
+                .WithMany(o => o.Children)
+                .HasForeignKey(e => new { e.OrganisationId, e.ObservationId })
+                .HasPrincipalKey(o => new { o.OrganisationId, o.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // A child is in an observation once; a child's portfolio.
+            entity.HasIndex(e => new { e.ObservationId, e.ChildId }).IsUnique();
+            entity.HasIndex(e => e.ChildId);
         });
 
         modelBuilder.Entity<ImmunizationRecord>(entity =>

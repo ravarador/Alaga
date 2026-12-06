@@ -64,5 +64,7 @@ public static class RowLevelSecurity
         ("CentreDocuments", "OrganisationId"),
         ("DocumentAcknowledgements", "OrganisationId"),
         ("ImmunizationRecords", "OrganisationId"),
+        ("Observations", "OrganisationId"),
+        ("ObservationChildren", "OrganisationId"),
     ];
 }
