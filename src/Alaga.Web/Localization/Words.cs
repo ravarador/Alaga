@@ -1,29 +1,7 @@
-using System.Globalization;
-using System.Resources;
+using Alaga.Ratios.Localization;
 using Microsoft.AspNetCore.Identity;
 
 namespace Alaga.Web.Localization;
-
-/// <summary>
-/// The app's words from C# code, where pages use <c>L</c> (an <c>IStringLocalizer&lt;Strings&gt;</c>):
-/// both read Resources/Localization/Strings.fr.resx, keyed by the English text. A word with no
-/// French entry stays in English; a unit test checks every key used in the code has one.
-/// </summary>
-public static class Words
-{
-    /// <summary>The resources' name, as <c>ResourceManagerStringLocalizerFactory</c> finds them for <see cref="Strings"/>.</summary>
-    public const string BaseName = "Alaga.Web.Resources.Localization.Strings";
-
-    private static readonly ResourceManager Resources = new(BaseName, typeof(Words).Assembly);
-
-    /// <summary>The English text in the language shown now.</summary>
-    public static string Of(string english) =>
-        Resources.GetString(english, CultureInfo.CurrentUICulture) is { Length: > 0 } words ? words : english;
-
-    /// <summary>The English text in the language shown now, with its {0} placeholders filled in.</summary>
-    public static string Of(string english, params object?[] values) =>
-        string.Format(CultureInfo.CurrentCulture, Of(english), values);
-}
 
 /// <summary>
 /// The messages of form checks (DataAnnotations), which take a resource type and a property name:

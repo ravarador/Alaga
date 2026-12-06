@@ -12,6 +12,7 @@ using Alaga.Web.Incidents;
 using Alaga.Web.Setup;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Enrollment;
 
@@ -78,84 +79,84 @@ public static class EnrollmentFormRules
         var problems = new List<string>();
         if (signing && (string.IsNullOrWhiteSpace(input.ChildFirstName) || string.IsNullOrWhiteSpace(input.ChildLastName)))
         {
-            problems.Add("Enter your child's first and last name.");
+            problems.Add(Words.Of("Enter your child's first and last name."));
         }
         if (TooLong(input.ChildFirstName, EnrollmentForm.MaxNameLength) || TooLong(input.ChildLastName, EnrollmentForm.MaxNameLength)
             || TooLong(input.ChildPreferredName, EnrollmentForm.MaxNameLength))
         {
-            problems.Add($"Your child's names can be at most {EnrollmentForm.MaxNameLength} characters each.");
+            problems.Add(Words.Of("Your child's names can be at most {0} characters each.", EnrollmentForm.MaxNameLength));
         }
         if (input.ChildDateOfBirth is not { } born)
         {
             if (signing)
             {
-                problems.Add("Enter your child's date of birth.");
+                problems.Add(Words.Of("Enter your child's date of birth."));
             }
         }
         else if (born > today.AddYears(1) || born <= today.AddYears(-InquiryService.OldestYears))
         {
-            problems.Add("Check your child's date of birth.");
+            problems.Add(Words.Of("Check your child's date of birth."));
         }
         if (TooLong(input.Allergies, EnrollmentForm.MaxHealthLength) || TooLong(input.MedicalNeeds, EnrollmentForm.MaxHealthLength)
             || TooLong(input.DietaryNeeds, EnrollmentForm.MaxHealthLength))
         {
-            problems.Add($"Allergies, medical needs and dietary needs can be at most {EnrollmentForm.MaxHealthLength} characters each.");
+            problems.Add(Words.Of("Allergies, medical needs and dietary needs can be at most {0} characters each.", EnrollmentForm.MaxHealthLength));
         }
         if (TooLong(input.HealthNotes, EnrollmentForm.MaxHealthNotesLength))
         {
-            problems.Add($"What staff should do can be at most {EnrollmentForm.MaxHealthNotesLength} characters.");
+            problems.Add(Words.Of("What staff should do can be at most {0} characters.", EnrollmentForm.MaxHealthNotesLength));
         }
         if (input.AllergyIsSevere && string.IsNullOrWhiteSpace(input.Allergies))
         {
-            problems.Add("Name the allergy that can cause a severe reaction.");
+            problems.Add(Words.Of("Name the allergy that can cause a severe reaction."));
         }
 
         var people = input.People.Where(p => !p.IsBlank).ToList();
         if (people.Count > PeopleSlots)
         {
-            problems.Add($"The form has room for {PeopleSlots} people.");
+            problems.Add(Words.Of("The form has room for {0} people.", PeopleSlots));
         }
         foreach (var (person, n) in people.Select((p, i) => (p, i + 1)))
         {
             if (string.IsNullOrWhiteSpace(person.FullName) || string.IsNullOrWhiteSpace(person.Relationship) || string.IsNullOrWhiteSpace(person.Phone))
             {
-                problems.Add($"Person {n}: enter their name, how they're related to your child, and their phone number.");
+                problems.Add(Words.Of("Person {0}: enter their name, how they're related to your child, and their phone number.", n));
             }
             if (TooLong(person.FullName, Contact.MaxNameLength) || TooLong(person.Relationship, ChildContact.MaxRelationshipLength)
                 || TooLong(person.Phone, Contact.MaxPhoneLength))
             {
-                problems.Add($"Person {n}: the name, relationship or phone is too long.");
+                problems.Add(Words.Of("Person {0}: the name, relationship or phone is too long.", n));
             }
             if (!string.IsNullOrWhiteSpace(person.Email) && !IsEmail(person.Email))
             {
-                problems.Add($"Person {n}: check the email address.");
+                problems.Add(Words.Of("Person {0}: check the email address.", n));
             }
             if (!person.IsGuardian && !person.IsEmergencyContact && !person.MayPickUp)
             {
-                problems.Add($"Person {n}: tick whether they're a guardian, an emergency contact, or may pick your child up.");
+                problems.Add(Words.Of("Person {0}: tick whether they're a guardian, an emergency contact, or may pick your child up.", n));
             }
         }
         if (signing)
         {
             if (!people.Any(p => p.IsGuardian))
             {
-                problems.Add("Name at least one parent or guardian.");
+                problems.Add(Words.Of("Name at least one parent or guardian."));
             }
             if (!people.Any(p => p.IsEmergencyContact))
             {
-                problems.Add("Name at least one emergency contact.");
+                problems.Add(Words.Of("Name at least one emergency contact."));
             }
             if (!people.Any(p => p.MayPickUp))
             {
-                problems.Add("Name at least one person who may pick your child up.");
+                problems.Add(Words.Of("Name at least one person who may pick your child up."));
             }
             if (input.PhotosAllowed is null)
             {
-                problems.Add("Answer whether the centre may take photos of your child.");
+                problems.Add(Words.Of("Answer whether the centre may take photos of your child."));
             }
             if (input.SkinProductsAllowed is null)
             {
-                problems.Add("Answer whether staff may put sunscreen and other skin products on your child.");
+                problems.Add(Words.Of("Answer whether staff may put sunscreen and other skin products on your child."));
             }
         }
         return problems;
@@ -461,15 +462,15 @@ public sealed class EnrollmentFormService(
         {
             if (string.IsNullOrEmpty(typed))
             {
-                problems.Add("Type your full name to sign.");
+                problems.Add(Words.Of("Type your full name to sign."));
             }
             else if (typed.Length > EnrollmentForm.MaxSignerLength)
             {
-                problems.Add($"Your name can be at most {EnrollmentForm.MaxSignerLength} characters.");
+                problems.Add(Words.Of("Your name can be at most {0} characters.", EnrollmentForm.MaxSignerLength));
             }
             if (!s.Confirmed)
             {
-                problems.Add("Tick the box to confirm the forms are correct.");
+                problems.Add(Words.Of("Tick the box to confirm the forms are correct."));
             }
         }
         if (problems.Count > 0)

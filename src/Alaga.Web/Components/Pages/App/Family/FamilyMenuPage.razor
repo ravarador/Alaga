@@ -9,13 +9,13 @@
 @* Milestone 2.6, task 1: the centre's menu for this month and next, once published, with the meals
    that may go against the family's own children's allergies or dietary needs. Server-rendered. *@
 
-<PageTitle>Menu · @Product.Name</PageTitle>
-<p class="back"><a href="app/family">← My children</a></p>
-<h1>Menu</h1>
+<PageTitle>@L["Menu"] · @Product.Name</PageTitle>
+<p class="back"><a href="app/family">← @L["My children"]</a></p>
+<h1>@L["Menu"]</h1>
 
 @if (months.Count == 0)
 {
-    <p data-testid="family-no-menu">The centre hasn't published a menu for this month or next yet.</p>
+    <p data-testid="family-no-menu">@L["The centre hasn't published a menu for this month or next yet."]</p>
 }
 @foreach (var month in months)
 {
@@ -24,12 +24,12 @@
         @if (month.Conflicts.Count > 0)
         {
             <div class="conflicts" role="note" data-testid="family-menu-conflicts">
-                <p><strong>Meals to ask the centre about</strong>, as their names match your child's allergies or dietary needs:</p>
+                <p><strong>@L["Meals to ask the centre about"]</strong>, @L["as their names match your child's allergies or dietary needs:"]</p>
                 <ul>
                     @foreach (var row in month.Conflicts)
                     {
                         <li data-testid="family-menu-conflict">
-                            @row.Date.ToString("ddd, MMM d", CultureInfo.InvariantCulture), @ReportWords.Meal(row.Meal).ToLowerInvariant():
+                            @Dates.Format(row.Date, "ddd, MMM d"), @ReportWords.Meal(row.Meal).ToLowerInvariant():
                             @row.Food. @row.ChildName: @row.Conflict.AlertName
                         </li>
                     }
@@ -40,7 +40,7 @@
             @foreach (var day in month.Meals.GroupBy(m => m.Date))
             {
                 <li data-testid="family-menu-day">
-                    <strong>@day.Key.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)</strong>
+                    <strong>@Dates.Format(day.Key, "dddd, MMMM d")</strong>
                     <ul>
                         @foreach (var meal in day)
                         {

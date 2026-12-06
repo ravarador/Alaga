@@ -12,25 +12,25 @@
    authorizations. Signing is typing their name and ticking that they authorize it. The page is
    static, so the form posts and the page loads again. *@
 
-<PageTitle>Medication · @(medications?.ChildName ?? "Child") · @Product.Name</PageTitle>
-<p class="back"><a href="@($"app/family/{ChildId}")">← @(medications?.ChildName ?? "Back")</a></p>
+<PageTitle>@L["Medication"] · @(medications?.ChildName ?? L["Child"]) · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(medications?.ChildName ?? L["Back"])</a></p>
 
 @if (medications is null)
 {
-    <h1>Child not found</h1>
-    <p data-testid="medications-not-found">There's no child here that you can see.</p>
+    <h1>@L["Child not found"]</h1>
+    <p data-testid="medications-not-found">@L["There's no child here that you can see."]</p>
 }
 else
 {
-    <h1>Medication for @medications.ChildName</h1>
+    <h1>@L["Medication for {0}", medications.ChildName]</h1>
     @if (Authorized && problem is null)
     {
-        <p class="notice" role="status" data-testid="medication-authorized-now">Thank you. @medications.CentreName can give it as you set out, and staff see it on @(medications.ChildName)'s record.</p>
+        <p class="notice" role="status" data-testid="medication-authorized-now">@L["Thank you. {0} can give it as you set out, and staff see it on {1}'s record.", medications.CentreName, medications.ChildName]</p>
     }
 
     @if (medications.Authorizations.Count == 0)
     {
-        <p data-testid="no-medications">You haven't authorized any medication for @medications.ChildName.</p>
+        <p data-testid="no-medications">@L["You haven't authorized any medication for {0}.", medications.ChildName]</p>
     }
     else
     {
@@ -41,26 +41,26 @@ else
                 <li class="@(state is MedicationState.Current or MedicationState.Upcoming ? "medication" : "medication past")" data-testid="family-medication">
                     <p class="heading"><strong data-testid="family-medication-name">@m.Medication</strong> <span class="state" data-testid="family-medication-state">@MedicationView.StateText(state)</span></p>
                     <dl class="details">
-                        <dt>How much and when</dt><dd data-testid="family-medication-schedule">@m.ScheduleText</dd>
-                        <dt>Dates</dt><dd data-testid="family-medication-dates">@m.DatesText</dd>
+                        <dt>@L["How much and when"]</dt><dd data-testid="family-medication-schedule">@m.ScheduleText</dd>
+                        <dt>@L["Dates"]</dt><dd data-testid="family-medication-dates">@m.DatesText</dd>
                         @if (m.Instructions is not null)
                         {
-                            <dt>Instructions</dt><dd>@m.Instructions</dd>
+                            <dt>@L["Instructions"]</dt><dd>@m.Instructions</dd>
                         }
-                        <dt>Authorized by</dt><dd>@m.AuthorizedByText on @m.AuthorizedAt.ToString("MMMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)</dd>
+                        <dt>@L["Authorized by"]</dt><dd>@L["{0} on {1}", m.AuthorizedByText, Dates.Format(m.AuthorizedAt, "MMMM d, yyyy 'at' h:mm tt")]</dd>
                         @if (m.EndedAt is { } ended)
                         {
-                            <dt>Ended</dt><dd data-testid="family-medication-ended">By @m.EndedByName on @ended.ToString("MMMM d, yyyy 'at' h:mm tt", CultureInfo.InvariantCulture)</dd>
+                            <dt>@L["Ended"]</dt><dd data-testid="family-medication-ended">@L["By {0} on {1}", m.EndedByName ?? "", Dates.Format(ended, "MMMM d, yyyy 'at' h:mm tt")]</dd>
                         }
                     </dl>
                     @* Task 5: each dose the centre gave, latest first. *@
                     @if (m.Doses.Count == 0)
                     {
-                        <p class="muted" data-testid="family-no-doses">Not given yet.</p>
+                        <p class="muted" data-testid="family-no-doses">@L["Not given yet."]</p>
                     }
                     else
                     {
-                        <h3 class="doses-heading">Given</h3>
+                        <h3 class="doses-heading">@L["Given"]</h3>
                         <ul class="doses" data-testid="family-doses">
                             @foreach (var dose in m.Doses)
                             {
@@ -75,37 +75,37 @@ else
 
     <form method="post" @formname="authorize-medication" @onsubmit="AuthorizeAsync" class="authorize" data-testid="authorize-medication">
         <AntiforgeryToken />
-        <h2>Authorize a medication</h2>
-        <p class="muted">Bring the medication to the centre in its original container, labelled by the pharmacy. To change the amount, the times or the dates, authorize it again; to stop it, ask the centre's director.</p>
-        <label for="medication-name">Medication, as on the label</label>
+        <h2>@L["Authorize a medication"]</h2>
+        <p class="muted">@L["Bring the medication to the centre in its original container, labelled by the pharmacy. To change the amount, the times or the dates, authorize it again; to stop it, ask the centre's director."]</p>
+        <label for="medication-name">@L["Medication, as on the label"]</label>
         <input id="medication-name" name="Medication" value="@form.Medication" maxlength="@MedicationRules.MaxMedicationLength" />
-        <label for="medication-amount">How much each time <span class="optional">(for example 5 mL)</span></label>
+        <label for="medication-amount">@L["How much each time"] <span class="optional">@L["(for example 5 mL)"]</span></label>
         <input id="medication-amount" name="Amount" value="@form.Amount" maxlength="@MedicationRules.MaxAmountLength" />
         <fieldset>
-            <legend>Times of day to give it</legend>
+            <legend>@L["Times of day to give it"]</legend>
             <div class="times">
                 @for (var i = 0; i < MedicationRules.MaxTimes; i++)
                 {
                     var n = i + 1;
-                    <label for="@($"medication-time-{n}")">@(n == 1 ? "Time" : $"Time {n} (optional)")</label>
+                    <label for="@($"medication-time-{n}")">@(n == 1 ? L["Time"] : L["Time {0} (optional)", n])</label>
                     <input id="@($"medication-time-{n}")" name="@($"Time{n}")" type="time" value="@form.Times.ElementAtOrDefault(i)" />
                 }
             </div>
         </fieldset>
-        <label for="medication-starts">First day</label>
+        <label for="medication-starts">@L["First day"]</label>
         <input id="medication-starts" name="StartsOn" type="date" value="@form.StartsOn" min="@medications.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
-        <label for="medication-ends">Last day</label>
+        <label for="medication-ends">@L["Last day"]</label>
         <input id="medication-ends" name="EndsOn" type="date" value="@form.EndsOn" min="@medications.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
-        <label for="medication-instructions">Instructions <span class="optional">(optional, for example "with food")</span></label>
+        <label for="medication-instructions">@L["Instructions"] <span class="optional">@L["(optional, for example \"with food\")"]</span></label>
         <textarea id="medication-instructions" name="Instructions" rows="2" maxlength="@MedicationRules.MaxInstructionsLength">@form.Instructions</textarea>
-        <label class="check"><input type="checkbox" id="medication-authorize" name="Authorizes" value="true" checked="@form.Authorizes" /> I authorize @medications.CentreName to give @medications.ChildName this medication, in this amount, at these times, on these dates</label>
-        <label for="medication-signed-name">Type your full name to sign</label>
+        <label class="check"><input type="checkbox" id="medication-authorize" name="Authorizes" value="true" checked="@form.Authorizes" /> @L["I authorize {0} to give {1} this medication, in this amount, at these times, on these dates", medications.CentreName, medications.ChildName]</label>
+        <label for="medication-signed-name">@L["Type your full name to sign"]</label>
         <input id="medication-signed-name" name="SignedName" value="@form.SignedName" maxlength="@Alaga.Data.Entities.MedicationAuthorization.MaxNameLength" autocomplete="name" />
         @if (problem is not null)
         {
             <p class="error" role="alert" data-testid="medication-problem">@problem</p>
         }
-        <button type="submit">Authorize</button>
+        <button type="submit">@L["Authorize"]</button>
     </form>
 }
 
@@ -157,7 +157,7 @@ else
         {
             if (!TimeOnly.TryParseExact(text, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
             {
-                return $"\"{text}\" isn't a time of day.";
+                return Words.Of("\"{0}\" isn't a time of day.", text);
             }
             times.Add(t);
         }
@@ -169,11 +169,11 @@ else
         }
         if (!DateOnly.TryParseExact(form.StartsOn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var starts))
         {
-            return "Choose the first day.";
+            return Words.Of("Choose the first day.");
         }
         if (!DateOnly.TryParseExact(form.EndsOn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ends))
         {
-            return "Choose the last day.";
+            return Words.Of("Choose the last day.");
         }
         input = new MedicationAuthorizationInput(form.Medication, form.Amount, times, form.Instructions, starts, ends);
         return null;

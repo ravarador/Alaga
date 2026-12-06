@@ -129,6 +129,3 @@ public static class Languages
         return endpoints;
     }
 }
-
-/// <summary>The app's words in French: the English text is the key (Resources/Strings.fr.resx).</summary>
-public sealed class Strings;

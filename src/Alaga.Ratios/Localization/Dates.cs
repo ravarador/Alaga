@@ -1,0 +1,57 @@
+using System.Globalization;
+
+namespace Alaga.Ratios.Localization;
+
+/// <summary>
+/// Dates and times in the language shown now (Milestone 4.4). Code names the English pattern it
+/// has always used, such as "MMMM d, yyyy"; in French the same date is written the French way
+/// ("6 décembre 2026", "14 h 05"). English stays exactly as before, in the invariant culture.
+/// </summary>
+public static class Dates
+{
+    /// <summary>The French culture the app writes dates in (Canadian French).</summary>
+    public static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-CA");
+
+    /// <summary>Each English pattern the app uses, and how French writes the same thing.</summary>
+    public static readonly IReadOnlyDictionary<string, string> FrenchPatterns = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["MMMM d, yyyy"] = "d MMMM yyyy",
+        ["MMM d, yyyy"] = "d MMM yyyy",
+        ["MMMM d"] = "d MMMM",
+        ["MMM d"] = "d MMM",
+        ["MMMM yyyy"] = "MMMM yyyy",
+        ["dddd, MMMM d, yyyy"] = "dddd d MMMM yyyy",
+        ["dddd, MMMM d"] = "dddd d MMMM",
+        ["dddd, MMM d"] = "dddd d MMM",
+        ["ddd, MMM d"] = "ddd d MMM",
+        ["h:mm tt"] = "H 'h' mm",
+        ["h tt"] = "H 'h'",
+        ["dddd, MMMM d, h:mm tt"] = "dddd d MMMM, H 'h' mm",
+        ["MMM d, h:mm tt"] = "d MMM, H 'h' mm",
+        ["MMM d, yyyy, h:mm tt"] = "d MMM yyyy, H 'h' mm",
+        ["MMMM d, yyyy 'at' h:mm tt"] = "d MMMM yyyy 'à' H 'h' mm",
+        ["MMMM d 'at' h:mm tt"] = "d MMMM 'à' H 'h' mm",
+        ["dddd, MMMM d 'at' h:mm tt"] = "dddd d MMMM 'à' H 'h' mm",
+        ["dddd, MMMM d, yyyy 'at' h:mm tt"] = "dddd d MMMM yyyy 'à' H 'h' mm",
+        ["h:mm tt 'on' dddd, MMMM d"] = "H 'h' mm 'le' dddd d MMMM",
+    };
+
+    public static bool IsFrench => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
+
+    public static string Format(DateTimeOffset value, string englishPattern) =>
+        IsFrench ? value.ToString(FrenchPattern(englishPattern), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
+
+    public static string Format(DateTime value, string englishPattern) =>
+        IsFrench ? value.ToString(FrenchPattern(englishPattern), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
+
+    public static string Format(DateOnly value, string englishPattern) =>
+        IsFrench ? value.ToString(FrenchPattern(englishPattern), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
+
+    public static string Format(TimeOnly value, string englishPattern) =>
+        IsFrench ? value.ToString(FrenchPattern(englishPattern), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
+
+    // A pattern missing from the list keeps its English order with French words; a unit test
+    // checks every pattern the code uses is listed.
+    private static string FrenchPattern(string englishPattern) =>
+        FrenchPatterns.TryGetValue(englishPattern, out var french) ? french : englishPattern;
+}

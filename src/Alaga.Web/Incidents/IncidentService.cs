@@ -11,6 +11,7 @@ using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Incidents;
 
@@ -203,7 +204,7 @@ public sealed class IncidentService(
     {
         if (family is null || await family.MyLinkAsync(childId, cancellationToken) is not { } link)
         {
-            return CantSee;
+            return Words.Of(CantSee);
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var incident = await db.Incidents.SingleOrDefaultAsync(i => i.Id == incidentId && i.ChildId == childId, cancellationToken);
@@ -219,15 +220,15 @@ public sealed class IncidentService(
         var name = typedName?.Trim();
         if (string.IsNullOrEmpty(name))
         {
-            return "Type your full name to sign.";
+            return Words.Of("Type your full name to sign.");
         }
         if (name.Length > Incident.MaxNameLength)
         {
-            return $"The name is longer than {Incident.MaxNameLength} characters.";
+            return Words.Of("The name is longer than {0} characters.", Incident.MaxNameLength);
         }
         if (!haveRead)
         {
-            return "Tick the box to say you have read the report.";
+            return Words.Of("Tick the box to say you have read the report.");
         }
 
         var now = time.GetUtcNow();
@@ -261,7 +262,7 @@ public sealed class IncidentService(
             var other = await again.Incidents.AsNoTracking().SingleAsync(i => i.Id == incidentId, cancellationToken);
             return other.SignedAtUtc is { } otherSigned
                 ? AlreadySigned(other.SignedByName, otherSigned, zone)
-                : "Your signature wasn't saved because the report was busy. Please sign again.";
+                : Words.Of("Your signature wasn't saved because the report was busy. Please sign again.");
         }
         changes?.Publish(incident.CentreId);
         return null;
@@ -325,7 +326,7 @@ public sealed class IncidentService(
     };
 
     private static string AlreadySigned(string? name, DateTimeOffset signedAtUtc, TimeZoneInfo zone) =>
-        $"This report is already signed, by {name} on {TimeZoneInfo.ConvertTime(signedAtUtc, zone).ToString("MMMM d 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture)}.";
+        Words.Of("This report is already signed, by {0} on {1}.", name, Dates.Format(TimeZoneInfo.ConvertTime(signedAtUtc, zone), "MMMM d 'at' h:mm tt"));
 
     private static string ShortName(Child child) => string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName;
 

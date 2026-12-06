@@ -4,6 +4,7 @@ using Alaga.Shared.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Photos;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Children;
 
@@ -474,9 +475,9 @@ public sealed class ChildrenService(
 
     public static string KindText(HealthAlertKind kind) => kind switch
     {
-        HealthAlertKind.Allergy => "Allergy",
-        HealthAlertKind.MedicalCondition => "Medical condition",
-        HealthAlertKind.DietaryNeed => "Dietary need",
+        HealthAlertKind.Allergy => Words.Of("Allergy"),
+        HealthAlertKind.MedicalCondition => Words.Of("Medical condition"),
+        HealthAlertKind.DietaryNeed => Words.Of("Dietary need"),
         _ => kind.ToString(),
     };
 

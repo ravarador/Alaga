@@ -9,20 +9,20 @@
 @* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
    works the same on a weak phone signal (docs/design/phase-1-spike.md, section 2). *@
 
-<PageTitle>My children · @Product.Name</PageTitle>
-<h1>My children</h1>
+<PageTitle>@L["My children"] · @Product.Name</PageTitle>
+<h1>@L["My children"]</h1>
 
 @* Milestone 2.5, task 4: enrollment forms for a place the family accepted. *@
 @if (forms.Count > 0)
 {
     <section class="enrollment-forms" aria-labelledby="enrollment-forms-heading">
-        <h2 id="enrollment-forms-heading">Enrollment forms</h2>
+        <h2 id="enrollment-forms-heading">@L["Enrollment forms"]</h2>
         <ul>
             @foreach (var form in forms)
             {
                 <li data-testid="family-enrollment-form">
                     <a href="@Alaga.Web.Enrollment.EnrollmentFormService.FormPath(form.Id).TrimStart('/')">@form.ChildName, @form.CentreName</a>:
-                    @(form.Signed ? "signed" : "to fill in and sign")
+                    @(form.Signed ? L["signed"] : L["to fill in and sign"])
                 </li>
             }
         </ul>
@@ -31,14 +31,11 @@
 
 @if (children.Count == 0 && forms.Count > 0)
 {
-    <p data-testid="no-family-children">Your child appears here from their first day at the centre.</p>
+    <p data-testid="no-family-children">@L["Your child appears here from their first day at the centre."]</p>
 }
 else if (children.Count == 0)
 {
-    <p data-testid="no-family-children">
-        No children are linked to your account here yet. If your child attends this centre, ask the
-        director to add you as their guardian with this email address.
-    </p>
+    <p data-testid="no-family-children">@L["No children are linked to your account here yet. If your child attends this centre, ask the director to add you as their guardian with this email address."]</p>
 }
 else
 {
@@ -61,9 +58,9 @@ else
 
     <FamilyAnnouncements Items="announcements" />
 
-    <p class="settings-link"><a href="app/family/documents" data-testid="family-documents-link">Documents</a>: the parent handbook and program statement to read and sign.</p>
-    <p class="settings-link"><a href="app/family/menu" data-testid="family-menu-link">Menu</a>: what the centre serves this month and next.</p>
-    <p class="settings-link"><a href="app/family/email" data-testid="family-email-settings-link">Email settings</a>: choose which emails you get.</p>
+    <p class="settings-link"><a href="app/family/documents" data-testid="family-documents-link">@L["Documents"]</a>: @L["the parent handbook and program statement to read and sign."]</p>
+    <p class="settings-link"><a href="app/family/menu" data-testid="family-menu-link">@L["Menu"]</a>: @L["what the centre serves this month and next."]</p>
+    <p class="settings-link"><a href="app/family/email" data-testid="family-email-settings-link">@L["Email settings"]</a>: @L["choose which emails you get."]</p>
 }
 
 @code {

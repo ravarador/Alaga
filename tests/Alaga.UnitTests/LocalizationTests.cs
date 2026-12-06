@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Alaga.Ratios.Localization;
 using Alaga.Web.Identity;
 using Alaga.Web.Localization;
 using Microsoft.AspNetCore.Identity;
@@ -17,10 +18,10 @@ namespace Alaga.UnitTests;
 /// </summary>
 public class LocalizationTests
 {
-    private static readonly string WebFolder = FindWebFolder();
+    private static readonly string SourceFolder = FindSourceFolder();
 
     private static readonly Dictionary<string, string> French = XDocument
-        .Load(Path.Combine(WebFolder, "Resources", "Localization", "Strings.fr.resx"))
+        .Load(Path.Combine(SourceFolder, "Alaga.Ratios", "Resources", "Localization", "Strings.fr.resx"))
         .Root!.Elements("data")
         .ToDictionary(d => (string)d.Attribute("name")!, d => (string)d.Element("value")!);
 
@@ -47,6 +48,11 @@ public class LocalizationTests
                 PasswordResetLinks.ExpiredMessage,
                 InvitationLinks.ExpiredMessage,
                 SignInRules.LockedOutMessage,
+                Alaga.Web.Family.FamilyEmailSettingsService.NotAGuardian,
+                Alaga.Web.Enrollment.EnrollmentFormService.NotYours,
+                Alaga.Web.Documents.DocumentService.NotYours,
+                Alaga.Web.Incidents.IncidentService.CantSee,
+                Alaga.Web.Messages.MessageService.CantSee,
             ]);
         var missing = keys.Where(k => !French.ContainsKey(k)).ToList();
         Assert.True(missing.Count == 0, "No French for:\n" + string.Join("\n", missing));
@@ -128,6 +134,64 @@ public class LocalizationTests
         }
     }
 
+    [Fact]
+    public void Every_date_pattern_the_code_formats_has_a_French_order()
+    {
+        var pattern = new Regex(@"Dates\.Format\([^;]*?""((?:[^""\\]|\\.)*)""\)");
+        var used = new[] { "Alaga.Web", "Alaga.Shared", "Alaga.Ratios" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(SourceFolder, project), "*.*", SearchOption.AllDirectories))
+            .Where(f => f.EndsWith(".razor", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
+            .SelectMany(f => pattern.Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
+            .Distinct()
+            .ToList();
+        Assert.NotEmpty(used);
+        var missing = used.Where(p => !Dates.FrenchPatterns.ContainsKey(p)).ToList();
+        Assert.True(missing.Count == 0, "No French order for: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void Dates_are_written_the_French_way_in_French_and_as_before_in_English()
+    {
+        var day = new DateOnly(2026, 12, 6);
+        var at = new DateTimeOffset(2026, 12, 6, 14, 5, 0, TimeSpan.FromHours(-5));
+        Assert.Equal("December 6, 2026", Languages.In("en", () => Dates.Format(day, "MMMM d, yyyy")));
+        Assert.Equal("6 décembre 2026", Languages.In("fr", () => Dates.Format(day, "MMMM d, yyyy")));
+        Assert.Equal("Sunday, December 6, 2:05 PM", Languages.In("en", () => Dates.Format(at, "dddd, MMMM d, h:mm tt")));
+        Assert.Equal("dimanche 6 décembre, 14 h 05", Languages.In("fr", () => Dates.Format(at, "dddd, MMMM d, h:mm tt")));
+        Assert.Equal("6 décembre 2026 à 14 h 05 HNE", Languages.In("fr", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime())));
+        Assert.Equal("December 6, 2026 at 2:05 PM EST", Languages.In("en", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime())));
+    }
+
+    [Fact]
+    public void A_daily_report_reads_in_French()
+    {
+        var zone = Alaga.Shared.DisplayTime.DefaultTimeZone;
+        var start = new DateTimeOffset(2026, 12, 7, 18, 0, 0, TimeSpan.Zero);
+        var meal = new Alaga.Ratios.ReportEntryRecord(Guid.NewGuid(), Guid.NewGuid(), Alaga.Ratios.ReportEntryKind.Meal, start, start)
+        {
+            Meal = Alaga.Ratios.MealKind.Lunch, Text = "pâtes", Eaten = Alaga.Ratios.AmountEaten.Most,
+        };
+        var nap = new Alaga.Ratios.ReportEntryRecord(Guid.NewGuid(), Guid.NewGuid(), Alaga.Ratios.ReportEntryKind.Nap, start, start)
+        {
+            StartedAtUtc = start, EndedAtUtc = start.AddMinutes(90),
+        };
+        Assert.Equal("Lunch: pâtes. Ate most.", Languages.In("en", () => Alaga.Shared.Reports.ReportWords.Describe(meal, zone)));
+        Assert.Equal("Dîner : pâtes. A mangé presque tout.", Languages.In("fr", () => Alaga.Shared.Reports.ReportWords.Describe(meal, zone)));
+        Assert.Equal("Sieste de 13 h 00 à 14 h 30 (1 h 30 min).", Languages.In("fr", () => Alaga.Shared.Reports.ReportWords.Describe(nap, zone)));
+    }
+
+    [Fact]
+    public void Ages_and_medication_dates_read_in_French()
+    {
+        Assert.Equal("3 years 2 months", Languages.In("en", () => Alaga.Web.Children.ChildRules.AgeText(new DateOnly(2023, 10, 1), new DateOnly(2026, 12, 6))));
+        Assert.Equal("3 ans et 2 mois", Languages.In("fr", () => Alaga.Web.Children.ChildRules.AgeText(new DateOnly(2023, 10, 1), new DateOnly(2026, 12, 6))));
+        Assert.Equal("18 mois", Languages.In("fr", () => Alaga.Web.Children.ChildRules.AgeText(new DateOnly(2025, 6, 1), new DateOnly(2026, 12, 6))));
+        Assert.Equal("December 7 to 14, 2026", Languages.In("en", () => Alaga.Ratios.MedicationRules.DatesText(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 14))));
+        Assert.Equal("du 7 décembre au 14 décembre 2026", Languages.In("fr", () => Alaga.Ratios.MedicationRules.DatesText(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 14))));
+        Assert.Equal("9 h 00 et 13 h 30", Languages.In("fr", () => Alaga.Ratios.MedicationRules.TimesText([new TimeOnly(9, 0), new TimeOnly(13, 30)])));
+        Assert.Equal("9:00 AM and 1:30 PM", Languages.In("en", () => Alaga.Ratios.MedicationRules.TimesText([new TimeOnly(9, 0), new TimeOnly(13, 30)])));
+    }
+
     [Theory]
     [InlineData("fr", "fr")]
     [InlineData("FR", "fr")]
@@ -201,7 +265,8 @@ public class LocalizationTests
     private static List<(string Key, string File)> UsedKeys()
     {
         var keys = new List<(string, string)>();
-        foreach (var file in Directory.EnumerateFiles(WebFolder, "*.*", SearchOption.AllDirectories)
+        foreach (var file in new[] { "Alaga.Web", "Alaga.Shared", "Alaga.Ratios" }
+                     .SelectMany(project => Directory.EnumerateFiles(Path.Combine(SourceFolder, project), "*.*", SearchOption.AllDirectories))
                      .Where(f => f.EndsWith(".razor", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
                      .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                                  && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
@@ -215,20 +280,20 @@ public class LocalizationTests
                 foreach (Match match in KeyPattern.Matches(line))
                 {
                     keys.Add((match.Groups[1].Value.Replace("\\\"", "\"", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal),
-                        Path.GetRelativePath(WebFolder, file)));
+                        Path.GetRelativePath(SourceFolder, file)));
                 }
             }
         }
         return keys;
     }
 
-    private static string FindWebFolder()
+    private static string FindSourceFolder()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             if (File.Exists(Path.Combine(dir.FullName, "Alaga.slnx")))
             {
-                return Path.Combine(dir.FullName, "src", "Alaga.Web");
+                return Path.Combine(dir.FullName, "src");
             }
         }
 

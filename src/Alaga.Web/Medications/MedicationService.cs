@@ -11,6 +11,7 @@ using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Medications;
 
@@ -71,7 +72,7 @@ public sealed class MedicationService(
         ArgumentNullException.ThrowIfNull(input);
         if (family is null || await family.MyLinkAsync(childId, cancellationToken) is not { } link)
         {
-            return "That child's medication isn't yours to authorize.";
+            return Words.Of("That child's medication isn't yours to authorize.");
         }
         var child = link.Child;
         var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
@@ -83,15 +84,15 @@ public sealed class MedicationService(
         var name = typedName?.Trim();
         if (string.IsNullOrEmpty(name))
         {
-            return "Type your full name to sign.";
+            return Words.Of("Type your full name to sign.");
         }
         if (name.Length > MedicationAuthorization.MaxNameLength)
         {
-            return $"The name is longer than {MedicationAuthorization.MaxNameLength} characters.";
+            return Words.Of("The name is longer than {0} characters.", MedicationAuthorization.MaxNameLength);
         }
         if (!authorizes)
         {
-            return "Tick the box to say you authorize the centre to give it.";
+            return Words.Of("Tick the box to say you authorize the centre to give it.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -364,7 +365,7 @@ public sealed record MedicationView(
         : MedicationState.Current;
 
     /// <summary>"5 mL at 9:00 AM and 1:30 PM".</summary>
-    public string ScheduleText => $"{Amount} at {MedicationRules.TimesText(Times)}";
+    public string ScheduleText => Words.Of("{0} at {1}", Amount, MedicationRules.TimesText(Times));
 
     public string DatesText => MedicationRules.DatesText(StartsOn, EndsOn);
 
@@ -373,10 +374,10 @@ public sealed record MedicationView(
 
     public static string StateText(MedicationState state) => state switch
     {
-        MedicationState.Current => "Current",
-        MedicationState.Upcoming => "Starts later",
-        MedicationState.Finished => "Finished",
-        _ => "Ended",
+        MedicationState.Current => Alaga.Ratios.Localization.Words.Of("Current"),
+        MedicationState.Upcoming => Alaga.Ratios.Localization.Words.Of("Starts later"),
+        MedicationState.Finished => Alaga.Ratios.Localization.Words.Of("Finished"),
+        _ => Alaga.Ratios.Localization.Words.Of("Ended"),
     };
 }
 
@@ -384,7 +385,7 @@ public sealed record MedicationView(
 public sealed record DoseView(Guid Id, DateTimeOffset GivenAt, string GivenBy, string? Note)
 {
     /// <summary>"Monday, December 7 at 9:05 AM, by Liam Fraser".</summary>
-    public string Text => $"{GivenAt.ToString("dddd, MMMM d 'at' h:mm tt", System.Globalization.CultureInfo.InvariantCulture)}, by {GivenBy}";
+    public string Text => Alaga.Ratios.Localization.Words.Of("{0}, by {1}", Alaga.Ratios.Localization.Dates.Format(GivenAt, "dddd, MMMM d 'at' h:mm tt"), GivenBy);
 }
 
 /// <summary>A child's authorizations on the family pages.</summary>

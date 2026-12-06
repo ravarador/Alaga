@@ -7,10 +7,10 @@
         @foreach (var badge in Badges.OrderByDescending(b => b.IsSevere).ThenBy(b => b.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             <span class="@(badge.IsSevere ? "health-badge severe" : "health-badge")" data-testid="health-badge"
-                  title="@($"{badge.Kind}{(badge.IsSevere ? ", severe" : "")}")">
+                  title="@($"{badge.Kind}{(badge.IsSevere ? Words.Of(", severe") : "")}")">
                 @if (badge.IsSevere)
                 {
-                    <span aria-hidden="true">⚠ </span><span class="visually-hidden">Severe: </span>
+                    <span aria-hidden="true">⚠ </span><span class="visually-hidden">@(Words.Of("Severe:") + " ")</span>
                 }
                 @badge.Name
             </span>

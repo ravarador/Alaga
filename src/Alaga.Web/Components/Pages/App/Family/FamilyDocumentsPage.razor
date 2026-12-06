@@ -10,18 +10,18 @@
    current version and signs that they did by ticking the box and typing their name. Server-rendered:
    each document's form posts and the page loads again. *@
 
-<PageTitle>Documents · @Product.Name</PageTitle>
-<p class="back"><a href="app/family">← My children</a></p>
-<h1>Documents</h1>
+<PageTitle>@L["Documents"] · @Product.Name</PageTitle>
+<p class="back"><a href="app/family">← @L["My children"]</a></p>
+<h1>@L["Documents"]</h1>
 
 @if (Signed)
 {
-    <p class="notice" role="status" data-testid="family-document-signed-status">Thank you. Your signature is saved, and the centre can see it.</p>
+    <p class="notice" role="status" data-testid="family-document-signed-status">@L["Thank you. Your signature is saved, and the centre can see it."]</p>
 }
 
 @if (documents.Count == 0)
 {
-    <p data-testid="family-no-documents">The centre hasn't published a parent handbook or program statement here yet.</p>
+    <p data-testid="family-no-documents">@L["The centre hasn't published a parent handbook or program statement here yet."]</p>
 }
 <ul class="documents">
     @foreach (var document in documents)
@@ -29,16 +29,16 @@
         <li class="document @(document.SignedAt is null ? "to-sign" : "")" data-testid="family-document">
             <h2>@DocumentService.Describe(document.Kind): @document.Title</h2>
             <p class="muted">
-                @document.CentreName, version @document.Version, published @document.PublishedAt.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture).
+                @L["{0}, version {1}, published {2}.", document.CentreName, document.Version, Dates.Format(document.PublishedAt, "MMMM d, yyyy")]
             </p>
             @if (document.Note is not null)
             {
-                <p>What changed: @document.Note</p>
+                <p>@L["What changed:"] @document.Note</p>
             }
-            <p><a href="@DocumentEndpoints.PdfPath(document.Id).TrimStart('/')" target="_blank" data-testid="family-document-pdf">Read the @document.Title (PDF)</a></p>
+            <p><a href="@DocumentEndpoints.PdfPath(document.Id).TrimStart('/')" target="_blank" data-testid="family-document-pdf">@L["Read the {0} (PDF)", document.Title]</a></p>
             @if (document.SignedAt is { } at)
             {
-                <p data-testid="family-document-signed">✓ Signed by @document.SignedByName on @at.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture).</p>
+                <p data-testid="family-document-signed">✓ @L["Signed by {0} on {1}.", document.SignedByName, Dates.Format(at, "MMMM d, yyyy")]</p>
             }
             else
             {
@@ -47,9 +47,9 @@
                     <AntiforgeryToken />
                     <label class="check">
                         <input type="checkbox" name="Read" value="true" checked="@(posted == id && read)" />
-                        I have read the @document.Title of @document.CentreName.
+                        @L["I have read the {0} of {1}.", document.Title, document.CentreName]
                     </label>
-                    <label for="@($"name-{id:N}")">Type your full name to sign</label>
+                    <label for="@($"name-{id:N}")">@L["Type your full name to sign"]</label>
                     <input id="@($"name-{id:N}")" name="SignedName" value="@(posted == id ? typedName : "")"
                            maxlength="@Alaga.Data.Entities.DocumentAcknowledgement.MaxNameLength" autocomplete="name" />
                     @if (posted == id && problems.Count > 0)
@@ -61,7 +61,7 @@
                             }
                         </ul>
                     }
-                    <button type="submit">Sign</button>
+                    <button type="submit">@L["Sign"]</button>
                 </form>
             }
         </li>

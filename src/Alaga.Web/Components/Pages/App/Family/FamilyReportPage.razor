@@ -10,21 +10,21 @@
    it. It shows the report as it stands, so a correction made after sending shows too, and with
    it the day's photos the family may see (Milestone 1.4, task 3). *@
 
-<PageTitle>@(report is null ? "Daily report" : $"{report.ChildName}'s day") · @Product.Name</PageTitle>
-<p class="back"><a href="@($"app/family/{ChildId}")">← @(report?.ChildName ?? "Back")</a></p>
+<PageTitle>@(report is null ? L["Daily report"] : L["{0}'s day", report.ChildName]) · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(report?.ChildName ?? L["Back"])</a></p>
 
 @if (report is null)
 {
-    <h1>Report not found</h1>
-    <p data-testid="report-not-found">There's no sent report here that you can see.</p>
+    <h1>@L["Report not found"]</h1>
+    <p data-testid="report-not-found">@L["There's no sent report here that you can see."]</p>
 }
 else
 {
-    <h1 data-testid="report-heading">@report.ChildName's day</h1>
-    <p class="muted">@report.CentreName, @report.Date.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)</p>
+    <h1 data-testid="report-heading">@L["{0}'s day", report.ChildName]</h1>
+    <p class="muted">@report.CentreName, @Dates.Format(report.Date, "dddd, MMMM d, yyyy")</p>
     @if (report.Entries.Count == 0 && report.Photos.Count == 0)
     {
-        <p data-testid="report-empty">Nothing is in this report now.</p>
+        <p data-testid="report-empty">@L["Nothing is in this report now."]</p>
     }
     else if (report.Entries.Count > 0)
     {
@@ -40,7 +40,7 @@ else
     }
     @if (report.Photos.Count > 0)
     {
-        <h2>Photos</h2>
+        <h2>@L["Photos"]</h2>
         <FamilyPhotos ChildId="report.ChildId" ChildName="@report.ChildName" Photos="report.Photos" />
     }
 }

@@ -364,5 +364,5 @@ public sealed class ObservationService(
     public static string FamilyPortfolioPath(Guid childId) => $"/app/family/{childId}/portfolio";
 
     /// <summary>The day as the page shows it: "Monday, March 8".</summary>
-    public static string Day(DateOnly day) => day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture);
+    public static string Day(DateOnly day) => Alaga.Ratios.Localization.Dates.Format(day, "dddd, MMMM d");
 }

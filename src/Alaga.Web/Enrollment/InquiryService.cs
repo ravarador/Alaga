@@ -270,12 +270,22 @@ public sealed class InquiryService(
     {
         if ((days & CareDays.Weekdays) == CareDays.Weekdays)
         {
-            return "Monday to Friday";
+            return Alaga.Ratios.Localization.Words.Of("Monday to Friday");
         }
         return string.Join(", ", Enum.GetValues<CareDays>()
             .Where(d => d is not (CareDays.None or CareDays.Weekdays) && days.HasFlag(d))
-            .Select(d => d.ToString()));
+            .Select(DayName));
     }
+
+    private static string DayName(CareDays day) => day switch
+    {
+        CareDays.Monday => Alaga.Ratios.Localization.Words.Of("Monday"),
+        CareDays.Tuesday => Alaga.Ratios.Localization.Words.Of("Tuesday"),
+        CareDays.Wednesday => Alaga.Ratios.Localization.Words.Of("Wednesday"),
+        CareDays.Thursday => Alaga.Ratios.Localization.Words.Of("Thursday"),
+        CareDays.Friday => Alaga.Ratios.Localization.Words.Of("Friday"),
+        _ => day.ToString(),
+    };
 
     private static bool IsEmail(string? text)
     {

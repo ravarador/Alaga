@@ -3,7 +3,7 @@
 
 @if (PhotoUrl is not null)
 {
-    <img class="@($"avatar {Size}")" src="@PhotoUrl" alt="@($"Photo of {Name}")" data-testid="avatar-photo" />
+    <img class="@($"avatar {Size}")" src="@PhotoUrl" alt="@Words.Of("Photo of {0}", Name)" data-testid="avatar-photo" />
 }
 else
 {

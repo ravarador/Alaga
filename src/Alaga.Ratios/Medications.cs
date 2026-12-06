@@ -1,4 +1,5 @@
 using System.Globalization;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Ratios;
 
@@ -62,43 +63,43 @@ public static class MedicationRules
         ArgumentNullException.ThrowIfNull(input);
         if (string.IsNullOrWhiteSpace(input.Medication))
         {
-            return "Say which medication, as on its label.";
+            return Words.Of("Say which medication, as on its label.");
         }
         if (input.Medication.Length > MaxMedicationLength)
         {
-            return $"The medication's name is longer than {MaxMedicationLength} characters.";
+            return Words.Of("The medication's name is longer than {0} characters.", MaxMedicationLength);
         }
         if (string.IsNullOrWhiteSpace(input.Amount))
         {
-            return "Say how much to give each time, for example 5 mL.";
+            return Words.Of("Say how much to give each time, for example 5 mL.");
         }
         if (input.Amount.Length > MaxAmountLength)
         {
-            return $"The amount is longer than {MaxAmountLength} characters.";
+            return Words.Of("The amount is longer than {0} characters.", MaxAmountLength);
         }
         if (input.Times.Count == 0)
         {
-            return "Give at least one time of day to give it.";
+            return Words.Of("Give at least one time of day to give it.");
         }
         if (input.Times.Count > MaxTimes)
         {
-            return $"Give at most {MaxTimes} times a day.";
+            return Words.Of("Give at most {0} times a day.", MaxTimes);
         }
         if (input.Instructions is { Length: > MaxInstructionsLength })
         {
-            return $"The instructions are longer than {MaxInstructionsLength} characters.";
+            return Words.Of("The instructions are longer than {0} characters.", MaxInstructionsLength);
         }
         if (input.StartsOn < today)
         {
-            return "The first day can't be in the past.";
+            return Words.Of("The first day can't be in the past.");
         }
         if (input.EndsOn < input.StartsOn)
         {
-            return "The last day can't be before the first day.";
+            return Words.Of("The last day can't be before the first day.");
         }
         if (input.EndsOn.DayNumber - input.StartsOn.DayNumber + 1 > MaxDays)
         {
-            return $"An authorization covers at most {MaxDays} days. Give a new one after that.";
+            return Words.Of("An authorization covers at most {0} days. Give a new one after that.", MaxDays);
         }
         return null;
     }
@@ -117,30 +118,32 @@ public static class MedicationRules
     public static string TimesText(IReadOnlyList<TimeOnly> times)
     {
         ArgumentNullException.ThrowIfNull(times);
-        var words = times.Select(t => t.ToString("h:mm tt", CultureInfo.InvariantCulture)).ToList();
+        var words = times.Select(t => Dates.Format(t, "h:mm tt")).ToList();
         return words.Count switch
         {
-            0 => "no times",
+            0 => Words.Of("no times"),
             1 => words[0],
-            _ => string.Join(", ", words[..^1]) + " and " + words[^1],
+            _ => Words.Of("{0} and {1}", string.Join(", ", words[..^1]), words[^1]),
         };
     }
 
     /// <summary>"December 7 to 14, 2026", "December 28, 2026 to January 4, 2027", or one day.</summary>
     public static string DatesText(DateOnly startsOn, DateOnly endsOn)
     {
-        var c = CultureInfo.InvariantCulture;
         if (startsOn == endsOn)
         {
-            return startsOn.ToString("MMMM d, yyyy", c);
+            return Dates.Format(startsOn, "MMMM d, yyyy");
         }
         if (startsOn.Year != endsOn.Year)
         {
-            return $"{startsOn.ToString("MMMM d, yyyy", c)} to {endsOn.ToString("MMMM d, yyyy", c)}";
+            return Words.Of("{0} to {1}", Dates.Format(startsOn, "MMMM d, yyyy"), Dates.Format(endsOn, "MMMM d, yyyy"));
         }
-        return startsOn.Month == endsOn.Month
-            ? $"{startsOn.ToString("MMMM d", c)} to {endsOn.ToString("d, yyyy", c)}"
-            : $"{startsOn.ToString("MMMM d", c)} to {endsOn.ToString("MMMM d, yyyy", c)}";
+        // In French the month comes after the day, so a range in one month reads "du 7 au 14 décembre 2026".
+        if (startsOn.Month == endsOn.Month && !Dates.IsFrench)
+        {
+            return Words.Of("{0} to {1}", Dates.Format(startsOn, "MMMM d"), endsOn.ToString("d, yyyy", CultureInfo.InvariantCulture));
+        }
+        return Words.Of("{0} to {1}", Dates.Format(startsOn, "MMMM d"), Dates.Format(endsOn, "MMMM d, yyyy"));
     }
 
     /// <summary>Whether an authorization lets staff give the medication on <paramref name="day"/>: within its dates and not ended.</summary>
