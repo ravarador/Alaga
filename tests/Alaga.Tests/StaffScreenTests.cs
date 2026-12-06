@@ -59,8 +59,12 @@ public class StaffScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("staff-summary")).ToHaveTextAsync("3 current staff, 1 qualified.");
         var grace = page.GetByTestId("staff-row").Filter(new() { HasText = "Grace Mensah" });
         await Assertions.Expect(grace.Locator("td")).ToHaveTextAsync([
-            "Grace Mensah", "Supervisor", "Yes", "✓ Registered early childhood educator (RECE) · 12345", "", "", "Change",
+            "Grace Mensah", "Supervisor", "Yes", "✓ Registered early childhood educator (RECE) · 12345",
+            "RECE registration: missingFirst aid: missingVulnerable sector check: missing", "", "", "Change",
         ]);
+        // Milestone 3.3, task 2: what she needs is flagged, one credential to a line.
+        await Assertions.Expect(grace.GetByTestId("staff-credential-flag"))
+            .ToHaveTextAsync(["RECE registration: missing", "First aid: missing", "Vulnerable sector check: missing"]);
         await Assertions.Expect(page.GetByTestId("staff-row").Filter(new() { HasText = "Sam Rivera" }).Locator("td").Nth(2)).ToHaveTextAsync("No");
 
         // Jordan left last week: they move to former staff and the counts follow.

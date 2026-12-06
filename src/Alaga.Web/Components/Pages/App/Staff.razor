@@ -3,9 +3,11 @@
 @using Alaga.Data.Entities
 @using Alaga.Web.Staff
 @inject StaffService StaffData
+@inject StaffCredentialService CredentialData
 
 @* Milestone 1.1, task 4. Each centre's staff, what kind of staff they are and the qualification
-   they hold, which the ratio guard uses from Milestone 1.2. *@
+   they hold, which the ratio guard uses from Milestone 1.2. Milestone 3.3, task 2: credentials
+   missing, overdue or due within 30 days are flagged on each row and counted for each centre. *@
 
 <PageTitle>Staff · @Product.Name</PageTitle>
 <h1>Staff</h1>
@@ -40,7 +42,13 @@ else
             else
             {
                 <p data-testid="staff-summary">@Count(centre.Current.Count, "current staff member", "current staff"), @centre.Qualified qualified.</p>
-                <StaffTable Rows="centre.Current" OnChange="row => StartEditing(row)" />
+                @if (alerts.Count(a => a.CentreId == centre.CentreId) is var flagged and > 0)
+                {
+                    <p class="credential-summary" role="note" data-testid="credential-summary">
+                        @(flagged == 1 ? "1 staff member has" : $"{flagged} staff members have") a credential missing, overdue or due within @CredentialRules.DueSoonDays days.
+                    </p>
+                }
+                <StaffTable Rows="centre.Current" OnChange="row => StartEditing(row)" Alerts="alertsByStaff" ShowCredentials="true" />
             }
             @if (centre.Former.Count > 0)
             {
@@ -119,6 +127,8 @@ else
 
 @code {
     private IReadOnlyList<CentreStaff>? centres;
+    private IReadOnlyList<StaffCredentialAlert> alerts = [];
+    private IReadOnlyDictionary<Guid, StaffCredentialAlert> alertsByStaff = new Dictionary<Guid, StaffCredentialAlert>();
     private Guid? editingId;
     private string? editingName;
     private string? status;
@@ -132,6 +142,8 @@ else
     private async Task LoadAsync()
     {
         centres = await StaffData.LoadAsync();
+        alerts = await CredentialData.AlertsAsync();
+        alertsByStaff = alerts.ToDictionary(a => a.StaffId);
         if (centres.Count > 0 && !centres.Any(c => c.CentreId == Input.CentreId))
         {
             Input.CentreId = centres[0].CentreId;

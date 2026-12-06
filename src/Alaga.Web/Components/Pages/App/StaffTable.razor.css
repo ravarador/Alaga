@@ -34,3 +34,20 @@ button {
     color: #0f5e5a;
     border: 1px solid #0f5e5a;
 }
+
+/* Milestone 3.3, task 2: credentials that need attention. */
+.credential-flags {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.credential-flags .urgent {
+    color: #a40e26;
+    font-weight: 600;
+}
+
+.credential-flags .due-soon {
+    color: #7d4e00;
+    font-weight: 600;
+}

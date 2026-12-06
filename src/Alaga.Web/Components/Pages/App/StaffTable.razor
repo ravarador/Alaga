@@ -1,12 +1,13 @@
 @using Alaga.Data.Entities
 @using Alaga.Web.Staff
 
-@* One centre's staff as a table, for the Staff page's current and former lists. *@
+@* One centre's staff as a table, for the Staff page's current and former lists. For current staff,
+   the credentials that need attention (Milestone 3.3, task 2). *@
 
 <table data-testid="staff">
     <thead>
         <tr>
-            <th>Name</th><th>Kind of staff</th><th>Counts toward ratios</th><th>Qualification</th><th>Contact</th><th>Dates</th>
+            <th>Name</th><th>Kind of staff</th><th>Counts toward ratios</th><th>Qualification</th>@if (ShowCredentials) {<th>Credentials</th>}<th>Contact</th><th>Dates</th>
             <th><span class="visually-hidden">Change</span></th>
         </tr>
     </thead>
@@ -31,6 +32,24 @@
                         }
                     }
                 </td>
+                @if (ShowCredentials)
+                {
+                    <td data-testid="staff-credentials-cell">
+                        @if (Alerts.TryGetValue(row.Id, out var alert))
+                        {
+                            <ul class="credential-flags">
+                                @foreach (var state in alert.Flagged)
+                                {
+                                    <li class="@(state.Alert is CredentialAlert.DueSoon ? "due-soon" : "urgent")" data-testid="staff-credential-flag">@state.Flag</li>
+                                }
+                            </ul>
+                        }
+                        else
+                        {
+                            <span class="muted">Up to date</span>
+                        }
+                    </td>
+                }
                 <td>
                     @if (row.Phone is not null)
                     {
@@ -52,6 +71,11 @@
     [Parameter, EditorRequired] public IReadOnlyList<StaffRow> Rows { get; set; } = [];
 
     [Parameter, EditorRequired] public EventCallback<StaffRow> OnChange { get; set; }
+
+    /// <summary>Show the Credentials column, from <see cref="Alerts"/>: for current staff.</summary>
+    [Parameter] public bool ShowCredentials { get; set; }
+
+    [Parameter] public IReadOnlyDictionary<Guid, StaffCredentialAlert> Alerts { get; set; } = new Dictionary<Guid, StaffCredentialAlert>();
 
     private static string DatesOf(StaffRow row) => (row.StartDate, row.EndDate) switch
     {

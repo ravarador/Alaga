@@ -12,3 +12,25 @@ h2 {
     font-size: 1.1rem;
     margin: 1.5rem 0 0.5rem;
 }
+
+/* Milestone 3.3, task 2: staff credentials to follow up. */
+.home-alert {
+    border-left: 4px solid #bf8700;
+    background: #fff8c5;
+    padding: 0.5rem 0.9rem;
+    margin: 1rem 0;
+}
+
+.home-alert h2 {
+    margin: 0 0 0.3rem;
+    font-size: 1.05rem;
+}
+
+.home-alert ul {
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+.muted {
+    color: #59636e;
+}

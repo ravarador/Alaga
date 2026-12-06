@@ -282,6 +282,13 @@ public static class CredentialRules
     }
 }
 
+/// <summary>A current staff member with a credential missing, overdue or due within <see cref="CredentialRules.DueSoonDays"/> days (Milestone 3.3, task 2).</summary>
+public sealed record StaffCredentialAlert(Guid StaffId, string FullName, Guid CentreId, string CentreName, IReadOnlyList<CredentialState> Flagged)
+{
+    /// <summary>Whether anything is already missing or overdue, rather than only due soon.</summary>
+    public bool IsUrgent => Flagged.Any(s => s.Alert is CredentialAlert.Missing or CredentialAlert.Overdue);
+}
+
 /// <summary>A staff member's page: who they are, where each credential stands, and every credential recorded, newest first.</summary>
 public sealed record StaffMemberCredentials(
     Guid StaffId, string FullName, string CentreName, StaffKind Kind, StaffQualification Qualification, DateOnly? StartDate,
@@ -313,6 +320,49 @@ public sealed class StaffCredentialService(IDbContextFactory<AlagaDbContext> dbF
             member.EndDate is null || member.EndDate >= today, today,
             CredentialRules.StatesOf(member.Kind, member.Qualification, member.StartDate, history, today),
             history);
+    }
+
+    /// <summary>
+    /// The current staff members, at the centres the person manages, with a credential that needs
+    /// attention: by centre, the urgent ones (missing or overdue) first, then by name. Empty for
+    /// anyone who doesn't manage staff.
+    /// </summary>
+    public async Task<IReadOnlyList<StaffCredentialAlert>> AlertsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centres = (await db.Centres.AsNoTracking().Select(c => new { c.Id, c.Name, c.TimeZoneId }).ToListAsync(cancellationToken))
+            .Where(c => StaffAccess.CanManage(currentUser.User, c.Id))
+            .ToList();
+        if (centres.Count == 0)
+        {
+            return [];
+        }
+        var ids = centres.Select(c => c.Id).ToList();
+        var staff = await db.Staff.AsNoTracking()
+            .Where(s => ids.Contains(s.CentreId))
+            .Select(s => new { s.Id, s.CentreId, s.FullName, s.Kind, s.Qualification, s.StartDate, s.EndDate })
+            .ToListAsync(cancellationToken);
+        var credentials = await AllAsync(db, staff.Select(s => s.Id).ToList(), cancellationToken);
+        var alerts = new List<StaffCredentialAlert>();
+        foreach (var centre in centres)
+        {
+            var today = TodayAt(centre.TimeZoneId);
+            foreach (var member in staff.Where(s => s.CentreId == centre.Id && (s.EndDate is null || s.EndDate >= today)))
+            {
+                var flagged = CredentialRules.StatesOf(member.Kind, member.Qualification, member.StartDate, credentials.GetValueOrDefault(member.Id) ?? [], today)
+                    .Where(s => s.Alert != CredentialAlert.None)
+                    .ToList();
+                if (flagged.Count > 0)
+                {
+                    alerts.Add(new StaffCredentialAlert(member.Id, member.FullName, centre.Id, centre.Name, flagged));
+                }
+            }
+        }
+        return alerts
+            .OrderBy(a => a.CentreName, StringComparer.CurrentCultureIgnoreCase)
+            .ThenByDescending(a => a.IsUrgent)
+            .ThenBy(a => a.FullName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     /// <summary>Records a credential. Nothing when saved; otherwise what is wrong.</summary>
