@@ -290,9 +290,9 @@ else
                         <li class="observation" data-testid="observation">
                             <p class="heading">
                                 <strong>@Alaga.Web.Observations.ObservationService.Day(row.ObservedOn)</strong>
-                                @foreach (var foundation in Alaga.Web.Observations.ObservationRules.Foundations.Where(f => row.Foundations.HasFlag(f)))
+                                @foreach (var foundation in Alaga.Shared.Observations.ObservationRules.Foundations.Where(f => row.Foundations.HasFlag(f)))
                                 {
-                                    <span class="foundation" data-testid="observation-foundation">@Alaga.Web.Observations.ObservationRules.Describe(foundation)</span>
+                                    <span class="foundation" data-testid="observation-foundation">@Alaga.Shared.Observations.ObservationRules.Describe(foundation)</span>
                                 }
                             </p>
                             @if (row.PhotoUrl is { } url)
@@ -322,9 +322,9 @@ else
                 <textarea id="observation-text" rows="3" maxlength="@Observation.MaxTextLength" value="@observationText" @onchange="e => observationText = e.Value?.ToString()" disabled="@busy"></textarea>
                 <span class="label">Foundations it shows</span>
                 <div class="radios">
-                    @foreach (var foundation in Alaga.Web.Observations.ObservationRules.Foundations)
+                    @foreach (var foundation in Alaga.Shared.Observations.ObservationRules.Foundations)
                     {
-                        <label class="check"><input type="checkbox" checked="@observationFoundations.HasFlag(foundation)" @onchange="e => ToggleFoundation(foundation, e.Value is true)" disabled="@busy" /> @Alaga.Web.Observations.ObservationRules.Describe(foundation)</label>
+                        <label class="check"><input type="checkbox" checked="@observationFoundations.HasFlag(foundation)" @onchange="e => ToggleFoundation(foundation, e.Value is true)" disabled="@busy" /> @Alaga.Shared.Observations.ObservationRules.Describe(foundation)</label>
                     }
                 </div>
                 @if (observations.Classmates.Count > 0)
@@ -337,7 +337,7 @@ else
                         }
                     </div>
                 }
-                <span class="label">Photo <span class="optional">(from the last @Alaga.Web.Observations.ObservationRules.PhotoDays days)</span></span>
+                <span class="label">Photo <span class="optional">(from the last @Alaga.Shared.Observations.ObservationRules.PhotoDays days)</span></span>
                 <div class="photo-choices" data-testid="observation-photos">
                     <label class="check"><input type="radio" name="observation-photo" checked="@(observationPhotoId is null)" @onchange="() => observationPhotoId = null" disabled="@busy" /> No photo</label>
                     @foreach (var photo in observations.Photos)

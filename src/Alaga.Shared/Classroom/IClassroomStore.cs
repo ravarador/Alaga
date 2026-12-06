@@ -68,6 +68,13 @@ public interface IClassroomStore
     Task<ClassroomSaveResult> SaveDoseAsync(MedicationDoseRecord dose, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sends an observation of one or more children (Milestone 3.1, task 2), with a new photo of
+    /// them when one was taken. Observations need a connection, like photos: the screen waits for
+    /// the answer. Sending the same observation again is safe.
+    /// </summary>
+    Task<ClassroomSaveResult> SaveObservationAsync(ClassroomObservation observation, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Calls <paramref name="onChanged"/> when the centre's attendance changes on another device,
     /// until the result is disposed (Milestone 1.2, task 6). The screen then loads the day again.
     /// A store that can't tell returns a watcher that never calls.
@@ -122,6 +129,17 @@ public sealed record ClassroomDay(
 /// </summary>
 public sealed record ClassroomPhotoUpload(
     Guid Id, DateTimeOffset TakenAtUtc, Guid? RoomId, IReadOnlyList<Guid> ChildIds, string? Caption, byte[] Image);
+
+/// <summary>
+/// An observation as the tablet sends it (Milestone 3.1, task 2): what an educator saw the
+/// children do, the foundations of "How does learning happen?" it shows, and whether their
+/// families see it. The tablet makes <paramref name="Id"/> and keeps it while it retries. The day
+/// is the centre's local day at <paramref name="ObservedAtUtc"/>. <paramref name="Photo"/> is a new
+/// photo of the same children, stored first through the photo rules.
+/// </summary>
+public sealed record ClassroomObservation(
+    Guid Id, DateTimeOffset ObservedAtUtc, Guid? RoomId, IReadOnlyList<Guid> ChildIds, string Text, LearningFoundation Foundations,
+    bool SharedWithFamily, ClassroomPhotoUpload? Photo = null);
 
 /// <summary>
 /// One message in a child's conversation with their family (Milestone 1.5, task 1): from a guardian

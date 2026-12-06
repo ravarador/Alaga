@@ -327,11 +327,11 @@ public static class AuditWords
                 var observationDetails = new List<string>();
                 if (int.TryParse(Value(changes, "Foundations", "new"), out var foundations) && foundations > 0)
                 {
-                    observationDetails.Add($"Foundations: {Alaga.Web.Observations.ObservationRules.List((LearningFoundation)foundations)}");
+                    observationDetails.Add($"Foundations: {Alaga.Shared.Observations.ObservationRules.List((LearningFoundation)foundations)}");
                 }
                 else if (Enum.TryParse<LearningFoundation>(Value(changes, "Foundations", "new"), out var named) && named != LearningFoundation.None)
                 {
-                    observationDetails.Add($"Foundations: {Alaga.Web.Observations.ObservationRules.List(named)}");
+                    observationDetails.Add($"Foundations: {Alaga.Shared.Observations.ObservationRules.List(named)}");
                 }
                 if (Value(changes, "SharedWithFamily", "new") == "true")
                 {

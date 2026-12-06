@@ -14,7 +14,7 @@ namespace Alaga.Tests;
 /// against the running site and SQL Server. An unlocked app tablet loads the day; a check-in made
 /// twenty minutes earlier, as one queued while offline, is stored with its original time, once
 /// even when sent twice; a report entry is stored; the server's refusals come back as on the web
-/// tablet; a revoked tablet is locked out of every call.
+/// tablet; an observation is stored with its foundations; a revoked tablet is locked out of every call.
 /// </summary>
 /// <remarks>
 /// It uses Ethan Singh in Little Explorers at the real time, whom no other test checks in on the
@@ -101,6 +101,22 @@ public class AppClassroomTests(AspireAppFixture fixture)
         Assert.False(dose.Saved);
         Assert.StartsWith("No medication is authorized for Ethan", dose.Reason);
         Assert.NotNull(await store.LoadMessagesAsync(ethan.Id));
+
+        // An observation (Milestone 3.1, task 2) goes through the same rules, its foundations intact.
+        var observation = new ClassroomObservation(Guid.NewGuid(), ToTheSecond(DateTimeOffset.UtcNow.AddMinutes(-2)), explorers.Id, [ethan.Id],
+            "Counted the blocks in his tower.", LearningFoundation.Engagement | LearningFoundation.Expression, SharedWithFamily: false);
+        Assert.Equal(new ClassroomSaveResult(false, "Choose at least one foundation it shows."),
+            await store.SaveObservationAsync(observation with { Id = Guid.NewGuid(), Foundations = LearningFoundation.None }));
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveObservationAsync(observation));
+        await using (var db = await fixture.OpenDatabaseAsync(Alaga.Data.Tenancy.TenantScope.System))
+        {
+            var logged = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync(db.Observations, o => o.Id == observation.Id);
+            Assert.Equal((LearningFoundation.Engagement | LearningFoundation.Expression, "Liam Fraser"), (logged.Foundations, logged.RecordedByName));
+            // Taken out again, so the demo children's portfolios stay as the demo data makes them.
+            db.ObservationChildren.RemoveRange(db.ObservationChildren.Where(l => l.ObservationId == observation.Id));
+            db.Observations.Remove(logged);
+            await db.SaveChangesAsync();
+        }
 
         // Ethan goes home, as he came: the check-out is stored too.
         Assert.Equal(ClassroomSaveResult.Ok,

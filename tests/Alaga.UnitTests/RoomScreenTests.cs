@@ -234,6 +234,116 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void AnObservationOfSelectedChildren_NeedsTextAndAFoundation_AndNoPhotoWhenOneIsntCheckedIn()
+    {
+        // Milestone 3.1, task 2. Toddler 3 isn't checked in, so no photo is offered.
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        Assert.True(Button(screen, "Log an observation of selected").HasAttribute("disabled"));
+        screen.Find("input[aria-label='Select Toddler 1']").Change(true);
+        screen.Find("input[aria-label='Select Toddler 3']").Change(true);
+        Button(screen, "Log an observation of selected").Click();
+
+        var form = screen.Find("[data-testid=tablet-observation-form]");
+        Assert.Equal("Toddler 1, Toddler 3", form.QuerySelector("[data-testid=tablet-observation-children]")!.TextContent);
+        Assert.Equal("No photo: Toddler 3 isn't checked in today.", Squash(screen.Find("[data-testid=tablet-observation-no-photo]").TextContent, keepSpaces: true));
+        Assert.Empty(screen.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>());
+
+        Button(screen, "Log the observation").Click();
+        Assert.Equal(["Write what you saw.", "Choose at least one foundation it shows."],
+            screen.FindAll("[data-testid=tablet-observation-problems] li").Select(li => li.TextContent));
+        Assert.Empty(store.SavedObservations);
+
+        screen.Find("#tablet-observation-text").Change("  Built a ramp together and rolled the cars down it. ");
+        Checkbox(screen, "Engagement").Change(true);
+        Checkbox(screen, "Expression").Change(true);
+        Checkbox(screen, "Expression").Change(false);
+        Checkbox(screen, "Belonging").Change(true);
+        Checkbox(screen, "Share with the family").Change(true);
+        Button(screen, "Log the observation").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Observation logged for Toddler 1, Toddler 3. Shared with the family.", screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        var saved = Assert.Single(store.SavedObservations);
+        Assert.Equal([Toddlers[0].Id, Toddlers[2].Id], saved.ChildIds);
+        Assert.Equal("Built a ramp together and rolled the cars down it.", saved.Text);
+        Assert.Equal(LearningFoundation.Belonging | LearningFoundation.Engagement, saved.Foundations);
+        Assert.True(saved.SharedWithFamily);
+        Assert.Equal(BusyBees.Id, saved.RoomId);
+        Assert.Equal(time.GetUtcNow(), saved.ObservedAtUtc);
+        Assert.Null(saved.Photo);
+        Assert.Empty(screen.FindAll("[data-testid=tablet-observation-form]"));
+        Assert.Empty(screen.FindAll("input[type=checkbox]:checked"));
+    }
+
+    [Fact]
+    public void AnObservationWithANewPhoto_SendsThePhotoOfTheSameChildren_AndItIsInTheirReport()
+    {
+        // Toddler 2's family hasn't agreed to photos.
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.Find("input[aria-label='Select Toddler 1']").Change(true);
+        screen.Find("input[aria-label='Select Toddler 2']").Change(true);
+        Button(screen, "Log an observation of selected").Click();
+
+        var image = new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 };
+        screen.FindComponent<Microsoft.AspNetCore.Components.Forms.InputFile>().UploadFiles(InputFileContent.CreateFromBinary(image, "ramp.jpg"));
+        screen.WaitForAssertion(() => Assert.Equal("ramp.jpg", screen.Find("[data-testid=tablet-observation-photo-chosen]").TextContent));
+        Assert.Equal("Toddler 2 has no photo consent: the photo won't be shared with any family.",
+            Squash(screen.Find("[data-testid=tablet-observation-no-consent]").TextContent, keepSpaces: true));
+        screen.Find("#tablet-observation-text").Change("Counted the cars: one, two, three.");
+        Checkbox(screen, "Engagement").Change(true);
+        Button(screen, "Log the observation").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(
+            "Observation logged for Toddler 1, Toddler 2. The photo is in their report. It isn't shared with families: Toddler 2 has no photo consent.",
+            screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        var saved = Assert.Single(store.SavedObservations);
+        Assert.False(saved.SharedWithFamily);
+        var photo = saved.Photo!;
+        Assert.Equal(saved.ChildIds, photo.ChildIds);
+        Assert.Equal(image, photo.Image);
+        Assert.Equal(BusyBees.Id, photo.RoomId);
+        Assert.Null(photo.Caption);
+
+        screen.Find("button[aria-label='Report for Toddler 1']").Click();
+        screen.WaitForAssertion(() => Assert.Single(screen.FindAll("[data-testid=report-photo]")));
+    }
+
+    [Fact]
+    public void AnObservationTheServerRefuses_OrThatCantBeSent_SaysSo_AndKeepsWhatWasWritten()
+    {
+        var screen = Render<RoomScreen>();
+        screen.Find("input[aria-label='Select Toddler 4']").Change(true);
+        Button(screen, "Log an observation of selected").Click();
+        screen.Find("#tablet-observation-text").Change("Sang the whole song.");
+        Checkbox(screen, "Expression").Change(true);
+
+        store.NextObservation = _ => Task.FromResult(ClassroomSaveResult.Refuse("A child in the observation isn't at this centre."));
+        Button(screen, "Log the observation").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The observation wasn't saved: A child in the observation isn't at this centre.", screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        Assert.Equal("Sang the whole song.", screen.Find("#tablet-observation-text").GetAttribute("value"));
+
+        store.NextObservation = _ => throw new HttpRequestException("No connection");
+        Button(screen, "Log the observation").Click();
+        screen.WaitForAssertion(() => Assert.Equal(
+            "The observation wasn't saved: no connection to the server. Observations need a connection; try again when it's back.",
+            screen.Find("[data-testid=room-message]").TextContent.Trim()));
+        Assert.Single(screen.FindAll("[data-testid=tablet-observation-form]"));
+        Assert.Empty(store.SavedObservations);
+
+        store.NextObservation = null;
+        Button(screen, "Log the observation").Click();
+        screen.WaitForAssertion(() => Assert.Single(store.SavedObservations));
+    }
+
+    /// <summary>The checkbox inside the label with this text.</summary>
+    private static AngleSharp.Dom.IElement Checkbox(IRenderedComponent<RoomScreen> screen, string label) =>
+        screen.FindAll("label.check").Single(l => l.TextContent.Trim() == label).QuerySelector("input[type=checkbox]")!;
+
+    [Fact]
     public void FamiliesLikesAndComments_ShowUnderThePhoto_WithWhoseFamily()
     {
         // Milestone 1.4, task 4: staff see every family's likes and comments.
@@ -1176,6 +1286,26 @@ public class RoomScreenTests : BunitContext
             {
                 SavedIncidents.Add(incident);
                 Day = Day with { DayIncidents = [.. Day.Incidents, incident with { RecordedBy = "Grace Mensah" }] };
+            }
+            return result;
+        }
+
+        /// <summary>Observations sent, each once.</summary>
+        public List<ClassroomObservation> SavedObservations { get; } = [];
+
+        /// <summary>How the next observation answers; null stores it.</summary>
+        public Func<ClassroomObservation, Task<ClassroomSaveResult>>? NextObservation { get; set; }
+
+        public async Task<ClassroomSaveResult> SaveObservationAsync(ClassroomObservation observation, CancellationToken cancellationToken = default)
+        {
+            var result = NextObservation is null ? ClassroomSaveResult.Ok : await NextObservation(observation);
+            if (result.Saved && SavedObservations.All(o => o.Id != observation.Id))
+            {
+                SavedObservations.Add(observation);
+                if (observation.Photo is { } photo && SavedPhotos.All(p => p.Id != photo.Id))
+                {
+                    SavedPhotos.Add(photo);
+                }
             }
             return result;
         }

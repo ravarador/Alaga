@@ -1,6 +1,6 @@
 using Alaga.Data.Entities;
 using Alaga.Web.Auditing;
-using Alaga.Web.Observations;
+using Alaga.Shared.Observations;
 
 namespace Alaga.UnitTests;
 
@@ -29,6 +29,13 @@ public sealed class ObservationRulesTests
         Assert.Equal(["Belonging", "Well-being", "Engagement", "Expression"], ObservationRules.Foundations.Select(ObservationRules.Describe));
         Assert.Equal("Belonging, Expression", ObservationRules.List(LearningFoundation.Expression | LearningFoundation.Belonging));
         Assert.Equal("Belonging, Well-being, Engagement, Expression", ObservationRules.List((LearningFoundation)15));
+    }
+
+    [Fact]
+    public void TheTabletsLongestText_IsTheDatabases()
+    {
+        // The tablet's rules live where the app can use them, apart from the data model.
+        Assert.Equal(Observation.MaxTextLength, ObservationRules.MaxTextLength);
     }
 
     [Fact]
