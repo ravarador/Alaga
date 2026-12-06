@@ -28,12 +28,20 @@ public sealed record ContactRow(
 
 public sealed record AlertRow(Guid Id, HealthAlertKind Kind, string Name, bool IsSevere, string? Instructions);
 
+/// <summary>
+/// The signed enrollment forms the child started from (Milestone 2.5, task 5): the care days, the
+/// family's answer about sunscreen and other skin products (the written authorization O. Reg.
+/// 137/15, s. 40(4)(a) requires), and, for the centre's managers, the signed PDF.
+/// </summary>
+public sealed record ChildEnrollment(
+    Guid FormId, string SignedByName, DateTimeOffset SignedAtUtc, CareDays Days, bool? SkinProductsAllowed, bool CanDownload);
+
 public sealed record ChildDetails(
     Guid Id, Guid CentreId, string CentreName, Guid? RoomId, string? RoomName,
     string FirstName, string LastName, string? PreferredName, DateOnly DateOfBirth, DateOnly? StartDate,
     string DisplayName, string AgeText, bool CanManage,
     IReadOnlyList<RoomChoice> RoomChoices, IReadOnlyList<ContactRow> Contacts, IReadOnlyList<AlertRow> Alerts,
-    string? PhotoUrl = null, IReadOnlyList<PhotoConsentRow>? PhotoConsentHistory = null)
+    string? PhotoUrl = null, IReadOnlyList<PhotoConsentRow>? PhotoConsentHistory = null, ChildEnrollment? Enrollment = null)
 {
     /// <summary>The family's answers about photos, latest first (Milestone 1.4, task 1).</summary>
     public IReadOnlyList<PhotoConsentRow> PhotoConsents => PhotoConsentHistory ?? [];
@@ -159,6 +167,10 @@ public sealed class ChildrenService(
             .Where(c => c.ChildId == childId)
             .OrderByDescending(c => c.RecordedAtUtc).ThenByDescending(c => c.Id)
             .ToListAsync(cancellationToken);
+        var enrollment = await db.EnrollmentForms.AsNoTracking()
+            .Where(f => f.PlaceOffer.ChildId == childId && f.SignedAtUtc != null)
+            .Select(f => new { f.Id, f.SignedByName, f.SignedAtUtc, f.PlaceOffer.Days, f.SkinProductsAllowed })
+            .FirstOrDefaultAsync(cancellationToken);
         var recorderIds = answers.Select(a => a.RecordedByUserId).OfType<Guid>().Distinct().ToList();
         var recorders = recorderIds.Count == 0
             ? []
@@ -171,7 +183,12 @@ public sealed class ChildrenService(
             ChildrenAccess.CanManage(user, child.CentreId), rooms, contacts, alerts,
             photoLinks.For(user, child.OrganisationId, child.ProfilePhotoId),
             answers.Select(a => new PhotoConsentRow(
-                a.IsGiven, a.GivenBy, a.RecordedAtUtc, a.RecordedByUserId is { } by ? recorders.GetValueOrDefault(by) : null)).ToList());
+                a.IsGiven, a.GivenBy, a.RecordedAtUtc, a.RecordedByUserId is { } by ? recorders.GetValueOrDefault(by) : null)).ToList(),
+            enrollment is null
+                ? null
+                : new ChildEnrollment(
+                    enrollment.Id, enrollment.SignedByName!, enrollment.SignedAtUtc!.Value, enrollment.Days, enrollment.SkinProductsAllowed,
+                    Setup.SetupAccess.CanManageEnrollment(user, child.CentreId)));
     }
 
     /// <summary>

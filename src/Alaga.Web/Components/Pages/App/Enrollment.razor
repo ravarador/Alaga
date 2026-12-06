@@ -203,6 +203,21 @@ else
                                     <text>Account set up; not started</text>
                                 }
                             </dd>
+                            <dt>First day</dt>
+                            <dd data-testid="start-state">
+                                @if (form.ChildId is { } childId)
+                                {
+                                    <text>Started. </text><a href="@($"app/children/{childId}")" data-testid="started-child">Open @form.ChildName's page</a>
+                                }
+                                else if (form.SignedAt is null)
+                                {
+                                    <text>@form.ChildName is added to @form.RoomName on the first day, once the forms are signed</text>
+                                }
+                                else
+                                {
+                                    <text>@form.ChildName is added to @form.RoomName on the first day, with the people on the forms</text>
+                                }
+                            </dd>
                         </dl>
                     </li>
                 }

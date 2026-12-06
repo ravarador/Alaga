@@ -65,4 +65,13 @@ public class PlaceOffer : ITenantOwned
     public DateTimeOffset? WithdrawnAtUtc { get; set; }
 
     public string? WithdrawnByName { get; set; }
+
+    /// <summary>
+    /// The child made from the signed enrollment forms on the start date (Milestone 2.5, task 5),
+    /// or the child already at the centre with the same name and date of birth; null until then.
+    /// It must be a child of the offer's organisation, and one offer at most points at a child.
+    /// </summary>
+    public Guid? ChildId { get; set; }
+
+    public Child? Child { get; set; }
 }

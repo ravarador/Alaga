@@ -9,8 +9,8 @@ namespace Alaga.Web.Demo;
 /// <summary>
 /// Sets the <see cref="DemoClock"/> and keeps its setting in the database, so it stays put when
 /// the web app restarts. After each change the open classroom screens reload, so their day and
-/// ratio windows follow the new time at once, and the scheduled report and announcement sends
-/// check the new time.
+/// ratio windows follow the new time at once, and the scheduled report and announcement sends and
+/// the start-date setup check the new time.
 /// </summary>
 public sealed class DemoClockService(
     IDbContextFactory<AlagaDbContext> dbFactory,
@@ -19,7 +19,8 @@ public sealed class DemoClockService(
     ClassroomChanges? changes = null,
     Reports.ReportSendSchedule? reportSends = null,
     Announcements.AnnouncementWake? announcements = null,
-    Photos.PhotoEmailWake? photoEmails = null)
+    Photos.PhotoEmailWake? photoEmails = null,
+    Enrollment.EnrollmentStartWake? enrollmentStarts = null)
 {
     /// <summary>The stored setting, or null when the clock shows the real time. Also puts the clock there.</summary>
     public async Task<DemoClockSetting?> LoadAsync(CancellationToken cancellationToken = default)
@@ -66,6 +67,8 @@ public sealed class DemoClockService(
         reportSends?.Nudge();
         announcements?.Nudge();
         photoEmails?.Nudge();
+        // A clock moved to a child's first day sets the child up now.
+        enrollmentStarts?.Nudge();
         return null;
     }
 
@@ -79,6 +82,7 @@ public sealed class DemoClockService(
         reportSends?.Nudge();
         announcements?.Nudge();
         photoEmails?.Nudge();
+        enrollmentStarts?.Nudge();
     }
 
     private string SetByName() =>

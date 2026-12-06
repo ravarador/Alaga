@@ -363,7 +363,8 @@ public sealed class OfferService(
             .ToListAsync(cancellationToken);
         foreach (var o in offers)
         {
-            if (OfferRules.StateOf(o.Offer, o.Closed, today) is OfferState.Open or OfferState.Accepted)
+            // An accepted place whose child has started counts once, as the child in the room.
+            if (OfferRules.StateOf(o.Offer, o.Closed, today) is OfferState.Open or OfferState.Accepted && o.Offer.ChildId is null)
             {
                 children[o.Offer.RoomId] = children.GetValueOrDefault(o.Offer.RoomId) + 1;
             }
