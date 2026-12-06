@@ -98,6 +98,37 @@ public static class DemoData
     public static readonly IReadOnlyList<DemoChild> Children =
         [Maya, Leo, Aria, Noah, Zara, Ethan, Olivia, Kai, Sofia, Amir, Chloe, Mateo, Isla, Arjun, Lily, Owen];
 
+    /// <summary>A demo child's usual week (Milestone 3.4, task 1): the days they come, and when they arrive and leave.</summary>
+    public sealed record DemoUsualWeek(Guid Id, DemoChild Child, IReadOnlyList<DayOfWeek> Days, TimeOnly Arrives, TimeOnly Leaves);
+
+    private static readonly DayOfWeek[] Weekdays = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+
+    /// <summary>
+    /// Every demo child's usual week, from the day they started, within the demo centre's hours
+    /// (7:00 AM to 6:00 PM). Most come every weekday; Kai comes Monday, Wednesday and Friday, Amir
+    /// Tuesday and Thursday, and Ethan Monday to Wednesday, so the staff schedule's expected counts
+    /// change through the week.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoUsualWeek> UsualWeeks =
+    [
+        new(new("0a1a6a00-0000-4000-8000-000000007001"), Maya, Weekdays, new(8, 0), new(16, 30)),
+        new(new("0a1a6a00-0000-4000-8000-000000007002"), Leo, Weekdays, new(7, 30), new(16, 0)),
+        new(new("0a1a6a00-0000-4000-8000-000000007003"), Aria, Weekdays, new(8, 30), new(17, 0)),
+        new(new("0a1a6a00-0000-4000-8000-000000007004"), Noah, Weekdays, new(8, 0), new(16, 0)),
+        new(new("0a1a6a00-0000-4000-8000-000000007005"), Zara, Weekdays, new(8, 30), new(17, 0)),
+        new(new("0a1a6a00-0000-4000-8000-000000007006"), Ethan, [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday], new(8, 0), new(15, 0)),
+        new(new("0a1a6a00-0000-4000-8000-000000007007"), Olivia, Weekdays, new(8, 0), new(17, 30)),
+        new(new("0a1a6a00-0000-4000-8000-000000007008"), Kai, [DayOfWeek.Monday, DayOfWeek.Wednesday, DayOfWeek.Friday], new(8, 0), new(16, 0)),
+        new(new("0a1a6a00-0000-4000-8000-000000007009"), Sofia, Weekdays, new(9, 0), new(15, 30)),
+        new(new("0a1a6a00-0000-4000-8000-000000007010"), Amir, [DayOfWeek.Tuesday, DayOfWeek.Thursday], new(8, 0), new(17, 0)),
+        new(new("0a1a6a00-0000-4000-8000-000000007011"), Chloe, Weekdays, new(7, 45), new(16, 15)),
+        new(new("0a1a6a00-0000-4000-8000-000000007012"), Mateo, Weekdays, new(8, 15), new(16, 45)),
+        new(new("0a1a6a00-0000-4000-8000-000000007013"), Isla, Weekdays, new(8, 0), new(16, 0)),
+        new(new("0a1a6a00-0000-4000-8000-000000007014"), Arjun, Weekdays, new(7, 30), new(16, 30)),
+        new(new("0a1a6a00-0000-4000-8000-000000007015"), Lily, Weekdays, new(8, 30), new(17, 0)),
+        new(new("0a1a6a00-0000-4000-8000-000000007016"), Owen, Weekdays, new(9, 0), new(16, 0)),
+    ];
+
     /// <summary>
     /// The families' answers about photos (Milestone 1.4, task 5), so the 1.4 checklist needs no
     /// setting up: Leo's family declined, Kai's hasn't been asked, every other family agreed. Null

@@ -343,6 +343,36 @@ public class DemoDataTests(AspireAppFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task FreshStart_HasEveryDemoChildsUsualWeek_AndSeedingAgainAddsNone()
+    {
+        // Milestone 3.4, task 1: each demo child's usual week once, from the day they started.
+        await using var services = await CreateServicesAsync();
+        var ids = DemoData.UsualWeeks.Select(w => w.Id).ToList();
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            var stored = await db.ChildSchedules.Where(w => ids.Contains(w.Id)).ToListAsync();
+            Assert.Equal(DemoData.UsualWeeks.Count, stored.Count);
+            var started = await db.Children.Where(c => stored.Select(w => w.ChildId).Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.StartDate);
+            Assert.All(stored, w => Assert.Equal((started[w.ChildId], DemoData.OrganisationId, "Demo data"), ((DateOnly?)w.StartsOn, w.OrganisationId, w.RecordedByName)));
+            var maya = Alaga.Web.Children.ChildScheduleService.RowOf(stored.Single(w => w.ChildId == DemoData.Maya.Id));
+            Assert.Equal("Monday to Friday, 8:00 AM to 4:30 PM", Alaga.Web.Children.UsualWeekRules.Describe(maya.Days));
+            var kai = Alaga.Web.Children.ChildScheduleService.RowOf(stored.Single(w => w.ChildId == DemoData.Kai.Id));
+            Assert.Equal("Monday, Wednesday and Friday, 8:00 AM to 4:00 PM", Alaga.Web.Children.UsualWeekRules.Describe(kai.Days));
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            Assert.Equal(DemoData.UsualWeeks.Count, await db.ChildSchedules.CountAsync(w => ids.Contains(w.Id)));
+        }
+    }
+
     private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts, int Consents)> CountChildrenAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();

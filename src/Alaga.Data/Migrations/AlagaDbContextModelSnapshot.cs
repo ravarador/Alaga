@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206055434_StaffCredentials";
+    public override string LastMigrationId => "20261206071428_ChildSchedules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -570,6 +570,100 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OrganisationId", "ContactId");
 
                 b.ToTable("ChildContacts");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ChildSchedule", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<TimeOnly?>("FridayArrives")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("FridayLeaves")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("MondayArrives")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("MondayLeaves")
+                    .HasColumnType("time");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<TimeOnly?>("SaturdayArrives")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("SaturdayLeaves")
+                    .HasColumnType("time");
+
+                b.Property<DateOnly>("StartsOn")
+                    .HasColumnType("date");
+
+                b.Property<TimeOnly?>("SundayArrives")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("SundayLeaves")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("ThursdayArrives")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("ThursdayLeaves")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("TuesdayArrives")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("TuesdayLeaves")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("WednesdayArrives")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("WednesdayLeaves")
+                    .HasColumnType("time");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChildId", "StartsOn");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.ToTable("ChildSchedules", t =>
+                    {
+                        t.HasTrigger("TR_ChildSchedules_Stays");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_Friday", "([FridayArrives] IS NULL AND [FridayLeaves] IS NULL) OR ([FridayArrives] IS NOT NULL AND [FridayLeaves] IS NOT NULL AND [FridayArrives] < [FridayLeaves])");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_Monday", "([MondayArrives] IS NULL AND [MondayLeaves] IS NULL) OR ([MondayArrives] IS NOT NULL AND [MondayLeaves] IS NOT NULL AND [MondayArrives] < [MondayLeaves])");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_RecordedByName", "LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_Saturday", "([SaturdayArrives] IS NULL AND [SaturdayLeaves] IS NULL) OR ([SaturdayArrives] IS NOT NULL AND [SaturdayLeaves] IS NOT NULL AND [SaturdayArrives] < [SaturdayLeaves])");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_Sunday", "([SundayArrives] IS NULL AND [SundayLeaves] IS NULL) OR ([SundayArrives] IS NOT NULL AND [SundayLeaves] IS NOT NULL AND [SundayArrives] < [SundayLeaves])");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_Thursday", "([ThursdayArrives] IS NULL AND [ThursdayLeaves] IS NULL) OR ([ThursdayArrives] IS NOT NULL AND [ThursdayLeaves] IS NOT NULL AND [ThursdayArrives] < [ThursdayLeaves])");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_Tuesday", "([TuesdayArrives] IS NULL AND [TuesdayLeaves] IS NULL) OR ([TuesdayArrives] IS NOT NULL AND [TuesdayLeaves] IS NOT NULL AND [TuesdayArrives] < [TuesdayLeaves])");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_Wednesday", "([WednesdayArrives] IS NULL AND [WednesdayLeaves] IS NULL) OR ([WednesdayArrives] IS NOT NULL AND [WednesdayLeaves] IS NOT NULL AND [WednesdayArrives] < [WednesdayLeaves])");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.ClassroomTablet", b =>
@@ -3013,6 +3107,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Child");
 
                 b.Navigation("Contact");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ChildSchedule", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.ClassroomTablet", b =>

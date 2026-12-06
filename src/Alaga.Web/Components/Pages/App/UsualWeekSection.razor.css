@@ -1,0 +1,26 @@
+/* Milestone 3.4, task 1: a child's usual week. */
+.usual-week-form {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 32rem;
+    margin-bottom: 2rem;
+}
+
+.usual-week-form table {
+    border-collapse: collapse;
+}
+
+.usual-week-form th,
+.usual-week-form td {
+    padding: 0.25rem 0.75rem 0.25rem 0;
+    text-align: left;
+    font-weight: normal;
+}
+
+.usual-week-form thead th {
+    font-weight: 600;
+}
+
+.consent-history {
+    padding-left: 1.25rem;
+}

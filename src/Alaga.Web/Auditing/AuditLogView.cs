@@ -397,6 +397,23 @@ public static class AuditWords
             }
             return ($"Immunization recorded: {currentName ?? "a child"}", immunizationDetails);
         }
+        if (entityType == "ChildSchedule")
+        {
+            // Milestone 3.4, task 1: "Usual week recorded: Maya Santos", with the days and from when.
+            var days = Alaga.Web.Children.UsualWeekRules.Week
+                .Select(d => TimeOnly.TryParse(Value(changes, $"{d}Arrives", "new"), System.Globalization.CultureInfo.InvariantCulture, out var arrives)
+                    && TimeOnly.TryParse(Value(changes, $"{d}Leaves", "new"), System.Globalization.CultureInfo.InvariantCulture, out var leaves)
+                        ? new Alaga.Web.Children.ScheduleDay(d, arrives, leaves)
+                        : null)
+                .OfType<Alaga.Web.Children.ScheduleDay>()
+                .ToList();
+            var weekDetails = new List<string> { Alaga.Web.Children.UsualWeekRules.Describe(days) };
+            if (Value(changes, "StartsOn", "new") is { } startsOn)
+            {
+                weekDetails.Add($"From: {startsOn}");
+            }
+            return ($"Usual week recorded: {currentName ?? "a child"}", weekDetails);
+        }
         if (entityType == "StaffCredential")
         {
             // Milestone 3.3, task 1: "Credential recorded: Grace Mensah", with what and its days.
@@ -1082,7 +1099,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend" or "ImmunizationRecord" or "ObservationChild")
+        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend" or "ImmunizationRecord" or "ObservationChild" or "ChildSchedule")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         // A change to an incident report records only what changed, so its child is the row's
@@ -1207,7 +1224,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 .Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
-            "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "ImmunizationRecord" or "ObservationChild" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
+            "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "ImmunizationRecord" or "ObservationChild" or "ChildSchedule" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),
             "Photo" => AuditWords.CentreIn(entry.Changes),
             "MessageThread" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.MessageThreads.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),

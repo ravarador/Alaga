@@ -25,6 +25,7 @@ public class DemoDataSeeder(
             DemoData.SecondOrganisationId, DemoData.SecondOrganisationName, DemoData.SecondCentreId, DemoData.SecondCentreName,
             DemoData.SecondOrganisationLogins, cancellationToken);
         await SeedRoomsAndChildrenAsync(cancellationToken);
+        await SeedUsualWeeksAsync(cancellationToken);
         await SeedStaffAsync(cancellationToken);
         await SeedWaitlistAsync(cancellationToken);
 
@@ -157,6 +158,38 @@ public class DemoDataSeeder(
     /// whose stored hash names its own format, so the web app's hasher checks it.
     /// </summary>
     private static readonly PasswordHasher<StaffMember> PinHasher = new();
+
+    /// <summary>
+    /// The demo children's usual weeks (Milestone 3.4, task 1), each added only if its id is
+    /// missing and its child is there, from the day the child started.
+    /// </summary>
+    private async Task SeedUsualWeeksAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var ids = DemoData.UsualWeeks.Select(w => w.Id).ToList();
+        var recorded = await db.ChildSchedules.Where(w => ids.Contains(w.Id)).Select(w => w.Id).ToListAsync(cancellationToken);
+        var childIds = DemoData.UsualWeeks.Select(w => w.Child.Id).ToList();
+        var started = await db.Children.Where(c => childIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.StartDate ?? DateOnly.FromDateTime(now.UtcDateTime), cancellationToken);
+        foreach (var demo in DemoData.UsualWeeks.Where(w => !recorded.Contains(w.Id) && started.ContainsKey(w.Child.Id)))
+        {
+            var week = new ChildSchedule
+            {
+                Id = demo.Id,
+                OrganisationId = DemoData.OrganisationId,
+                ChildId = demo.Child.Id,
+                StartsOn = started[demo.Child.Id],
+                RecordedAtUtc = now,
+                RecordedByName = "Demo data",
+            };
+            foreach (var day in demo.Days)
+            {
+                week.Set(day, (demo.Arrives, demo.Leaves));
+            }
+            db.ChildSchedules.Add(week);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
 
     /// <summary>
     /// The demo centre's staff, each added only if its id is missing, and each demo PIN set where

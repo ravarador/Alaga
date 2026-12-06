@@ -103,6 +103,8 @@ public class AlagaDbContext(
     /// <summary>Staff members' credentials (Milestone 3.3, task 1).</summary>
     public DbSet<StaffCredential> StaffCredentials => Set<StaffCredential>();
 
+    public DbSet<ChildSchedule> ChildSchedules => Set<ChildSchedule>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -960,6 +962,47 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
             // A staff member's credentials, latest first.
             entity.HasIndex(e => new { e.StaffMemberId, e.RecordedAtUtc });
+        });
+
+        modelBuilder.Entity<ChildSchedule>(entity =>
+        {
+            // Append-only: a new usual week is a new row, so the history is kept (Milestone 3.4, task 1).
+            entity.ToTable("ChildSchedules", t =>
+            {
+                t.HasTrigger("TR_ChildSchedules_Stays");
+                t.HasCheckConstraint("CK_ChildSchedules_RecordedByName", "LEN([RecordedByName]) > 0");
+                // Each day: not at all, or arriving before leaving.
+                t.HasCheckConstraint("CK_ChildSchedules_Monday",
+                    "([MondayArrives] IS NULL AND [MondayLeaves] IS NULL) OR ([MondayArrives] IS NOT NULL AND [MondayLeaves] IS NOT NULL AND [MondayArrives] < [MondayLeaves])");
+                t.HasCheckConstraint("CK_ChildSchedules_Tuesday",
+                    "([TuesdayArrives] IS NULL AND [TuesdayLeaves] IS NULL) OR ([TuesdayArrives] IS NOT NULL AND [TuesdayLeaves] IS NOT NULL AND [TuesdayArrives] < [TuesdayLeaves])");
+                t.HasCheckConstraint("CK_ChildSchedules_Wednesday",
+                    "([WednesdayArrives] IS NULL AND [WednesdayLeaves] IS NULL) OR ([WednesdayArrives] IS NOT NULL AND [WednesdayLeaves] IS NOT NULL AND [WednesdayArrives] < [WednesdayLeaves])");
+                t.HasCheckConstraint("CK_ChildSchedules_Thursday",
+                    "([ThursdayArrives] IS NULL AND [ThursdayLeaves] IS NULL) OR ([ThursdayArrives] IS NOT NULL AND [ThursdayLeaves] IS NOT NULL AND [ThursdayArrives] < [ThursdayLeaves])");
+                t.HasCheckConstraint("CK_ChildSchedules_Friday",
+                    "([FridayArrives] IS NULL AND [FridayLeaves] IS NULL) OR ([FridayArrives] IS NOT NULL AND [FridayLeaves] IS NOT NULL AND [FridayArrives] < [FridayLeaves])");
+                t.HasCheckConstraint("CK_ChildSchedules_Saturday",
+                    "([SaturdayArrives] IS NULL AND [SaturdayLeaves] IS NULL) OR ([SaturdayArrives] IS NOT NULL AND [SaturdayLeaves] IS NOT NULL AND [SaturdayArrives] < [SaturdayLeaves])");
+                t.HasCheckConstraint("CK_ChildSchedules_Sunday",
+                    "([SundayArrives] IS NULL AND [SundayLeaves] IS NULL) OR ([SundayArrives] IS NOT NULL AND [SundayLeaves] IS NOT NULL AND [SundayArrives] < [SundayLeaves])");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.RecordedByName).HasMaxLength(ChildSchedule.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The child must belong to the row's organisation.
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A child's weeks, by the day they start.
+            entity.HasIndex(e => new { e.ChildId, e.StartsOn });
         });
 
         modelBuilder.Entity<PhotoConsent>(entity =>
