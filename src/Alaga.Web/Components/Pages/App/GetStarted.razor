@@ -12,16 +12,16 @@
    Each step's state is read from the records, so a step done on its own page counts here too,
    and the owner can leave and come back. *@
 
-<PageTitle>Get started · @Product.Name</PageTitle>
+<PageTitle>@L["Get started"] · @Product.Name</PageTitle>
 
 @if (progress is null)
 {
-    <h1>Get started</h1>
-    <p>Loading…</p>
+    <h1>@L["Get started"]</h1>
+    <p>@L["Loading…"]</p>
 }
 else
 {
-    <h1>Set up @progress.OrganisationName</h1>
+    <h1>@L["Set up {0}", progress.OrganisationName]</h1>
     <p class="lead" data-testid="get-started-done">@progress.DoneText.</p>
 
     @if (status is not null)
@@ -40,26 +40,26 @@ else
 
     <ol class="steps">
         <li class="@StepClass(GetStartedStep.Centre)" data-testid="get-started-step" data-step="centre">
-            <h2>Your first centre</h2>
+            <h2>@L["Your first centre"]</h2>
             @if (progress.CentreId is null)
             {
-                <p>Its name, time zone and opening hours. Reduced ratios at arrival and departure follow the hours.</p>
+                <p>@L["Its name, time zone and opening hours. Reduced ratios at arrival and departure follow the hours."]</p>
                 <EditForm Model="CentreInput" OnValidSubmit="SaveCentreAsync" FormName="get-started-centre" novalidate>
                     <DataAnnotationsValidator />
-                    <label for="centre-name">Centre name</label>
+                    <label for="centre-name">@L["Centre name"]</label>
                     <InputText id="centre-name" @bind-Value="CentreInput.Name" autocomplete="off" />
                     <ValidationMessage For="() => CentreInput.Name" />
                     <HoursFields Hours="CentreInput" />
-                    <p class="hint">The centre follows Ontario's rules.</p>
-                    <div class="actions"><button type="submit" disabled="@busy">Save the centre</button></div>
+                    <p class="hint">@L["The centre follows Ontario's rules."]</p>
+                    <div class="actions"><button type="submit" disabled="@busy">@L["Save the centre"]</button></div>
                 </EditForm>
             }
             else if (!progress.HoursSet)
             {
-                <p><strong>@progress.CentreName</strong>. Now its time zone and opening hours.</p>
+                <p><strong>@progress.CentreName</strong>@L[". Now its time zone and opening hours."]</p>
                 <EditForm Model="CentreInput" OnSubmit="SaveCentreAsync" FormName="get-started-hours" novalidate>
                     <HoursFields Hours="CentreInput" />
-                    <div class="actions"><button type="submit" disabled="@busy">Save the hours</button></div>
+                    <div class="actions"><button type="submit" disabled="@busy">@L["Save the hours"]</button></div>
                 </EditForm>
             }
             else
@@ -69,10 +69,10 @@ else
         </li>
 
         <li class="@StepClass(GetStartedStep.Rooms)" data-testid="get-started-step" data-step="rooms">
-            <h2>Its rooms</h2>
+            <h2>@L["Its rooms"]</h2>
             @if (progress.CentreId is null)
             {
-                <p>Once the centre is saved.</p>
+                <p>@L["Once the centre is saved."]</p>
             }
             else
             {
@@ -82,7 +82,7 @@ else
                         @foreach (var room in rooms)
                         {
                             <li data-testid="get-started-room">
-                                <strong>@room.Name</strong>: @AgeGroupNames.Describe(room.AgeGroup), licensed for @room.LicensedCapacity@(room.SleepCheckText is { } checks ? $", sleep checks {checks.ToLowerInvariant()}" : "")
+                                <strong>@room.Name</strong>@L[": {0}, licensed for {1}", AgeGroupNames.Describe(room.AgeGroup), room.LicensedCapacity]@(room.SleepCheckText is { } checks ? L[", sleep checks {0}", checks.ToLowerInvariant()] : "")
                                 @foreach (var warning in room.Warnings)
                                 {
                                     <span class="warning" data-testid="get-started-room-warning">@warning</span>
@@ -91,33 +91,33 @@ else
                         }
                     </ul>
                 }
-                <p>Add each room with its age group and licensed capacity. You can add rest periods later on Rooms.</p>
+                <p>@L["Add each room with its age group and licensed capacity. You can add rest periods later on Rooms."]</p>
                 <EditForm Model="RoomInput" OnValidSubmit="AddRoomAsync" FormName="get-started-room" novalidate>
                     <DataAnnotationsValidator />
-                    <label for="room-name">Room name</label>
+                    <label for="room-name">@L["Room name"]</label>
                     <InputText id="room-name" @bind-Value="RoomInput.Name" autocomplete="off" />
                     <ValidationMessage For="() => RoomInput.Name" />
-                    <label for="room-age-group">Age group</label>
+                    <label for="room-age-group">@L["Age group"]</label>
                     <InputSelect id="room-age-group" @bind-Value="RoomInput.AgeGroup">
                         @foreach (var ageGroup in Enum.GetValues<AgeGroup>())
                         {
                             <option value="@ageGroup">@Title(AgeGroupNames.Describe(ageGroup))</option>
                         }
                     </InputSelect>
-                    <label for="room-capacity">Licensed capacity</label>
+                    <label for="room-capacity">@L["Licensed capacity"]</label>
                     <InputNumber id="room-capacity" @bind-Value="RoomInput.LicensedCapacity" min="1" max="@SetupService.MaxLicensedCapacity" />
                     <ValidationMessage For="() => RoomInput.LicensedCapacity" />
-                    <label for="room-sleep-checks">Check each sleeping child every <span class="optional">(minutes, from your sleep supervision policy)</span></label>
+                    <label for="room-sleep-checks">@L["Check each sleeping child every"] <span class="optional">@L["(minutes, from your sleep supervision policy)"]</span></label>
                     <InputNumber id="room-sleep-checks" @bind-Value="RoomInput.SleepCheckMinutes" min="@Alaga.Ratios.SleepChecks.MinIntervalMinutes" max="@Alaga.Ratios.SleepChecks.MaxIntervalMinutes" />
                     @* O. Reg. 137/15, s. 33.1(2)(a): checks of each sleeping child in an infant or toddler age group, as the centre's sleep policy says. *@
-                    <p class="hint">Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1).</p>
-                    <div class="actions"><button type="submit" disabled="@busy">Add the room</button></div>
+                    <p class="hint">@L["Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1)."]</p>
+                    <div class="actions"><button type="submit" disabled="@busy">@L["Add the room"]</button></div>
                 </EditForm>
             }
         </li>
 
         <li class="@StepClass(GetStartedStep.Staff)" data-testid="get-started-step" data-step="staff">
-            <h2>Its staff</h2>
+            <h2>@L["Its staff"]</h2>
             <p>
                 @if (progress.Staff > 0)
                 {
@@ -125,14 +125,14 @@ else
                 }
                 else
                 {
-                    <span>Everyone who works with the children, with their qualifications, so the ratios count them and they can sign in on the classroom tablet.</span>
+                    <span>@L["Everyone who works with the children, with their qualifications, so the ratios count them and they can sign in on the classroom tablet."]</span>
                 }
-                <a href="/app/staff">Open Staff</a>
+                <a href="/app/staff">@L["Open Staff"]</a>
             </p>
         </li>
 
         <li class="@StepClass(GetStartedStep.Team)" data-testid="get-started-step" data-step="team">
-            <h2>Your team's sign-in</h2>
+            <h2>@L["Your team's sign-in"]</h2>
             <p>
                 @if (progress.Team > 0)
                 {
@@ -140,14 +140,14 @@ else
                 }
                 else
                 {
-                    <span>Invite your director and educators by email to sign in to @Product.Name.</span>
+                    <span>@L["Invite your director and educators by email to sign in to {0}.", Product.Name]</span>
                 }
-                <a href="/app/people">Open People</a>
+                <a href="/app/people">@L["Open People"]</a>
             </p>
         </li>
 
         <li class="@StepClass(GetStartedStep.Children)" data-testid="get-started-step" data-step="children">
-            <h2>Its children and families</h2>
+            <h2>@L["Its children and families"]</h2>
             <p>
                 @if (progress.Children > 0)
                 {
@@ -155,9 +155,9 @@ else
                 }
                 else
                 {
-                    <span>Import them from a spreadsheet: download the template, fill in a row for each child with their guardians, and upload it. A row with a problem is reported by its line number, and the rest are imported.</span>
+                    <span>@L["Import them from a spreadsheet: download the template, fill in a row for each child with their guardians, and upload it. A row with a problem is reported by its line number, and the rest are imported."]</span>
                 }
-                <a href="/app/children/import">Import children</a>
+                <a href="/app/children/import">@L["Import children"]</a>
             </p>
         </li>
     </ol>
@@ -211,7 +211,7 @@ else
         }
         await Setup.SetCentreHoursAsync(centreId.Value, CentreInput.TimeZoneId, CentreInput.OpensAt, CentreInput.ClosesAt, CentreInput.IsOpen24Hours);
         var saved = string.IsNullOrWhiteSpace(CentreInput.Name) ? progress.CentreName : CentreInput.Name.Trim();
-        return $"Saved {saved}. Next, its rooms.";
+        return Words.Of("Saved {0}. Next, its rooms.", saved);
     });
 
     private Task AddRoomAsync() => RunAsync(async () =>
@@ -220,7 +220,7 @@ else
             sleepCheckMinutes: RoomInput.SleepCheckMinutes);
         var name = RoomInput.Name.Trim();
         RoomInput = new() { AgeGroup = RoomInput.AgeGroup };
-        return $"Added {name}. Add the next room, or go on to the staff.";
+        return Words.Of("Added {0}. Add the next room, or go on to the staff.", name);
     });
 
     private async Task RunAsync(Func<Task<string>> change)
@@ -246,8 +246,8 @@ else
 
     public sealed class CentreForm : HoursFields.IHours
     {
-        [Required(ErrorMessage = "Enter the centre's name.")]
-        [StringLength(SetupService.MaxNameLength, ErrorMessage = "Keep the name under 200 characters.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterTheCentreName))]
+        [StringLength(SetupService.MaxNameLength, ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.KeepTheNameUnder200Characters))]
         public string Name { get; set; } = "";
 
         public string TimeZoneId { get; set; } = OpeningHours.DefaultTimeZoneId;
@@ -261,14 +261,14 @@ else
 
     private sealed class RoomForm
     {
-        [Required(ErrorMessage = "Enter a name for the room.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterRoomName))]
         [StringLength(SetupService.MaxNameLength)]
         public string Name { get; set; } = "";
 
         public AgeGroup AgeGroup { get; set; } = AgeGroup.Toddler;
 
-        [Required(ErrorMessage = "Enter the licensed capacity.")]
-        [Range(1, SetupService.MaxLicensedCapacity, ErrorMessage = "Enter the licensed capacity, from 1 to 500.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterCapacity))]
+        [Range(1, SetupService.MaxLicensedCapacity, ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.CapacityRange))]
         public int? LicensedCapacity { get; set; }
 
         public int? SleepCheckMinutes { get; set; }

@@ -6,20 +6,20 @@
    plans one (the new centre, a room there and the first day) or cancels it before its day. *@
 
 <section aria-labelledby="move-heading" data-testid="child-move">
-    <h2 id="move-heading">Moving to another centre</h2>
+    <h2 id="move-heading">@L["Moving to another centre"]</h2>
     @if (moves is null)
     {
-        <p class="muted">Loading moves…</p>
+        <p class="muted">@L["Loading moves…"]</p>
     }
     else
     {
         @if (moves.Pending is { } pending)
         {
             <p class="notice" data-testid="move-pending">
-                @pending.Text. Planned by @pending.RecordedByName.
+                @L["{0}. Planned by {1}.", pending.Text, pending.RecordedByName]
                 @if (moves.CanMove)
                 {
-                    <button type="button" class="secondary" @onclick="() => CancelAsync(pending.Id)" disabled="@busy">Cancel the move</button>
+                    <button type="button" class="secondary" @onclick="() => CancelAsync(pending.Id)" disabled="@busy">@L["Cancel the move"]</button>
                 }
             </p>
         }
@@ -42,27 +42,27 @@
         }
         @if (moves.CanMove && moves.Pending is null)
         {
-            <h3>Plan a move</h3>
+            <h3>@L["Plan a move"]</h3>
             <div class="move-form" data-testid="move-form">
-                <label for="move-centre">New centre</label>
+                <label for="move-centre">@L["New centre"]</label>
                 <select id="move-centre" value="@(toCentreId?.ToString() ?? "")" @onchange="ChooseCentre" disabled="@busy">
-                    <option value="">Choose a centre</option>
+                    <option value="">@L["Choose a centre"]</option>
                     @foreach (var centre in moves.Destinations)
                     {
                         <option value="@centre.CentreId">@centre.Name</option>
                     }
                 </select>
-                <label for="move-room">Room there</label>
+                <label for="move-room">@L["Room there"]</label>
                 <select id="move-room" value="@(toRoomId?.ToString() ?? "")" @onchange="e => toRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@(busy || toCentreId is null)">
-                    <option value="">Choose a room</option>
+                    <option value="">@L["Choose a room"]</option>
                     @foreach (var room in Rooms)
                     {
                         <option value="@room.Id">@room.Name</option>
                     }
                 </select>
-                <label for="move-day">First day there</label>
+                <label for="move-day">@L["First day there"]</label>
                 <input id="move-day" type="date" value="@DateText(movesOn)" @onchange="e => movesOn = ParseDate(e.Value)" disabled="@busy" />
-                <p class="fine">Until then @moves.ChildName stays at @moves.CentreName. Their record, contacts, health alerts, reports, observations, incidents and documents go with them; @moves.CentreName keeps its attendance and daily records.</p>
+                <p class="fine">@L["Until then {0} stays at {1}. Their record, contacts, health alerts, reports, observations, incidents and documents go with them; {1} keeps its attendance and daily records.", moves.ChildName, moves.CentreName]</p>
                 @if (problems.Count > 0)
                 {
                     <ul class="error" role="alert" data-testid="move-problems">
@@ -73,7 +73,7 @@
                     </ul>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="RecordAsync" disabled="@busy">Plan the move</button>
+                    <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Plan the move"]</button>
                 </div>
             </div>
         }
@@ -121,12 +121,12 @@
                 moves = await Moves.ForAsync(ChildId);
                 if (moves?.Pending is null)
                 {
-                    status = $"Moved to {centre}.";
+                    status = Words.Of("Moved to {0}.", centre);
                     await Moved.InvokeAsync();
                 }
                 else
                 {
-                    status = $"Planned the move to {centre} on {ChildMoveRules.Day(moves.Pending.MovesOn)}.";
+                    status = Words.Of("Planned the move to {0} on {1}.", centre, ChildMoveRules.Day(moves.Pending.MovesOn));
                 }
                 (toCentreId, toRoomId, movesOn) = (null, null, moves?.Today);
             }
@@ -145,7 +145,7 @@
         {
             var problem = await Moves.CancelAsync(moveId);
             moves = await Moves.ForAsync(ChildId);
-            status = problem ?? "Cancelled the move.";
+            status = problem ?? Words.Of("Cancelled the move.");
         }
         finally
         {

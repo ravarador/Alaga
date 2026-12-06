@@ -9,17 +9,17 @@
 @* Milestone 1.1, task 2. A child's page: their health alerts and pickup flags at the top, their
    details, their contacts and their alerts. Managers change them here; educators read them. *@
 
-<PageTitle>@(child?.DisplayName ?? "Child") · @Product.Name</PageTitle>
-<p class="back"><a href="app/children">← Children</a></p>
+<PageTitle>@(child?.DisplayName ?? L["Child"]) · @Product.Name</PageTitle>
+<p class="back"><a href="app/children">@L["← Children"]</a></p>
 
 @if (notFound)
 {
-    <h1>Child not found</h1>
-    <p data-testid="child-not-found">There's no child here that you can see.</p>
+    <h1>@L["Child not found"]</h1>
+    <p data-testid="child-not-found">@L["There's no child here that you can see."]</p>
 }
 else if (child is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else
 {
@@ -53,68 +53,68 @@ else
     }
 
     <section aria-labelledby="details-heading">
-        <h2 id="details-heading">Details</h2>
+        <h2 id="details-heading">@L["Details"]</h2>
         @if (editingDetails)
         {
             <EditForm Model="Details" OnValidSubmit="SaveDetailsAsync" FormName="child-details" class="grid" novalidate>
                 <DataAnnotationsValidator />
-                <label for="details-first-name">First name</label>
+                <label for="details-first-name">@L["First name"]</label>
                 <InputText id="details-first-name" @bind-Value="Details.FirstName" autocomplete="off" />
                 <ValidationMessage For="() => Details.FirstName" />
 
-                <label for="details-last-name">Last name</label>
+                <label for="details-last-name">@L["Last name"]</label>
                 <InputText id="details-last-name" @bind-Value="Details.LastName" autocomplete="off" />
                 <ValidationMessage For="() => Details.LastName" />
 
-                <label for="details-preferred-name">Goes by <span class="optional">(optional)</span></label>
+                <label for="details-preferred-name">@L["Goes by"] <span class="optional">@L["(optional)"]</span></label>
                 <InputText id="details-preferred-name" @bind-Value="Details.PreferredName" autocomplete="off" />
 
-                <label for="details-room">Room</label>
+                <label for="details-room">@L["Room"]</label>
                 <InputSelect id="details-room" @bind-Value="Details.RoomId">
-                    <option value="">No room yet</option>
+                    <option value="">@L["No room yet"]</option>
                     @foreach (var room in child.RoomChoices)
                     {
                         <option value="@room.Id">@room.Name</option>
                     }
                 </InputSelect>
 
-                <label for="details-dob">Date of birth</label>
+                <label for="details-dob">@L["Date of birth"]</label>
                 <InputDate id="details-dob" @bind-Value="Details.DateOfBirth" />
                 <ValidationMessage For="() => Details.DateOfBirth" />
 
-                <label for="details-start">First day <span class="optional">(optional)</span></label>
+                <label for="details-start">@L["First day"] <span class="optional">@L["(optional)"]</span></label>
                 <InputDate id="details-start" @bind-Value="Details.StartDate" />
 
                 <div class="actions">
-                    <button type="submit" disabled="@busy">Save details</button>
-                    <button type="button" class="secondary" @onclick="() => editingDetails = false">Cancel</button>
+                    <button type="submit" disabled="@busy">@L["Save details"]</button>
+                    <button type="button" class="secondary" @onclick="() => editingDetails = false">@L["Cancel"]</button>
                 </div>
             </EditForm>
         }
         else
         {
             <dl class="details" data-testid="child-details">
-                <dt>Centre</dt><dd data-testid="child-centre">@child.CentreName</dd>
-                <dt>Room</dt><dd data-testid="child-room">@(child.RoomName ?? "No room yet")</dd>
-                <dt>Date of birth</dt><dd>@child.DateOfBirth.ToString("MMMM d, yyyy") (@child.AgeText)</dd>
+                <dt>@L["Centre"]</dt><dd data-testid="child-centre">@child.CentreName</dd>
+                <dt>@L["Room"]</dt><dd data-testid="child-room">@(child.RoomName ?? L["No room yet"])</dd>
+                <dt>@L["Date of birth"]</dt><dd>@child.DateOfBirth.ToString("MMMM d, yyyy") (@child.AgeText)</dd>
                 @if (child.PreferredName is not null)
                 {
-                    <dt>Full name</dt><dd>@child.FirstName @child.LastName</dd>
+                    <dt>@L["Full name"]</dt><dd>@child.FirstName @child.LastName</dd>
                 }
-                <dt>First day</dt><dd>@(child.StartDate?.ToString("MMMM d, yyyy") ?? "Not set")</dd>
+                <dt>@L["First day"]</dt><dd>@(child.StartDate is { } startDate ? Dates.Format(startDate, "MMMM d, yyyy") : L["Not set"])</dd>
             </dl>
             @if (child.CanManage)
             {
-                <button type="button" class="secondary" @onclick="StartEditingDetails">Change details</button>
+                <button type="button" class="secondary" @onclick="StartEditingDetails">@L["Change details"]</button>
             }
         }
     </section>
 
     <section aria-labelledby="alerts-heading">
-        <h2 id="alerts-heading">Health alerts</h2>
+        <h2 id="alerts-heading">@L["Health alerts"]</h2>
         @if (child.Alerts.Count == 0)
         {
-            <p data-testid="no-alerts">No allergies, medical conditions or dietary needs recorded.</p>
+            <p data-testid="no-alerts">@L["No allergies, medical conditions or dietary needs recorded."]</p>
         }
         else
         {
@@ -139,10 +139,10 @@ else
 
         @if (child.CanManage)
         {
-            <h3>Add a health alert</h3>
+            <h3>@L["Add a health alert"]</h3>
             <EditForm Model="Alert" OnValidSubmit="AddAlertAsync" FormName="add-alert" class="grid" novalidate>
                 <DataAnnotationsValidator />
-                <label for="alert-kind">Kind</label>
+                <label for="alert-kind">@L["Kind"]</label>
                 <InputSelect id="alert-kind" @bind-Value="Alert.Kind">
                     @foreach (var kind in Enum.GetValues<HealthAlertKind>())
                     {
@@ -150,18 +150,18 @@ else
                     }
                 </InputSelect>
 
-                <label for="alert-name">What it is</label>
-                <InputText id="alert-name" @bind-Value="Alert.Name" autocomplete="off" placeholder="For example, peanuts" />
+                <label for="alert-name">@L["What it is"]</label>
+                <InputText id="alert-name" @bind-Value="Alert.Name" autocomplete="off" placeholder="@L["For example, peanuts"]" />
                 <ValidationMessage For="() => Alert.Name" />
 
                 <span></span>
-                <label class="check"><InputCheckbox id="alert-severe" @bind-Value="Alert.IsSevere" /> Severe, for example anaphylaxis</label>
+                <label class="check"><InputCheckbox id="alert-severe" @bind-Value="Alert.IsSevere" /> @L["Severe, for example anaphylaxis"]</label>
 
-                <label for="alert-instructions">What staff do <span class="optional">(optional)</span></label>
+                <label for="alert-instructions">@L["What staff do"] <span class="optional">@L["(optional)"]</span></label>
                 <InputTextArea id="alert-instructions" @bind-Value="Alert.Instructions" rows="2" />
 
                 <div class="actions">
-                    <button type="submit" disabled="@busy">Add alert</button>
+                    <button type="submit" disabled="@busy">@L["Add alert"]</button>
                 </div>
             </EditForm>
         }
@@ -169,7 +169,7 @@ else
 
     <section aria-labelledby="consent-heading">
         @* Milestone 1.4, task 1. *@
-        <h2 id="consent-heading">Photo consent</h2>
+        <h2 id="consent-heading">@L["Photo consent"]</h2>
         <p data-testid="photo-consent">@PhotoConsents.Text(child.PhotoConsent)</p>
         @if (child.PhotoConsents.Count > 0)
         {
@@ -177,31 +177,31 @@ else
                 @foreach (var answer in child.PhotoConsents)
                 {
                     <li>
-                        @(answer.IsGiven ? "Given" : "Declined") by @answer.GivenBy,
-                        recorded @Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc)@(answer.RecordedBy is { } by ? $" by {by}" : "")
+                        @(answer.IsGiven ? L["Given by {0}", answer.GivenBy] : L["Declined by {0}", answer.GivenBy]),
+                        @(answer.RecordedBy is { } by ? L["[after a comma] recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc), by] : L["[after a comma] recorded {0}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc)])
                     </li>
                 }
             </ul>
         }
         @if (child.CanManage)
         {
-            <h3>Record the family's answer</h3>
+            <h3>@L["Record the family's answer"]</h3>
             <EditForm Model="Consent" OnValidSubmit="RecordConsentAsync" FormName="photo-consent" class="grid" novalidate>
                 <DataAnnotationsValidator />
-                <span class="label">Photos of @child.DisplayName</span>
+                <span class="label">@L["Photos of {0}", child.DisplayName]</span>
                 <InputRadioGroup @bind-Value="Consent.IsGiven">
                     <div class="radios">
-                        <label class="check"><InputRadio Value="true" id="consent-given" /> May be shared with the families of the children in them</label>
-                        <label class="check"><InputRadio Value="false" id="consent-declined" /> Not shared</label>
+                        <label class="check"><InputRadio Value="true" id="consent-given" /> @L["May be shared with the families of the children in them"]</label>
+                        <label class="check"><InputRadio Value="false" id="consent-declined" /> @L["Not shared"]</label>
                     </div>
                 </InputRadioGroup>
 
-                <label for="consent-by">Who in the family answered, and how</label>
-                <InputText id="consent-by" @bind-Value="Consent.GivenBy" autocomplete="off" placeholder="For example, Ana Santos, on the enrolment form" />
+                <label for="consent-by">@L["Who in the family answered, and how"]</label>
+                <InputText id="consent-by" @bind-Value="Consent.GivenBy" autocomplete="off" placeholder="@L["For example, Ana Santos, on the enrolment form"]" />
                 <ValidationMessage For="() => Consent.GivenBy" />
 
                 <div class="actions">
-                    <button type="submit" disabled="@busy">Record the answer</button>
+                    <button type="submit" disabled="@busy">@L["Record the answer"]</button>
                 </div>
             </EditForm>
         }
@@ -209,7 +209,7 @@ else
 
     <section aria-labelledby="immunization-heading" data-testid="child-immunization">
         @* Milestone 2.6, task 3: O. Reg. 137/15, s. 35. *@
-        <h2 id="immunization-heading">Immunization</h2>
+        <h2 id="immunization-heading">@L["Immunization"]</h2>
         @if (child.Immunization is { } immunization)
         {
             <p class="@(immunization.Alert is ImmunizationAlert.None ? "" : "immunization-alert")" data-testid="immunization-state" role="@(immunization.Alert is ImmunizationAlert.None ? null : "note")">@immunization.Text</p>
@@ -220,42 +220,41 @@ else
                 @foreach (var record in child.Immunizations)
                 {
                     <li>
-                        @ImmunizationRules.Describe(record.Status), received @record.ReceivedOn.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)@(record.NextDueOn is { } due ? $", update due {due.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)}" : "")@(record.Note is { } note ? $": {note}" : "").
-                        Recorded @Alaga.Shared.DisplayTime.Format(record.RecordedAtUtc) by @record.RecordedByName
+                        @L["{0}, received {1}", ImmunizationRules.Describe(record.Status), Dates.Format(record.ReceivedOn, "MMM d, yyyy")]@(record.NextDueOn is { } due ? L[", update due {0}", Dates.Format(due, "MMM d, yyyy")] : "")@(record.Note is { } note ? L[": {0}", note] : "").
+                        @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(record.RecordedAtUtc), record.RecordedByName]
                     </li>
                 }
             </ul>
         }
         @if (child.CanManage)
         {
-            <h3>Record what the centre received</h3>
+            <h3>@L["Record what the centre received"]</h3>
             <div class="record-form" data-testid="immunization-form">
-                <label for="immunization-status">What the centre received</label>
+                <label for="immunization-status">@L["What the centre received"]</label>
                 <select id="immunization-status" value="@immunizationStatus" @onchange="ChangeImmunizationStatus" disabled="@busy">
                     @foreach (var option in Enum.GetValues<Alaga.Data.Entities.ImmunizationStatus>())
                     {
                         <option value="@option">@ImmunizationRules.Describe(option)</option>
                     }
                 </select>
-                <label for="immunization-received">Day received</label>
+                <label for="immunization-received">@L["Day received"]</label>
                 <input id="immunization-received" type="date" value="@DateText(immunizationReceived)" @onchange="e => immunizationReceived = ParseDate(e.Value)" disabled="@busy" />
                 @if (immunizationStatus == Alaga.Data.Entities.ImmunizationStatus.Record)
                 {
-                    <label for="immunization-due">Updated record due <span class="optional">(the child's next vaccines; empty if none before school)</span></label>
+                    <label for="immunization-due">@L["Updated record due"] <span class="optional">@L["(the child's next vaccines; empty if none before school)"]</span></label>
                     <input id="immunization-due" type="date" value="@DateText(immunizationDue)" @onchange="e => immunizationDue = ParseDate(e.Value)" disabled="@busy" />
                     @if (ImmunizationRules.SuggestedNextDue(child.DateOfBirth, immunizationReceived ?? ChildrenData.Today()) is { } suggested && suggested != immunizationDue)
                     {
                         <p class="optional">
-                            <button type="button" class="link" @onclick="() => immunizationDue = suggested" disabled="@busy" data-testid="immunization-suggest">Use @suggested.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)</button>,
-                            the next visit on Ontario's routine schedule for @child.DisplayName's age. Check it against the record.
+                            <button type="button" class="link" @onclick="() => immunizationDue = suggested" disabled="@busy" data-testid="immunization-suggest">@L["Use {0}", Dates.Format(suggested, "MMMM d, yyyy")]</button>@L[", the next visit on Ontario's routine schedule for {0}'s age. Check it against the record.", child.DisplayName]
                         </p>
                     }
                 }
                 else if (immunizationStatus != Alaga.Data.Entities.ImmunizationStatus.AttendsSchool)
                 {
-                    <p class="optional">Keep the signed form in the child's file.</p>
+                    <p class="optional">@L["Keep the signed form in the child's file."]</p>
                 }
-                <label for="immunization-note">Immunization note <span class="optional">(optional)</span></label>
+                <label for="immunization-note">@L["Immunization note"] <span class="optional">@L["(optional)"]</span></label>
                 <input id="immunization-note" value="@immunizationNote" @onchange="e => immunizationNote = e.Value?.ToString()" maxlength="@Alaga.Data.Entities.ImmunizationRecord.MaxNoteLength" disabled="@busy" />
                 @if (immunizationProblems.Count > 0)
                 {
@@ -267,7 +266,7 @@ else
                     </ul>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="RecordImmunizationAsync" disabled="@busy">Record it</button>
+                    <button type="button" @onclick="RecordImmunizationAsync" disabled="@busy">@L["Record it"]</button>
                 </div>
             </div>
         }
@@ -283,10 +282,10 @@ else
             @* Milestone 3.1, task 1: observations tagged to How Does Learning Happen?. Task 3: they
                make the child's portfolio, month by month, with how many show each foundation; the
                family sees the shared ones on their own page. *@
-            <h2 id="observations-heading">Observations and portfolio</h2>
+            <h2 id="observations-heading">@L["Observations and portfolio"]</h2>
             @if (observations.Observations.Count == 0)
             {
-                <p data-testid="no-observations">No observations of @observations.ChildName yet.</p>
+                <p data-testid="no-observations">@L["No observations of {0} yet.", observations.ChildName]</p>
             }
             else
             {
@@ -308,30 +307,30 @@ else
                             </p>
                             @if (row.PhotoUrl is { } url)
                             {
-                                <img src="@url" alt="Photo with this observation" class="observation-photo" data-testid="observation-photo" />
+                                <img src="@url" alt="@L["Photo with this observation"]" class="observation-photo" data-testid="observation-photo" />
                             }
                             <p data-testid="observation-text">@row.Text</p>
                             @if (row.OtherChildren.Count > 0)
                             {
-                                <p class="optional">With @string.Join(", ", row.OtherChildren)</p>
+                                <p class="optional">@L["With {0}", string.Join(", ", row.OtherChildren)]</p>
                             }
                             <p class="optional">
-                                By @row.RecordedByName.
-                                <span data-testid="observation-shared">@(row.SharedWithFamily ? "Shared with the family." : "Not shared with the family.")</span>
-                                <button type="button" class="link" @onclick="() => SetSharedAsync(row.Id, !row.SharedWithFamily)" disabled="@busy">@(row.SharedWithFamily ? "Stop sharing" : "Share with the family")</button>
+                                @L["By {0}.", row.RecordedByName]
+                                <span data-testid="observation-shared">@(row.SharedWithFamily ? L["Shared with the family."] : L["Not shared with the family."])</span>
+                                <button type="button" class="link" @onclick="() => SetSharedAsync(row.Id, !row.SharedWithFamily)" disabled="@busy">@(row.SharedWithFamily ? L["Stop sharing"] : L["Share with the family"])</button>
                             </p>
                         </li>
                     }
                 </ul>
             }
 
-            <h3>Log an observation</h3>
+            <h3>@L["Log an observation"]</h3>
             <div class="record-form" data-testid="observation-form">
-                <label for="observation-day">Day</label>
+                <label for="observation-day">@L["Day"]</label>
                 <input id="observation-day" type="date" value="@DateText(observationDay ?? observations.Today)" max="@DateText(observations.Today)" @onchange="e => observationDay = ParseDate(e.Value)" disabled="@busy" />
-                <label for="observation-text">What you saw</label>
+                <label for="observation-text">@L["What you saw"]</label>
                 <textarea id="observation-text" rows="3" maxlength="@Observation.MaxTextLength" value="@observationText" @onchange="e => observationText = e.Value?.ToString()" disabled="@busy"></textarea>
-                <span class="label">Foundations it shows</span>
+                <span class="label">@L["Foundations it shows"]</span>
                 <div class="radios">
                     @foreach (var foundation in Alaga.Shared.Observations.ObservationRules.Foundations)
                     {
@@ -340,7 +339,7 @@ else
                 </div>
                 @if (observations.Classmates.Count > 0)
                 {
-                    <span class="label">Also in it <span class="optional">(optional)</span></span>
+                    <span class="label">@L["Also in it"] <span class="optional">@L["(optional)"]</span></span>
                     <div class="radios">
                         @foreach (var classmate in observations.Classmates)
                         {
@@ -348,22 +347,22 @@ else
                         }
                     </div>
                 }
-                <span class="label">Photo <span class="optional">(from the last @Alaga.Shared.Observations.ObservationRules.PhotoDays days)</span></span>
+                <span class="label">@L["Photo"] <span class="optional">@L["(from the last {0} days)", Alaga.Shared.Observations.ObservationRules.PhotoDays]</span></span>
                 <div class="photo-choices" data-testid="observation-photos">
-                    <label class="check"><input type="radio" name="observation-photo" checked="@(observationPhotoId is null)" @onchange="() => observationPhotoId = null" disabled="@busy" /> No photo</label>
+                    <label class="check"><input type="radio" name="observation-photo" checked="@(observationPhotoId is null)" @onchange="() => observationPhotoId = null" disabled="@busy" /> @L["No photo"]</label>
                     @foreach (var photo in observations.Photos)
                     {
                         <label class="check photo-choice">
                             <input type="radio" name="observation-photo" checked="@(observationPhotoId == photo.Id)" @onchange="() => observationPhotoId = photo.Id" disabled="@busy" data-testid="observation-photo-choice" />
                             @if (photo.Url is { } url)
                             {
-                                <img src="@url" alt="@(photo.Caption ?? $"Photo taken {Alaga.Shared.DisplayTime.Format(photo.TakenAt)}")" />
+                                <img src="@url" alt="@(photo.Caption ?? L["Photo taken {0}", Alaga.Shared.DisplayTime.Format(photo.TakenAt)])" />
                             }
                         </label>
                     }
                 </div>
-                <span class="label">Family</span>
-                <label class="check"><input type="checkbox" id="observation-shared" checked="@observationShared" @onchange="e => observationShared = e.Value is true" disabled="@busy" /> Share with the family of each child in it</label>
+                <span class="label">@L["Family"]</span>
+                <label class="check"><input type="checkbox" id="observation-shared" checked="@observationShared" @onchange="e => observationShared = e.Value is true" disabled="@busy" /> @L["Share with the family of each child in it"]</label>
                 @if (observationProblems.Count > 0)
                 {
                     <ul class="error" role="alert" data-testid="observation-problems">
@@ -374,7 +373,7 @@ else
                     </ul>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="AddObservationAsync" disabled="@busy">Log the observation</button>
+                    <button type="button" @onclick="AddObservationAsync" disabled="@busy">@L["Log the observation"]</button>
                 </div>
             </div>
         </section>
@@ -384,32 +383,32 @@ else
     {
         @* Milestone 2.5, task 5: the child started from these forms. *@
         <section aria-labelledby="enrollment-heading" data-testid="child-enrollment">
-            <h2 id="enrollment-heading">Enrollment forms</h2>
+            <h2 id="enrollment-heading">@L["Enrollment forms"]</h2>
             <dl class="details">
-                <dt>Signed</dt>
-                <dd>By @enrollment.SignedByName, @Alaga.Shared.DisplayTime.Format(enrollment.SignedAtUtc)</dd>
-                <dt>Care days</dt>
+                <dt>@L["[form status] Signed"]</dt>
+                <dd>@L["By {0}, {1}", enrollment.SignedByName, Alaga.Shared.DisplayTime.Format(enrollment.SignedAtUtc)]</dd>
+                <dt>@L["Care days"]</dt>
                 <dd>@Alaga.Web.Enrollment.InquiryService.Describe(enrollment.Days)</dd>
-                <dt>Sunscreen and other skin products</dt>
+                <dt>@L["Sunscreen and other skin products"]</dt>
                 <dd data-testid="child-skin-products">@(enrollment.SkinProductsAllowed switch
                 {
-                    true => "Allowed by the family",
-                    false => "Not allowed: don't apply any",
-                    null => "Not answered: don't apply any",
+                    true => L["Allowed by the family"],
+                    false => L["Not allowed: don't apply any"],
+                    null => L["Not answered: don't apply any"],
                 })</dd>
             </dl>
             @if (enrollment.CanDownload)
             {
-                <p><a href="@($"app/enrollment/forms/{enrollment.FormId}/pdf")" target="_blank" data-testid="child-enrollment-pdf">Signed forms (PDF)</a></p>
+                <p><a href="@($"app/enrollment/forms/{enrollment.FormId}/pdf")" target="_blank" data-testid="child-enrollment-pdf">@L["Signed forms (PDF)"]</a></p>
             }
         </section>
     }
 
     <section aria-labelledby="contacts-heading">
-        <h2 id="contacts-heading">Guardians and contacts</h2>
+        <h2 id="contacts-heading">@L["Guardians and contacts"]</h2>
         @if (child.Contacts.Count == 0)
         {
-            <p data-testid="no-contacts">No guardians or contacts yet.</p>
+            <p data-testid="no-contacts">@L["No guardians or contacts yet."]</p>
         }
         else
         {
@@ -427,11 +426,11 @@ else
                         <span class="tags">
                             @if (contact.IsGuardian)
                             {
-                                <span class="tag">Guardian</span>
+                                <span class="tag">@L["[contact role] Guardian"]</span>
                             }
                             @if (contact.IsEmergencyContact)
                             {
-                                <span class="tag">Emergency contact</span>
+                                <span class="tag">@L["Emergency contact"]</span>
                             }
                             <span class="@(contact.Pickup == PickupPermission.MayNotPickUp ? "tag danger" : "tag")" data-testid="contact-pickup">@ChildrenService.PickupText(contact.Pickup)</span>
                         </span>
@@ -455,7 +454,7 @@ else
                         @if (child.CanManage)
                         {
                             <div class="actions">
-                                <button type="button" class="secondary" @onclick="() => StartEditingContact(contact)" aria-label="@($"Change {contact.FullName}")">Change</button>
+                                <button type="button" class="secondary" @onclick="() => StartEditingContact(contact)" aria-label="@L["Change {0}", contact.FullName]">@L["Change"]</button>
                                 <ConfirmRemove What="@contact.FullName" OnConfirmed="() => RemoveContactAsync(contact)" />
                                 <PhotoPicker Id="@($"contact-photo-{contact.LinkId}")" Name="@contact.FullName" HasPhoto="contact.PhotoUrl is not null" Busy="busy"
                                              OnChosen="(byte[] upload) => SetContactPhotoAsync(contact, upload)"
@@ -469,30 +468,30 @@ else
 
         @if (child.CanManage)
         {
-            <h3>@(editingLinkId is null ? "Add a guardian or contact" : $"Change {editingContactName}")</h3>
+            <h3>@(editingLinkId is null ? L["Add a guardian or contact"] : L["Change {0}", editingContactName ?? ""])</h3>
             <EditForm Model="Contact" OnValidSubmit="SaveContactAsync" FormName="contact" class="grid" novalidate>
                 <DataAnnotationsValidator />
-                <label for="contact-name">Full name</label>
+                <label for="contact-name">@L["Full name"]</label>
                 <InputText id="contact-name" @bind-Value="Contact.FullName" autocomplete="off" />
                 <ValidationMessage For="() => Contact.FullName" />
 
-                <label for="contact-relationship">Relationship</label>
-                <InputText id="contact-relationship" @bind-Value="Contact.Relationship" autocomplete="off" placeholder="For example, mother" />
+                <label for="contact-relationship">@L["Relationship"]</label>
+                <InputText id="contact-relationship" @bind-Value="Contact.Relationship" autocomplete="off" placeholder="@L["For example, mother"]" />
                 <ValidationMessage For="() => Contact.Relationship" />
 
-                <label for="contact-phone">Phone <span class="optional">(optional)</span></label>
+                <label for="contact-phone">@L["Phone"] <span class="optional">@L["(optional)"]</span></label>
                 <InputText id="contact-phone" type="tel" @bind-Value="Contact.Phone" autocomplete="off" />
 
-                <label for="contact-email">Email <span class="optional">(optional)</span></label>
+                <label for="contact-email">@L["Email"] <span class="optional">@L["(optional)"]</span></label>
                 <InputText id="contact-email" type="email" @bind-Value="Contact.Email" autocomplete="off" />
 
                 <span></span>
-                <label class="check"><InputCheckbox id="contact-guardian" @bind-Value="Contact.IsGuardian" /> Parent or legal guardian</label>
+                <label class="check"><InputCheckbox id="contact-guardian" @bind-Value="Contact.IsGuardian" /> @L["Parent or legal guardian"]</label>
 
                 <span></span>
-                <label class="check"><InputCheckbox id="contact-emergency" @bind-Value="Contact.IsEmergencyContact" /> Emergency contact</label>
+                <label class="check"><InputCheckbox id="contact-emergency" @bind-Value="Contact.IsEmergencyContact" /> @L["Emergency contact"]</label>
 
-                <span class="label">Pickup</span>
+                <span class="label">@L["Pickup"]</span>
                 <InputRadioGroup @bind-Value="Contact.Pickup">
                     <div class="radios">
                         @foreach (var pickup in Enum.GetValues<PickupPermission>())
@@ -502,14 +501,14 @@ else
                     </div>
                 </InputRadioGroup>
 
-                <label for="contact-note">Pickup note <span class="optional">(optional)</span></label>
-                <InputTextArea id="contact-note" @bind-Value="Contact.PickupNote" rows="2" placeholder="For example, the court order and where the copy is kept" />
+                <label for="contact-note">@L["Pickup note"] <span class="optional">@L["(optional)"]</span></label>
+                <InputTextArea id="contact-note" @bind-Value="Contact.PickupNote" rows="2" placeholder="@L["For example, the court order and where the copy is kept"]" />
 
                 <div class="actions">
-                    <button type="submit" disabled="@busy">@(editingLinkId is null ? "Add contact" : "Save contact")</button>
+                    <button type="submit" disabled="@busy">@(editingLinkId is null ? L["Add contact"] : L["Save contact"])</button>
                     @if (editingLinkId is not null)
                     {
-                        <button type="button" class="secondary" @onclick="StopEditingContact">Cancel</button>
+                        <button type="button" class="secondary" @onclick="StopEditingContact">@L["Cancel"]</button>
                     }
                 </div>
             </EditForm>
@@ -550,7 +549,7 @@ else
         await LoadAsync();
         if (Added == 1 && child is not null)
         {
-            status = $"Added {child.DisplayName}. Add their guardians and any health alerts below.";
+            status = Words.Of("Added {0}. Add their guardians and any health alerts below.", child.DisplayName);
         }
     }
 
@@ -585,7 +584,7 @@ else
             child!.CentreId, Details.RoomId, Details.FirstName, Details.LastName, Details.PreferredName,
             Details.DateOfBirth, Details.StartDate));
         editingDetails = false;
-        return "Saved the details.";
+        return Words.Of("Saved the details.");
     });
 
     private Task AddAlertAsync() => RunAsync(async () =>
@@ -593,13 +592,13 @@ else
         await ChildrenData.AddAlertAsync(ChildId, new AlertInput(Alert.Kind, Alert.Name, Alert.IsSevere, Alert.Instructions));
         var name = Alert.Name.Trim();
         Alert = new();
-        return $"Added the alert for {name}.";
+        return Words.Of("Added the alert for {0}.", name);
     });
 
     private Task RemoveAlertAsync(AlertRow alert) => RunAsync(async () =>
     {
         await ChildrenData.RemoveAlertAsync(alert.Id);
-        return $"Removed the alert for {alert.Name}.";
+        return Words.Of("Removed the alert for {0}.", alert.Name);
     });
 
     private Alaga.Data.Entities.ImmunizationStatus immunizationStatus = Alaga.Data.Entities.ImmunizationStatus.Record;
@@ -632,7 +631,7 @@ else
         immunizationReceived = null;
         immunizationDue = null;
         immunizationNote = null;
-        return $"Recorded: {recorded.ToLowerInvariant()}.";
+        return Words.Of("Recorded: {0}.", recorded.ToLowerInvariant());
     });
 
     private static string? DateText(DateOnly? day) => day?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
@@ -678,20 +677,20 @@ else
         observationOthers = [];
         observationPhotoId = null;
         observationShared = false;
-        return "Logged the observation.";
+        return Words.Of("Logged the observation.");
     });
 
     private Task SetSharedAsync(Guid observationId, bool shared) => RunAsync(async () =>
     {
         await ObservationData.SetSharedAsync(observationId, shared);
-        return shared ? "Shared the observation with the family." : "Stopped sharing the observation.";
+        return shared ? Words.Of("Shared the observation with the family.") : Words.Of("Stopped sharing the observation.");
     });
 
     private Task RecordConsentAsync() => RunAsync(async () =>
     {
         await ChildrenData.RecordPhotoConsentAsync(ChildId, Consent.IsGiven, Consent.GivenBy);
         Consent = new();
-        return "Recorded the family's answer about photos.";
+        return Words.Of("Recorded the family's answer about photos.");
     });
 
     private void StartEditingContact(ContactRow contact)
@@ -735,7 +734,7 @@ else
         }
         var name = Contact.FullName.Trim();
         StopEditingContact();
-        return $"Saved {name}.";
+        return Words.Of("Saved {0}.", name);
     });
 
     private Task RemoveContactAsync(ContactRow contact) => RunAsync(async () =>
@@ -745,31 +744,31 @@ else
         {
             StopEditingContact();
         }
-        return $"Removed {contact.FullName} from this child.";
+        return Words.Of("Removed {0} from this child.", contact.FullName);
     });
 
     private Task SetChildPhotoAsync(byte[] upload) => RunAsync(async () =>
     {
         await ChildrenData.SetChildPhotoAsync(ChildId, upload);
-        return $"Saved the photo of {child!.DisplayName}.";
+        return Words.Of("Saved the photo of {0}.", child!.DisplayName);
     });
 
     private Task RemoveChildPhotoAsync() => RunAsync(async () =>
     {
         await ChildrenData.RemoveChildPhotoAsync(ChildId);
-        return $"Removed the photo of {child!.DisplayName}.";
+        return Words.Of("Removed the photo of {0}.", child!.DisplayName);
     });
 
     private Task SetContactPhotoAsync(ContactRow contact, byte[] upload) => RunAsync(async () =>
     {
         await ChildrenData.SetContactPhotoAsync(contact.LinkId, upload);
-        return $"Saved the photo of {contact.FullName}.";
+        return Words.Of("Saved the photo of {0}.", contact.FullName);
     });
 
     private Task RemoveContactPhotoAsync(ContactRow contact) => RunAsync(async () =>
     {
         await ChildrenData.RemoveContactPhotoAsync(contact.LinkId);
-        return $"Removed the photo of {contact.FullName}.";
+        return Words.Of("Removed the photo of {0}.", contact.FullName);
     });
 
     private void Refused(string message)
@@ -801,11 +800,11 @@ else
 
     private sealed class DetailsForm
     {
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's first name.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterFirstName))]
         [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
         public string FirstName { get; set; } = "";
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's last name.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterLastName))]
         [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
         public string LastName { get; set; } = "";
 
@@ -813,7 +812,7 @@ else
 
         public Guid? RoomId { get; set; }
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's date of birth.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterDateOfBirth))]
         public DateOnly? DateOfBirth { get; set; }
 
         public DateOnly? StartDate { get; set; }
@@ -823,7 +822,7 @@ else
     {
         public HealthAlertKind Kind { get; set; } = HealthAlertKind.Allergy;
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter what the alert is about.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterWhatTheAlertIsAbout))]
         [System.ComponentModel.DataAnnotations.StringLength(HealthAlert.MaxNameLength)]
         public string Name { get; set; } = "";
 
@@ -837,18 +836,18 @@ else
     {
         public bool IsGiven { get; set; }
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter who in the family answered, and how.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterWhoInTheFamilyAnsweredAnd))]
         [System.ComponentModel.DataAnnotations.StringLength(PhotoConsent.MaxGivenByLength)]
         public string GivenBy { get; set; } = "";
     }
 
     private sealed class ContactForm
     {
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the contact's name.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterTheContactName))]
         [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Contact.MaxNameLength)]
         public string FullName { get; set; } = "";
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the relationship to the child.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterTheRelationshipToTheChild))]
         [System.ComponentModel.DataAnnotations.StringLength(ChildContact.MaxRelationshipLength)]
         public string Relationship { get; set; } = "";
 

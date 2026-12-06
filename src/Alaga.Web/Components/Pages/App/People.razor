@@ -9,7 +9,7 @@
 @inject CurrentUser CurrentUser
 @inject NavigationManager Navigation
 
-<PageTitle>People · @Product.Name</PageTitle>
+<PageTitle>@L["People"] · @Product.Name</PageTitle>
 <h1>People</h1>
 
 <section class="invite">
@@ -217,12 +217,12 @@
 
     private sealed class InviteForm
     {
-        [Required(ErrorMessage = "Enter their name.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterTheirName))]
         [StringLength(200)]
         public string Name { get; set; } = "";
 
-        [Required(ErrorMessage = "Enter their email.")]
-        [EmailAddress(ErrorMessage = "Enter an email address, like name@example.com.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterTheirEmail))]
+        [EmailAddress(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterEmailAddress))]
         public string Email { get; set; } = "";
 
         public Role Role { get; set; }

@@ -37,6 +37,10 @@ public static class Dates
         ["h:mm tt 'on' dddd, MMMM d"] = "H 'h' mm 'le' dddd d MMMM",
     };
 
+    /// <summary>A day of the week in the language shown now: "Monday" or "lundi".</summary>
+    public static string DayName(DayOfWeek day) =>
+        IsFrench ? French.DateTimeFormat.GetDayName(day) : CultureInfo.InvariantCulture.DateTimeFormat.GetDayName(day);
+
     public static bool IsFrench => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
 
     public static string Format(DateTimeOffset value, string englishPattern) =>

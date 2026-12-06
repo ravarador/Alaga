@@ -3,15 +3,15 @@
 
 @if (confirming)
 {
-    <span class="confirm" role="group" aria-label="@($"Remove {What}?")">
-        <span>Remove @What?</span>
-        <button type="button" class="danger" @onclick="ConfirmAsync" data-testid="confirm-remove">Yes, remove</button>
-        <button type="button" class="secondary" @onclick="() => confirming = false">Keep</button>
+    <span class="confirm" role="group" aria-label="@(Words.Of("Remove {0}?", What))">
+        <span>@L["Remove {0}?", What]</span>
+        <button type="button" class="danger" @onclick="ConfirmAsync" data-testid="confirm-remove">@L["Yes, remove"]</button>
+        <button type="button" class="secondary" @onclick="() => confirming = false">@L["Keep"]</button>
     </span>
 }
 else
 {
-    <button type="button" class="secondary" @onclick="() => confirming = true" aria-label="@($"Remove {What}")">Remove</button>
+    <button type="button" class="secondary" @onclick="() => confirming = true" aria-label="@L["Remove {0}", What]">@L["Remove"]</button>
 }
 
 @code {

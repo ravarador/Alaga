@@ -3,6 +3,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Children;
 
@@ -30,9 +31,9 @@ public static class UsualWeekRules
     public static readonly IReadOnlyList<DayOfWeek> Week =
         [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
 
-    public static string Time(TimeOnly time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture);
+    public static string Time(TimeOnly time) => Dates.Format(time, "h:mm tt");
 
-    public static string Day(DateOnly day) => day.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+    public static string Day(DateOnly day) => Dates.Format(day, "MMMM d, yyyy");
 
     /// <summary>What is wrong with a usual week to record, or nothing.</summary>
     /// <param name="opensAt">The centre's opening time, if it has one; the times must fall within the opening hours.</param>
@@ -42,27 +43,27 @@ public static class UsualWeekRules
         var problems = new List<string>();
         if (startsOn is null)
         {
-            problems.Add("Enter the first day this week applies.");
+            problems.Add(Words.Of("Enter the first day this week applies."));
         }
         var coming = Week.Where(d => days.TryGetValue(d, out var input) && input.Comes).ToList();
         if (coming.Count == 0)
         {
-            problems.Add("Tick at least one day the child comes.");
+            problems.Add(Words.Of("Tick at least one day the child comes."));
         }
         foreach (var day in coming)
         {
             var input = days[day];
             if (input.Arrives is not { } arrives || input.Leaves is not { } leaves)
             {
-                problems.Add($"Enter the times for {day}.");
+                problems.Add(Words.Of("Enter the times for {0}.", Dates.DayName(day)));
             }
             else if (arrives >= leaves)
             {
-                problems.Add($"On {day}, the child must arrive before they leave.");
+                problems.Add(Words.Of("On {0}, the child must arrive before they leave.", Dates.DayName(day)));
             }
             else if (opensAt is { } opens && closesAt is { } closes && opens < closes && (arrives < opens || leaves > closes))
             {
-                problems.Add($"On {day}, the times must be within the centre's opening hours, {Time(opens)} to {Time(closes)}.");
+                problems.Add(Words.Of("On {0}, the times must be within the centre's opening hours, {1} to {2}.", Dates.DayName(day), Time(opens), Time(closes)));
             }
         }
         return problems;
@@ -99,12 +100,12 @@ public static class UsualWeekRules
         ArgumentNullException.ThrowIfNull(days);
         if (days.Count == 0)
         {
-            return "No days";
+            return Words.Of("No days");
         }
         return string.Join("; ", days
             .GroupBy(d => (d.Arrives, d.Leaves))
             .OrderBy(g => Position(g.First().Day))
-            .Select(g => $"{Days(g.Select(d => d.Day).OrderBy(d => Position(d)).ToList())}, {Time(g.Key.Arrives)} to {Time(g.Key.Leaves)}"));
+            .Select(g => Words.Of("{0}, {1} to {2}", Days(g.Select(d => d.Day).OrderBy(d => Position(d)).ToList()), Time(g.Key.Arrives), Time(g.Key.Leaves))));
     }
 
     /// <summary>Whether the child is expected at a local time on a day: from arriving until leaving.</summary>
@@ -120,9 +121,9 @@ public static class UsualWeekRules
         var first = Position(days[0]);
         if (days.Count >= 3 && days.Select((d, i) => Position(d) == first + i).All(x => x))
         {
-            return $"{days[0]} to {days[^1]}";
+            return Words.Of("{0} to {1}", Dates.DayName(days[0]), Dates.DayName(days[^1]));
         }
-        return days.Count == 1 ? $"{days[0]}" : $"{string.Join(", ", days.Take(days.Count - 1))} and {days[^1]}";
+        return days.Count == 1 ? Dates.DayName(days[0]) : Words.Of("{0} and {1}", string.Join(", ", days.Take(days.Count - 1).Select(Dates.DayName)), Dates.DayName(days[^1]));
     }
 
     /// <summary>Where a day falls in the week, Monday first.</summary>

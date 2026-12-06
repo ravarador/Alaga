@@ -6,29 +6,29 @@
 @* Milestone 4.3, task 2. The organisation dashboard: each centre the person manages, side by
    side, so an owner or regional manager can compare them. Nothing here is stored. *@
 
-<PageTitle>Centres · @Product.Name</PageTitle>
-<h1>Centres</h1>
+<PageTitle>@L["Centres"] · @Product.Name</PageTitle>
+<h1>@L["Centres"]</h1>
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="overview-none">There are no centres you manage.</p>
+    <p data-testid="overview-none">@L["There are no centres you manage."]</p>
 }
 else
 {
-    <p class="lead">Each centre you manage, side by side. Ratios are this month's, checked every 15 minutes through the opening hours from the attendance kept; records to follow up are the inspection dashboard's, for the 30 days to today.</p>
+    <p class="lead">@L["Each centre you manage, side by side. Ratios are this month's, checked every 15 minutes through the opening hours from the attendance kept; records to follow up are the inspection dashboard's, for the 30 days to today."]</p>
     <table class="overview" data-testid="overview">
         <thead>
             <tr>
-                <th scope="col">Centre</th>
-                <th scope="col">Enrollment</th>
-                <th scope="col">Ratios this month</th>
-                <th scope="col">Staff checks missing or expired</th>
-                <th scope="col">Records to follow up</th>
-                <th scope="col">Balances</th>
+                <th scope="col">@L["Centre"]</th>
+                <th scope="col">@L["Enrollment"]</th>
+                <th scope="col">@L["Ratios this month"]</th>
+                <th scope="col">@L["Staff checks missing or expired"]</th>
+                <th scope="col">@L["Records to follow up"]</th>
+                <th scope="col">@L["Balances"]</th>
             </tr>
         </thead>
         <tbody>
@@ -40,7 +40,7 @@ else
                         @centre.PlacesText
                         @if (centre.StartingLater > 0)
                         {
-                            <span class="muted">, @centre.StartingLater to start</span>
+                            <span class="muted">@L[", {0} to start", centre.StartingLater]</span>
                         }
                     </td>
                     <td data-testid="overview-ratio" class="@(centre.Ratio.Over > 0 ? "warn" : "")">@centre.Ratio.Text</td>
@@ -48,14 +48,14 @@ else
                     <td data-testid="overview-gaps">
                         @if (centre.InspectionGaps == 0)
                         {
-                            <span>None</span>
+                            <span>@L["None"]</span>
                         }
                         else
                         {
                             <a href="@($"/app/inspection?centre={centre.CentreId}")" class="warn">@centre.InspectionGaps</a>
                         }
                     </td>
-                    <td class="muted" data-testid="overview-balance">With invoicing</td>
+                    <td class="muted" data-testid="overview-balance">@L["With invoicing"]</td>
                 </tr>
             }
         </tbody>

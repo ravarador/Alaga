@@ -9,7 +9,7 @@
 @* Milestone 0.3, task 5: the owner names the organisation and its centres. Centres are in
    Ontario for now: its rule pack is the only one loaded. *@
 
-<PageTitle>Organisation · @Product.Name</PageTitle>
+<PageTitle>@L["Organisation"] · @Product.Name</PageTitle>
 <h1>Organisation</h1>
 
 @if (status is not null)
@@ -223,8 +223,8 @@ else
 
     private sealed class NameForm
     {
-        [Required(ErrorMessage = "Enter a name.")]
-        [StringLength(SetupService.MaxNameLength, ErrorMessage = "Keep the name under 200 characters.")]
+        [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterAName))]
+        [StringLength(SetupService.MaxNameLength, ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.KeepTheNameUnder200Characters))]
         public string Name { get; set; } = "";
     }
 }

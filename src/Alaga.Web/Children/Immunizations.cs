@@ -2,6 +2,7 @@ using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Children;
 
@@ -31,9 +32,9 @@ public sealed record ImmunizationState(ImmunizationAlert Alert, string Text)
     /// <summary>The short flag for lists, or null when there is nothing to flag.</summary>
     public string? Flag => Alert switch
     {
-        ImmunizationAlert.Missing => "No immunization record",
-        ImmunizationAlert.Overdue => "Immunization record overdue",
-        ImmunizationAlert.DueSoon => "Immunization record due soon",
+        ImmunizationAlert.Missing => Words.Of("No immunization record"),
+        ImmunizationAlert.Overdue => Words.Of("Immunization record overdue"),
+        ImmunizationAlert.DueSoon => Words.Of("Immunization record due soon"),
         _ => null,
     };
 }
@@ -64,10 +65,10 @@ public static class ImmunizationRules
     /// <summary>How each status is called.</summary>
     public static string Describe(ImmunizationStatus status) => status switch
     {
-        ImmunizationStatus.Record => "Immunization record",
-        ImmunizationStatus.MedicalExemption => "Medical exemption",
-        ImmunizationStatus.ConscienceExemption => "Exemption for conscience or religious belief",
-        ImmunizationStatus.AttendsSchool => "Attends school",
+        ImmunizationStatus.Record => Words.Of("Immunization record"),
+        ImmunizationStatus.MedicalExemption => Words.Of("Medical exemption"),
+        ImmunizationStatus.ConscienceExemption => Words.Of("Exemption for conscience or religious belief"),
+        ImmunizationStatus.AttendsSchool => Words.Of("Attends school"),
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
@@ -81,27 +82,27 @@ public static class ImmunizationRules
         var problems = new List<string>();
         if (!Enum.IsDefined(status))
         {
-            problems.Add("Choose what the centre received.");
+            problems.Add(Words.Of("Choose what the centre received."));
         }
         if (receivedOn is null)
         {
-            problems.Add("Enter the day the centre received it.");
+            problems.Add(Words.Of("Enter the day the centre received it."));
         }
         else if (receivedOn > today)
         {
-            problems.Add("The day received can't be in the future.");
+            problems.Add(Words.Of("The day received can't be in the future."));
         }
         if (nextDueOn is not null && status != ImmunizationStatus.Record)
         {
-            problems.Add("Only an immunization record has an update due.");
+            problems.Add(Words.Of("Only an immunization record has an update due."));
         }
         else if (nextDueOn is { } due && receivedOn is { } received && due <= received)
         {
-            problems.Add("The updated record must be due after the day received.");
+            problems.Add(Words.Of("The updated record must be due after the day received."));
         }
         if (note?.Trim().Length > ImmunizationRecord.MaxNoteLength)
         {
-            problems.Add($"The note can be at most {ImmunizationRecord.MaxNoteLength} characters.");
+            problems.Add(Words.Of("The note can be at most {0} characters.", ImmunizationRecord.MaxNoteLength));
         }
         return problems;
     }
@@ -114,27 +115,27 @@ public static class ImmunizationRules
             if (startDate is { } start && start > today)
             {
                 return new(start.DayNumber - today.DayNumber <= DueSoonDays ? ImmunizationAlert.DueSoon : ImmunizationAlert.None,
-                    $"No immunization record or exemption yet: needed before the first day, {Day(start)}.");
+                    Words.Of("No immunization record or exemption yet: needed before the first day, {0}.", Day(start)));
             }
             return new(ImmunizationAlert.Missing,
-                "No immunization record or exemption on file. O. Reg. 137/15, s. 35 asks for one before a child starts.");
+                Words.Of("No immunization record or exemption on file. O. Reg. 137/15, s. 35 asks for one before a child starts."));
         }
         var received = Day(latest.ReceivedOn);
         return latest.Status switch
         {
             ImmunizationStatus.Record when latest.NextDueOn is { } due && due <= today =>
-                new(ImmunizationAlert.Overdue, $"Updated immunization record overdue since {Day(due)}: ask the family for it. Last record received {received}."),
+                new(ImmunizationAlert.Overdue, Words.Of("Updated immunization record overdue since {0}: ask the family for it. Last record received {1}.", Day(due), received)),
             ImmunizationStatus.Record when latest.NextDueOn is { } due && due.DayNumber - today.DayNumber <= DueSoonDays =>
-                new(ImmunizationAlert.DueSoon, $"Updated immunization record due {Day(due)}. Last record received {received}."),
+                new(ImmunizationAlert.DueSoon, Words.Of("Updated immunization record due {0}. Last record received {1}.", Day(due), received)),
             ImmunizationStatus.Record when latest.NextDueOn is { } due =>
-                new(ImmunizationAlert.None, $"Immunization record received {received}. Updated record due {Day(due)}."),
+                new(ImmunizationAlert.None, Words.Of("Immunization record received {0}. Updated record due {1}.", received, Day(due))),
             ImmunizationStatus.Record =>
-                new(ImmunizationAlert.None, $"Immunization record received {received}. No update due before school."),
+                new(ImmunizationAlert.None, Words.Of("Immunization record received {0}. No update due before school.", received)),
             ImmunizationStatus.MedicalExemption =>
-                new(ImmunizationAlert.None, $"Medical exemption: the Statement of Medical Exemption was received {received}."),
+                new(ImmunizationAlert.None, Words.Of("Medical exemption: the Statement of Medical Exemption was received {0}.", received)),
             ImmunizationStatus.ConscienceExemption =>
-                new(ImmunizationAlert.None, $"Exemption for conscience or religious belief: the statement was received {received}."),
-            _ => new(ImmunizationAlert.None, "Attends school, so s. 35(1) doesn't apply."),
+                new(ImmunizationAlert.None, Words.Of("Exemption for conscience or religious belief: the statement was received {0}.", received)),
+            _ => new(ImmunizationAlert.None, Words.Of("Attends school, so s. 35(1) doesn't apply.")),
         };
     }
 
@@ -153,5 +154,5 @@ public static class ImmunizationRules
                 g => g.OrderBy(r => r.RecordedAtUtc).ThenBy(r => r.Id).Select(r => new ImmunizationRow(r.Status, r.ReceivedOn, r.NextDueOn, r.Note, r.RecordedAtUtc, r.RecordedByName)).Last());
     }
 
-    private static string Day(DateOnly day) => day.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+    private static string Day(DateOnly day) => Dates.Format(day, "MMMM d, yyyy");
 }

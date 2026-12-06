@@ -4,6 +4,7 @@ using Alaga.Data.Rules;
 using Alaga.Web.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Setup;
 
@@ -27,11 +28,11 @@ public sealed record RoomRow(
     TimeOnly? RestPeriodStartsAt = null, int? RestPeriodMinutes = null, int? SleepCheckMinutes = null)
 {
     /// <summary>"Every 15 minutes", or null when the room has no timed sleep checks (Milestone 1.6, task 3).</summary>
-    public string? SleepCheckText => SleepCheckMinutes is { } minutes ? $"Every {minutes} minutes" : null;
+    public string? SleepCheckText => SleepCheckMinutes is { } minutes ? Words.Of("Every {0} minutes", minutes) : null;
 
     /// <summary>"1:00 PM to 3:00 PM", or null when the room has no rest period.</summary>
     public string? RestPeriodText => RestPeriodStartsAt is { } start && RestPeriodMinutes is { } minutes
-        ? $"{start:h:mm tt} to {start.AddMinutes(minutes):h:mm tt}"
+        ? Words.Of("{0} to {1}", Dates.Format(start, "h:mm tt"), Dates.Format(start.AddMinutes(minutes), "h:mm tt"))
         : null;
 }
 
@@ -70,7 +71,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     public async Task RenameOrganisationAsync(string name, CancellationToken cancellationToken = default)
     {
         RequireOwner();
-        var cleaned = CleanName(name, "the organisation");
+        var cleaned = CleanName(name, Words.Of("the organisation"));
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var organisation = await db.Organisations.SingleAsync(cancellationToken);
         organisation.Name = cleaned;
@@ -80,13 +81,13 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     public async Task<Guid> AddCentreAsync(string name, CancellationToken cancellationToken = default)
     {
         RequireOwner();
-        var cleaned = CleanName(name, "the centre");
+        var cleaned = CleanName(name, Words.Of("the centre"));
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var organisationId = db.TenantScope.OrganisationId
-            ?? throw new SetupRefusedException("Your account isn't part of an organisation.");
+            ?? throw new SetupRefusedException(Words.Of("Your account isn't part of an organisation."));
         if (await db.Centres.AnyAsync(c => c.Name == cleaned, cancellationToken))
         {
-            throw new SetupRefusedException($"There's already a centre called \"{cleaned}\".");
+            throw new SetupRefusedException(Words.Of("There's already a centre called \"{0}\".", cleaned));
         }
 
         var centre = new Centre
@@ -105,13 +106,13 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     public async Task RenameCentreAsync(Guid centreId, string name, CancellationToken cancellationToken = default)
     {
         RequireOwner();
-        var cleaned = CleanName(name, "the centre");
+        var cleaned = CleanName(name, Words.Of("the centre"));
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new SetupRefusedException("That centre wasn't found.");
+            ?? throw new SetupRefusedException(Words.Of("That centre wasn't found."));
         if (await db.Centres.AnyAsync(c => c.Id != centreId && c.Name == cleaned, cancellationToken))
         {
-            throw new SetupRefusedException($"There's already a centre called \"{cleaned}\".");
+            throw new SetupRefusedException(Words.Of("There's already a centre called \"{0}\".", cleaned));
         }
         centre.Name = cleaned;
         await db.SaveChangesAsync(cancellationToken);
@@ -137,7 +138,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.Include(c => c.Rooms).SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new SetupRefusedException("That centre wasn't found.");
+            ?? throw new SetupRefusedException(Words.Of("That centre wasn't found."));
         foreach (var room in centre.Rooms.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             if (OpeningHours.CheckRestPeriod(room.AgeGroup, room.RestPeriodStartsAt, room.RestPeriodMinutes, opensAt, closesAt, isOpen24Hours) is not null)
@@ -156,9 +157,9 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     {
         var zone = OpeningHours.TimeZones.FirstOrDefault(z => z.Id == timeZoneId).Name ?? timeZoneId;
         var shortZone = zone.Split(" (")[0];
-        return isOpen24Hours ? $"Open 24 hours, {shortZone}"
-            : opensAt is { } opens && closesAt is { } closes ? $"{opens:h:mm tt} to {closes:h:mm tt}, {shortZone}"
-            : "Not set";
+        return isOpen24Hours ? Words.Of("Open 24 hours, {0}", shortZone)
+            : opensAt is { } opens && closesAt is { } closes ? Words.Of("{0} to {1}, {2}", Dates.Format(opens, "h:mm tt"), Dates.Format(closes, "h:mm tt"), shortZone)
+            : Words.Of("Not set");
     }
 
     /// <summary>The centres this person may see rooms for, each with its rooms and their rules.</summary>
@@ -194,7 +195,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     /// <summary>The warnings a room with this capacity and rule would show, before it is saved.</summary>
     public static IReadOnlyList<string> WarningsFor(int licensedCapacity, RatioRule? rule) =>
         rule is null
-            ? ["No ratio rule covers this age group in this centre's province today. Check the room's setup."]
+            ? [Words.Of("No ratio rule covers this age group in this centre's province today. Check the room's setup.")]
             : RoomCheck.Warnings(licensedCapacity, rule);
 
     /// <summary>The rule an age group gets at a centre today, for showing it while a room is being set up.</summary>
@@ -217,11 +218,11 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     {
         CheckSleepChecks(sleepCheckMinutes);
         RequireRoomManager(centreId);
-        var cleaned = CleanName(name, "the room");
+        var cleaned = CleanName(name, Words.Of("the room"));
         CheckCapacity(licensedCapacity);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new SetupRefusedException("That centre wasn't found.");
+            ?? throw new SetupRefusedException(Words.Of("That centre wasn't found."));
         CheckRestPeriod(centre, ageGroup, restPeriodStartsAt, restPeriodMinutes);
 
         var room = new Room
@@ -249,11 +250,11 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         int? sleepCheckMinutes = null)
     {
         CheckSleepChecks(sleepCheckMinutes);
-        var cleaned = CleanName(name, "the room");
+        var cleaned = CleanName(name, Words.Of("the room"));
         CheckCapacity(licensedCapacity);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var room = await db.Rooms.Include(r => r.Centre).SingleOrDefaultAsync(r => r.Id == roomId, cancellationToken)
-            ?? throw new SetupRefusedException("That room wasn't found.");
+            ?? throw new SetupRefusedException(Words.Of("That room wasn't found."));
         RequireRoomManager(room.CentreId);
         CheckRestPeriod(room.Centre, ageGroup, restPeriodStartsAt, restPeriodMinutes);
 
@@ -275,7 +276,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
         {
             // 2601 and 2627: SQL Server's duplicate-key errors, here the one-name-per-centre index.
-            throw new SetupRefusedException($"This centre already has a room called \"{name}\".");
+            throw new SetupRefusedException(Words.Of("This centre already has a room called \"{0}\".", name));
         }
     }
 
@@ -285,7 +286,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     {
         if (!SetupAccess.CanManageOrganisation(currentUser.User))
         {
-            throw new SetupRefusedException("Only the organisation's owner can change this.");
+            throw new SetupRefusedException(Words.Of("Only the organisation's owner can change this."));
         }
     }
 
@@ -293,7 +294,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     {
         if (!SetupAccess.CanManageRooms(currentUser.User, centreId))
         {
-            throw new SetupRefusedException("You can't change rooms at that centre.");
+            throw new SetupRefusedException(Words.Of("You can't change rooms at that centre."));
         }
     }
 
@@ -318,11 +319,11 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         var cleaned = name?.Trim() ?? "";
         if (cleaned.Length == 0)
         {
-            throw new SetupRefusedException($"Enter a name for {what}.");
+            throw new SetupRefusedException(Words.Of("Enter a name for {0}.", what));
         }
         if (cleaned.Length > MaxNameLength)
         {
-            throw new SetupRefusedException($"The name is too long. Keep it under {MaxNameLength} characters.");
+            throw new SetupRefusedException(Words.Of("The name is too long. Keep it under {0} characters.", MaxNameLength));
         }
         return cleaned;
     }
@@ -331,7 +332,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     {
         if (licensedCapacity is < 1 or > MaxLicensedCapacity)
         {
-            throw new SetupRefusedException($"Enter the licensed capacity, from 1 to {MaxLicensedCapacity}.");
+            throw new SetupRefusedException(Words.Of("Enter the licensed capacity, from 1 to {0}.", MaxLicensedCapacity));
         }
     }
 }

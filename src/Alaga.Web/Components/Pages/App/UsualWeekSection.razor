@@ -6,10 +6,10 @@
    record a new week from a given day. The staff schedule is checked against it. *@
 
 <section aria-labelledby="usual-week-heading" data-testid="child-usual-week">
-    <h2 id="usual-week-heading">Usual week</h2>
+    <h2 id="usual-week-heading">@L["Usual week"]</h2>
     @if (week is null)
     {
-        <p class="muted">Loading the usual week…</p>
+        <p class="muted">@L["Loading the usual week…"]</p>
     }
     else
     {
@@ -19,22 +19,22 @@
         }
         else
         {
-            <p data-testid="usual-week-current">No usual week on file, so the staff schedule can't count @week.ChildName.</p>
+            <p data-testid="usual-week-current">@L["No usual week on file, so the staff schedule can't count {0}.", week.ChildName]</p>
         }
         @if (week.Next is { } next)
         {
-            <p data-testid="usual-week-next">From @UsualWeekRules.Day(next.StartsOn): @UsualWeekRules.Describe(next.Days).</p>
+            <p data-testid="usual-week-next">@L["From {0}: {1}.", UsualWeekRules.Day(next.StartsOn), UsualWeekRules.Describe(next.Days)]</p>
         }
         @if (week.History.Count > 0)
         {
             <details data-testid="usual-week-history">
-                <summary>Everything recorded (@week.History.Count)</summary>
+                <summary>@L["Everything recorded ({0})", week.History.Count]</summary>
                 <ul class="consent-history">
                     @foreach (var row in week.History)
                     {
                         <li>
-                            From @UsualWeekRules.Day(row.StartsOn): @UsualWeekRules.Describe(row.Days).
-                            Recorded @Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc) by @row.RecordedByName
+                            @L["From {0}: {1}.", UsualWeekRules.Day(row.StartsOn), UsualWeekRules.Describe(row.Days)]
+                            @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc), row.RecordedByName]
                         </li>
                     }
                 </ul>
@@ -46,13 +46,13 @@
         }
         @if (week.CanManage)
         {
-            <h3>Record a usual week</h3>
+            <h3>@L["Record a usual week"]</h3>
             <div class="usual-week-form" data-testid="usual-week-form">
-                <label for="usual-week-starts">Starting on</label>
+                <label for="usual-week-starts">@L["Starting on"]</label>
                 <input id="usual-week-starts" type="date" value="@DateText(startsOn)" @onchange="e => startsOn = ParseDate(e.Value)" disabled="@busy" />
                 <table>
                     <thead>
-                        <tr><th scope="col">Day</th><th scope="col">Arrives</th><th scope="col">Leaves</th></tr>
+                        <tr><th scope="col">@L["Day"]</th><th scope="col">@L["Arrives"]</th><th scope="col">@L["Leaves"]</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var day in UsualWeekRules.Week)
@@ -60,7 +60,7 @@
                             var input = days[day];
                             <tr data-testid="usual-week-day">
                                 <th scope="row">
-                                    <label><input type="checkbox" checked="@input.Comes" @onchange="e => Toggle(day, e.Value is true)" disabled="@busy" /> @day</label>
+                                    <label><input type="checkbox" checked="@input.Comes" @onchange="e => Toggle(day, e.Value is true)" disabled="@busy" /> @Dates.DayName(day)</label>
                                 </th>
                                 <td>
                                     <input type="time" aria-label="@($"{day}: arrives")" value="@TimeText(input.Arrives)" @onchange="e => SetArrives(day, e.Value)" disabled="@(busy || !input.Comes)" />
@@ -82,7 +82,7 @@
                     </ul>
                 }
                 <div class="actions">
-                    <button type="button" @onclick="RecordAsync" disabled="@busy">Save the usual week</button>
+                    <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Save the usual week"]</button>
                 </div>
             </div>
         }
@@ -140,7 +140,7 @@
                 var recordedFrom = startsOn!.Value;
                 week = await Schedules.ForAsync(ChildId);
                 Reset();
-                status = $"Saved the usual week from {UsualWeekRules.Day(recordedFrom)}.";
+                status = Words.Of("Saved the usual week from {0}.", UsualWeekRules.Day(recordedFrom));
             }
         }
         finally

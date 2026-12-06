@@ -17,8 +17,8 @@ public sealed record CentreOverview(
 {
     /// <summary>"12 of 15 places", or "No rooms yet".</summary>
     public string PlacesText => LicensedPlaces == 0
-        ? $"{Enrolled} enrolled, no rooms yet"
-        : $"{Enrolled} of {LicensedPlaces} places ({(int)Math.Round(100.0 * Enrolled / LicensedPlaces)}%)";
+        ? Alaga.Ratios.Localization.Words.Of("{0} enrolled, no rooms yet", Enrolled)
+        : Alaga.Ratios.Localization.Words.Of("{0} of {1} places ({2}%)", Enrolled, LicensedPlaces, (int)Math.Round(100.0 * Enrolled / LicensedPlaces));
 }
 
 /// <summary>

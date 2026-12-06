@@ -1,6 +1,6 @@
 @page "/app/billing"
 @attribute [Authorize(Policy = AppAreas.BillingPolicy)]
 
-<PageTitle>Billing · @Product.Name</PageTitle>
+<PageTitle>@L["Billing"] · @Product.Name</PageTitle>
 <h1>Billing</h1>
 <ComingLater What="Invoices and payments" Milestone="2.2" />

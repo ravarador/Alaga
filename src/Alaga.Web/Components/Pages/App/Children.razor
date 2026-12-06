@@ -9,25 +9,25 @@
    flag for anyone who may not pick them up. Educators see their centres' children; owners,
    regional managers and directors also add them. A parent's own page arrives in task 6. *@
 
-<PageTitle>Children · @Product.Name</PageTitle>
-<h1>Children</h1>
+<PageTitle>@L["Children"] · @Product.Name</PageTitle>
+<h1>@L["Children"]</h1>
 @if (!onlyParent && alsoParent)
 {
-    <p data-testid="own-children-link"><a href="@AppAreas.FamilyPath.TrimStart('/')">Your own children's pages</a></p>
+    <p data-testid="own-children-link"><a href="@AppAreas.FamilyPath.TrimStart('/')">@L["Your own children's pages"]</a></p>
 }
 
 @if (onlyParent)
 {
     @* A parent's own pages are server-rendered (task 6); the redirect in OnInitializedAsync takes them there. *@
-    <p><a href="@AppAreas.FamilyPath.TrimStart('/')">Your children</a></p>
+    <p><a href="@AppAreas.FamilyPath.TrimStart('/')">@L["Your children"]</a></p>
 }
 else if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="no-centres">There are no centres you can see children at.</p>
+    <p data-testid="no-centres">@L["There are no centres you can see children at."]</p>
 }
 else
 {
@@ -43,12 +43,12 @@ else
             {
                 @* Milestone 2.6, task 3: O. Reg. 137/15, s. 35. *@
                 <p class="immunization-summary" role="note" data-testid="immunization-summary">
-                    @(needed == 1 ? "1 child needs" : $"{needed} children need") an immunization record or exemption now: see "No immunization record" and "Immunization record overdue" below.
+                    @(needed == 1 ? L["1 child needs an immunization record or exemption now: see \"No immunization record\" and \"Immunization record overdue\" below."] : L["{0} children need an immunization record or exemption now: see \"No immunization record\" and \"Immunization record overdue\" below.", needed])
                 </p>
             }
             @if (centre.Rooms.All(r => r.Children.Count == 0))
             {
-                <p data-testid="no-children">No children yet.</p>
+                <p data-testid="no-children">@L["No children yet."]</p>
             }
             @foreach (var room in centre.Rooms.Where(r => r.Children.Count > 0))
             {
@@ -79,8 +79,8 @@ else
     @if (manageable.Count > 0)
     {
         <section class="child-form">
-            <h2>Add a child</h2>
-            <p><a href="app/children/import" data-testid="import-link">Import children from a spreadsheet</a></p>
+            <h2>@L["Add a child"]</h2>
+            <p><a href="app/children/import" data-testid="import-link">@L["Import children from a spreadsheet"]</a></p>
             @if (error is not null)
             {
                 <p class="error" role="alert" data-testid="child-error">@error</p>
@@ -90,7 +90,7 @@ else
 
                 @if (manageable.Count > 1)
                 {
-                    <label for="child-centre">Centre</label>
+                    <label for="child-centre">@L["Centre"]</label>
                     <InputSelect id="child-centre" Value="Input.CentreId" ValueChanged="(Guid id) => ChooseCentre(id)" ValueExpression="() => Input.CentreId">
                         @foreach (var centre in manageable)
                         {
@@ -99,35 +99,35 @@ else
                     </InputSelect>
                 }
 
-                <label for="child-room">Room</label>
+                <label for="child-room">@L["Room"]</label>
                 <InputSelect id="child-room" @bind-Value="Input.RoomId">
-                    <option value="">No room yet</option>
+                    <option value="">@L["No room yet"]</option>
                     @foreach (var room in RoomsOfChosenCentre)
                     {
                         <option value="@room.Id">@room.Name</option>
                     }
                 </InputSelect>
 
-                <label for="child-first-name">First name</label>
+                <label for="child-first-name">@L["First name"]</label>
                 <InputText id="child-first-name" @bind-Value="Input.FirstName" autocomplete="off" />
                 <ValidationMessage For="() => Input.FirstName" />
 
-                <label for="child-last-name">Last name</label>
+                <label for="child-last-name">@L["Last name"]</label>
                 <InputText id="child-last-name" @bind-Value="Input.LastName" autocomplete="off" />
                 <ValidationMessage For="() => Input.LastName" />
 
-                <label for="child-preferred-name">Goes by <span class="optional">(optional)</span></label>
+                <label for="child-preferred-name">@L["Goes by"] <span class="optional">@L["(optional)"]</span></label>
                 <InputText id="child-preferred-name" @bind-Value="Input.PreferredName" autocomplete="off" />
 
-                <label for="child-dob">Date of birth</label>
+                <label for="child-dob">@L["Date of birth"]</label>
                 <InputDate id="child-dob" @bind-Value="Input.DateOfBirth" />
                 <ValidationMessage For="() => Input.DateOfBirth" />
 
-                <label for="child-start">First day <span class="optional">(optional)</span></label>
+                <label for="child-start">@L["First day"] <span class="optional">@L["(optional)"]</span></label>
                 <InputDate id="child-start" @bind-Value="Input.StartDate" />
 
                 <div class="actions">
-                    <button type="submit" disabled="@busy">Add child</button>
+                    <button type="submit" disabled="@busy">@L["Add child"]</button>
                 </div>
             </EditForm>
         </section>
@@ -197,18 +197,18 @@ else
 
         public Guid? RoomId { get; set; }
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's first name.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterFirstName))]
         [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
         public string FirstName { get; set; } = "";
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's last name.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterLastName))]
         [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
         public string LastName { get; set; } = "";
 
         [System.ComponentModel.DataAnnotations.StringLength(Alaga.Data.Entities.Child.MaxNameLength)]
         public string? PreferredName { get; set; }
 
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the child's date of birth.")]
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterDateOfBirth))]
         public DateOnly? DateOfBirth { get; set; }
 
         public DateOnly? StartDate { get; set; }

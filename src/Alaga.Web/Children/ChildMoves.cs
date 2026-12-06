@@ -9,6 +9,7 @@ using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
 using Alaga.Web.Reports;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Children;
 
@@ -27,10 +28,10 @@ public sealed record ChildMoveRow(
 
     /// <summary>"Moved from North to East (Cubs) on December 1, 2026", "Moving to …", or "… cancelled".</summary>
     public string Text => MovedAtUtc is not null
-        ? $"Moved from {FromCentre} to {ToCentre} ({ToRoom}) on {ChildMoveRules.Day(MovesOn)}"
+        ? Words.Of("Moved from {0} to {1} ({2}) on {3}", FromCentre, ToCentre, ToRoom, ChildMoveRules.Day(MovesOn))
         : CancelledAtUtc is not null
-            ? $"Move from {FromCentre} to {ToCentre} on {ChildMoveRules.Day(MovesOn)} cancelled by {CancelledByName}"
-            : $"Moving from {FromCentre} to {ToCentre} ({ToRoom}) on {ChildMoveRules.Day(MovesOn)}";
+            ? Words.Of("Move from {0} to {1} on {2} cancelled by {3}", FromCentre, ToCentre, ChildMoveRules.Day(MovesOn), CancelledByName)
+            : Words.Of("Moving from {0} to {1} ({2}) on {3}", FromCentre, ToCentre, ToRoom, ChildMoveRules.Day(MovesOn));
 }
 
 /// <summary>A child's moves between centres, as their page shows them.</summary>
@@ -44,7 +45,7 @@ public sealed record ChildMoves(
 /// </summary>
 public static class ChildMoveRules
 {
-    public static string Day(DateOnly day) => day.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+    public static string Day(DateOnly day) => Dates.Format(day, "MMMM d, yyyy");
 
     /// <summary>What is wrong with a move to record, or nothing.</summary>
     /// <param name="today">Today at the new centre, in its time zone.</param>
@@ -53,23 +54,23 @@ public static class ChildMoveRules
         var problems = new List<string>();
         if (toCentreId is null)
         {
-            problems.Add("Choose the centre the child moves to.");
+            problems.Add(Words.Of("Choose the centre the child moves to."));
         }
         else if (toCentreId == currentCentreId)
         {
-            problems.Add("The child is already at that centre.");
+            problems.Add(Words.Of("The child is already at that centre."));
         }
         if (toRoomId is null)
         {
-            problems.Add("Choose the room at the new centre.");
+            problems.Add(Words.Of("Choose the room at the new centre."));
         }
         if (movesOn is null)
         {
-            problems.Add("Enter the first day at the new centre.");
+            problems.Add(Words.Of("Enter the first day at the new centre."));
         }
         else if (movesOn < today)
         {
-            problems.Add("The first day at the new centre can't be in the past.");
+            problems.Add(Words.Of("The first day at the new centre can't be in the past."));
         }
         return problems;
     }
@@ -148,7 +149,7 @@ public sealed class ChildMoveService(
             : null;
         if (toCentreId is not null && destination is null)
         {
-            return ["That centre wasn't found."];
+            return [Words.Of("That centre wasn't found.")];
         }
         var today = TodayAt(destination?.TimeZoneId ?? child.Centre.TimeZoneId);
         var problems = ChildMoveRules.Check(child.CentreId, toCentreId, toRoomId, movesOn, today);
@@ -158,7 +159,7 @@ public sealed class ChildMoveService(
         }
         if (!await db.Rooms.AnyAsync(r => r.Id == toRoomId && r.CentreId == toCentreId, cancellationToken))
         {
-            return ["Choose a room at the new centre."];
+            return [Words.Of("Choose a room at the new centre.")];
         }
         if (await db.ChildMoves.AnyAsync(m => m.ChildId == childId && m.MovedAtUtc == null && m.CancelledAtUtc == null, cancellationToken))
         {
@@ -168,7 +169,7 @@ public sealed class ChildMoveService(
         var dueNow = ChildMoveRules.IsDue(movesOn!.Value, today);
         if (dueNow && await IsCheckedInAsync(db, child, now, cancellationToken))
         {
-            return [$"{child.DisplayName} is checked in at {child.Centre.Name} now. Check them out first, or choose a later day."];
+            return [Words.Of("{0} is checked in at {1} now. Check them out first, or choose a later day.", child.DisplayName, child.Centre.Name)];
         }
         var name = AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } shown ? shown : "Someone";
         var move = new ChildMove
@@ -205,7 +206,7 @@ public sealed class ChildMoveService(
         var move = await db.ChildMoves.SingleOrDefaultAsync(m => m.Id == moveId, cancellationToken);
         if (move is null || !ChildrenAccess.CanSee(currentUser.User, move.FromCentreId))
         {
-            return "That move wasn't found.";
+            return Words.Of("That move wasn't found.");
         }
         if (!ChildrenAccess.CanManage(currentUser.User, move.FromCentreId) || !ChildrenAccess.CanManage(currentUser.User, move.ToCentreId))
         {
@@ -213,7 +214,7 @@ public sealed class ChildMoveService(
         }
         if (!move.IsPending)
         {
-            return move.MovedAtUtc is not null ? "The child has already moved." : "That move was already cancelled.";
+            return move.MovedAtUtc is not null ? Words.Of("The child has already moved.") : Words.Of("That move was already cancelled.");
         }
         var name = AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } shown ? shown : "Someone";
         move.CancelledAtUtc = time.GetUtcNow();

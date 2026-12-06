@@ -1,5 +1,6 @@
 using Alaga.Data;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Children;
 
@@ -30,8 +31,8 @@ public static class PhotoConsents
     /// <summary>How the answer reads on screen: "Given by Ana Santos" or "Declined by Ana Santos", or none yet.</summary>
     public static string Text(PhotoConsentRow? answer) => answer switch
     {
-        null => "Not asked yet: photos of this child aren't shared.",
-        { IsGiven: true } => $"Given by {answer.GivenBy}: photos may be shared with the families of the children in them.",
-        _ => $"Declined by {answer.GivenBy}: photos of this child aren't shared.",
+        null => Words.Of("Not asked yet: photos of this child aren't shared."),
+        { IsGiven: true } => Words.Of("Given by {0}: photos may be shared with the families of the children in them.", answer.GivenBy),
+        _ => Words.Of("Declined by {0}: photos of this child aren't shared.", answer.GivenBy),
     };
 }
