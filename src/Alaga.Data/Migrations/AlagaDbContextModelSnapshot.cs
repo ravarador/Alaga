@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206173416_InquiryLanguage";
+    public override string LastMigrationId => "20261206224551_SupportSessions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3470,6 +3470,84 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SupplyAlertSends");
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.SupportSession", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("EndedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("EndedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset>("EndsAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("OpenedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("SupportName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("SupportUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OpenedAtUtc");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "EndsAtUtc")
+                    .HasFilter("[EndedAtUtc] IS NULL");
+
+                b.HasIndex("SupportUserId", "EndsAtUtc")
+                    .HasFilter("[EndedAtUtc] IS NULL");
+
+                b.ToTable("SupportSessions", t =>
+                    {
+                        t.HasTrigger("TR_SupportSessions_Stays");
+
+                        t.HasCheckConstraint("CK_SupportSessions_Ended", "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND LEN([EndedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_SupportSessions_EndsAfterOpening", "[EndsAtUtc] > [OpenedAtUtc]");
+
+                        t.HasCheckConstraint("CK_SupportSessions_Reason", "LEN([Reason]) > 0");
+
+                        t.HasCheckConstraint("CK_SupportSessions_SupportName", "LEN([SupportName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.SupportStaffMember", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("AddedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("UserId");
+
+                b.ToTable("SupportStaff");
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.TabletUnlock", b =>
             {
                 b.Property<Guid>("Id")
@@ -4978,6 +5056,41 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("OrganisationId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.SupportSession", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.AlagaUser", null)
+                    .WithMany()
+                    .HasForeignKey("SupportUserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", "Centre")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Centre");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.SupportStaffMember", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.AlagaUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.TabletUnlock", b =>

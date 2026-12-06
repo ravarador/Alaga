@@ -114,6 +114,13 @@ public class LocalizationTests
                 Alaga.Web.Reports.ReportSendService.NotAllowed,
                 Alaga.Web.Observations.ObservationService.NotFound,
                 Alaga.Web.Observations.ObservationService.AlreadyUsed,
+                // Milestone 4.5, task 1: the support console's messages.
+                Alaga.Web.Support.SupportRules.NotStaff,
+                Alaga.Web.Support.SupportRules.ChooseCentre,
+                Alaga.Web.Support.SupportRules.CentreNotFound,
+                Alaga.Web.Support.SupportRules.ReasonTooShort,
+                Alaga.Web.Support.SupportRules.ReasonTooLong,
+                Alaga.Web.Support.SupportRules.SessionLengthText,
             ])
             .Concat(Alaga.Data.Rules.OpeningHours.TimeZones.Select(z => z.Name))
             // Task 5c: the audit log's words chosen by value.

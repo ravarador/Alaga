@@ -97,6 +97,24 @@ public class DemoDataTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task FreshStart_HasASupportPerson_WithNoCustomerOfTheirOwn()
+    {
+        // Milestone 4.5, task 1: the demo's support person reaches a centre only through a support session.
+        await using var services = await CreateServicesAsync();
+        using var scope = services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AlagaUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+
+        var user = await userManager.FindByEmailAsync(DemoData.SupportEmail);
+
+        Assert.NotNull(user);
+        Assert.Equal((DemoData.SupportName, true), (user.DisplayName, user.EmailConfirmed));
+        Assert.True(await userManager.CheckPasswordAsync(user, DemoData.Password));
+        Assert.Empty(await db.RoleAssignments.Where(r => r.UserId == user.Id).ToListAsync());
+        Assert.True(await db.SupportStaff.AnyAsync(s => s.UserId == user.Id));
+    }
+
+    [Fact]
     public async Task FreshStart_HasSecondOrganisationWithItsOwnOwner()
     {
         await using var services = await CreateServicesAsync();

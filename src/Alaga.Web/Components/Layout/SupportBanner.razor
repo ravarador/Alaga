@@ -1,0 +1,62 @@
+@using System.Security.Claims
+@using Alaga.Data.Entities
+@using Alaga.Web.Identity
+@using Alaga.Web.Support
+@inject SupportService Support
+
+@* Milestone 4.5, task 1: while a support session is open, the centre's managers see who is in,
+   why, and until when, on every page; the support person sees that they are in a session, and
+   can end it. *@
+
+@if (mine is { } own)
+{
+    <div class="support-banner own" role="note" data-testid="support-banner-own">
+        <p>@L["You're in a support session at {0} until {1}. Everything you change is in its audit log under your name.", own.CentreName, Until(own)]</p>
+        <form action="@SupportClaims.EndPath" method="post">
+            <AntiforgeryToken />
+            <button type="submit" data-testid="support-end">@L["End the session"]</button>
+        </form>
+    </div>
+}
+else
+{
+    @foreach (var session in others)
+    {
+        <p class="support-banner" role="note" data-testid="support-banner">
+            @L["{0} from {1} support has a session open at {2} until {3}, for this reason: \"{4}\". Everything they change is in the audit log.", session.SupportName, Product.Name, session.CentreName, Until(session), session.Reason]
+        </p>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    private OpenSupportSession? mine;
+    private IReadOnlyList<OpenSupportSession> others = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        mine = null;
+        others = [];
+        var roles = AlagaClaims.RolesOf(User);
+        var sessionId = SupportClaims.SessionIdOf(User);
+        // Only the people a session concerns read the table: the support person, and the managers
+        // who see the audit log (owners for every centre, the others for their own centres).
+        if (sessionId is null && !AppAreas.AuditLog.Allows(User))
+        {
+            return;
+        }
+        var open = await Support.OpenHereAsync();
+        if (sessionId is { } id)
+        {
+            mine = open.FirstOrDefault(s => s.Id == id);
+            return;
+        }
+        var everyCentre = roles.Any(r => r.Role == Role.Owner);
+        var centres = roles.Where(r => r.Role is Role.RegionalManager or Role.Director && r.CentreId is not null).Select(r => r.CentreId!.Value).ToHashSet();
+        others = open.Where(s => everyCentre || centres.Contains(s.CentreId)).ToList();
+    }
+
+    private static string Until(OpenSupportSession session) =>
+        Dates.Format(TimeZoneInfo.ConvertTime(session.EndsAtUtc, TimeZoneInfo.FindSystemTimeZoneById(session.TimeZoneId)), "h:mm tt");
+}

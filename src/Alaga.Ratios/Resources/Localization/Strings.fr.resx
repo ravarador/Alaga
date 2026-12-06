@@ -190,6 +190,9 @@
   <data name="1 has no ministry report recorded." xml:space="preserve">
     <value>1 n'a aucune déclaration au ministère consignée.</value>
   </data>
+  <data name="1 hour" xml:space="preserve">
+    <value>1 heure</value>
+  </data>
   <data name="1 hour this week breaks a ratio with the shifts planned:" xml:space="preserve">
     <value>1 heure cette semaine ne respecte pas un ratio avec les quarts prévus :</value>
   </data>
@@ -733,6 +736,9 @@
   <data name="Alaga matches the words of each meal against the allergies and dietary needs of the children at {0}. It can't see ingredients, so check labels and recipes as well." xml:space="preserve">
     <value>Alaga compare les mots de chaque repas aux allergies et aux besoins alimentaires des enfants de {0}. Alaga ne voit pas les ingrédients, alors vérifiez aussi les étiquettes et les recettes.</value>
   </data>
+  <data name="Alaga support" xml:space="preserve">
+    <value>Soutien Alaga</value>
+  </data>
   <data name="all" xml:space="preserve">
     <value>tout</value>
   </data>
@@ -1054,6 +1060,9 @@
   <data name="Busy Bees tablet" xml:space="preserve">
     <value>Tablette Busy Bees</value>
   </data>
+  <data name="By" xml:space="preserve">
+    <value>Par</value>
+  </data>
   <data name="By category" xml:space="preserve">
     <value>Par catégorie</value>
   </data>
@@ -1347,6 +1356,9 @@
   </data>
   <data name="Choose the centre this person will be {0} at." xml:space="preserve">
     <value>Choisissez le centre où cette personne sera {0}.</value>
+  </data>
+  <data name="Choose the centre to open a session into." xml:space="preserve">
+    <value>Choisissez le centre où ouvrir une session.</value>
   </data>
   <data name="Choose the centre." xml:space="preserve">
     <value>Choisissez le centre.</value>
@@ -1951,6 +1963,9 @@
   <data name="End the roll call" xml:space="preserve">
     <value>Terminer l'appel</value>
   </data>
+  <data name="End the session" xml:space="preserve">
+    <value>Terminer la session</value>
+  </data>
   <data name="End this authorization" xml:space="preserve">
     <value>Mettre fin à cette autorisation</value>
   </data>
@@ -1965,6 +1980,9 @@
   </data>
   <data name="Ended by: {0}" xml:space="preserve">
     <value>Terminé par : {0}</value>
+  </data>
+  <data name="Ended {0}" xml:space="preserve">
+    <value>Terminée le {0}</value>
   </data>
   <data name="Ends" xml:space="preserve">
     <value>Fin</value>
@@ -2571,6 +2589,9 @@
   </data>
   <data name="If posted today, {0}, keep it up until the end of {1}: {2}" xml:space="preserve">
     <value>S'il est affiché aujourd'hui, le {0}, le laisser affiché jusqu'à la fin du {1} : {2}</value>
+  </data>
+  <data name="If you didn't expect this session, contact {0} support." xml:space="preserve">
+    <value>Si vous n'attendiez pas cette session, communiquez avec le soutien {0}.</value>
   </data>
   <data name="If you didn't send it, you can ignore this email." xml:space="preserve">
     <value>Si vous ne l'avez pas envoyée, vous pouvez ignorer ce courriel.</value>
@@ -3502,6 +3523,9 @@
   <data name="No staff yet." xml:space="preserve">
     <value>Aucun membre du personnel pour l'instant.</value>
   </data>
+  <data name="No support sessions yet." xml:space="preserve">
+    <value>Aucune session de soutien pour l'instant.</value>
+  </data>
   <data name="No tablets registered yet." xml:space="preserve">
     <value>Aucune tablette enregistrée pour l'instant.</value>
   </data>
@@ -3853,6 +3877,9 @@
   <data name="Only a director can register a classroom tablet." xml:space="preserve">
     <value>Seule une direction peut enregistrer une tablette de salle.</value>
   </data>
+  <data name="Only Alaga's support staff can open a support session." xml:space="preserve">
+    <value>Seul le personnel de soutien d'Alaga peut ouvrir une session de soutien.</value>
+  </data>
   <data name="Only an immunization record has an update due." xml:space="preserve">
     <value>Seul un dossier d'immunisation a une mise à jour due.</value>
   </data>
@@ -3880,6 +3907,9 @@
   <data name="Open 24 hours, {0}" xml:space="preserve">
     <value>Ouvert 24 heures sur 24, {0}</value>
   </data>
+  <data name="Open a support session" xml:space="preserve">
+    <value>Ouvrir une session de soutien</value>
+  </data>
   <data name="Open People" xml:space="preserve">
     <value>Ouvrir Personnes</value>
   </data>
@@ -3892,8 +3922,17 @@
   <data name="Open the PDF" xml:space="preserve">
     <value>Ouvrir le PDF</value>
   </data>
+  <data name="Open the session" xml:space="preserve">
+    <value>Ouvrir la session</value>
+  </data>
+  <data name="Open until {0}" xml:space="preserve">
+    <value>Ouverte jusqu'au {0}</value>
+  </data>
   <data name="Open {0}'s page" xml:space="preserve">
     <value>Ouvrir la page de {0}</value>
+  </data>
+  <data name="Opened" xml:space="preserve">
+    <value>Ouverture</value>
   </data>
   <data name="Opening hours for {0}" xml:space="preserve">
     <value>Heures d'ouverture de {0}</value>
@@ -4279,6 +4318,9 @@
   <data name="Qualified staff" xml:space="preserve">
     <value>Personnel qualifié</value>
   </data>
+  <data name="Ran out {0}" xml:space="preserve">
+    <value>Expirée le {0}</value>
+  </data>
   <data name="Ratio" xml:space="preserve">
     <value>Ratio</value>
   </data>
@@ -4294,11 +4336,17 @@
   <data name="Read the {0} (PDF)" xml:space="preserve">
     <value>Lire « {0} » (PDF)</value>
   </data>
+  <data name="Reason" xml:space="preserve">
+    <value>Raison</value>
+  </data>
   <data name="Reason for a correction" xml:space="preserve">
     <value>Raison de la correction</value>
   </data>
   <data name="Reason for absence (optional)" xml:space="preserve">
     <value>Motif de l'absence (facultatif)</value>
+  </data>
+  <data name="Reason, as the centre will read it" xml:space="preserve">
+    <value>Raison, telle que le centre la lira</value>
   </data>
   <data name="Reason: {0}" xml:space="preserve">
     <value>Raison : {0}</value>
@@ -4311,6 +4359,9 @@
   </data>
   <data name="Received: {0}" xml:space="preserve">
     <value>Reçu : {0}</value>
+  </data>
+  <data name="Recent sessions" xml:space="preserve">
+    <value>Sessions récentes</value>
   </data>
   <data name="Record a credential" xml:space="preserve">
     <value>Enregistrer un titre</value>
@@ -4969,6 +5020,9 @@
   <data name="Serious occurrences, drills and hazards ({0})" xml:space="preserve">
     <value>Incidents graves, exercices et dangers ({0})</value>
   </data>
+  <data name="Session ended. You're no longer in the centre." xml:space="preserve">
+    <value>Session terminée. Vous n'êtes plus dans le centre.</value>
+  </data>
   <data name="Set PIN" xml:space="preserve">
     <value>Définir le NIP</value>
   </data>
@@ -5230,6 +5284,9 @@
   <data name="Starts later" xml:space="preserve">
     <value>Commence plus tard</value>
   </data>
+  <data name="State" xml:space="preserve">
+    <value>État</value>
+  </data>
   <data name="Status" xml:space="preserve">
     <value>État</value>
   </data>
@@ -5292,6 +5349,15 @@
   </data>
   <data name="Supply alerts, when your child needs something brought in, always come by email. Everything also shows on your child's page." xml:space="preserve">
     <value>Les demandes d'articles à apporter, quand votre enfant a besoin de quelque chose, arrivent toujours par courriel. Tout s'affiche aussi sur la page de votre enfant.</value>
+  </data>
+  <data name="Support" xml:space="preserve">
+    <value>Soutien</value>
+  </data>
+  <data name="Support session ended" xml:space="preserve">
+    <value>Session de soutien terminée</value>
+  </data>
+  <data name="Support session opened by {0}" xml:space="preserve">
+    <value>Session de soutien ouverte par {0}</value>
   </data>
   <data name="Switch" xml:space="preserve">
     <value>Changer</value>
@@ -6364,6 +6430,9 @@
   <data name="Unpaid break: {0} min" xml:space="preserve">
     <value>Pause non payée : {0} min</value>
   </data>
+  <data name="Until it ends, at {0} at the latest, they can see and change {1}'s records as its director can. Everything they change is in your audit log under their name." xml:space="preserve">
+    <value>Jusqu'à la fin de la session, au plus tard le {0}, cette personne peut consulter et modifier les dossiers de {1} comme sa direction. Tout ce qu'elle modifie figure dans votre journal d'audit, sous son nom.</value>
+  </data>
   <data name="Until then {0} stays at {1}. Their record, contacts, health alerts, reports, observations, incidents and documents go with them; {1} keeps its attendance and daily records." xml:space="preserve">
     <value>D'ici là, {0} reste à {1}. Son dossier, ses contacts, ses alertes santé, ses rapports, ses observations, ses incidents et ses documents le suivent; {1} garde ses présences et ses dossiers quotidiens.</value>
   </data>
@@ -6649,6 +6718,9 @@
   <data name="While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1)." xml:space="preserve">
     <value>Pendant la sieste d'un enfant de cette salle, la tablette de salle demande une vérification quand elle est due et signale celle qui est en retard. L'Ontario exige de vérifier chaque enfant endormi dans les groupes de nourrissons et de tout-petits, aussi souvent que le prévoit votre politique sur le sommeil (Règl. de l'Ont. 137/15, art. 33.1).</value>
   </data>
+  <data name="While the session is open you work in the centre as its director would, for {0} at most. Its owners, regional managers and directors are emailed at once with your reason, see the session on their pages, and find everything you change in their audit log under your name." xml:space="preserve">
+    <value>Pendant la session, vous travaillez dans le centre comme sa direction le ferait, pendant {0} au plus. Ses propriétaires, gestionnaires régionaux et directeurs reçoivent aussitôt un courriel avec votre raison, voient la session sur leurs pages et trouvent tout ce que vous modifiez dans leur journal d'audit, sous votre nom.</value>
+  </data>
   <data name="Who" xml:space="preserve">
     <value>Qui</value>
   </data>
@@ -6762,6 +6834,9 @@
   </data>
   <data name="Write what you saw." xml:space="preserve">
     <value>Écrivez ce que vous avez observé.</value>
+  </data>
+  <data name="Write why you're opening the session, so the centre knows: at least {0} characters." xml:space="preserve">
+    <value>Écrivez pourquoi vous ouvrez la session, pour que le centre le sache : au moins {0} caractères.</value>
   </data>
   <data name="wrong PIN for {0} on {1}" xml:space="preserve">
     <value>mauvais NIP pour {0} sur {1}</value>
@@ -6892,6 +6967,9 @@
   <data name="You're already clocked in." xml:space="preserve">
     <value>Votre arrivée est déjà pointée.</value>
   </data>
+  <data name="You're in a support session at {0} until {1}. Everything you change is in its audit log under your name." xml:space="preserve">
+    <value>Vous êtes en session de soutien à {0} jusqu'à {1}. Tout ce que vous modifiez figure dans son journal d'audit, sous votre nom.</value>
+  </data>
   <data name="You're not clocked in." xml:space="preserve">
     <value>Votre arrivée n'est pas pointée.</value>
   </data>
@@ -6984,6 +7062,9 @@
   </data>
   <data name="Your team's sign-in" xml:space="preserve">
     <value>La connexion de votre équipe</value>
+  </data>
+  <data name="{0} (Alaga support)" xml:space="preserve">
+    <value>{0} (soutien Alaga)</value>
   </data>
   <data name="{0} (goes by {1})" xml:space="preserve">
     <value>{0} (dit {1})</value>
@@ -7155,6 +7236,12 @@
   </data>
   <data name="{0} for {1}" xml:space="preserve">
     <value>{0} pour {1}</value>
+  </data>
+  <data name='{0} from {1} support has a session open at {2} until {3}, for this reason: "{4}". Everything they change is in the audit log.' xml:space="preserve">
+    <value>{0}, du soutien {1}, a une session ouverte à {2} jusqu'à {3}, pour cette raison : « {4} ». Tout ce que cette personne modifie figure dans le journal d'audit.</value>
+  </data>
+  <data name='{0} from {1} support opened a session at {2} on {3}, for this reason: "{4}"' xml:space="preserve">
+    <value>{0}, du soutien {1}, a ouvert une session à {2} le {3}, pour cette raison : « {4} »</value>
   </data>
   <data name="{0} guardians" xml:space="preserve">
     <value>{0} parents ou tuteurs</value>
@@ -7446,6 +7533,9 @@
   </data>
   <data name="{0} students who aren't employees don't count toward the ratio." xml:space="preserve">
     <value>{0} stagiaires qui ne sont pas des employés ne comptent pas dans le ratio.</value>
+  </data>
+  <data name="{0} support opened a session at {1}" xml:space="preserve">
+    <value>Le soutien {0} a ouvert une session à {1}</value>
   </data>
   <data name="{0} The invitation is saved, so sending it again is safe." xml:space="preserve">
     <value>{0} L'invitation est enregistrée, vous pouvez donc la renvoyer sans risque.</value>

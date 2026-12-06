@@ -15,6 +15,7 @@ using Alaga.Web.Components;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Alaga.Web.Localization;
+using Alaga.Web.Support;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Identity;
@@ -58,6 +59,8 @@ builder.Services.TryAddEnumerable(ServiceDescriptor.Scoped<CircuitHandler, Curre
 builder.Services.AddScoped<ITenantContext, SignedInTenantContext>();
 builder.Services.AddScoped<IAuditActor, SignedInAuditActor>();
 builder.Services.AddScoped<MembershipReader>();
+builder.Services.AddScoped<SupportReader>();
+builder.Services.AddScoped<SupportService>();
 // Only the claims factory uses it, during a request, to read the organisation chosen on this device.
 builder.Services.AddHttpContextAccessor();
 // The app's clock. Development and staging get the demo clock, which a tester can move to try
@@ -94,8 +97,10 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = SignInEndpoints.SignInPath;
     options.LogoutPath = SignInEndpoints.SignOutPath;
     options.AccessDeniedPath = SignInEndpoints.NotAllowedPath;
+    // Milestone 4.5, task 1: after Identity's own check, a support session that has ended leaves the sign-in.
+    options.Events.OnValidatePrincipal = SupportSessionCheck.After(options.Events.OnValidatePrincipal);
 });
-builder.Services.AddAuthorizationBuilder().AddAppAreaPolicies().AddTabletPolicy().AddAppPolicies();
+builder.Services.AddAuthorizationBuilder().AddAppAreaPolicies().AddTabletPolicy().AddAppPolicies().AddSupportPolicy();
 builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options.Lockout))
     .AddEntityFrameworkStores<AlagaDbContext>()
     .AddSignInManager()
@@ -233,6 +238,7 @@ app.MapAppEndpoints();
 app.MapAppClassroomEndpoints();
 app.MapPasskeyEndpoints();
 app.MapOrganisationSwitchEndpoint();
+app.MapSupportEndpoints();
 app.MapChildImportTemplate();
 app.MapMenuTemplate();
 Alaga.Web.Schedule.TimesheetEndpoints.MapTimesheetCsv(app);

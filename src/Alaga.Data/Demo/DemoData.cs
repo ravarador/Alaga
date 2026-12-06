@@ -234,6 +234,14 @@ public static class DemoData
     /// <summary><see cref="FrenchParent"/> as Chloe's mother and guardian.</summary>
     public static readonly Guid FrenchParentContactId = new("0a1a6a00-0000-4000-8000-000000003004");
 
+    /// <summary>
+    /// Someone on Alaga's support staff (Milestone 4.5, task 1), with the demo password and no role
+    /// at any customer: they reach a centre only by opening a support session.
+    /// </summary>
+    public const string SupportEmail = "support@demo.alaga.test";
+
+    public const string SupportName = "Demo Support";
+
     /// <summary>A staff member at the demo centre.</summary>
     /// <param name="Pin">
     /// Their classroom tablet PIN in the demo (Milestone 1.2, task 8), so the 1.2 checklist needs no

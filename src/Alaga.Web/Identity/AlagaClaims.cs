@@ -139,7 +139,8 @@ public class AlagaClaimsPrincipalFactory(
     UserManager<AlagaUser> userManager,
     IOptions<IdentityOptions> options,
     MembershipReader membershipReader,
-    IHttpContextAccessor httpContextAccessor)
+    IHttpContextAccessor httpContextAccessor,
+    SupportReader supportReader)
     : UserClaimsPrincipalFactory<AlagaUser>(userManager, options)
 {
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(AlagaUser user)
@@ -150,6 +151,12 @@ public class AlagaClaimsPrincipalFactory(
         if (user.Language is { } language)
         {
             identity.AddClaim(new Claim(AlagaClaims.Language, Localization.Languages.Normalize(language)));
+        }
+
+        // Milestone 4.5, task 1: Alaga's support staff may open the support console.
+        if (await supportReader.IsStaffAsync(user.Id))
+        {
+            identity.AddClaim(new Claim(Support.SupportClaims.Staff, "true"));
         }
 
         var memberships = await membershipReader.ForUserAsync(user.Id);
@@ -168,6 +175,11 @@ public class AlagaClaimsPrincipalFactory(
             foreach (var membership in inOrganisation)
             {
                 identity.AddClaim(new Claim(AlagaClaims.Role, AlagaClaims.RoleValue(membership.Role, membership.CentreId)));
+            }
+            // In a support session: each request checks it is still open (see SupportSessionCheck).
+            if (inOrganisation.FirstOrDefault(m => m.SupportSessionId is not null)?.SupportSessionId is { } sessionId)
+            {
+                identity.AddClaim(new Claim(Support.SupportClaims.Session, sessionId.ToString("D", CultureInfo.InvariantCulture)));
             }
         }
 

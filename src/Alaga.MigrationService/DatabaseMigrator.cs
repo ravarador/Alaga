@@ -3,6 +3,7 @@ using System.Reflection;
 using Alaga.Data;
 using Alaga.Data.Demo;
 using Alaga.Data.Entities;
+using Alaga.Data.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.MigrationService;
@@ -15,7 +16,8 @@ namespace Alaga.MigrationService;
 /// <remarks>
 /// The demo organisation and test logins (see <see cref="DemoData"/>) are added when
 /// <c>DemoData:Enabled</c> is true, which is the default in Development. Production never gets
-/// them, whatever the setting says.
+/// them, whatever the setting says. Alaga's support staff are made to match the
+/// <c>Support:Staff</c> list of emails when it is set (see <see cref="SupportStaffList"/>).
 /// </remarks>
 public class DatabaseMigrator(
     IServiceProvider serviceProvider,
@@ -53,6 +55,18 @@ public class DatabaseMigrator(
             await strategy.ExecuteAsync(async () => await db.SaveChangesAsync(stoppingToken));
 
             logger.LogInformation("Database is up to date; recorded platform start for build {Version}", version);
+
+            // Milestone 4.5, task 1: Alaga's support staff, when the setting lists them.
+            if (configuration.GetSection(SupportStaffList.Setting) is { } staff && staff.Exists())
+            {
+                var emails = staff.Get<string[]>() ?? [];
+                var change = await SupportStaffList.ApplyAsync(db, emails, timeProvider.GetUtcNow(), stoppingToken);
+                logger.LogInformation("Support staff: {Added} added, {Removed} removed", change.Added, change.Removed);
+                if (change.NoAccount.Count > 0)
+                {
+                    logger.LogWarning("{Count} support staff emails in {Setting} have no confirmed account yet", change.NoAccount.Count, SupportStaffList.Setting);
+                }
+            }
 
             if (ShouldSeedDemoData())
             {

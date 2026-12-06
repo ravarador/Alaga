@@ -1,0 +1,27 @@
+.lead {
+    max-width: 44rem;
+}
+
+.support-open {
+    display: grid;
+    gap: 0.4rem;
+    max-width: 36rem;
+    margin-bottom: 1.5rem;
+}
+
+.support-open button {
+    justify-self: start;
+}
+
+.support-sessions {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.support-sessions th,
+.support-sessions td {
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid #d0d7de;
+    text-align: left;
+    vertical-align: top;
+}

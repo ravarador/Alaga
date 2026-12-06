@@ -27,6 +27,7 @@ public class DemoDataSeeder(
             DemoData.SecondOrganisationLogins, cancellationToken);
         await SeedRoomsAndChildrenAsync(cancellationToken);
         added += await SeedFrenchParentAsync(cancellationToken);
+        added += await SeedSupportStaffAsync(cancellationToken);
         added += await SeedMoreCentresAsync(cancellationToken);
         await SeedUsualWeeksAsync(cancellationToken);
         await SeedStaffAsync(cancellationToken);
@@ -709,6 +710,35 @@ public class DemoDataSeeder(
             });
         }
         await db.SaveChangesAsync(cancellationToken);
+        return added;
+    }
+
+    /// <summary>The demo's support person (Milestone 4.5, task 1): an account on the support staff, with no role.</summary>
+    private async Task<int> SeedSupportStaffAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var added = 0;
+        var user = await userManager.FindByEmailAsync(DemoData.SupportEmail);
+        if (user is null)
+        {
+            user = new AlagaUser
+            {
+                UserName = DemoData.SupportEmail, Email = DemoData.SupportEmail, EmailConfirmed = true,
+                DisplayName = DemoData.SupportName, CreatedAtUtc = now,
+            };
+            var result = await userManager.CreateAsync(user, DemoData.Password);
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Could not create test login {DemoData.SupportEmail}: {string.Join(" ", result.Errors.Select(e => e.Description))}");
+            }
+            added++;
+        }
+        if (!await db.SupportStaff.AnyAsync(s => s.UserId == user.Id, cancellationToken))
+        {
+            db.SupportStaff.Add(new SupportStaffMember { UserId = user.Id, AddedAtUtc = now });
+            await db.SaveChangesAsync(cancellationToken);
+        }
         return added;
     }
 

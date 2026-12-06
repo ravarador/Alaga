@@ -139,7 +139,7 @@ public static class AuditWords
 
     /// <summary>Who made a change, as the log shows it.</summary>
     public static string Who(string actorName) =>
-        SystemActors.Contains(actorName, StringComparer.Ordinal) ? Words.Of(actorName) : actorName;
+        SystemActors.Contains(actorName, StringComparer.Ordinal) ? Words.Of(actorName) : Support.SupportRules.ShowActor(actorName);
 
     /// <summary>
     /// The summary and details for one entry. <paramref name="currentName"/> names the row when the
@@ -450,6 +450,17 @@ public static class AuditWords
                 weekDetails.Add(Words.Of("From: {0}", startsOn));
             }
             return (Words.Of("Usual week recorded: {0}", currentName ?? Words.Of("a child")), weekDetails);
+        }
+        if (entityType == "SupportSession")
+        {
+            // Milestone 4.5, task 1: "Support session opened by Sam Lee", with the reason, then
+            // "Support session ended" when it is ended early (one that runs out changes no row).
+            if (action == AuditAction.Added)
+            {
+                return (Words.Of("Support session opened by {0}", Value(changes, "SupportName", "new") ?? Words.Of("Alaga support")),
+                    Value(changes, "Reason", "new") is { } supportReason ? [Words.Of("Reason: {0}", supportReason)] : []);
+            }
+            return (Words.Of("Support session ended"), []);
         }
         if (entityType == "ChildMove")
         {
@@ -1482,6 +1493,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "EmergencyRollCallEntry" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.EmergencyRollCallEntries.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Hazard" or "HazardStep" or "SeriousOccurrenceAnalysis" => AuditWords.CentreIn(entry.Changes),
+            "SupportSession" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.SupportSessions.Where(s => s.Id == id).Select(s => (Guid?)s.CentreId).SingleOrDefaultAsync(cancellationToken),
             "SafetyDrill" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.SafetyDrills.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
