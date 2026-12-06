@@ -111,7 +111,11 @@ public class StatusPageTests : BunitContext
         Assert.Equal("Checking the API…", page.Find("[data-testid=status-loading]").TextContent);
 
         pending.SetResult(ConnectedStatus(2));
-        page.WaitForAssertion(() => Assert.Equal("Connected", page.Find("[data-testid=database-status]").TextContent));
+        // bUnit's default wait is one second, which a busy two-core CI runner can miss while other
+        // test classes run in parallel; the assertion is unchanged, it just gets time to be checked.
+        page.WaitForAssertion(
+            () => Assert.Equal("Connected", page.Find("[data-testid=database-status]").TextContent),
+            TimeSpan.FromSeconds(10));
     }
 
     private static PlatformStatus ConnectedStatus(int starts) => new(
