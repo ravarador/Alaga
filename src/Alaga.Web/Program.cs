@@ -134,6 +134,7 @@ builder.Services.AddScoped<Alaga.Web.Safety.RollCallService>();
 builder.Services.AddScoped<Alaga.Web.Safety.DrillService>();
 builder.Services.AddScoped<Alaga.Web.Safety.HazardService>();
 builder.Services.AddScoped<Alaga.Web.Inspection.InspectionService>();
+builder.Services.AddScoped<Alaga.Web.Inspection.RoomPackService>();
 builder.Services.AddScoped<Alaga.Web.Safety.OccurrenceAnalysisService>();
 // Daily reports go to families at each centre's send time (Milestone 1.3, task 4).
 builder.Services.AddScoped<Alaga.Web.Reports.ReportSendService>();
@@ -217,6 +218,7 @@ app.MapChildImportTemplate();
 app.MapMenuTemplate();
 Alaga.Web.Schedule.TimesheetEndpoints.MapTimesheetCsv(app);
 Alaga.Web.Safety.SafetyEndpoints.MapSafetyFiles(app);
+Alaga.Web.Inspection.InspectionEndpoints.MapInspectionFiles(app);
 app.MapPhotoEndpoint();
 if (app.Environment.IsDevelopment() && app.Services.GetService<DevelopmentOutbox>() is not null)
 {

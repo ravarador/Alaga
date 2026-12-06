@@ -14,7 +14,7 @@ namespace Alaga.Tests;
 /// room's interval, each linking to the record; and (task 2) the child never checked out, her
 /// missing immunization record and the unpublished handbook. A period ending tomorrow is refused,
 /// and one before the records were made finds no incident, gap or missed check-out. An educator
-/// has no Inspection in the menu.
+/// has no Inspection in the menu. (Task 3) The room's records for the month download as one PDF.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class InspectionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -129,6 +129,23 @@ public class InspectionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("inspection-document-missing")).ToHaveCountAsync(2);
         await Assertions.Expect(page.GetByTestId("inspection-document-missing").First).ToContainTextAsync("No parent handbook is published in Alaga");
         await Assertions.Expect(page.GetByTestId("inspection-safety-none")).ToBeVisibleAsync();
+
+        // Task 3: Tiny Steps' records for the month of the nap, as one PDF.
+        var pack = page.GetByTestId("inspection-pack");
+        await pack.GetByLabel("Room").SelectOptionAsync(new SelectOptionValue { Label = "Tiny Steps" });
+        await pack.GetByLabel("Month").FillAsync(day.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture));
+        var (packFrom, packTo) = Alaga.Web.Inspection.RoomPackRules.Month(day, day.AddDays(2));
+        var download = await page.RunAndWaitForDownloadAsync(() => pack.GetByTestId("inspection-pack-download").ClickAsync());
+        Assert.Equal($"tiny-steps-records-{Iso(packFrom)}-to-{Iso(packTo)}.pdf", download.SuggestedFilename);
+        var pdfPath = await download.PathAsync();
+        using (var document = UglyToad.PdfPig.PdfDocument.Open(await File.ReadAllBytesAsync(pdfPath!)))
+        {
+            var text = string.Join(" ", document.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+            Assert.Contains("Tiny Steps: records", text);
+            Assert.Contains("8:00 AM: Isla Campbell checked in.", text);
+            Assert.Contains("Sleep check: on their back.", text);
+            Assert.Contains("Playground. Tripped on the step.", text);
+        }
 
         // A period ending tomorrow is refused; one before the records finds no incident or gap.
         var controls = page.GetByTestId("inspection-controls");

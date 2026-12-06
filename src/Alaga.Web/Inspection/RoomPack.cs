@@ -1,0 +1,348 @@
+using System.Globalization;
+using Alaga.Data;
+using Alaga.Data.Entities;
+using Alaga.Ratios;
+using Alaga.Shared.Observations;
+using Alaga.Shared.Reports;
+using Alaga.Web.Identity;
+using Alaga.Web.Incidents;
+using Alaga.Web.Reports;
+using Alaga.Web.Schedule;
+using Alaga.Web.Staff;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Inspection;
+
+/// <summary>A room the person may export the records of.</summary>
+public sealed record PackRoom(Guid Id, string Name);
+
+/// <summary>One child's daily report for a day, as it stands.</summary>
+public sealed record PackReport(string ChildName, IReadOnlyList<string> Entries);
+
+/// <summary>A day of a room's records.</summary>
+public sealed record RoomPackDay(
+    DateOnly Day, IReadOnlyList<string> Attendance, IReadOnlyList<string> Staff, IReadOnlyList<PackReport> Reports,
+    IReadOnlyList<string> Incidents, IReadOnlyList<string> Medication, IReadOnlyList<string> Observations)
+{
+    public bool IsEmpty => Attendance.Count + Staff.Count + Reports.Count + Incidents.Count + Medication.Count + Observations.Count == 0;
+}
+
+/// <summary>A room's records for a period, day by day (Milestone 3.6, task 3).</summary>
+public sealed record RoomPack(Guid RoomId, string RoomName, string CentreName, DateOnly From, DateOnly To, IReadOnlyList<RoomPackDay> Days);
+
+/// <summary>
+/// The room records pack (Milestone 3.6, task 3): the build plan's "records export for any room and
+/// date range", checked by exporting one room's month as a single PDF. Each day holds who came and
+/// went (children and staff), the daily report of each child who was in the room as it stands after
+/// corrections (sleep checks included, as the centre's record), incidents, medication given and
+/// observations. What goes in is Alaga's choice of the records it keeps for a room; it isn't a
+/// list from the regulation.
+/// </summary>
+public static class RoomPackRules
+{
+    /// <summary>The longest period one pack covers: a month and a day, so any calendar month fits. Alaga's limit.</summary>
+    public const int MaxDays = 31;
+
+    public static string? CheckPeriod(DateOnly? from, DateOnly? to, DateOnly today)
+    {
+        if (from is not { } first || to is not { } last)
+        {
+            return "Choose the first and last day.";
+        }
+        if (first > last)
+        {
+            return "The first day must be on or before the last.";
+        }
+        if (last > today)
+        {
+            return "The last day can't be after today.";
+        }
+        return last.DayNumber - first.DayNumber + 1 > MaxDays ? $"A pack covers at most {MaxDays} days: choose a month or less." : null;
+    }
+
+    /// <summary>The first and last day of the month <paramref name="month"/> falls in, the last no later than <paramref name="today"/>.</summary>
+    public static (DateOnly From, DateOnly To) Month(DateOnly month, DateOnly today)
+    {
+        var first = new DateOnly(month.Year, month.Month, 1);
+        var last = first.AddMonths(1).AddDays(-1);
+        return (first, last > today ? today : last);
+    }
+
+    /// <summary>
+    /// A day's comings and goings for one room, in time order, from the day's attendance events
+    /// (undone ones left out); and the children who were in the room at any time.
+    /// </summary>
+    public static (IReadOnlyList<string> Children, IReadOnlyList<string> Staff, IReadOnlySet<Guid> InRoom) Attendance(
+        Guid roomId, Func<Guid, Guid?> centreRoomOfChild, IEnumerable<(AttendanceRecord Event, string? Note)> day,
+        Func<Guid, string> childName, Func<Guid, string> staffName, Func<Guid, string> roomName, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(day);
+        var list = day.ToList();
+        var undone = list.Where(e => e.Event.Kind == AttendanceKind.Undone && e.Event.UndoesEventId is not null)
+            .Select(e => e.Event.UndoesEventId!.Value).ToHashSet();
+        var ordered = list.Where(e => e.Event.Kind != AttendanceKind.Undone && !undone.Contains(e.Event.Id))
+            .OrderBy(e => e.Event.OccurredAtUtc).ThenBy(e => e.Event.ReceivedAtUtc).ThenBy(e => e.Event.Id);
+        var childRoom = new Dictionary<Guid, Guid?>();
+        var staffRoom = new Dictionary<Guid, Guid?>();
+        var children = new List<string>();
+        var staff = new List<string>();
+        var inRoom = new HashSet<Guid>();
+        foreach (var (e, note) in ordered)
+        {
+            var at = ReportWords.Time(e.OccurredAtUtc, zone);
+            switch (e.Kind)
+            {
+                case AttendanceKind.ChildCheckedIn or AttendanceKind.ChildMoved when e is { ChildId: { } child, RoomId: { } room }:
+                    var was = childRoom.GetValueOrDefault(child);
+                    if (room == roomId && was != roomId)
+                    {
+                        children.Add(e.Kind == AttendanceKind.ChildCheckedIn || was is null
+                            ? $"{at}: {childName(child)} checked in."
+                            : $"{at}: {childName(child)} moved in from {roomName(was.Value)}.");
+                        inRoom.Add(child);
+                    }
+                    else if (room != roomId && was == roomId)
+                    {
+                        children.Add($"{at}: {childName(child)} moved to {roomName(room)}.");
+                    }
+                    childRoom[child] = room;
+                    break;
+                case AttendanceKind.ChildCheckedOut when e.ChildId is { } child:
+                    if (childRoom.GetValueOrDefault(child) == roomId)
+                    {
+                        children.Add($"{at}: {childName(child)} checked out.");
+                    }
+                    childRoom[child] = null;
+                    break;
+                case AttendanceKind.ChildAbsent when e.ChildId is { } child:
+                    if (centreRoomOfChild(child) == roomId)
+                    {
+                        children.Add($"{childName(child)} absent{(string.IsNullOrWhiteSpace(note) ? "" : $": {note.Trim()}")}.");
+                    }
+                    break;
+                case AttendanceKind.StaffSignedIn when e is { StaffMemberId: { } member, RoomId: { } room }:
+                    var before = staffRoom.GetValueOrDefault(member);
+                    if (room == roomId && before != roomId)
+                    {
+                        staff.Add($"{at}: {staffName(member)} signed in.");
+                    }
+                    else if (room != roomId && before == roomId)
+                    {
+                        staff.Add($"{at}: {staffName(member)} moved to {roomName(room)}.");
+                    }
+                    staffRoom[member] = room;
+                    break;
+                case AttendanceKind.StaffSignedOut when e.StaffMemberId is { } member:
+                    if (staffRoom.GetValueOrDefault(member) == roomId)
+                    {
+                        staff.Add($"{at}: {staffName(member)} signed out.");
+                    }
+                    staffRoom[member] = null;
+                    break;
+            }
+        }
+        return (children, staff, inRoom);
+    }
+
+    public static string Title(RoomPack pack)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        return $"{pack.RoomName}: records, {InspectionRules.Period(pack.From, pack.To)}";
+    }
+
+    public static string FileName(RoomPack pack)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        var room = new string(pack.RoomName.Select(c => char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : '-').ToArray()).Trim('-');
+        while (room.Contains("--", StringComparison.Ordinal))
+        {
+            room = room.Replace("--", "-", StringComparison.Ordinal);
+        }
+        return $"{(room.Length == 0 ? "room" : room)}-records-{pack.From:yyyy-MM-dd}-to-{pack.To:yyyy-MM-dd}.pdf";
+    }
+
+    /// <summary>The pack as the PDF lays it out: a heading for every day, and what was recorded, or that nothing was.</summary>
+    public static IReadOnlyList<(IncidentPdfMaker.Style Style, string Text)> Parts(RoomPack pack)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        var parts = new List<(IncidentPdfMaker.Style, string)>
+        {
+            (IncidentPdfMaker.Style.Title, Title(pack)),
+            (IncidentPdfMaker.Style.Subtitle, pack.CentreName),
+            (IncidentPdfMaker.Style.Small,
+                "Each day: children's attendance, staff signed in to the room, each child's daily report as it stands (sleep checks included), " +
+                "incidents, medication given and observations. Times are the centre's local time."),
+        };
+        foreach (var day in pack.Days)
+        {
+            parts.Add((IncidentPdfMaker.Style.Heading, day.Day.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture)));
+            if (day.IsEmpty)
+            {
+                parts.Add((IncidentPdfMaker.Style.Small, "Nothing recorded."));
+                continue;
+            }
+            Section(parts, "Attendance", day.Attendance);
+            Section(parts, "Staff in the room", day.Staff);
+            if (day.Reports.Count > 0)
+            {
+                parts.Add((IncidentPdfMaker.Style.Label, "Daily reports"));
+                foreach (var report in day.Reports)
+                {
+                    parts.Add((IncidentPdfMaker.Style.Text, $"{report.ChildName}: {string.Join(" ", report.Entries)}"));
+                }
+            }
+            Section(parts, "Incidents", day.Incidents);
+            Section(parts, "Medication given", day.Medication);
+            Section(parts, "Observations", day.Observations);
+        }
+        return parts;
+    }
+
+    private static void Section(List<(IncidentPdfMaker.Style, string)> parts, string label, IReadOnlyList<string> lines)
+    {
+        if (lines.Count > 0)
+        {
+            parts.Add((IncidentPdfMaker.Style.Label, label));
+            parts.Add((IncidentPdfMaker.Style.Text, string.Join("\n", lines)));
+        }
+    }
+}
+
+/// <summary>
+/// Builds a room's records pack (Milestone 3.6, task 3) for the centre's managers: owners,
+/// regional managers and directors.
+/// </summary>
+public sealed class RoomPackService(IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time)
+{
+    /// <summary>The rooms of a centre the person manages, by name; empty otherwise.</summary>
+    public async Task<IReadOnlyList<PackRoom>> RoomsAsync(Guid centreId, CancellationToken cancellationToken = default)
+    {
+        if (!StaffAccess.CanManage(currentUser.User, centreId))
+        {
+            return [];
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return (await db.Rooms.AsNoTracking().Where(r => r.CentreId == centreId).Select(r => new { r.Id, r.Name }).ToListAsync(cancellationToken))
+            .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(r => new PackRoom(r.Id, r.Name))
+            .ToList();
+    }
+
+    /// <summary>
+    /// A room's records from <paramref name="from"/> to <paramref name="to"/> (local days, both
+    /// included); null when the room isn't there or isn't the person's to manage, or the period
+    /// fails <see cref="RoomPackRules.CheckPeriod"/>.
+    /// </summary>
+    public async Task<RoomPack?> PackAsync(Guid roomId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var room = await db.Rooms.AsNoTracking()
+            .Where(r => r.Id == roomId)
+            .Select(r => new { r.Id, r.Name, r.CentreId, CentreName = r.Centre.Name, r.Centre.TimeZoneId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (room is null || !StaffAccess.CanManage(currentUser.User, room.CentreId))
+        {
+            return null;
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(room.TimeZoneId);
+        if (RoomPackRules.CheckPeriod(from, to, TimesheetRules.LocalDay(time.GetUtcNow(), zone)) is not null)
+        {
+            return null;
+        }
+        var centreId = room.CentreId;
+        var fromUtc = TimesheetRules.UtcOf(from, TimeOnly.MinValue, zone);
+        var untilUtc = TimesheetRules.UtcOf(to.AddDays(1), TimeOnly.MinValue, zone);
+        DateOnly DayOf(DateTimeOffset utc) => TimesheetRules.LocalDay(utc, zone);
+
+        var children = await db.Children.AsNoTracking().Where(c => c.CentreId == centreId)
+            .Select(c => new { c.Id, c.FirstName, c.LastName, c.PreferredName, c.RoomId })
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
+        var staff = await db.Staff.AsNoTracking().Where(s => s.CentreId == centreId)
+            .Select(s => new { s.Id, s.FullName }).ToDictionaryAsync(s => s.Id, s => s.FullName, cancellationToken);
+        var rooms = await db.Rooms.AsNoTracking().Where(r => r.CentreId == centreId)
+            .Select(r => new { r.Id, r.Name }).ToDictionaryAsync(r => r.Id, r => r.Name, cancellationToken);
+        string ChildName(Guid id) => children.TryGetValue(id, out var c)
+            ? $"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}"
+            : "A child no longer on file";
+        string StaffName(Guid id) => staff.GetValueOrDefault(id) ?? "A staff member no longer on file";
+        string RoomName(Guid id) => rooms.GetValueOrDefault(id) ?? "another room";
+
+        var events = (await db.AttendanceEvents.AsNoTracking()
+                .Where(e => e.CentreId == centreId && e.OccurredAtUtc >= fromUtc && e.OccurredAtUtc < untilUtc)
+                .Select(e => new { Record = new AttendanceRecord(e.Id, e.Kind, e.OccurredAtUtc, e.ReceivedAtUtc, e.ChildId, e.StaffMemberId, e.RoomId, e.UndoesEventId), e.Note })
+                .ToListAsync(cancellationToken))
+            .ToLookup(e => DayOf(e.Record.OccurredAtUtc), e => (e.Record, e.Note));
+        var entries = await ReportService.EntriesInAsync(db, centreId, fromUtc, untilUtc, cancellationToken);
+        var reports = DailyReport.Current(entries).ToLookup(e => (e.ChildId, DayOf(e.ShownAtUtc)));
+        var incidents = (await db.Incidents.AsNoTracking()
+                .Where(i => i.CentreId == centreId && i.OccurredAtUtc >= fromUtc && i.OccurredAtUtc < untilUtc)
+                .ToListAsync(cancellationToken))
+            .OrderBy(i => i.OccurredAtUtc)
+            .ToLookup(i => (i.ChildId, DayOf(i.OccurredAtUtc)));
+        var doses = (await db.MedicationDoses.AsNoTracking()
+                .Where(d => d.CentreId == centreId && d.GivenAtUtc >= fromUtc && d.GivenAtUtc < untilUtc)
+                .Join(db.MedicationAuthorizations, d => d.AuthorizationId, a => a.Id,
+                    (d, a) => new { d.ChildId, d.GivenAtUtc, d.Note, d.RecordedByName, a.Medication, a.Amount })
+                .ToListAsync(cancellationToken))
+            .OrderBy(d => d.GivenAtUtc)
+            .ToLookup(d => (d.ChildId, DayOf(d.GivenAtUtc)));
+        var observations = await db.Observations.AsNoTracking()
+            .Where(o => o.CentreId == centreId && o.ObservedOn >= from && o.ObservedOn <= to)
+            .Select(o => new { o.Id, o.ObservedOn, o.Text, o.Foundations, o.RecordedByName, o.RecordedAtUtc, Children = o.Children.Select(c => c.ChildId).ToList() })
+            .ToListAsync(cancellationToken);
+
+        var days = new List<RoomPackDay>();
+        for (var day = from; day <= to; day = day.AddDays(1))
+        {
+            var (attendance, staffLines, inRoom) = RoomPackRules.Attendance(
+                roomId, id => children.GetValueOrDefault(id)?.RoomId, events[day], ChildName, StaffName, RoomName, zone);
+            var ordered = inRoom.OrderBy(ChildName, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var dayReports = ordered
+                .Select(child => new PackReport(ChildName(child), reports[(child, day)].Select(e => $"{ReportWords.Time(e.ShownAtUtc, zone)} {ReportWords.Describe(e, zone)}").ToList()))
+                .Where(r => r.Entries.Count > 0)
+                .ToList();
+            var dayIncidents = ordered.SelectMany(child => incidents[(child, day)]).OrderBy(i => i.OccurredAtUtc)
+                .Select(i => IncidentLine(i, ChildName(i.ChildId), zone)).ToList();
+            var dayDoses = ordered.SelectMany(child => doses[(child, day)]).OrderBy(d => d.GivenAtUtc)
+                .Select(d => $"{ReportWords.Time(d.GivenAtUtc, zone)}: {ChildName(d.ChildId)}, {d.Medication}, {d.Amount}; given by {d.RecordedByName}.{(d.Note is { Length: > 0 } note ? $" {note}" : "")}")
+                .ToList();
+            var dayObservations = observations
+                .Where(o => o.ObservedOn == day && o.Children.Any(inRoom.Contains))
+                .OrderBy(o => o.RecordedAtUtc)
+                .Select(o => $"{string.Join(", ", o.Children.Where(inRoom.Contains).Select(ChildName).Order(StringComparer.CurrentCultureIgnoreCase))}: {o.Text} ({ObservationRules.List(o.Foundations)}; by {o.RecordedByName})")
+                .ToList();
+            days.Add(new RoomPackDay(day, attendance, staffLines, dayReports, dayIncidents, dayDoses, dayObservations));
+        }
+        return new RoomPack(room.Id, room.Name, room.CentreName, from, to, days);
+    }
+
+    /// <summary>The pack as a PDF; null as for <see cref="PackAsync"/>.</summary>
+    public async Task<IncidentPdfFile?> PdfAsync(Guid roomId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        var pack = await PackAsync(roomId, from, to, cancellationToken);
+        if (pack is null)
+        {
+            return null;
+        }
+        var content = IncidentPdfMaker.Make(RoomPackRules.Parts(pack), RoomPackRules.Title(pack), pack.CentreName, time.GetUtcNow(),
+            $"{pack.CentreName}, {RoomPackRules.Title(pack)}");
+        return new IncidentPdfFile(content, RoomPackRules.FileName(pack));
+    }
+
+    private static string IncidentLine(Incident incident, string childName, TimeZoneInfo zone)
+    {
+        var text = $"{ReportWords.Time(incident.OccurredAtUtc, zone)}: {childName}, {incident.Location}. {incident.WhatHappened}";
+        if (incident.Injury is { } injury)
+        {
+            text += $" Injury: {injury}.";
+        }
+        if (incident.FirstAid is { } firstAid)
+        {
+            text += $" First aid: {firstAid}.";
+        }
+        text += incident.SignedAtUtc is { } signed
+            ? $" Signed by {incident.SignedByName}, {Alaga.Shared.DisplayTime.Format(signed, zone)}."
+            : " Not signed by the family.";
+        return $"{text} Logged by {incident.RecordedByName}.";
+    }
+}
