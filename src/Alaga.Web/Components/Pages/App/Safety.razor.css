@@ -42,3 +42,11 @@
     gap: 0.5rem;
     align-items: center;
 }
+
+/* Task 3: starting a roll call. */
+.roll-call-start {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}

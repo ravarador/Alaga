@@ -130,6 +130,7 @@ builder.Services.AddScoped<Alaga.Web.Schedule.TimeClockService>();
 builder.Services.AddScoped<Alaga.Web.Schedule.TimeOffService>();
 builder.Services.AddScoped<Alaga.Web.Schedule.TimesheetService>();
 builder.Services.AddScoped<Alaga.Web.Safety.SeriousOccurrenceService>();
+builder.Services.AddScoped<Alaga.Web.Safety.RollCallService>();
 // Daily reports go to families at each centre's send time (Milestone 1.3, task 4).
 builder.Services.AddScoped<Alaga.Web.Reports.ReportSendService>();
 builder.Services.AddSingleton<Alaga.Web.Reports.ReportSendSchedule>();

@@ -4,6 +4,7 @@
 @using Alaga.Data.Entities
 @using Alaga.Web.Safety
 @inject SeriousOccurrenceService Occurrences
+@inject RollCallService RollCalls
 @inject NavigationManager Navigation
 
 @* Milestone 3.5, task 1: serious occurrences (O. Reg. 137/15, s. 38). The centre's managers start
@@ -33,6 +34,51 @@ else
                 }
             </select>
         </div>
+    }
+
+    @if (rollCalls is not null)
+    {
+        @* Task 3: an emergency roll call of everyone present now. *@
+        <section aria-labelledby="roll-call-heading" data-testid="safety-roll-calls">
+            <h2 id="roll-call-heading">Emergency roll call</h2>
+            @{ var rollCallZone = TimeZoneInfo.FindSystemTimeZoneById(rollCalls.TimeZoneId); }
+            @foreach (var call in rollCalls.RollCalls.Where(r => r.EndedAtUtc is null))
+            {
+                <p class="notice" role="alert" data-testid="safety-roll-call-open">
+                    <a href="/app/safety/roll-calls/@call.Id">Roll call going: @call.Reason</a>, @RollCallRules.Progress(call.Accounted, call.Total)
+                </p>
+            }
+            <div class="roll-call-start" data-testid="safety-roll-call-form">
+                <label for="roll-call-reason">Why</label>
+                <input id="roll-call-reason" value="@rollCallReason" @onchange="e => rollCallReason = e.Value?.ToString()"
+                       maxlength="@EmergencyRollCall.MaxReasonLength" placeholder="Fire alarm" disabled="@busy" />
+                <button type="button" @onclick="StartRollCallAsync" disabled="@busy">Start a roll call</button>
+            </div>
+            @if (rollCallProblems.Count > 0)
+            {
+                <ul class="error" role="alert" data-testid="safety-roll-call-problems">
+                    @foreach (var problem in rollCallProblems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            }
+            <p class="optional">It lists, room by room, the children checked in and the staff on the clock or in a room right now.</p>
+            @if (rollCalls.RollCalls.Any(r => r.EndedAtUtc is not null))
+            {
+                <details data-testid="safety-past-roll-calls">
+                    <summary>Earlier roll calls (@rollCalls.RollCalls.Count(r => r.EndedAtUtc is not null))</summary>
+                    <ul>
+                        @foreach (var call in rollCalls.RollCalls.Where(r => r.EndedAtUtc is not null))
+                        {
+                            <li data-testid="safety-past-roll-call">
+                                <a href="/app/safety/roll-calls/@call.Id">@call.Reason</a>, @Alaga.Shared.DisplayTime.Format(call.StartedAtUtc, rollCallZone): @RollCallRules.Progress(call.Accounted, call.Total)
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
     }
 
     @if (list is not null)
@@ -124,6 +170,9 @@ else
     private IReadOnlyList<SafetyCentre>? centres;
     private Guid? centreId;
     private CentreOccurrences? list;
+    private CentreRollCalls? rollCalls;
+    private string? rollCallReason;
+    private IReadOnlyList<string> rollCallProblems = [];
     private bool busy;
 
     private SeriousOccurrenceCategory? category;
@@ -156,12 +205,35 @@ else
     private async Task LoadAsync()
     {
         list = centreId is { } id ? await Occurrences.ListAsync(id) : null;
+        rollCalls = centreId is { } centre ? await RollCalls.ListAsync(centre) : null;
         if (list is not null)
         {
             // Becoming aware is usually now; when it happened, the director fills in.
             awareDay ??= list.Today;
             awareAt ??= list.Now;
             occurredDay ??= list.Today;
+        }
+    }
+
+    private async Task StartRollCallAsync()
+    {
+        if (centreId is not { } id)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var (started, refused) = await RollCalls.StartAsync(id, rollCallReason);
+            rollCallProblems = refused;
+            if (started is { } rollCallId)
+            {
+                Navigation.NavigateTo($"/app/safety/roll-calls/{rollCallId}");
+            }
+        }
+        finally
+        {
+            busy = false;
         }
     }
 
