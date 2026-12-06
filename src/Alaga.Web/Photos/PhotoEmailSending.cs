@@ -8,6 +8,7 @@ using Alaga.Web.Email;
 using Alaga.Web.Reports;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Photos;
 
@@ -139,10 +140,8 @@ public static class PhotoEmailSending
             }
 
             var child = await db.Children.AsNoTracking().Include(c => c.Centre).SingleAsync(c => c.Id == childId, cancellationToken);
-            var to = (await ReportSending.FamilyEmailsAsync(db, [childId], FamilyEmail.Photos, cancellationToken))[childId]
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Order(StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [childId], FamilyEmail.Photos, cancellationToken))[childId]
+                .OrderBy(r => r.Email, StringComparer.OrdinalIgnoreCase));
             var send = new PhotoEmailSend
             {
                 Id = Guid.NewGuid(), OrganisationId = child.OrganisationId, CentreId = child.CentreId, ChildId = childId,
@@ -163,7 +162,7 @@ public static class PhotoEmailSending
             }
             sent++;
             var link = linkBase is null ? null : $"{linkBase.TrimEnd('/')}{Identity.AppAreas.FamilyPath}/{childId}";
-            emails.AddRange(to.Select(address => Email(address, child, shared, link)));
+            emails.AddRange(to.Select(r => Alaga.Web.Localization.Languages.In(r.Language, () => Email(r.Email, child, shared, link))));
         }
 
         var delivered = 0;
@@ -189,16 +188,20 @@ public static class PhotoEmailSending
     {
         ArgumentNullException.ThrowIfNull(child);
         var first = string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName;
-        var what = photos == 1 ? $"a new photo of {first}" : $"{photos.ToString(CultureInfo.InvariantCulture)} new photos of {first}";
+        var what = photos == 1 ? Words.Of("a new photo of {0}", first) : Words.Of("{0} new photos of {1}", photos.ToString(CultureInfo.InvariantCulture), first);
         var lines = new List<string>
         {
-            $"{child.Centre.Name} shared {what}.",
+            Words.Of("{0} shared {1}.", child.Centre.Name, what),
             "",
-            "You get this email at most once an hour. To stop it, open Email settings from My children in Alaga.",
+            Words.Of("You get this email at most once an hour. To stop it, open Email settings from My children in Alaga."),
             "",
-            link is null
-                ? $"See {(photos == 1 ? "it" : "them")} on {first}'s page in Alaga."
-                : $"See {(photos == 1 ? "it" : "them")} on {first}'s page in Alaga:",
+            (photos, link) switch
+            {
+                (1, null) => Words.Of("See it on {0}'s page in Alaga.", first),
+                (1, _) => Words.Of("See it on {0}'s page in Alaga:", first),
+                (_, null) => Words.Of("See them on {0}'s page in Alaga.", first),
+                _ => Words.Of("See them on {0}'s page in Alaga:", first),
+            },
         };
         return new EmailMessage(to, $"{char.ToUpperInvariant(what[0])}{what[1..]}", string.Join("\n", lines), link);
     }

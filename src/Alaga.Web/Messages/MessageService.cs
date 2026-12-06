@@ -143,17 +143,17 @@ public sealed class MessageService(
         await AddAsync(db, child, message, cancellationToken);
         changes?.Publish(child.CentreId);
 
-        var to = (await ReportSending.FamilyEmailsAsync(db, [childId], FamilyEmail.Message, cancellationToken))[childId]
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [childId], FamilyEmail.Message, cancellationToken))[childId]);
         var linkBase = configuration[ScheduledReportSender.PublicBaseUrlSetting];
         var link = string.IsNullOrWhiteSpace(linkBase) ? null : linkBase.TrimEnd('/') + FamilyMessagesPath(childId);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
-        foreach (var address in to)
+        foreach (var recipient in to)
         {
             try
             {
-                await email.SendAsync(Email(address, ShortName(child), child.Centre.Name, message, zone, link), cancellationToken);
+                await email.SendAsync(
+                    Alaga.Web.Localization.Languages.In(recipient.Language, () => Email(recipient.Email, ShortName(child), child.Centre.Name, message, zone, link)),
+                    cancellationToken);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -183,16 +183,16 @@ public sealed class MessageService(
         var at = TimeZoneInfo.ConvertTime(message.SentAtUtc, zone);
         var lines = new List<string>
         {
-            $"{message.SenderName} at {centreName} wrote about {childName}:",
+            Words.Of("{0} at {1} wrote about {2}:", message.SenderName, centreName, childName),
             "",
             message.Text,
             "",
-            $"Sent at {at.ToString("h:mm tt 'on' dddd, MMMM d", CultureInfo.InvariantCulture)}.",
+            Words.Of("Sent at {0}.", Dates.Format(at, "h:mm tt 'on' dddd, MMMM d")),
             link is null
-                ? "To answer, open Alaga and choose Messages on your child's page."
-                : "To answer, open the conversation in Alaga:",
+                ? Words.Of("To answer, open Alaga and choose Messages on your child's page.")
+                : Words.Of("To answer, open the conversation in Alaga:"),
         };
-        return new EmailMessage(to, $"New message from {centreName} about {childName}", string.Join("\n", lines), link);
+        return new EmailMessage(to, Words.Of("New message from {0} about {1}", centreName, childName), string.Join("\n", lines), link);
     }
 
     /// <summary>Why a message can't be sent as written, or null.</summary>

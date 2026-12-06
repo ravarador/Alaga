@@ -2,6 +2,7 @@ using Alaga.Data;
 using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
+using Alaga.Ratios.Localization;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Alaga.Web.Setup;
@@ -231,14 +232,14 @@ public sealed class OfferService(
         var link = $"{baseUri.TrimEnd('/')}{Path(token)}";
         try
         {
-            await email.SendAsync(new EmailMessage(
+            // Milestone 4.4: in the language the family used on their inquiry.
+            await email.SendAsync(Alaga.Web.Localization.Languages.In(inquiry.Language, () => new EmailMessage(
                 inquiry.ParentEmail,
-                $"A place for {inquiry.ChildFirstName} at {inquiry.Centre.Name}",
-                $"{inquiry.Centre.Name} is offering {inquiry.ChildFirstName} a place in {room.Name} from "
-                + $"{offer.StartDate.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}, "
-                + $"{InquiryService.Describe(offer.Days)}.\n\n"
-                + $"Please accept or decline by the end of {offer.AnswerBy.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}: {link}\n"
-                + "If you don't answer by then, the offer lapses.", link), cancellationToken);
+                Words.Of("A place for {0} at {1}", inquiry.ChildFirstName, inquiry.Centre.Name),
+                Words.Of("{0} is offering {1} a place in {2} from {3}, {4}.", inquiry.Centre.Name, inquiry.ChildFirstName, room.Name,
+                    Dates.Format(offer.StartDate, "MMMM d, yyyy"), InquiryService.Describe(offer.Days)) + "\n\n"
+                + Words.Of("Please accept or decline by the end of {0}: {1}", Dates.Format(offer.AnswerBy, "MMMM d, yyyy"), link) + "\n"
+                + Words.Of("If you don't answer by then, the offer lapses."), link)), cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

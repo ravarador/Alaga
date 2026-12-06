@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206162956_UserLanguage";
+    public override string LastMigrationId => "20261206173416_InquiryLanguage";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1516,6 +1516,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Days")
                     .HasColumnType("int");
 
+                b.Property<string>("Language")
+                    .HasMaxLength(2)
+                    .HasColumnType("nvarchar(2)");
+
                 b.Property<string>("Notes")
                     .HasMaxLength(1000)
                     .HasColumnType("nvarchar(1000)");
@@ -1571,6 +1575,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_Inquiries_Closed", "([ClosedAtUtc] IS NULL AND [ClosedReason] IS NULL AND [ClosedByName] IS NULL) OR ([ClosedAtUtc] IS NOT NULL AND LEN([ClosedReason]) > 0 AND [ClosedByName] IS NOT NULL)");
 
                         t.HasCheckConstraint("CK_Inquiries_Days", "[Days] > 0 AND [Days] <= 31");
+
+                        t.HasCheckConstraint("CK_Inquiries_Language", "[Language] IN ('en', 'fr')");
 
                         t.HasCheckConstraint("CK_Inquiries_Parent", "LEN([ParentName]) > 0 AND LEN([ParentEmail]) > 0");
 
