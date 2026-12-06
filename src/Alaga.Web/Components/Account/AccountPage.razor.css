@@ -31,7 +31,9 @@
 }
 
 .signin ::deep input[type=email],
-.signin ::deep input[type=password] {
+.signin ::deep input[type=password],
+.signin ::deep input[type=text],
+.signin ::deep input:not([type]) {
     font: inherit;
     padding: 0.6rem 0.7rem;
     border: 1px solid #8c959f;
@@ -131,4 +133,18 @@
 .signin ::deep .muted {
     color: #57606a;
     margin-top: -1rem;
+}
+
+/* The robot trap on the sign-up page (Milestone 4.1, task 1): off screen, not display:none, which some robots skip. */
+.signin ::deep .trap {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.signin ::deep .fine {
+    color: #59636e;
+    font-size: 0.9rem;
 }

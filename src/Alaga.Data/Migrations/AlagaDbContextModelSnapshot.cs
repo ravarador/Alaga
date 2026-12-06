@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206105553_SeriousOccurrenceAnalyses";
+    public override string LastMigrationId => "20261206133058_SignUpRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3119,6 +3119,56 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.SignUpRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("CreatedOrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<DateTimeOffset>("ExpiresAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<byte[]>("LinkHash")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varbinary(32)");
+
+                b.Property<string>("OrganisationName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("OwnerName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset>("RequestedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset?>("UsedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Email");
+
+                b.HasIndex("LinkHash")
+                    .IsUnique();
+
+                b.HasIndex("RequestedAtUtc");
+
+                b.ToTable("SignUpRequests");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.StaffCredential", b =>

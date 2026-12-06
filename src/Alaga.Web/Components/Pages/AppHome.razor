@@ -19,6 +19,11 @@
     {
         <p data-testid="no-organisation">Your account isn't part of any organisation yet.</p>
     }
+    else if (centres is { Count: 0 } && Alaga.Web.Setup.SetupAccess.CanManageOrganisation(context.User))
+    {
+        @* Milestone 4.1, task 1: a new organisation from sign-up starts with no centre. *@
+        <p class="home-alert" data-testid="home-first-centre">Next, add your first centre and its rooms on <a href="/app/organisation">Organisation</a>.</p>
+    }
 </AuthorizeView>
 
 @if (credentialAlerts.Count > 0)

@@ -1,5 +1,4 @@
 using System.Net.Mail;
-using System.Threading.RateLimiting;
 using Alaga.Data;
 using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
@@ -40,30 +39,9 @@ public sealed record InquiryRow(
 /// Turns away a sender who sends too many inquiries: at most <see cref="PerHour"/> an hour from
 /// one address, in this web server's memory.
 /// </summary>
-public sealed class InquiryLimiter : IDisposable
+public sealed class InquiryLimiter() : HourlyLimiter(PerHour)
 {
     public const int PerHour = 5;
-
-    private readonly PartitionedRateLimiter<string> limiter;
-
-    public InquiryLimiter()
-    {
-        limiter = PartitionedRateLimiter.Create<string, string>(key => RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = PerHour,
-            Window = TimeSpan.FromHours(1),
-            QueueLimit = 0,
-        }));
-    }
-
-    /// <summary>True when one more inquiry from this sender may go.</summary>
-    public bool TryTake(string sender)
-    {
-        using var lease = limiter.AttemptAcquire(sender);
-        return lease.IsAcquired;
-    }
-
-    public void Dispose() => limiter.Dispose();
 }
 
 /// <summary>

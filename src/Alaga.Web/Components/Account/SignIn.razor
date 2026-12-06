@@ -7,6 +7,7 @@
 @inject SignInManager<AlagaUser> SignInManager
 @inject NavigationManager Navigation
 @inject ILogger<SignIn> Logger
+@inject Alaga.Web.SignUp.SignUpService SignUps
 
 <PageTitle>Sign in · @Product.Name</PageTitle>
 
@@ -46,6 +47,10 @@
     </EditForm>
 
     <p class="forgot"><a href="/forgot-password">Forgot your password?</a></p>
+    @if (SignUps.IsOpen)
+    {
+        <p class="forgot">New to @Product.Name? <a href="@Alaga.Web.SignUp.SignUpService.Path" data-testid="sign-up-link">Create an organisation</a></p>
+    }
 </AccountPage>
 
 @code {
