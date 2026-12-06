@@ -109,6 +109,34 @@ public static class DemoData
         : child.Id == Maya.Id ? (true, "Demo Parent, on the enrolment form")
         : (true, $"{child.FirstName}'s family, on the enrolment form");
 
+    /// <summary>A demo observation (Milestone 3.1, task 5): its id, how many days before the seeding day, and what was seen.</summary>
+    public sealed record DemoObservation(
+        Guid Id, int DaysAgo, string Text, LearningFoundation Foundations, bool SharedWithFamily, IReadOnlyList<DemoChild> Children);
+
+    /// <summary>
+    /// Observations for walking through the 3.1 checklist with no setting up: Maya has three shared
+    /// with her family and one that isn't, so the demo parent's portfolio shows three; in Busy Bees
+    /// some children have observations and Kai, Sofia, Amir and Mateo have none, so the evidence
+    /// report names them. None has a photo: photos are files the demo data doesn't make.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoObservation> Observations =
+    [
+        new(new("0a1a6a00-0000-4000-8000-000000004001"), 2, "Built a tower of six blocks with Aria and counted them out loud together.",
+            LearningFoundation.Belonging | LearningFoundation.Engagement, true, [Maya, Aria]),
+        new(new("0a1a6a00-0000-4000-8000-000000004002"), 4, "Was upset at drop-off and settled with her blanket and a story after about ten minutes.",
+            LearningFoundation.WellBeing, false, [Maya]),
+        new(new("0a1a6a00-0000-4000-8000-000000004003"), 9, "Poured water between two cups at the sensory table, slowly, without spilling.",
+            LearningFoundation.WellBeing | LearningFoundation.Engagement, true, [Maya]),
+        new(new("0a1a6a00-0000-4000-8000-000000004004"), 40, "Waved and said \"bye-bye\" to each friend at pickup.",
+            LearningFoundation.Belonging | LearningFoundation.Expression, true, [Maya]),
+        new(new("0a1a6a00-0000-4000-8000-000000004005"), 1, "Climbed the low steps and slid down on his own, then went again.",
+            LearningFoundation.WellBeing, false, [Leo]),
+        new(new("0a1a6a00-0000-4000-8000-000000004006"), 5, "Pretended to cook soup for the educators and served it in bowls.",
+            LearningFoundation.Expression | LearningFoundation.Belonging, true, [Olivia, Chloe]),
+        new(new("0a1a6a00-0000-4000-8000-000000004007"), 3, "Sorted the leaves by size and told us which one was the biggest.",
+            LearningFoundation.Engagement | LearningFoundation.Expression, true, [Noah]),
+    ];
+
     /// <summary>
     /// What the centre holds about each child's immunization (Milestone 2.6, task 3), so the 2.6
     /// checklist needs no setting up: Kai's updated record is 10 days overdue, Sofia has a medical

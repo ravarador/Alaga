@@ -252,6 +252,36 @@ public class DemoDataTests(AspireAppFixture fixture)
         }
     }
 
+    [Fact]
+    public async Task FreshStart_HasTheObservations_The31ChecklistNeeds_AndSeedingAgainAddsNone()
+    {
+        // Milestone 3.1, task 5: Maya has three shared and one not; Kai, Sofia, Amir and Mateo have none.
+        await using var services = await CreateServicesAsync();
+        var ids = DemoData.Observations.Select(o => o.Id).ToList();
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            var observations = await db.Observations.Include(o => o.Children).Where(o => ids.Contains(o.Id)).ToListAsync();
+            Assert.Equal(DemoData.Observations.Count, observations.Count);
+            var mayas = observations.Where(o => o.Children.Any(l => l.ChildId == DemoData.Maya.Id)).ToList();
+            Assert.Equal((4, 3), (mayas.Count, mayas.Count(o => o.SharedWithFamily)));
+            Assert.All(observations, o => Assert.Equal(("Demo data", (Guid?)null, DemoData.CentreId), (o.RecordedByName, o.PhotoId, o.CentreId)));
+            var observed = observations.SelectMany(o => o.Children).Select(l => l.ChildId).ToHashSet();
+            Assert.All(new[] { DemoData.Kai, DemoData.Sofia, DemoData.Amir, DemoData.Mateo }, c => Assert.DoesNotContain(c.Id, observed));
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            Assert.Equal(DemoData.Observations.Count, await db.Observations.CountAsync(o => ids.Contains(o.Id)));
+            Assert.Equal(DemoData.Observations.Sum(o => o.Children.Count), await db.ObservationChildren.CountAsync(l => ids.Contains(l.ObservationId)));
+        }
+    }
+
     private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts, int Consents)> CountChildrenAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();
