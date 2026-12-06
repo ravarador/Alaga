@@ -1,0 +1,276 @@
+@page "/app/get-started"
+@attribute [Authorize(Policy = AppAreas.OrganisationPolicy)]
+@using System.ComponentModel.DataAnnotations
+@using Alaga.Data.Entities
+@using Alaga.Data.Rules
+@using Alaga.Web.Setup
+@inject GetStartedService Wizard
+@inject SetupService Setup
+
+@* Milestone 4.1, task 2. The setup wizard: a new organisation's owner sets up the first centre,
+   step by step: its name and hours, its rooms, its staff, their team's sign-in, and its children.
+   Each step's state is read from the records, so a step done on its own page counts here too,
+   and the owner can leave and come back. *@
+
+<PageTitle>Get started · @Product.Name</PageTitle>
+
+@if (progress is null)
+{
+    <h1>Get started</h1>
+    <p>Loading…</p>
+}
+else
+{
+    <h1>Set up @progress.OrganisationName</h1>
+    <p class="lead" data-testid="get-started-done">@progress.DoneText.</p>
+
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="get-started-status">@status</p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert" data-testid="get-started-error">@error</p>
+    }
+
+    @if (progress.AllDone)
+    {
+        <p class="notice" data-testid="get-started-all-done">@progress.CentreName is set up. You can change any of it from the menu: Organisation, Rooms, Staff, People and Children.</p>
+    }
+
+    <ol class="steps">
+        <li class="@StepClass(GetStartedStep.Centre)" data-testid="get-started-step" data-step="centre">
+            <h2>Your first centre</h2>
+            @if (progress.CentreId is null)
+            {
+                <p>Its name, time zone and opening hours. Reduced ratios at arrival and departure follow the hours.</p>
+                <EditForm Model="CentreInput" OnValidSubmit="SaveCentreAsync" FormName="get-started-centre" novalidate>
+                    <DataAnnotationsValidator />
+                    <label for="centre-name">Centre name</label>
+                    <InputText id="centre-name" @bind-Value="CentreInput.Name" autocomplete="off" />
+                    <ValidationMessage For="() => CentreInput.Name" />
+                    <HoursFields Hours="CentreInput" />
+                    <p class="hint">The centre follows Ontario's rules.</p>
+                    <div class="actions"><button type="submit" disabled="@busy">Save the centre</button></div>
+                </EditForm>
+            }
+            else if (!progress.HoursSet)
+            {
+                <p><strong>@progress.CentreName</strong>. Now its time zone and opening hours.</p>
+                <EditForm Model="CentreInput" OnSubmit="SaveCentreAsync" FormName="get-started-hours" novalidate>
+                    <HoursFields Hours="CentreInput" />
+                    <div class="actions"><button type="submit" disabled="@busy">Save the hours</button></div>
+                </EditForm>
+            }
+            else
+            {
+                <p data-testid="get-started-centre"><strong>@progress.CentreName</strong>: @hoursText.</p>
+            }
+        </li>
+
+        <li class="@StepClass(GetStartedStep.Rooms)" data-testid="get-started-step" data-step="rooms">
+            <h2>Its rooms</h2>
+            @if (progress.CentreId is null)
+            {
+                <p>Once the centre is saved.</p>
+            }
+            else
+            {
+                @if (rooms.Count > 0)
+                {
+                    <ul class="rooms" data-testid="get-started-rooms">
+                        @foreach (var room in rooms)
+                        {
+                            <li data-testid="get-started-room">
+                                <strong>@room.Name</strong>: @AgeGroupNames.Describe(room.AgeGroup), licensed for @room.LicensedCapacity@(room.SleepCheckText is { } checks ? $", sleep checks {checks.ToLowerInvariant()}" : "")
+                                @foreach (var warning in room.Warnings)
+                                {
+                                    <span class="warning" data-testid="get-started-room-warning">@warning</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                <p>Add each room with its age group and licensed capacity. You can add rest periods later on Rooms.</p>
+                <EditForm Model="RoomInput" OnValidSubmit="AddRoomAsync" FormName="get-started-room" novalidate>
+                    <DataAnnotationsValidator />
+                    <label for="room-name">Room name</label>
+                    <InputText id="room-name" @bind-Value="RoomInput.Name" autocomplete="off" />
+                    <ValidationMessage For="() => RoomInput.Name" />
+                    <label for="room-age-group">Age group</label>
+                    <InputSelect id="room-age-group" @bind-Value="RoomInput.AgeGroup">
+                        @foreach (var ageGroup in Enum.GetValues<AgeGroup>())
+                        {
+                            <option value="@ageGroup">@Title(AgeGroupNames.Describe(ageGroup))</option>
+                        }
+                    </InputSelect>
+                    <label for="room-capacity">Licensed capacity</label>
+                    <InputNumber id="room-capacity" @bind-Value="RoomInput.LicensedCapacity" min="1" max="@SetupService.MaxLicensedCapacity" />
+                    <ValidationMessage For="() => RoomInput.LicensedCapacity" />
+                    <label for="room-sleep-checks">Check each sleeping child every <span class="optional">(minutes, from your sleep supervision policy)</span></label>
+                    <InputNumber id="room-sleep-checks" @bind-Value="RoomInput.SleepCheckMinutes" min="@Alaga.Ratios.SleepChecks.MinIntervalMinutes" max="@Alaga.Ratios.SleepChecks.MaxIntervalMinutes" />
+                    @* O. Reg. 137/15, s. 33.1(2)(a): checks of each sleeping child in an infant or toddler age group, as the centre's sleep policy says. *@
+                    <p class="hint">Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1).</p>
+                    <div class="actions"><button type="submit" disabled="@busy">Add the room</button></div>
+                </EditForm>
+            }
+        </li>
+
+        <li class="@StepClass(GetStartedStep.Staff)" data-testid="get-started-step" data-step="staff">
+            <h2>Its staff</h2>
+            <p>
+                @if (progress.Staff > 0)
+                {
+                    <span data-testid="get-started-staff">@Count(progress.Staff, "staff record") at @progress.CentreName.</span>
+                }
+                else
+                {
+                    <span>Everyone who works with the children, with their qualifications, so the ratios count them and they can sign in on the classroom tablet.</span>
+                }
+                <a href="/app/staff">Open Staff</a>
+            </p>
+        </li>
+
+        <li class="@StepClass(GetStartedStep.Team)" data-testid="get-started-step" data-step="team">
+            <h2>Your team's sign-in</h2>
+            <p>
+                @if (progress.Team > 0)
+                {
+                    <span data-testid="get-started-team">@Count(progress.Team, "other person") can sign in.</span>
+                }
+                else
+                {
+                    <span>Invite your director and educators by email to sign in to @Product.Name.</span>
+                }
+                <a href="/app/people">Open People</a>
+            </p>
+        </li>
+
+        <li class="@StepClass(GetStartedStep.Children)" data-testid="get-started-step" data-step="children">
+            <h2>Its children and families</h2>
+            <p>
+                @if (progress.Children > 0)
+                {
+                    <span data-testid="get-started-children">@Count(progress.Children, "child", "children") at @progress.CentreName.</span>
+                }
+                else
+                {
+                    <span>Import them from a spreadsheet: download the template, fill in a row for each child with their guardians, and upload it. A row with a problem is reported by its line number, and the rest are imported.</span>
+                }
+                <a href="/app/children/import">Import children</a>
+            </p>
+        </li>
+    </ol>
+}
+
+@code {
+    private GetStartedProgress? progress;
+    private IReadOnlyList<RoomRow> rooms = [];
+    private string? hoursText;
+    private string? status;
+    private string? error;
+    private bool busy;
+
+    private CentreForm CentreInput { get; set; } = new();
+    private RoomForm RoomInput { get; set; } = new();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        progress = await Wizard.ProgressAsync();
+        rooms = [];
+        hoursText = null;
+        if (progress?.CentreId is { } centreId)
+        {
+            rooms = (await Setup.LoadRoomsAsync()).FirstOrDefault(c => c.CentreId == centreId)?.Rooms ?? [];
+            hoursText = (await Setup.LoadOrganisationAsync()).Centres.FirstOrDefault(c => c.Id == centreId)?.HoursText;
+        }
+    }
+
+    private string StepClass(GetStartedStep step) =>
+        progress!.IsDone(step) ? "done" : progress.Next == step ? "next" : "";
+
+    private static string Title(string words) => char.ToUpperInvariant(words[0]) + words[1..];
+
+    private static string Count(int count, string one, string? many = null) =>
+        count == 1 ? $"1 {one}" : $"{count} {many ?? one + "s"}";
+
+    private Task SaveCentreAsync() => RunAsync(async () =>
+    {
+        var centreId = progress!.CentreId;
+        if (centreId is null)
+        {
+            // Check the hours before the centre is made, so a refused time leaves nothing half done.
+            var allDay = CentreInput.IsOpen24Hours;
+            if (OpeningHours.CheckHours(allDay ? null : CentreInput.OpensAt, allDay ? null : CentreInput.ClosesAt, allDay, CentreInput.TimeZoneId) is { } problem)
+            {
+                throw new SetupRefusedException(problem);
+            }
+            centreId = await Setup.AddCentreAsync(CentreInput.Name);
+        }
+        await Setup.SetCentreHoursAsync(centreId.Value, CentreInput.TimeZoneId, CentreInput.OpensAt, CentreInput.ClosesAt, CentreInput.IsOpen24Hours);
+        var saved = string.IsNullOrWhiteSpace(CentreInput.Name) ? progress.CentreName : CentreInput.Name.Trim();
+        return $"Saved {saved}. Next, its rooms.";
+    });
+
+    private Task AddRoomAsync() => RunAsync(async () =>
+    {
+        await Setup.AddRoomAsync(progress!.CentreId!.Value, RoomInput.Name, RoomInput.AgeGroup, RoomInput.LicensedCapacity!.Value,
+            sleepCheckMinutes: RoomInput.SleepCheckMinutes);
+        var name = RoomInput.Name.Trim();
+        RoomInput = new() { AgeGroup = RoomInput.AgeGroup };
+        return $"Added {name}. Add the next room, or go on to the staff.";
+    });
+
+    private async Task RunAsync(Func<Task<string>> change)
+    {
+        status = null;
+        error = null;
+        busy = true;
+        try
+        {
+            status = await change();
+            await LoadAsync();
+        }
+        catch (SetupRefusedException refused)
+        {
+            error = refused.Message;
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    public sealed class CentreForm : HoursFields.IHours
+    {
+        [Required(ErrorMessage = "Enter the centre's name.")]
+        [StringLength(SetupService.MaxNameLength, ErrorMessage = "Keep the name under 200 characters.")]
+        public string Name { get; set; } = "";
+
+        public string TimeZoneId { get; set; } = OpeningHours.DefaultTimeZoneId;
+
+        public TimeOnly? OpensAt { get; set; } = new(7, 0);
+
+        public TimeOnly? ClosesAt { get; set; } = new(18, 0);
+
+        public bool IsOpen24Hours { get; set; }
+    }
+
+    private sealed class RoomForm
+    {
+        [Required(ErrorMessage = "Enter a name for the room.")]
+        [StringLength(SetupService.MaxNameLength)]
+        public string Name { get; set; } = "";
+
+        public AgeGroup AgeGroup { get; set; } = AgeGroup.Toddler;
+
+        [Required(ErrorMessage = "Enter the licensed capacity.")]
+        [Range(1, SetupService.MaxLicensedCapacity, ErrorMessage = "Enter the licensed capacity, from 1 to 500.")]
+        public int? LicensedCapacity { get; set; }
+
+        public int? SleepCheckMinutes { get; set; }
+    }
+}

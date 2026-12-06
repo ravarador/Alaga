@@ -7,7 +7,7 @@ namespace Alaga.Tests;
 /// <summary>
 /// Milestone 4.1, task 1, in a real browser: someone signed out creates an organisation from the
 /// sign-in page, is told what is missing, gets the emailed link, chooses a password and lands in
-/// their new organisation, which asks for its first centre; the link then works no more. Someone
+/// their new organisation's setup wizard; the link then works no more. Someone
 /// whose email already has an account signs in from the link and the organisation is added to it.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
@@ -59,13 +59,14 @@ public class SignUpScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByLabel("Type it again").FillAsync(Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Create the organisation" }).ClickAsync();
 
-        await page.WaitForURLAsync(WebUrl("/app"));
+        // Straight into the setup wizard (task 2).
+        await page.WaitForURLAsync(WebUrl("/app/get-started"));
         await Assertions.Expect(page.GetByTestId("organisation-name")).ToHaveTextAsync(organisation);
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = $"Set up {organisation}" })).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByTestId("get-started-done")).ToHaveTextAsync("0 of 5 steps done.");
+        await page.GotoAsync(WebUrl("/app"));
         await Assertions.Expect(page.GetByTestId("display-name")).ToHaveTextAsync("Priya Shah");
-        await Assertions.Expect(page.GetByTestId("home-first-centre")).ToBeVisibleAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        await page.GetByTestId("home-first-centre").GetByRole(AriaRole.Link, new() { Name = "Organisation" }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app/organisation"));
+        await Assertions.Expect(page.GetByTestId("home-get-started")).ToContainTextAsync($"Finish setting up {organisation}: 0 of 5 steps done.");
 
         // The link has done its work.
         await page.GotoAsync(link);
@@ -96,10 +97,10 @@ public class SignUpScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = $"Add {organisation} to my account" }).ClickAsync();
 
-        await page.WaitForURLAsync(WebUrl("/app"));
+        await page.WaitForURLAsync(WebUrl("/app/get-started"));
         await Assertions.Expect(page.GetByTestId("organisation-choice").Locator("option:checked")).ToHaveTextAsync(organisation);
         await Assertions.Expect(page.GetByTestId("organisation-choice").Locator("option")).ToHaveCountAsync(2);
-        await Assertions.Expect(page.GetByTestId("home-first-centre")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = $"Set up {organisation}" })).ToBeVisibleAsync();
         await context.DisposeAsync();
     }
 

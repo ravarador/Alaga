@@ -1,0 +1,36 @@
+@using Alaga.Data.Rules
+
+@* A centre's time zone and opening hours, inside a form (Milestone 4.1, task 2's setup wizard). *@
+
+<label for="hours-zone">Time zone</label>
+<InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
+    @foreach (var zone in OpeningHours.TimeZones)
+    {
+        <option value="@zone.Id">@zone.Name</option>
+    }
+</InputSelect>
+<label class="check"><InputCheckbox id="hours-24" @bind-Value="Hours.IsOpen24Hours" /> Open 24 hours</label>
+@if (!Hours.IsOpen24Hours)
+{
+    <label for="hours-opens">Opens</label>
+    <InputDate id="hours-opens" Type="InputDateType.Time" @bind-Value="Hours.OpensAt" />
+    <label for="hours-closes">Closes</label>
+    <InputDate id="hours-closes" Type="InputDateType.Time" @bind-Value="Hours.ClosesAt" />
+    <p class="hint">The same hours every day the centre is open.</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IHours Hours { get; set; } = default!;
+
+    /// <summary>What the fields change.</summary>
+    public interface IHours
+    {
+        string TimeZoneId { get; set; }
+
+        TimeOnly? OpensAt { get; set; }
+
+        TimeOnly? ClosesAt { get; set; }
+
+        bool IsOpen24Hours { get; set; }
+    }
+}
