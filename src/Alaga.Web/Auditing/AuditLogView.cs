@@ -345,6 +345,31 @@ public static class AuditWords
             }
             return ("Observation changed", []);
         }
+        if (entityType == "PlannedActivity")
+        {
+            // Milestone 3.2, task 1: "Activity planned: Leaf rubbings", with the day and foundations.
+            var side = action == AuditAction.Deleted ? "old" : "new";
+            var activityTitle = Value(changes, "Title", side) ?? currentName ?? "an activity";
+            var activityDetails = new List<string>();
+            if (DateOnly.TryParse(Value(changes, "Day", side), System.Globalization.CultureInfo.InvariantCulture, out var plannedDay))
+            {
+                activityDetails.Add($"Day: {Alaga.Web.Planner.PlannerRules.Day(plannedDay)}");
+            }
+            if (int.TryParse(Value(changes, "Foundations", side), out var plannedFoundations) && plannedFoundations > 0)
+            {
+                activityDetails.Add($"Foundations: {Alaga.Shared.Observations.ObservationRules.List((LearningFoundation)plannedFoundations)}");
+            }
+            else if (Enum.TryParse<LearningFoundation>(Value(changes, "Foundations", side), out var plannedNamed) && plannedNamed != LearningFoundation.None)
+            {
+                activityDetails.Add($"Foundations: {Alaga.Shared.Observations.ObservationRules.List(plannedNamed)}");
+            }
+            return (action switch
+            {
+                AuditAction.Added => $"Activity planned: {activityTitle}",
+                AuditAction.Deleted => $"Activity taken off the plan: {activityTitle}",
+                _ => $"Planned activity changed: {activityTitle}",
+            }, action == AuditAction.Modified ? [] : activityDetails);
+        }
         if (entityType == "ObservationChild")
         {
             return ($"Observation of: {currentName ?? "a child"}", []);
@@ -1115,6 +1140,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "PhotoEmailSend" => AuditWords.CentreIn(entry.Changes),
             "MenuPublication" => AuditWords.CentreIn(entry.Changes),
             "CentreDocument" => AuditWords.CentreIn(entry.Changes),
+            "PlannedActivity" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.PlannedActivities.Where(a => a.Id == id).Select(a => (Guid?)a.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Observation" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Observations.Where(o => o.Id == id).Select(o => (Guid?)o.CentreId).SingleOrDefaultAsync(cancellationToken),
             "DocumentAcknowledgement" => await db.CentreDocuments.Where(d => d.Id == AuditWords.IdIn(entry.Changes, "DocumentId"))

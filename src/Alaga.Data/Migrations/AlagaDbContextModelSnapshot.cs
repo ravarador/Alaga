@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206021350_Observations";
+    public override string LastMigrationId => "20261206041705_PlannedActivities";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1933,6 +1933,63 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.PlannedActivity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<int>("Foundations")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("PlannedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PlannedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("RoomId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("OrganisationId", "Id");
+
+                b.HasIndex("CentreId", "RoomId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("RoomId", "Day");
+
+                b.ToTable("PlannedActivities", t =>
+                    {
+                        t.HasCheckConstraint("CK_PlannedActivities_Foundations", "[Foundations] BETWEEN 0 AND 15");
+
+                        t.HasCheckConstraint("CK_PlannedActivities_PlannedByName", "LEN([PlannedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_PlannedActivities_Title", "LEN([Title]) > 0");
+                    });
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.PlatformStart", b =>
             {
                 var id = b.Property<int>("Id")
@@ -3393,6 +3450,29 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Inquiry");
 
                 b.Navigation("Room");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.PlannedActivity", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Room", null)
+                    .WithMany()
+                    .HasForeignKey("CentreId", "RoomId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.RatioRule", b =>
