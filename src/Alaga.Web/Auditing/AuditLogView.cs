@@ -3,6 +3,7 @@ using System.Text.Json;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
+using Alaga.Ratios.Localization;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,17 +25,17 @@ public static class AuditWords
 
     private static readonly Dictionary<string, string> Things = new(StringComparer.Ordinal)
     {
-        ["Organisation"] = "organisation",
-        ["Centre"] = "centre",
-        ["Room"] = "room",
-        ["RoleAssignment"] = "role",
-        ["Child"] = "child",
-        ["Contact"] = "contact",
-        ["ChildContact"] = "pickup and contact details for",
-        ["HealthAlert"] = "health alert",
-        ["StaffMember"] = "staff member",
-        ["ClassroomTablet"] = "classroom tablet",
-        ["MenuItem"] = "menu item",
+        ["Organisation"] = "[audit thing] organisation",
+        ["Centre"] = "[audit thing] centre",
+        ["Room"] = "[audit thing] room",
+        ["RoleAssignment"] = "[audit thing] role",
+        ["Child"] = "[audit thing] child",
+        ["Contact"] = "[audit thing] contact",
+        ["ChildContact"] = "[audit thing] pickup and contact details for",
+        ["HealthAlert"] = "[audit thing] health alert",
+        ["StaffMember"] = "[audit thing] staff member",
+        ["ClassroomTablet"] = "[audit thing] classroom tablet",
+        ["MenuItem"] = "[audit thing] menu item",
     };
 
     // The field that names a row in a summary, where it isn't "Name".
@@ -72,7 +73,7 @@ public static class AuditWords
         ["Phone"] = "Phone",
         ["Email"] = "Email",
         ["Relationship"] = "Relationship",
-        ["IsGuardian"] = "Guardian",
+        ["IsGuardian"] = "[audit field] Guardian",
         ["IsEmergencyContact"] = "Emergency contact",
         ["Pickup"] = "Pickup",
         ["PickupNote"] = "Pickup note",
@@ -109,6 +110,38 @@ public static class AuditWords
     };
 
     /// <summary>
+    /// The names the app's own jobs and links record changes under, kept in English in the log and
+    /// translated as shown (Milestone 4.4, task 5c). A person's name is shown as it was recorded.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SystemActors =
+    [
+        "Unknown",
+        Alaga.Web.Reports.SupplyAlertSending.ActorName,
+        Alaga.Web.Reports.ScheduledReportSending.ActorName,
+        Alaga.Web.Enrollment.EnrollmentStarting.ActorName,
+        Alaga.Web.Enrollment.InquiryService.ActorName,
+        Alaga.Web.Push.TabletPushing.ActorName,
+        Alaga.Web.Children.ChildMoving.ActorName,
+        Alaga.Web.Photos.PhotoEmailSending.ActorName,
+        Alaga.Web.Announcements.AnnouncementSending.ActorName,
+        Alaga.Web.Enrollment.OfferService.ActorName,
+    ];
+
+    /// <summary>
+    /// The texts the log translates by value rather than by a key written out in the code, so a
+    /// test can check each has French: the things and fields named in summaries, the verbs, and
+    /// the app's own names.
+    /// </summary>
+    public static IEnumerable<string> TextsChosenAtRunTime =>
+        Things.Values.Concat(Fields.Values).Concat(IncidentParts.Select(p => p.Label)).Concat(SystemActors)
+            .Concat(new[] { "Added", "Removed", "Changed" }.SelectMany(verb => new[] { verb + " {0}", verb + " {0} {1}" }))
+            .Concat(new[] { "Time off approved: {0}", "Time off declined: {0}", "Time off changed: {0}" });
+
+    /// <summary>Who made a change, as the log shows it.</summary>
+    public static string Who(string actorName) =>
+        SystemActors.Contains(actorName, StringComparer.Ordinal) ? Words.Of(actorName) : actorName;
+
+    /// <summary>
     /// The summary and details for one entry. <paramref name="currentName"/> names the row when the
     /// change itself doesn't, for example a room whose capacity changed.
     /// </summary>
@@ -142,7 +175,7 @@ public static class AuditWords
         }
         if (entityType == "IncidentPdf")
         {
-            return ($"Signed incident report kept as a PDF: {currentName ?? "a child"}", []);
+            return (Words.Of("Signed incident report kept as a PDF: {0}", currentName ?? Words.Of("a child")), []);
         }
         if (entityType == "ReportSend")
         {
@@ -155,20 +188,20 @@ public static class AuditWords
             var photoDetails = new List<string>();
             if (caption is not null)
             {
-                photoDetails.Add($"Caption: {caption}");
+                photoDetails.Add(Words.Of("Caption: {0}", caption));
             }
             if (DateTimeOffset.TryParse(Value(changes, "TakenAtUtc", action == AuditAction.Deleted ? "old" : "new"),
                 System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var taken))
             {
-                photoDetails.Add($"Taken: {Alaga.Shared.DisplayTime.Format(taken)}");
+                photoDetails.Add(Words.Of("Taken: {0}", Alaga.Shared.DisplayTime.Format(taken)));
             }
-            return (action == AuditAction.Deleted ? "Photo removed" : "Photo added", photoDetails);
+            return (action == AuditAction.Deleted ? Words.Of("Photo removed") : Words.Of("Photo added"), photoDetails);
         }
         if (entityType == "PhotoTag")
         {
             return (action == AuditAction.Deleted
-                ? $"Taken out of a photo: {currentName ?? "a child"}"
-                : $"In a photo: {currentName ?? "a child"}", []);
+                ? Words.Of("Taken out of a photo: {0}", currentName ?? Words.Of("a child"))
+                : Words.Of("In a photo: {0}", currentName ?? Words.Of("a child")), []);
         }
         if (entityType is "PhotoLike" or "PhotoComment")
         {
@@ -177,16 +210,20 @@ public static class AuditWords
             var reactionDetails = new List<string>();
             if (Value(changes, "Name", side) is { } by)
             {
-                reactionDetails.Add($"By: {by}");
+                reactionDetails.Add(Words.Of("By: {0}", by));
             }
             if (Value(changes, "Text", side) is { } text)
             {
-                reactionDetails.Add($"Comment: {text}");
+                reactionDetails.Add(Words.Of("Comment: {0}", text));
             }
-            var what = entityType == "PhotoLike" ? "like" : "comment";
-            return (action == AuditAction.Deleted
-                ? $"Photo {what} removed: {currentName ?? "a child"}"
-                : $"{(entityType == "PhotoLike" ? "Photo liked" : "Photo comment")}: {currentName ?? "a child"}", reactionDetails);
+            var reactionChild = currentName ?? Words.Of("a child");
+            return ((action == AuditAction.Deleted, entityType == "PhotoLike") switch
+            {
+                (true, true) => Words.Of("Photo like removed: {0}", reactionChild),
+                (true, false) => Words.Of("Photo comment removed: {0}", reactionChild),
+                (false, true) => Words.Of("Photo liked: {0}", reactionChild),
+                _ => Words.Of("Photo comment: {0}", reactionChild),
+            }, reactionDetails);
         }
         if (entityType == "Message")
         {
@@ -195,42 +232,42 @@ public static class AuditWords
             var messageDetails = new List<string>();
             if (Value(changes, "SenderName", "new") is { } sender)
             {
-                messageDetails.Add($"From: {sender}");
+                messageDetails.Add(Words.Of("From: {0}", sender));
             }
             if (Value(changes, "Text", "new") is { } words)
             {
-                messageDetails.Add($"Message: {words}");
+                messageDetails.Add(Words.Of("Message: {0}", words));
             }
-            return ($"Message {(fromFamily ? "from the family" : "to the family")}: {currentName ?? "a child"}", messageDetails);
+            return (fromFamily ? Words.Of("Message from the family: {0}", currentName ?? Words.Of("a child")) : Words.Of("Message to the family: {0}", currentName ?? Words.Of("a child")), messageDetails);
         }
         if (entityType == "Announcement")
         {
             // Milestone 1.5, task 2: "Announcement scheduled: Closed Monday", then "sent" or "cancelled".
-            var announcementTitle = Value(changes, "Title", "new") ?? currentName ?? "an announcement";
+            var announcementTitle = Value(changes, "Title", "new") ?? currentName ?? Words.Of("an announcement");
             if (action == AuditAction.Added)
             {
                 var announcementDetails = new List<string>();
                 if (Value(changes, "SendAtLocal", "new") is { } at
                     && DateTime.TryParse(at, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var sendAt))
                 {
-                    announcementDetails.Add($"To go: {Alaga.Web.Announcements.AnnouncementService.Describe(sendAt)}");
+                    announcementDetails.Add(Words.Of("To go: {0}", Alaga.Web.Announcements.AnnouncementService.Describe(sendAt)));
                 }
                 if (Value(changes, "Text", "new") is { } words)
                 {
-                    announcementDetails.Add($"Announcement: {words}");
+                    announcementDetails.Add(Words.Of("Announcement: {0}", words));
                 }
-                return ($"Announcement written: {announcementTitle}", announcementDetails);
+                return (Words.Of("Announcement written: {0}", announcementTitle), announcementDetails);
             }
             if (Value(changes, "SentAtUtc", "new") is not null)
             {
                 var emailCount = Value(changes, "EmailCount", "new");
-                return ($"Announcement sent: {announcementTitle}", emailCount is null ? [] : [$"Emails: {emailCount}"]);
+                return (Words.Of("Announcement sent: {0}", announcementTitle), emailCount is null ? [] : [Words.Of("Emails: {0}", emailCount)]);
             }
             if (Value(changes, "CancelledAtUtc", "new") is not null)
             {
-                return ($"Announcement cancelled: {announcementTitle}", []);
+                return (Words.Of("Announcement cancelled: {0}", announcementTitle), []);
             }
-            return ($"Announcement changed: {announcementTitle}", []);
+            return (Words.Of("Announcement changed: {0}", announcementTitle), []);
         }
         if (entityType == "Inquiry")
         {
@@ -239,41 +276,41 @@ public static class AuditWords
             var inquiryDetails = new List<string>();
             if (Value(changes, "ParentName", "new") is { } parent)
             {
-                inquiryDetails.Add($"From: {parent}");
+                inquiryDetails.Add(Words.Of("From: {0}", parent));
             }
             if (action == AuditAction.Added)
             {
-                return ($"Inquiry received: {(child.Length > 0 ? child : currentName ?? "a child")}", inquiryDetails);
+                return (Words.Of("Inquiry received: {0}", (child.Length > 0 ? child : currentName ?? Words.Of("a child"))), inquiryDetails);
             }
             // Milestone 2.5, task 2: the waitlist's changes.
-            var named = currentName ?? (child.Length > 0 ? child : "a child");
+            var named = currentName ?? (child.Length > 0 ? child : Words.Of("a child"));
             if (changes.ContainsKey("ClosedAtUtc"))
             {
                 return Value(changes, "ClosedAtUtc", "new") is null
-                    ? ($"Back on the waitlist: {named}", [])
-                    : ($"Taken off the waitlist: {named}", Value(changes, "ClosedReason", "new") is { } why ? [$"Why: {why}"] : []);
+                    ? (Words.Of("Back on the waitlist: {0}", named), [])
+                    : (Words.Of("Taken off the waitlist: {0}", named), Value(changes, "ClosedReason", "new") is { } why ? [Words.Of("Why: {0}", why)] : []);
             }
             if (changes.ContainsKey("Priority"))
             {
                 var priority = Enum.TryParse<Alaga.Data.Entities.WaitlistPriority>(Value(changes, "Priority", "new"), out var given)
                     ? Alaga.Web.Enrollment.WaitlistRules.Describe(given)
                     : Value(changes, "Priority", "new") ?? "None";
-                return ($"Waitlist priority set: {named}", [$"Priority: {priority}"]);
+                return (Words.Of("Waitlist priority set: {0}", named), [Words.Of("Priority: {0}", priority)]);
             }
-            return ($"Inquiry changed: {named}", inquiryDetails);
+            return (Words.Of("Inquiry changed: {0}", named), inquiryDetails);
         }
         if (entityType == "EnrollmentForm")
         {
             // Milestone 2.5, task 4: the forms' own fields are in the signed PDF, not repeated here.
             var formChild = currentName
-                ?? ($"{Value(changes, "ChildFirstName", "new")} {Value(changes, "ChildLastName", "new")}".Trim() is { Length: > 0 } typedChild ? typedChild : "a child");
+                ?? ($"{Value(changes, "ChildFirstName", "new")} {Value(changes, "ChildLastName", "new")}".Trim() is { Length: > 0 } typedChild ? typedChild : Words.Of("a child"));
             if (action == AuditAction.Added)
             {
-                return ($"Enrollment forms started: {formChild}", []);
+                return (Words.Of("Enrollment forms started: {0}", formChild), []);
             }
             return Value(changes, "SignedAtUtc", "new") is not null
-                ? ($"Enrollment forms signed: {formChild}", Value(changes, "SignedByName", "new") is { } signer ? [$"Signed by: {signer}"] : [])
-                : ($"Enrollment forms saved: {formChild}", []);
+                ? (Words.Of("Enrollment forms signed: {0}", formChild), Value(changes, "SignedByName", "new") is { } signer ? [Words.Of("Signed by: {0}", signer)] : [])
+                : (Words.Of("Enrollment forms saved: {0}", formChild), []);
         }
         if (entityType == "PlaceOffer")
         {
@@ -283,41 +320,41 @@ public static class AuditWords
         {
             // Milestone 2.6, task 1: "Menu published to families: January 2027".
             return DateOnly.TryParse(Value(changes, "Month", "new"), System.Globalization.CultureInfo.InvariantCulture, out var month)
-                ? ($"Menu published to families: {month.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}", [])
-                : ("Menu published to families", []);
+                ? (Words.Of("Menu published to families: {0}", Dates.Format(month, "MMMM yyyy")), [])
+                : (Words.Of("Menu published to families"), []);
         }
         if (entityType == "CentreDocument")
         {
             // Milestone 2.6, task 2: "Document published to families: Parent handbook, version 2".
             var documentKind = Enum.TryParse<Alaga.Data.Entities.DocumentKind>(Value(changes, "Kind", "new"), out var givenKind)
                 ? Alaga.Web.Documents.DocumentService.Describe(givenKind)
-                : "Document";
+                : Words.Of("Document");
             var documentVersion = Value(changes, "Version", "new");
-            return ($"Document published to families: {documentKind}{(documentVersion is null ? "" : $", version {documentVersion}")}",
-                Value(changes, "Title", "new") is { } documentTitle ? [$"Title: {documentTitle}"] : []);
+            return (Words.Of("Document published to families: {0}{1}", documentKind, (documentVersion is null ? "" : Words.Of(", version {0}", documentVersion))),
+                Value(changes, "Title", "new") is { } documentTitle ? [Words.Of("Title: {0}", documentTitle)] : []);
         }
         if (entityType == "DocumentAcknowledgement")
         {
-            return ($"Document signed by a family: {currentName ?? "a document"}",
-                Value(changes, "SignedByName", "new") is { } documentSigner ? [$"Signed by: {documentSigner}"] : []);
+            return (Words.Of("Document signed by a family: {0}", currentName ?? Words.Of("a document")),
+                Value(changes, "SignedByName", "new") is { } documentSigner ? [Words.Of("Signed by: {0}", documentSigner)] : []);
         }
         if (entityType == "AnnouncementRecipient")
         {
-            return ($"Announcement reached the family of: {currentName ?? "a child"}", []);
+            return (Words.Of("Announcement reached the family of: {0}", currentName ?? Words.Of("a child")), []);
         }
         if (entityType == "MessageThread")
         {
             return (action == AuditAction.Added
-                ? $"Conversation with the family started: {currentName ?? "a child"}"
-                : $"Family's messages read by the centre: {currentName ?? "a child"}", []);
+                ? Words.Of("Conversation with the family started: {0}", currentName ?? Words.Of("a child"))
+                : Words.Of("Family's messages read by the centre: {0}", currentName ?? Words.Of("a child")), []);
         }
         if (entityType == "PhotoConsent")
         {
             // Milestone 1.4, task 1: "Photo consent given: Maya Santos", with who in the family answered.
             var given = Value(changes, "IsGiven", "new") == "true";
             var givenBy = Value(changes, "GivenBy", "new");
-            return ($"Photo consent {(given ? "given" : "declined")}: {currentName ?? "a child"}",
-                givenBy is null ? [] : [$"Answered by: {givenBy}"]);
+            return (given ? Words.Of("Photo consent given: {0}", currentName ?? Words.Of("a child")) : Words.Of("Photo consent declined: {0}", currentName ?? Words.Of("a child")),
+                givenBy is null ? [] : [Words.Of("Answered by: {0}", givenBy)]);
         }
         if (entityType == "Observation")
         {
@@ -327,57 +364,57 @@ public static class AuditWords
                 var observationDetails = new List<string>();
                 if (int.TryParse(Value(changes, "Foundations", "new"), out var foundations) && foundations > 0)
                 {
-                    observationDetails.Add($"Foundations: {Alaga.Shared.Observations.ObservationRules.List((LearningFoundation)foundations)}");
+                    observationDetails.Add(Words.Of("Foundations: {0}", Alaga.Shared.Observations.ObservationRules.List((LearningFoundation)foundations)));
                 }
                 else if (Enum.TryParse<LearningFoundation>(Value(changes, "Foundations", "new"), out var named) && named != LearningFoundation.None)
                 {
-                    observationDetails.Add($"Foundations: {Alaga.Shared.Observations.ObservationRules.List(named)}");
+                    observationDetails.Add(Words.Of("Foundations: {0}", Alaga.Shared.Observations.ObservationRules.List(named)));
                 }
                 if (Value(changes, "SharedWithFamily", "new") == "true")
                 {
-                    observationDetails.Add("Shared with the family");
+                    observationDetails.Add(Words.Of("Shared with the family"));
                 }
-                return ("Observation logged", observationDetails);
+                return (Words.Of("Observation logged"), observationDetails);
             }
             if (changes.ContainsKey("SharedWithFamily") && changes.Count == 1)
             {
-                return (Value(changes, "SharedWithFamily", "new") == "true" ? "Observation shared with the family" : "Observation no longer shared with the family", []);
+                return (Value(changes, "SharedWithFamily", "new") == "true" ? Words.Of("Observation shared with the family") : Words.Of("Observation no longer shared with the family"), []);
             }
-            return ("Observation changed", []);
+            return (Words.Of("Observation changed"), []);
         }
         if (entityType == "PlannedActivity")
         {
             // Milestone 3.2, task 1: "Activity planned: Leaf rubbings", with the day and foundations.
             var side = action == AuditAction.Deleted ? "old" : "new";
-            var activityTitle = Value(changes, "Title", side) ?? currentName ?? "an activity";
+            var activityTitle = Value(changes, "Title", side) ?? currentName ?? Words.Of("an activity");
             var activityDetails = new List<string>();
             if (DateOnly.TryParse(Value(changes, "Day", side), System.Globalization.CultureInfo.InvariantCulture, out var plannedDay))
             {
-                activityDetails.Add($"Day: {Alaga.Web.Planner.PlannerRules.Day(plannedDay)}");
+                activityDetails.Add(Words.Of("Day: {0}", Alaga.Web.Planner.PlannerRules.Day(plannedDay)));
             }
             if (int.TryParse(Value(changes, "Foundations", side), out var plannedFoundations) && plannedFoundations > 0)
             {
-                activityDetails.Add($"Foundations: {Alaga.Shared.Observations.ObservationRules.List((LearningFoundation)plannedFoundations)}");
+                activityDetails.Add(Words.Of("Foundations: {0}", Alaga.Shared.Observations.ObservationRules.List((LearningFoundation)plannedFoundations)));
             }
             else if (Enum.TryParse<LearningFoundation>(Value(changes, "Foundations", side), out var plannedNamed) && plannedNamed != LearningFoundation.None)
             {
-                activityDetails.Add($"Foundations: {Alaga.Shared.Observations.ObservationRules.List(plannedNamed)}");
+                activityDetails.Add(Words.Of("Foundations: {0}", Alaga.Shared.Observations.ObservationRules.List(plannedNamed)));
             }
             if (action == AuditAction.Modified && Value(changes, "DoneAtUtc", "new") is not null)
             {
                 // Task 2: the entries it put in the children's reports are logged on their own.
-                return ($"Activity marked done: {activityTitle}", []);
+                return (Words.Of("Activity marked done: {0}", activityTitle), []);
             }
             return (action switch
             {
-                AuditAction.Added => $"Activity planned: {activityTitle}",
-                AuditAction.Deleted => $"Activity taken off the plan: {activityTitle}",
-                _ => $"Planned activity changed: {activityTitle}",
+                AuditAction.Added => Words.Of("Activity planned: {0}", activityTitle),
+                AuditAction.Deleted => Words.Of("Activity taken off the plan: {0}", activityTitle),
+                _ => Words.Of("Planned activity changed: {0}", activityTitle),
             }, action == AuditAction.Modified ? [] : activityDetails);
         }
         if (entityType == "ObservationChild")
         {
-            return ($"Observation of: {currentName ?? "a child"}", []);
+            return (Words.Of("Observation of: {0}", currentName ?? Words.Of("a child")), []);
         }
         if (entityType == "ImmunizationRecord")
         {
@@ -389,13 +426,13 @@ public static class AuditWords
             }
             if (Value(changes, "ReceivedOn", "new") is { } receivedOn)
             {
-                immunizationDetails.Add($"Received: {receivedOn}");
+                immunizationDetails.Add(Words.Of("Received: {0}", receivedOn));
             }
             if (Value(changes, "NextDueOn", "new") is { } nextDueOn)
             {
-                immunizationDetails.Add($"Updated record due: {nextDueOn}");
+                immunizationDetails.Add(Words.Of("Updated record due: {0}", nextDueOn));
             }
-            return ($"Immunization recorded: {currentName ?? "a child"}", immunizationDetails);
+            return (Words.Of("Immunization recorded: {0}", currentName ?? Words.Of("a child")), immunizationDetails);
         }
         if (entityType == "ChildSchedule")
         {
@@ -410,9 +447,9 @@ public static class AuditWords
             var weekDetails = new List<string> { Alaga.Web.Children.UsualWeekRules.Describe(days) };
             if (Value(changes, "StartsOn", "new") is { } startsOn)
             {
-                weekDetails.Add($"From: {startsOn}");
+                weekDetails.Add(Words.Of("From: {0}", startsOn));
             }
-            return ($"Usual week recorded: {currentName ?? "a child"}", weekDetails);
+            return (Words.Of("Usual week recorded: {0}", currentName ?? Words.Of("a child")), weekDetails);
         }
         if (entityType == "ChildMove")
         {
@@ -423,15 +460,15 @@ public static class AuditWords
                 var moveDetails = new List<string>();
                 if (Value(changes, "MovesOn", "new") is { } movesOn)
                 {
-                    moveDetails.Add($"First day at the new centre: {movesOn}");
+                    moveDetails.Add(Words.Of("First day at the new centre: {0}", movesOn));
                 }
                 return (Value(changes, "MovedAtUtc", "new") is not null
-                    ? $"Moved to another centre: {currentName ?? "a child"}"
-                    : $"Move to another centre planned: {currentName ?? "a child"}", moveDetails);
+                    ? Words.Of("Moved to another centre: {0}", currentName ?? Words.Of("a child"))
+                    : Words.Of("Move to another centre planned: {0}", currentName ?? Words.Of("a child")), moveDetails);
             }
             return Value(changes, "CancelledAtUtc", "new") is not null
-                ? ($"Move to another centre cancelled: {currentName ?? "a child"}", [])
-                : ($"Moved to another centre: {currentName ?? "a child"}", []);
+                ? (Words.Of("Move to another centre cancelled: {0}", currentName ?? Words.Of("a child")), [])
+                : (Words.Of("Moved to another centre: {0}", currentName ?? Words.Of("a child")), []);
         }
         if (entityType == "StaffShift")
         {
@@ -440,22 +477,22 @@ public static class AuditWords
             var shiftDetails = new List<string>();
             if (DateOnly.TryParse(Value(changes, "Day", side), System.Globalization.CultureInfo.InvariantCulture, out var shiftDay))
             {
-                shiftDetails.Add($"Day: {Alaga.Web.Planner.PlannerRules.Day(shiftDay)}");
+                shiftDetails.Add(Words.Of("Day: {0}", Alaga.Web.Planner.PlannerRules.Day(shiftDay)));
             }
             if (TimeOnly.TryParse(Value(changes, "StartsAt", side), System.Globalization.CultureInfo.InvariantCulture, out var shiftStarts)
                 && TimeOnly.TryParse(Value(changes, "EndsAt", side), System.Globalization.CultureInfo.InvariantCulture, out var shiftEnds))
             {
-                shiftDetails.Add($"From {Alaga.Web.Schedule.ScheduleRules.Time(shiftStarts)} to {Alaga.Web.Schedule.ScheduleRules.Time(shiftEnds)}");
+                shiftDetails.Add(Words.Of("From {0} to {1}", Alaga.Web.Schedule.ScheduleRules.Time(shiftStarts), Alaga.Web.Schedule.ScheduleRules.Time(shiftEnds)));
             }
             if (Value(changes, "BreakMinutes", side) is { } shiftBreak && shiftBreak != "0")
             {
-                shiftDetails.Add($"Unpaid break: {shiftBreak} min");
+                shiftDetails.Add(Words.Of("Unpaid break: {0} min", shiftBreak));
             }
             return (action switch
             {
-                AuditAction.Added => $"Shift planned: {currentName ?? "a staff member"}",
-                AuditAction.Deleted => $"Shift removed: {currentName ?? "a staff member"}",
-                _ => $"Shift changed: {currentName ?? "a staff member"}",
+                AuditAction.Added => Words.Of("Shift planned: {0}", currentName ?? Words.Of("a staff member")),
+                AuditAction.Deleted => Words.Of("Shift removed: {0}", currentName ?? Words.Of("a staff member")),
+                _ => Words.Of("Shift changed: {0}", currentName ?? Words.Of("a staff member")),
             }, shiftDetails);
         }
         if (entityType == "TimeOffRequest")
@@ -471,41 +508,41 @@ public static class AuditWords
                 }
                 if (Value(changes, "Note", "new") is { } requestNote)
                 {
-                    requestDetails.Add($"Note: {requestNote}");
+                    requestDetails.Add(Words.Of("Note: {0}", requestNote));
                 }
-                return ($"Time off requested: {currentName ?? "a staff member"}", requestDetails);
+                return (Words.Of("Time off requested: {0}", currentName ?? Words.Of("a staff member")), requestDetails);
             }
             var decided = Value(changes, "State", "new") switch
             {
-                nameof(TimeOffState.Approved) => "approved",
-                nameof(TimeOffState.Declined) => "declined",
-                _ => "changed",
+                nameof(TimeOffState.Approved) => "Time off approved: {0}",
+                nameof(TimeOffState.Declined) => "Time off declined: {0}",
+                _ => "Time off changed: {0}",
             };
-            return ($"Time off {decided}: {currentName ?? "a staff member"}", []);
+            return (Words.Of(decided, currentName ?? Words.Of("a staff member")), []);
         }
         if (entityType == "EmergencyRollCall")
         {
             // Milestone 3.5, task 3: "Emergency roll call started: Fire alarm", then "Emergency roll call ended".
             return Value(changes, "Reason", "new") is { } rollCallReason
-                ? ($"Emergency roll call started: {rollCallReason}", [])
-                : ("Emergency roll call ended", Value(changes, "EndedByName", "new") is { } endedBy ? [$"By: {endedBy}"] : []);
+                ? (Words.Of("Emergency roll call started: {0}", rollCallReason), [])
+                : (Words.Of("Emergency roll call ended"), Value(changes, "EndedByName", "new") is { } endedBy ? [Words.Of("By: {0}", endedBy)] : []);
         }
         if (entityType == "EmergencyRollCallEntry")
         {
             // Milestone 3.5, task 3: "On the roll call: Maya Santos" when it starts, then "Roll call: accounted for".
             return Value(changes, "Name", "new") is { } rollCallName
-                ? ($"On the roll call: {rollCallName}", Value(changes, "RoomName", "new") is { } rollCallRoom ? [$"Room: {rollCallRoom}"] : [])
-                : ("Roll call: accounted for", Value(changes, "AccountedByName", "new") is { } accountedBy ? [$"By: {accountedBy}"] : []);
+                ? (Words.Of("On the roll call: {0}", rollCallName), Value(changes, "RoomName", "new") is { } rollCallRoom ? [Words.Of("Room: {0}", rollCallRoom)] : [])
+                : (Words.Of("Roll call: accounted for"), Value(changes, "AccountedByName", "new") is { } accountedBy ? [Words.Of("By: {0}", accountedBy)] : []);
         }
         if (entityType == "SeriousOccurrenceAnalysis")
         {
             // Milestone 3.5, task 6: "Serious occurrence analysis saved: 2026".
-            return ($"Serious occurrence analysis saved: {Value(changes, "Year", "new") ?? "a year"}", []);
+            return (Words.Of("Serious occurrence analysis saved: {0}", Value(changes, "Year", "new") ?? Words.Of("a year")), []);
         }
         if (entityType == "Hazard")
         {
             // Milestone 3.5, task 5: "Hazard recorded: Outdoor play space, north gate".
-            return ($"Hazard recorded: {Value(changes, "Location", "new") ?? "a hazard"}",
+            return (Words.Of("Hazard recorded: {0}", Value(changes, "Location", "new") ?? Words.Of("a hazard")),
                 Value(changes, "Description", "new") is { } hazardText ? [hazardText] : []);
         }
         if (entityType == "HazardStep")
@@ -514,8 +551,8 @@ public static class AuditWords
             var hazardKind = Value(changes, "Kind", "new");
             var hazardStep = Enum.TryParse<HazardStepKind>(hazardKind, out var parsedHazardStep)
                 ? Alaga.Web.Safety.HazardRules.StepText(parsedHazardStep)
-                : hazardKind ?? "a step";
-            return ($"Hazard: {hazardStep}", Value(changes, "Note", "new") is { } hazardNote ? [hazardNote] : []);
+                : hazardKind ?? Words.Of("a step");
+            return (Words.Of("Hazard: {0}", hazardStep), Value(changes, "Note", "new") is { } hazardNote ? [hazardNote] : []);
         }
         if (entityType == "SafetyDrill")
         {
@@ -523,8 +560,8 @@ public static class AuditWords
             var drillKind = Value(changes, "Kind", "new");
             var drillText = Enum.TryParse<SafetyDrillKind>(drillKind, out var parsedDrill)
                 ? Alaga.Web.Safety.DrillRules.Describe(parsedDrill)
-                : drillKind ?? "a drill";
-            return ($"Drill recorded: {drillText}", Value(changes, "Notes", "new") is { } drillNotes ? [$"Notes: {drillNotes}"] : []);
+                : drillKind ?? Words.Of("a drill");
+            return (Words.Of("Drill recorded: {0}", drillText), Value(changes, "Notes", "new") is { } drillNotes ? [Words.Of("Notes: {0}", drillNotes)] : []);
         }
         if (entityType == "SeriousOccurrence")
         {
@@ -533,16 +570,16 @@ public static class AuditWords
             var occurrenceDetails = new List<string>();
             if (Value(changes, "WhatHappened", "new") is { } whatHappened)
             {
-                occurrenceDetails.Add($"What happened: {whatHappened}");
+                occurrenceDetails.Add(Words.Of("What happened: {0}", whatHappened));
             }
             if (Value(changes, "ActionTaken", "new") is { } actionTaken)
             {
-                occurrenceDetails.Add($"Done straight away: {actionTaken}");
+                occurrenceDetails.Add(Words.Of("Done straight away: {0}", actionTaken));
             }
             var occurrenceKind = Enum.TryParse<SeriousOccurrenceCategory>(Value(changes, "Category", "new"), out var category)
                 ? Alaga.Web.Safety.SeriousOccurrenceRules.Describe(category, Value(changes, "Subcategory", "new"))
-                : "a serious occurrence";
-            return ($"Serious occurrence started: {occurrenceKind}", occurrenceDetails);
+                : Words.Of("a serious occurrence");
+            return (Words.Of("Serious occurrence started: {0}", occurrenceKind), occurrenceDetails);
         }
         if (entityType == "SeriousOccurrenceNotice")
         {
@@ -550,13 +587,13 @@ public static class AuditWords
             var noticeDetails = new List<string>();
             if (Value(changes, "Summary", "new") is { } noticeSummary)
             {
-                noticeDetails.Add($"Summary: {noticeSummary}");
+                noticeDetails.Add(Words.Of("Summary: {0}", noticeSummary));
             }
             if (Value(changes, "ActionTaken", "new") is { } noticeAction)
             {
-                noticeDetails.Add($"Action taken: {noticeAction}");
+                noticeDetails.Add(Words.Of("Action taken: {0}", noticeAction));
             }
-            return ("Serious occurrence: Posting notice prepared", noticeDetails);
+            return (Words.Of("Serious occurrence: Posting notice prepared"), noticeDetails);
         }
         if (entityType == "SeriousOccurrenceStep")
         {
@@ -564,16 +601,16 @@ public static class AuditWords
             var stepDetails = new List<string>();
             if (Value(changes, "Reference", "new") is { } stepReference)
             {
-                stepDetails.Add($"Reference: {stepReference}");
+                stepDetails.Add(Words.Of("Reference: {0}", stepReference));
             }
             if (Value(changes, "Note", "new") is { } stepNote)
             {
-                stepDetails.Add($"Note: {stepNote}");
+                stepDetails.Add(Words.Of("Note: {0}", stepNote));
             }
             var stepKind = Enum.TryParse<SeriousOccurrenceStepKind>(Value(changes, "Kind", "new"), out var parsedStep)
                 ? Alaga.Web.Safety.SeriousOccurrenceRules.StepText(parsedStep)
-                : "Step recorded";
-            return ($"Serious occurrence: {stepKind}", stepDetails);
+                : Words.Of("Step recorded");
+            return (Words.Of("Serious occurrence: {0}", stepKind), stepDetails);
         }
         if (entityType == "TimePunchCorrection")
         {
@@ -585,14 +622,14 @@ public static class AuditWords
             }
             if (DateTimeOffset.TryParse(Value(changes, "AtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var addedAt))
             {
-                correctionDetails.Add($"At: {addedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)} UTC");
+                correctionDetails.Add(Words.Of("At: {0} UTC", addedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)));
             }
             if (Value(changes, "Reason", "new") is { } correctionReason)
             {
-                correctionDetails.Add($"Reason: {correctionReason}");
+                correctionDetails.Add(Words.Of("Reason: {0}", correctionReason));
             }
             var voids = Value(changes, "VoidsPunchId", "new") is not null;
-            return ($"{(voids ? "Punch voided" : "Punch added")}: {currentName ?? "a staff member"}", correctionDetails);
+            return (voids ? Words.Of("Punch voided: {0}", currentName ?? Words.Of("a staff member")) : Words.Of("Punch added: {0}", currentName ?? Words.Of("a staff member")), correctionDetails);
         }
         if (entityType == "TimePunch")
         {
@@ -601,9 +638,9 @@ public static class AuditWords
             var punchDetails = new List<string>();
             if (Value(changes, "TabletId", "new") is not null)
             {
-                punchDetails.Add("On a classroom tablet");
+                punchDetails.Add(Words.Of("On a classroom tablet"));
             }
-            return ($"{(punchKind is { } pk ? Alaga.Web.Schedule.TimeClockRules.Describe(pk) : "Time clock punch")}: {currentName ?? "a staff member"}", punchDetails);
+            return (Words.Of("{0}: {1}", punchKind is { } pk ? Alaga.Web.Schedule.TimeClockRules.Describe(pk) : Words.Of("Time clock punch"), currentName ?? Words.Of("a staff member")), punchDetails);
         }
         if (entityType == "StaffCredential")
         {
@@ -614,14 +651,14 @@ public static class AuditWords
                 credentialDetails.Add(Alaga.Web.Staff.CredentialRules.Describe(credentialKind));
                 if (Value(changes, "IssuedOn", "new") is { } issuedOn)
                 {
-                    credentialDetails.Add($"{Alaga.Web.Staff.CredentialRules.IssuedLabel(credentialKind)}: {issuedOn}");
+                    credentialDetails.Add(Words.Of("{0}: {1}", Alaga.Web.Staff.CredentialRules.IssuedLabel(credentialKind), issuedOn));
                 }
                 if (Value(changes, "ExpiresOn", "new") is { } expiresOn)
                 {
-                    credentialDetails.Add($"{Alaga.Web.Staff.CredentialRules.ExpiresLabel(credentialKind)}: {expiresOn}");
+                    credentialDetails.Add(Words.Of("{0}: {1}", Alaga.Web.Staff.CredentialRules.ExpiresLabel(credentialKind), expiresOn));
                 }
             }
-            return ($"Credential recorded: {currentName ?? "a staff member"}", credentialDetails);
+            return (Words.Of("Credential recorded: {0}", currentName ?? Words.Of("a staff member")), credentialDetails);
         }
         if (entityType == "PhotoEmailSend")
         {
@@ -629,17 +666,17 @@ public static class AuditWords
             var photoDetails = new List<string>();
             if (int.TryParse(Value(changes, "PhotoCount", "new"), out var photoCount))
             {
-                photoDetails.Add(photoCount == 1 ? "1 new photo" : $"{photoCount} new photos");
+                photoDetails.Add(photoCount == 1 ? Words.Of("1 new photo") : Words.Of("{0} new photos", photoCount));
             }
             if (EmailedTo(changes) is { } photoEmailed)
             {
                 photoDetails.Add(photoEmailed);
             }
-            return ($"Photo update for the family: {currentName ?? "a child"}", photoDetails);
+            return (Words.Of("Photo update for the family: {0}", currentName ?? Words.Of("a child")), photoDetails);
         }
         if (entityType == "SupplyAlertSend")
         {
-            return ($"Supply alert sent: {currentName ?? "a child"}", EmailedTo(changes) is { } emailed ? [emailed] : []);
+            return (Words.Of("Supply alert sent: {0}", currentName ?? Words.Of("a child")), EmailedTo(changes) is { } emailed ? [emailed] : []);
         }
         var thing = Things.GetValueOrDefault(entityType, entityType);
         var nameField = NameFields.GetValueOrDefault(entityType, "Name");
@@ -651,7 +688,10 @@ public static class AuditWords
             AuditAction.Deleted => "Removed",
             _ => "Changed",
         };
-        var summary = name is null ? $"{verb} {thing}" : $"{verb} {thing} {Show(name, nameField)}";
+        // "Added room Busy Bees": the verb comes first, the thing and its name after.
+        var summary = name is null
+            ? Words.Of(verb + " {0}", Words.Of(thing))
+            : Words.Of(verb + " {0} {1}", Words.Of(thing), Show(name, nameField));
 
         var details = new List<string>();
         if (action == AuditAction.Modified)
@@ -667,15 +707,15 @@ public static class AuditWords
                     // A PIN's hash means nothing to a reader, and shouldn't be shown.
                     details.Add((values.GetValueOrDefault("old"), values.GetValueOrDefault("new")) switch
                     {
-                        (null, _) => "Tablet PIN set",
-                        (_, null) => "Tablet PIN removed",
-                        _ => "Tablet PIN changed",
+                        (null, _) => Words.Of("Tablet PIN set"),
+                        (_, null) => Words.Of("Tablet PIN removed"),
+                        _ => Words.Of("Tablet PIN changed"),
                     });
                     continue;
                 }
                 if (field == "RevokedAtUtc")
                 {
-                    details.Add(values.GetValueOrDefault("new") is null ? "Revoking undone" : "Revoked: it can no longer be used");
+                    details.Add(values.GetValueOrDefault("new") is null ? Words.Of("Revoking undone") : Words.Of("Revoked: it can no longer be used"));
                     continue;
                 }
                 if (field == "ProfilePhotoId")
@@ -683,14 +723,14 @@ public static class AuditWords
                     // Two photo ids side by side would mean nothing to a reader.
                     details.Add((values.GetValueOrDefault("old"), values.GetValueOrDefault("new")) switch
                     {
-                        (null, _) => "Photo added",
-                        (_, null) => "Photo removed",
-                        _ => "Photo replaced",
+                        (null, _) => Words.Of("Photo added"),
+                        (_, null) => Words.Of("Photo removed"),
+                        _ => Words.Of("Photo replaced"),
                     });
                     continue;
                 }
                 var label = Fields.GetValueOrDefault(field, field);
-                details.Add($"{label}: {Show(values.GetValueOrDefault("old"), field)} → {Show(values.GetValueOrDefault("new"), field)}");
+                details.Add(Words.Of("{0}: {1} → {2}", Words.Of(label), Show(values.GetValueOrDefault("old"), field), Show(values.GetValueOrDefault("new"), field)));
             }
         }
         else
@@ -704,7 +744,7 @@ public static class AuditWords
                     continue;
                 }
                 var label = Fields.GetValueOrDefault(field, field);
-                details.Add($"{label}: {Show(values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new"), field)}");
+                details.Add(Words.Of("{0}: {1}", Words.Of(label), Show(values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new"), field)));
             }
         }
 
@@ -722,31 +762,31 @@ public static class AuditWords
         var kind = Enum.TryParse<Alaga.Ratios.AttendanceKind>(Value(changes, "Kind", "new"), out var k) ? k : (Alaga.Ratios.AttendanceKind?)null;
         var what = kind switch
         {
-            Alaga.Ratios.AttendanceKind.ChildCheckedIn => "checked in",
-            Alaga.Ratios.AttendanceKind.ChildCheckedOut => "checked out",
-            Alaga.Ratios.AttendanceKind.ChildAbsent => "marked absent",
-            Alaga.Ratios.AttendanceKind.ChildMoved => "moved to another room",
-            Alaga.Ratios.AttendanceKind.StaffSignedIn => "signed in to a room",
-            Alaga.Ratios.AttendanceKind.StaffSignedOut => "signed out of their room",
+            Alaga.Ratios.AttendanceKind.ChildCheckedIn => Words.Of("[attendance log] checked in"),
+            Alaga.Ratios.AttendanceKind.ChildCheckedOut => Words.Of("[attendance log] checked out"),
+            Alaga.Ratios.AttendanceKind.ChildAbsent => Words.Of("[attendance log] marked absent"),
+            Alaga.Ratios.AttendanceKind.ChildMoved => Words.Of("[attendance log] moved to another room"),
+            Alaga.Ratios.AttendanceKind.StaffSignedIn => Words.Of("[attendance log] signed in to a room"),
+            Alaga.Ratios.AttendanceKind.StaffSignedOut => Words.Of("[attendance log] signed out of their room"),
             _ => null,
         };
         // A check-out names the person as "Maya Santos|Ana Santos": the child, and who they went home with.
         var (name, releasedTo) = person?.Split('|') is [var child, var contact] ? (child, contact) : (person, null);
         var summary = kind == Alaga.Ratios.AttendanceKind.Undone || what is null
-            ? "Attendance: an earlier entry undone"
-            : $"Attendance: {name ?? "someone"} {what}";
+            ? Words.Of("Attendance: an earlier entry undone")
+            : Words.Of("Attendance: {0} {1}", name ?? Words.Of("someone"), what);
         var details = new List<string>();
         if (releasedTo is not null)
         {
-            details.Add($"Released to: {releasedTo}");
+            details.Add(Words.Of("Released to: {0}", releasedTo));
         }
         if (DateTimeOffset.TryParse(Value(changes, "OccurredAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var occurred))
         {
-            details.Add($"Happened: {Alaga.Shared.DisplayTime.Format(occurred)}");
+            details.Add(Words.Of("Happened: {0}", Alaga.Shared.DisplayTime.Format(occurred)));
         }
         if (Value(changes, "Note", "new") is { } note)
         {
-            details.Add($"Note: {note}");
+            details.Add(Words.Of("Note: {0}", note));
         }
         return (summary, details);
     }
@@ -759,23 +799,23 @@ public static class AuditWords
         Dictionary<string, Dictionary<string, string?>> changes, string? child)
     {
         var kind = Enum.TryParse<Alaga.Ratios.ReportEntryKind>(Value(changes, "Kind", "new"), out var k) ? k : (Alaga.Ratios.ReportEntryKind?)null;
-        var who = child ?? "a child";
+        var who = child ?? Words.Of("a child");
         var corrects = Value(changes, "ReplacesEntryId", "new") is not null;
         var summary = kind switch
         {
-            null => $"Daily report: an entry for {who}",
-            Alaga.Ratios.ReportEntryKind.Removed => $"Daily report: an entry for {who} removed",
-            { } entryKind when corrects => $"Daily report: {who}, {Alaga.Shared.Reports.ReportWords.Kind(entryKind).ToLowerInvariant()} corrected",
-            { } entryKind => $"Daily report: {who}, {Alaga.Shared.Reports.ReportWords.Kind(entryKind).ToLowerInvariant()}",
+            null => Words.Of("Daily report: an entry for {0}", who),
+            Alaga.Ratios.ReportEntryKind.Removed => Words.Of("Daily report: an entry for {0} removed", who),
+            { } entryKind when corrects => Words.Of("Daily report: {0}, {1} corrected", who, Alaga.Shared.Reports.ReportWords.Kind(entryKind).ToLowerInvariant()),
+            { } entryKind => Words.Of("Daily report: {0}, {1}", who, Alaga.Shared.Reports.ReportWords.Kind(entryKind).ToLowerInvariant()),
         };
         var details = new List<string>();
         if (kind is { } known and not Alaga.Ratios.ReportEntryKind.Removed && ReportEntryFrom(changes, known) is { } entry)
         {
-            details.Add($"Entry: {Alaga.Shared.Reports.ReportWords.Describe(entry, Alaga.Shared.DisplayTime.DefaultTimeZone)}");
+            details.Add(Words.Of("Entry: {0}", Alaga.Shared.Reports.ReportWords.Describe(entry, Alaga.Shared.DisplayTime.DefaultTimeZone)));
         }
         if (DateTimeOffset.TryParse(Value(changes, "OccurredAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var occurred))
         {
-            details.Add($"Recorded: {Alaga.Shared.DisplayTime.Format(occurred)}");
+            details.Add(Words.Of("Recorded: {0}", Alaga.Shared.DisplayTime.Format(occurred)));
         }
         return (summary, details);
     }
@@ -800,25 +840,25 @@ public static class AuditWords
         AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? child)
     {
         string Part(string field, string? value) =>
-            value is null ? "none"
+            value is null ? Words.Of("[audit value] none")
             : field == "OccurredAtUtc" && DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at)
                 ? Alaga.Shared.DisplayTime.Format(at)
                 : value;
-        var who = child ?? "a child";
+        var who = child ?? Words.Of("a child");
         var details = new List<string>();
         if (action == AuditAction.Modified && Value(changes, "SignedAtUtc", "new") is not null)
         {
             // Milestone 1.6, task 2: a guardian signed it.
-            return ($"Incident report signed by the family: {who}",
-                Value(changes, "SignedByName", "new") is { } signer ? [$"Signed by: {signer}"] : []);
+            return (Words.Of("Incident report signed by the family: {0}", who),
+                Value(changes, "SignedByName", "new") is { } signer ? [Words.Of("Signed by: {0}", signer)] : []);
         }
         if (action == AuditAction.Modified && int.TryParse(Value(changes, "FamilyEmailCount", "new"), out var emailed))
         {
-            return ($"Incident report sent to the family: {who}", [emailed switch
+            return (Words.Of("Incident report sent to the family: {0}", who), [emailed switch
             {
-                0 => "Not emailed (no guardian email on file): on their page only",
-                1 => "Emailed to 1 guardian",
-                _ => $"Emailed to {emailed} guardians",
+                0 => Words.Of("Not emailed (no guardian email on file): on their page only"),
+                1 => Words.Of("Emailed to 1 guardian"),
+                _ => Words.Of("Emailed to {0} guardians", emailed),
             }]);
         }
         if (action == AuditAction.Modified)
@@ -827,10 +867,10 @@ public static class AuditWords
             {
                 if (changes.TryGetValue(field, out var values))
                 {
-                    details.Add($"{label}: {Part(field, values.GetValueOrDefault("old"))} → {Part(field, values.GetValueOrDefault("new"))}");
+                    details.Add(Words.Of("{0}: {1} → {2}", Words.Of(label), Part(field, values.GetValueOrDefault("old")), Part(field, values.GetValueOrDefault("new"))));
                 }
             }
-            return ($"Incident report corrected: {who}", details);
+            return (Words.Of("Incident report corrected: {0}", who), details);
         }
         var side = action == AuditAction.Deleted ? "old" : "new";
         foreach (var (field, label) in IncidentParts)
@@ -838,10 +878,10 @@ public static class AuditWords
             var value = Value(changes, field, side);
             if (value is not null || field == "Injury")
             {
-                details.Add($"{label}: {Part(field, value)}");
+                details.Add(Words.Of("{0}: {1}", Words.Of(label), Part(field, value)));
             }
         }
-        return (action == AuditAction.Deleted ? $"Incident report removed: {who}" : $"Incident report logged: {who}", details);
+        return (action == AuditAction.Deleted ? Words.Of("Incident report removed: {0}", who) : Words.Of("Incident report logged: {0}", who), details);
     }
 
     /// <summary>
@@ -853,40 +893,40 @@ public static class AuditWords
         AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? current)
     {
         var parts = current?.Split('|', 2);
-        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : "a child";
+        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : Words.Of("a child");
         var medication = Value(changes, "Medication", "new") ?? (parts is { Length: 2 } ? parts[1] : null);
         var what = medication is null ? child : $"{child}, {medication}";
         if (action == AuditAction.Modified && Value(changes, "EndedAtUtc", "new") is not null)
         {
-            return ($"Medication authorization ended: {what}",
-                Value(changes, "EndedByName", "new") is { } by ? [$"Ended by: {by}"] : []);
+            return (Words.Of("Medication authorization ended: {0}", what),
+                Value(changes, "EndedByName", "new") is { } by ? [Words.Of("Ended by: {0}", by)] : []);
         }
         if (action != AuditAction.Added)
         {
-            return ($"Medication authorization changed: {what}", []);
+            return (Words.Of("Medication authorization changed: {0}", what), []);
         }
         var details = new List<string>();
         var times = Alaga.Ratios.MedicationRules.ParseTimes(Value(changes, "Times", "new"));
         if (Value(changes, "Amount", "new") is { } amount)
         {
-            details.Add($"How much and when: {amount} at {Alaga.Ratios.MedicationRules.TimesText(times)}");
+            details.Add(Words.Of("How much and when: {0} at {1}", amount, Alaga.Ratios.MedicationRules.TimesText(times)));
         }
         if (DateOnly.TryParse(Value(changes, "StartsOn", "new"), System.Globalization.CultureInfo.InvariantCulture, out var starts)
             && DateOnly.TryParse(Value(changes, "EndsOn", "new"), System.Globalization.CultureInfo.InvariantCulture, out var ends))
         {
-            details.Add($"Dates: {Alaga.Ratios.MedicationRules.DatesText(starts, ends)}");
+            details.Add(Words.Of("Dates: {0}", Alaga.Ratios.MedicationRules.DatesText(starts, ends)));
         }
         if (Value(changes, "Instructions", "new") is { } instructions)
         {
-            details.Add($"Instructions: {instructions}");
+            details.Add(Words.Of("Instructions: {0}", instructions));
         }
         if (Value(changes, "AuthorizedByName", "new") is { } signer)
         {
             details.Add(Value(changes, "AuthorizedByRelationship", "new") is { Length: > 0 } relationship
-                ? $"Authorized by: {signer} ({relationship})"
-                : $"Authorized by: {signer}");
+                ? Words.Of("Authorized by: {0} ({1})", signer, relationship)
+                : Words.Of("Authorized by: {0}", signer));
         }
-        return ($"Medication authorized: {what}", details);
+        return (Words.Of("Medication authorized: {0}", what), details);
     }
 
     /// <summary>
@@ -899,33 +939,33 @@ public static class AuditWords
         AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? current)
     {
         var parts = current?.Split('|', 2);
-        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : "a child";
+        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : Words.Of("a child");
         var details = new List<string>();
         if (action == AuditAction.Added)
         {
             if (parts is { Length: 2 })
             {
-                details.Add($"Room: {parts[1]}");
+                details.Add(Words.Of("Room: {0}", parts[1]));
             }
             if (DateOnly.TryParse(Value(changes, "StartDate", "new"), System.Globalization.CultureInfo.InvariantCulture, out var start))
             {
-                details.Add($"First day: {start.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}");
+                details.Add(Words.Of("First day: {0}", Dates.Format(start, "MMMM d, yyyy")));
             }
             if (DateOnly.TryParse(Value(changes, "AnswerBy", "new"), System.Globalization.CultureInfo.InvariantCulture, out var answerBy))
             {
-                details.Add($"Answer by: {answerBy.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}");
+                details.Add(Words.Of("Answer by: {0}", Dates.Format(answerBy, "MMMM d, yyyy")));
             }
-            return ($"Place offered: {child}", details);
+            return (Words.Of("Place offered: {0}", child), details);
         }
         return Value(changes, "Answer", "new") switch
         {
-            "Accepted" => ($"Place accepted: {child}", details),
-            "Declined" => ($"Place declined: {child}", ["Still on the waitlist"]),
-            "DeclinedAndLeft" => ($"Place declined: {child}", ["Asked to come off the waitlist"]),
-            _ when Value(changes, "WithdrawnAtUtc", "new") is not null => ($"Offer withdrawn: {child}", details),
+            "Accepted" => (Words.Of("Place accepted: {0}", child), details),
+            "Declined" => (Words.Of("Place declined: {0}", child), [Words.Of("Still on the waitlist")]),
+            "DeclinedAndLeft" => (Words.Of("Place declined: {0}", child), [Words.Of("Asked to come off the waitlist")]),
+            _ when Value(changes, "WithdrawnAtUtc", "new") is not null => (Words.Of("Offer withdrawn: {0}", child), details),
             // Milestone 2.5, task 5: the first day came and the forms were signed.
-            _ when Value(changes, "ChildId", "new") is not null => ($"Child started at the centre: {child}", []),
-            _ => ($"Offer changed: {child}", details),
+            _ when Value(changes, "ChildId", "new") is not null => (Words.Of("Child started at the centre: {0}", child), []),
+            _ => (Words.Of("Offer changed: {0}", child), details),
         };
     }
 
@@ -933,18 +973,18 @@ public static class AuditWords
         Dictionary<string, Dictionary<string, string?>> changes, string? current)
     {
         var parts = current?.Split('|', 2);
-        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : "a child";
+        var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : Words.Of("a child");
         var what = parts is { Length: 2 } ? $"{child}, {parts[1]}" : child;
         var details = new List<string>();
         if (DateTimeOffset.TryParse(Value(changes, "GivenAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var given))
         {
-            details.Add($"Given: {Alaga.Shared.DisplayTime.Format(given)}");
+            details.Add(Words.Of("Given: {0}", Alaga.Shared.DisplayTime.Format(given)));
         }
         if (Value(changes, "Note", "new") is { } note)
         {
-            details.Add($"Note: {note}");
+            details.Add(Words.Of("Note: {0}", note));
         }
-        return ($"Medication given: {what}", details);
+        return (Words.Of("Medication given: {0}", what), details);
     }
 
     /// <summary>
@@ -960,17 +1000,17 @@ public static class AuditWords
         var details = new List<string>();
         if (Value(changes, "IsScheduled", "new") == "true")
         {
-            details.Add("Sent by the scheduled send");
+            details.Add(Words.Of("Sent by the scheduled send"));
         }
         if (int.TryParse(Value(changes, "EntryCount", "new"), out var entries))
         {
-            details.Add($"Entries: {entries}");
+            details.Add(Words.Of("Entries: {0}", entries));
         }
         if (EmailedTo(changes) is { } emailed)
         {
             details.Add(emailed);
         }
-        return ($"Daily report sent: {child ?? "a child"}{day}", details);
+        return (Words.Of("Daily report sent: {0}{1}", child ?? Words.Of("a child"), day), details);
     }
 
     /// <summary>How many guardians something sent to a family was emailed to, in words.</summary>
@@ -978,9 +1018,9 @@ public static class AuditWords
         int.TryParse(Value(changes, "EmailCount", "new"), out var emails)
             ? emails switch
             {
-                0 => "Not emailed (no guardian email on file, or they turned these emails off): on their page only",
-                1 => "Emailed to 1 guardian",
-                _ => $"Emailed to {emails} guardians",
+                0 => Words.Of("Not emailed (no guardian email on file, or they turned these emails off): on their page only"),
+                1 => Words.Of("Emailed to 1 guardian"),
+                _ => Words.Of("Emailed to {0} guardians", emails),
             }
             : null;
 
@@ -1015,19 +1055,19 @@ public static class AuditWords
         Dictionary<string, Dictionary<string, string?>> changes, string? names)
     {
         var parts = names?.Split('|', 2);
-        var person = parts?[0] ?? "someone";
-        var tablet = parts is { Length: 2 } ? parts[1] : "a classroom tablet";
+        var person = parts?[0] ?? Words.Of("someone");
+        var tablet = parts is { Length: 2 } ? parts[1] : Words.Of("a classroom tablet");
         var what = Value(changes, "Outcome", "new") switch
         {
-            nameof(TabletUnlockOutcome.Unlocked) => $"{person} unlocked {tablet}",
-            nameof(TabletUnlockOutcome.WrongPin) => $"wrong PIN for {person} on {tablet}",
-            nameof(TabletUnlockOutcome.WhileLockedOut) => $"{person} tried {tablet} while locked out",
-            nameof(TabletUnlockOutcome.Cleared) => $"lockout cleared for {person} on {tablet}",
-            _ => $"{person} on {tablet}",
+            nameof(TabletUnlockOutcome.Unlocked) => Words.Of("{0} unlocked {1}", person, tablet),
+            nameof(TabletUnlockOutcome.WrongPin) => Words.Of("wrong PIN for {0} on {1}", person, tablet),
+            nameof(TabletUnlockOutcome.WhileLockedOut) => Words.Of("{0} tried {1} while locked out", person, tablet),
+            nameof(TabletUnlockOutcome.Cleared) => Words.Of("lockout cleared for {0} on {1}", person, tablet),
+            _ => Words.Of("{0} on {1}", person, tablet),
         };
         // Milestone 1.7, task 5: checked on the tablet with no connection, and sent when it reconnected.
-        var offline = Value(changes, "Offline", "new") == "true" ? " with no connection (sent later)" : "";
-        return ($"Tablet: {what}{offline}", []);
+        var offline = Value(changes, "Offline", "new") == "true";
+        return (offline ? Words.Of("Tablet: {0} with no connection (sent later)", what) : Words.Of("Tablet: {0}", what), []);
     }
 
     /// <summary>The centre id a change records, old or new, if it records one.</summary>
@@ -1043,24 +1083,24 @@ public static class AuditWords
 
     private static string Show(string? value, string field) => value switch
     {
-        null => "none",
+        null => Words.Of("[audit value] none"),
         // The id names a file only staff can open; the log says a photo was set, not which.
-        _ when field == "ProfilePhotoId" => "a photo",
-        _ when field == "TimeZoneId" => OpeningHours.TimeZones.FirstOrDefault(z => z.Id == value).Name ?? value,
-        _ when field is "OpensAt" or "ClosesAt" or "RestPeriodStartsAt" or "ReportSendTime" && TimeOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var time) => time.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture),
+        _ when field == "ProfilePhotoId" => Words.Of("[audit value] a photo"),
+        _ when field == "TimeZoneId" => OpeningHours.TimeZones.FirstOrDefault(z => z.Id == value).Name is { } zoneName ? Words.Of(zoneName) : value,
+        _ when field is "OpensAt" or "ClosesAt" or "RestPeriodStartsAt" or "ReportSendTime" && TimeOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var time) => Dates.Format(time, "h:mm tt"),
         _ when field == "AgeGroup" && Enum.TryParse<AgeGroup>(value, out var ageGroup) => AgeGroupNames.Describe(ageGroup),
         _ when field == "Role" && Enum.TryParse<Role>(value, out var role) => RoleNames.Of(role),
         _ when field == "Province" && value.Trim() == Provinces.Ontario => "Ontario",
         _ when field == "Meal" && Enum.TryParse<Alaga.Ratios.MealKind>(value, out var meal) => Alaga.Shared.Reports.ReportWords.Meal(meal),
-        _ when field == "Date" && DateOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var date) => date.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture),
+        _ when field == "Date" && DateOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var date) => Dates.Format(date, "dddd, MMMM d, yyyy"),
         _ when field == "Kind" && Enum.TryParse<HealthAlertKind>(value, out var kind) => Children.ChildrenService.KindText(kind),
         _ when field == "Kind" && Enum.TryParse<StaffKind>(value, out var staffKind) => Staff.StaffService.KindText(staffKind),
         _ when field == "Qualification" && Enum.TryParse<StaffQualification>(value, out var qualification) => Staff.StaffService.QualificationText(qualification),
         _ when field == "Pickup" && Enum.TryParse<PickupPermission>(value, out var pickup) => Children.ChildrenService.PickupText(pickup),
-        "true" when EmailSettings.Contains(field) => "off",
-        "false" when EmailSettings.Contains(field) => "on",
-        "true" when field.StartsWith("Is", StringComparison.Ordinal) => "yes",
-        "false" when field.StartsWith("Is", StringComparison.Ordinal) => "no",
+        "true" when EmailSettings.Contains(field) => Words.Of("[audit value] off"),
+        "false" when EmailSettings.Contains(field) => Words.Of("[audit value] on"),
+        "true" when field.StartsWith("Is", StringComparison.Ordinal) => Words.Of("[audit value] yes"),
+        "false" when field.StartsWith("Is", StringComparison.Ordinal) => Words.Of("[audit value] no"),
         _ => value,
     };
 
@@ -1152,7 +1192,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                     return (lines, true);
                 }
                 var (summary, details) = AuditWords.Describe(entry.EntityType, entry.Action, entry.Changes, names.GetValueOrDefault((entry.EntityType, entry.EntityId)));
-                lines.Add(new AuditLine(entry.Id, entry.OccurredAtUtc, entry.ActorName, summary, details));
+                lines.Add(new AuditLine(entry.Id, entry.OccurredAtUtc, AuditWords.Who(entry.ActorName), summary, details));
             }
             cursor = batch[^1].Id;
         }
