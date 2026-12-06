@@ -58,6 +58,8 @@ public static class AppAreas
 
     public const string SchedulePolicy = "Area.Schedule";
 
+    public const string SafetyPolicy = "Area.Safety";
+
     public const string TabletsPolicy = "Area.Tablets";
 
     public const string MenusPolicy = "Area.Menus";
@@ -115,6 +117,11 @@ public static class AppAreas
         SchedulePolicy, "Schedule", "/app/schedule",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
+    /// <summary>Serious occurrences and emergencies: owners, regional managers and directors, the licensee and supervisor whose duties they are (Milestone 3.5, task 1).</summary>
+    public static readonly AppArea Safety = new(
+        SafetyPolicy, "Safety", "/app/safety",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
+
     /// <summary>Classroom tablets and staff PINs: owners, regional managers and directors (Milestone 1.2, task 4).</summary>
     public static readonly AppArea Tablets = new(
         TabletsPolicy, "Tablets", "/app/tablets",
@@ -161,7 +168,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Observations, Planner, Staff, Schedule, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Observations, Planner, Staff, Schedule, Safety, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

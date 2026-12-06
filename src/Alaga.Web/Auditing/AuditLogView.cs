@@ -464,6 +464,41 @@ public static class AuditWords
             };
             return ($"Time off {decided}: {currentName ?? "a staff member"}", []);
         }
+        if (entityType == "SeriousOccurrence")
+        {
+            // Milestone 3.5, task 1: "Serious occurrence started: Category 5: Unplanned disruption of service (Fire)".
+            // Never changed or removed.
+            var occurrenceDetails = new List<string>();
+            if (Value(changes, "WhatHappened", "new") is { } whatHappened)
+            {
+                occurrenceDetails.Add($"What happened: {whatHappened}");
+            }
+            if (Value(changes, "ActionTaken", "new") is { } actionTaken)
+            {
+                occurrenceDetails.Add($"Done straight away: {actionTaken}");
+            }
+            var occurrenceKind = Enum.TryParse<SeriousOccurrenceCategory>(Value(changes, "Category", "new"), out var category)
+                ? Alaga.Web.Safety.SeriousOccurrenceRules.Describe(category, Value(changes, "Subcategory", "new"))
+                : "a serious occurrence";
+            return ($"Serious occurrence started: {occurrenceKind}", occurrenceDetails);
+        }
+        if (entityType == "SeriousOccurrenceStep")
+        {
+            // Milestone 3.5, task 1: "Serious occurrence: Reported to the ministry", with the reference and note.
+            var stepDetails = new List<string>();
+            if (Value(changes, "Reference", "new") is { } stepReference)
+            {
+                stepDetails.Add($"Reference: {stepReference}");
+            }
+            if (Value(changes, "Note", "new") is { } stepNote)
+            {
+                stepDetails.Add($"Note: {stepNote}");
+            }
+            var stepKind = Enum.TryParse<SeriousOccurrenceStepKind>(Value(changes, "Kind", "new"), out var parsedStep)
+                ? Alaga.Web.Safety.SeriousOccurrenceRules.StepText(parsedStep)
+                : "Step recorded";
+            return ($"Serious occurrence: {stepKind}", stepDetails);
+        }
         if (entityType == "TimePunchCorrection")
         {
             // Milestone 3.4, task 6: "Punch added: Grace Mensah" or "Punch voided: Grace Mensah", with why.
@@ -1311,6 +1346,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffShift" or "TimePunch" or "TimePunchCorrection" => AuditWords.CentreIn(entry.Changes),
+            "SeriousOccurrence" or "SeriousOccurrenceStep" => AuditWords.CentreIn(entry.Changes),
             "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),

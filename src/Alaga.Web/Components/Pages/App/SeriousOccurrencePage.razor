@@ -1,0 +1,254 @@
+@page "/app/safety/occurrences/{OccurrenceId:guid}"
+@attribute [Authorize(Policy = AppAreas.SafetyPolicy)]
+@implements IDisposable
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Safety
+@inject SeriousOccurrenceService Occurrences
+
+@* Milestone 3.5, task 1: one serious occurrence. The 24 hours to report it to the ministry count
+   down from when the licensee or supervisor became aware (O. Reg. 137/15, s. 38(1)(b)); the
+   filing checklist records each step, and updates follow. Nothing is changed once recorded. *@
+
+<PageTitle>Serious occurrence · @Product.Name</PageTitle>
+<p><a href="/app/safety">← Safety</a></p>
+
+@if (loaded && detail is null)
+{
+    <h1>Serious occurrence</h1>
+    <p data-testid="occurrence-not-found">@SeriousOccurrenceService.NotFound</p>
+}
+else if (detail is not null)
+{
+    var zone = TimeZoneInfo.FindSystemTimeZoneById(detail.TimeZoneId);
+    <h1 data-testid="occurrence-heading">@SeriousOccurrenceRules.Describe(detail.Category, detail.Subcategory)</h1>
+    <p data-testid="occurrence-summary">
+        At @detail.CentreName. Happened @Alaga.Shared.DisplayTime.Format(detail.OccurredAtUtc, zone);
+        the licensee or supervisor became aware @Alaga.Shared.DisplayTime.Format(detail.AwareAtUtc, zone).
+        Started by @detail.StartedByName, @Alaga.Shared.DisplayTime.Format(detail.StartedAtUtc, zone).
+    </p>
+
+    <p class="countdown @CountdownClass(detail.Countdown.State)" role="@(detail.Countdown.State is CountdownState.Overdue ? "alert" : "status")" data-testid="occurrence-countdown">
+        @detail.Countdown.Text
+    </p>
+
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="occurrence-status">@status</p>
+    }
+
+    <section aria-labelledby="what-heading">
+        <h2 id="what-heading">What happened</h2>
+        <p class="multiline" data-testid="occurrence-what">@detail.WhatHappened</p>
+        <h3>What was done straight away</h3>
+        <p class="multiline" data-testid="occurrence-action">@detail.ActionTaken</p>
+    </section>
+
+    <section aria-labelledby="checklist-heading" data-testid="occurrence-checklist">
+        <h2 id="checklist-heading">Filing checklist</h2>
+        <ol class="checklist">
+            @foreach (var item in detail.Checklist)
+            {
+                <li class="@(item.Done is null ? "to-do" : "done")" data-testid="occurrence-item" aria-label="@item.Label">
+                    <strong data-testid="occurrence-item-label">@item.Label</strong>
+                    <span class="muted">@item.Source</span>
+                    @if (item.Done is { } done)
+                    {
+                        <span data-testid="occurrence-item-done">
+                            Done @Alaga.Shared.DisplayTime.Format(done.DoneAtUtc, zone)@(done.Reference is { } reference ? $" · {reference}" : "")@(done.Note is { } note ? $" · {note}" : "").
+                            Recorded by @done.RecordedByName.
+                        </span>
+                    }
+                    else if (open == item.Kind)
+                    {
+                        <div class="step-form" data-testid="occurrence-step-form">
+                            <label for="step-day">Day it was done</label>
+                            <input id="step-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
+                            <label for="step-at">Time it was done</label>
+                            <input id="step-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+                            @if (item.ReferenceLabel is { } referenceLabel)
+                            {
+                                <label for="step-reference">@referenceLabel <span class="optional">(optional)</span></label>
+                                <input id="step-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxReferenceLength" disabled="@busy" />
+                            }
+                            <label for="step-note">Step note <span class="optional">(optional)</span></label>
+                            <input id="step-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxNoteLength" disabled="@busy" />
+                            @if (problems.Count > 0)
+                            {
+                                <ul class="error" role="alert" data-testid="occurrence-step-problems">
+                                    @foreach (var problem in problems)
+                                    {
+                                        <li>@problem</li>
+                                    }
+                                </ul>
+                            }
+                            <div class="actions">
+                                <button type="button" @onclick="() => RecordAsync(item.Kind)" disabled="@busy">Record it as done</button>
+                                <button type="button" class="secondary" @onclick="Close" disabled="@busy">Cancel</button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <span>
+                            <button type="button" class="secondary" @onclick="() => Open(item.Kind)" disabled="@busy"
+                                    aria-label="Mark done: @item.Label">Mark done</button>
+                        </span>
+                    }
+                </li>
+            }
+        </ol>
+    </section>
+
+    <section aria-labelledby="updates-heading" data-testid="occurrence-updates">
+        <h2 id="updates-heading">Updates</h2>
+        @if (detail.Updates.Count == 0)
+        {
+            <p class="muted" data-testid="occurrence-no-updates">No updates yet.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var update in detail.Updates)
+                {
+                    <li data-testid="occurrence-update">
+                        @Alaga.Shared.DisplayTime.Format(update.DoneAtUtc, zone): @update.Note@(update.Reference is { } reference ? $" ({reference})" : "").
+                        <span class="muted">Recorded by @update.RecordedByName.</span>
+                    </li>
+                }
+            </ul>
+        }
+        @if (open == SeriousOccurrenceStepKind.Update)
+        {
+            <div class="step-form" data-testid="occurrence-update-form">
+                <label for="update-day">Day of the update</label>
+                <input id="update-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
+                <label for="update-at">Time of the update</label>
+                <input id="update-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+                <label for="update-note">What's new</label>
+                <textarea id="update-note" rows="3" maxlength="@SeriousOccurrenceStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
+                <label for="update-reference">Reference <span class="optional">(optional)</span></label>
+                <input id="update-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxReferenceLength" disabled="@busy" />
+                @if (problems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="occurrence-step-problems">
+                        @foreach (var problem in problems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="() => RecordAsync(SeriousOccurrenceStepKind.Update)" disabled="@busy">Add the update</button>
+                    <button type="button" class="secondary" @onclick="Close" disabled="@busy">Cancel</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="secondary" @onclick="() => Open(SeriousOccurrenceStepKind.Update)" disabled="@busy">Add an update</button>
+        }
+    </section>
+}
+else
+{
+    <p>Loading…</p>
+}
+
+@code {
+    [Parameter] public Guid OccurrenceId { get; set; }
+
+    private OccurrenceDetail? detail;
+    private bool loaded;
+    private bool busy;
+    private string? status;
+    private Timer? ticker;
+
+    private SeriousOccurrenceStepKind? open;
+    private DateOnly? doneDay;
+    private TimeOnly? doneAt;
+    private string? reference;
+    private string? note;
+    private IReadOnlyList<string> problems = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        detail = await Occurrences.DetailAsync(OccurrenceId);
+        loaded = true;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // The countdown moves on its own: read it again each minute while the page is open.
+        if (firstRender && RendererInfo.IsInteractive)
+        {
+            ticker = new Timer(_ => InvokeAsync(TickAsync), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        }
+    }
+
+    private async Task TickAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+        detail = await Occurrences.DetailAsync(OccurrenceId);
+        StateHasChanged();
+    }
+
+    private void Open(SeriousOccurrenceStepKind kind)
+    {
+        open = kind;
+        problems = [];
+        status = null;
+        reference = null;
+        note = null;
+        doneDay = detail?.Today;
+        doneAt = detail?.Now;
+    }
+
+    private void Close()
+    {
+        open = null;
+        problems = [];
+    }
+
+    private async Task RecordAsync(SeriousOccurrenceStepKind kind)
+    {
+        busy = true;
+        try
+        {
+            problems = await Occurrences.RecordStepAsync(OccurrenceId, new OccurrenceStepInput(kind, doneDay, doneAt, reference, note));
+            if (problems.Count == 0)
+            {
+                status = kind == SeriousOccurrenceStepKind.Update ? "Added the update." : $"Recorded: {SeriousOccurrenceRules.StepText(kind)}.";
+                open = null;
+                detail = await Occurrences.DetailAsync(OccurrenceId);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string CountdownClass(CountdownState state) => state switch
+    {
+        CountdownState.Running => "running",
+        CountdownState.Overdue => "overdue",
+        CountdownState.ReportedLate => "late",
+        _ => "reported",
+    };
+
+    public void Dispose() => ticker?.Dispose();
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static string TimeText(TimeOnly? value) => value?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "";
+
+    private static TimeOnly? ParseTime(object? value) =>
+        TimeOnly.TryParseExact(value?.ToString(), ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : null;
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}
