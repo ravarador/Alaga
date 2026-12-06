@@ -120,6 +120,7 @@ builder.Services.AddScoped<Alaga.Web.Reports.ReportService>();
 builder.Services.AddScoped<Alaga.Web.Photos.ClassroomPhotoService>();
 builder.Services.AddScoped<Alaga.Web.Menus.MenuService>();
 builder.Services.AddScoped<Alaga.Web.Menus.MenuMonths>();
+builder.Services.AddScoped<Alaga.Web.Documents.DocumentService>();
 // Daily reports go to families at each centre's send time (Milestone 1.3, task 4).
 builder.Services.AddScoped<Alaga.Web.Reports.ReportSendService>();
 builder.Services.AddSingleton<Alaga.Web.Reports.ReportSendSchedule>();
@@ -192,6 +193,7 @@ app.MapSignOutEndpoint();
 Alaga.Web.Family.FamilyAppEndpoints.MapFamilyAppStart(app);
 Alaga.Web.Incidents.IncidentEndpoints.MapIncidentPdfs(app);
 Alaga.Web.Enrollment.EnrollmentEndpoints.MapEnrollmentPdfs(app);
+Alaga.Web.Documents.DocumentEndpoints.MapDocumentPdfs(app);
 app.MapTabletLockEndpoint();
 app.MapAppEndpoints();
 app.MapAppClassroomEndpoints();

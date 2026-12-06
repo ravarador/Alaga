@@ -113,6 +113,10 @@ public class AlagaDbContext(
 
     public DbSet<MenuPublication> MenuPublications => Set<MenuPublication>();
 
+    public DbSet<CentreDocument> CentreDocuments => Set<CentreDocument>();
+
+    public DbSet<DocumentAcknowledgement> DocumentAcknowledgements => Set<DocumentAcknowledgement>();
+
     public DbSet<EnrollmentForm> EnrollmentForms => Set<EnrollmentForm>();
 
     public DbSet<PhotoEmailSend> PhotoEmailSends => Set<PhotoEmailSend>();
@@ -1251,6 +1255,70 @@ public class AlagaDbContext(
 
             // A month is published once at a centre.
             entity.HasIndex(e => new { e.CentreId, e.Month }).IsUnique();
+        });
+
+        modelBuilder.Entity<CentreDocument>(entity =>
+        {
+            entity.ToTable("CentreDocuments", t =>
+            {
+                t.HasCheckConstraint("CK_CentreDocuments_Version", "[Version] > 0");
+                t.HasCheckConstraint("CK_CentreDocuments_Content", "DATALENGTH([Content]) > 0 AND DATALENGTH([Sha256]) = 32");
+                t.HasTrigger("TR_CentreDocuments_Stays");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Title).HasMaxLength(CentreDocument.MaxTitleLength);
+            entity.Property(e => e.Note).HasMaxLength(CentreDocument.MaxNoteLength);
+            entity.Property(e => e.FileName).HasMaxLength(CentreDocument.MaxFileNameLength);
+            entity.Property(e => e.Sha256).HasMaxLength(32);
+            entity.Property(e => e.PublishedByName).HasMaxLength(200);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the document's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Versions count up per kind at a centre; two publishing at once can't take the same number.
+            entity.HasIndex(e => new { e.CentreId, e.Kind, e.Version }).IsUnique();
+            // Lets signatures point at "this document in this organisation".
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+        });
+
+        modelBuilder.Entity<DocumentAcknowledgement>(entity =>
+        {
+            entity.ToTable("DocumentAcknowledgements", t =>
+            {
+                t.HasCheckConstraint("CK_DocumentAcknowledgements_Name", "LEN([SignedByName]) > 0");
+                t.HasTrigger("TR_DocumentAcknowledgements_Stays");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SignedByName).HasMaxLength(DocumentAcknowledgement.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The document must be the signature's own organisation's.
+            entity.HasOne(e => e.Document)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.DocumentId })
+                .HasPrincipalKey(d => new { d.OrganisationId, d.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AlagaUser>()
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // One signature per account for each version.
+            entity.HasIndex(e => new { e.DocumentId, e.UserId }).IsUnique();
         });
 
         modelBuilder.Entity<RulePack>(entity =>

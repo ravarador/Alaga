@@ -62,6 +62,8 @@ public static class AppAreas
 
     public const string EnrollmentPolicy = "Area.Enrollment";
 
+    public const string DocumentsPolicy = "Area.Documents";
+
     public const string BillingPolicy = "Area.Billing";
 
     public const string PeoplePolicy = "Area.People";
@@ -117,6 +119,11 @@ public static class AppAreas
         EnrollmentPolicy, "Enrollment", "/app/enrollment",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
+    /// <summary>The parent handbook and program statement families sign: owners, regional managers and directors (Milestone 2.6, task 2).</summary>
+    public static readonly AppArea Documents = new(
+        DocumentsPolicy, "Documents", "/app/documents",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
+
     public static readonly AppArea Billing = new(
         BillingPolicy, "Billing", "/app/billing",
         new HashSet<Role> { Role.Owner, Role.Director, Role.BillingAdmin });
@@ -133,7 +140,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Staff, Tablets, Menus, Reports, Announcements, Enrollment, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Staff, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

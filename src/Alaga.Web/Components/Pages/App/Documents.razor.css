@@ -1,0 +1,67 @@
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.publish {
+    max-width: 40rem;
+    margin: 1rem 0 1.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    background: #f6f8fa;
+}
+
+.publish h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.15rem;
+}
+
+.publish label {
+    display: block;
+    margin: 0.6rem 0 0.25rem;
+    font-weight: 600;
+}
+
+.publish input:not([type=file]),
+.publish select,
+.publish textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+.publish button {
+    margin-top: 0.75rem;
+}
+
+.document {
+    margin: 1.5rem 0;
+}
+
+.families {
+    width: 100%;
+    max-width: 50rem;
+    border-collapse: collapse;
+}
+
+.families th,
+.families td {
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid #d0d7de;
+    text-align: left;
+}
+
+.families tr.unsigned td:last-child {
+    color: #9a3412;
+}
+
+.muted {
+    color: #59636e;
+}

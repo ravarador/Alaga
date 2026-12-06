@@ -34,6 +34,9 @@ public static class SetupAccess
     /// </summary>
     public static bool CanManageEnrollment(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
 
+    /// <summary>Who publishes a centre's parent handbook and program statement and sees who signed (Milestone 2.6, task 2).</summary>
+    public static bool CanManageDocuments(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
+
     public static bool CanSeeRooms(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomViewers, centreId);
 
     private static bool Covers(ClaimsPrincipal user, IReadOnlySet<Role> roles, Guid centreId) =>

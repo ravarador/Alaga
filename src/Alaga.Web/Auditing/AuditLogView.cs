@@ -286,6 +286,21 @@ public static class AuditWords
                 ? ($"Menu published to families: {month.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-CA"))}", [])
                 : ("Menu published to families", []);
         }
+        if (entityType == "CentreDocument")
+        {
+            // Milestone 2.6, task 2: "Document published to families: Parent handbook, version 2".
+            var documentKind = Enum.TryParse<Alaga.Data.Entities.DocumentKind>(Value(changes, "Kind", "new"), out var givenKind)
+                ? Alaga.Web.Documents.DocumentService.Describe(givenKind)
+                : "Document";
+            var documentVersion = Value(changes, "Version", "new");
+            return ($"Document published to families: {documentKind}{(documentVersion is null ? "" : $", version {documentVersion}")}",
+                Value(changes, "Title", "new") is { } documentTitle ? [$"Title: {documentTitle}"] : []);
+        }
+        if (entityType == "DocumentAcknowledgement")
+        {
+            return ($"Document signed by a family: {currentName ?? "a document"}",
+                Value(changes, "SignedByName", "new") is { } documentSigner ? [$"Signed by: {documentSigner}"] : []);
+        }
         if (entityType == "AnnouncementRecipient")
         {
             return ($"Announcement reached the family of: {currentName ?? "a child"}", []);
@@ -889,6 +904,11 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("PlaceOffer", o.Id.ToString())] = $"{o.ChildFirstName} {o.ChildLastName}|{o.Room}";
         }
+        foreach (var a in await db.DocumentAcknowledgements.Where(a => ids.Contains(a.Id))
+            .Select(a => new { a.Id, a.Document.Kind, a.Document.Version }).ToListAsync(cancellationToken))
+        {
+            names[("DocumentAcknowledgement", a.Id.ToString())] = $"{Alaga.Web.Documents.DocumentService.Describe(a.Kind)}, version {a.Version}";
+        }
         foreach (var m in await db.Staff.Where(m => ids.Contains(m.Id)).Select(m => new { m.Id, m.FullName }).ToListAsync(cancellationToken))
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
@@ -1046,6 +1066,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "SupplyAlertSend" => AuditWords.CentreIn(entry.Changes),
             "PhotoEmailSend" => AuditWords.CentreIn(entry.Changes),
             "MenuPublication" => AuditWords.CentreIn(entry.Changes),
+            "CentreDocument" => AuditWords.CentreIn(entry.Changes),
+            "DocumentAcknowledgement" => await db.CentreDocuments.Where(d => d.Id == AuditWords.IdIn(entry.Changes, "DocumentId"))
+                .Select(d => (Guid?)d.CentreId).SingleOrDefaultAsync(cancellationToken),
             // A menu item taken off the menu is gone, so a change before then finds its centre
             // in the entry that added it.
             "MenuItem" => AuditWords.CentreIn(entry.Changes)
