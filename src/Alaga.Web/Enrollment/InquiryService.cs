@@ -7,6 +7,7 @@ using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Enrollment;
 
@@ -104,55 +105,55 @@ public sealed class InquiryService(
         var problems = new List<string>();
         if (string.IsNullOrWhiteSpace(input.ChildFirstName) || string.IsNullOrWhiteSpace(input.ChildLastName))
         {
-            problems.Add("Enter your child's first and last name.");
+            problems.Add(Words.Of("Enter your child's first and last name."));
         }
         else if (input.ChildFirstName.Trim().Length > Inquiry.MaxNameLength || input.ChildLastName.Trim().Length > Inquiry.MaxNameLength)
         {
-            problems.Add($"Your child's names can be at most {Inquiry.MaxNameLength} characters each.");
+            problems.Add(Words.Of("Your child's names can be at most {0} characters each.", Inquiry.MaxNameLength));
         }
         if (input.ChildDateOfBirth is not { } born)
         {
-            problems.Add("Enter your child's date of birth, or the expected one.");
+            problems.Add(Words.Of("Enter your child's date of birth, or the expected one."));
         }
         else if (born > today.AddYears(1) || born <= today.AddYears(-OldestYears))
         {
-            problems.Add($"Check your child's date of birth: it should be within the last {OldestYears - 1} years, or the expected date within a year.");
+            problems.Add(Words.Of("Check your child's date of birth: it should be within the last {0} years, or the expected date within a year.", OldestYears - 1));
         }
         if (input.WantedStartDate is not { } start)
         {
-            problems.Add("Enter the date you'd like care to start.");
+            problems.Add(Words.Of("Enter the date you'd like care to start."));
         }
         else if (start < today || start > today.AddYears(3))
         {
-            problems.Add("The start date should be from today to three years from now.");
+            problems.Add(Words.Of("The start date should be from today to three years from now."));
         }
         if ((input.Days & CareDays.Weekdays) == CareDays.None || (input.Days & ~CareDays.Weekdays) != CareDays.None)
         {
-            problems.Add("Choose at least one day of the week.");
+            problems.Add(Words.Of("Choose at least one day of the week."));
         }
         if (string.IsNullOrWhiteSpace(input.ParentName))
         {
-            problems.Add("Enter your name.");
+            problems.Add(Words.Of("Enter your name."));
         }
         else if (input.ParentName.Trim().Length > Inquiry.MaxParentNameLength)
         {
-            problems.Add($"Your name can be at most {Inquiry.MaxParentNameLength} characters.");
+            problems.Add(Words.Of("Your name can be at most {0} characters.", Inquiry.MaxParentNameLength));
         }
         if (!IsEmail(input.ParentEmail))
         {
-            problems.Add("Enter your email address, so the centre can reply.");
+            problems.Add(Words.Of("Enter your email address, so the centre can reply."));
         }
         if (input.ParentPhone is { } phone && phone.Trim().Length > Inquiry.MaxPhoneLength)
         {
-            problems.Add($"The phone number can be at most {Inquiry.MaxPhoneLength} characters.");
+            problems.Add(Words.Of("The phone number can be at most {0} characters.", Inquiry.MaxPhoneLength));
         }
         if (input.Notes is { } notes && notes.Trim().Length > Inquiry.MaxNotesLength)
         {
-            problems.Add($"Anything else can be at most {Inquiry.MaxNotesLength} characters.");
+            problems.Add(Words.Of("Anything else can be at most {0} characters.", Inquiry.MaxNotesLength));
         }
         if (!input.Consent)
         {
-            problems.Add("Tick the box to let the centre keep these details and contact you.");
+            problems.Add(Words.Of("Tick the box to let the centre keep these details and contact you."));
         }
         return problems;
     }
@@ -176,7 +177,7 @@ public sealed class InquiryService(
         }
         if (centre is null)
         {
-            return InquiryResult.Refused("This inquiry form's link isn't right. Ask the centre for it again.");
+            return InquiryResult.Refused(Words.Of("This inquiry form's link isn't right. Ask the centre for it again."));
         }
         var problems = Check(input, Today(centre.TimeZoneId));
         if (problems.Count > 0)
@@ -186,7 +187,7 @@ public sealed class InquiryService(
         if (!limiter.TryTake(sender))
         {
             logger.LogWarning("Too many inquiries from one sender to centre {CentreId}", centreId);
-            return InquiryResult.Refused(TooMany);
+            return InquiryResult.Refused(Words.Of(TooMany));
         }
         if (!string.IsNullOrEmpty(input.Trap))
         {

@@ -16,21 +16,21 @@
    the centre's written waitlist policy (O. Reg. 137/15, s. 75.1(2)). *@
 
 <PageTitle>@L["Enrollment"] · @Product.Name</PageTitle>
-<h1>Enrollment</h1>
+<h1>@L["Enrollment"]</h1>
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="no-centres">There are no centres whose enrollment you manage.</p>
+    <p data-testid="no-centres">@L["There are no centres whose enrollment you manage."]</p>
 }
 else
 {
     @if (centres.Count > 1)
     {
-        <label for="enrollment-centre">Centre</label>
+        <label for="enrollment-centre">@L["Centre"]</label>
         <select id="enrollment-centre" value="@centreId" @onchange="ChangeCentreAsync">
             @foreach (var centre in centres)
             {
@@ -45,38 +45,38 @@ else
     }
 
     <section class="link" aria-labelledby="link-heading">
-        <h2 id="link-heading">Inquiry form</h2>
-        <p>Families ask about a place at @Current!.Name with this link, without signing in, and go on the waitlist. Put it on your website or send it to them.</p>
+        <h2 id="link-heading">@L["Inquiry form"]</h2>
+        <p>@L["Families ask about a place at {0} with this link, without signing in, and go on the waitlist. Put it on your website or send it to them.", Current!.Name]</p>
         <p class="form-link"><a href="@FormUrl" target="_blank" rel="noopener" data-testid="inquiry-link">@FormUrl</a></p>
     </section>
 
     <section aria-labelledby="waitlist-heading">
-        <h2 id="waitlist-heading">Waitlist</h2>
+        <h2 id="waitlist-heading">@L["Waitlist"]</h2>
         @if (waitlist is null)
         {
-            <p>Loading…</p>
+            <p>@L["Loading…"]</p>
         }
         else if (waitlist.Groups.Count == 0)
         {
-            <p data-testid="no-inquiries">No one is waiting.</p>
+            <p data-testid="no-inquiries">@L["No one is waiting."]</p>
         }
         else
         {
-            <p class="hint">Each child waits in the age group they'll be in on the day they'd start. Children you give a priority go first, then everyone by when they asked.</p>
+            <p class="hint">@L["Each child waits in the age group they'll be in on the day they'd start. Children you give a priority go first, then everyone by when they asked."]</p>
             @foreach (var group in waitlist.Groups)
             {
-                <h3 class="group" data-testid="waitlist-group">@group.Title <span class="count">(@group.Entries.Count waiting)</span></h3>
+                <h3 class="group" data-testid="waitlist-group">@group.Title <span class="count">@L["({0} waiting)", group.Entries.Count]</span></h3>
                 <ol class="inquiries">
                     @foreach (var row in group.Entries)
                     {
                         <li data-testid="inquiry" @key="row.Id">
                             <h4><span class="position" data-testid="waitlist-place">@row.Position.</span> @row.ChildName</h4>
                             <dl>
-                                <dt>Born</dt>
-                                <dd>@row.ChildDateOfBirth.ToString("MMMM d, yyyy", Culture)@(row.ChildDateOfBirth > waitlist.Today ? " (expected)" : "")</dd>
-                                <dt>Wants to start</dt>
-                                <dd>@row.WantedStartDate.ToString("MMMM d, yyyy", Culture), @InquiryService.Describe(row.Days)</dd>
-                                <dt>Parent</dt>
+                                <dt>@L["Born"]</dt>
+                                <dd>@Dates.Format(row.ChildDateOfBirth, "MMMM d, yyyy")@(row.ChildDateOfBirth > waitlist.Today ? " " + L["(expected)"] : "")</dd>
+                                <dt>@L["Wants to start"]</dt>
+                                <dd>@Dates.Format(row.WantedStartDate, "MMMM d, yyyy"), @InquiryService.Describe(row.Days)</dd>
+                                <dt>@L["Parent"]</dt>
                                 <dd>
                                     @row.ParentName,
                                     <a href="mailto:@row.ParentEmail">@row.ParentEmail</a>@if (row.ParentPhone is { } phone)
@@ -86,58 +86,58 @@ else
                                 </dd>
                                 @if (row.Notes is { } notes)
                                 {
-                                    <dt>Notes</dt>
+                                    <dt>@L["Notes"]</dt>
                                     <dd class="notes">@notes</dd>
                                 }
-                                <dt>Received</dt>
-                                <dd>@row.ReceivedAt.ToString("MMMM d, yyyy 'at' h:mm tt", Culture)</dd>
+                                <dt>@L["Received"]</dt>
+                                <dd>@Dates.Format(row.ReceivedAt, "MMMM d, yyyy 'at' h:mm tt")</dd>
                             </dl>
                             @if (LatestOffer(row.Id) is { } latest)
                             {
                                 <p class="offer-state" data-testid="offer-state">
-                                    Offered @latest.RoomName from @latest.StartDate.ToString("MMMM d, yyyy", Culture), answer by @latest.AnswerBy.ToString("MMMM d, yyyy", Culture):
+                                    @L["Offered {0} from {1}, answer by {2}:", latest.RoomName, Dates.Format(latest.StartDate, "MMMM d, yyyy"), Dates.Format(latest.AnswerBy, "MMMM d, yyyy")]
                                     <strong>@OfferRules.Describe(latest.State)</strong>
                                     @if (latest.State == OfferState.Open)
                                     {
-                                        <button type="button" class="secondary" disabled="@busy" @onclick="() => WithdrawAsync(latest.Id)">Withdraw the offer</button>
+                                        <button type="button" class="secondary" disabled="@busy" @onclick="() => WithdrawAsync(latest.Id)">@L["Withdraw the offer"]</button>
                                     }
                                 </p>
                             }
                             @if (offering == row.Id)
                             {
                                 <fieldset class="offer-form" data-testid="offer-form">
-                                    <legend>Offer @row.ChildName a place</legend>
-                                    <label for="offer-room-@row.Id">Room</label>
+                                    <legend>@L["Offer {0} a place", row.ChildName]</legend>
+                                    <label for="offer-room-@row.Id">@L["Room"]</label>
                                     <select id="offer-room-@row.Id" @bind="offerRoomId">
-                                        <option value="">Choose a room</option>
+                                        <option value="">@L["Choose a room"]</option>
                                         @foreach (var room in rooms ?? [])
                                         {
-                                            <option value="@room.Id">@room.Name (@AgeGroupNames.Describe(room.AgeGroup), @room.Taken of @room.LicensedCapacity places taken)</option>
+                                            <option value="@room.Id">@L["{0} ({1}, {2} of {3} places taken)", room.Name, AgeGroupNames.Describe(room.AgeGroup), room.Taken, room.LicensedCapacity]</option>
                                         }
                                     </select>
-                                    <label for="offer-start-@row.Id">First day</label>
+                                    <label for="offer-start-@row.Id">@L["First day"]</label>
                                     <input id="offer-start-@row.Id" type="date" @bind="offerStart" />
-                                    <p class="label">Days</p>
+                                    <p class="label">@L["Days"]</p>
                                     <div class="days">
                                         @foreach (var day in WeekDays)
                                         {
-                                            <label class="day"><input type="checkbox" checked="@offerDays.HasFlag(day)" @onchange="e => ToggleDay(day, e)" /> @day</label>
+                                            <label class="day"><input type="checkbox" checked="@offerDays.HasFlag(day)" @onchange="e => ToggleDay(day, e)" /> @InquiryService.Describe(day)</label>
                                         }
                                     </div>
-                                    <label for="offer-answer-@row.Id">The family answers by</label>
+                                    <label for="offer-answer-@row.Id">@L["The family answers by"]</label>
                                     <input id="offer-answer-@row.Id" type="date" @bind="offerAnswerBy" />
                                     <span class="buttons">
-                                        <button type="button" disabled="@busy" @onclick="() => OfferAsync(row.Id)">Send the offer</button>
-                                        <button type="button" class="secondary" disabled="@busy" @onclick="() => offering = null">Cancel</button>
+                                        <button type="button" disabled="@busy" @onclick="() => OfferAsync(row.Id)">@L["Send the offer"]</button>
+                                        <button type="button" class="secondary" disabled="@busy" @onclick="() => offering = null">@L["Cancel"]</button>
                                     </span>
                                 </fieldset>
                             }
                             <div class="actions">
                                 @if (offering != row.Id && LatestOffer(row.Id)?.State != OfferState.Open)
                                 {
-                                    <button type="button" disabled="@busy" @onclick="() => StartOffering(row)">Offer a place…</button>
+                                    <button type="button" disabled="@busy" @onclick="() => StartOffering(row)">@L["Offer a place…"]</button>
                                 }
-                                <label for="priority-@row.Id">Priority</label>
+                                <label for="priority-@row.Id">@L["Priority"]</label>
                                 <select id="priority-@row.Id" value="@row.Priority" disabled="@busy"
                                         @onchange="e => SetPriorityAsync(row.Id, e.Value?.ToString())">
                                     @foreach (var priority in Enum.GetValues<WaitlistPriority>())
@@ -147,16 +147,16 @@ else
                                 </select>
                                 @if (closing == row.Id)
                                 {
-                                    <label for="reason-@row.Id">Why is @row.ChildName coming off the waitlist?</label>
+                                    <label for="reason-@row.Id">@L["Why is {0} coming off the waitlist?", row.ChildName]</label>
                                     <input id="reason-@row.Id" list="close-reasons" maxlength="@Inquiry.MaxReasonLength" @bind="reason" />
                                     <span class="buttons">
-                                        <button type="button" disabled="@busy" @onclick="() => CloseAsync(row.Id)">Take off the waitlist</button>
-                                        <button type="button" class="secondary" disabled="@busy" @onclick="() => closing = null">Keep waiting</button>
+                                        <button type="button" disabled="@busy" @onclick="() => CloseAsync(row.Id)">@L["Take off the waitlist"]</button>
+                                        <button type="button" class="secondary" disabled="@busy" @onclick="() => closing = null">@L["Keep waiting"]</button>
                                     </span>
                                 }
                                 else
                                 {
-                                    <button type="button" class="secondary" disabled="@busy" @onclick="() => StartClosing(row.Id)">Take off the waitlist…</button>
+                                    <button type="button" class="secondary" disabled="@busy" @onclick="() => StartClosing(row.Id)">@L["Take off the waitlist…"]</button>
                                 }
                             </div>
                         </li>
@@ -164,9 +164,9 @@ else
                 </ol>
             }
             <datalist id="close-reasons">
-                <option value="The family no longer needs care"></option>
-                <option value="The family took a place elsewhere"></option>
-                <option value="The centre couldn't reach the family"></option>
+                <option value="@L["The family no longer needs care"]"></option>
+                <option value="@L["The family took a place elsewhere"]"></option>
+                <option value="@L["The centre couldn't reach the family"]"></option>
             </datalist>
         }
     </section>
@@ -174,48 +174,48 @@ else
     @if (forms.Count > 0)
     {
         <section aria-labelledby="accepted-heading">
-            <h2 id="accepted-heading">Places accepted</h2>
+            <h2 id="accepted-heading">@L["Places accepted"]</h2>
             <ul class="inquiries">
                 @foreach (var form in forms)
                 {
                     <li data-testid="accepted-place" @key="form.Id">
                         <h4>@form.ChildName</h4>
                         <dl>
-                            <dt>Place</dt>
-                            <dd>@form.RoomName, from @form.StartDate.ToString("MMMM d, yyyy", Culture)</dd>
-                            <dt>Enrollment forms</dt>
+                            <dt>@L["Place"]</dt>
+                            <dd>@L["{0}, from {1}", form.RoomName, Dates.Format(form.StartDate, "MMMM d, yyyy")]</dd>
+                            <dt>@L["Enrollment forms"]</dt>
                             <dd data-testid="forms-state">
                                 @if (form.SignedAt is { } signedAt)
                                 {
-                                    <text>Signed by @form.SignedByName on @signedAt.ToString("MMMM d, yyyy", Culture). </text>
-                                    <a href="@($"app/enrollment/forms/{form.Id}/pdf")" target="_blank" data-testid="forms-pdf">Signed forms (PDF)</a>
+                                    <text>@L["Signed by {0} on {1}.", form.SignedByName, Dates.Format(signedAt, "MMMM d, yyyy")] </text>
+                                    <a href="@($"app/enrollment/forms/{form.Id}/pdf")" target="_blank" data-testid="forms-pdf">@L["Signed forms (PDF)"]</a>
                                 }
                                 else if (!form.AccountReady)
                                 {
-                                    <text>Waiting for the family to set up their account (@form.ParentEmail)</text>
+                                    <text>@L["Waiting for the family to set up their account ({0})", form.ParentEmail]</text>
                                 }
                                 else if (form.SavedAt is { } savedAt)
                                 {
-                                    <text>Being filled in; last saved @savedAt.ToString("MMMM d, yyyy", Culture)</text>
+                                    <text>@L["Being filled in; last saved {0}", Dates.Format(savedAt, "MMMM d, yyyy")]</text>
                                 }
                                 else
                                 {
-                                    <text>Account set up; not started</text>
+                                    <text>@L["Account set up; not started"]</text>
                                 }
                             </dd>
-                            <dt>First day</dt>
+                            <dt>@L["First day"]</dt>
                             <dd data-testid="start-state">
                                 @if (form.ChildId is { } childId)
                                 {
-                                    <text>Started. </text><a href="@($"app/children/{childId}")" data-testid="started-child">Open @form.ChildName's page</a>
+                                    <text>@L["Started."] </text><a href="@($"app/children/{childId}")" data-testid="started-child">@L["Open {0}'s page", form.ChildName]</a>
                                 }
                                 else if (form.SignedAt is null)
                                 {
-                                    <text>@form.ChildName is added to @form.RoomName on the first day, once the forms are signed</text>
+                                    <text>@L["{0} is added to {1} on the first day, once the forms are signed", form.ChildName, form.RoomName]</text>
                                 }
                                 else
                                 {
-                                    <text>@form.ChildName is added to @form.RoomName on the first day, with the people on the forms</text>
+                                    <text>@L["{0} is added to {1} on the first day, with the people on the forms", form.ChildName, form.RoomName]</text>
                                 }
                             </dd>
                         </dl>
@@ -228,21 +228,21 @@ else
     @if (waitlist is { Closed.Count: > 0 })
     {
         <section aria-labelledby="closed-heading">
-            <h2 id="closed-heading">Off the waitlist</h2>
+            <h2 id="closed-heading">@L["Off the waitlist"]</h2>
             <ul class="inquiries closed">
                 @foreach (var row in waitlist.Closed)
                 {
                     <li data-testid="closed-inquiry" @key="row.Id">
                         <h4>@row.ChildName</h4>
                         <dl>
-                            <dt>Parent</dt>
+                            <dt>@L["Parent"]</dt>
                             <dd>@row.ParentName</dd>
-                            <dt>Why</dt>
+                            <dt>@L["Why"]</dt>
                             <dd>@row.Reason</dd>
-                            <dt>Taken off</dt>
-                            <dd>@row.ClosedAt.ToString("MMMM d, yyyy", Culture) by @row.ClosedBy</dd>
+                            <dt>@L["Taken off"]</dt>
+                            <dd>@L["{0} by {1}", Dates.Format(row.ClosedAt, "MMMM d, yyyy"), row.ClosedBy]</dd>
                         </dl>
-                        <button type="button" class="secondary" disabled="@busy" @onclick="() => ReopenAsync(row.Id)">Put back on the waitlist</button>
+                        <button type="button" class="secondary" disabled="@busy" @onclick="() => ReopenAsync(row.Id)">@L["Put back on the waitlist"]</button>
                     </li>
                 }
             </ul>
@@ -250,31 +250,27 @@ else
     }
 
     <section aria-labelledby="policy-heading">
-        <h2 id="policy-heading">Waitlist policy</h2>
+        <h2 id="policy-heading">@L["Waitlist policy"]</h2>
         <p class="hint">
-            Ontario requires a written policy that explains how you decide the order of offers from your waitlist, and lets
-            families see their child's place while keeping everyone's details private (O. Reg. 137/15, s. 75.1(2)). Families
-            see this text on the inquiry form and on their waitlist link. Say whether siblings or staff members' children
-            go first, and that being on the waitlist costs nothing.
+            @L["Ontario requires a written policy that explains how you decide the order of offers from your waitlist, and lets families see their child's place while keeping everyone's details private (O. Reg. 137/15, s. 75.1(2)). Families see this text on the inquiry form and on their waitlist link. Say whether siblings or staff members' children go first, and that being on the waitlist costs nothing."]
         </p>
         @if (waitlist is not null && waitlist.Policy is null)
         {
-            <p class="warning" data-testid="no-policy">@Current!.Name has no waitlist policy yet.</p>
+            <p class="warning" data-testid="no-policy">@L["{0} has no waitlist policy yet.", Current!.Name]</p>
         }
-        <label for="waitlist-policy">Policy</label>
+        <label for="waitlist-policy">@L["Policy"]</label>
         <textarea id="waitlist-policy" rows="8" maxlength="@Centre.MaxWaitlistPolicyLength" @bind="policy"></textarea>
         <p>
-            <button type="button" disabled="@busy" @onclick="SavePolicyAsync">Save the policy</button>
+            <button type="button" disabled="@busy" @onclick="SavePolicyAsync">@L["Save the policy"]</button>
             @if (policySaved)
             {
-                <span role="status" data-testid="policy-saved">Saved.</span>
+                <span role="status" data-testid="policy-saved">@L["Saved."]</span>
             }
         </p>
     </section>
 }
 
 @code {
-    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("en-CA");
     private static readonly CareDays[] WeekDays = [CareDays.Monday, CareDays.Tuesday, CareDays.Wednesday, CareDays.Thursday, CareDays.Friday];
     private IReadOnlyList<InquiryCentre>? centres;
     private IReadOnlyList<OfferRoom>? rooms;
@@ -368,7 +364,7 @@ else
     private Task SetPriorityAsync(Guid id, string? value) =>
         RunAsync(() => Enum.TryParse<WaitlistPriority>(value, out var priority)
             ? WaitlistData.SetPriorityAsync(id, priority)
-            : Task.FromResult<string?>("Choose a priority from the list."));
+            : Task.FromResult<string?>(Words.Of("Choose a priority from the list.")));
 
     private async Task CloseAsync(Guid id)
     {

@@ -8,6 +8,7 @@ using Alaga.Shared.Classroom;
 using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Enrollment;
 
@@ -79,7 +80,7 @@ public static class WaitlistRules
     {
         if (ageGroup is not { } group)
         {
-            return "No age group";
+            return Words.Of("No age group");
         }
         var words = AgeGroupNames.Describe(group);
         return char.ToUpperInvariant(words[0]) + words[1..];
@@ -88,10 +89,10 @@ public static class WaitlistRules
     /// <summary>The priority as the centre reads it.</summary>
     public static string Describe(WaitlistPriority priority) => priority switch
     {
-        WaitlistPriority.None => "None",
-        WaitlistPriority.Sibling => "Sibling at the centre",
-        WaitlistPriority.StaffChild => "Staff member's child",
-        WaitlistPriority.Other => "Other, as the policy says",
+        WaitlistPriority.None => Words.Of("[waitlist priority] None"),
+        WaitlistPriority.Sibling => Words.Of("Sibling at the centre"),
+        WaitlistPriority.StaffChild => Words.Of("Staff member's child"),
+        WaitlistPriority.Other => Words.Of("Other, as the policy says"),
         _ => throw new ArgumentOutOfRangeException(nameof(priority), priority, null),
     };
 }
@@ -191,13 +192,13 @@ public sealed class WaitlistService(
     {
         if (!Enum.IsDefined(priority))
         {
-            return "Choose a priority from the list.";
+            return Words.Of("Choose a priority from the list.");
         }
         return await ChangeAsync(inquiryId, i =>
         {
             if (i.ClosedAtUtc is not null)
             {
-                return NotFound;
+                return Words.Of(NotFound);
             }
             i.Priority = priority;
             return null;
@@ -210,11 +211,11 @@ public sealed class WaitlistService(
         var trimmed = reason?.Trim();
         if (string.IsNullOrEmpty(trimmed))
         {
-            return "Say why the child is coming off the waitlist.";
+            return Words.Of("Say why the child is coming off the waitlist.");
         }
         if (trimmed.Length > Inquiry.MaxReasonLength)
         {
-            return $"The reason can be at most {Inquiry.MaxReasonLength} characters.";
+            return Words.Of("The reason can be at most {0} characters.", Inquiry.MaxReasonLength);
         }
         var name = AlagaClaims.DisplayNameOf(currentUser.User);
         name = name.Length > 200 ? name[..200] : name;
@@ -222,7 +223,7 @@ public sealed class WaitlistService(
         {
             if (i.ClosedAtUtc is not null)
             {
-                return "That child is already off the waitlist.";
+                return Words.Of("That child is already off the waitlist.");
             }
             i.ClosedAtUtc = time.GetUtcNow();
             i.ClosedReason = trimmed;
@@ -243,14 +244,14 @@ public sealed class WaitlistService(
         {
             if (await db.PlaceOffers.AnyAsync(o => o.InquiryId == inquiryId && o.Answer == OfferAnswer.Accepted, cancellationToken))
             {
-                return AcceptedPlace;
+                return Words.Of(AcceptedPlace);
             }
         }
         return await ChangeAsync(inquiryId, i =>
         {
             if (i.ClosedAtUtc is null)
             {
-                return "That child is already on the waitlist.";
+                return Words.Of("That child is already on the waitlist.");
             }
             i.ClosedAtUtc = null;
             i.ClosedReason = null;
@@ -266,13 +267,13 @@ public sealed class WaitlistService(
         var trimmed = string.IsNullOrWhiteSpace(policy) ? null : policy.Trim();
         if (trimmed is { Length: > Centre.MaxWaitlistPolicyLength })
         {
-            return $"The policy can be at most {Centre.MaxWaitlistPolicyLength} characters.";
+            return Words.Of("The policy can be at most {0} characters.", Centre.MaxWaitlistPolicyLength);
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
         if (centre is null)
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         centre.WaitlistPolicy = trimmed;
         await db.SaveChangesAsync(cancellationToken);
@@ -314,11 +315,11 @@ public sealed class WaitlistService(
         var inquiry = await db.Inquiries.SingleOrDefaultAsync(i => i.Id == inquiryId, cancellationToken);
         if (inquiry is null)
         {
-            return NotFound;
+            return Words.Of(NotFound);
         }
         if (!SetupAccess.CanManageEnrollment(currentUser.User, inquiry.CentreId))
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         if (change(inquiry) is { } problem)
         {
