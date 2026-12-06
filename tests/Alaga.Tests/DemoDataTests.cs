@@ -77,6 +77,26 @@ public class DemoDataTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task FreshStart_HasAFrenchSpeakingParent_AsChloesGuardian()
+    {
+        // Milestone 4.4: the checklist signs in as a parent whose account is in French.
+        await using var services = await CreateServicesAsync();
+        using var scope = services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AlagaUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+
+        var user = await userManager.FindByEmailAsync(DemoData.FrenchParent.Email);
+
+        Assert.NotNull(user);
+        Assert.Equal((DemoData.FrenchParent.DisplayName, "fr", true), (user.DisplayName, user.Language, user.EmailConfirmed));
+        Assert.True(await userManager.CheckPasswordAsync(user, DemoData.Password));
+        var assignment = Assert.Single(await db.RoleAssignments.Where(r => r.UserId == user.Id).ToListAsync());
+        Assert.Equal((Role.Parent, DemoData.OrganisationId, (Guid?)DemoData.CentreId), (assignment.Role, assignment.OrganisationId, assignment.CentreId));
+        var link = Assert.Single(await db.ChildContacts.Include(c => c.Contact).Where(c => c.Contact.UserId == user.Id).ToListAsync());
+        Assert.Equal((DemoData.Chloe.Id, true, true, PickupPermission.MayPickUp), (link.ChildId, link.IsGuardian, link.IsEmergencyContact, link.Pickup));
+    }
+
+    [Fact]
     public async Task FreshStart_HasSecondOrganisationWithItsOwnOwner()
     {
         await using var services = await CreateServicesAsync();

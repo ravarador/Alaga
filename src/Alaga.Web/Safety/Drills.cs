@@ -32,7 +32,11 @@ public enum DrillAlert
 }
 
 /// <summary>Where a required drill stands at a centre today.</summary>
-public sealed record DrillStatus(SafetyDrillKind Kind, string Text, DrillAlert Alert, string Source, IReadOnlyList<string> Missed);
+public sealed record DrillStatus(SafetyDrillKind Kind, string Text, DrillAlert Alert, string Source, IReadOnlyList<DateOnly> MissedMonths)
+{
+    /// <summary>The missed months as text in the reader's language, for display only.</summary>
+    public IReadOnlyList<string> Missed => MissedMonths.Select(DrillRules.Month).ToList();
+}
 
 public sealed record CentreDrills(Guid CentreId, string CentreName, string TimeZoneId, DateOnly Today, TimeOnly Now, IReadOnlyList<DrillStatus> Statuses, IReadOnlyList<DrillRow> Drills);
 
@@ -149,14 +153,14 @@ public static class DrillRules
                 var monthStart = new DateOnly(today.Year, today.Month, 1);
                 var monthEnd = monthStart.AddMonths(1).AddDays(-1);
                 var thisMonth = days.LastOrDefault(d => d >= monthStart);
-                var missed = new List<string>();
+                var missed = new List<DateOnly>();
                 if (days.Count > 0)
                 {
                     for (var month = new DateOnly(days[0].Year, days[0].Month, 1).AddMonths(1); month < monthStart; month = month.AddMonths(1))
                     {
                         if (!days.Any(d => d >= month && d < month.AddMonths(1)) && month >= new DateOnly(rule.EffectiveFrom.Year, rule.EffectiveFrom.Month, 1))
                         {
-                            missed.Add(Month(month));
+                            missed.Add(month);
                         }
                     }
                 }

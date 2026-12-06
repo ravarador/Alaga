@@ -177,12 +177,11 @@ public static class InspectionRules
         var firstMonth = new DateOnly(from.Year, from.Month, 1);
         foreach (var status in statuses)
         {
-            foreach (var month in status.Missed)
+            foreach (var start in status.MissedMonths)
             {
-                var start = DateOnly.ParseExact(month, "MMMM yyyy", CultureInfo.InvariantCulture);
                 if (start >= firstMonth && start <= to)
                 {
-                    gaps.Add(new DrillGap(status.Kind, Words.Of("No {0} recorded in {1} ({2}).", DrillRules.Describe(status.Kind).ToLowerInvariant(), month, status.Source)));
+                    gaps.Add(new DrillGap(status.Kind, Words.Of("No {0} recorded in {1} ({2}).", DrillRules.Describe(status.Kind).ToLowerInvariant(), DrillRules.Month(start), status.Source)));
                 }
             }
             if (status.Alert == DrillAlert.Overdue)
