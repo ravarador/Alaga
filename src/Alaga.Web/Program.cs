@@ -127,6 +127,8 @@ builder.Services.AddSingleton<Alaga.Web.Reports.SupplyAlertWake>();
 builder.Services.AddHostedService<Alaga.Web.Reports.SupplyAlertSender>();
 builder.Services.AddSingleton<Alaga.Web.Announcements.AnnouncementWake>();
 builder.Services.AddHostedService<Alaga.Web.Announcements.AnnouncementSender>();
+builder.Services.AddSingleton<Alaga.Web.Enrollment.EnrollmentStartWake>();
+builder.Services.AddHostedService<Alaga.Web.Enrollment.EnrollmentStarter>();
 // Guardians hear about new photos of their child at most once an hour (Milestone 1.5, task 3).
 builder.Services.AddSingleton<Alaga.Web.Photos.PhotoEmailWake>();
 builder.Services.AddHostedService<Alaga.Web.Photos.PhotoEmailSender>();

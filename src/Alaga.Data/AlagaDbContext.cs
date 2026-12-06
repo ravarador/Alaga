@@ -1363,6 +1363,16 @@ public class AlagaDbContext(
                 .HasPrincipalKey(r => new { r.CentreId, r.Id })
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // The child started from the offer (task 5) must be the offer's own organisation's.
+            entity.HasOne(e => e.Child)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.ChildId).IsUnique().HasFilter("[ChildId] IS NOT NULL");
+            // A save that sets the child checks no one set it first, so two servers can't both start the child.
+            entity.Property(e => e.ChildId).IsConcurrencyToken();
+
             // Lets the enrollment forms point at "this offer at this centre" (task 4).
             entity.HasAlternateKey(e => new { e.CentreId, e.Id });
         });

@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205235247_EnrollmentForms";
+    public override string LastMigrationId => "20261206001924_StartDate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1584,6 +1584,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("CentreId")
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<Guid?>("ChildId")
+                    .IsConcurrencyToken()
+                    .HasColumnType("uniqueidentifier");
+
                 b.Property<int>("Days")
                     .HasColumnType("int");
 
@@ -1619,11 +1623,17 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AnswerLinkHash")
                     .IsUnique();
 
+                b.HasIndex("ChildId")
+                    .IsUnique()
+                    .HasFilter("[ChildId] IS NOT NULL");
+
                 b.HasIndex("CentreId", "InquiryId");
 
                 b.HasIndex("CentreId", "RoomId");
 
                 b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "ChildId");
 
                 b.ToTable("PlaceOffers", t =>
                     {
@@ -2972,7 +2982,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
+                b.HasOne("Alaga.Data.Entities.Child", "Child")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.Navigation("Centre");
+
+                b.Navigation("Child");
 
                 b.Navigation("Inquiry");
 

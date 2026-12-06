@@ -597,6 +597,8 @@ public static class AuditWords
             "Declined" => ($"Place declined: {child}", ["Still on the waitlist"]),
             "DeclinedAndLeft" => ($"Place declined: {child}", ["Asked to come off the waitlist"]),
             _ when Value(changes, "WithdrawnAtUtc", "new") is not null => ($"Offer withdrawn: {child}", details),
+            // Milestone 2.5, task 5: the first day came and the forms were signed.
+            _ when Value(changes, "ChildId", "new") is not null => ($"Child started at the centre: {child}", []),
             _ => ($"Offer changed: {child}", details),
         };
     }

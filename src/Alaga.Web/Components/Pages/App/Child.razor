@@ -206,6 +206,31 @@ else
         }
     </section>
 
+    @if (child.Enrollment is { } enrollment)
+    {
+        @* Milestone 2.5, task 5: the child started from these forms. *@
+        <section aria-labelledby="enrollment-heading" data-testid="child-enrollment">
+            <h2 id="enrollment-heading">Enrollment forms</h2>
+            <dl class="details">
+                <dt>Signed</dt>
+                <dd>By @enrollment.SignedByName, @Alaga.Shared.DisplayTime.Format(enrollment.SignedAtUtc)</dd>
+                <dt>Care days</dt>
+                <dd>@Alaga.Web.Enrollment.InquiryService.Describe(enrollment.Days)</dd>
+                <dt>Sunscreen and other skin products</dt>
+                <dd data-testid="child-skin-products">@(enrollment.SkinProductsAllowed switch
+                {
+                    true => "Allowed by the family",
+                    false => "Not allowed: don't apply any",
+                    null => "Not answered: don't apply any",
+                })</dd>
+            </dl>
+            @if (enrollment.CanDownload)
+            {
+                <p><a href="@($"app/enrollment/forms/{enrollment.FormId}/pdf")" target="_blank" data-testid="child-enrollment-pdf">Signed forms (PDF)</a></p>
+            }
+        </section>
+    }
+
     <section aria-labelledby="contacts-heading">
         <h2 id="contacts-heading">Guardians and contacts</h2>
         @if (child.Contacts.Count == 0)

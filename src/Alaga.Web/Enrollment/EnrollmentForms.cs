@@ -45,7 +45,7 @@ public sealed record MyEnrollmentForm(Guid Id, string ChildName, string CentreNa
 /// <summary>A set of forms as the centre lists them, with the place it is for.</summary>
 public sealed record EnrollmentFormRow(
     Guid Id, Guid PlaceOfferId, string ChildName, string RoomName, DateOnly StartDate, string ParentEmail,
-    bool AccountReady, DateTimeOffset? SavedAt, DateTimeOffset? SignedAt, string? SignedByName);
+    bool AccountReady, DateTimeOffset? SavedAt, DateTimeOffset? SignedAt, string? SignedByName, Guid? ChildId = null);
 
 /// <summary>A signed PDF to send.</summary>
 public sealed record EnrollmentPdfFile(byte[] Content, string FileName);
@@ -252,7 +252,8 @@ public sealed class EnrollmentFormService(
     TimeProvider time,
     UserManager<AlagaUser> userManager,
     IEmailSender email,
-    ILogger<EnrollmentFormService> logger)
+    ILogger<EnrollmentFormService> logger,
+    EnrollmentStartWake? starts = null)
 {
     public const string NotYours = "These forms aren't on your account.";
 
@@ -411,7 +412,7 @@ public sealed class EnrollmentFormService(
             .Select(f => new
             {
                 f.Id, f.PlaceOfferId, Child = f.ChildFirstName + " " + f.ChildLastName, Room = f.PlaceOffer.Room.Name, f.PlaceOffer.StartDate,
-                f.PlaceOffer.Inquiry.ParentEmail, f.UserId, f.SavedAtUtc, f.SignedAtUtc, f.SignedByName,
+                f.PlaceOffer.Inquiry.ParentEmail, f.UserId, f.SavedAtUtc, f.SignedAtUtc, f.SignedByName, f.PlaceOffer.ChildId,
             })
             .ToListAsync(cancellationToken);
         var userIds = forms.Select(f => f.UserId).Distinct().ToList();
@@ -419,7 +420,7 @@ public sealed class EnrollmentFormService(
         return forms.Select(f => new EnrollmentFormRow(
             f.Id, f.PlaceOfferId, f.Child, f.Room, f.StartDate, f.ParentEmail, ready.Contains(f.UserId),
             f.SavedAtUtc is { } saved ? TimeZoneInfo.ConvertTime(saved, zone) : null,
-            f.SignedAtUtc is { } signed ? TimeZoneInfo.ConvertTime(signed, zone) : null, f.SignedByName)).ToList();
+            f.SignedAtUtc is { } signed ? TimeZoneInfo.ConvertTime(signed, zone) : null, f.SignedByName, f.ChildId)).ToList();
     }
 
     /// <summary>The signed PDF for the family whose forms they are; null otherwise, or before signing.</summary>
@@ -501,6 +502,11 @@ public sealed class EnrollmentFormService(
                 $"{form.ChildFirstName} {form.ChildLastName}, enrollment forms");
         }
         await db.SaveChangesAsync(cancellationToken);
+        if (signature is not null)
+        {
+            // Forms signed on or after the first day set the child up now, not at the next check.
+            starts?.Nudge();
+        }
         return [];
     }
 
