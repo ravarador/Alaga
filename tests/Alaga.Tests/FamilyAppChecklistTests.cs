@@ -201,29 +201,11 @@ public class FamilyAppChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         }
     }
 
-    /// <summary>
-    /// Chooses the photo file. Blazor's InputFile starts listening to its input only after its first
-    /// render (OnAfterRenderAsync calls InputFileInterop.Init: source.dot.net, Forms/InputFile.cs), a
-    /// server round trip after the input appears, so a file set at once can go unseen. A person
-    /// can't choose a file that fast; the test chooses again when the choice doesn't show (at most
-    /// three times).
-    /// </summary>
+    /// <summary>Chooses the photo file, once Blazor listens to the input.</summary>
     private static async Task ChoosePhotoAsync(ILocator form)
     {
-        var chosen = form.GetByTestId("photo-chosen");
-        for (var i = 0; i < 3 && await chosen.CountAsync() == 0; i++)
-        {
-            await form.GetByLabel("Take or choose the photo").SetInputFilesAsync(TurnedPhoto);
-            try
-            {
-                await chosen.WaitForAsync(new() { Timeout = 3000 });
-            }
-            catch (TimeoutException)
-            {
-                // Not taken up: choose it again.
-            }
-        }
-        await Assertions.Expect(chosen).ToHaveTextAsync("phone-photo-turned.jpg");
+        await FileInputs.ChooseAsync(form.GetByLabel("Take or choose the photo"), TurnedPhoto);
+        await Assertions.Expect(form.GetByTestId("photo-chosen")).ToHaveTextAsync("phone-photo-turned.jpg");
     }
 
     private async Task<List<OutboxMessage>> OutboxAsync()

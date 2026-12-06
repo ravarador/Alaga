@@ -143,7 +143,7 @@ public class PhotosChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         {
             await Assertions.Expect(form.GetByTestId("photo-no-consent")).ToContainTextAsync(warning);
         }
-        await form.GetByLabel("Take or choose the photo").SetInputFilesAsync(TurnedPhoto);
+        await FileInputs.ChooseAsync(form.GetByLabel("Take or choose the photo"), TurnedPhoto);
         await Assertions.Expect(form.GetByTestId("photo-chosen")).ToHaveTextAsync("phone-photo-turned.jpg");
         await form.GetByLabel("Caption (optional)").FillAsync(caption);
         await form.GetByRole(AriaRole.Button, new() { Name = "Save the photo" }).ClickAsync();

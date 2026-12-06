@@ -76,7 +76,7 @@ public partial class ClassroomPhotoScreenTests(AspireAppFixture fixture) : IAsyn
             await Assertions.Expect(form.GetByTestId("photo-skipped")).ToHaveTextAsync("Not in the photo, because not checked in today: Aria Chen.");
             await Assertions.Expect(form.GetByTestId("photo-no-consent")).ToContainTextAsync("Leo Okafor has no photo consent: this photo won't be shared with any family.");
 
-            await form.GetByLabel("Take or choose the photo").SetInputFilesAsync(TurnedPhoto);
+            await FileInputs.ChooseAsync(form.GetByLabel("Take or choose the photo"), TurnedPhoto);
             await Assertions.Expect(form.GetByTestId("photo-chosen")).ToHaveTextAsync("phone-photo-turned.jpg");
             await form.GetByLabel("Caption (optional)").FillAsync("Sand table");
             await form.GetByRole(AriaRole.Button, new() { Name = "Save the photo" }).ClickAsync();

@@ -75,7 +75,7 @@ public partial class TabletObservationScreenTests(AspireAppFixture fixture) : IA
             await form.GetByLabel("What you saw").FillAsync("Built a ramp from blocks and took turns rolling cars down it.");
             await form.GetByLabel("Belonging").CheckAsync();
             await form.GetByLabel("Engagement").CheckAsync();
-            await form.GetByLabel("Photo (optional): take or choose one").SetInputFilesAsync(TurnedPhoto);
+            await FileInputs.ChooseAsync(form.GetByLabel("Photo (optional): take or choose one"), TurnedPhoto);
             await Assertions.Expect(form.GetByTestId("tablet-observation-photo-chosen")).ToHaveTextAsync("phone-photo-turned.jpg");
             await form.GetByLabel("Share with the family").CheckAsync();
             await form.GetByRole(AriaRole.Button, new() { Name = "Log the observation" }).ClickAsync();
