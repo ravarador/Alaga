@@ -26,6 +26,7 @@ public class DemoDataSeeder(
             DemoData.SecondOrganisationId, DemoData.SecondOrganisationName, DemoData.SecondCentreId, DemoData.SecondCentreName,
             DemoData.SecondOrganisationLogins, cancellationToken);
         await SeedRoomsAndChildrenAsync(cancellationToken);
+        added += await SeedMoreCentresAsync(cancellationToken);
         await SeedUsualWeeksAsync(cancellationToken);
         await SeedStaffAsync(cancellationToken);
         await SeedScheduleAsync(cancellationToken);
@@ -584,6 +585,80 @@ public class DemoDataSeeder(
     /// pick up, so the children screens show both on a fresh database (Milestone 1.1, task 2).
     /// Each row is added only if its id is missing; rooms or children changed on screen are kept.
     /// </summary>
+    /// <summary>
+    /// The demo organisation's other centres, each with a room and its children, and the regional
+    /// manager of Sunrise Main Street and Sunrise Lakeshore (Milestone 4.3, task 4). Only what is
+    /// missing is added: a centre renamed or a child moved during a walkthrough is left as it is.
+    /// Returns 1 when the regional manager's login was added.
+    /// </summary>
+    private async Task<int> SeedMoreCentresAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        foreach (var centre in DemoData.MoreCentres)
+        {
+            if (await db.Centres.FindAsync([centre.Id], cancellationToken) is null)
+            {
+                db.Centres.Add(new Centre
+                {
+                    Id = centre.Id, OrganisationId = DemoData.OrganisationId, Name = centre.Name,
+                    OpensAt = DemoData.OpensAt, ClosesAt = DemoData.ClosesAt, CreatedAtUtc = now,
+                });
+            }
+            if (await db.Rooms.FindAsync([centre.Room.Id], cancellationToken) is null)
+            {
+                db.Rooms.Add(new Room
+                {
+                    Id = centre.Room.Id, OrganisationId = DemoData.OrganisationId, CentreId = centre.Id, Name = centre.Room.Name,
+                    AgeGroup = centre.Room.AgeGroup, LicensedCapacity = centre.Room.LicensedCapacity, CreatedAtUtc = now,
+                });
+            }
+            await db.SaveChangesAsync(cancellationToken);
+            foreach (var child in centre.Children)
+            {
+                if (await db.Children.FindAsync([child.Id], cancellationToken) is null)
+                {
+                    db.Children.Add(new Child
+                    {
+                        Id = child.Id, OrganisationId = DemoData.OrganisationId, CentreId = centre.Id, RoomId = child.RoomId,
+                        FirstName = child.FirstName, LastName = child.LastName, DateOfBirth = today.AddMonths(-child.AgeInMonths),
+                        StartDate = today.AddMonths(-6), CreatedAtUtc = now,
+                    });
+                }
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var login = DemoData.RegionalManager;
+        var added = 0;
+        var user = await userManager.FindByEmailAsync(login.Email);
+        if (user is null)
+        {
+            user = new AlagaUser { UserName = login.Email, Email = login.Email, EmailConfirmed = true, DisplayName = login.DisplayName, CreatedAtUtc = now };
+            var result = await userManager.CreateAsync(user, DemoData.Password);
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Could not create test login {login.Email}: {string.Join(" ", result.Errors.Select(e => e.Description))}");
+            }
+            added++;
+        }
+        foreach (var centreId in DemoData.RegionalManagerCentres)
+        {
+            if (!await db.RoleAssignments.AnyAsync(
+                    r => r.UserId == user.Id && r.Role == login.Role && r.OrganisationId == DemoData.OrganisationId && r.CentreId == centreId,
+                    cancellationToken))
+            {
+                db.RoleAssignments.Add(new RoleAssignment
+                {
+                    UserId = user.Id, Role = login.Role, OrganisationId = DemoData.OrganisationId, CentreId = centreId, CreatedAtUtc = now,
+                });
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return added;
+    }
+
     private async Task SeedRoomsAndChildrenAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();

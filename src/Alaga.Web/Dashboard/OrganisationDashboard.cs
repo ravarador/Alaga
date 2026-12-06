@@ -84,7 +84,9 @@ public sealed class OrganisationDashboardService(
         var byDay = events
             .GroupBy(e => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.OccurredAtUtc, zone).DateTime))
             .ToDictionary(g => g.Key, g => (IReadOnlyList<AttendanceRecord>)g.ToList());
-        var staff = await db.Staff.AsNoTracking().Where(s => s.CentreId == centre.Id)
+        // Only staff who sign in to rooms: a cook or other staff member never counts toward a ratio
+        // (as on the classroom tablet).
+        var staff = await db.Staff.AsNoTracking().Where(s => s.CentreId == centre.Id && s.Kind != Data.Entities.StaffKind.Other)
             .ToDictionaryAsync(
                 s => s.Id,
                 s => new HistoryAdult(s.FullName, ServerClassroomStore.AdultKindOf(s.Kind), s.Qualification != Data.Entities.StaffQualification.None),
