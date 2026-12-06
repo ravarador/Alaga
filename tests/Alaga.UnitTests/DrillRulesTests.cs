@@ -7,7 +7,7 @@ namespace Alaga.UnitTests;
 /// <summary>
 /// Milestone 3.5, task 4: the drill log's checks, and where the required drills stand: a fire
 /// drill each month (O. Reg. 137/15, s. 68(2)) and, from January 1, 2027, a missing child drill
-/// at least every three months (s. 68.2(3), UNVERIFIED).
+/// at least every three months (s. 68.2(3), added by O. Reg. 197/26).
 /// </summary>
 public class DrillRulesTests
 {
@@ -81,7 +81,7 @@ public class DrillRulesTests
     {
         var none = DrillRules.Statuses([], new DateOnly(2027, 2, 10))[1];
         Assert.Equal(("Missing child drill: due by March 31, 2027 (none recorded yet).", DrillAlert.None), (none.Text, none.Alert));
-        Assert.Contains("UNVERIFIED", none.Source);
+        Assert.Equal("O. Reg. 137/15, s. 68.2(3), from January 1, 2027", none.Source);
         Assert.Equal(DrillAlert.DueSoon, DrillRules.Statuses([], new DateOnly(2027, 3, 20))[1].Alert);
 
         var held = new List<(SafetyDrillKind, DateOnly)> { (SafetyDrillKind.MissingChildDrill, new DateOnly(2027, 1, 20)) };

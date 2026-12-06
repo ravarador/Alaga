@@ -40,7 +40,8 @@ public sealed record CentreDrills(Guid CentreId, string CentreName, string TimeZ
 /// s. 68(1)(d) and 68(2), para. 1: a fire drill at least once a month, in accordance with the
 /// Fire Code (centres in a school follow para. 2 instead: not handled here); s. 68(1)(e): a written
 /// record of every fire drill and every test of the fire alarm system and of fire protection
-/// equipment, kept at least 12 months.
+/// equipment, kept at least 12 months; from January 1, 2027, s. 68.2(3) (O. Reg. 197/26): a
+/// missing child drill at least once every three months, with a written record kept 12 months.
 /// </summary>
 public static class DrillRules
 {
@@ -50,11 +51,10 @@ public static class DrillRules
         // O. Reg. 137/15, s. 68(2), para. 1, read on e-Laws Dec 6, 2026; in force since the
         // regulation began (August 31, 2015, as the ratio rule pack).
         new(SafetyDrillKind.FireDrill, new DateOnly(2015, 8, 31), null, 1, "O. Reg. 137/15, s. 68(2)"),
-        // UNVERIFIED: a missing child drill at least once every three months, from January 1,
-        // 2027, in a new s. 68.2(3) made by O. Reg. 197/26. From a vendor's summary (KiddieTrac,
-        // "Ontario's 2027 Child Care Rule Changes", read Dec 6, 2026); the e-Laws text past
-        // s. 68.1(2) couldn't be read here.
-        new(SafetyDrillKind.MissingChildDrill, new DateOnly(2027, 1, 1), null, 3, "O. Reg. 137/15, s. 68.2(3), from January 1, 2027 (UNVERIFIED)"),
+        // O. Reg. 137/15, s. 68.2(3)(a), added by O. Reg. 197/26, s. 18, in force January 1, 2027
+        // (s. 22(2)), read on e-Laws Dec 6, 2026: a missing child drill at least once every three
+        // months; s. 68.2(3)(b) asks for a written record of each, kept at least 12 months.
+        new(SafetyDrillKind.MissingChildDrill, new DateOnly(2027, 1, 1), null, 3, "O. Reg. 137/15, s. 68.2(3), from January 1, 2027"),
     ];
 
     public static IReadOnlyList<SafetyDrillKind> Kinds { get; } = Enum.GetValues<SafetyDrillKind>();

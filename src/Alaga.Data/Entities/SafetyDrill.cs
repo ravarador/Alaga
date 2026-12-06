@@ -8,7 +8,7 @@ public enum SafetyDrillKind
     /// <summary>A fire drill: at least once a month (O. Reg. 137/15, s. 68(1)(d), 68(2)).</summary>
     FireDrill,
 
-    /// <summary>A missing child drill: from January 1, 2027 (s. 68.2(3), UNVERIFIED).</summary>
+    /// <summary>A missing child drill: from January 1, 2027 at least once every three months (s. 68.2(3), added by O. Reg. 197/26).</summary>
     MissingChildDrill,
 
     /// <summary>A test of the fire alarm system, recorded under s. 68(1)(e).</summary>
