@@ -8,6 +8,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Tablets;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Reports;
 
@@ -56,7 +57,7 @@ public sealed class ReportService(
         ArgumentNullException.ThrowIfNull(input);
         if (!MayUse(input.CentreId))
         {
-            return AttendanceResult.Refuse("You can't record daily reports at this centre.");
+            return AttendanceResult.Refuse(Words.Of("You can't record daily reports at this centre."));
         }
 
         var now = time.GetUtcNow();
@@ -66,7 +67,7 @@ public sealed class ReportService(
         {
             return SameEntry(stored, input.CentreId, record)
                 ? new AttendanceResult(AttendanceOutcome.AlreadyStored)
-                : AttendanceResult.Refuse("Another entry was already stored with this id.");
+                : AttendanceResult.Refuse(Words.Of("Another entry was already stored with this id."));
         }
 
         if (await CheckAsync(db, input.CentreId, record, now, cancellationToken) is { } problem)
@@ -120,7 +121,7 @@ public sealed class ReportService(
             var other = await again.ReportEntries.AsNoTracking().SingleOrDefaultAsync(x => x.Id == input.EntryId, cancellationToken);
             return other is not null && SameEntry(other, input.CentreId, record)
                 ? new AttendanceResult(AttendanceOutcome.AlreadyStored)
-                : AttendanceResult.Refuse("Another entry was already stored with this id.");
+                : AttendanceResult.Refuse(Words.Of("Another entry was already stored with this id."));
         }
     }
 
@@ -133,12 +134,12 @@ public sealed class ReportService(
     {
         if (!MayUse(centreId))
         {
-            throw new AttendanceRefusedException("You can't see daily reports at this centre.");
+            throw new AttendanceRefusedException(Words.Of("You can't see daily reports at this centre."));
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new AttendanceRefusedException("Centre not found.");
+            ?? throw new AttendanceRefusedException(Words.Of("Centre not found."));
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var (from, until) = AttendanceService.DayInUtc(date, zone);
 
@@ -165,12 +166,12 @@ public sealed class ReportService(
     {
         if (!MayUse(centreId))
         {
-            throw new AttendanceRefusedException("You can't see daily reports at this centre.");
+            throw new AttendanceRefusedException(Words.Of("You can't see daily reports at this centre."));
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new AttendanceRefusedException("Centre not found.");
+            ?? throw new AttendanceRefusedException(Words.Of("Centre not found."));
         var (from, until) = AttendanceService.DayInUtc(date, TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId));
         return await EntriesInAsync(db, centreId, from, until, cancellationToken);
     }
@@ -258,7 +259,7 @@ public sealed class ReportService(
     {
         if (entry.OccurredAtUtc > now + AttendanceService.MaxClockAhead)
         {
-            return "The entry's time is later than now. Check the device's clock.";
+            return Words.Of("The entry's time is later than now. Check the device's clock.");
         }
         if (ReportEntryRules.Check(entry) is { } problem)
         {
@@ -276,12 +277,12 @@ public sealed class ReportService(
             .SingleOrDefaultAsync(cancellationToken);
         if (child is null)
         {
-            return "That child isn't at this centre.";
+            return Words.Of("That child isn't at this centre.");
         }
         // Milestone 1.6, task 3: an infant's sleep check says how they were lying (see SleepChecks).
         if (entry.Kind == ReportEntryKind.SleepCheck && entry.ReplacesEntryId is null && entry.Position is null && child.InInfantRoom)
         {
-            return $"Say how {child.Name} was lying: on their back, side or front.";
+            return Words.Of("Say how {0} was lying: on their back, side or front.", child.Name);
         }
 
         // The report opens at check-in: only a child checked in on the entry's day has one.
@@ -290,7 +291,7 @@ public sealed class ReportService(
         var (from, until) = AttendanceService.DayInUtc(day, zone);
         if ((await CheckedInAsync(db, centreId, from, until, entry.ChildId, cancellationToken)).Count == 0)
         {
-            return $"{child.Name} isn't checked in today, so their report isn't open yet.";
+            return Words.Of("{0} isn't checked in today, so their report isn't open yet.", child.Name);
         }
 
         if (entry.ReplacesEntryId is { } replacedId)
@@ -301,19 +302,19 @@ public sealed class ReportService(
                 .SingleOrDefaultAsync(cancellationToken);
             if (replaced is null)
             {
-                return "The entry to change isn't stored at this centre yet.";
+                return Words.Of("The entry to change isn't stored at this centre yet.");
             }
             if (replaced.ChildId != entry.ChildId)
             {
-                return "A correction must be for the same child as the entry it changes.";
+                return Words.Of("A correction must be for the same child as the entry it changes.");
             }
             if (replaced.Kind == ReportEntryKind.Removed)
             {
-                return "A removal can't be changed. Record the entry again instead.";
+                return Words.Of("A removal can't be changed. Record the entry again instead.");
             }
             if (entry.Kind != ReportEntryKind.Removed && entry.Kind != replaced.Kind)
             {
-                return "A correction must be the same kind of entry as the one it changes.";
+                return Words.Of("A correction must be the same kind of entry as the one it changes.");
             }
         }
         return null;

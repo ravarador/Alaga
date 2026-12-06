@@ -7,6 +7,7 @@ using Alaga.Web.Family;
 using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Announcements;
 
@@ -79,7 +80,7 @@ public sealed class AnnouncementService(
     {
         if (!SetupAccess.CanSendReports(currentUser.User, centreId))
         {
-            throw new SetupRefusedException(NotAllowed);
+            throw new SetupRefusedException(Words.Of(NotAllowed));
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rooms = await db.Rooms.AsNoTracking().Where(r => r.CentreId == centreId).ToDictionaryAsync(r => r.Id, r => r.Name, cancellationToken);
@@ -112,40 +113,40 @@ public sealed class AnnouncementService(
         ArgumentNullException.ThrowIfNull(input);
         if (!SetupAccess.CanSendReports(currentUser.User, input.CentreId))
         {
-            return (NotAllowed, null);
+            return (Words.Of(NotAllowed), null);
         }
         var title = input.Title?.Trim();
         var text = input.Text?.Trim();
         if (string.IsNullOrEmpty(title))
         {
-            return ("Give the announcement a title.", null);
+            return (Words.Of("Give the announcement a title."), null);
         }
         if (title.Length > Announcement.MaxTitleLength)
         {
-            return ($"The title is too long. Keep it under {Announcement.MaxTitleLength} characters.", null);
+            return (Words.Of("The title is too long. Keep it under {0} characters.", Announcement.MaxTitleLength), null);
         }
         if (string.IsNullOrEmpty(text))
         {
-            return ("Write the announcement.", null);
+            return (Words.Of("Write the announcement."), null);
         }
         if (text.Length > Announcement.MaxTextLength)
         {
-            return ($"The announcement is too long. Keep it under {Announcement.MaxTextLength} characters.", null);
+            return (Words.Of("The announcement is too long. Keep it under {0} characters.", Announcement.MaxTextLength), null);
         }
         if (input.Date is null != input.Time is null)
         {
-            return ("Choose both the day and the time to send it, or send it now.", null);
+            return (Words.Of("Choose both the day and the time to send it, or send it now."), null);
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == input.CentreId, cancellationToken);
         if (centre is null)
         {
-            return (NotAllowed, null);
+            return (Words.Of(NotAllowed), null);
         }
         if (input.RoomId is { } roomId && !await db.Rooms.AnyAsync(r => r.Id == roomId && r.CentreId == centre.Id, cancellationToken))
         {
-            return ("That room isn't at this centre.", null);
+            return (Words.Of("That room isn't at this centre."), null);
         }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var now = time.GetUtcNow();
@@ -162,11 +163,11 @@ public sealed class AnnouncementService(
             }
             if (utc <= now)
             {
-                return ($"{Describe(date.ToDateTime(minute))} has passed. Choose a later time, or send it now.", null);
+                return (Words.Of("{0} has passed. Choose a later time, or send it now.", Describe(date.ToDateTime(minute))), null);
             }
             if (utc - now > LatestAhead)
             {
-                return ("That's more than a year away. Choose a time within the next year.", null);
+                return (Words.Of("That's more than a year away. Choose a time within the next year."), null);
             }
             sendAt = date.ToDateTime(minute);
         }
@@ -201,11 +202,11 @@ public sealed class AnnouncementService(
         var announcement = await db.Announcements.SingleOrDefaultAsync(a => a.Id == announcementId, cancellationToken);
         if (announcement is null || !SetupAccess.CanSendReports(currentUser.User, announcement.CentreId))
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         if (announcement.SentAtUtc is not null)
         {
-            return "It has gone to families already, so it can't be cancelled.";
+            return Words.Of("It has gone to families already, so it can't be cancelled.");
         }
         if (announcement.CancelledAtUtc is not null)
         {
@@ -220,7 +221,7 @@ public sealed class AnnouncementService(
         catch (DbUpdateConcurrencyException)
         {
             // It went (or was cancelled) a moment ago.
-            return "It has gone to families already, so it can't be cancelled.";
+            return Words.Of("It has gone to families already, so it can't be cancelled.");
         }
         return null;
     }
@@ -257,7 +258,7 @@ public sealed class AnnouncementService(
 
     /// <summary>"Friday, December 4 at 8:00 AM".</summary>
     public static string Describe(DateTime local) =>
-        local.ToString("dddd, MMMM d 'at' h:mm tt", CultureInfo.InvariantCulture);
+        Dates.Format(local, "dddd, MMMM d 'at' h:mm tt");
 
     private static string Shorten(string text) => text.Length <= Announcement.MaxNameLength ? text : text[..Announcement.MaxNameLength];
 }

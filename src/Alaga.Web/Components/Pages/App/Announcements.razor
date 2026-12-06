@@ -10,15 +10,15 @@
    their pages and get it by email. One still to go can be cancelled. *@
 
 <PageTitle>@L["Announcements"] · @Product.Name</PageTitle>
-<h1>Announcements</h1>
+<h1>@L["Announcements"]</h1>
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="no-centres">There are no centres whose announcements you send.</p>
+    <p data-testid="no-centres">@L["There are no centres whose announcements you send."]</p>
 }
 else
 {
@@ -33,7 +33,7 @@ else
 
     @if (centres.Count > 1)
     {
-        <label for="announcement-centre">Centre</label>
+        <label for="announcement-centre">@L["Centre"]</label>
         <select id="announcement-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
             @foreach (var centre in centres)
             {
@@ -43,53 +43,53 @@ else
     }
 
     <section class="write" aria-labelledby="write-heading">
-        <h2 id="write-heading">Write an announcement</h2>
-        <label for="announcement-to">To</label>
+        <h2 id="write-heading">@L["Write an announcement"]</h2>
+        <label for="announcement-to">@L["To"]</label>
         <select id="announcement-to" value="@(roomId?.ToString() ?? "")" @onchange="e => roomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@busy">
-            <option value="">Every family at @Current!.Name</option>
+            <option value="">@L["Every family at {0}", Current!.Name]</option>
             @foreach (var room in Current.Rooms)
             {
-                <option value="@room.Id">The families in @room.Name</option>
+                <option value="@room.Id">@Words.Of("[announcement to] The families in {0}", room.Name)</option>
             }
         </select>
 
-        <label for="announcement-title">Title</label>
-        <input id="announcement-title" maxlength="@Alaga.Data.Entities.Announcement.MaxTitleLength" @bind="title" @bind:event="oninput" disabled="@busy" placeholder="For example, Closed on Monday for the holiday" />
+        <label for="announcement-title">@L["Title"]</label>
+        <input id="announcement-title" maxlength="@Alaga.Data.Entities.Announcement.MaxTitleLength" @bind="title" @bind:event="oninput" disabled="@busy" placeholder="@L["For example, Closed on Monday for the holiday"]" />
 
-        <label for="announcement-text">Announcement</label>
+        <label for="announcement-text">@L["Announcement"]</label>
         <textarea id="announcement-text" rows="5" maxlength="@Alaga.Data.Entities.Announcement.MaxTextLength" @bind="text" @bind:event="oninput" disabled="@busy"></textarea>
 
         <fieldset>
-            <legend>When</legend>
-            <label class="check"><input type="radio" name="announcement-when" id="when-now" checked="@(!later)" @onchange="() => later = false" disabled="@busy" /> Now</label>
-            <label class="check"><input type="radio" name="announcement-when" id="when-later" checked="@later" @onchange="() => later = true" disabled="@busy" /> At a set time</label>
+            <legend>@L["When"]</legend>
+            <label class="check"><input type="radio" name="announcement-when" id="when-now" checked="@(!later)" @onchange="() => later = false" disabled="@busy" /> @L["Now"]</label>
+            <label class="check"><input type="radio" name="announcement-when" id="when-later" checked="@later" @onchange="() => later = true" disabled="@busy" /> @L["At a set time"]</label>
             @if (later)
             {
                 <div class="when-row">
-                    <label for="announcement-date">Day</label>
+                    <label for="announcement-date">@L["Day"]</label>
                     <input id="announcement-date" type="date" value="@date" @onchange="e => date = e.Value?.ToString()" disabled="@busy" />
-                    <label for="announcement-time">Time</label>
+                    <label for="announcement-time">@L["Time"]</label>
                     <input id="announcement-time" type="time" value="@sendTime" @onchange="e => sendTime = e.Value?.ToString()" disabled="@busy" />
                 </div>
-                <p class="hint">Local time at @Current.Name (@ZoneName). It goes within a minute of that time.</p>
+                <p class="hint">@L["Local time at {0} ({1}). It goes within a minute of that time.", Current.Name, ZoneName]</p>
             }
         </fieldset>
 
         <div class="actions">
-            <button type="button" @onclick="SendAsync" disabled="@busy">@(later ? "Schedule the announcement" : "Send the announcement now")</button>
+            <button type="button" @onclick="SendAsync" disabled="@busy">@(later ? L["Schedule the announcement"] : L["Send the announcement now"])</button>
         </div>
-        <p class="hint">Families see it on their pages in Alaga for @((int)AnnouncementService.ShownFor.TotalDays) days, and each guardian with an email address gets it by email. Guardians who may not pick a child up don't.</p>
+        <p class="hint">@L["Families see it on their pages in Alaga for {0} days, and each guardian with an email address gets it by email. Guardians who may not pick a child up don't.", (int)AnnouncementService.ShownFor.TotalDays]</p>
     </section>
 
     <section aria-labelledby="list-heading">
-        <h2 id="list-heading">Sent and scheduled</h2>
+        <h2 id="list-heading">@L["Sent and scheduled"]</h2>
         @if (rows is null)
         {
-            <p>Loading…</p>
+            <p>@L["Loading…"]</p>
         }
         else if (rows.Count == 0)
         {
-            <p data-testid="no-announcements">No announcements yet.</p>
+            <p data-testid="no-announcements">@L["No announcements yet."]</p>
         }
         else
         {
@@ -102,7 +102,7 @@ else
                         <p>@row.Text</p>
                         @if (row.SentAtUtc is null && row.CancelledAtUtc is null)
                         {
-                            <button type="button" class="secondary" aria-label="@($"Cancel {row.Title}")" @onclick="() => CancelAsync(row)" disabled="@busy">Cancel</button>
+                            <button type="button" class="secondary" aria-label="@($"Cancel {row.Title}")" @onclick="() => CancelAsync(row)" disabled="@busy">@L["Cancel"]</button>
                         }
                     </li>
                 }
@@ -127,7 +127,7 @@ else
 
     private AnnouncementCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
 
-    private string ZoneName => Alaga.Data.Rules.OpeningHours.TimeZones.FirstOrDefault(z => z.Id == Current!.TimeZoneId).Name ?? Current!.TimeZoneId;
+    private string ZoneName => Alaga.Data.Rules.OpeningHours.TimeZones.FirstOrDefault(z => z.Id == Current!.TimeZoneId).Name is { } zone ? Words.Of(zone) : Current!.TimeZoneId;
 
     protected override async Task OnInitializedAsync()
     {
@@ -171,7 +171,7 @@ else
             if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
                 || !TimeOnly.TryParseExact(sendTime, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
             {
-                error = "Choose the day and the time to send it.";
+                error = L["Choose the day and the time to send it."];
                 return;
             }
             day = d;
@@ -187,8 +187,8 @@ else
                 return;
             }
             status = sent is null
-                ? $"Scheduled for {AnnouncementService.Describe(day!.Value.ToDateTime(new TimeOnly(at!.Value.Hour, at.Value.Minute)))}."
-                : $"Sent{(sent.Emails == 1 ? ", with 1 email" : $", with {sent.Emails} emails")}.";
+                ? L["Scheduled for {0}.", AnnouncementService.Describe(day!.Value.ToDateTime(new TimeOnly(at!.Value.Hour, at.Value.Minute)))]
+                : sent.Emails == 1 ? L["Sent, with 1 email."] : L["Sent, with {0} emails.", sent.Emails];
             if (sent?.Problems.Count > 0)
             {
                 error = string.Join(" ", sent.Problems);
@@ -211,7 +211,7 @@ else
             error = await AnnouncementData.CancelAsync(row.Id);
             if (error is null)
             {
-                status = $"Cancelled \"{row.Title}\".";
+                status = L["Cancelled \"{0}\".", row.Title];
             }
             await LoadAsync();
         }
@@ -223,17 +223,17 @@ else
 
     private static string StateText(AnnouncementRow row)
     {
-        var to = row.RoomName is null ? "every family" : $"the families in {row.RoomName}";
+        var to = row.RoomName is null ? Words.Of("every family") : Words.Of("the families in {0}", row.RoomName);
         if (row.CancelledAtUtc is not null)
         {
-            return $"To {to}. Cancelled by {row.CancelledByName}; it was set for {AnnouncementService.Describe(row.SendAtLocal)}.";
+            return Words.Of("To {0}. Cancelled by {1}; it was set for {2}.", to, row.CancelledByName, AnnouncementService.Describe(row.SendAtLocal));
         }
         if (row.SentAtUtc is null)
         {
-            return $"To {to}, at {AnnouncementService.Describe(row.SendAtLocal)}. Written by {row.CreatedByName}.";
+            return Words.Of("To {0}, at {1}. Written by {2}.", to, AnnouncementService.Describe(row.SendAtLocal), row.CreatedByName);
         }
-        var families = row.Children == 1 ? "1 child's family" : $"{row.Children} children's families";
-        var emails = row.Emails == 1 ? "1 email" : $"{row.Emails ?? 0} emails";
-        return $"Sent to {to} on {AnnouncementService.Describe(row.SentAtLocal ?? row.SendAtLocal)} by {row.CreatedByName}: {families}, {emails}.";
+        var families = row.Children == 1 ? Words.Of("1 child's family") : Words.Of("{0} children's families", row.Children);
+        var emails = row.Emails == 1 ? Words.Of("1 email") : Words.Of("{0} emails", row.Emails ?? 0);
+        return Words.Of("Sent to {0} on {1} by {2}: {3}, {4}.", to, AnnouncementService.Describe(row.SentAtLocal ?? row.SendAtLocal), row.CreatedByName, families, emails);
     }
 }

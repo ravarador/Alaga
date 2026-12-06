@@ -81,27 +81,27 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
         var problems = new List<string>();
         if (string.IsNullOrWhiteSpace(title))
         {
-            problems.Add("Give the document a title.");
+            problems.Add(Words.Of("Give the document a title."));
         }
         else if (title.Trim().Length > CentreDocument.MaxTitleLength)
         {
-            problems.Add($"The title can be at most {CentreDocument.MaxTitleLength} characters.");
+            problems.Add(Words.Of("The title can be at most {0} characters.", CentreDocument.MaxTitleLength));
         }
         if (note?.Trim().Length > CentreDocument.MaxNoteLength)
         {
-            problems.Add($"What changed can be at most {CentreDocument.MaxNoteLength} characters.");
+            problems.Add(Words.Of("What changed can be at most {0} characters.", CentreDocument.MaxNoteLength));
         }
         if (content is null || content.Length == 0)
         {
-            problems.Add("Choose the PDF to publish.");
+            problems.Add(Words.Of("Choose the PDF to publish."));
         }
         else if (content.Length > CentreDocument.MaxBytes)
         {
-            problems.Add($"The PDF is larger than {CentreDocument.MaxBytes / (1024 * 1024)} MB. Save it smaller (for example, with smaller pictures).");
+            problems.Add(Words.Of("The PDF is larger than {0} MB. Save it smaller (for example, with smaller pictures).", CentreDocument.MaxBytes / (1024 * 1024)));
         }
         else if (!IsPdf(content))
         {
-            problems.Add($"{(string.IsNullOrWhiteSpace(fileName) ? "The file" : fileName.Trim())} isn't a PDF. Save the document as PDF and choose it again.");
+            problems.Add(Words.Of("{0} isn't a PDF. Save the document as PDF and choose it again.", string.IsNullOrWhiteSpace(fileName) ? Words.Of("The file") : fileName.Trim()));
         }
         return problems;
     }
@@ -132,7 +132,7 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
     {
         if (!SetupAccess.CanManageDocuments(currentUser.User, centreId))
         {
-            return [NotAllowed];
+            return [Words.Of(NotAllowed)];
         }
         var problems = Check(title, note, fileName, content);
         if (problems.Count > 0)
@@ -143,7 +143,7 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
         if (centre is null)
         {
-            return [NotAllowed];
+            return [Words.Of(NotAllowed)];
         }
         var version = (await db.CentreDocuments.Where(d => d.CentreId == centreId && d.Kind == kind).MaxAsync(d => (int?)d.Version, cancellationToken) ?? 0) + 1;
         var name = AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } shown ? shown : "Someone";
@@ -159,7 +159,7 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
         }
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
         {
-            return ["Someone else published a new version at the same moment. Look at the list, then publish again if you still need to."];
+            return [Words.Of("Someone else published a new version at the same moment. Look at the list, then publish again if you still need to.")];
         }
         return [];
     }
@@ -169,11 +169,11 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
     {
         if (!SetupAccess.CanManageDocuments(currentUser.User, centreId))
         {
-            throw new SetupRefusedException(NotAllowed);
+            throw new SetupRefusedException(Words.Of(NotAllowed));
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
-            ?? throw new SetupRefusedException(NotAllowed);
+            ?? throw new SetupRefusedException(Words.Of(NotAllowed));
         return await LoadAsync(db, centre, time.GetUtcNow(), cancellationToken);
     }
 

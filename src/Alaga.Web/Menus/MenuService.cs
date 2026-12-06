@@ -6,6 +6,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Menus;
 
@@ -27,7 +28,7 @@ public sealed record MenuWeek(Guid CentreId, DateOnly Monday, IReadOnlyList<Menu
 public sealed class MenuService(
     IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, ClassroomChanges? changes = null)
 {
-    private const string NotAllowed = "You can't change the menu at this centre.";
+    public const string NotAllowed = "You can't change the menu at this centre.";
 
     public async Task<IReadOnlyList<MenuCentre>> CentresAsync(CancellationToken cancellationToken = default)
     {
@@ -65,11 +66,11 @@ public sealed class MenuService(
         ArgumentNullException.ThrowIfNull(cells);
         if (!SetupAccess.CanManageMenus(currentUser.User, centreId))
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         if (monday.DayOfWeek != DayOfWeek.Monday)
         {
-            return "A menu week starts on a Monday.";
+            return Words.Of("A menu week starts on a Monday.");
         }
         var sunday = monday.AddDays(6);
         var cleaned = new Dictionary<(DateOnly, MealKind), string?>();
@@ -77,12 +78,12 @@ public sealed class MenuService(
         {
             if (cell.Date < monday || cell.Date > sunday)
             {
-                return $"{cell.Date:yyyy-MM-dd} isn't in the week of {MenuFile.Week(monday)}.";
+                return Words.Of("{0} isn't in the week of {1}.", cell.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), MenuFile.Week(monday));
             }
             var food = string.IsNullOrWhiteSpace(cell.Food) ? null : cell.Food.Trim();
             if (food is { Length: > MenuItem.MaxFoodLength })
             {
-                return $"The {Alaga.Shared.Reports.ReportWords.Meal(cell.Meal).ToLowerInvariant()} on {cell.Date.DayOfWeek} is longer than {MenuItem.MaxFoodLength} characters.";
+                return Words.Of("The {0} on {1} is longer than {2} characters.", Alaga.Shared.Reports.ReportWords.Meal(cell.Meal).ToLowerInvariant(), Dates.DayName(cell.Date.DayOfWeek), MenuItem.MaxFoodLength);
             }
             cleaned[(cell.Date, cell.Meal)] = food;
         }
@@ -91,7 +92,7 @@ public sealed class MenuService(
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
         if (centre is null)
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         var stored = (await db.MenuItems
                 .Where(m => m.CentreId == centreId && m.Date >= monday && m.Date <= sunday)
@@ -129,7 +130,7 @@ public sealed class MenuService(
         catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
         {
             // Someone else saved the same meal at the same moment.
-            return "Someone else changed this week's menu at the same time. Load it again and check it.";
+            return Words.Of("Someone else changed this week's menu at the same time. Load it again and check it.");
         }
         changes?.Publish(centreId);
         return null;
@@ -150,7 +151,7 @@ public sealed class MenuService(
     {
         if (!SetupAccess.CanManageMenus(currentUser.User, centreId))
         {
-            throw new SetupRefusedException(NotAllowed);
+            throw new SetupRefusedException(Words.Of(NotAllowed));
         }
         if (monday.DayOfWeek != DayOfWeek.Monday)
         {
