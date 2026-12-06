@@ -56,7 +56,7 @@ public class PhotoReactionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             await tablet.GetByLabel("Select Maya Santos").CheckAsync();
             await tablet.GetByRole(AriaRole.Button, new() { Name = "Add a photo of selected" }).ClickAsync();
             var form = tablet.GetByTestId("photo-form");
-            await form.GetByLabel("Take or choose the photo").SetInputFilesAsync(TurnedPhoto);
+            await FileInputs.ChooseAsync(form.GetByLabel("Take or choose the photo"), TurnedPhoto);
             await Assertions.Expect(form.GetByTestId("photo-chosen")).ToHaveTextAsync("phone-photo-turned.jpg");
             await form.GetByLabel("Caption (optional)").FillAsync("Story time");
             await form.GetByRole(AriaRole.Button, new() { Name = "Save the photo" }).ClickAsync();

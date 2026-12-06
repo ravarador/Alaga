@@ -1,0 +1,187 @@
+@page "/app/staff/{StaffId:guid}"
+@attribute [Authorize(Policy = AppAreas.StaffPolicy)]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Staff
+@inject StaffCredentialService Credentials
+
+@* Milestone 3.3, task 1: a staff member's credentials. RECE registration, first aid with infant
+   and child CPR, the vulnerable sector check and offence declarations, with where each stands
+   under O. Reg. 137/15 (ss. 54, 58, 60 and 62). Managers only, as for the rest of the Staff area. *@
+
+<PageTitle>@(member?.FullName ?? "Staff member") · @Product.Name</PageTitle>
+<p><a href="/app/staff">← Staff</a></p>
+
+@if (loaded && member is null)
+{
+    <h1>Staff member</h1>
+    <p data-testid="staff-member-not-found">@StaffCredentialService.NotFound</p>
+}
+else if (member is not null)
+{
+    <h1 data-testid="staff-member-name">@member.FullName</h1>
+    <p data-testid="staff-member-summary">
+        @StaffService.KindText(member.Kind) at @member.CentreName · @StaffService.QualificationText(member.Qualification)@(member.IsCurrent ? "" : " · Former staff")
+    </p>
+
+    <section aria-labelledby="credentials-heading" data-testid="staff-credentials">
+        <h2 id="credentials-heading">Credentials</h2>
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="credential-status">@status</p>
+        }
+        <ul class="credentials">
+            @foreach (var state in member.States)
+            {
+                <li class="credential @(state.Alert is CredentialAlert.None ? "" : "credential-alert") @(state.Needed ? "" : "not-needed")" data-testid="credential"
+                    aria-label="@CredentialRules.Describe(state.Kind)">
+                    <strong data-testid="credential-kind">@CredentialRules.Describe(state.Kind)</strong>
+                    <span data-testid="credential-state" role="@(state.Alert is CredentialAlert.None ? null : "note")">@state.Text</span>
+                    @if (state.Latest is { } latest)
+                    {
+                        <span class="muted" data-testid="credential-latest">
+                            @CredentialRules.IssuedLabel(latest.Kind) @CredentialRules.Day(latest.IssuedOn)@(latest.Reference is { } reference ? $" · {reference}" : "")@(latest.Note is { } note ? $" · {note}" : ""). Recorded by @latest.RecordedByName.
+                        </span>
+                    }
+                </li>
+            }
+        </ul>
+
+        @if (member.History.Count > 0)
+        {
+            <details data-testid="credential-history">
+                <summary>Everything recorded (@member.History.Count)</summary>
+                <ul>
+                    @foreach (var row in member.History)
+                    {
+                        <li>
+                            @CredentialRules.Describe(row.Kind): @CredentialRules.IssuedLabel(row.Kind).ToLowerInvariant() @CredentialRules.Day(row.IssuedOn)@(row.ExpiresOn is { } expires ? $", {CredentialRules.ExpiresLabel(row.Kind).ToLowerInvariant()} {CredentialRules.Day(expires)}" : "")@(row.Reference is { } reference ? $", {reference}" : "").
+                            Recorded @Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc) by @row.RecordedByName
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+
+        <h3>Record a credential</h3>
+        <p class="optional">A renewal is recorded as a new credential; earlier ones stay in the list above.</p>
+        <div class="record-form" data-testid="credential-form">
+            <label for="credential-kind">Credential</label>
+            <select id="credential-kind" value="@kind" @onchange="ChangeKind" disabled="@busy">
+                @foreach (var option in CredentialRules.Kinds)
+                {
+                    <option value="@option">@CredentialRules.Describe(option)</option>
+                }
+            </select>
+            <label for="credential-issued">@CredentialRules.IssuedLabel(kind)</label>
+            <input id="credential-issued" type="date" value="@DateText(issuedOn)" @onchange="e => issuedOn = ParseDate(e.Value)" disabled="@busy" />
+            @if (CredentialRules.HasExpiry(kind))
+            {
+                <label for="credential-expires">@CredentialRules.ExpiresLabel(kind)</label>
+                <input id="credential-expires" type="date" value="@DateText(expiresOn)" @onchange="e => expiresOn = ParseDate(e.Value)" disabled="@busy" />
+            }
+            else if (issuedOn is { } day)
+            {
+                <p class="optional" data-testid="credential-next-due">
+                    @(kind == StaffCredentialKind.VulnerableSectorCheck
+                        ? $"A new check will be due by {CredentialRules.Day(CredentialRules.NextCheckDue(day))}, and a declaration each year before then (O. Reg. 137/15, s. 62)."
+                        : $"The next declaration will be due by {CredentialRules.Day(CredentialRules.NextDeclarationDue(day))} (O. Reg. 137/15, s. 62(2)).")
+                </p>
+            }
+            <label for="credential-reference">@ReferenceLabel <span class="optional">(optional)</span></label>
+            <input id="credential-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@StaffCredential.MaxReferenceLength" disabled="@busy" />
+            <label for="credential-note">Credential note <span class="optional">(optional)</span></label>
+            <input id="credential-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@StaffCredential.MaxNoteLength" disabled="@busy" />
+            @if (problems.Count > 0)
+            {
+                <ul class="error" role="alert" data-testid="credential-problems">
+                    @foreach (var problem in problems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            }
+            <div class="actions">
+                <button type="button" @onclick="RecordAsync" disabled="@busy">Record the credential</button>
+            </div>
+        </div>
+    </section>
+}
+else
+{
+    <p>Loading…</p>
+}
+
+@code {
+    [Parameter] public Guid StaffId { get; set; }
+
+    private StaffMemberCredentials? member;
+    private bool loaded;
+    private bool busy;
+    private string? status;
+
+    private StaffCredentialKind kind = StaffCredentialKind.FirstAid;
+    private DateOnly? issuedOn;
+    private DateOnly? expiresOn;
+    private string? reference;
+    private string? note;
+    private IReadOnlyList<string> problems = [];
+
+    private string ReferenceLabel => kind switch
+    {
+        StaffCredentialKind.EceRegistration => "College registration number",
+        StaffCredentialKind.FirstAid => "Certificate number",
+        StaffCredentialKind.VulnerableSectorCheck => "Check number",
+        _ => "Reference",
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        member = await Credentials.ForAsync(StaffId);
+        loaded = true;
+    }
+
+    private void ChangeKind(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<StaffCredentialKind>(e.Value?.ToString(), out var chosen))
+        {
+            kind = chosen;
+            if (!CredentialRules.HasExpiry(kind))
+            {
+                expiresOn = null;
+            }
+            problems = [];
+        }
+    }
+
+    private async Task RecordAsync()
+    {
+        busy = true;
+        try
+        {
+            problems = await Credentials.RecordAsync(StaffId, new CredentialInput(kind, issuedOn, expiresOn, reference, note));
+            if (problems.Count == 0)
+            {
+                status = $"Recorded for {member?.FullName}: {CredentialRules.Describe(kind)}.";
+                issuedOn = null;
+                expiresOn = null;
+                reference = null;
+                note = null;
+                member = await Credentials.ForAsync(StaffId);
+            }
+            else
+            {
+                status = null;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string DateText(DateOnly? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDate(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+}

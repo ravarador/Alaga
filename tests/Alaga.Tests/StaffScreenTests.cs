@@ -37,6 +37,8 @@ public class StaffScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Staffing");
         var directorEmail = await TestAccounts.CreateAccountAsync(fixture, "staffing-director", Role.Director, organisation.Id, organisation.CentreId);
         var page = await SignedInPageAsync(directorEmail);
+        // Right after signing in, a click can land before the page is ready (as in PlannerScreenTests).
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await page.GetByTestId("menu").GetByRole(AriaRole.Link, new() { Name = "Staff" }).ClickAsync();
         await page.WaitForURLAsync(url => url.EndsWith("/app/staff"));
         await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();

@@ -100,6 +100,9 @@ public class AlagaDbContext(
 
     public DbSet<PlannedActivity> PlannedActivities => Set<PlannedActivity>();
 
+    /// <summary>Staff members' credentials (Milestone 3.3, task 1).</summary>
+    public DbSet<StaffCredential> StaffCredentials => Set<StaffCredential>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -923,6 +926,40 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
             // A child's records, latest first.
             entity.HasIndex(e => new { e.ChildId, e.RecordedAtUtc });
+        });
+
+        modelBuilder.Entity<StaffCredential>(entity =>
+        {
+            // Append-only: a renewal is a new row, so the history is kept (Milestone 3.3, task 1).
+            entity.ToTable("StaffCredentials", t =>
+            {
+                t.HasTrigger("TR_StaffCredentials_Stays");
+                t.HasCheckConstraint("CK_StaffCredentials_RecordedByName", "LEN([RecordedByName]) > 0");
+                // A registration and a first aid certificate have an expiry after their day; a check
+                // and a declaration don't (their due days follow from O. Reg. 137/15, s. 62).
+                t.HasCheckConstraint("CK_StaffCredentials_ExpiresOn",
+                    "([Kind] IN ('EceRegistration', 'FirstAid') AND [ExpiresOn] IS NOT NULL AND [ExpiresOn] > [IssuedOn])"
+                    + " OR ([Kind] IN ('VulnerableSectorCheck', 'OffenceDeclaration') AND [ExpiresOn] IS NULL)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Reference).HasMaxLength(StaffCredential.MaxReferenceLength);
+            entity.Property(e => e.Note).HasMaxLength(StaffCredential.MaxNoteLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(StaffCredential.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The staff member must belong to the row's organisation.
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A staff member's credentials, latest first.
+            entity.HasIndex(e => new { e.StaffMemberId, e.RecordedAtUtc });
         });
 
         modelBuilder.Entity<PhotoConsent>(entity =>

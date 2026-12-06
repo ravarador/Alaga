@@ -1,0 +1,50 @@
+.credentials {
+    list-style: none;
+    padding: 0;
+    margin: 0.5rem 0 1rem;
+    display: grid;
+    gap: 0.5rem;
+}
+
+.credential {
+    display: grid;
+    gap: 0.15rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.5rem 0.75rem;
+    background: #fff;
+}
+
+/* Milestone 3.3: a credential that is missing, overdue or due soon. */
+.credential-alert {
+    border-color: #bf8700;
+    background: #fff8c5;
+}
+
+.not-needed {
+    color: #59636e;
+}
+
+.record-form {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 28rem);
+    gap: 0.5rem 0.75rem;
+    align-items: start;
+}
+
+.record-form .error,
+.record-form .actions,
+.record-form p {
+    grid-column: 2;
+    margin: 0;
+}
+
+.optional,
+.muted {
+    color: #59636e;
+    font-weight: normal;
+}
+
+.error {
+    color: #cf222e;
+}

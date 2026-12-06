@@ -397,6 +397,24 @@ public static class AuditWords
             }
             return ($"Immunization recorded: {currentName ?? "a child"}", immunizationDetails);
         }
+        if (entityType == "StaffCredential")
+        {
+            // Milestone 3.3, task 1: "Credential recorded: Grace Mensah", with what and its days.
+            var credentialDetails = new List<string>();
+            if (Enum.TryParse<StaffCredentialKind>(Value(changes, "Kind", "new"), out var credentialKind))
+            {
+                credentialDetails.Add(Alaga.Web.Staff.CredentialRules.Describe(credentialKind));
+                if (Value(changes, "IssuedOn", "new") is { } issuedOn)
+                {
+                    credentialDetails.Add($"{Alaga.Web.Staff.CredentialRules.IssuedLabel(credentialKind)}: {issuedOn}");
+                }
+                if (Value(changes, "ExpiresOn", "new") is { } expiresOn)
+                {
+                    credentialDetails.Add($"{Alaga.Web.Staff.CredentialRules.ExpiresLabel(credentialKind)}: {expiresOn}");
+                }
+            }
+            return ($"Credential recorded: {currentName ?? "a staff member"}", credentialDetails);
+        }
         if (entityType == "PhotoEmailSend")
         {
             // Milestone 1.5, task 3: "Photo update for the family: Maya Santos", with how many and who was emailed.
@@ -991,6 +1009,23 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
         }
+        // A credential is named by its staff member (Milestone 3.3, task 1).
+        var credentialStaff = batch.Where(e => e.EntityType == "StaffCredential")
+            .Select(e => (e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
+            .Where(c => c.Staff is not null)
+            .ToList();
+        if (credentialStaff.Count > 0)
+        {
+            var staffIds = credentialStaff.Select(c => c.Staff!.Value).Distinct().ToList();
+            var staffNames = await db.Staff.Where(m => staffIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.FullName, cancellationToken);
+            foreach (var (entityId, staff) in credentialStaff)
+            {
+                if (staffNames.TryGetValue(staff!.Value, out var staffName))
+                {
+                    names[("StaffCredential", entityId)] = staffName;
+                }
+            }
+        }
         foreach (var a in await db.PlannedActivities.Where(a => ids.Contains(a.Id)).Select(a => new { a.Id, a.Title }).ToListAsync(cancellationToken))
         {
             names[("PlannedActivity", a.Id.ToString())] = a.Title;
@@ -1168,6 +1203,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "StaffCredential" => await db.Staff.Where(m => m.Id == AuditWords.IdIn(entry.Changes, "StaffMemberId"))
+                .Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
             "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "ImmunizationRecord" or "ObservationChild" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId"), cancellationToken),

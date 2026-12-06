@@ -104,7 +104,7 @@ public class ObservationsChecklistTests(AspireAppFixture fixture) : IAsyncLifeti
             var form = tablet.GetByTestId("tablet-observation-form");
             await form.GetByLabel("What you saw").FillAsync("Counted the steps to the slide: one to ten, then back down.");
             await form.GetByLabel("Engagement").CheckAsync();
-            await form.GetByLabel("Photo (optional): take or choose one").SetInputFilesAsync(TurnedPhoto);
+            await FileInputs.ChooseAsync(form.GetByLabel("Photo (optional): take or choose one"), TurnedPhoto);
             await Assertions.Expect(form.GetByTestId("tablet-observation-photo-chosen")).ToHaveTextAsync("phone-photo-turned.jpg");
             await form.GetByRole(AriaRole.Button, new() { Name = "Log the observation" }).ClickAsync();
             await Assertions.Expect(tablet.GetByTestId("room-message")).ToHaveTextAsync("Observation logged for Zara Ahmed. The photo is in their report.");
