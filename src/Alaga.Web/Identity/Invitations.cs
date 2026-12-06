@@ -61,18 +61,18 @@ public static class InvitationRules
     {
         if (!RolesFor(inviter).Contains(role))
         {
-            return "Your role can't invite someone as " + RoleNames.Of(role) + ".";
+            return Alaga.Ratios.Localization.Words.Of("Your role can't invite someone as {0}.", RoleNames.Of(role));
         }
         if (OrganisationWide.Contains(role))
         {
-            return centreId is null ? null : RoleNames.Of(role) + " covers the whole organisation, so don't choose a centre.";
+            return centreId is null ? null : Alaga.Ratios.Localization.Words.Of("{0} covers the whole organisation, so don't choose a centre.", RoleNames.Of(role));
         }
         if (centreId is not { } centre)
         {
-            return "Choose the centre this person will be " + RoleNames.Of(role).ToLowerInvariant() + " at.";
+            return Alaga.Ratios.Localization.Words.Of("Choose the centre this person will be {0} at.", RoleNames.Of(role).ToLowerInvariant());
         }
         var centres = CentresFor(inviter);
-        return centres is null || centres.Contains(centre) ? null : "You can only invite people to a centre you look after.";
+        return centres is null || centres.Contains(centre) ? null : Alaga.Ratios.Localization.Words.Of("You can only invite people to a centre you look after.");
     }
 }
 
@@ -175,14 +175,14 @@ public sealed class InvitationService(
             }
         }
         var organisationId = AlagaClaims.OrganisationIdOf(inviter)
-            ?? throw new InvitationRefusedException("You need to be signed in to an organisation to invite people.");
+            ?? throw new InvitationRefusedException(Alaga.Ratios.Localization.Words.Of("You need to be signed in to an organisation to invite people."));
         // The tenant scope hides other organisations' centres, so this also checks the centres are ours.
         var organisation = await db.Organisations.SingleAsync(o => o.Id == organisationId, cancellationToken);
         var wanted = centreIds.OfType<Guid>().ToList();
         var centreNames = await db.Centres.Where(c => wanted.Contains(c.Id)).OrderBy(c => c.Name).Select(c => new { c.Id, c.Name }).ToListAsync(cancellationToken);
         if (centreNames.Count != wanted.Count)
         {
-            throw new InvitationRefusedException(wanted.Count == 1 ? "That centre isn't part of your organisation." : "One of those centres isn't part of your organisation.");
+            throw new InvitationRefusedException(Alaga.Ratios.Localization.Words.Of(wanted.Count == 1 ? "That centre isn't part of your organisation." : "One of those centres isn't part of your organisation."));
         }
 
         emailAddress = emailAddress.Trim();

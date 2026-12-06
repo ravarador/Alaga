@@ -102,7 +102,12 @@ public class LocalizationTests
                 Alaga.Web.Enrollment.WaitlistService.AcceptedPlace,
                 Alaga.Web.Enrollment.InquiryService.TooMany,
                 Alaga.Web.Enrollment.EnrollmentFormService.SignedAlready,
+                // Task 5c: the people and organisation screens' messages.
+                Alaga.Web.Identity.InvitationTokenProviderOptions.LifespanText,
+                new Alaga.Web.Email.EmailNotConfiguredException().Message,
+                Alaga.Web.Email.SmtpEmailSender.NotSent,
             ])
+            .Concat(Alaga.Data.Rules.OpeningHours.TimeZones.Select(z => z.Name))
             // Milestone 4.4, task 4: kept in English in the database, translated as shown.
             .Concat(Alaga.Web.Safety.SeriousOccurrenceRules.Categories.SelectMany(Alaga.Web.Safety.SeriousOccurrenceRules.Subcategories))
             .Concat(Enumerable.Range(2026, 10).SelectMany(year => Alaga.Web.Safety.OntarioBusinessDays.Holidays(year).Values).Distinct());

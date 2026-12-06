@@ -232,6 +232,12 @@
   <data name="[person's role] emergency contact" xml:space="preserve">
     <value>contact d'urgence</value>
   </data>
+  <data name="[person] Active" xml:space="preserve">
+    <value>Actif</value>
+  </data>
+  <data name="[person] Invited" xml:space="preserve">
+    <value>Invité</value>
+  </data>
   <data name="[pickup status] May not pick up" xml:space="preserve">
     <value>Ne peut pas venir chercher</value>
   </data>
@@ -409,6 +415,9 @@
   <data name="Activity: {0}" xml:space="preserve">
     <value>Activité : {0}</value>
   </data>
+  <data name="Add a centre" xml:space="preserve">
+    <value>Ajouter un centre</value>
+  </data>
   <data name="Add a child" xml:space="preserve">
     <value>Ajouter un enfant</value>
   </data>
@@ -450,6 +459,9 @@
   </data>
   <data name="Add an update" xml:space="preserve">
     <value>Ajouter une mise à jour</value>
+  </data>
+  <data name="Add centre" xml:space="preserve">
+    <value>Ajouter le centre</value>
   </data>
   <data name="Add child" xml:space="preserve">
     <value>Ajouter l'enfant</value>
@@ -504,6 +516,9 @@
   </data>
   <data name="Added {0}'s shift on {1}." xml:space="preserve">
     <value>Quart de {0} ajouté le {1}.</value>
+  </data>
+  <data name="Added {0}." xml:space="preserve">
+    <value>{0} a été ajouté.</value>
   </data>
   <data name="Added {0}. Add the next room, or go on to the staff." xml:space="preserve">
     <value>{0} ajoutée. Ajoutez la salle suivante, ou passez au personnel.</value>
@@ -847,6 +862,9 @@
   <data name="CCLS report number" xml:space="preserve">
     <value>Numéro du rapport dans le CCLS</value>
   </data>
+  <data name="Central time (part of northwestern Ontario)" xml:space="preserve">
+    <value>Heure du Centre (une partie du nord-ouest de l'Ontario)</value>
+  </data>
   <data name="Centre" xml:space="preserve">
     <value>Centre</value>
   </data>
@@ -870,6 +888,12 @@
   </data>
   <data name="Change details" xml:space="preserve">
     <value>Modifier les renseignements</value>
+  </data>
+  <data name="Change hours" xml:space="preserve">
+    <value>Modifier les heures</value>
+  </data>
+  <data name="Change hours for {0}" xml:space="preserve">
+    <value>Modifier les heures de {0}</value>
   </data>
   <data name="Change password" xml:space="preserve">
     <value>Changer le mot de passe</value>
@@ -1030,8 +1054,14 @@
   <data name="Choose the centre the child moves to." xml:space="preserve">
     <value>Choisissez le centre où va l'enfant.</value>
   </data>
+  <data name="Choose the centre this person will be {0} at." xml:space="preserve">
+    <value>Choisissez le centre où cette personne sera {0}.</value>
+  </data>
   <data name="Choose the centre." xml:space="preserve">
     <value>Choisissez le centre.</value>
+  </data>
+  <data name="Choose the centres this regional manager looks after." xml:space="preserve">
+    <value>Choisissez les centres dont s'occupe ce gestionnaire régional.</value>
   </data>
   <data name="Choose the credential." xml:space="preserve">
     <value>Choisissez le titre.</value>
@@ -1480,6 +1510,9 @@
   <data name="Easter Monday" xml:space="preserve">
     <value>Lundi de Pâques</value>
   </data>
+  <data name="Eastern time (most of Ontario)" xml:space="preserve">
+    <value>Heure de l'Est (la majeure partie de l'Ontario)</value>
+  </data>
   <data name="Educator" xml:space="preserve">
     <value>Éducateur</value>
   </data>
@@ -1489,8 +1522,14 @@
   <data name="Email (optional)" xml:space="preserve">
     <value>Courriel (facultatif)</value>
   </data>
+  <data name="Email isn't set up on this server yet, so the invitation couldn't be sent." xml:space="preserve">
+    <value>Le courriel n'est pas encore configuré sur ce serveur, alors l'invitation n'a pas pu être envoyée.</value>
+  </data>
   <data name="Email isn't set up on this server yet, so we can't send a reset link. Ask your organisation's owner for help." xml:space="preserve">
     <value>Le courriel n'est pas encore configuré sur ce serveur, alors nous ne pouvons pas envoyer de lien de réinitialisation. Demandez de l'aide au propriétaire de votre organisation.</value>
+  </data>
+  <data name="Email isn't set up on this server yet." xml:space="preserve">
+    <value>Le courriel n'est pas encore configuré sur ce serveur.</value>
   </data>
   <data name="Email me about" xml:space="preserve">
     <value>M'envoyer un courriel pour</value>
@@ -1708,6 +1747,9 @@
   <data name="Even" xml:space="preserve">
     <value>Égal</value>
   </data>
+  <data name="Every change to your organisation's records, with who made it and when. Times are Ontario time." xml:space="preserve">
+    <value>Chaque modification des dossiers de votre organisation, avec qui l'a faite et quand. Les heures sont à l'heure de l'Ontario.</value>
+  </data>
   <data name="Every child checked in during the period was checked out." xml:space="preserve">
     <value>Chaque enfant arrivé pendant la période est reparti.</value>
   </data>
@@ -1725,6 +1767,9 @@
   </data>
   <data name="Everyone who works with the children, with their qualifications, so the ratios count them and they can sign in on the classroom tablet." xml:space="preserve">
     <value>Toutes les personnes qui travaillent avec les enfants, avec leurs qualifications, pour que les ratios les comptent et qu'elles puissent entrer sur la tablette de salle.</value>
+  </data>
+  <data name="Everyone with a role here" xml:space="preserve">
+    <value>Toutes les personnes qui ont un rôle ici</value>
   </data>
   <data name="Everything recorded ({0})" xml:space="preserve">
     <value>Tout ce qui est enregistré ({0})</value>
@@ -2176,6 +2221,12 @@
   <data name="Instructions" xml:space="preserve">
     <value>Instructions</value>
   </data>
+  <data name="Invitation sent to {0}." xml:space="preserve">
+    <value>Invitation envoyée à {0}.</value>
+  </data>
+  <data name="Invite someone" xml:space="preserve">
+    <value>Inviter quelqu'un</value>
+  </data>
   <data name="Invite your director and educators by email to sign in to {0}." xml:space="preserve">
     <value>Invitez votre direction et vos éducateurs par courriel à se connecter à {0}.</value>
   </data>
@@ -2620,6 +2671,9 @@
   <data name="New message from {0} about {1}" xml:space="preserve">
     <value>Nouveau message de {0} au sujet de {1}</value>
   </data>
+  <data name="New name for {0}" xml:space="preserve">
+    <value>Nouveau nom pour {0}</value>
+  </data>
   <data name="New password" xml:space="preserve">
     <value>Nouveau mot de passe</value>
   </data>
@@ -3001,6 +3055,9 @@
   <data name="Notes" xml:space="preserve">
     <value>Notes</value>
   </data>
+  <data name="Nothing has changed yet." xml:space="preserve">
+    <value>Rien n'a encore été modifié.</value>
+  </data>
   <data name="Nothing in today's report yet." xml:space="preserve">
     <value>Rien dans le rapport d'aujourd'hui pour l'instant.</value>
   </data>
@@ -3106,6 +3163,9 @@
   <data name="Once the centre is saved." xml:space="preserve">
     <value>Une fois le centre enregistré.</value>
   </data>
+  <data name="One of those centres isn't part of your organisation." xml:space="preserve">
+    <value>Un de ces centres ne fait pas partie de votre organisation.</value>
+  </data>
   <data name="One PDF with every day of the month: attendance, staff in the room, daily reports with sleep checks, incidents, medication given and observations. This month's runs to today." xml:space="preserve">
     <value>Un PDF avec chaque jour du mois : présences, personnel dans la salle, rapports quotidiens avec vérifications du sommeil, incidents, médicaments donnés et observations. Le mois en cours va jusqu'à aujourd'hui.</value>
   </data>
@@ -3154,6 +3214,9 @@
   <data name="Open {0}'s page" xml:space="preserve">
     <value>Ouvrir la page de {0}</value>
   </data>
+  <data name="Opening hours for {0}" xml:space="preserve">
+    <value>Heures d'ouverture de {0}</value>
+  </data>
   <data name="Opens" xml:space="preserve">
     <value>Ouverture</value>
   </data>
@@ -3162,6 +3225,9 @@
   </data>
   <data name="Organisation" xml:space="preserve">
     <value>Organisation</value>
+  </data>
+  <data name="Organisation name" xml:space="preserve">
+    <value>Nom de l'organisation</value>
   </data>
   <data name="Other emergency drill (lockdown, shelter in place)" xml:space="preserve">
     <value>Autre exercice d'urgence (confinement, mise à l'abri)</value>
@@ -3424,6 +3490,9 @@
   <data name="Program statement" xml:space="preserve">
     <value>Énoncé de programme</value>
   </data>
+  <data name="Province" xml:space="preserve">
+    <value>Province</value>
+  </data>
   <data name="Public Health ordered closure" xml:space="preserve">
     <value>Fermeture ordonnée par la santé publique</value>
   </data>
@@ -3637,6 +3706,15 @@
   <data name="Removed." xml:space="preserve">
     <value>Retiré.</value>
   </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Renommer</value>
+  </data>
+  <data name="Rename {0}" xml:space="preserve">
+    <value>Renommer {0}</value>
+  </data>
+  <data name="Renamed the centre to {0}." xml:space="preserve">
+    <value>Le centre a été renommé {0}.</value>
+  </data>
   <data name="Renewal due" xml:space="preserve">
     <value>Renouvellement dû le</value>
   </data>
@@ -3724,6 +3802,9 @@
   <data name="Revoked {0}" xml:space="preserve">
     <value>Révoquée {0}</value>
   </data>
+  <data name="Role" xml:space="preserve">
+    <value>Rôle</value>
+  </data>
   <data name="Roll call going: {0}" xml:space="preserve">
     <value>Appel en cours : {0}</value>
   </data>
@@ -3763,8 +3844,14 @@
   <data name="Save for {0} children" xml:space="preserve">
     <value>Enregistrer pour {0} enfants</value>
   </data>
+  <data name="Save hours" xml:space="preserve">
+    <value>Enregistrer les heures</value>
+  </data>
   <data name='Save it as CSV. In Excel: File, Save As, "CSV UTF-8".' xml:space="preserve">
     <value>Enregistrez-le en CSV. Dans Excel : Fichier, Enregistrer sous, « CSV UTF-8 ».</value>
+  </data>
+  <data name="Save name" xml:space="preserve">
+    <value>Enregistrer le nom</value>
   </data>
   <data name="Save the analysis" xml:space="preserve">
     <value>Enregistrer l'analyse</value>
@@ -3801,6 +3888,12 @@
   </data>
   <data name="Saved the details." xml:space="preserve">
     <value>Renseignements enregistrés.</value>
+  </data>
+  <data name="Saved the opening hours." xml:space="preserve">
+    <value>Les heures d'ouverture ont été enregistrées.</value>
+  </data>
+  <data name="Saved the organisation's name. The header shows it after you next sign in." xml:space="preserve">
+    <value>Le nom de l'organisation a été enregistré. L'en-tête l'affichera à votre prochaine connexion.</value>
   </data>
   <data name="Saved the photo of {0}." xml:space="preserve">
     <value>Photo de {0} enregistrée.</value>
@@ -3943,6 +4036,9 @@
   <data name="Send at most {0} tries at a time." xml:space="preserve">
     <value>Envoyez au plus {0} essais à la fois.</value>
   </data>
+  <data name="Send invitation" xml:space="preserve">
+    <value>Envoyer l'invitation</value>
+  </data>
   <data name="Send the comment" xml:space="preserve">
     <value>Envoyer le commentaire</value>
   </data>
@@ -4020,6 +4116,9 @@
   </data>
   <data name="Show" xml:space="preserve">
     <value>Afficher</value>
+  </data>
+  <data name="Show older changes" xml:space="preserve">
+    <value>Afficher les modifications plus anciennes</value>
   </data>
   <data name="Sibling at the centre" xml:space="preserve">
     <value>Frère ou sœur au centre</value>
@@ -4348,6 +4447,9 @@
   <data name="That address answered, but it isn't an Alaga website. Check the address." xml:space="preserve">
     <value>Cette adresse a répondu, mais ce n'est pas un site Web Alaga. Vérifiez l'adresse.</value>
   </data>
+  <data name="That centre isn't part of your organisation." xml:space="preserve">
+    <value>Ce centre ne fait pas partie de votre organisation.</value>
+  </data>
   <data name="That centre wasn't found." xml:space="preserve">
     <value>Ce centre est introuvable.</value>
   </data>
@@ -4510,6 +4612,9 @@
   <data name="The centre follows Ontario's rules." xml:space="preserve">
     <value>Le centre suit les règles de l'Ontario.</value>
   </data>
+  <data name="The centre follows Ontario's rules. Add its rooms from the Rooms page." xml:space="preserve">
+    <value>Le centre suit les règles de l'Ontario. Ajoutez ses salles à partir de la page Salles.</value>
+  </data>
   <data name="The centre has no allergies, medical conditions or dietary needs on file." xml:space="preserve">
     <value>Le centre n'a aucune allergie, aucun problème de santé ni aucun besoin alimentaire au dossier.</value>
   </data>
@@ -4590,6 +4695,9 @@
   </data>
   <data name="the email address" xml:space="preserve">
     <value>l'adresse courriel</value>
+  </data>
+  <data name="The email couldn't be sent. Try again in a few minutes." xml:space="preserve">
+    <value>Le courriel n'a pas pu être envoyé. Réessayez dans quelques minutes.</value>
   </data>
   <data name="The email to the family didn't go out, so the offer was withdrawn. Try again later." xml:space="preserve">
     <value>Le courriel à la famille n'est pas parti, l'offre a donc été retirée. Réessayez plus tard.</value>
@@ -4822,6 +4930,9 @@
   <data name="The same hours every day the centre is open." xml:space="preserve">
     <value>Les mêmes heures chaque jour où le centre est ouvert.</value>
   </data>
+  <data name="The same hours every day the centre is open. Reduced ratios at arrival and departure follow them." xml:space="preserve">
+    <value>Les mêmes heures chaque jour d'ouverture du centre. Les ratios réduits à l'arrivée et au départ en dépendent.</value>
+  </data>
   <data name="The same person is listed twice for this child." xml:space="preserve">
     <value>La même personne est inscrite deux fois pour cet enfant.</value>
   </data>
@@ -4941,6 +5052,9 @@
   </data>
   <data name="These forms aren't on your account." xml:space="preserve">
     <value>Ces formulaires ne sont pas dans votre compte.</value>
+  </data>
+  <data name="They get an email with a link to choose a password. The link works for {0}." xml:space="preserve">
+    <value>La personne reçoit un courriel avec un lien pour choisir un mot de passe. Le lien est valide pendant {0}.</value>
   </data>
   <data name='This centre already has a room called "{0}".' xml:space="preserve">
     <value>Ce centre a déjà une salle appelée « {0} ».</value>
@@ -5458,6 +5572,9 @@
   <data name="Whole centre, {0}: {1} children, {2} adults scheduled, {3} needed." xml:space="preserve">
     <value>Centre entier, {0} : {1} enfants, {2} adultes prévus, {3} requis.</value>
   </data>
+  <data name="Whole organisation" xml:space="preserve">
+    <value>Toute l'organisation</value>
+  </data>
   <data name="Why" xml:space="preserve">
     <value>Pourquoi</value>
   </data>
@@ -5569,6 +5686,9 @@
   <data name="You can also see it in Alaga:" xml:space="preserve">
     <value>Vous pouvez aussi le voir dans Alaga :</value>
   </data>
+  <data name="You can only invite people to a centre you look after." xml:space="preserve">
+    <value>Vous ne pouvez inviter des personnes que dans un centre dont vous vous occupez.</value>
+  </data>
   <data name="You can't change children's records at that centre." xml:space="preserve">
     <value>Vous ne pouvez pas modifier les dossiers des enfants de ce centre.</value>
   </data>
@@ -5610,6 +5730,9 @@
   </data>
   <data name="You haven't authorized any medication for {0}." xml:space="preserve">
     <value>Vous n'avez autorisé aucun médicament pour {0}.</value>
+  </data>
+  <data name="You need to be signed in to an organisation to invite people." xml:space="preserve">
+    <value>Vous devez être connecté à une organisation pour inviter des personnes.</value>
   </data>
   <data name="You'll use it with this email to sign in." xml:space="preserve">
     <value>Vous l'utiliserez avec ce courriel pour vous connecter.</value>
@@ -5698,6 +5821,9 @@
   <data name="Your relationship" xml:space="preserve">
     <value>Votre lien</value>
   </data>
+  <data name="Your role can't invite someone as {0}." xml:space="preserve">
+    <value>Votre rôle ne permet pas d'inviter quelqu'un comme {0}.</value>
+  </data>
   <data name="Your role doesn't give you access to this page. If you need it, ask your organisation's owner." xml:space="preserve">
     <value>Votre rôle ne vous donne pas accès à cette page. Si vous en avez besoin, demandez au propriétaire de votre organisation.</value>
   </data>
@@ -5742,6 +5868,12 @@
   </data>
   <data name="{0} adults" xml:space="preserve">
     <value>{0} adultes</value>
+  </data>
+  <data name="{0} already has an account. We added the role and let them know." xml:space="preserve">
+    <value>{0} a déjà un compte. Nous avons ajouté le rôle et l'en avons informé.</value>
+  </data>
+  <data name="{0} already has that role here. Nothing changed." xml:space="preserve">
+    <value>{0} a déjà ce rôle ici. Rien n'a changé.</value>
   </data>
   <data name="{0} and {1}" xml:space="preserve">
     <value>{0} et {1}</value>
@@ -5833,6 +5965,9 @@
   <data name="{0} contacts were already in Alaga and linked." xml:space="preserve">
     <value>{0} contacts étaient déjà dans Alaga et ont été liés.</value>
   </data>
+  <data name="{0} covers the whole organisation, so don't choose a centre." xml:space="preserve">
+    <value>Le rôle {0} couvre toute l'organisation, alors ne choisissez pas de centre.</value>
+  </data>
   <data name="{0} current staff, {1} qualified." xml:space="preserve">
     <value>{0} membres du personnel actuels, {1} qualifiés.</value>
   </data>
@@ -5853,6 +5988,9 @@
   </data>
   <data name="{0} for {1}" xml:space="preserve">
     <value>{0} pour {1}</value>
+  </data>
+  <data name="{0} hadn't accepted yet, so we sent the invitation again." xml:space="preserve">
+    <value>{0} n'avait pas encore accepté, alors nous avons renvoyé l'invitation.</value>
   </data>
   <data name="{0} has details but no name." xml:space="preserve">
     <value>{0} a des renseignements mais pas de nom.</value>
@@ -6090,6 +6228,9 @@
   </data>
   <data name="{0} students who aren't employees don't count toward the ratio." xml:space="preserve">
     <value>{0} stagiaires qui ne sont pas des employés ne comptent pas dans le ratio.</value>
+  </data>
+  <data name="{0} The invitation is saved, so sending it again is safe." xml:space="preserve">
+    <value>{0} L'invitation est enregistrée, vous pouvez donc la renvoyer sans risque.</value>
   </data>
   <data name="{0} things to look at." xml:space="preserve">
     <value>{0} points à examiner.</value>

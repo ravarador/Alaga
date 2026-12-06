@@ -8,21 +8,21 @@
    changed from here or anywhere else: the database refuses updates and deletes. *@
 
 <PageTitle>@L["Audit log"] · @Product.Name</PageTitle>
-<h1>Audit log</h1>
-<p class="hint">Every change to your organisation's records, with who made it and when. Times are Ontario time.</p>
+<h1>@L["Audit log"]</h1>
+<p class="hint">@L["Every change to your organisation's records, with who made it and when. Times are Ontario time."]</p>
 
 @if (lines is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (lines.Count == 0)
 {
-    <p data-testid="audit-empty">Nothing has changed yet.</p>
+    <p data-testid="audit-empty">@L["Nothing has changed yet."]</p>
 }
 else
 {
     <table data-testid="audit-log">
-        <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+        <thead><tr><th>@L["When"]</th><th>@L["Who"]</th><th>@L["What"]</th></tr></thead>
         <tbody>
             @foreach (var line in lines)
             {
@@ -47,7 +47,7 @@ else
     </table>
     @if (more)
     {
-        <button type="button" class="secondary" @onclick="LoadOlderAsync" disabled="@busy">Show older changes</button>
+        <button type="button" class="secondary" @onclick="LoadOlderAsync" disabled="@busy">@L["Show older changes"]</button>
     }
 }
 

@@ -156,7 +156,12 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     public static string HoursText(TimeOnly? opensAt, TimeOnly? closesAt, bool isOpen24Hours, string timeZoneId)
     {
         var zone = OpeningHours.TimeZones.FirstOrDefault(z => z.Id == timeZoneId).Name ?? timeZoneId;
-        var shortZone = zone.Split(" (")[0];
+        // "Eastern time", or in French "heure de l'Est", in the middle of a sentence.
+        var shortZone = Words.Of(zone).Split(" (")[0];
+        if (Dates.IsFrench && shortZone.Length > 0)
+        {
+            shortZone = char.ToLowerInvariant(shortZone[0]) + shortZone[1..];
+        }
         return isOpen24Hours ? Words.Of("Open 24 hours, {0}", shortZone)
             : opensAt is { } opens && closesAt is { } closes ? Words.Of("{0} to {1}, {2}", Dates.Format(opens, "h:mm tt"), Dates.Format(closes, "h:mm tt"), shortZone)
             : Words.Of("Not set");
