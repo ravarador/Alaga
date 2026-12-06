@@ -123,6 +123,8 @@ public class AlagaDbContext(
 
     public DbSet<EmergencyRollCallEntry> EmergencyRollCallEntries => Set<EmergencyRollCallEntry>();
 
+    public DbSet<SafetyDrill> SafetyDrills => Set<SafetyDrill>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1230,6 +1232,34 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
             // Each person once in a roll call.
             entity.HasIndex(e => new { e.RollCallId, e.Kind, e.PersonId }).IsUnique();
+        });
+
+        modelBuilder.Entity<SafetyDrill>(entity =>
+        {
+            // Never changed or deleted: kept past the 12 months O. Reg. 137/15, s. 68(1)(e) asks (Milestone 3.5, task 4).
+            entity.ToTable("SafetyDrills", t =>
+            {
+                t.HasTrigger("TR_SafetyDrills_Stays");
+                t.HasCheckConstraint("CK_SafetyDrills_RecordedByName", "LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_SafetyDrills_Counts",
+                    "([DurationSeconds] IS NULL OR [DurationSeconds] >= 0) AND ([ChildrenCount] IS NULL OR [ChildrenCount] >= 0) AND ([StaffCount] IS NULL OR [StaffCount] >= 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(40);
+            entity.Property(e => e.Notes).HasMaxLength(SafetyDrill.MaxNotesLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(SafetyDrill.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.CentreId, e.HeldAtUtc });
         });
 
         modelBuilder.Entity<TimePunch>(entity =>

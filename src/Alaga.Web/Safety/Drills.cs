@@ -1,0 +1,270 @@
+using System.Globalization;
+using Alaga.Data;
+using Alaga.Data.Entities;
+using Alaga.Web.Identity;
+using Alaga.Web.Schedule;
+using Alaga.Web.Staff;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Safety;
+
+/// <summary>A drill or test as the director records it; the day and time at the centre.</summary>
+public sealed record DrillInput(
+    SafetyDrillKind? Kind, DateOnly? Day, TimeOnly? At, int? Minutes, int? Seconds, int? ChildrenCount, int? StaffCount, string? Notes);
+
+public sealed record DrillRow(
+    Guid Id, SafetyDrillKind Kind, DateTimeOffset HeldAtUtc, int? DurationSeconds, int? ChildrenCount, int? StaffCount,
+    string? Notes, string RecordedByName);
+
+/// <summary>
+/// How often a kind of drill is required, from a day: one version of the rule. A change to the
+/// rule is a new version with its own <see cref="EffectiveFrom"/>; an old one isn't edited.
+/// </summary>
+/// <param name="EveryMonths">1: at least once in each calendar month. More: at least once within that many months of the last.</param>
+public sealed record DrillRule(SafetyDrillKind Kind, DateOnly EffectiveFrom, DateOnly? EffectiveTo, int EveryMonths, string Source);
+
+public enum DrillAlert
+{
+    None,
+    DueSoon,
+    Overdue,
+}
+
+/// <summary>Where a required drill stands at a centre today.</summary>
+public sealed record DrillStatus(SafetyDrillKind Kind, string Text, DrillAlert Alert, string Source, IReadOnlyList<string> Missed);
+
+public sealed record CentreDrills(Guid CentreId, string CentreName, string TimeZoneId, DateOnly Today, TimeOnly Now, IReadOnlyList<DrillStatus> Statuses, IReadOnlyList<DrillRow> Drills);
+
+/// <summary>
+/// The drill log's rules (Milestone 3.5, task 4). O. Reg. 137/15 (e-Laws, read Dec 6, 2026):
+/// s. 68(1)(d) and 68(2), para. 1: a fire drill at least once a month, in accordance with the
+/// Fire Code (centres in a school follow para. 2 instead: not handled here); s. 68(1)(e): a written
+/// record of every fire drill and every test of the fire alarm system and of fire protection
+/// equipment, kept at least 12 months; from January 1, 2027, s. 68.2(3) (O. Reg. 197/26): a
+/// missing child drill at least once every three months, with a written record kept 12 months.
+/// </summary>
+public static class DrillRules
+{
+    /// <summary>The rules in force over time, oldest first. Add a version; don't edit one.</summary>
+    public static IReadOnlyList<DrillRule> Rules { get; } =
+    [
+        // O. Reg. 137/15, s. 68(2), para. 1, read on e-Laws Dec 6, 2026; in force since the
+        // regulation began (August 31, 2015, as the ratio rule pack).
+        new(SafetyDrillKind.FireDrill, new DateOnly(2015, 8, 31), null, 1, "O. Reg. 137/15, s. 68(2)"),
+        // O. Reg. 137/15, s. 68.2(3)(a), added by O. Reg. 197/26, s. 18, in force January 1, 2027
+        // (s. 22(2)), read on e-Laws Dec 6, 2026: a missing child drill at least once every three
+        // months; s. 68.2(3)(b) asks for a written record of each, kept at least 12 months.
+        new(SafetyDrillKind.MissingChildDrill, new DateOnly(2027, 1, 1), null, 3, "O. Reg. 137/15, s. 68.2(3), from January 1, 2027"),
+    ];
+
+    public static IReadOnlyList<SafetyDrillKind> Kinds { get; } = Enum.GetValues<SafetyDrillKind>();
+
+    public static string Describe(SafetyDrillKind kind) => kind switch
+    {
+        SafetyDrillKind.FireDrill => "Fire drill",
+        SafetyDrillKind.MissingChildDrill => "Missing child drill",
+        SafetyDrillKind.FireAlarmTest => "Fire alarm system test",
+        SafetyDrillKind.FireEquipmentTest => "Fire protection equipment test",
+        SafetyDrillKind.OtherDrill => "Other emergency drill (lockdown, shelter in place)",
+        _ => kind.ToString(),
+    };
+
+    /// <summary>Drills are timed and counted; tests aren't.</summary>
+    public static bool IsDrill(SafetyDrillKind kind) => kind is SafetyDrillKind.FireDrill or SafetyDrillKind.MissingChildDrill or SafetyDrillKind.OtherDrill;
+
+    /// <summary>What is wrong with a drill or test; empty when it can be recorded.</summary>
+    public static IReadOnlyList<string> Check(DrillInput input, TimeZoneInfo zone, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var problems = new List<string>();
+        if (input.Kind is null)
+        {
+            problems.Add("Choose what was held.");
+        }
+        if (input.Day is null || input.At is null)
+        {
+            problems.Add("Say when it was held: the day and the time.");
+        }
+        else if (TimesheetRules.UtcOf(input.Day.Value, input.At.Value, zone) > now)
+        {
+            problems.Add("It can't have been held in the future.");
+        }
+        if (input.Minutes is < 0 or > 120 || input.Seconds is < 0 or > 59)
+        {
+            problems.Add("Give how long it took in minutes (up to 120) and seconds (up to 59).");
+        }
+        if (input.ChildrenCount is < 0 or > 1000 || input.StaffCount is < 0 or > 1000)
+        {
+            problems.Add("Give how many took part as a number.");
+        }
+        if (input.Notes?.Trim() is { Length: > SafetyDrill.MaxNotesLength })
+        {
+            problems.Add($"Keep the notes to {SafetyDrill.MaxNotesLength:N0} characters.");
+        }
+        return problems;
+    }
+
+    /// <summary>Seconds from minutes and seconds, or null when neither is given.</summary>
+    public static int? DurationOf(int? minutes, int? seconds) =>
+        minutes is null && seconds is null ? null : ((minutes ?? 0) * 60) + (seconds ?? 0);
+
+    /// <summary>"2 min 35 s", "45 s".</summary>
+    public static string Duration(int seconds) =>
+        seconds >= 60 ? (seconds % 60 == 0 ? $"{seconds / 60} min" : $"{seconds / 60} min {seconds % 60} s") : $"{seconds} s";
+
+    /// <summary>"December 2026".</summary>
+    public static string Month(DateOnly day) => day.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>"December 3".</summary>
+    public static string Day(DateOnly day) => day.ToString("MMMM d", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Where each required drill stands on <paramref name="today"/>, given the days drills were
+    /// held. A fire drill is due in each calendar month; the months since the first one recorded
+    /// with none are listed as missed. A drill every few months is due within that many months of
+    /// the last, or of the day the rule began.
+    /// </summary>
+    public static IReadOnlyList<DrillStatus> Statuses(IReadOnlyCollection<(SafetyDrillKind Kind, DateOnly Day)> held, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(held);
+        var statuses = new List<DrillStatus>();
+        foreach (var kind in Rules.Select(r => r.Kind).Distinct())
+        {
+            var rule = Rules.LastOrDefault(r => r.Kind == kind && r.EffectiveFrom <= today && (r.EffectiveTo is null || r.EffectiveTo >= today));
+            var name = Describe(kind);
+            if (rule is null)
+            {
+                var next = Rules.Where(r => r.Kind == kind && r.EffectiveFrom > today).OrderBy(r => r.EffectiveFrom).FirstOrDefault();
+                if (next is not null)
+                {
+                    statuses.Add(new(kind, $"{name}s are required from {next.EffectiveFrom.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)}, at least once every {next.EveryMonths} months.",
+                        DrillAlert.None, next.Source, []));
+                }
+                continue;
+            }
+            var days = held.Where(h => h.Kind == kind && h.Day <= today).Select(h => h.Day).OrderBy(d => d).ToList();
+            if (rule.EveryMonths == 1)
+            {
+                var monthStart = new DateOnly(today.Year, today.Month, 1);
+                var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+                var thisMonth = days.LastOrDefault(d => d >= monthStart);
+                var missed = new List<string>();
+                if (days.Count > 0)
+                {
+                    for (var month = new DateOnly(days[0].Year, days[0].Month, 1).AddMonths(1); month < monthStart; month = month.AddMonths(1))
+                    {
+                        if (!days.Any(d => d >= month && d < month.AddMonths(1)) && month >= new DateOnly(rule.EffectiveFrom.Year, rule.EffectiveFrom.Month, 1))
+                        {
+                            missed.Add(Month(month));
+                        }
+                    }
+                }
+                // The last 12 months only, as the records are kept that long (s. 68(1)(e)).
+                missed = missed.TakeLast(12).ToList();
+                statuses.Add(thisMonth != default
+                    ? new(kind, $"{name}: done this month, {Day(thisMonth)}.", DrillAlert.None, rule.Source, missed)
+                    : new(kind, $"{name}: none yet in {Month(today)}; due by {Day(monthEnd)}.",
+                        (monthEnd.DayNumber - today.DayNumber) <= 7 ? DrillAlert.DueSoon : DrillAlert.None, rule.Source, missed));
+            }
+            else
+            {
+                var last = days.Where(d => d >= rule.EffectiveFrom).DefaultIfEmpty().Last();
+                var due = (last == default ? rule.EffectiveFrom : last).AddMonths(rule.EveryMonths).AddDays(last == default ? -1 : 0);
+                var lastText = last == default ? "none recorded yet" : $"last on {last.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)}";
+                var alert = today > due ? DrillAlert.Overdue : (due.DayNumber - today.DayNumber) <= 14 ? DrillAlert.DueSoon : DrillAlert.None;
+                statuses.Add(new(kind,
+                    today > due
+                        ? $"{name}: overdue; it was due by {due.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)} ({lastText})."
+                        : $"{name}: due by {due.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture)} ({lastText}).",
+                    alert, rule.Source, []));
+            }
+        }
+        return statuses;
+    }
+}
+
+/// <summary>
+/// The drill log (Milestone 3.5, task 4): a centre's managers (<see cref="StaffAccess"/>) record
+/// drills and tests, and see where the required drills stand. Rows go through the tenant-scoped
+/// context, so they stay in the organisation and land in the audit log.
+/// </summary>
+public sealed class DrillService(IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time)
+{
+    public const string CentreNotFound = "That centre wasn't found.";
+
+    /// <summary>A centre's drill log, newest first, with where the required drills stand; null when the centre isn't the person's to manage.</summary>
+    public async Task<CentreDrills?> LogAsync(Guid centreId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await CentreAsync(db, centreId, cancellationToken);
+        if (centre is null)
+        {
+            return null;
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var now = time.GetUtcNow();
+        var local = TimeZoneInfo.ConvertTime(now, zone).DateTime;
+        var today = DateOnly.FromDateTime(local);
+        var drills = await db.SafetyDrills.AsNoTracking()
+            .Where(d => d.CentreId == centreId)
+            .OrderByDescending(d => d.HeldAtUtc)
+            .Select(d => new DrillRow(d.Id, d.Kind, d.HeldAtUtc, d.DurationSeconds, d.ChildrenCount, d.StaffCount, d.Notes, d.RecordedByName))
+            .ToListAsync(cancellationToken);
+        var held = drills.Select(d => (d.Kind, TimesheetRules.LocalDay(d.HeldAtUtc, zone))).ToList();
+        return new CentreDrills(centre.Id, centre.Name, centre.TimeZoneId, today, new TimeOnly(local.Hour, local.Minute),
+            DrillRules.Statuses(held, today), drills);
+    }
+
+    /// <summary>Records a drill or test. Nothing when saved; otherwise what is wrong.</summary>
+    public async Task<IReadOnlyList<string>> RecordAsync(Guid centreId, DrillInput input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await CentreAsync(db, centreId, cancellationToken);
+        if (centre is null)
+        {
+            return [CentreNotFound];
+        }
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var problems = DrillRules.Check(input, zone, time.GetUtcNow());
+        if (problems.Count > 0)
+        {
+            return problems;
+        }
+        var isDrill = DrillRules.IsDrill(input.Kind!.Value);
+        db.SafetyDrills.Add(new SafetyDrill
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = centre.OrganisationId,
+            CentreId = centreId,
+            Kind = input.Kind.Value,
+            HeldAtUtc = TimesheetRules.UtcOf(input.Day!.Value, input.At!.Value, zone),
+            DurationSeconds = isDrill ? DrillRules.DurationOf(input.Minutes, input.Seconds) : null,
+            ChildrenCount = isDrill ? input.ChildrenCount : null,
+            StaffCount = isDrill ? input.StaffCount : null,
+            Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim(),
+            RecordedAtUtc = time.GetUtcNow(),
+            RecordedByName = NameOf(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return [];
+    }
+
+    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId);
+
+    private async Task<CentreRow?> CentreAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
+    {
+        var centre = await db.Centres.AsNoTracking()
+            .Where(c => c.Id == centreId)
+            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId))
+            .SingleOrDefaultAsync(cancellationToken);
+        return centre is not null && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
+    }
+
+    private string NameOf()
+    {
+        var name = AlagaClaims.DisplayNameOf(currentUser.User);
+        name = string.IsNullOrWhiteSpace(name) ? "A staff member" : name.Trim();
+        return name.Length <= SafetyDrill.MaxNameLength ? name : name[..SafetyDrill.MaxNameLength];
+    }
+}
