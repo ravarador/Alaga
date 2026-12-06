@@ -56,6 +56,8 @@ public static class AppAreas
 
     public const string StaffPolicy = "Area.Staff";
 
+    public const string SchedulePolicy = "Area.Schedule";
+
     public const string TabletsPolicy = "Area.Tablets";
 
     public const string MenusPolicy = "Area.Menus";
@@ -108,6 +110,11 @@ public static class AppAreas
         StaffPolicy, "Staff", "/app/staff",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
+    /// <summary>The staff schedule: owners, regional managers and directors (Milestone 3.4, task 2).</summary>
+    public static readonly AppArea Schedule = new(
+        SchedulePolicy, "Schedule", "/app/schedule",
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
+
     /// <summary>Classroom tablets and staff PINs: owners, regional managers and directors (Milestone 1.2, task 4).</summary>
     public static readonly AppArea Tablets = new(
         TabletsPolicy, "Tablets", "/app/tablets",
@@ -154,7 +161,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Observations, Planner, Staff, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Rooms, Children, Observations, Planner, Staff, Schedule, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

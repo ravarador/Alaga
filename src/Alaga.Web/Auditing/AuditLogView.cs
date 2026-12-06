@@ -414,6 +414,31 @@ public static class AuditWords
             }
             return ($"Usual week recorded: {currentName ?? "a child"}", weekDetails);
         }
+        if (entityType == "StaffShift")
+        {
+            // Milestone 3.4, task 2: "Shift planned: Grace Mensah", with the day, room and times.
+            var side = action == AuditAction.Deleted ? "old" : "new";
+            var shiftDetails = new List<string>();
+            if (DateOnly.TryParse(Value(changes, "Day", side), System.Globalization.CultureInfo.InvariantCulture, out var shiftDay))
+            {
+                shiftDetails.Add($"Day: {Alaga.Web.Planner.PlannerRules.Day(shiftDay)}");
+            }
+            if (TimeOnly.TryParse(Value(changes, "StartsAt", side), System.Globalization.CultureInfo.InvariantCulture, out var shiftStarts)
+                && TimeOnly.TryParse(Value(changes, "EndsAt", side), System.Globalization.CultureInfo.InvariantCulture, out var shiftEnds))
+            {
+                shiftDetails.Add($"From {Alaga.Web.Schedule.ScheduleRules.Time(shiftStarts)} to {Alaga.Web.Schedule.ScheduleRules.Time(shiftEnds)}");
+            }
+            if (Value(changes, "BreakMinutes", side) is { } shiftBreak && shiftBreak != "0")
+            {
+                shiftDetails.Add($"Unpaid break: {shiftBreak} min");
+            }
+            return (action switch
+            {
+                AuditAction.Added => $"Shift planned: {currentName ?? "a staff member"}",
+                AuditAction.Deleted => $"Shift removed: {currentName ?? "a staff member"}",
+                _ => $"Shift changed: {currentName ?? "a staff member"}",
+            }, shiftDetails);
+        }
         if (entityType == "StaffCredential")
         {
             // Milestone 3.3, task 1: "Credential recorded: Grace Mensah", with what and its days.
@@ -1026,20 +1051,20 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
         }
-        // A credential is named by its staff member (Milestone 3.3, task 1).
-        var credentialStaff = batch.Where(e => e.EntityType == "StaffCredential")
-            .Select(e => (e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
+        // A credential (Milestone 3.3, task 1) and a shift (3.4, task 2) are named by their staff member.
+        var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift")
+            .Select(e => (e.EntityType, e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
             .Where(c => c.Staff is not null)
             .ToList();
         if (credentialStaff.Count > 0)
         {
             var staffIds = credentialStaff.Select(c => c.Staff!.Value).Distinct().ToList();
             var staffNames = await db.Staff.Where(m => staffIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.FullName, cancellationToken);
-            foreach (var (entityId, staff) in credentialStaff)
+            foreach (var (entityType, entityId, staff) in credentialStaff)
             {
                 if (staffNames.TryGetValue(staff!.Value, out var staffName))
                 {
-                    names[("StaffCredential", entityId)] = staffName;
+                    names[(entityType, entityId)] = staffName;
                 }
             }
         }
@@ -1218,6 +1243,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "TabletUnlock" => AuditWords.CentreIn(entry.Changes),
             "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "StaffShift" => AuditWords.CentreIn(entry.Changes),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffCredential" => await db.Staff.Where(m => m.Id == AuditWords.IdIn(entry.Changes, "StaffMemberId"))

@@ -1,0 +1,63 @@
+/* Milestone 3.4, task 2: the staff schedule. */
+.schedule-controls,
+.schedule-weeks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.schedule-table-wrap {
+    overflow-x: auto;
+}
+
+.schedule-table {
+    border-collapse: collapse;
+    min-width: 100%;
+}
+
+.schedule-table th,
+.schedule-table td {
+    border: 1px solid #d0d7de;
+    padding: 0.4rem 0.5rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.schedule-table th.today {
+    background: #ddf4ff;
+}
+
+.shift {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    margin-bottom: 0.4rem;
+    font-size: 0.9rem;
+}
+
+button.link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: #0969da;
+    text-decoration: underline;
+    font: inherit;
+    cursor: pointer;
+    align-self: flex-start;
+}
+
+.schedule-form {
+    display: grid;
+    grid-template-columns: max-content minmax(12rem, 24rem);
+    gap: 0.5rem 1rem;
+    align-items: center;
+    margin-bottom: 2rem;
+}
+
+.schedule-form > ul,
+.schedule-form > .actions {
+    grid-column: 2;
+    margin: 0;
+}

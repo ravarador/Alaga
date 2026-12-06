@@ -105,6 +105,8 @@ public class AlagaDbContext(
 
     public DbSet<ChildSchedule> ChildSchedules => Set<ChildSchedule>();
 
+    public DbSet<StaffShift> StaffShifts => Set<StaffShift>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1003,6 +1005,47 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
             // A child's weeks, by the day they start.
             entity.HasIndex(e => new { e.ChildId, e.StartsOn });
+        });
+
+        modelBuilder.Entity<StaffShift>(entity =>
+        {
+            // Milestone 3.4, task 2: a planned shift, which may change until its day.
+            entity.ToTable("StaffShifts", t =>
+            {
+                t.HasCheckConstraint("CK_StaffShifts_PlannedByName", "LEN([PlannedByName]) > 0");
+                // Starting before it ends, on one day, with a break shorter than the shift.
+                t.HasCheckConstraint("CK_StaffShifts_Times",
+                    "[StartsAt] < [EndsAt] AND [BreakMinutes] >= 0 AND [BreakMinutes] < DATEDIFF(MINUTE, [StartsAt], [EndsAt])");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.PlannedByName).HasMaxLength(StaffShift.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the staff member must belong to the row's organisation, and the room to
+            // its centre. The staff member's centre is checked by the service, so that a staff member
+            // can still move centres.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Room>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A centre's week, and a staff member's.
+            entity.HasIndex(e => new { e.CentreId, e.Day });
+            entity.HasIndex(e => new { e.StaffMemberId, e.Day });
         });
 
         modelBuilder.Entity<PhotoConsent>(entity =>
