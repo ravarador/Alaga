@@ -1,8 +1,9 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Staff;
 
@@ -34,9 +35,9 @@ public sealed record CredentialState(
     /// <summary>The short flag for lists, or null when there is nothing to flag.</summary>
     public string? Flag => Alert switch
     {
-        CredentialAlert.Missing => $"{CredentialRules.Short(Kind)}: missing",
-        CredentialAlert.Overdue => $"{CredentialRules.Short(Kind)}: overdue",
-        CredentialAlert.DueSoon => $"{CredentialRules.Short(Kind)}: due {CredentialRules.Day(DueOn!.Value)}",
+        CredentialAlert.Missing => Words.Of("{0}: missing", CredentialRules.Short(Kind)),
+        CredentialAlert.Overdue => Words.Of("{0}: overdue", CredentialRules.Short(Kind)),
+        CredentialAlert.DueSoon => Words.Of("{0}: due {1}", CredentialRules.Short(Kind), CredentialRules.Day(DueOn!.Value)),
         _ => null,
     };
 }
@@ -72,35 +73,35 @@ public static class CredentialRules
 
     public static string Describe(StaffCredentialKind kind) => kind switch
     {
-        StaffCredentialKind.EceRegistration => "College of Early Childhood Educators registration",
-        StaffCredentialKind.FirstAid => "Standard first aid with infant and child CPR",
-        StaffCredentialKind.VulnerableSectorCheck => "Vulnerable sector check",
-        StaffCredentialKind.OffenceDeclaration => "Offence declaration",
+        StaffCredentialKind.EceRegistration => Words.Of("College of Early Childhood Educators registration"),
+        StaffCredentialKind.FirstAid => Words.Of("Standard first aid with infant and child CPR"),
+        StaffCredentialKind.VulnerableSectorCheck => Words.Of("Vulnerable sector check"),
+        StaffCredentialKind.OffenceDeclaration => Words.Of("Offence declaration"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>The short name, for flags in lists.</summary>
     public static string Short(StaffCredentialKind kind) => kind switch
     {
-        StaffCredentialKind.EceRegistration => "RECE registration",
-        StaffCredentialKind.FirstAid => "First aid",
-        StaffCredentialKind.VulnerableSectorCheck => "Vulnerable sector check",
-        StaffCredentialKind.OffenceDeclaration => "Offence declaration",
+        StaffCredentialKind.EceRegistration => Words.Of("RECE registration"),
+        StaffCredentialKind.FirstAid => Words.Of("First aid"),
+        StaffCredentialKind.VulnerableSectorCheck => Words.Of("Vulnerable sector check"),
+        StaffCredentialKind.OffenceDeclaration => Words.Of("Offence declaration"),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>What the day on the credential is called.</summary>
     public static string IssuedLabel(StaffCredentialKind kind) => kind switch
     {
-        StaffCredentialKind.EceRegistration => "Registered or renewed on",
-        StaffCredentialKind.FirstAid => "Certified on",
-        StaffCredentialKind.VulnerableSectorCheck => "Date of the check",
-        _ => "Signed on",
+        StaffCredentialKind.EceRegistration => Words.Of("Registered or renewed on"),
+        StaffCredentialKind.FirstAid => Words.Of("Certified on"),
+        StaffCredentialKind.VulnerableSectorCheck => Words.Of("Date of the check"),
+        _ => Words.Of("Signed on"),
     };
 
     /// <summary>What the expiry is called, for the kinds that have one.</summary>
     public static string ExpiresLabel(StaffCredentialKind kind) =>
-        kind == StaffCredentialKind.EceRegistration ? "Renewal due" : "Expires on";
+        kind == StaffCredentialKind.EceRegistration ? Words.Of("Renewal due") : Words.Of("Expires on");
 
     /// <summary>A registration and a first aid certificate carry their own expiry; a check's and a declaration's due days follow from s. 62.</summary>
     public static bool HasExpiry(StaffCredentialKind kind) => kind is StaffCredentialKind.EceRegistration or StaffCredentialKind.FirstAid;
@@ -125,7 +126,7 @@ public static class CredentialRules
     /// <summary>s. 62(1)(b) and (2): a declaration no later than 15 days after the anniversary of the last declaration or check.</summary>
     public static DateOnly NextDeclarationDue(DateOnly lastDeclarationOrCheck) => lastDeclarationOrCheck.AddYears(1).AddDays(15);
 
-    public static string Day(DateOnly day) => day.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);
+    public static string Day(DateOnly day) => Dates.Format(day, "MMMM d, yyyy");
 
     /// <summary>What is wrong with a credential to record, in the form's order, or nothing.</summary>
     public static IReadOnlyList<string> Check(CredentialInput input, DateOnly today)
@@ -134,41 +135,41 @@ public static class CredentialRules
         var problems = new List<string>();
         if (input.Kind is not { } kind || !Enum.IsDefined(kind))
         {
-            problems.Add("Choose the credential.");
+            problems.Add(Words.Of("Choose the credential."));
             return problems;
         }
         if (input.IssuedOn is not { } issued)
         {
-            problems.Add($"Enter the day: {IssuedLabel(kind).ToLowerInvariant()}.");
+            problems.Add(Words.Of("Enter the day: {0}.", IssuedLabel(kind).ToLowerInvariant()));
         }
         else if (issued > today)
         {
-            problems.Add("The day on the credential can't be in the future.");
+            problems.Add(Words.Of("The day on the credential can't be in the future."));
         }
         if (HasExpiry(kind))
         {
             if (input.ExpiresOn is not { } expires)
             {
                 problems.Add(kind == StaffCredentialKind.FirstAid
-                    ? "Enter the day the certificate expires, as printed on it."
-                    : "Enter the day the registration is due for renewal, as the College shows it.");
+                    ? Words.Of("Enter the day the certificate expires, as printed on it.")
+                    : Words.Of("Enter the day the registration is due for renewal, as the College shows it."));
             }
             else if (input.IssuedOn is { } from && expires <= from)
             {
-                problems.Add("The expiry must come after the day on the credential.");
+                problems.Add(Words.Of("The expiry must come after the day on the credential."));
             }
         }
         else if (input.ExpiresOn is not null)
         {
-            problems.Add("A check or a declaration has no expiry to enter: Alaga works out when the next is due.");
+            problems.Add(Words.Of("A check or a declaration has no expiry to enter: Alaga works out when the next is due."));
         }
         if (input.Reference?.Trim().Length > StaffCredential.MaxReferenceLength)
         {
-            problems.Add($"The number can be at most {StaffCredential.MaxReferenceLength} characters.");
+            problems.Add(Words.Of("The number can be at most {0} characters.", StaffCredential.MaxReferenceLength));
         }
         if (input.Note?.Trim().Length > StaffCredential.MaxNoteLength)
         {
-            problems.Add($"The note can be at most {StaffCredential.MaxNoteLength} characters.");
+            problems.Add(Words.Of("The note can be at most {0} characters.", StaffCredential.MaxNoteLength));
         }
         return problems;
     }
@@ -196,9 +197,9 @@ public static class CredentialRules
             if (startDate is { } start && start > today)
             {
                 return new(kind, true, start.DayNumber - today.DayNumber <= DueSoonDays ? CredentialAlert.DueSoon : CredentialAlert.None, start,
-                    $"None on file yet: needed before the first day, {Day(start)}. {why}", null);
+                    Words.Of("None on file yet: needed before the first day, {0}. {1}", Day(start), why), null);
             }
-            return new(kind, true, CredentialAlert.Missing, null, $"None on file. {why}", null);
+            return new(kind, true, CredentialAlert.Missing, null, Words.Of("None on file. {0}", why), null);
         }
 
         CredentialState Dated(StaffCredentialKind kind, CredentialRow latest, DateOnly due, string overdue, string soon, string fine) =>
@@ -213,16 +214,16 @@ public static class CredentialRules
         {
             states.Add(NeedsRegistration(qualification)
                 ? Dated(StaffCredentialKind.EceRegistration, registration, renewal,
-                    $"Renewal was due {Day(renewal)}: check the College's public register before counting them as qualified.",
-                    $"Renewal due {Day(renewal)}.", $"Registered; renewal due {Day(renewal)}.")
+                    Words.Of("Renewal was due {0}: check the College's public register before counting them as qualified.", Day(renewal)),
+                    Words.Of("Renewal due {0}.", Day(renewal)), Words.Of("Registered; renewal due {0}.", Day(renewal)))
                 : new(StaffCredentialKind.EceRegistration, false, CredentialAlert.None, renewal,
-                    $"On file, renewal due {Day(renewal)}; not needed, as they aren't recorded as a registered early childhood educator.", registration));
+                    Words.Of("On file, renewal due {0}; not needed, as they aren't recorded as a registered early childhood educator.", Day(renewal)), registration));
         }
         else
         {
             states.Add(NeedsRegistration(qualification)
-                ? Missing(StaffCredentialKind.EceRegistration, "Recorded as a registered early childhood educator: a member in good standing of the College (O. Reg. 137/15, s. 54(1)).")
-                : new(StaffCredentialKind.EceRegistration, false, CredentialAlert.None, null, "Not needed: not recorded as a registered early childhood educator.", null));
+                ? Missing(StaffCredentialKind.EceRegistration, Words.Of("Recorded as a registered early childhood educator: a member in good standing of the College (O. Reg. 137/15, s. 54(1))."))
+                : new(StaffCredentialKind.EceRegistration, false, CredentialAlert.None, null, Words.Of("Not needed: not recorded as a registered early childhood educator."), null));
         }
 
         // s. 58(2): first aid with infant and child CPR.
@@ -230,37 +231,37 @@ public static class CredentialRules
         {
             states.Add(NeedsFirstAid(staffKind)
                 ? Dated(StaffCredentialKind.FirstAid, firstAid, expires,
-                    $"Expired {Day(expires)}: O. Reg. 137/15, s. 58(2) asks for a valid certification.",
-                    $"Expires {Day(expires)}.", $"Valid until {Day(expires)}.")
-                : new(StaffCredentialKind.FirstAid, false, CredentialAlert.None, expires, $"Valid until {Day(expires)}; not needed for their kind of staff.", firstAid));
+                    Words.Of("Expired {0}: O. Reg. 137/15, s. 58(2) asks for a valid certification.", Day(expires)),
+                    Words.Of("Expires {0}.", Day(expires)), Words.Of("Valid until {0}.", Day(expires)))
+                : new(StaffCredentialKind.FirstAid, false, CredentialAlert.None, expires, Words.Of("Valid until {0}; not needed for their kind of staff.", Day(expires)), firstAid));
         }
         else
         {
             states.Add(NeedsFirstAid(staffKind)
-                ? Missing(StaffCredentialKind.FirstAid, "O. Reg. 137/15, s. 58(2) asks the supervisor and staff counted toward the ratios for it; s. 58(4) allows a new employee up to three months.")
-                : new(StaffCredentialKind.FirstAid, false, CredentialAlert.None, null, "Not needed for their kind of staff (s. 58(2)).", null));
+                ? Missing(StaffCredentialKind.FirstAid, Words.Of("O. Reg. 137/15, s. 58(2) asks the supervisor and staff counted toward the ratios for it; s. 58(4) allows a new employee up to three months."))
+                : new(StaffCredentialKind.FirstAid, false, CredentialAlert.None, null, Words.Of("Not needed for their kind of staff (s. 58(2))."), null));
         }
 
         // s. 60(1) and s. 62: a check, then a declaration in each year between checks.
         if (!NeedsScreening(staffKind))
         {
             states.Add(new(StaffCredentialKind.VulnerableSectorCheck, false, CredentialAlert.None, check is null ? null : NextCheckDue(check.IssuedOn),
-                check is null ? "Not flagged for their kind of staff." : $"Dated {Day(check.IssuedOn)}; not flagged for their kind of staff.", check));
+                check is null ? Words.Of("Not flagged for their kind of staff.") : Words.Of("Dated {0}; not flagged for their kind of staff.", Day(check.IssuedOn)), check));
             states.Add(new(StaffCredentialKind.OffenceDeclaration, false, CredentialAlert.None, null,
-                declaration is null ? "Not flagged for their kind of staff." : $"Signed {Day(declaration.IssuedOn)}; not flagged for their kind of staff.", declaration));
+                declaration is null ? Words.Of("Not flagged for their kind of staff.") : Words.Of("Signed {0}; not flagged for their kind of staff.", Day(declaration.IssuedOn)), declaration));
             return states;
         }
         if (check is null)
         {
-            states.Add(Missing(StaffCredentialKind.VulnerableSectorCheck, "O. Reg. 137/15, s. 60(1) asks for one before they start."));
+            states.Add(Missing(StaffCredentialKind.VulnerableSectorCheck, Words.Of("O. Reg. 137/15, s. 60(1) asks for one before they start.")));
             states.Add(new(StaffCredentialKind.OffenceDeclaration, false, CredentialAlert.None, null,
-                "Due each year after the vulnerable sector check, once there is one.", declaration));
+                Words.Of("Due each year after the vulnerable sector check, once there is one."), declaration));
             return states;
         }
         var checkDue = NextCheckDue(check.IssuedOn);
         states.Add(Dated(StaffCredentialKind.VulnerableSectorCheck, check, checkDue,
-            $"A new check was due by {Day(checkDue)} (O. Reg. 137/15, s. 62(1)(a)).",
-            $"A new check is due by {Day(checkDue)}.", $"Dated {Day(check.IssuedOn)}; a new check is due by {Day(checkDue)}."));
+            Words.Of("A new check was due by {0} (O. Reg. 137/15, s. 62(1)(a)).", Day(checkDue)),
+            Words.Of("A new check is due by {0}.", Day(checkDue)), Words.Of("Dated {0}; a new check is due by {1}.", Day(check.IssuedOn), Day(checkDue))));
 
         // A declaration before the check doesn't count: the check starts the count again.
         var current = declaration is not null && declaration.IssuedOn >= check.IssuedOn ? declaration : null;
@@ -269,13 +270,13 @@ public static class CredentialRules
         if (declarationDue >= checkDue)
         {
             states.Add(new(StaffCredentialKind.OffenceDeclaration, false, CredentialAlert.None, null,
-                $"Not needed before the new check, due by {Day(checkDue)}: none is needed in a year with a check (s. 62(1)(b)).", current));
+                Words.Of("Not needed before the new check, due by {0}: none is needed in a year with a check (s. 62(1)(b)).", Day(checkDue)), current));
         }
         else
         {
             states.Add(Dated(StaffCredentialKind.OffenceDeclaration, current ?? check, declarationDue,
-                $"A declaration was due by {Day(declarationDue)} (O. Reg. 137/15, s. 62(2)).",
-                $"A declaration is due by {Day(declarationDue)}.",
+                Words.Of("A declaration was due by {0} (O. Reg. 137/15, s. 62(2)).", Day(declarationDue)),
+                Words.Of("A declaration is due by {0}.", Day(declarationDue)),
                 $"{(current is null ? "Check" : "Last declaration")} {Day(last)}; the next declaration is due by {Day(declarationDue)}.") with { Latest = current });
         }
         return states;
@@ -373,7 +374,7 @@ public sealed class StaffCredentialService(IDbContextFactory<AlagaDbContext> dbF
         var member = await MemberAsync(db, staffId, cancellationToken);
         if (member is null)
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         var problems = CredentialRules.Check(input, TodayAt(member.TimeZoneId));
         if (problems.Count > 0)

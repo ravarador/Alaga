@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Alaga.Data;
 using Alaga.Data.Entities;
@@ -6,6 +6,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Planner;
 using Alaga.Web.Staff;
 using Microsoft.EntityFrameworkCore;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Schedule;
 
@@ -75,23 +76,23 @@ public static class TimesheetRules
         var problems = new List<string>();
         if (input.Kind is null)
         {
-            problems.Add("Choose what to add.");
+            problems.Add(Words.Of("Choose what to add."));
         }
         if (input.Day is not { } day || input.At is not { } at)
         {
-            problems.Add("Choose the day and time.");
+            problems.Add(Words.Of("Choose the day and time."));
         }
         else if (UtcOf(day, at, zone) > now)
         {
-            problems.Add("A punch can't be in the future.");
+            problems.Add(Words.Of("A punch can't be in the future."));
         }
         if (string.IsNullOrWhiteSpace(input.Reason))
         {
-            problems.Add("Say why.");
+            problems.Add(Words.Of("Say why."));
         }
         else if (input.Reason.Trim().Length > TimePunchCorrection.MaxReasonLength)
         {
-            problems.Add($"Keep the reason to {TimePunchCorrection.MaxReasonLength} characters.");
+            problems.Add(Words.Of("Keep the reason to {0} characters.", TimePunchCorrection.MaxReasonLength));
         }
         return problems;
     }
@@ -114,8 +115,13 @@ public static class TimesheetRules
 
     public static DateOnly LocalDay(DateTimeOffset utc, TimeZoneInfo zone) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utc, zone).DateTime);
 
-    /// <summary>"7:02 AM" at the centre.</summary>
+    /// <summary>"7:02 AM" at the centre ("7 h 02" in French).</summary>
     public static string Time(DateTimeOffset utc, TimeZoneInfo zone) =>
+        Dates.Format(TimeZoneInfo.ConvertTime(utc, zone), "h:mm tt");
+
+    // The CSV's columns, days, hours and times keep one form whatever the reader's language, so
+    // payroll software reads every file the same way (Milestone 4.4); the notes follow the reader.
+    private static string CsvTime(DateTimeOffset utc, TimeZoneInfo zone) =>
         TimeZoneInfo.ConvertTime(utc, zone).ToString("h:mm tt", CultureInfo.InvariantCulture);
 
     /// <summary>Hours as payroll takes them: "7.50".</summary>
@@ -179,17 +185,17 @@ public static class TimesheetRules
                     corrected = punch.Added;
                     break;
                 case TimePunchKind.BreakStart when clockedIn is null:
-                    Day(punch.AtUtc).Problems.Add($"Break started at {T(punch.AtUtc)} without clocking in.");
+                    Day(punch.AtUtc).Problems.Add(Words.Of("Break started at {0} without clocking in.", T(punch.AtUtc)));
                     break;
                 case TimePunchKind.BreakStart when onBreak is not null:
-                    Day(clockedIn!.Value).Problems.Add($"Break started at {T(punch.AtUtc)} while already on a break.");
+                    Day(clockedIn!.Value).Problems.Add(Words.Of("Break started at {0} while already on a break.", T(punch.AtUtc)));
                     break;
                 case TimePunchKind.BreakStart:
                     onBreak = punch.AtUtc;
                     corrected |= punch.Added;
                     break;
                 case TimePunchKind.BreakEnd when clockedIn is null || onBreak is null:
-                    Day(punch.AtUtc).Problems.Add($"Break ended at {T(punch.AtUtc)} without starting one.");
+                    Day(punch.AtUtc).Problems.Add(Words.Of("Break ended at {0} without starting one.", T(punch.AtUtc)));
                     break;
                 case TimePunchKind.BreakEnd:
                     breakMinutes += Minutes(onBreak!.Value, punch.AtUtc);
@@ -197,14 +203,14 @@ public static class TimesheetRules
                     corrected |= punch.Added;
                     break;
                 case TimePunchKind.ClockOut when clockedIn is null:
-                    Day(punch.AtUtc).Problems.Add($"Clocked out at {T(punch.AtUtc)} without clocking in.");
+                    Day(punch.AtUtc).Problems.Add(Words.Of("Clocked out at {0} without clocking in.", T(punch.AtUtc)));
                     break;
                 default:
                     var totals = Day(clockedIn!.Value);
                     if (onBreak is { } breakStarted)
                     {
                         breakMinutes += Minutes(breakStarted, punch.AtUtc);
-                        totals.Problems.Add($"Clocked out at {T(punch.AtUtc)} during a break: the break counts until then.");
+                        totals.Problems.Add(Words.Of("Clocked out at {0} during a break: the break counts until then.", T(punch.AtUtc)));
                     }
                     totals.Worked(clockedIn.Value, punch.AtUtc, breakMinutes, corrected || punch.Added);
                     clockedIn = null;
@@ -254,8 +260,8 @@ public static class TimesheetRules
                     day.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     DecimalHours(day.ScheduledMinutes),
                     DecimalHours(day.WorkedMinutes),
-                    day.FirstIn is { } firstIn ? Cell(Time(firstIn, zone)) : "",
-                    day.LastOut is { } lastOut ? Cell(Time(lastOut, zone)) : "",
+                    day.FirstIn is { } firstIn ? Cell(CsvTime(firstIn, zone)) : "",
+                    day.LastOut is { } lastOut ? Cell(CsvTime(lastOut, zone)) : "",
                     day.BreakMinutes.ToString(CultureInfo.InvariantCulture),
                     day.Corrected ? "Yes" : "No",
                     Cell(string.Join(" ", day.Problems)));
@@ -318,13 +324,13 @@ public static class TimesheetRules
         public void Unclosed(DateTimeOffset clockedIn, string time, bool corrected)
         {
             In(clockedIn, corrected);
-            Problems.Add($"Clocked in at {time} with no clock out: not counted.");
+            Problems.Add(Words.Of("Clocked in at {0} with no clock out: not counted.", time));
         }
 
         public void StillIn(DateTimeOffset clockedIn, string time, bool corrected)
         {
             In(clockedIn, corrected);
-            Problems.Add($"Still clocked in since {time}: not counted yet.");
+            Problems.Add(Words.Of("Still clocked in since {0}: not counted yet.", time));
         }
 
         public void MarkCorrected() => Corrected = true;
@@ -424,7 +430,7 @@ public sealed class TimesheetService(IDbContextFactory<AlagaDbContext> dbFactory
         var centre = await CentreAsync(db, centreId, cancellationToken);
         if (centre is null || !await db.Staff.AnyAsync(s => s.Id == staffId && s.CentreId == centreId, cancellationToken))
         {
-            return [StaffNotFound];
+            return [Words.Of(StaffNotFound)];
         }
         var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
         var problems = TimesheetRules.CheckAdd(input, zone, time.GetUtcNow());
@@ -458,17 +464,17 @@ public sealed class TimesheetService(IDbContextFactory<AlagaDbContext> dbFactory
         var centre = await CentreAsync(db, centreId, cancellationToken);
         if (centre is null || !await db.Staff.AnyAsync(s => s.Id == staffId && s.CentreId == centreId, cancellationToken))
         {
-            return [StaffNotFound];
+            return [Words.Of(StaffNotFound)];
         }
         var exists = await db.TimePunches.AnyAsync(p => p.Id == punchId && p.StaffMemberId == staffId && p.CentreId == centreId, cancellationToken)
             || await db.TimePunchCorrections.AnyAsync(c => c.Id == punchId && c.StaffMemberId == staffId && c.CentreId == centreId && c.Kind != null, cancellationToken);
         if (!exists)
         {
-            return [PunchNotFound];
+            return [Words.Of(PunchNotFound)];
         }
         if (await db.TimePunchCorrections.AnyAsync(c => c.VoidsPunchId == punchId, cancellationToken))
         {
-            return [AlreadyVoided];
+            return [Words.Of(AlreadyVoided)];
         }
         if (string.IsNullOrWhiteSpace(reason))
         {

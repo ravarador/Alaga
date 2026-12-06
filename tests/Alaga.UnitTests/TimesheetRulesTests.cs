@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Web.Localization;
 using Alaga.Web.Schedule;
 
 namespace Alaga.UnitTests;
@@ -160,6 +161,24 @@ public class TimesheetRulesTests
             + "\"'=HYPERLINK(\"\"x\"\")\",2026-11-30,7.50,7.55,7:02 AM,3:05 PM,30,No,\r\n",
             TimesheetRules.Csv(sheet));
         Assert.Equal("timesheets-sunrise-main-street-2026-11-30-to-2026-12-13.csv", TimesheetRules.FileName(sheet));
+    }
+
+    [Fact]
+    public void InFrench_TheScreenReadsFrench_ButTheCsvKeepsItsColumnsDaysAndTimes()
+    {
+        // Milestone 4.4, task 5c: payroll software reads every file the same way; the notes follow the reader.
+        SheetPunch[] punches = [Punch(TimePunchKind.ClockIn, At(Monday, 7, 2))];
+        var (time, day) = Languages.In(Languages.French, () =>
+            (TimesheetRules.Time(At(Monday, 7, 2), Toronto), Assert.Single(TimesheetRules.Days(punches, NoShifts, Toronto, Later))));
+        Assert.Equal("7 h 02", time);
+        Assert.Equal(["Arrivée pointée à 7 h 02 sans pointage de départ : non comptée."], day.Problems);
+
+        var sheet = new Timesheet(Guid.NewGuid(), "Sunrise", "America/Toronto", Monday, Monday, Monday.AddDays(7),
+            [new TimesheetStaff(Guid.NewGuid(), "Grace Mensah", [new TimesheetDay(Monday, At(Monday, 7, 2), At(Monday, 15, 5), 30, 453, 450, true, [])], [])]);
+        Assert.Equal(
+            "Staff member,Day,Scheduled hours,Hours worked,First clock in,Last clock out,Unpaid break (minutes),Corrected,Notes\r\n"
+            + "Grace Mensah,2026-11-30,7.50,7.55,7:02 AM,3:05 PM,30,Yes,\r\n",
+            Languages.In(Languages.French, () => TimesheetRules.Csv(sheet)));
     }
 
     private static TimePunchCorrection Correction(Guid staff, Guid? voids = null, TimePunchKind? kind = null, DateTimeOffset? at = null, string reason = "x") => new()

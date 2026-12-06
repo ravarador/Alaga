@@ -178,7 +178,7 @@ else
                 {
                     <li>
                         @(answer.IsGiven ? L["Given by {0}", answer.GivenBy] : L["Declined by {0}", answer.GivenBy]),
-                        @(answer.RecordedBy is { } by ? L["[after a comma] recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc), by] : L["[after a comma] recorded {0}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc)])
+                        @(answer.RecordedBy is { } by ? Words.Of("[after a comma] recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc), by) : Words.Of("[after a comma] recorded {0}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc)))
                     </li>
                 }
             </ul>
@@ -385,7 +385,7 @@ else
         <section aria-labelledby="enrollment-heading" data-testid="child-enrollment">
             <h2 id="enrollment-heading">@L["Enrollment forms"]</h2>
             <dl class="details">
-                <dt>@L["[form status] Signed"]</dt>
+                <dt>@Words.Of("[form status] Signed")</dt>
                 <dd>@L["By {0}, {1}", enrollment.SignedByName, Alaga.Shared.DisplayTime.Format(enrollment.SignedAtUtc)]</dd>
                 <dt>@L["Care days"]</dt>
                 <dd>@Alaga.Web.Enrollment.InquiryService.Describe(enrollment.Days)</dd>
@@ -426,7 +426,7 @@ else
                         <span class="tags">
                             @if (contact.IsGuardian)
                             {
-                                <span class="tag">@L["[contact role] Guardian"]</span>
+                                <span class="tag">@Words.Of("[contact role] Guardian")</span>
                             }
                             @if (contact.IsEmergencyContact)
                             {

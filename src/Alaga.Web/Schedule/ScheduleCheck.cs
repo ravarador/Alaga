@@ -1,6 +1,7 @@
 using System.Globalization;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
+using Alaga.Ratios.Localization;
 using Alaga.Web.Children;
 
 namespace Alaga.Web.Schedule;
@@ -24,7 +25,7 @@ public sealed record HourCheck(TimeOnly From, TimeOnly To, int Children, int Cou
     public bool Breaks => Problem is not null;
 
     /// <summary>"7 AM", "12 PM".</summary>
-    public string Label => From.ToString("h tt", CultureInfo.InvariantCulture);
+    public string Label => Dates.Format(From, "h tt");
 }
 
 /// <summary>A room's hours on a day.</summary>
@@ -94,7 +95,7 @@ public static class ScheduleCheck
                     if (worst is null && verdict.State == RoomState.Over && here.Count > 0)
                     {
                         var breach = verdict.Findings.First(f => f.IsBreach);
-                        worst = new HourCheck(from, to, 0, 0, 0, $"At {ScheduleRules.Time(at)}: {Scheduled(breach.Message)}");
+                        worst = new HourCheck(from, to, 0, 0, 0, Words.Of("At {0}: {1}", ScheduleRules.Time(at), Scheduled(breach.Message)));
                     }
                 }
                 hours.Add(new HourCheck(from, to, most.Children, most.Staff == int.MaxValue ? 0 : most.Staff, most.Required, worst?.Problem));
@@ -117,7 +118,7 @@ public static class ScheduleCheck
                 most = (Math.Max(most.Children, present.Count), Math.Min(most.Adults, adults), Math.Max(most.Required, verdict.AdultsRequired));
                 if (problem is null && verdict.Finding is { } finding)
                 {
-                    problem = $"At {ScheduleRules.Time(at)}: {Scheduled(finding.Message)}";
+                    problem = Words.Of("At {0}: {1}", ScheduleRules.Time(at), Scheduled(finding.Message));
                 }
             }
             premises.Add(new HourCheck(from, to, most.Children, most.Adults == int.MaxValue ? 0 : most.Adults, most.Required, problem));
@@ -169,8 +170,14 @@ public static class ScheduleCheck
     }
 
     /// <summary>The guard speaks of who is signed in; the schedule, of who is scheduled.</summary>
+    // The ratio guard's findings speak of people signed in or here now; the schedule says
+    // scheduled. In French the same endings are "présents en salle : 2.", "1 est là." and
+    // "2 sont présents." (Milestone 4.4); a unit test reads a schedule check in each language.
     private static string Scheduled(string message) =>
         message.Replace(" signed in.", " scheduled.", StringComparison.Ordinal)
             .Replace(" is here.", " is scheduled.", StringComparison.Ordinal)
-            .Replace(" are here.", " are scheduled.", StringComparison.Ordinal);
+            .Replace(" are here.", " are scheduled.", StringComparison.Ordinal)
+            .Replace("présents en salle :", "prévus à l'horaire :", StringComparison.Ordinal)
+            .Replace(" est là.", " est prévu à l'horaire.", StringComparison.Ordinal)
+            .Replace(" sont présents.", " sont prévus à l'horaire.", StringComparison.Ordinal);
 }

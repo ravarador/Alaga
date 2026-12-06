@@ -10,7 +10,7 @@
    missing, overdue or due within 30 days are flagged on each row and counted for each centre. *@
 
 <PageTitle>@L["Staff"] · @Product.Name</PageTitle>
-<h1>Staff</h1>
+<h1>@L["Staff"]</h1>
 
 @if (status is not null)
 {
@@ -23,11 +23,11 @@
 
 @if (centres is null)
 {
-    <p>Loading…</p>
+    <p>@L["Loading…"]</p>
 }
 else if (centres.Count == 0)
 {
-    <p data-testid="no-centres">There are no centres you can see staff for.</p>
+    <p data-testid="no-centres">@L["There are no centres you can see staff for."]</p>
 }
 else
 {
@@ -37,15 +37,15 @@ else
             <h2 id="@($"centre-{centre.CentreId}")">@centre.CentreName</h2>
             @if (centre.Current.Count == 0)
             {
-                <p data-testid="no-staff">No staff yet.</p>
+                <p data-testid="no-staff">@L["No staff yet."]</p>
             }
             else
             {
-                <p data-testid="staff-summary">@Count(centre.Current.Count, "current staff member", "current staff"), @centre.Qualified qualified.</p>
+                <p data-testid="staff-summary">@(centre.Current.Count == 1 ? L["1 current staff member, {0} qualified.", centre.Qualified] : L["{0} current staff, {1} qualified.", centre.Current.Count, centre.Qualified])</p>
                 @if (alerts.Count(a => a.CentreId == centre.CentreId) is var flagged and > 0)
                 {
                     <p class="credential-summary" role="note" data-testid="credential-summary">
-                        @(flagged == 1 ? "1 staff member has" : $"{flagged} staff members have") a credential missing, overdue or due within @CredentialRules.DueSoonDays days.
+                        @(flagged == 1 ? L["1 staff member has a credential missing, overdue or due within {0} days.", CredentialRules.DueSoonDays] : L["{0} staff members have a credential missing, overdue or due within {1} days.", flagged, CredentialRules.DueSoonDays])
                     </p>
                 }
                 <StaffTable Rows="centre.Current" OnChange="row => StartEditing(row)" Alerts="alertsByStaff" ShowCredentials="true" />
@@ -53,7 +53,7 @@ else
             @if (centre.Former.Count > 0)
             {
                 <details data-testid="former-staff">
-                    <summary>Former staff (@centre.Former.Count)</summary>
+                    <summary>@L["Former staff ({0})", centre.Former.Count]</summary>
                     <StaffTable Rows="centre.Former" OnChange="row => StartEditing(row)" />
                 </details>
             }
@@ -61,13 +61,13 @@ else
     }
 
     <section class="staff-form">
-        <h2>@(editingId is null ? "Add a staff member" : $"Change {editingName}")</h2>
+        <h2>@(editingId is null ? L["Add a staff member"] : L["Change {0}", editingName ?? ""])</h2>
         <EditForm Model="Input" OnValidSubmit="SaveAsync" FormName="staff" novalidate>
             <DataAnnotationsValidator />
 
             @if (centres.Count > 1)
             {
-                <label for="staff-centre">Centre</label>
+                <label for="staff-centre">@L["Centre"]</label>
                 <InputSelect id="staff-centre" @bind-Value="Input.CentreId">
                     @foreach (var centre in centres)
                     {
@@ -76,11 +76,11 @@ else
                 </InputSelect>
             }
 
-            <label for="staff-name">Full name</label>
+            <label for="staff-name">@L["Full name"]</label>
             <InputText id="staff-name" @bind-Value="Input.FullName" autocomplete="off" />
             <ValidationMessage For="() => Input.FullName" />
 
-            <label for="staff-kind">Kind of staff</label>
+            <label for="staff-kind">@L["Kind of staff"]</label>
             <InputSelect id="staff-kind" @bind-Value="Input.Kind">
                 @foreach (var kind in Enum.GetValues<StaffKind>())
                 {
@@ -88,7 +88,7 @@ else
                 }
             </InputSelect>
 
-            <label for="staff-qualification">Qualification</label>
+            <label for="staff-qualification">@L["Qualification"]</label>
             <InputSelect id="staff-qualification" @bind-Value="Input.Qualification">
                 @foreach (var qualification in Enum.GetValues<StaffQualification>())
                 {
@@ -98,27 +98,27 @@ else
 
             @if (Input.Qualification != StaffQualification.None)
             {
-                <label for="staff-reference">@(Input.Qualification == StaffQualification.RegisteredEarlyChildhoodEducator ? "College registration number" : "Reference") <span class="optional">(optional)</span></label>
+                <label for="staff-reference">@(Input.Qualification == StaffQualification.RegisteredEarlyChildhoodEducator ? L["College registration number"] : L["Reference"]) <span class="optional">@L["(optional)"]</span></label>
                 <InputText id="staff-reference" @bind-Value="Input.QualificationReference" autocomplete="off" />
             }
 
-            <label for="staff-phone">Phone <span class="optional">(optional)</span></label>
+            <label for="staff-phone">@L["Phone"] <span class="optional">@L["(optional)"]</span></label>
             <InputText id="staff-phone" type="tel" @bind-Value="Input.Phone" autocomplete="off" />
 
-            <label for="staff-email">Email <span class="optional">(optional)</span></label>
+            <label for="staff-email">@L["Email"] <span class="optional">@L["(optional)"]</span></label>
             <InputText id="staff-email" type="email" @bind-Value="Input.Email" autocomplete="off" />
 
-            <label for="staff-start">First day <span class="optional">(optional)</span></label>
+            <label for="staff-start">@L["First day"] <span class="optional">@L["(optional)"]</span></label>
             <InputDate id="staff-start" @bind-Value="Input.StartDate" />
 
-            <label for="staff-end">Last day <span class="optional">(once they leave)</span></label>
+            <label for="staff-end">@L["Last day"] <span class="optional">@L["(once they leave)"]</span></label>
             <InputDate id="staff-end" @bind-Value="Input.EndDate" />
 
             <div class="actions">
-                <button type="submit" disabled="@busy">@(editingId is null ? "Add staff member" : "Save changes")</button>
+                <button type="submit" disabled="@busy">@(editingId is null ? L["Add staff member"] : L["Save changes"])</button>
                 @if (editingId is not null)
                 {
-                    <button type="button" class="secondary" @onclick="StopEditing">Cancel</button>
+                    <button type="button" class="secondary" @onclick="StopEditing">@L["Cancel"]</button>
                 }
             </div>
         </EditForm>
@@ -199,7 +199,7 @@ else
             var name = Input.FullName.Trim();
             StopEditing();
             await LoadAsync();
-            status = $"Saved {name}.";
+            status = Words.Of("Saved {0}.", name);
         }
         catch (StaffRefusedException refused)
         {
@@ -211,7 +211,6 @@ else
         }
     }
 
-    private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 
     private sealed class StaffForm
     {

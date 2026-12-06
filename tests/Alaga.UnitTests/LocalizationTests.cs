@@ -73,6 +73,17 @@ public class LocalizationTests
                 Alaga.Web.Schedule.TimeOffService.RequestNotFound,
                 Alaga.Web.Schedule.TimeOffService.AlreadyDecided,
                 Alaga.Web.Schedule.TimeClockService.Locked,
+                // Task 5c: the staff and schedule screens' messages, kept as constants the tests compare.
+                Alaga.Web.Staff.StaffCredentialService.NotFound,
+                Alaga.Web.Schedule.ScheduleService.CentreNotFound,
+                Alaga.Web.Schedule.ScheduleService.ShiftNotFound,
+                Alaga.Web.Schedule.ScheduleService.ShiftPassed,
+                Alaga.Web.Schedule.TimesheetService.StaffNotFound,
+                Alaga.Web.Schedule.TimesheetService.PunchNotFound,
+                Alaga.Web.Schedule.TimesheetService.AlreadyVoided,
+                Alaga.Web.Planner.PlannerService.RoomNotFound,
+                Alaga.Web.Planner.PlannerService.ActivityNotFound,
+                Alaga.Web.Planner.PlannerService.AlreadyDone,
             ])
             // Milestone 4.4, task 4: kept in English in the database, translated as shown.
             .Concat(Alaga.Web.Safety.SeriousOccurrenceRules.Categories.SelectMany(Alaga.Web.Safety.SeriousOccurrenceRules.Subcategories))
@@ -80,6 +91,22 @@ public class LocalizationTests
         var missing = keys.Where(k => !French.ContainsKey(k)).ToList();
         Assert.True(missing.Count == 0, "No French for:\n" + string.Join("\n", missing));
     }
+
+    [Fact]
+    public void A_key_with_a_context_goes_through_Words()
+    {
+        // A context ("[yes or no] No") is taken off by Words.Of; a page's L[...] would show it in
+        // English. Found in task 5c: the Staff table read "[yes or no] No".
+        var throughL = new List<string>();
+        foreach (var file in new[] { "Alaga.Web", "Alaga.Shared", "Alaga.Ratios" }
+                     .SelectMany(project => Directory.EnumerateFiles(Path.Combine(SourceFolder, project), "*.razor", SearchOption.AllDirectories)))
+        {
+            throughL.AddRange(ContextThroughL.Matches(File.ReadAllText(file)).Select(m => $"{Path.GetRelativePath(SourceFolder, file)}: {m.Value}"));
+        }
+        Assert.True(throughL.Count == 0, "Use Words.Of for:\n" + string.Join("\n", throughL));
+    }
+
+    private static readonly Regex ContextThroughL = new(@"\bL\[\s*""\[[^""]*""", RegexOptions.Compiled);
 
     [Fact]
     public void Every_French_entry_is_what_the_app_reads()
