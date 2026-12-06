@@ -1,0 +1,325 @@
+using System.Globalization;
+using Alaga.Data;
+using Alaga.Data.Entities;
+using Alaga.Web.Identity;
+using Alaga.Web.Planner;
+using Alaga.Web.Staff;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Schedule;
+
+/// <summary>A centre whose staff schedule the person builds.</summary>
+public sealed record ScheduleCentre(Guid Id, string Name);
+
+/// <summary>A room shifts can be in.</summary>
+public sealed record ScheduleRoom(Guid Id, string Name);
+
+/// <summary>A planned shift, as the schedule shows it.</summary>
+public sealed record ShiftRow(Guid Id, Guid StaffId, Guid? RoomId, string? RoomName, DateOnly Day, TimeOnly StartsAt, TimeOnly EndsAt, int BreakMinutes)
+{
+    /// <summary>The paid minutes: the shift less its break.</summary>
+    public int Minutes => ScheduleRules.Minutes(StartsAt, EndsAt, BreakMinutes);
+
+    /// <summary>"Busy Bees, 7:00 AM to 3:00 PM, 30 min break".</summary>
+    public string Text =>
+        $"{RoomName ?? "No room"}, {ScheduleRules.Time(StartsAt)} to {ScheduleRules.Time(EndsAt)}"
+        + (BreakMinutes > 0 ? $", {BreakMinutes} min break" : "");
+}
+
+/// <summary>A staff member's week: their shifts and paid hours.</summary>
+public sealed record ScheduleStaff(Guid Id, string FullName, StaffKind Kind, IReadOnlyList<ShiftRow> Shifts)
+{
+    public int Minutes => Shifts.Sum(s => s.Minutes);
+}
+
+/// <summary>A centre's week, Monday to Friday, with the staff working there that week and the day today at the centre.</summary>
+public sealed record ScheduleWeek(
+    Guid CentreId, string CentreName, DateOnly Monday, DateOnly Today, IReadOnlyList<DateOnly> Days,
+    IReadOnlyList<ScheduleRoom> Rooms, IReadOnlyList<ScheduleStaff> Staff)
+{
+    public IEnumerable<ShiftRow> Shifts => Staff.SelectMany(s => s.Shifts);
+}
+
+/// <summary>A shift to plan. A null room is a shift in no room.</summary>
+public sealed record ShiftInput(Guid? StaffId, DateOnly? Day, Guid? RoomId, TimeOnly? StartsAt, TimeOnly? EndsAt, int? BreakMinutes);
+
+/// <summary>The rules for planning shifts (Milestone 3.4, task 2).</summary>
+public static class ScheduleRules
+{
+    public static string Time(TimeOnly time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture);
+
+    /// <summary>Paid minutes: from start to end, less the break.</summary>
+    public static int Minutes(TimeOnly startsAt, TimeOnly endsAt, int breakMinutes) =>
+        (int)(endsAt - startsAt).TotalMinutes - breakMinutes;
+
+    /// <summary>"7 h 30 min", "8 h", "0 h".</summary>
+    public static string Hours(int minutes) =>
+        minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60} min";
+
+    /// <summary>What is wrong with a shift to plan, in the form's order, or nothing.</summary>
+    /// <param name="member">The staff member chosen, or null when none is (or they aren't at this centre).</param>
+    /// <param name="sameDay">Their other shifts that day.</param>
+    public static IReadOnlyList<string> Check(ShiftInput input, StaffMember? member, IReadOnlyCollection<ShiftRow> sameDay, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(sameDay);
+        var problems = new List<string>();
+        if (member is null)
+        {
+            problems.Add("Choose who works.");
+        }
+        if (input.Day is not { } day)
+        {
+            problems.Add("Choose the day.");
+        }
+        else if (day < today)
+        {
+            problems.Add("That day has passed: plan from today on.");
+        }
+        else if (day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
+            problems.Add("Choose a weekday.");
+        }
+        else if (member is not null && (member.StartDate > day || member.EndDate < day))
+        {
+            problems.Add($"{member.FullName} doesn't work here on {PlannerRules.Day(day)}.");
+        }
+        if (input.StartsAt is not { } starts || input.EndsAt is not { } ends)
+        {
+            problems.Add("Enter when the shift starts and ends.");
+            return problems;
+        }
+        if (starts >= ends)
+        {
+            problems.Add("The shift must start before it ends.");
+            return problems;
+        }
+        if (input.BreakMinutes is not { } breakMinutes || breakMinutes < 0 || breakMinutes >= (ends - starts).TotalMinutes)
+        {
+            problems.Add("The break must be 0 or more minutes, and shorter than the shift.");
+        }
+        if (member is not null && sameDay.FirstOrDefault(s => s.StartsAt < ends && starts < s.EndsAt) is { } overlap)
+        {
+            problems.Add($"{member.FullName} already works {Time(overlap.StartsAt)} to {Time(overlap.EndsAt)} that day.");
+        }
+        return problems;
+    }
+}
+
+/// <summary>
+/// Staff schedules (Milestone 3.4, task 2): the centre's managers (owners, regional managers and
+/// directors, as for staff records, <see cref="StaffAccess"/>) plan a week of shifts, Monday to
+/// Friday, as the planner does (weekends are a known gap). Rows go through the tenant-scoped
+/// context, so they stay in the organisation and land in the audit log.
+/// </summary>
+public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time)
+{
+    public const string CentreNotFound = "That centre wasn't found.";
+
+    public const string ShiftNotFound = "That shift wasn't found.";
+
+    public const string ShiftPassed = "That shift's day has passed, so it stays as it was.";
+
+    /// <summary>The centres whose schedule the person builds, by name.</summary>
+    public async Task<IReadOnlyList<ScheduleCentre>> CentresAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centres = await db.Centres.AsNoTracking().Select(c => new { c.Id, c.Name }).ToListAsync(cancellationToken);
+        return centres.Where(c => StaffAccess.CanManage(currentUser.User, c.Id))
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(c => new ScheduleCentre(c.Id, c.Name))
+            .ToList();
+    }
+
+    /// <summary>
+    /// A centre's week, the one <paramref name="day"/> is in (next week when null, as schedules are
+    /// built ahead), or null when the centre isn't the person's to schedule.
+    /// </summary>
+    public async Task<ScheduleWeek?> WeekAsync(Guid centreId, DateOnly? day, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await CentreAsync(db, centreId, cancellationToken);
+        if (centre is null)
+        {
+            return null;
+        }
+        var today = TodayAt(centre.TimeZoneId);
+        var monday = PlannerRules.MondayOf(day ?? today.AddDays(7));
+        var friday = monday.AddDays(PlannerRules.DaysShown - 1);
+        var rooms = await db.Rooms.AsNoTracking().Where(r => r.CentreId == centreId)
+            .OrderBy(r => r.Name)
+            .Select(r => new ScheduleRoom(r.Id, r.Name))
+            .ToListAsync(cancellationToken);
+        var shifts = await ShiftsAsync(db, centreId, monday, friday, cancellationToken);
+        var staff = await db.Staff.AsNoTracking()
+            .Where(s => s.CentreId == centreId && (s.StartDate == null || s.StartDate <= friday) && (s.EndDate == null || s.EndDate >= monday))
+            .Select(s => new { s.Id, s.FullName, s.Kind })
+            .ToListAsync(cancellationToken);
+        // Anyone with a shift that week is listed, even if their dates changed since.
+        var listed = staff.Select(s => s.Id).ToHashSet();
+        var others = shifts.Where(s => !listed.Contains(s.StaffId)).Select(s => s.StaffId).Distinct().ToList();
+        if (others.Count > 0)
+        {
+            staff.AddRange(await db.Staff.AsNoTracking().Where(s => others.Contains(s.Id)).Select(s => new { s.Id, s.FullName, s.Kind }).ToListAsync(cancellationToken));
+        }
+        return new ScheduleWeek(centreId, centre.Name, monday, today,
+            Enumerable.Range(0, PlannerRules.DaysShown).Select(monday.AddDays).ToList(),
+            rooms,
+            staff.OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
+                .Select(s => new ScheduleStaff(s.Id, s.FullName, s.Kind, shifts.Where(x => x.StaffId == s.Id).OrderBy(x => x.Day).ThenBy(x => x.StartsAt).ToList()))
+                .ToList());
+    }
+
+    /// <summary>Plans a shift at a centre. Nothing when saved; otherwise what is wrong.</summary>
+    public async Task<IReadOnlyList<string>> AddAsync(Guid centreId, ShiftInput input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await CentreAsync(db, centreId, cancellationToken);
+        if (centre is null)
+        {
+            return [CentreNotFound];
+        }
+        var member = input.StaffId is { } staffId
+            ? await db.Staff.AsNoTracking().SingleOrDefaultAsync(s => s.Id == staffId && s.CentreId == centreId, cancellationToken)
+            : null;
+        var problems = new List<string>();
+        if (input.RoomId is { } roomId && !await db.Rooms.AnyAsync(r => r.Id == roomId && r.CentreId == centreId, cancellationToken))
+        {
+            problems.Add("Choose a room at this centre, or no room.");
+        }
+        var sameDay = member is not null && input.Day is { } day
+            ? (await ShiftsAsync(db, centreId, day, day, cancellationToken)).Where(s => s.StaffId == member.Id).ToList()
+            : [];
+        problems.InsertRange(0, ScheduleRules.Check(input, member, sameDay, TodayAt(centre.TimeZoneId)));
+        if (problems.Count > 0)
+        {
+            return problems;
+        }
+        db.StaffShifts.Add(new StaffShift
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = centre.OrganisationId,
+            CentreId = centreId,
+            StaffMemberId = member!.Id,
+            RoomId = input.RoomId,
+            Day = input.Day!.Value,
+            StartsAt = input.StartsAt!.Value,
+            EndsAt = input.EndsAt!.Value,
+            BreakMinutes = input.BreakMinutes!.Value,
+            PlannedAtUtc = time.GetUtcNow(),
+            PlannedByName = NameOf(),
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return [];
+    }
+
+    /// <summary>Takes a shift off the schedule. Null when done; otherwise why not.</summary>
+    public async Task<string?> RemoveAsync(Guid shiftId, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var shift = await db.StaffShifts.SingleOrDefaultAsync(s => s.Id == shiftId, cancellationToken);
+        if (shift is null || await CentreAsync(db, shift.CentreId, cancellationToken) is not { } centre)
+        {
+            return ShiftNotFound;
+        }
+        if (shift.Day < TodayAt(centre.TimeZoneId))
+        {
+            return ShiftPassed;
+        }
+        db.StaffShifts.Remove(shift);
+        await db.SaveChangesAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>
+    /// Copies the week before's shifts into the week <paramref name="monday"/> starts, for the days
+    /// from today on, for staff still working there that day and with no shift that day yet. The
+    /// number of shifts copied, or null when the centre isn't the person's to schedule.
+    /// </summary>
+    public async Task<int?> CopyWeekBeforeAsync(Guid centreId, DateOnly monday, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await CentreAsync(db, centreId, cancellationToken);
+        if (centre is null)
+        {
+            return null;
+        }
+        monday = PlannerRules.MondayOf(monday);
+        var friday = monday.AddDays(PlannerRules.DaysShown - 1);
+        var today = TodayAt(centre.TimeZoneId);
+        var before = await db.StaffShifts.AsNoTracking()
+            .Where(s => s.CentreId == centreId && s.Day >= monday.AddDays(-7) && s.Day <= friday.AddDays(-7))
+            .ToListAsync(cancellationToken);
+        var taken = (await db.StaffShifts.AsNoTracking()
+                .Where(s => s.CentreId == centreId && s.Day >= monday && s.Day <= friday)
+                .Select(s => new { s.StaffMemberId, s.Day })
+                .ToListAsync(cancellationToken))
+            .Select(s => (s.StaffMemberId, s.Day))
+            .ToHashSet();
+        var staff = await db.Staff.AsNoTracking().Where(s => s.CentreId == centreId)
+            .ToDictionaryAsync(s => s.Id, s => (s.StartDate, s.EndDate), cancellationToken);
+        var now = time.GetUtcNow();
+        var name = NameOf();
+        var copied = 0;
+        foreach (var shift in before)
+        {
+            var day = shift.Day.AddDays(7);
+            if (day < today || taken.Contains((shift.StaffMemberId, day))
+                || !staff.TryGetValue(shift.StaffMemberId, out var dates) || dates.StartDate > day || dates.EndDate < day)
+            {
+                continue;
+            }
+            db.StaffShifts.Add(new StaffShift
+            {
+                Id = Guid.NewGuid(),
+                OrganisationId = shift.OrganisationId,
+                CentreId = centreId,
+                StaffMemberId = shift.StaffMemberId,
+                RoomId = shift.RoomId,
+                Day = day,
+                StartsAt = shift.StartsAt,
+                EndsAt = shift.EndsAt,
+                BreakMinutes = shift.BreakMinutes,
+                PlannedAtUtc = now,
+                PlannedByName = name,
+            });
+            copied++;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return copied;
+    }
+
+    /// <summary>A centre's shifts from one day to another, with their rooms' names.</summary>
+    internal static async Task<List<ShiftRow>> ShiftsAsync(AlagaDbContext db, Guid centreId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var rooms = await db.Rooms.AsNoTracking().Where(r => r.CentreId == centreId).ToDictionaryAsync(r => r.Id, r => r.Name, cancellationToken);
+        return (await db.StaffShifts.AsNoTracking()
+                .Where(s => s.CentreId == centreId && s.Day >= from && s.Day <= to)
+                .ToListAsync(cancellationToken))
+            .Select(s => new ShiftRow(s.Id, s.StaffMemberId, s.RoomId, s.RoomId is { } id ? rooms.GetValueOrDefault(id) : null,
+                s.Day, s.StartsAt, s.EndsAt, s.BreakMinutes))
+            .ToList();
+    }
+
+    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId);
+
+    private async Task<CentreRow?> CentreAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
+    {
+        var centre = await db.Centres.AsNoTracking()
+            .Where(c => c.Id == centreId)
+            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId))
+            .SingleOrDefaultAsync(cancellationToken);
+        return centre is not null && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
+    }
+
+    private DateOnly TodayAt(string timeZoneId) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+
+    private string NameOf()
+    {
+        var name = AlagaClaims.DisplayNameOf(currentUser.User);
+        name = string.IsNullOrWhiteSpace(name) ? "A staff member" : name.Trim();
+        return name.Length <= StaffShift.MaxNameLength ? name : name[..StaffShift.MaxNameLength];
+    }
+}

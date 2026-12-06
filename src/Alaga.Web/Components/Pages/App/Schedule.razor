@@ -1,0 +1,281 @@
+@page "/app/schedule"
+@attribute [Authorize(Policy = AppAreas.SchedulePolicy)]
+@using Alaga.Web.Planner
+@using Alaga.Web.Schedule
+@inject ScheduleService ScheduleData
+
+@* Milestone 3.4, task 2: the staff schedule. The centre's managers plan each staff member's
+   shifts, Monday to Friday, in a room or in none, with an unpaid break, and see each person's
+   hours for the week. It opens on next week, as schedules are built ahead. *@
+
+<PageTitle>Schedule · @Product.Name</PageTitle>
+<h1>Schedule</h1>
+
+@if (centres is null)
+{
+    <p>Loading…</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="schedule-no-centres">There are no centres whose schedule you build.</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="schedule-controls">
+            <label for="schedule-centre">Centre</label>
+            <select id="schedule-centre" value="@centreId" @onchange="e => ChooseCentreAsync(e.Value?.ToString())" disabled="@busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        </div>
+    }
+
+    @if (week is not null)
+    {
+        <section aria-labelledby="schedule-heading" data-testid="schedule-week">
+            <h2 id="schedule-heading" data-testid="schedule-heading">@week.CentreName: @PlannerRules.WeekOf(week.Monday)</h2>
+            <div class="schedule-weeks">
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(-7))" disabled="@busy">← Week before</button>
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Today)" disabled="@busy">This week</button>
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Today.AddDays(7))" disabled="@busy">Next week</button>
+                <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(7))" disabled="@busy">Week after →</button>
+                <button type="button" class="secondary" @onclick="CopyAsync" disabled="@busy">Copy the week before's shifts</button>
+            </div>
+            @if (status is not null)
+            {
+                <p class="notice" role="status" data-testid="schedule-status">@status</p>
+            }
+
+            @if (week.Staff.Count == 0)
+            {
+                <p data-testid="schedule-no-staff">No staff work here this week. Add them on Staff.</p>
+            }
+            else
+            {
+                <div class="schedule-table-wrap">
+                    <table class="schedule-table" data-testid="schedule-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Staff member</th>
+                                @foreach (var day in week.Days)
+                                {
+                                    <th scope="col" class="@(day == week.Today ? "today" : null)">@PlannerRules.Day(day)</th>
+                                }
+                                <th scope="col">Hours</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var member in week.Staff)
+                            {
+                                <tr data-testid="schedule-row">
+                                    <th scope="row" data-testid="schedule-staff">@member.FullName</th>
+                                    @foreach (var day in week.Days)
+                                    {
+                                        <td data-testid="schedule-cell" aria-label="@($"{member.FullName}, {PlannerRules.Day(day)}")">
+                                            @foreach (var shift in member.Shifts.Where(s => s.Day == day))
+                                            {
+                                                <div class="shift" data-testid="schedule-shift">
+                                                    <span data-testid="schedule-shift-text">@shift.Text</span>
+                                                    @if (day >= week.Today)
+                                                    {
+                                                        <button type="button" class="link" @onclick="() => RemoveAsync(shift.Id)" disabled="@busy"
+                                                                aria-label="@($"Remove {member.FullName}'s shift on {PlannerRules.Day(day)}")">Remove</button>
+                                                    }
+                                                </div>
+                                            }
+                                        </td>
+                                    }
+                                    <td data-testid="schedule-hours">@ScheduleRules.Hours(member.Minutes)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>Add a shift</h3>
+                <div class="schedule-form" data-testid="schedule-form">
+                    <label for="schedule-staff">Who</label>
+                    <select id="schedule-staff" value="@staffId" @onchange="e => staffId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@busy">
+                        <option value="">Choose…</option>
+                        @foreach (var member in week.Staff)
+                        {
+                            <option value="@member.Id">@member.FullName</option>
+                        }
+                    </select>
+                    <label for="schedule-day">Day</label>
+                    <select id="schedule-day" value="@DayText(day)" @onchange="e => day = DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null" disabled="@busy">
+                        <option value="">Choose…</option>
+                        @foreach (var option in week.Days.Where(d => d >= week.Today))
+                        {
+                            <option value="@DayText(option)">@PlannerRules.Day(option)</option>
+                        }
+                    </select>
+                    <label for="schedule-room">Room</label>
+                    <select id="schedule-room" value="@(roomId?.ToString() ?? "")" @onchange="e => roomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@busy">
+                        <option value="">No room (doesn't count toward a room's ratio)</option>
+                        @foreach (var room in week.Rooms)
+                        {
+                            <option value="@room.Id">@room.Name</option>
+                        }
+                    </select>
+                    <label for="schedule-starts">Starts</label>
+                    <input id="schedule-starts" type="time" value="@TimeText(startsAt)" @onchange="e => startsAt = ParseTime(e.Value)" disabled="@busy" />
+                    <label for="schedule-ends">Ends</label>
+                    <input id="schedule-ends" type="time" value="@TimeText(endsAt)" @onchange="e => endsAt = ParseTime(e.Value)" disabled="@busy" />
+                    <label for="schedule-break">Unpaid break, in minutes</label>
+                    <input id="schedule-break" type="number" min="0" step="5" value="@breakMinutes" @onchange="e => breakMinutes = int.TryParse(e.Value?.ToString(), out var m) ? m : null" disabled="@busy" />
+                    @if (problems.Count > 0)
+                    {
+                        <ul class="error" role="alert" data-testid="schedule-problems">
+                            @foreach (var problem in problems)
+                            {
+                                <li>@problem</li>
+                            }
+                        </ul>
+                    }
+                    <div class="actions">
+                        <button type="button" @onclick="AddAsync" disabled="@busy">Add the shift</button>
+                    </div>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<ScheduleCentre>? centres;
+    private Guid? centreId;
+    private ScheduleWeek? week;
+    private bool busy;
+    private string? status;
+
+    private Guid? staffId;
+    private DateOnly? day;
+    private Guid? roomId;
+    private TimeOnly? startsAt;
+    private TimeOnly? endsAt;
+    private int? breakMinutes = 30;
+    private IReadOnlyList<string> problems = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        centres = await ScheduleData.CentresAsync();
+        centreId = centres.FirstOrDefault()?.Id;
+        if (centreId is { } id)
+        {
+            week = await ScheduleData.WeekAsync(id, day: null);
+        }
+    }
+
+    private async Task ChooseCentreAsync(string? value)
+    {
+        if (Guid.TryParse(value, out var id))
+        {
+            centreId = id;
+            week = await ScheduleData.WeekAsync(id, week?.Monday);
+            roomId = null;
+            Clear();
+        }
+    }
+
+    private async Task ChooseWeekAsync(DateOnly anyDay)
+    {
+        if (centreId is { } id)
+        {
+            week = await ScheduleData.WeekAsync(id, anyDay);
+            Clear();
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        if (centreId is not { } id || week is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var input = new ShiftInput(staffId, day, roomId, startsAt, endsAt, breakMinutes);
+            problems = await ScheduleData.AddAsync(id, input);
+            if (problems.Count == 0)
+            {
+                var name = week.Staff.FirstOrDefault(s => s.Id == staffId)?.FullName;
+                status = $"Added {name}'s shift on {PlannerRules.Day(day!.Value)}.";
+                week = await ScheduleData.WeekAsync(id, week.Monday);
+                // Keep the room and times for the next shift, which is often the same.
+                staffId = null;
+            }
+            else
+            {
+                status = null;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RemoveAsync(Guid shiftId)
+    {
+        if (centreId is not { } id || week is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            status = await ScheduleData.RemoveAsync(shiftId) ?? "Removed the shift.";
+            week = await ScheduleData.WeekAsync(id, week.Monday);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        if (centreId is not { } id || week is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var copied = await ScheduleData.CopyWeekBeforeAsync(id, week.Monday);
+            status = copied switch
+            {
+                null => ScheduleService.CentreNotFound,
+                0 => "Nothing to copy: the week before has no shifts for days still to come that aren't planned already.",
+                1 => "Copied 1 shift from the week before.",
+                _ => $"Copied {copied} shifts from the week before.",
+            };
+            week = await ScheduleData.WeekAsync(id, week.Monday);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Clear()
+    {
+        status = null;
+        problems = [];
+        staffId = null;
+        day = null;
+    }
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+    private static string TimeText(TimeOnly? value) => value?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+    private static TimeOnly? ParseTime(object? value) =>
+        TimeOnly.TryParseExact(value?.ToString(), ["HH:mm", "HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var t) ? t : null;
+}

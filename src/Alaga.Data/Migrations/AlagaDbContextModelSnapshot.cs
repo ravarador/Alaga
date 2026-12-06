@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206071428_ChildSchedules";
+    public override string LastMigrationId => "20261206073525_StaffShifts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2726,6 +2726,63 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Staff");
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.StaffShift", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("BreakMinutes")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date");
+
+                b.Property<TimeOnly>("EndsAt")
+                    .HasColumnType("time");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("PlannedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PlannedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("RoomId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("StaffMemberId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<TimeOnly>("StartsAt")
+                    .HasColumnType("time");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "Day");
+
+                b.HasIndex("CentreId", "RoomId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "StaffMemberId");
+
+                b.HasIndex("StaffMemberId", "Day");
+
+                b.ToTable("StaffShifts", t =>
+                    {
+                        t.HasCheckConstraint("CK_StaffShifts_PlannedByName", "LEN([PlannedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_StaffShifts_Times", "[StartsAt] < [EndsAt] AND [BreakMinutes] >= 0 AND [BreakMinutes] < DATEDIFF(MINUTE, [StartsAt], [EndsAt])");
+                    });
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.SupplyAlertSend", b =>
             {
                 b.Property<Guid>("Id")
@@ -3818,6 +3875,35 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Centre");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.StaffShift", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Room", null)
+                    .WithMany()
+                    .HasForeignKey("CentreId", "RoomId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.StaffMember", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "StaffMemberId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.SupplyAlertSend", b =>

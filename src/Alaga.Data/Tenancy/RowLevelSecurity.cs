@@ -66,6 +66,7 @@ public static class RowLevelSecurity
         ("ImmunizationRecords", "OrganisationId"),
         ("StaffCredentials", "OrganisationId"),
         ("ChildSchedules", "OrganisationId"),
+        ("StaffShifts", "OrganisationId"),
         ("Observations", "OrganisationId"),
         ("ObservationChildren", "OrganisationId"),
         ("PlannedActivities", "OrganisationId"),
