@@ -114,3 +114,10 @@ details summary {
     cursor: pointer;
     margin-bottom: 0.5rem;
 }
+
+/* Milestone 3.3, task 2: staff with a credential that needs attention. */
+.credential-summary {
+    border-left: 4px solid #bf8700;
+    background: #fff8c5;
+    padding: 0.4rem 0.75rem;
+}

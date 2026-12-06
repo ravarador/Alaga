@@ -5,7 +5,9 @@
 @using Alaga.Web.Identity
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.EntityFrameworkCore
+@using Alaga.Web.Staff
 @inject IDbContextFactory<AlagaDbContext> DbFactory
+@inject StaffCredentialService CredentialData
 
 <PageTitle>Today · @Product.Name</PageTitle>
 
@@ -18,6 +20,25 @@
         <p data-testid="no-organisation">Your account isn't part of any organisation yet.</p>
     }
 </AuthorizeView>
+
+@if (credentialAlerts.Count > 0)
+{
+    @* Milestone 3.3, task 2: the director's alert for staff credentials missing, overdue or due
+       within 30 days. Only those who manage staff get any. *@
+    <section class="home-alert" aria-labelledby="credential-alerts-heading" data-testid="home-credential-alerts">
+        <h2 id="credential-alerts-heading">Staff credentials to follow up</h2>
+        <ul>
+            @foreach (var alert in credentialAlerts)
+            {
+                <li data-testid="home-credential-alert">
+                    <a href="@($"/app/staff/{alert.StaffId}")">@alert.FullName</a>
+                    <span class="muted">(@alert.CentreName)</span>:
+                    @string.Join("; ", alert.Flagged.Select(f => f.Flag))
+                </li>
+            }
+        </ul>
+    </section>
+}
 
 @if (centres is { Count: > 0 })
 {
@@ -32,11 +53,13 @@
 
 @code {
     private List<string>? centres;
+    private IReadOnlyList<StaffCredentialAlert> credentialAlerts = [];
 
     protected override async Task OnInitializedAsync()
     {
         // Read through the signed-in person's tenant scope: only their organisation's centres come back.
         await using var db = await DbFactory.CreateDbContextAsync();
         centres = await db.Centres.AsNoTracking().OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
+        credentialAlerts = await CredentialData.AlertsAsync();
     }
 }
