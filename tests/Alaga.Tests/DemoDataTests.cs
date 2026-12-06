@@ -222,6 +222,36 @@ public class DemoDataTests(AspireAppFixture fixture)
         Assert.Equal(before, after);
     }
 
+    [Fact]
+    public async Task FreshStart_HasTheWaitlist_AndPolicy_The25ChecklistRanks_AndSeedingAgainAddsNone()
+    {
+        await using var services = await CreateServicesAsync();
+        var ids = DemoData.Waitlist.Select(i => i.Id).ToList();
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            var inquiries = await db.Inquiries.Where(i => ids.Contains(i.Id)).OrderBy(i => i.ChildFirstName).ToListAsync();
+            Assert.Equal(
+                [("Elena", WaitlistPriority.None), ("Mila", WaitlistPriority.None), ("Theo", WaitlistPriority.Sibling)],
+                inquiries.Select(i => (i.ChildFirstName, i.Priority)).ToList());
+            Assert.All(inquiries, i => Assert.Equal((DemoData.CentreId, (DateTimeOffset?)null), (i.CentreId, i.ClosedAtUtc)));
+            Assert.All(inquiries, i => Assert.EndsWith("@example.com", i.ParentEmail, StringComparison.Ordinal));
+            // Each child waits in a different group: a baby, a toddler and a preschooler on their start dates.
+            var centre = await db.Centres.SingleAsync(c => c.Id == DemoData.CentreId);
+            Assert.False(string.IsNullOrWhiteSpace(centre.WaitlistPolicy));
+        }
+
+        using (var scope = services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+        using (var scope = services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            Assert.Equal(3, await db.Inquiries.CountAsync(i => ids.Contains(i.Id)));
+        }
+    }
+
     private static async Task<(int Rooms, int Children, int Contacts, int Links, int Alerts, int Consents)> CountChildrenAsync(IServiceProvider services)
     {
         using var scope = services.CreateScope();

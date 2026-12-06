@@ -26,6 +26,7 @@ public class DemoDataSeeder(
             DemoData.SecondOrganisationLogins, cancellationToken);
         await SeedRoomsAndChildrenAsync(cancellationToken);
         await SeedStaffAsync(cancellationToken);
+        await SeedWaitlistAsync(cancellationToken);
 
         logger.LogInformation("Demo data is in place; added {Count} test logins", added);
     }
@@ -109,6 +110,46 @@ public class DemoDataSeeder(
 
         await db.SaveChangesAsync(cancellationToken);
         return added;
+    }
+
+    /// <summary>
+    /// The demo centre's waitlist (Milestone 2.5, task 6): its policy, only where the centre has none
+    /// (a policy written on Enrollment is kept), and each <see cref="DemoData.Waitlist"/> inquiry
+    /// whose id is missing. The inquiries have no link for the family, since none was emailed.
+    /// </summary>
+    private async Task SeedWaitlistAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+        var centre = await db.Centres.FindAsync([DemoData.CentreId], cancellationToken);
+        if (centre is not null && string.IsNullOrWhiteSpace(centre.WaitlistPolicy))
+        {
+            centre.WaitlistPolicy = DemoData.WaitlistPolicy;
+        }
+        foreach (var inquiry in DemoData.Waitlist)
+        {
+            if (await db.Inquiries.FindAsync([inquiry.Id], cancellationToken) is not null)
+            {
+                continue;
+            }
+            db.Inquiries.Add(new Inquiry
+            {
+                Id = inquiry.Id,
+                OrganisationId = DemoData.OrganisationId,
+                CentreId = DemoData.CentreId,
+                ChildFirstName = inquiry.ChildFirstName,
+                ChildLastName = inquiry.ChildLastName,
+                ChildDateOfBirth = today.AddMonths(-inquiry.AgeInMonths),
+                WantedStartDate = today.AddMonths(inquiry.StartsInMonths),
+                Days = inquiry.Days,
+                ParentName = inquiry.ParentName,
+                ParentEmail = inquiry.ParentEmail,
+                Notes = inquiry.Notes,
+                Priority = inquiry.Priority,
+                ReceivedAtUtc = now.AddDays(-inquiry.AskedDaysAgo),
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

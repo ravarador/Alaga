@@ -151,6 +151,38 @@ public static class DemoData
     ];
 
     /// <summary>
+    /// A child on the demo centre's waitlist (Milestone 2.5, task 6), so the waitlist has something
+    /// to rank before anyone sends an inquiry. Ages and dates count from the day the demo data is
+    /// added, so they drift as time passes, like the demo children's. The parents' addresses are
+    /// at example.com, which takes no mail: send an offer to an inquiry of your own instead.
+    /// </summary>
+    public sealed record DemoInquiry(
+        Guid Id, string ChildFirstName, string ChildLastName, int AgeInMonths, int StartsInMonths, int AskedDaysAgo,
+        CareDays Days, string ParentName, string ParentEmail, WaitlistPriority Priority, string? Notes);
+
+    /// <summary>
+    /// The demo waitlist: a baby in the infant group, Amir's younger brother in the toddler group
+    /// with a sibling priority (so he is first though he asked after others), and a preschooler.
+    /// None is in the same group as another, and none in the infant group has a priority, so
+    /// tests that add their own children to a group find them where they expect.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoInquiry> Waitlist =
+    [
+        new(new("0a1a6a00-0000-4000-8000-000000005001"), "Mila", "Kowalczyk", 4, 3, 3, CareDays.Weekdays,
+            "Ewa Kowalczyk", "ewa.kowalczyk@example.com", WaitlistPriority.None, "Back to work in the spring."),
+        new(new("0a1a6a00-0000-4000-8000-000000005002"), "Theo", "Haddad", 15, 4, 10, CareDays.Monday | CareDays.Tuesday | CareDays.Wednesday,
+            "Nadia Haddad", "nadia.haddad@example.com", WaitlistPriority.Sibling, "Amir's younger brother."),
+        new(new("0a1a6a00-0000-4000-8000-000000005003"), "Elena", "Petrova", 38, 2, 20, CareDays.Weekdays,
+            "Ivan Petrov", "ivan.petrov@example.com", WaitlistPriority.None, null),
+    ];
+
+    /// <summary>The demo centre's waitlist policy, which O. Reg. 137/15, s. 75.1(2)(a) requires a centre to have.</summary>
+    public const string WaitlistPolicy =
+        "Brothers and sisters of children already at Sunrise Main Street, and children of our staff, are offered a place first. "
+        + "Everyone else is offered a place in the order they asked, as a place opens in their child's age group. "
+        + "There is no fee to join or stay on the waitlist. Use the link in your email to see your child's place at any time.";
+
+    /// <summary>
     /// A second, separate organisation, so a tester can check that one organisation never sees
     /// another's data (Milestone 0.3 checklist). It has one centre and one owner login.
     /// </summary>
