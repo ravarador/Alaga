@@ -76,6 +76,8 @@ public static class RowLevelSecurity
         ("EmergencyRollCalls", "OrganisationId"),
         ("EmergencyRollCallEntries", "OrganisationId"),
         ("SafetyDrills", "OrganisationId"),
+        ("Hazards", "OrganisationId"),
+        ("HazardSteps", "OrganisationId"),
         ("Observations", "OrganisationId"),
         ("ObservationChildren", "OrganisationId"),
         ("PlannedActivities", "OrganisationId"),

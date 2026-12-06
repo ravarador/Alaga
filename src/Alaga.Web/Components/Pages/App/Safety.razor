@@ -6,6 +6,7 @@
 @inject SeriousOccurrenceService Occurrences
 @inject RollCallService RollCalls
 @inject DrillService Drills
+@inject HazardService Hazards
 @inject NavigationManager Navigation
 
 @* Milestone 3.5, task 1: serious occurrences (O. Reg. 137/15, s. 38). The centre's managers start
@@ -269,6 +270,78 @@ else
             }
         </section>
     }
+    @if (hazards is not null)
+    {
+        @* Task 5: the hazard register (O. Reg. 137/15, s. 24.3, from January 1, 2027). *@
+        <section aria-labelledby="hazards-heading" data-testid="safety-hazards">
+            <h2 id="hazards-heading">Hazards</h2>
+            <p class="optional">
+                From January 1, 2027, a centre makes best efforts to remove or reduce the risk of hazards, and tells the families of enrolled
+                children about a hazard and the steps taken, unless it is a common one managed by standard safety measures
+                (O. Reg. 137/15, s. 24.3).
+            </p>
+            @if (hazards.Open.Count == 0)
+            {
+                <p class="muted" data-testid="safety-no-hazards">No hazards open.</p>
+            }
+            else
+            {
+                <ul class="occurrences">
+                    @foreach (var row in hazards.Open)
+                    {
+                        <li class="@(row.Notice is HazardNotice.Due ? "overdue" : "")" data-testid="safety-hazard">
+                            <a href="/app/safety/hazards/@row.Id">@row.Location</a>, found @HazardRules.Day(row.FoundOn).
+                            <span>@row.Description</span>
+                            <span class="muted" data-testid="safety-hazard-notice">@HazardNoticeShort(row.Notice)</span>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (hazards.Removed.Count > 0)
+            {
+                <details data-testid="safety-removed-hazards">
+                    <summary>Removed hazards (@hazards.Removed.Count)</summary>
+                    <ul>
+                        @foreach (var row in hazards.Removed)
+                        {
+                            <li data-testid="safety-removed-hazard">
+                                <a href="/app/safety/hazards/@row.Id">@row.Location</a>, found @HazardRules.Day(row.FoundOn), removed @HazardRules.Day(row.RemovedOn!.Value).
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+
+            <h3>Record a hazard</h3>
+            <div class="occurrence-form" data-testid="safety-hazard-form">
+                <label for="hazard-location">Where it is</label>
+                <input id="hazard-location" value="@hazardLocation" @onchange="e => hazardLocation = e.Value?.ToString()" maxlength="@Hazard.MaxLocationLength"
+                       placeholder="Outdoor play space, by the north gate" disabled="@busy" />
+                <label for="hazard-description">What the hazard is</label>
+                <textarea id="hazard-description" rows="3" maxlength="@Hazard.MaxDescriptionLength" @bind="hazardDescription" disabled="@busy"></textarea>
+                <label for="hazard-steps">What has been or will be done</label>
+                <textarea id="hazard-steps" rows="3" maxlength="@Hazard.MaxStepsLength" @bind="hazardSteps" disabled="@busy"></textarea>
+                <label for="hazard-found">Day found</label>
+                <input id="hazard-found" type="date" value="@DayText(hazardFound)" @onchange="e => hazardFound = ParseDay(e.Value)" disabled="@busy" />
+                <label class="check">
+                    <input type="checkbox" checked="@hazardCommon" @onchange="e => hazardCommon = e.Value is true" disabled="@busy" />
+                    A common hazard managed by standard safety measures (such as cleaning products locked away or outlet covers): the families don't need to be told
+                </label>
+                @if (hazardProblems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="safety-hazard-problems">
+                        @foreach (var problem in hazardProblems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="RecordHazardAsync" disabled="@busy">Record the hazard</button>
+                </div>
+            </div>
+        </section>
+    }
 }
 
 @code {
@@ -279,6 +352,13 @@ else
     private string? rollCallReason;
     private IReadOnlyList<string> rollCallProblems = [];
     private CentreDrills? drills;
+    private CentreHazards? hazards;
+    private string? hazardLocation;
+    private string? hazardDescription;
+    private string? hazardSteps;
+    private DateOnly? hazardFound;
+    private bool hazardCommon;
+    private IReadOnlyList<string> hazardProblems = [];
     private SafetyDrillKind? drillKind;
     private DateOnly? drillDay;
     private TimeOnly? drillAt;
@@ -323,6 +403,11 @@ else
         list = centreId is { } id ? await Occurrences.ListAsync(id) : null;
         rollCalls = centreId is { } centre ? await RollCalls.ListAsync(centre) : null;
         drills = centreId is { } drillCentre ? await Drills.LogAsync(drillCentre) : null;
+        hazards = centreId is { } hazardCentre ? await Hazards.ListAsync(hazardCentre) : null;
+        if (hazards is not null)
+        {
+            hazardFound ??= hazards.Today;
+        }
         if (drills is not null)
         {
             drillDay ??= drills.Today;
@@ -358,6 +443,37 @@ else
             busy = false;
         }
     }
+
+    private async Task RecordHazardAsync()
+    {
+        if (hazards is null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var (id, refused) = await Hazards.RecordAsync(hazards.CentreId,
+                new HazardInput(hazardLocation, hazardDescription, hazardSteps, hazardCommon, hazardFound));
+            hazardProblems = refused;
+            if (id is { } recorded)
+            {
+                Navigation.NavigateTo($"/app/safety/hazards/{recorded}");
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string HazardNoticeShort(HazardNotice notice) => notice switch
+    {
+        HazardNotice.Told => "Families told.",
+        HazardNotice.NotNeeded => "Common hazard: families needn't be told.",
+        HazardNotice.NotYetRequired => "Families not told (required from January 1, 2027).",
+        _ => "Families not told yet.",
+    };
 
     private void ChangeDrillKind(ChangeEventArgs e)
     {

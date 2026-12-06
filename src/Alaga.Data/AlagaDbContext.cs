@@ -125,6 +125,10 @@ public class AlagaDbContext(
 
     public DbSet<SafetyDrill> SafetyDrills => Set<SafetyDrill>();
 
+    public DbSet<Hazard> Hazards => Set<Hazard>();
+
+    public DbSet<HazardStep> HazardSteps => Set<HazardStep>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1260,6 +1264,72 @@ public class AlagaDbContext(
                 .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(e => new { e.CentreId, e.HeldAtUtc });
+        });
+
+        modelBuilder.Entity<Hazard>(entity =>
+        {
+            // Never changed or deleted: what happens next is a step (Milestone 3.5, task 5).
+            entity.ToTable("Hazards", t =>
+            {
+                t.HasTrigger("TR_Hazards_Stays");
+                t.HasCheckConstraint("CK_Hazards_Location", "LEN([Location]) > 0");
+                t.HasCheckConstraint("CK_Hazards_Description", "LEN([Description]) > 0");
+                t.HasCheckConstraint("CK_Hazards_Steps", "LEN([Steps]) > 0");
+                t.HasCheckConstraint("CK_Hazards_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Location).HasMaxLength(Hazard.MaxLocationLength);
+            entity.Property(e => e.Description).HasMaxLength(Hazard.MaxDescriptionLength);
+            entity.Property(e => e.Steps).HasMaxLength(Hazard.MaxStepsLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(Hazard.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A step names its centre and hazard together, so it can't point at another centre's hazard.
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+        });
+
+        modelBuilder.Entity<HazardStep>(entity =>
+        {
+            // Never changed or deleted (Milestone 3.5, task 5).
+            entity.ToTable("HazardSteps", t =>
+            {
+                t.HasTrigger("TR_HazardSteps_Stays");
+                t.HasCheckConstraint("CK_HazardSteps_Note", "LEN([Note]) > 0");
+                t.HasCheckConstraint("CK_HazardSteps_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Note).HasMaxLength(HazardStep.MaxNoteLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(Hazard.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Hazard>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.HazardId })
+                .HasPrincipalKey(h => new { h.CentreId, h.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The families are told once and a hazard is removed once; updates, any number.
+            entity.HasIndex(e => new { e.HazardId, e.Kind })
+                .IsUnique()
+                .HasFilter("[Kind] <> 'Update'");
         });
 
         modelBuilder.Entity<TimePunch>(entity =>

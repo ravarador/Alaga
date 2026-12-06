@@ -478,6 +478,21 @@ public static class AuditWords
                 ? ($"On the roll call: {rollCallName}", Value(changes, "RoomName", "new") is { } rollCallRoom ? [$"Room: {rollCallRoom}"] : [])
                 : ("Roll call: accounted for", Value(changes, "AccountedByName", "new") is { } accountedBy ? [$"By: {accountedBy}"] : []);
         }
+        if (entityType == "Hazard")
+        {
+            // Milestone 3.5, task 5: "Hazard recorded: Outdoor play space, north gate".
+            return ($"Hazard recorded: {Value(changes, "Location", "new") ?? "a hazard"}",
+                Value(changes, "Description", "new") is { } hazardText ? [hazardText] : []);
+        }
+        if (entityType == "HazardStep")
+        {
+            // Milestone 3.5, task 5: "Hazard: Families told", "Hazard: Update", "Hazard: Removed".
+            var hazardKind = Value(changes, "Kind", "new");
+            var hazardStep = Enum.TryParse<HazardStepKind>(hazardKind, out var parsedHazardStep)
+                ? Alaga.Web.Safety.HazardRules.StepText(parsedHazardStep)
+                : hazardKind ?? "a step";
+            return ($"Hazard: {hazardStep}", Value(changes, "Note", "new") is { } hazardNote ? [hazardNote] : []);
+        }
         if (entityType == "SafetyDrill")
         {
             // Milestone 3.5, task 4: "Drill recorded: Fire drill".
@@ -1388,6 +1403,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.EmergencyRollCalls.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "EmergencyRollCallEntry" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.EmergencyRollCallEntries.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "Hazard" or "HazardStep" => AuditWords.CentreIn(entry.Changes),
             "SafetyDrill" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.SafetyDrills.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
