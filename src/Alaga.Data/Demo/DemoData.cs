@@ -332,4 +332,64 @@ public static class DemoData
     [
         new("owner@maple.alaga.test", "Maple Owner", Role.Owner, WholeOrganisation: true),
     ];
+
+    /// <summary>
+    /// A demo staff member's usual shift (Milestone 3.4, task 7), each weekday: the room (none for
+    /// the cook), the local times, and the unpaid break.
+    /// </summary>
+    public sealed record DemoShiftPattern(int StaffIndex, DemoRoom? Room, TimeOnly StartsAt, TimeOnly EndsAt, int BreakMinutes);
+
+    /// <summary>
+    /// The demo staff's week. Six people can't cover four rooms all day: the preschool room has only
+    /// Sam, a student who doesn't count toward a ratio, and the early and late hours in Busy Bees
+    /// and Tiny Steps have one educator for rooms that need two, so the schedule's ratio check has
+    /// hours to highlight, as a real short-staffed week would.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoShiftPattern> ShiftPatterns =
+    [
+        new(0, ToddlerRoom, new(7, 0), new(15, 0), 30),
+        new(1, ToddlerRoom, new(9, 0), new(17, 30), 30),
+        new(2, InfantRoom, new(7, 30), new(15, 30), 30),
+        new(3, InfantRoom, new(9, 0), new(17, 0), 30),
+        new(4, PreschoolRoom, new(8, 30), new(12, 30), 0),
+        new(5, null, new(9, 0), new(14, 0), 0),
+    ];
+
+    /// <summary>
+    /// The id of a demo shift: <paramref name="week"/> is 0 for the week after the demo data is
+    /// made and -2 and -1 for the two weeks before the week it is made in; then the staff member
+    /// and the weekday (0 is Monday).
+    /// </summary>
+    public static Guid ShiftId(int week, int staffIndex, int weekday) =>
+        new($"0a1a6a00-0000-4000-8000-0008{week + 2:D2}{staffIndex:D2}{weekday:D4}");
+
+    /// <summary>
+    /// A demo punch in the pay period before the week the demo data is made (the two weeks, Monday
+    /// to Sunday): the staff member, the day (0 to 13 from the first Monday), the kind (0 clock
+    /// in, 1 break start, 2 break end, 3 clock out).
+    /// </summary>
+    public static Guid PunchId(int staffIndex, int day, int kind) =>
+        new($"0a1a6a00-0000-4000-8000-0009{staffIndex:D2}{day:D4}{kind:D2}");
+
+    /// <summary>
+    /// The four educators who use the time clock, and how they punched each weekday of the last pay
+    /// period: a couple of minutes either side of their shift, with the break in the middle. Liam
+    /// forgot to clock out on the first Wednesday (day 2), so Timesheets has a problem to correct.
+    /// </summary>
+    public static readonly IReadOnlyList<(int StaffIndex, TimeOnly In, TimeOnly BreakStarts, TimeOnly BreakEnds, TimeOnly Out)> PunchPatterns =
+    [
+        (0, new(6, 58), new(11, 30), new(12, 0), new(15, 2)),
+        (1, new(8, 57), new(13, 0), new(13, 30), new(17, 31)),
+        (2, new(7, 28), new(11, 0), new(11, 30), new(15, 33)),
+        (3, new(8, 59), new(12, 30), new(13, 0), new(17, 1)),
+    ];
+
+    /// <summary>The day of the last pay period on which Liam forgot to clock out.</summary>
+    public const int MissedClockOutDay = 2;
+
+    /// <summary>
+    /// Jordan's request for the Friday of the week after the demo data is made (Milestone 3.4,
+    /// task 7), waiting for the director, so the 3.4 checklist can approve it and see the gap.
+    /// </summary>
+    public static readonly Guid JordanTimeOffId = new("0a1a6a00-0000-4000-8000-000000008001");
 }

@@ -27,6 +27,7 @@ public class DemoDataSeeder(
         await SeedRoomsAndChildrenAsync(cancellationToken);
         await SeedUsualWeeksAsync(cancellationToken);
         await SeedStaffAsync(cancellationToken);
+        await SeedScheduleAsync(cancellationToken);
         await SeedWaitlistAsync(cancellationToken);
 
         logger.LogInformation("Demo data is in place; added {Count} test logins", added);
@@ -249,6 +250,116 @@ public class DemoDataSeeder(
             });
         }
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The demo staff's shifts, punches and a time off request (Milestone 3.4, task 7), each added
+    /// only if its id is missing: shifts for the week after the demo data is made and for the two
+    /// weeks before the week it is made in (the last pay period), the four educators' punches for
+    /// those two weeks, and Jordan's request for next Friday, waiting for the director.
+    /// </summary>
+    private async Task SeedScheduleAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var zoneId = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var local = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        var monday = local.AddDays(-(((int)local.DayOfWeek + 6) % 7));
+        var staff = DemoData.Staff.Select(m => m.Id).ToList();
+        var present = await db.Staff.Where(m => staff.Contains(m.Id)).Select(m => m.Id).ToListAsync(cancellationToken);
+        var rooms = await db.Rooms.Where(r => r.CentreId == DemoData.CentreId).Select(r => r.Id).ToListAsync(cancellationToken);
+
+        var shiftIds = await db.StaffShifts.Where(x => x.CentreId == DemoData.CentreId).Select(x => x.Id).ToListAsync(cancellationToken);
+        foreach (var week in new[] { -2, -1, 0 })
+        {
+            var weekMonday = monday.AddDays(7 * (week + (week == 0 ? 1 : 0)));
+            foreach (var pattern in DemoData.ShiftPatterns)
+            {
+                var member = DemoData.Staff[pattern.StaffIndex];
+                if (!present.Contains(member.Id) || (pattern.Room is { } room && !rooms.Contains(room.Id)))
+                {
+                    continue;
+                }
+                foreach (var weekday in Enumerable.Range(0, 5).Where(d => !shiftIds.Contains(DemoData.ShiftId(week, pattern.StaffIndex, d))))
+                {
+                    db.StaffShifts.Add(new StaffShift
+                    {
+                        Id = DemoData.ShiftId(week, pattern.StaffIndex, weekday),
+                        OrganisationId = DemoData.OrganisationId,
+                        CentreId = DemoData.CentreId,
+                        StaffMemberId = member.Id,
+                        RoomId = pattern.Room?.Id,
+                        Day = weekMonday.AddDays(weekday),
+                        StartsAt = pattern.StartsAt,
+                        EndsAt = pattern.EndsAt,
+                        BreakMinutes = pattern.BreakMinutes,
+                        PlannedAtUtc = now,
+                        PlannedByName = "Demo data",
+                    });
+                }
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        // The last pay period's punches, on its weekdays; the time clock's tablet is unknown.
+        var periodMonday = monday.AddDays(-14);
+        var punchIds = await db.TimePunches.Where(p => p.CentreId == DemoData.CentreId).Select(p => p.Id).ToListAsync(cancellationToken);
+        DateTimeOffset At(DateOnly day, TimeOnly time) => new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(time), zone), TimeSpan.Zero);
+        foreach (var (staffIndex, clockIn, breakStarts, breakEnds, clockOut) in DemoData.PunchPatterns)
+        {
+            var member = DemoData.Staff[staffIndex];
+            if (!present.Contains(member.Id))
+            {
+                continue;
+            }
+            foreach (var day in Enumerable.Range(0, 14).Where(d => d % 7 < 5))
+            {
+                var date = periodMonday.AddDays(day);
+                var punches = new List<(TimePunchKind Kind, TimeOnly At)>
+                {
+                    (TimePunchKind.ClockIn, clockIn), (TimePunchKind.BreakStart, breakStarts), (TimePunchKind.BreakEnd, breakEnds),
+                };
+                if (!(staffIndex == 1 && day == DemoData.MissedClockOutDay))
+                {
+                    punches.Add((TimePunchKind.ClockOut, clockOut));
+                }
+                foreach (var (kind, at) in punches.Where(p => !punchIds.Contains(DemoData.PunchId(staffIndex, day, (int)p.Kind))))
+                {
+                    db.TimePunches.Add(new TimePunch
+                    {
+                        Id = DemoData.PunchId(staffIndex, day, (int)kind),
+                        OrganisationId = DemoData.OrganisationId,
+                        CentreId = DemoData.CentreId,
+                        StaffMemberId = member.Id,
+                        Kind = kind,
+                        AtUtc = At(date, at),
+                        RecordedByName = member.FullName,
+                    });
+                }
+            }
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        // Jordan asks for next Friday off, from a tablet.
+        var jordan = DemoData.Staff[3];
+        if (present.Contains(jordan.Id) && !await db.TimeOffRequests.AnyAsync(r => r.Id == DemoData.JordanTimeOffId, cancellationToken))
+        {
+            var friday = monday.AddDays(11);
+            db.TimeOffRequests.Add(new TimeOffRequest
+            {
+                Id = DemoData.JordanTimeOffId,
+                OrganisationId = DemoData.OrganisationId,
+                CentreId = DemoData.CentreId,
+                StaffMemberId = jordan.Id,
+                FirstDay = friday,
+                LastDay = friday,
+                Note = "Medical appointment",
+                RequestedAtUtc = now,
+                RequestedByName = jordan.FullName,
+                State = TimeOffState.Requested,
+            });
+            await db.SaveChangesAsync(cancellationToken);
+        }
     }
 
     /// <summary>
