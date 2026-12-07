@@ -85,6 +85,10 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("api-status")).ToHaveTextAsync("Running");
         await Assertions.Expect(page.GetByTestId("database-status")).ToHaveTextAsync("Connected");
         await Assertions.Expect(page.GetByTestId("start-count")).ToContainTextAsync("Started once since");
+        // Milestone 4.5, task 2: the website records each minute it is up from the moment it starts.
+        await Assertions.Expect(page.GetByTestId("uptime")).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(
+            @"^(Not measured yet|\d{1,3}(\.\d{1,2})?% in the last 24 hours, \d{1,3}(\.\d{1,2})?% in the last 30 days)$"));
+        await Assertions.Expect(page.GetByTestId("uptime-measured")).ToContainTextAsync("Measured each minute");
     }
 
     [Fact]

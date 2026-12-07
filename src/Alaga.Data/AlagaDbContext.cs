@@ -54,6 +54,8 @@ public class AlagaDbContext(
 
     public DbSet<PlatformStart> PlatformStarts => Set<PlatformStart>();
 
+    public DbSet<UptimeBeat> UptimeBeats => Set<UptimeBeat>();
+
     public DbSet<DemoClockSetting> DemoClock => Set<DemoClockSetting>();
 
     public DbSet<SignUpRequest> SignUpRequests => Set<SignUpRequest>();
@@ -333,6 +335,14 @@ public class AlagaDbContext(
             entity.ToTable("PlatformStarts");
             entity.Property(e => e.BuildVersion).HasMaxLength(200);
             entity.HasIndex(e => e.StartedAtUtc);
+        });
+
+        modelBuilder.Entity<UptimeBeat>(entity =>
+        {
+            // Milestone 4.5, task 2: one row per minute the website was up. Not tenant data.
+            entity.ToTable("UptimeBeats");
+            entity.HasKey(e => e.MinuteUtc);
+            entity.Property(e => e.MinuteUtc).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<DemoClockSetting>(entity =>

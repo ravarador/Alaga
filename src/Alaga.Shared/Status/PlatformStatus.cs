@@ -4,7 +4,15 @@ namespace Alaga.Shared.Status;
 public record PlatformStatus(
     string ApiVersion,
     string Environment,
-    DatabaseStatus Database);
+    DatabaseStatus Database,
+    UptimeStatus? Uptime = null);
+
+/// <summary>The website's uptime (Milestone 4.5, task 2), as percents of whole minutes; null before any was measured.</summary>
+public record UptimeStatus(
+    DateTimeOffset? MeasuredSinceUtc,
+    DateTimeOffset? LastBeatUtc,
+    double? Last24Hours,
+    double? Last30Days);
 
 public record DatabaseStatus(
     bool Connected,
