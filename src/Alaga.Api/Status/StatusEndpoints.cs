@@ -1,5 +1,6 @@
 using System.Reflection;
 using Alaga.Data;
+using Alaga.Data.Platform;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.Api.Status;
@@ -8,7 +9,15 @@ namespace Alaga.Api.Status;
 public record PlatformStatusResponse(
     string ApiVersion,
     string Environment,
-    DatabaseStatusResponse Database);
+    DatabaseStatusResponse Database,
+    UptimeResponse? Uptime = null);
+
+/// <summary>The website's uptime (Milestone 4.5, task 2): percents of whole minutes, null before any was measured.</summary>
+public record UptimeResponse(
+    DateTimeOffset? MeasuredSinceUtc,
+    DateTimeOffset? LastBeatUtc,
+    double? Last24Hours,
+    double? Last30Days);
 
 public record DatabaseStatusResponse(
     bool Connected,
@@ -35,9 +44,11 @@ public static class StatusEndpoints
         IServiceProvider services,
         IHostEnvironment environment,
         ILoggerFactory loggerFactory,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
         DatabaseStatusResponse database;
+        UptimeResponse? uptime = null;
         try
         {
             // Resolved here, not as a parameter: without a connection string (the API started on its
@@ -49,6 +60,8 @@ public static class StatusEndpoints
             var first = await starts.OrderBy(s => s.StartedAtUtc).Select(s => (DateTimeOffset?)s.StartedAtUtc).FirstOrDefaultAsync(cancellationToken);
             var last = await starts.OrderByDescending(s => s.StartedAtUtc).Select(s => (DateTimeOffset?)s.StartedAtUtc).FirstOrDefaultAsync(cancellationToken);
             database = new DatabaseStatusResponse(true, count, first, last, null);
+            var summary = await UptimeRules.ReadAsync(db, time.GetUtcNow(), cancellationToken);
+            uptime = new UptimeResponse(summary.MeasuredSinceUtc, summary.LastBeatUtc, summary.Last24Hours, summary.Last30Days);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -56,6 +69,6 @@ public static class StatusEndpoints
             database = new DatabaseStatusResponse(false, 0, null, null, "The database could not be reached.");
         }
 
-        return new PlatformStatusResponse(ApiVersion, environment.EnvironmentName, database);
+        return new PlatformStatusResponse(ApiVersion, environment.EnvironmentName, database, uptime);
     }
 }

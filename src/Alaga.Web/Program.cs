@@ -61,6 +61,8 @@ builder.Services.AddScoped<IAuditActor, SignedInAuditActor>();
 builder.Services.AddScoped<MembershipReader>();
 builder.Services.AddScoped<SupportReader>();
 builder.Services.AddScoped<SupportService>();
+// Milestone 4.5, task 2: a beat each minute the website is up, for the status page's uptime.
+builder.Services.AddHostedService<Alaga.Web.Platform.UptimeRecorder>();
 // Only the claims factory uses it, during a request, to read the organisation chosen on this device.
 builder.Services.AddHttpContextAccessor();
 // The app's clock. Development and staging get the demo clock, which a tester can move to try

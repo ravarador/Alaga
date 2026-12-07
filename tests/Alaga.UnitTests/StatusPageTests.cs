@@ -118,6 +118,43 @@ public class StatusPageTests : BunitContext
             TimeSpan.FromSeconds(10));
     }
 
+    [Fact]
+    public void ShowsTheUptime_OverTheLastDayAndMonth()
+    {
+        // Milestone 4.5, task 2.
+        var since = new DateTimeOffset(2026, 11, 3, 19, 4, 0, TimeSpan.Zero);
+        var last = new DateTimeOffset(2026, 12, 7, 19, 30, 0, TimeSpan.Zero);
+        Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(2) with { Uptime = new UptimeStatus(since, last, 99.93, 99.5) }));
+
+        var page = Render<StatusPage>();
+
+        var uptime = page.Find("[data-testid=uptime]");
+        Assert.Equal("99.93% in the last 24 hours, 99.5% in the last 30 days", uptime.TextContent);
+        Assert.Contains("state-ok", uptime.ClassName);
+        Assert.Equal($"Measured each minute since {DisplayTime.Format(since)}; last up {DisplayTime.Format(last)}.", page.Find("[data-testid=uptime-measured]").TextContent);
+    }
+
+    [Theory]
+    [InlineData(100.0, "100% in the last 24 hours, 100% in the last 30 days", "state-ok")]
+    [InlineData(99.89, "99.89% in the last 24 hours, 100% in the last 30 days", "state-bad")]
+    [InlineData(null, "Not measured yet", "")]
+    public void TheUptime_IsGreenFrom99Point9Percent(double? day, string text, string state)
+    {
+        var uptime = new UptimeStatus(day is null ? null : DateTimeOffset.UtcNow, null, day, day is null ? null : 100.0);
+        Assert.Equal(text, StatusPage.UptimeSummary(uptime));
+        Assert.Equal(state, StatusPage.UptimeState(uptime));
+    }
+
+    [Fact]
+    public void AnApiWithoutUptime_ShowsNoUptime()
+    {
+        Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(1)));
+
+        var page = Render<StatusPage>();
+
+        Assert.Empty(page.FindAll("[data-testid=uptime]"));
+    }
+
     private static PlatformStatus ConnectedStatus(int starts) => new(
         "0.1.0+125e38c0a1b2",
         "Development",

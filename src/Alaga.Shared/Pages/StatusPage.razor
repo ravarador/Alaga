@@ -50,6 +50,16 @@
                         <span class="detail">@status.Database.Error</span>
                     </dd>
                 }
+
+                @if (status.Uptime is { } uptime)
+                {
+                    @* Milestone 4.5, task 2: the share of minutes the website was up and reached its database. *@
+                    <dt>Uptime</dt>
+                    <dd>
+                        <span class="state @UptimeState(uptime)" data-testid="uptime">@UptimeSummary(uptime)</span>
+                        <span class="detail" data-testid="uptime-measured">@UptimeMeasured(uptime)</span>
+                    </dd>
+                }
             </dl>
         }
     </section>
@@ -73,6 +83,33 @@
             error = ex.Message;
         }
     }
+
+    /// <summary>For example "99.98% in the last 24 hours, 99.95% in the last 30 days".</summary>
+    public static string UptimeSummary(UptimeStatus uptime) =>
+        uptime.Last24Hours is not { } day
+            ? "Not measured yet"
+            : $"{Percent(day)} in the last 24 hours, {Percent(uptime.Last30Days ?? day)} in the last 30 days";
+
+    /// <summary>Since when, how often, and the last minute the website was seen up.</summary>
+    internal static string UptimeMeasured(UptimeStatus uptime) =>
+        uptime.MeasuredSinceUtc is not { } since
+            ? "Measured each minute once the website is running."
+            : $"Measured each minute since {DisplayTime.Format(since)}"
+                + (uptime.LastBeatUtc is { } last ? $"; last up {DisplayTime.Format(last)}." : ".");
+
+    /// <summary>
+    /// Green from 99.9% over the last 24 hours, a common service level (Claude's choice, for Ravni
+    /// to set), red below it, and neither before anything was measured.
+    /// </summary>
+    public static string UptimeState(UptimeStatus uptime) => uptime.Last24Hours switch
+    {
+        null => "",
+        >= 99.9 => "state-ok",
+        _ => "state-bad",
+    };
+
+    private static string Percent(double value) =>
+        value.ToString(value % 1 == 0 ? "0" : "0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
 
     internal static string StartSummary(DatabaseStatus database)
     {

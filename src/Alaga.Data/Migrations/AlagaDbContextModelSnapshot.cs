@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206224551_SupportSessions";
+    public override string LastMigrationId => "20261206233759_UptimeBeats";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3778,6 +3778,16 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.UptimeBeat", b =>
+            {
+                b.Property<DateTimeOffset>("MinuteUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("MinuteUtc");
+
+                b.ToTable("UptimeBeats");
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
