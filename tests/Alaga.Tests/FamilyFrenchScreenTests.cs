@@ -39,7 +39,9 @@ public class FamilyFrenchScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         var directorEmail = await TestAccounts.CreateAccountAsync(fixture, $"famille-director-{suffix}", Role.Director, organisation.Id, organisation.CentreId);
 
         var childId = Guid.NewGuid();
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        // The centre's today, in Ontario: the runner's own date is a day ahead from 7 PM in Toronto
+        // (midnight UTC), when a medication starting "today" would read as starting later.
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Toronto")).DateTime);
         await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
         {
             var parent = await db.Users.SingleAsync(u => u.Email == parentEmail);
