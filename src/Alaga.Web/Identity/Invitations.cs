@@ -247,6 +247,13 @@ public sealed class InvitationService(
             return isNew ? InvitationOutcome.Invited : InvitationOutcome.InvitedAgain;
         }
 
+        // An account that already exists becomes a parent here: link it to the guardian with its
+        // email, if the director added one (QA BUG-003). A new account is linked once it accepts.
+        if (role == Role.Parent)
+        {
+            await Alaga.Web.Family.FamilyAccountLinker.LinkAsync(db, [user.Email], cancellationToken);
+        }
+
         await email.SendAsync(Localization.Languages.In(language, () => new EmailMessage(
             emailAddress,
             Alaga.Ratios.Localization.Words.Of("You've been added to {0} on {1}", organisation.Name, Product.Name),

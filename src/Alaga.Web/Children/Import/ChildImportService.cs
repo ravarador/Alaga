@@ -1,5 +1,6 @@
 using Alaga.Data;
 using Alaga.Data.Entities;
+using Alaga.Web.Family;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
@@ -152,6 +153,8 @@ public sealed class ChildImportService(IDbContextFactory<AlagaDbContext> dbFacto
         // "All changes in a single call to SaveChanges are applied in a transaction" (EF Core docs,
         // Saving data, Transactions; checked Dec 4, 2026): every child lands, or none does.
         await db.SaveChangesAsync(cancellationToken);
+        // Guardians whose email already has a parent's sign-in here are linked to it (QA BUG-003).
+        await FamilyAccountLinker.LinkAsync(db, emails, cancellationToken);
         return new ImportResult(added, contactsAdded, contactsReused.Count, preview.AlreadyHere, preview.WithProblems);
     }
 
