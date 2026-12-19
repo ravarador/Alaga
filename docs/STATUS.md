@@ -4,7 +4,7 @@ The single source of truth for what is built. Update it in the same pull request
 States: **Merged** (on main), **In progress**, **Next** (the one to take), **Not started**.
 Milestone checklists are in the build plan; each milestone is done when its checklist passes.
 
-Last updated: 2026-12-04
+Last updated: 2026-12-19
 
 ## Phase 0 · Foundations
 
@@ -435,6 +435,15 @@ reorder it.
 
 Not started. Ordered by what paying centres ask for most, once Phase 4 is done.
 
+## Fixes from QA
+
+Defects found by the QA sessions (`qa/BUG_REPORTS.md` in the project's shared folder), each fixed
+as the next task once Ravni chose to fix it.
+
+| Task | State | Pull request |
+| --- | --- | --- |
+| BUG-003 (HIGH): a parent invited from People never saw their child on My children, even once the director added them as the child's guardian with the same email. Cause: a parent sees a child only through a guardian linked to their sign-in (`Contacts.UserId`), and only Alaga's own enrollment (2.5) set that link. Fixed: `FamilyAccountLinker` links a guardian with no sign-in to the account with the same email (letter case aside) when that account has confirmed its email and is a parent in the same organisation; staff accounts and other organisations' parents aren't linked, and an account stays one contact per organisation (the oldest guardian with the email). It runs when a parent accepts an invitation (in each organisation where they are a parent, audited as them), when a parent role is added to an account that already exists, and when a director adds or changes a contact or imports children (audited as the director). `InvitedParentScreenTests` walks through QA's steps in both orders (guardian first, then the invitation; invitation accepted first, then the guardian, typed in other capitals), an existing account invited as a parent, and an import with the parent's email; the first two failed before the fix. `FamilyAccountLinkDatabaseTests` checks the rules against SQL Server | In progress | |
+
 ## Waiting on Ravni
 
 Hand checks Claude can't do here. They don't block merging.
@@ -558,6 +567,7 @@ Hand checks Claude can't do here. They don't block merging.
 
 | Gap | Planned in |
 | --- | --- |
+| Linking a parent's sign-in to a guardian (BUG-003): an account is one contact per organisation, so when a director adds the same parent by hand to two siblings (two contact records with one email), only the older is linked and the parent sees that child only. The import, and enrollment, reuse one contact for siblings. A parent who accepted an invitation before the fix is linked when the director saves their guardian on the child's page again. | When a pilot centre adds siblings by hand; Ravni to decide |
 | Sign-up (4.1, task 1): the limit of 5 an hour per address is in the web server's memory, as the inquiry form's is. There are no terms of service to accept yet, so sign-up is closed outside development. An organisation created by sign-up can't yet be deleted, and nobody at Alaga is told when one is made. | Terms and the website link in 4.6; deleting an organisation and a notice to Alaga with the support console (4.5) |
 | The API has no sign-in, so it sees no organisation data. The web app reads the database directly. | Milestone 1.7, when the mobile app calls the API |
 | Email goes out only once an SMTP server is set in `Email:Smtp` (`deploy/README.md` step 6b). Without one, development keeps it in the outbox and other environments refuse to send, and say so. Each email is sent while the person waits; there is no queue or retry yet. A reply's email to a family that fails is logged and not sent again; the family still sees the reply on their page. | Not in the 1.5 tasks; Ravni to decide whether the pilot needs a queue with retries |

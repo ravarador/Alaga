@@ -1,6 +1,7 @@
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Shared.Children;
+using Alaga.Web.Family;
 using Alaga.Web.Identity;
 using Alaga.Web.Photos;
 using Microsoft.EntityFrameworkCore;
@@ -406,6 +407,8 @@ public sealed class ChildrenService(
         db.Contacts.Add(contact);
         db.ChildContacts.Add(link);
         await db.SaveChangesAsync(cancellationToken);
+        // A guardian whose email has a parent's sign-in here sees the child on My children (QA BUG-003).
+        await FamilyAccountLinker.LinkAsync(db, [contact.Email], cancellationToken);
         return link.Id;
     }
 
@@ -416,6 +419,8 @@ public sealed class ChildrenService(
         var link = await FindLinkAsync(db, linkId, cancellationToken);
         Apply(link.Contact, link, input);
         await db.SaveChangesAsync(cancellationToken);
+        // Saving a guardian again, or giving them the parent's email, links the parent's sign-in (QA BUG-003).
+        await FamilyAccountLinker.LinkAsync(db, [link.Contact.Email], cancellationToken);
     }
 
     /// <summary>

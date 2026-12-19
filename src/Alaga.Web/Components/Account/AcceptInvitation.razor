@@ -8,6 +8,8 @@
 @inject SignInManager<AlagaUser> SignInManager
 @inject NavigationManager Navigation
 @inject ILogger<AcceptInvitation> Logger
+@inject Microsoft.EntityFrameworkCore.DbContextOptions<Alaga.Data.AlagaDbContext> DbOptions
+@inject TimeProvider Time
 
 <PageTitle>@L["Accept your invitation"] · @Product.Name</PageTitle>
 
@@ -80,6 +82,8 @@
         await UserManager.UpdateAsync(user);
         await UserManager.UpdateSecurityStampAsync(user);
         Logger.LogInformation("An invitation was accepted");
+        // A parent now sees the children whose guardian the director added with this email (QA BUG-003).
+        await Alaga.Web.Family.FamilyAccountLinker.LinkAcceptedAccountAsync(DbOptions, Time, user, CancellationToken.None);
 
         await SignInManager.SignInAsync(user, isPersistent: false);
         // Outside any try/catch: in a static page this redirect ends the request.
