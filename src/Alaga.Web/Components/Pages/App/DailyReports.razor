@@ -104,6 +104,7 @@ else
     private bool busy;
     private string? status;
     private string? error;
+    private readonly NewestLoad loads = new();
 
     private ReportCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
 
@@ -125,9 +126,14 @@ else
 
     private async Task LoadAsync()
     {
-        centres = await Reports.CentresAsync();
-        sendTime = Current?.SendTime?.ToString("HH:mm", CultureInfo.InvariantCulture);
-        rows = await Reports.TodayAsync(centreId);
+        var isNewest = loads.Start();
+        var loadedCentres = await Reports.CentresAsync();
+        var loadedRows = await Reports.TodayAsync(centreId);
+        if (isNewest())
+        {
+            (centres, rows) = (loadedCentres, loadedRows);
+            sendTime = Current?.SendTime?.ToString("HH:mm", CultureInfo.InvariantCulture);
+        }
     }
 
     private async Task ChangeCentreAsync(ChangeEventArgs e)
@@ -136,12 +142,19 @@ else
         {
             centreId = chosen;
             status = error = null;
+            // Until this centre's are here, nothing of the one before is left to send or save under it.
+            rows = null;
+            sendTime = null;
             await LoadAsync();
         }
     }
 
     private async Task SaveSendTimeAsync()
     {
+        if (rows is null)
+        {
+            return;
+        }
         status = error = null;
         if (!TimeOnly.TryParseExact(sendTime, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
         {
@@ -190,6 +203,10 @@ else
 
     private async Task RunAsync(Func<Task> work)
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

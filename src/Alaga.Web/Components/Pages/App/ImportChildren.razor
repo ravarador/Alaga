@@ -122,6 +122,7 @@ else
     private string? result;
     private string? error;
     private bool busy;
+    private readonly NewestLoad files = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -135,6 +136,7 @@ else
     private async Task ChooseAsync(InputFileChangeEventArgs e)
     {
         Reset();
+        var isNewest = files.Start();
         if (e.File.Size > ChildImportFile.MaxBytes)
         {
             error = Words.Of("The file is larger than {0} MB. Split it into smaller files.", ChildImportFile.MaxBytes / 1024 / 1024);
@@ -146,13 +148,19 @@ else
         {
             using var stream = new MemoryStream();
             await e.File.OpenReadStream(ChildImportFile.MaxBytes).CopyToAsync(stream);
-            file = stream.ToArray();
-            fileName = e.File.Name;
-            await PreviewAsync();
+            if (isNewest())
+            {
+                file = stream.ToArray();
+                fileName = e.File.Name;
+                await PreviewAsync(isNewest);
+            }
         }
-        catch (IOException)
+        catch (Exception reading) when (reading is IOException || !isNewest())
         {
-            error = Words.Of("The file couldn't be read. Choose it again.");
+            if (isNewest())
+            {
+                error = Words.Of("The file couldn't be read. Choose it again.");
+            }
         }
         finally
         {
@@ -160,7 +168,7 @@ else
         }
     }
 
-    private async Task PreviewAsync()
+    private async Task PreviewAsync(Func<bool> isNewest)
     {
         if (file is null)
         {
@@ -169,6 +177,10 @@ else
         try
         {
             var checkedFile = await Importer.PreviewAsync(centreId, file);
+            if (!isNewest())
+            {
+                return;
+            }
             if (checkedFile.Error is not null)
             {
                 error = checkedFile.Error;
@@ -187,7 +199,7 @@ else
 
     private async Task ImportAsync()
     {
-        if (file is null)
+        if (busy || file is null || preview is not { } shown)
         {
             return;
         }
@@ -195,9 +207,9 @@ else
         error = null;
         try
         {
-            var done = await Importer.ImportAsync(centreId, file);
-            var centreName = preview?.CentreName;
-            result = Words.Of("Imported {0} into {1}, with {2}.", Children(done.ChildrenAdded), centreName,
+            // Into the centre the preview is for, whatever is chosen in the list meanwhile.
+            var done = await Importer.ImportAsync(shown.CentreId, file);
+            result = Words.Of("Imported {0} into {1}, with {2}.", Children(done.ChildrenAdded), shown.CentreName,
                     Count(done.ContactsAdded, Words.Of("{0} new guardian or contact"), Words.Of("{0} new guardians and contacts")))
                 + (done.ContactsReused > 0 ? " " + Count(done.ContactsReused, Words.Of("{0} contact was already in Alaga and linked."), Words.Of("{0} contacts were already in Alaga and linked.")) : "")
                 + (done.AlreadyHere + done.Skipped > 0 ? " " + Words.Of("Skipped {0}.", done.AlreadyHere + done.Skipped) : "");
@@ -216,6 +228,8 @@ else
 
     private void Reset()
     {
+        // A file still being read was for the centre before, or came before the one now chosen.
+        files.Start();
         file = null;
         fileName = null;
         preview = null;

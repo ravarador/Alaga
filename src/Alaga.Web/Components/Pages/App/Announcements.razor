@@ -124,6 +124,7 @@ else
     private bool busy;
     private string? status;
     private string? error;
+    private readonly NewestLoad loads = new();
 
     private AnnouncementCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
 
@@ -141,8 +142,14 @@ else
 
     private async Task LoadAsync()
     {
-        centres = await AnnouncementData.CentresAsync();
-        rows = await AnnouncementData.ListAsync(centreId);
+        var isNewest = loads.Start();
+        var loadedCentres = await AnnouncementData.CentresAsync();
+        var loadedRows = await AnnouncementData.ListAsync(centreId);
+        if (!isNewest())
+        {
+            return;
+        }
+        (centres, rows) = (loadedCentres, loadedRows);
         if (date is null && Current is { } centre)
         {
             date = DateOnly.FromDateTime(centre.NowLocal).AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -163,6 +170,10 @@ else
 
     private async Task SendAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         status = error = null;
         DateOnly? day = null;
         TimeOnly? at = null;
@@ -204,6 +215,10 @@ else
 
     private async Task CancelAsync(AnnouncementRow row)
     {
+        if (busy)
+        {
+            return;
+        }
         status = error = null;
         busy = true;
         try

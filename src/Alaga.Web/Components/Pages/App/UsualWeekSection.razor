@@ -130,6 +130,10 @@
 
     private async Task RecordAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         status = null;
         try

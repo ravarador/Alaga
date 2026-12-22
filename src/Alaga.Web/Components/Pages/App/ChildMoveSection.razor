@@ -110,6 +110,10 @@
 
     private async Task RecordAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         status = null;
         try
@@ -139,6 +143,10 @@
 
     private async Task CancelAsync(Guid moveId)
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         status = null;
         try

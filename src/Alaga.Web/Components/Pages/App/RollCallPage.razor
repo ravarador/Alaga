@@ -57,7 +57,7 @@ else if (view is not null)
                         }
                         else if (!view.Ended)
                         {
-                            <button type="button" @onclick="() => AccountAsync(person.EntryId)" disabled="@busy"
+                            <button type="button" @onclick="() => AccountAsync(person.EntryId)" disabled="@marking.Contains(person.EntryId)"
                                     aria-label="@L["Accounted for: {0}", person.Name]">@L["Accounted for"]</button>
                         }
                         else
@@ -97,13 +97,15 @@ else
     private RollCallView? view;
     private bool loaded;
     private bool busy;
+    private readonly HashSet<Guid> marking = [];
+    private readonly NewestLoad views = new();
     private bool confirmEnd;
     private IReadOnlyList<string> problems = [];
     private Timer? ticker;
 
     protected override async Task OnParametersSetAsync()
     {
-        view = await RollCalls.ViewAsync(RollCallId);
+        await LoadAsync();
         loaded = true;
     }
 
@@ -117,36 +119,55 @@ else
 
     private async Task TickAsync()
     {
-        if (busy || view is null || view.Ended)
+        if (busy || marking.Count > 0 || view is null || view.Ended)
         {
             return;
         }
-        view = await RollCalls.ViewAsync(RollCallId);
+        await LoadAsync();
         StateHasChanged();
     }
 
+    private async Task LoadAsync()
+    {
+        var isNewest = views.Start();
+        var loaded = await RollCalls.ViewAsync(RollCallId);
+        if (isNewest())
+        {
+            view = loaded;
+        }
+    }
+
+    // In an emergency the taps come quickly, one person after the other: each one counts, even
+    // while the one before is still being saved. Only the same person's button waits.
     private async Task AccountAsync(Guid entryId)
     {
-        busy = true;
+        if (!marking.Add(entryId))
+        {
+            return;
+        }
         try
         {
             problems = await RollCalls.AccountAsync(RollCallId, entryId);
-            view = await RollCalls.ViewAsync(RollCallId);
+            await LoadAsync();
         }
         finally
         {
-            busy = false;
+            marking.Remove(entryId);
         }
     }
 
     private async Task EndAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {
             problems = await RollCalls.EndAsync(RollCallId);
             confirmEnd = false;
-            view = await RollCalls.ViewAsync(RollCallId);
+            await LoadAsync();
         }
         finally
         {

@@ -101,9 +101,10 @@ public class MessageDatabaseTests(AspireAppFixture fixture)
     }
 
     private MessageService MessagesFor(
-        ClaimsPrincipal user, IEmailSender? email = null, string? publicBaseUrl = null, ClassroomChanges? changes = null, TabletPushQueue? push = null)
+        ClaimsPrincipal user, IEmailSender? email = null, string? publicBaseUrl = null, ClassroomChanges? changes = null, TabletPushQueue? push = null,
+        BothHaveLooked? together = null)
     {
-        var database = new SignedInDatabase(fixture, user);
+        var database = new SignedInDatabase(fixture, user, together);
         var currentUser = new CurrentUser { User = user };
         var children = new ChildrenService(database, currentUser, TimeProvider.System, Links, new FileSystemPhotoStore(Path.GetTempPath()));
         var family = new FamilyService(database, currentUser, children, Links, TimeProvider.System);
@@ -132,6 +133,22 @@ public class MessageDatabaseTests(AspireAppFixture fixture)
         Assert.True(push.Reader.TryRead(out var queued));
         Assert.Equal(new CentrePush(place.Organisation.Id, place.Centre.Id, TabletPushing.FamilyMessage), queued);
         Assert.False(push.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task TheFirstTwoMessages_SentAtTheSameMoment_AreInOneConversation()
+    {
+        var place = await SavedPlaceAsync("Messages together");
+
+        // Neither saves until both have looked, so each finds no conversation yet and starts one.
+        var together = new BothHaveLooked();
+        var refused = await Task.WhenAll(
+            MessagesFor(Person(place, Role.Parent, place.Ana.Id), together: together).SendFromFamilyAsync(place.Maya.Id, "Maya has a cough."),
+            MessagesFor(Person(place, Role.Parent, place.Carlos.Id), together: together).SendFromFamilyAsync(place.Maya.Id, "I'll pick Maya up at 4."));
+
+        Assert.All(refused, Assert.Null);
+        var conversation = await Parent(place, place.Ana).ForFamilyAsync(place.Maya.Id);
+        Assert.Equal(["I'll pick Maya up at 4.", "Maya has a cough."], conversation!.Messages.Select(m => m.Text).Order(StringComparer.Ordinal));
     }
 
     /// <summary>A director registers a tablet at the centre and sets Grace's PIN; Grace unlocks it.</summary>

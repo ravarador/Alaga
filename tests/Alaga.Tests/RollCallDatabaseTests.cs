@@ -172,6 +172,32 @@ public class RollCallDatabaseTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task TheLastTwoPeople_MarkedAtTheSameMoment_EndTheRollCall()
+    {
+        var place = await SavedPlaceAsync("Roll call together");
+        var clock = new SettableTime(At(14, 30));
+        var director = RollCalls(Director(place), clock);
+        var id = (await director.StartAsync(place.Centre.Id, "Fire alarm")).Id!.Value;
+        var everyone = (await director.ViewAsync(id))!.Rooms.SelectMany(r => r.Children.Concat(r.Staff)).ToList();
+        foreach (var person in everyone.SkipLast(2))
+        {
+            Assert.Empty(await director.AccountAsync(id, person.EntryId));
+        }
+
+        // Neither saves until both have looked, so each sees the other still missing.
+        var together = new BothHaveLooked();
+        RollCallService Marking(string name) =>
+            new(new SignedInDatabase(fixture, Director(place, name), together), new CurrentUser { User = Director(place, name) }, clock);
+        var problems = await Task.WhenAll(
+            Marking("Dana Director").AccountAsync(id, everyone[^1].EntryId),
+            Marking("Second Director").AccountAsync(id, everyone[^2].EntryId));
+
+        Assert.All(problems, Assert.Empty);
+        var view = await director.ViewAsync(id);
+        Assert.Equal((6, 6, true), (view!.Accounted, view.Total, view.Ended));
+    }
+
+    [Fact]
     public async Task OnlyTheCentresManagers_StartSeeAndMarkRollCalls()
     {
         var place = await SavedPlaceAsync("Roll call guarded");

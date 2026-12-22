@@ -426,7 +426,9 @@ public sealed class EnrollmentFormService(
             })
             .ToListAsync(cancellationToken);
         var userIds = forms.Select(f => f.UserId).Distinct().ToList();
-        var ready = (await userManager.Users.Where(u => userIds.Contains(u.Id) && u.EmailConfirmed).Select(u => u.Id).ToListAsync(cancellationToken)).ToHashSet();
+        // Read through this call's own context: the user manager's is shared by the whole page, and two
+        // centres chosen quickly would use it at the same time.
+        var ready = (await db.Users.Where(u => userIds.Contains(u.Id) && u.EmailConfirmed).Select(u => u.Id).ToListAsync(cancellationToken)).ToHashSet();
         return forms.Select(f => new EnrollmentFormRow(
             f.Id, f.PlaceOfferId, f.Child, f.Room, f.StartDate, f.ParentEmail, ready.Contains(f.UserId),
             f.SavedAtUtc is { } saved ? TimeZoneInfo.ConvertTime(saved, zone) : null,

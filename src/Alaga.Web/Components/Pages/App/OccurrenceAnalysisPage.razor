@@ -189,6 +189,10 @@ else
 
     private async Task SaveAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

@@ -159,6 +159,9 @@ else
     private IReadOnlyList<PlannerRoom>? rooms;
     private Guid? roomId;
     private PlannerWeek? week;
+    // A day in the week asked for; null until one is, for the centre's current week.
+    private DateOnly? dayInWeek;
+    private readonly NewestLoad loads = new();
     private bool busy;
     private string? status;
 
@@ -178,9 +181,22 @@ else
     {
         rooms = await PlannerData.RoomsAsync();
         roomId = rooms.FirstOrDefault()?.Id;
-        if (roomId is { } id)
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (roomId is not { } id)
         {
-            week = await PlannerData.WeekAsync(id, day: null);
+            return;
+        }
+        var isNewest = loads.Start();
+        var loaded = await PlannerData.WeekAsync(id, dayInWeek);
+        if (isNewest())
+        {
+            week = loaded;
+            // Another room, or a change to the plan, stays on this week.
+            dayInWeek = loaded?.Monday;
         }
     }
 
@@ -192,23 +208,21 @@ else
         if (Guid.TryParse(value, out var id))
         {
             roomId = id;
-            week = await PlannerData.WeekAsync(id, week?.Monday);
             ClearForm();
+            await LoadAsync();
         }
     }
 
-    private async Task ChooseWeekAsync(DateOnly anyDay)
+    private Task ChooseWeekAsync(DateOnly anyDay)
     {
-        if (roomId is { } id)
-        {
-            week = await PlannerData.WeekAsync(id, anyDay);
-            ClearForm();
-        }
+        dayInWeek = anyDay;
+        ClearForm();
+        return LoadAsync();
     }
 
     private async Task AddAsync()
     {
-        if (roomId is not { } id || week is null)
+        if (busy || roomId is not { } id || week is null)
         {
             return;
         }
@@ -219,7 +233,7 @@ else
             if (problems.Count == 0)
             {
                 status = Words.Of("Planned {0} for {1}.", title!.Trim(), PlannerRules.Day(day!.Value));
-                week = await PlannerData.WeekAsync(id, week.Monday);
+                await LoadAsync();
                 ClearForm(keepStatus: true);
             }
         }
@@ -231,7 +245,7 @@ else
 
     private async Task RemoveAsync(PlannedActivityRow activity)
     {
-        if (roomId is not { } id || week is null)
+        if (busy || week is null)
         {
             return;
         }
@@ -241,7 +255,7 @@ else
             status = await PlannerData.RemoveAsync(activity.Id)
                 ? Words.Of("Took {0} off the plan.", activity.Title)
                 : Words.Of("That activity wasn't found.");
-            week = await PlannerData.WeekAsync(id, week.Monday);
+            await LoadAsync();
         }
         finally
         {
@@ -251,6 +265,10 @@ else
 
     private async Task StartMarkingAsync(PlannedActivityRow activity)
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {
@@ -289,7 +307,7 @@ else
 
     private async Task MarkDoneAsync()
     {
-        if (marking is not { } activity || roomId is not { } id || week is null)
+        if (busy || marking is not { } activity || week is null)
         {
             return;
         }
@@ -302,7 +320,7 @@ else
             {
                 status = Words.Of("{0} is done, and in the reports of {1}.", activity.Title, string.Join(", ", children.Select(c => c.Name)));
                 StopMarking();
-                week = await PlannerData.WeekAsync(id, week.Monday);
+                await LoadAsync();
             }
         }
         finally

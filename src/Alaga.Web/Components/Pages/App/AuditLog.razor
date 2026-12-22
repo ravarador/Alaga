@@ -65,6 +65,10 @@ else
 
     private async Task LoadOlderAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

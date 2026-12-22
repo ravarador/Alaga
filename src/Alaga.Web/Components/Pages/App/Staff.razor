@@ -220,6 +220,10 @@ else
 
     private async Task SaveAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         status = null;
         error = null;
         busy = true;

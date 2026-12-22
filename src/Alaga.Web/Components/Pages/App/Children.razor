@@ -172,14 +172,20 @@ else
 
     private async Task AddAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         error = null;
         busy = true;
+        var opening = false;
         try
         {
             var id = await ChildrenData.AddChildAsync(new ChildInput(
                 Input.CentreId, Input.RoomId, Input.FirstName, Input.LastName, Input.PreferredName,
                 Input.DateOfBirth, Input.StartDate));
             Navigation.NavigateTo($"app/children/{id}?added=1");
+            opening = true;
         }
         catch (ChildrenRefusedException refused)
         {
@@ -187,7 +193,8 @@ else
         }
         finally
         {
-            busy = false;
+            // Still busy while the next page opens, or a second click would do it all again.
+            busy = opening;
         }
     }
 

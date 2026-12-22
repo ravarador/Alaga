@@ -31,7 +31,7 @@ else
         @if (centres.Count > 1)
         {
             <label for="claim-centre">@L["Centre"]</label>
-            <select id="claim-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
+            <select id="claim-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
                 @foreach (var centre in centres)
                 {
                     <option value="@centre.Id">@centre.Name</option>
@@ -39,7 +39,7 @@ else
             </select>
         }
         <label for="claim-month">@L["Month"]</label>
-        <select id="claim-month" value="@MonthText(month)" @onchange="ChooseMonthAsync" disabled="@busy">
+        <select id="claim-month" value="@MonthText(month)" @onchange="ChooseMonthAsync" disabled="@Busy">
             @foreach (var option in months)
             {
                 <option value="@MonthText(option)">@ClaimCalendar.Name(option)</option>
@@ -275,10 +275,10 @@ else
                 <p class="optional">@L["Alaga keeps the hours and wages as they are at that moment, and tells you if one of them changes afterwards."]</p>
                 <div class="claim-controls">
                     <label for="claim-sent-on">@L["Day it was sent"]</label>
-                    <input id="claim-sent-on" type="date" value="@DayText(sentOn)" @onchange="e => sentOn = ParseDay(e.Value)" disabled="@busy" />
+                    <input id="claim-sent-on" type="date" value="@DayText(sentOn)" @onchange="e => sentOn = ParseDay(e.Value)" disabled="@Busy" />
                     <label for="claim-reference">@L["Confirmation number"] <span class="optional">@L["(optional)"]</span></label>
-                    <input id="claim-reference" type="text" maxlength="@Alaga.Data.Entities.MonthlyClaim.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@busy" />
-                    <button type="button" @onclick="MarkSentAsync" disabled="@busy">@(sheet.Sent.Count == 0 ? L["Mark as sent"] : L["Mark the adjustment as sent"])</button>
+                    <input id="claim-reference" type="text" maxlength="@Alaga.Data.Entities.MonthlyClaim.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@Busy" />
+                    <button type="button" @onclick="MarkSentAsync" disabled="@Busy">@(sheet.Sent.Count == 0 ? L["Mark as sent"] : L["Mark the adjustment as sent"])</button>
                 </div>
                 @if (sentProblems.Count > 0)
                 {
@@ -306,7 +306,7 @@ else
 
         <p>
             <label class="check">
-                <input id="claim-reminders" type="checkbox" checked="@(!sheet.RemindersOff)" @onchange="SetRemindersAsync" disabled="@busy" />
+                <input id="claim-reminders" type="checkbox" checked="@(!sheet.RemindersOff)" @onchange="SetRemindersAsync" disabled="@Busy" />
                 @L["Remind this centre's owner and director on their first page until each month's claim is marked as sent"]
             </label>
         </p>
@@ -326,7 +326,12 @@ else
     private DateOnly? sentOn;
     private string? reference;
     private IReadOnlyList<string> sentProblems = [];
-    private bool busy;
+    private readonly NewestLoad centreLoads = new();
+    private readonly NewestLoad sheetLoads = new();
+    private int working;
+
+    // A count, because a second choice can start before the first has finished (NewestLoad).
+    private bool Busy => working > 0;
 
     // The reminder on the home page links to its centre and month.
     [SupplyParameterFromQuery] private Guid? Centre { get; set; }
@@ -344,7 +349,8 @@ else
     /// <summary>A centre's months, and one of them: the one asked for, or the last that is over.</summary>
     private async Task StartAsync(DateOnly? wanted)
     {
-        if (centreId is { } id && await Claims.TodayAsync(id) is { } today)
+        var isNewest = centreLoads.Start();
+        if (centreId is { } id && await Claims.TodayAsync(id) is { } today && isNewest())
         {
             months = ClaimCalendar.Months(today);
             month = wanted is { } asked && months.Contains(asked) ? asked : ClaimCalendar.DefaultMonth(today);
@@ -355,8 +361,13 @@ else
 
     private async Task LoadAsync()
     {
-        sheet = centreId is { } id ? await Claims.SheetAsync(id, month) : null;
-        checks = sheet is null ? [] : MonthlyClaimRules.Checks(sheet);
+        var isNewest = sheetLoads.Start();
+        var loaded = centreId is { } id ? await Claims.SheetAsync(id, month) : null;
+        if (isNewest())
+        {
+            sheet = loaded;
+            checks = loaded is null ? [] : MonthlyClaimRules.Checks(loaded);
+        }
     }
 
     private Task ChooseCentreAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
@@ -401,7 +412,7 @@ else
         await LoadAsync();
     });
 
-    private Task MarkSentAsync() => WhileBusyAsync(async () =>
+    private Task MarkSentAsync() => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
     {
         sentProblems = await Claims.MarkSentAsync(sheet!.CentreId, sheet.Month, new SentInput(sentOn, reference));
         if (sentProblems.Count == 0)
@@ -411,7 +422,7 @@ else
         }
     });
 
-    private Task TakeBackAsync(SentClaim sent) => WhileBusyAsync(async () =>
+    private Task TakeBackAsync(SentClaim sent) => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
     {
         sentProblems = await Claims.TakeBackSentAsync(sheet!.CentreId, sent.Id);
         await LoadAsync();
@@ -425,19 +436,19 @@ else
 
     private async Task WhileBusyAsync(Func<Task> work)
     {
-        busy = true;
+        working++;
         try
         {
             await work();
         }
         finally
         {
-            busy = false;
+            working--;
         }
     }
 
     private RenderFragment OpenButton(Guid id, string text, string label) =>
-        @<button type="button" class="secondary" @onclick="() => Toggle(id)" aria-expanded="@(openId == id ? "true" : "false")" aria-label="@label" disabled="@busy">@text</button>;
+        @<button type="button" class="secondary" @onclick="() => Toggle(id)" aria-expanded="@(openId == id ? "true" : "false")" aria-label="@label" disabled="@Busy">@text</button>;
 
     /// <summary>"Sent on December 4, 2026, recorded by Olive Owner. Confirmation number: C-1042."</summary>
     private static string SentText(SentClaim sent) => sent.Reference is { } number

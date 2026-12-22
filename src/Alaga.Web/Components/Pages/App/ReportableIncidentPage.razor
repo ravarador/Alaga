@@ -260,6 +260,10 @@ else
 
     private async Task SaveAsync(Func<Task<IReadOnlyList<string>>> save, string saved)
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

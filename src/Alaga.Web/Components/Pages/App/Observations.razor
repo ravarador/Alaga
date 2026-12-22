@@ -101,15 +101,29 @@ else
 @code {
     private IReadOnlyList<EvidenceRoomChoice>? rooms;
     private Guid? roomId;
+    private DateOnly? month;
     private RoomEvidenceReport? report;
+    private readonly NewestLoad loads = new();
 
     protected override async Task OnInitializedAsync()
     {
         rooms = await ObservationData.EvidenceRoomsAsync();
         roomId = rooms.FirstOrDefault()?.Id;
-        if (roomId is { } id)
+        await LoadAsync();
+    }
+
+    /// <summary>The chosen room's month: the one asked for, or this month until one is.</summary>
+    private async Task LoadAsync()
+    {
+        if (roomId is not { } id)
         {
-            report = await ObservationData.EvidenceAsync(id, month: null);
+            return;
+        }
+        var isNewest = loads.Start();
+        var loaded = await ObservationData.EvidenceAsync(id, month);
+        if (isNewest())
+        {
+            report = loaded;
         }
     }
 
@@ -118,15 +132,13 @@ else
         if (Guid.TryParse(value, out var id))
         {
             roomId = id;
-            report = await ObservationData.EvidenceAsync(id, report?.Month);
+            await LoadAsync();
         }
     }
 
-    private async Task ChooseMonthAsync(DateOnly month)
+    private Task ChooseMonthAsync(DateOnly wanted)
     {
-        if (roomId is { } id)
-        {
-            report = await ObservationData.EvidenceAsync(id, month);
-        }
+        month = wanted;
+        return LoadAsync();
     }
 }

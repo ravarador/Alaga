@@ -397,6 +397,7 @@ else
     private string? drillSaved;
     private IReadOnlyList<string> drillProblems = [];
     private bool busy;
+    private readonly NewestLoad loads = new();
 
     private SeriousOccurrenceCategory? category;
     private string? subcategory;
@@ -427,13 +428,24 @@ else
 
     private async Task LoadAsync()
     {
-        list = centreId is { } id ? await Occurrences.ListAsync(id) : null;
-        rollCalls = centreId is { } centre ? await RollCalls.ListAsync(centre) : null;
-        emergencyRecords = centreId is { } sheetCentre ? await EmergencyRecords.ForCentreAsync(sheetCentre) : null;
-        incidents = centreId is { } incidentCentre ? await ReportableIncidents.ListAsync(incidentCentre) : null;
-        drills = centreId is { } drillCentre ? await Drills.LogAsync(drillCentre) : null;
-        hazards = centreId is { } hazardCentre ? await Hazards.ListAsync(hazardCentre) : null;
-        analysisYears = centreId is { } analysisCentre ? await Analyses.YearsAsync(analysisCentre) : null;
+        if (centreId is not { } id)
+        {
+            return;
+        }
+        var isNewest = loads.Start();
+        var loadedList = await Occurrences.ListAsync(id);
+        var loadedRollCalls = await RollCalls.ListAsync(id);
+        var loadedRecords = await EmergencyRecords.ForCentreAsync(id);
+        var loadedIncidents = await ReportableIncidents.ListAsync(id);
+        var loadedDrills = await Drills.LogAsync(id);
+        var loadedHazards = await Hazards.ListAsync(id);
+        var loadedYears = await Analyses.YearsAsync(id);
+        if (!isNewest())
+        {
+            return;
+        }
+        (list, rollCalls, emergencyRecords, incidents) = (loadedList, loadedRollCalls, loadedRecords, loadedIncidents);
+        (drills, hazards, analysisYears) = (loadedDrills, loadedHazards, loadedYears);
         if (hazards is not null)
         {
             hazardFound ??= hazards.Today;
@@ -454,11 +466,12 @@ else
 
     private async Task StartRollCallAsync()
     {
-        if (centreId is not { } id)
+        if (busy || centreId is not { } id)
         {
             return;
         }
         busy = true;
+        var opening = false;
         try
         {
             var (started, refused) = await RollCalls.StartAsync(id, rollCallReason);
@@ -466,21 +479,24 @@ else
             if (started is { } rollCallId)
             {
                 Navigation.NavigateTo($"/app/safety/roll-calls/{rollCallId}");
+                opening = true;
             }
         }
         finally
         {
-            busy = false;
+            // Still busy while the next page opens, or a second click would do it all again.
+            busy = opening;
         }
     }
 
     private async Task RecordHazardAsync()
     {
-        if (hazards is null)
+        if (busy || hazards is null)
         {
             return;
         }
         busy = true;
+        var opening = false;
         try
         {
             var (id, refused) = await Hazards.RecordAsync(hazards.CentreId,
@@ -489,11 +505,13 @@ else
             if (id is { } recorded)
             {
                 Navigation.NavigateTo($"/app/safety/hazards/{recorded}");
+                opening = true;
             }
         }
         finally
         {
-            busy = false;
+            // Still busy while the next page opens, or a second click would do it all again.
+            busy = opening;
         }
     }
 
@@ -513,7 +531,7 @@ else
 
     private async Task RecordDrillAsync()
     {
-        if (drills is null)
+        if (busy || drills is null)
         {
             return;
         }
@@ -529,7 +547,7 @@ else
                 drillKind = null;
                 drillMinutes = drillSeconds = drillChildren = drillStaff = null;
                 drillNotes = null;
-                drills = await Drills.LogAsync(drills.CentreId);
+                await LoadAsync();
             }
             else
             {
@@ -553,11 +571,12 @@ else
 
     private async Task StartAsync()
     {
-        if (list is null)
+        if (busy || list is null)
         {
             return;
         }
         busy = true;
+        var opening = false;
         try
         {
             var (id, refused) = await Occurrences.StartAsync(list.CentreId,
@@ -566,11 +585,13 @@ else
             if (id is { } started)
             {
                 Navigation.NavigateTo($"/app/safety/occurrences/{started}");
+                opening = true;
             }
         }
         finally
         {
-            busy = false;
+            // Still busy while the next page opens, or a second click would do it all again.
+            busy = opening;
         }
     }
 

@@ -163,6 +163,8 @@ else
     private bool busy;
     private string? status;
     private IReadOnlyList<string> problems = [];
+    private readonly NewestLoad loads = new();
+    private readonly NewestLoad files = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -170,7 +172,21 @@ else
         if (centres.Count > 0)
         {
             centreId = centres[0].Id;
-            view = await DocumentData.ForCentreAsync(centreId);
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var loaded = await DocumentData.ForCentreAsync(centreId);
+        if (isNewest())
+        {
+            view = loaded;
+            if (!DocumentService.KindsIn(view.Province).Contains(kind))
+            {
+                Choose(DocumentKind.ParentHandbook);
+            }
         }
     }
 
@@ -181,11 +197,7 @@ else
             centreId = chosen;
             status = null;
             problems = [];
-            view = await DocumentData.ForCentreAsync(centreId);
-            if (!DocumentService.KindsIn(view.Province).Contains(kind))
-            {
-                Choose(DocumentKind.ParentHandbook);
-            }
+            await LoadAsync();
         }
     }
 
@@ -209,6 +221,7 @@ else
 
     private async Task ChooseAsync(InputFileChangeEventArgs e)
     {
+        var isNewest = files.Start();
         status = null;
         problems = [];
         fileName = e.File.Name;
@@ -224,12 +237,18 @@ else
         {
             using var stream = new MemoryStream();
             await e.File.OpenReadStream(CentreDocument.MaxBytes).CopyToAsync(stream);
-            content = stream.ToArray();
+            if (isNewest())
+            {
+                content = stream.ToArray();
+            }
         }
-        catch (IOException)
+        catch (Exception reading) when (reading is IOException || !isNewest())
         {
-            problems = [L["The file couldn't be read. Choose it again."]];
-            fileName = null;
+            if (isNewest())
+            {
+                problems = [L["The file couldn't be read. Choose it again."]];
+                fileName = null;
+            }
         }
         finally
         {
@@ -239,6 +258,10 @@ else
 
     private async Task PublishAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         status = null;
         try
@@ -251,7 +274,7 @@ else
                 fileName = null;
                 content = null;
             }
-            view = await DocumentData.ForCentreAsync(centreId);
+            await LoadAsync();
         }
         finally
         {

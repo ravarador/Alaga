@@ -161,6 +161,10 @@ else
 
     private async Task RecordAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

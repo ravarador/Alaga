@@ -242,6 +242,10 @@ else
 
     private async Task RunAsync(Func<Task<string>> change)
     {
+        if (busy)
+        {
+            return;
+        }
         status = null;
         error = null;
         busy = true;

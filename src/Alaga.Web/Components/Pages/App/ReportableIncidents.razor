@@ -130,7 +130,12 @@
 
     private async Task StartAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
+        var opening = false;
         try
         {
             var (id, refused) = await Service.StartAsync(Incidents.CentreId,
@@ -139,11 +144,13 @@
             if (id is { } started)
             {
                 Navigation.NavigateTo($"/app/safety/incidents/{started}");
+                opening = true;
             }
         }
         finally
         {
-            busy = false;
+            // Still busy while the next page opens, or a second click would do it all again.
+            busy = opening;
         }
     }
 

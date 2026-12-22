@@ -181,6 +181,9 @@ else
     private IReadOnlyList<string> problems = [];
     private MenuMonthView? month;
     private DateOnly monthStart;
+    private readonly NewestLoad weekLoads = new();
+    private readonly NewestLoad monthLoads = new();
+    private readonly NewestLoad uploads = new();
 
     private DateOnly Today => centres?.FirstOrDefault(c => c.Id == centreId)?.Today ?? DateOnly.MinValue;
 
@@ -198,31 +201,61 @@ else
 
     private async Task LoadAsync()
     {
+        var isNewest = weekLoads.Start();
         var week = await MenuData.WeekAsync(centreId, monday);
-        foods = week.Cells.ToDictionary(c => (c.Date, c.Meal), c => c.Food);
+        if (isNewest())
+        {
+            foods = week.Cells.ToDictionary(c => (c.Date, c.Meal), c => c.Food);
+            changed = false;
+        }
+        await LoadMonthAsync();
+    }
+
+    private async Task LoadMonthAsync()
+    {
+        var isNewest = monthLoads.Start();
+        var loaded = await MonthData.MonthAsync(centreId, monthStart);
+        if (isNewest())
+        {
+            month = loaded;
+        }
+    }
+
+    /// <summary>Another centre or week was chosen: until its menu is here, nothing of the one before is left to save under it.</summary>
+    private Task ShowAsync()
+    {
+        // A file still being read was for the centre or week before.
+        uploads.Start();
+        Clear();
+        foods = [];
         changed = false;
-        month = await MonthData.MonthAsync(centreId, monthStart);
+        return LoadAsync();
     }
 
     private async Task MoveMonthAsync(int months)
     {
         monthStart = monthStart.AddMonths(months);
         Clear();
-        month = await MonthData.MonthAsync(centreId, monthStart);
+        await LoadMonthAsync();
     }
 
     private async Task PublishAsync()
     {
+        // The month on the page, which is not yet the one asked for while that is loading.
+        if (busy || changed || month is not { } shown)
+        {
+            return;
+        }
         busy = true;
         Clear();
         try
         {
-            error = await MonthData.PublishAsync(centreId, monthStart);
+            error = await MonthData.PublishAsync(shown.CentreId, shown.Month);
             if (error is null)
             {
-                status = L["{0} is published. Families see it under My children, then Menu.", MenuMonths.MonthText(monthStart)];
+                status = L["{0} is published. Families see it under My children, then Menu.", shown.MonthText];
             }
-            month = await MonthData.MonthAsync(centreId, monthStart);
+            await LoadMonthAsync();
         }
         finally
         {
@@ -235,23 +268,20 @@ else
         if (Guid.TryParse(e.Value?.ToString(), out var chosen))
         {
             centreId = chosen;
-            Clear();
-            await LoadAsync();
+            await ShowAsync();
         }
     }
 
     private async Task MoveAsync(int days)
     {
         monday = monday.AddDays(days);
-        Clear();
-        await LoadAsync();
+        await ShowAsync();
     }
 
     private async Task ThisWeekAsync()
     {
         monday = MenuFile.MondayOf(Today);
-        Clear();
-        await LoadAsync();
+        await ShowAsync();
     }
 
     private void Edit((DateOnly, MealKind) key, string? food)
@@ -263,6 +293,7 @@ else
 
     private async Task UploadAsync(InputFileChangeEventArgs e)
     {
+        var isNewest = uploads.Start();
         Clear();
         if (e.File.Size > MenuFile.MaxBytes)
         {
@@ -274,6 +305,10 @@ else
         {
             using var stream = new MemoryStream();
             await e.File.OpenReadStream(MenuFile.MaxBytes).CopyToAsync(stream);
+            if (!isNewest())
+            {
+                return;
+            }
             var upload = MenuFile.Read(CsvFile.Decode(stream.ToArray()), monday);
             if (upload.Problems.Count > 0)
             {
@@ -289,9 +324,12 @@ else
             status = (filled == 1 ? L["{0} filled in 1 meal. Check the table, then save the menu.", e.File.Name] : L["{0} filled in {1} meals. Check the table, then save the menu.", e.File.Name, filled])
                 + (upload.IgnoredColumns.Count > 0 ? " " + L["These columns weren't used: {0}.", string.Join(", ", upload.IgnoredColumns)] : "");
         }
-        catch (IOException)
+        catch (Exception reading) when (reading is IOException || !isNewest())
         {
-            error = L["The file couldn't be read. Choose it again."];
+            if (isNewest())
+            {
+                error = L["The file couldn't be read. Choose it again."];
+            }
         }
         finally
         {
@@ -301,6 +339,10 @@ else
 
     private async Task SaveAsync()
     {
+        if (busy || !changed)
+        {
+            return;
+        }
         busy = true;
         Clear();
         try

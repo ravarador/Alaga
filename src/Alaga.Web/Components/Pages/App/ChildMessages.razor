@@ -61,6 +61,10 @@
 
     private async Task SendAsync()
     {
+        if (sending)
+        {
+            return;
+        }
         problem = null;
         sending = true;
         try

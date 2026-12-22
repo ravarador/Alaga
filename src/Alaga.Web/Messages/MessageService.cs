@@ -232,8 +232,8 @@ public sealed class MessageService(
         {
             // The child's first two messages came at once: the other made the conversation. Add to it.
             db.ChangeTracker.Clear();
-            var existing = await db.MessageThreads.AsNoTracking().SingleAsync(t => t.ChildId == child.Id, cancellationToken);
-            message.ThreadId = existing.Id;
+            // Setting only ThreadId would add this one's own conversation again: the message still points at it.
+            message.Thread = await db.MessageThreads.SingleAsync(t => t.ChildId == child.Id, cancellationToken);
             db.Messages.Add(message);
             await db.SaveChangesAsync(cancellationToken);
         }
