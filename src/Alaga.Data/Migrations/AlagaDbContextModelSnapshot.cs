@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222154151_ParentFees";
+    public override string LastMigrationId => "20261222165027_Invoices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -373,6 +373,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("HasNoGrant")
                     .HasColumnType("bit");
 
+                b.Property<string>("HowToPay")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
                 b.Property<bool>("IsOpen24Hours")
                     .HasColumnType("bit");
 
@@ -661,6 +665,89 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_ChildBillings_RecordedByName", "LEN([RecordedByName]) > 0");
 
                         t.HasCheckConstraint("CK_ChildBillings_StartsOn", "DAY([StartsOn]) = 1");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ChildCharge", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("AgreedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly?>("AgreedOn")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("ChargedOn")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("FeeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset?>("TakenBackAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("TakenBackByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "ChargedOn");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.HasIndex("OrganisationId", "FeeId");
+
+                b.ToTable("ChildCharges", t =>
+                    {
+                        t.HasTrigger("TR_ChildCharges_TakenBackOnce");
+
+                        t.HasCheckConstraint("CK_ChildCharges_Amount", "([Kind] = 'Credit' AND [Amount] BETWEEN -5000 AND -0.01) OR ([Kind] <> 'Credit' AND [Amount] BETWEEN 0.01 AND 5000)");
+
+                        t.HasCheckConstraint("CK_ChildCharges_Note", "([Note] IS NULL AND [Kind] <> 'Credit') OR ([Note] IS NOT NULL AND LEN([Note]) > 0)");
+
+                        t.HasCheckConstraint("CK_ChildCharges_RecordedByName", "LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_ChildCharges_Service", "([Kind] = 'Service' AND [FeeId] IS NOT NULL AND [AgreedOn] IS NOT NULL AND [AgreedByName] IS NOT NULL AND LEN([AgreedByName]) > 0) OR ([Kind] <> 'Service' AND [FeeId] IS NULL AND [AgreedOn] IS NULL AND [AgreedByName] IS NULL)");
+
+                        t.HasCheckConstraint("CK_ChildCharges_TakenBack", "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND [TakenBackByName] IS NOT NULL AND LEN([TakenBackByName]) > 0)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -1912,6 +1999,194 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_Inquiries_Program", "[Program] IN ('DayCare', 'OutOfSchoolCare', 'PreschoolCare')");
                     });
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.Invoice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("CancelReason")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<DateTimeOffset?>("CancelledAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CancelledByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("CentreName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("DueOn")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset?>("EmailedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("EmailedTo")
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<string>("HowToPay")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<DateTimeOffset>("IssuedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("IssuedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("IssuedOn")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly>("Month")
+                    .HasColumnType("date");
+
+                b.Property<int>("Number")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("PayerContactId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("PayerName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<decimal>("Total")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("decimal(10,2)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "Month");
+
+                b.HasIndex("CentreId", "Number")
+                    .IsUnique();
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "PayerContactId");
+
+                b.ToTable("Invoices", t =>
+                    {
+                        t.HasTrigger("TR_Invoices_CancelledOnce");
+
+                        t.HasCheckConstraint("CK_Invoices_Cancelled", "([CancelledAtUtc] IS NULL AND [CancelledByName] IS NULL AND [CancelReason] IS NULL) OR ([CancelledAtUtc] IS NOT NULL AND [CancelledByName] IS NOT NULL AND LEN([CancelledByName]) > 0 AND [CancelReason] IS NOT NULL AND LEN([CancelReason]) > 0)");
+
+                        t.HasCheckConstraint("CK_Invoices_DueOn", "[DueOn] >= [IssuedOn]");
+
+                        t.HasCheckConstraint("CK_Invoices_Emailed", "([EmailedAtUtc] IS NULL AND [EmailedTo] IS NULL) OR ([EmailedAtUtc] IS NOT NULL AND [EmailedTo] IS NOT NULL AND LEN([EmailedTo]) > 0)");
+
+                        t.HasCheckConstraint("CK_Invoices_Month", "DAY([Month]) = 1");
+
+                        t.HasCheckConstraint("CK_Invoices_Names", "LEN([PayerName]) > 0 AND LEN([CentreName]) > 0 AND LEN([IssuedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_Invoices_Number", "[Number] > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.InvoiceLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<string>("BilledFor")
+                    .HasMaxLength(100)
+                    .IsUnicode(false)
+                    .HasColumnType("varchar(100)");
+
+                b.Property<string>("Charge")
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<Guid?>("ChargeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly?>("ChargedOn")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("ChildName")
+                    .IsRequired()
+                    .HasMaxLength(201)
+                    .HasColumnType("nvarchar(201)");
+
+                b.Property<string>("Fee")
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<Guid>("InvoiceId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Position")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BilledFor")
+                    .IsUnique()
+                    .HasFilter("[BilledFor] IS NOT NULL");
+
+                b.HasIndex("InvoiceId", "Position")
+                    .IsUnique();
+
+                b.HasIndex("OrganisationId", "ChargeId");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.HasIndex("OrganisationId", "InvoiceId");
+
+                b.ToTable("InvoiceLines", t =>
+                    {
+                        t.HasTrigger("TR_InvoiceLines_Stays");
+
+                        t.HasCheckConstraint("CK_InvoiceLines_Charge", "([Kind] = 'Charge' AND [ChargeId] IS NOT NULL AND [Charge] IS NOT NULL AND [ChargedOn] IS NOT NULL) OR ([Kind] <> 'Charge' AND [ChargeId] IS NULL AND [Charge] IS NULL AND [ChargedOn] IS NULL)");
+
+                        t.HasCheckConstraint("CK_InvoiceLines_ChildName", "LEN([ChildName]) > 0");
+
+                        t.HasCheckConstraint("CK_InvoiceLines_Position", "[Position] > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.MedicationAuthorization", b =>
@@ -5048,6 +5323,35 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict);
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.ChildCharge", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.CentreFee", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "FeeId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.ChildContact", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Child", "Child")
@@ -5442,6 +5746,58 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("Centre");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.Invoice", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Contact", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "PayerContactId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.InvoiceLine", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.ChildCharge", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChargeId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Invoice", null)
+                    .WithMany("Lines")
+                    .HasForeignKey("OrganisationId", "InvoiceId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.MedicationAuthorization", b =>
@@ -6410,6 +6766,11 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Alaga.Data.Entities.Contact", b =>
             {
                 b.Navigation("Children");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.Invoice", b =>
+            {
+                b.Navigation("Lines");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.MessageThread", b =>

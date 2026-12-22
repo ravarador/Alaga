@@ -19,9 +19,12 @@ public sealed record BillingMonth(Guid CentreId, string CentreName, DateOnly Mon
 /// <param name="People">Who the invoice can go to, or who can agree to a service: the people on the child's record.</param>
 /// <param name="History">What was recorded about their billing, the last first.</param>
 /// <param name="Services">The optional services charged each month, stopped ones included.</param>
+/// <param name="Charges">The one-time charges for them that are on no invoice yet.</param>
+/// <param name="Invoices">The invoices sent in the last year with them on it, the last first.</param>
 public sealed record ChildBillingSheet(
     Guid CentreId, string CentreName, string TimeZoneId, DateOnly Month, DateOnly Today, DateOnly? LimitsEndOn, bool CanSeeChild, ChildBill Bill, BillingRow? Billing,
-    PriceList Prices, IReadOnlyList<PayerRow> People, IReadOnlyList<BillingRow> History, IReadOnlyList<ServiceRow> Services, IReadOnlyList<SubsidyRow> Subsidies);
+    PriceList Prices, IReadOnlyList<PayerRow> People, IReadOnlyList<BillingRow> History, IReadOnlyList<ServiceRow> Services, IReadOnlyList<SubsidyRow> Subsidies,
+    IReadOnlyList<ChargeRow> Charges, IReadOnlyList<InvoiceRow> Invoices);
 
 /// <summary>How a child is billed from a month on, to record.</summary>
 public sealed record BillingInput(DateOnly? StartsOn, Guid? PayerContactId, Guid? FeeId, decimal? OwnAmount, bool NoInvoice, string? Reason, DateOnly? LastDay);
@@ -227,6 +230,7 @@ public sealed class ChildBillingService(IDbContextFactory<AlagaDbContext> dbFact
             return null;
         }
         var prices = await BillingData.PricesAsync(db, centre, month, cancellationToken);
+        var yearAgo = TodayAt(centre).AddYears(-1);
         var history = (await db.ChildBillings.AsNoTracking()
                 .Where(b => b.CentreId == centreId && b.ChildId == childId)
                 .OrderByDescending(b => b.StartsOn).ThenByDescending(b => b.RecordedAtUtc)
@@ -235,7 +239,10 @@ public sealed class ChildBillingService(IDbContextFactory<AlagaDbContext> dbFact
         return new ChildBillingSheet(
             centre.Id, centre.Name, centre.TimeZoneId, month, TodayAt(centre), LimitsEndOn(prices, month), ChildrenAccess.CanSee(currentUser.User, centreId),
             ChildBills.Make(child, prices, month), child.Billing, prices, await PeopleAsync(db, centreId, child, cancellationToken), history,
-            [.. child.Services.Where(s => prices.Find(s.FeeId) is not null)], child.Subsidies);
+            [.. child.Services.Where(s => prices.Find(s.FeeId) is not null)], child.Subsidies,
+            await BillingData.ChargesAsync(db, centreId, from: null, childId, cancellationToken),
+            [.. (await BillingData.InvoicesAsync(
+                db.Invoices.Where(i => i.CentreId == centreId && i.IssuedOn >= yearAgo && i.Lines.Any(l => l.ChildId == childId)), cancellationToken)).Reverse()]);
     }
 
     /// <summary>Records how a child is billed from a month on. Nothing when saved; otherwise what is wrong.</summary>
@@ -402,12 +409,6 @@ public sealed class ChildBillingService(IDbContextFactory<AlagaDbContext> dbFact
     private static DateOnly? LimitsEndOn(PriceList prices, DateOnly month) =>
         prices.Rule is { } rule && !PriceList.IsKnown(rule, month) ? rule.EffectiveTo : null;
 
-    /// <summary>
-    /// Who can be chosen to pay, or to have agreed to a service. Somebody who must never be given the child
-    /// can pay for them, but it is for the people who see the child's record to choose them: a billing admin
-    /// doesn't learn of them here.
-    /// </summary>
     private async Task<IReadOnlyList<PayerRow>> PeopleAsync(AlagaDbContext db, Guid centreId, BilledChild child, CancellationToken cancellationToken) =>
-        [.. ((await BillingData.ContactsAsync(db, [child.Id], cancellationToken)).GetValueOrDefault(child.Id) ?? [])
-            .Where(p => !p.MayNotPickUp || p.ContactId == child.Payer?.ContactId || ChildrenAccess.CanSee(currentUser.User, centreId))];
+        BillingData.ToChooseFrom((await BillingData.ContactsAsync(db, [child.Id], cancellationToken)).GetValueOrDefault(child.Id), child.Payer, currentUser, centreId);
 }

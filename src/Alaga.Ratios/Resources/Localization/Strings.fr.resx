@@ -205,6 +205,9 @@
   <data name="1 filing checklist item left" xml:space="preserve">
     <value>1 élément de la liste de déclaration à faire</value>
   </data>
+  <data name="1 goes to someone with no email on file, so you print it." xml:space="preserve">
+    <value>1 va à une personne sans courriel au dossier : vous l'imprimez.</value>
+  </data>
   <data name="1 guardian" xml:space="preserve">
     <value>1 parent ou tuteur</value>
   </data>
@@ -216,6 +219,9 @@
   </data>
   <data name="1 hour this week breaks a ratio with the shifts planned:" xml:space="preserve">
     <value>1 heure cette semaine ne respecte pas un ratio avec les quarts prévus :</value>
+  </data>
+  <data name="1 invoice, {0}." xml:space="preserve">
+    <value>1 facture, {0}.</value>
   </data>
   <data name="1 month" xml:space="preserve">
     <value>1 mois</value>
@@ -439,6 +445,21 @@
   <data name="[form status] Signed" xml:space="preserve">
     <value>Signé</value>
   </data>
+  <data name="[invoice] Cancelled on {0}" xml:space="preserve">
+    <value>Annulée le {0}</value>
+  </data>
+  <data name="[invoice] Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="[invoice] For" xml:space="preserve">
+    <value>Pour</value>
+  </data>
+  <data name="[invoice] Sent" xml:space="preserve">
+    <value>Envoi</value>
+  </data>
+  <data name="[invoices] Sent" xml:space="preserve">
+    <value>Envoyées</value>
+  </data>
   <data name="[liked by] you" xml:space="preserve">
     <value>vous</value>
   </data>
@@ -558,6 +579,9 @@
   </data>
   <data name="a fee" xml:space="preserve">
     <value>un tarif</value>
+  </data>
+  <data name="a field trip, a late pick-up, or an amount to give back" xml:space="preserve">
+    <value>une sortie, un départ tardif ou un montant à rendre</value>
   </data>
   <data name="a group aged 19 months to under 3 years" xml:space="preserve">
     <value>un groupe de 19 mois à moins de 3 ans</value>
@@ -781,6 +805,9 @@
   <data name="Add a centre" xml:space="preserve">
     <value>Ajouter un centre</value>
   </data>
+  <data name="Add a charge or a credit" xml:space="preserve">
+    <value>Ajouter des frais ou un crédit</value>
+  </data>
   <data name="Add a child" xml:space="preserve">
     <value>Ajouter un enfant</value>
   </data>
@@ -850,6 +877,12 @@
   <data name="Add hours or take them off by hand" xml:space="preserve">
     <value>Ajouter ou retirer des heures à la main</value>
   </data>
+  <data name="Add it" xml:space="preserve">
+    <value>Ajouter</value>
+  </data>
+  <data name="Add it for {0} children" xml:space="preserve">
+    <value>Ajouter pour {0} enfants</value>
+  </data>
   <data name="Add or take off" xml:space="preserve">
     <value>Ajouter ou retirer</value>
   </data>
@@ -900,6 +933,12 @@
   </data>
   <data name="Added by hand" xml:space="preserve">
     <value>Ajouté à la main</value>
+  </data>
+  <data name="Added for {0} children. It goes on their next invoices." xml:space="preserve">
+    <value>Ajouté pour {0} enfants. Cela ira sur leurs prochaines factures.</value>
+  </data>
+  <data name="Added for {0}. It goes on their next invoice." xml:space="preserve">
+    <value>Ajouté pour {0}. Cela ira sur sa prochaine facture.</value>
   </data>
   <data name="Added the alert for {0}." xml:space="preserve">
     <value>Alerte ajoutée pour {0}.</value>
@@ -1068,6 +1107,9 @@
   </data>
   <data name="an infant group" xml:space="preserve">
     <value>un groupe de nourrissons</value>
+  </data>
+  <data name="An invoice had nothing left on it: somebody else may have sent it a moment ago." xml:space="preserve">
+    <value>Une facture n'avait plus rien à facturer : quelqu'un d'autre l'a peut-être envoyée il y a un instant.</value>
   </data>
   <data name="an out-of-school care group" xml:space="preserve">
     <value>un groupe de garde parascolaire</value>
@@ -1450,14 +1492,32 @@
   <data name="Cancel" xml:space="preserve">
     <value>Annuler</value>
   </data>
+  <data name="Cancel invoice {0}" xml:space="preserve">
+    <value>Annuler la facture {0}</value>
+  </data>
+  <data name="Cancel it" xml:space="preserve">
+    <value>L'annuler</value>
+  </data>
   <data name="Cancel the move" xml:space="preserve">
     <value>Annuler le transfert</value>
+  </data>
+  <data name="Cancelled by {0} on {1}: {2}" xml:space="preserve">
+    <value>Annulée par {0} le {1} : {2}</value>
   </data>
   <data name='Cancelled "{0}".' xml:space="preserve">
     <value>« {0} » a été annulée.</value>
   </data>
   <data name="Cancelled the move." xml:space="preserve">
     <value>Transfert annulé.</value>
+  </data>
+  <data name="Cancelled, and {0} was told by email. Send a new one from the month's invoices." xml:space="preserve">
+    <value>Annulée, et un courriel en a avisé {0}. Envoyez-en une nouvelle à partir des factures du mois.</value>
+  </data>
+  <data name="Cancelled. Send a new one from the month's invoices." xml:space="preserve">
+    <value>Annulée. Envoyez-en une nouvelle à partir des factures du mois.</value>
+  </data>
+  <data name="Cancelled. There is nothing to pay on this invoice." xml:space="preserve">
+    <value>Annulée. Il n'y a rien à payer pour cette facture.</value>
   </data>
   <data name="Caption (optional)" xml:space="preserve">
     <value>Légende (facultatif)</value>
@@ -1567,6 +1627,9 @@
   <data name="changed" xml:space="preserve">
     <value>changée</value>
   </data>
+  <data name="Changed since they were sent" xml:space="preserve">
+    <value>Changements depuis l'envoi des factures</value>
+  </data>
   <data name="Changed since you sent it" xml:space="preserve">
     <value>Changements depuis l'envoi</value>
   </data>
@@ -1657,6 +1720,9 @@
   <data name="Child and youth care diploma or degree (school age groups)" xml:space="preserve">
     <value>Diplôme ou grade en techniques d'intervention auprès des enfants et des jeunes (groupes d'âge scolaire)</value>
   </data>
+  <data name="Child care is exempt from GST. A service a family chooses and pays for on its own may not be: the Canada Revenue Agency's example is a catered lunch. Alaga adds no tax. If your centre charges GST, enter prices that include it, and say so on the Invoices page, under “How families pay”." xml:space="preserve">
+    <value>La garde d'enfants est exonérée de la TPS. Un service qu'une famille choisit et paie à part ne l'est pas toujours : l'Agence du revenu du Canada donne l'exemple d'un repas de traiteur. Alaga n'ajoute aucune taxe. Si votre centre facture la TPS, entrez des prix qui la comprennent et indiquez-le à la page Factures, sous « Comment les familles paient ».</value>
+  </data>
   <data name="Child care is for children under {0}, or under {1} with a special need. Check the date of birth." xml:space="preserve">
     <value>La garde d'enfants est pour les enfants de moins de {0} ans, ou de moins de {1} ans s'ils ont un besoin particulier. Vérifiez la date de naissance.</value>
   </data>
@@ -1713,6 +1779,9 @@
   </data>
   <data name="Choose a day" xml:space="preserve">
     <value>Choisissez un jour</value>
+  </data>
+  <data name="Choose a day to pay by, from today to {0}." xml:space="preserve">
+    <value>Choisissez une date limite de paiement, d'aujourd'hui au {0}.</value>
   </data>
   <data name="Choose a document from the list." xml:space="preserve">
     <value>Choisissez un document dans la liste.</value>
@@ -1825,6 +1894,9 @@
   <data name="Choose the day and time." xml:space="preserve">
     <value>Choisissez le jour et l'heure.</value>
   </data>
+  <data name="Choose the day it is for, from {0} to {1}." xml:space="preserve">
+    <value>Choisissez le jour visé, du {0} au {1}.</value>
+  </data>
   <data name="Choose the day it was sent." xml:space="preserve">
     <value>Choisissez le jour de l'envoi.</value>
   </data>
@@ -1876,6 +1948,9 @@
   <data name="Choose the month it starts." xml:space="preserve">
     <value>Choisissez le mois où cela commence.</value>
   </data>
+  <data name="Choose the parent or guardian who agreed for {0}." xml:space="preserve">
+    <value>Choisissez le parent ou tuteur qui a accepté pour {0}.</value>
+  </data>
   <data name="Choose the parent or guardian who agreed to it." xml:space="preserve">
     <value>Choisissez le parent ou tuteur qui l'a accepté.</value>
   </data>
@@ -1914,6 +1989,9 @@
   </data>
   <data name="Choose what the centre received." xml:space="preserve">
     <value>Choisissez ce que le centre a reçu.</value>
+  </data>
+  <data name="Choose what the charge is for." xml:space="preserve">
+    <value>Choisissez l'objet des frais ou du crédit.</value>
   </data>
   <data name="Choose what to add." xml:space="preserve">
     <value>Choisissez quoi ajouter.</value>
@@ -2083,6 +2161,15 @@
   <data name="Credentials" xml:space="preserve">
     <value>Titres et vérifications</value>
   </data>
+  <data name="Credit" xml:space="preserve">
+    <value>Crédit</value>
+  </data>
+  <data name="Credit card fee" xml:space="preserve">
+    <value>Frais de carte de crédit</value>
+  </data>
+  <data name="Credit recorded: {0}" xml:space="preserve">
+    <value>Crédit enregistré : {0}</value>
+  </data>
   <data name="Criminal record check with a vulnerable sector search" xml:space="preserve">
     <value>Vérification du casier judiciaire, y compris en vue d'un travail auprès de personnes vulnérables</value>
   </data>
@@ -2157,6 +2244,9 @@
   </data>
   <data name="Day it happened" xml:space="preserve">
     <value>Jour de l'incident</value>
+  </data>
+  <data name="Day it is for" xml:space="preserve">
+    <value>Jour visé</value>
   </data>
   <data name="Day it was done" xml:space="preserve">
     <value>Jour où cela a été fait</value>
@@ -2248,6 +2338,9 @@
   <data name="Demo clock" xml:space="preserve">
     <value>Horloge de démonstration</value>
   </data>
+  <data name="Deposit" xml:space="preserve">
+    <value>Dépôt</value>
+  </data>
   <data name="Description" xml:space="preserve">
     <value>Description</value>
   </data>
@@ -2331,6 +2424,9 @@
   </data>
   <data name="Dollars an hour" xml:space="preserve">
     <value>Dollars l'heure</value>
+  </data>
+  <data name="Dollars to give back" xml:space="preserve">
+    <value>Dollars à rendre</value>
   </data>
   <data name="Done straight away:" xml:space="preserve">
     <value>Fait immédiatement :</value>
@@ -2503,11 +2599,23 @@
   <data name="Email isn't set up on this server yet." xml:space="preserve">
     <value>Le courriel n'est pas encore configuré sur ce serveur.</value>
   </data>
+  <data name="Email it" xml:space="preserve">
+    <value>L'envoyer par courriel</value>
+  </data>
+  <data name="Email it again" xml:space="preserve">
+    <value>L'envoyer de nouveau par courriel</value>
+  </data>
+  <data name="Email it to {0}" xml:space="preserve">
+    <value>L'envoyer à {0}</value>
+  </data>
   <data name="Email me about" xml:space="preserve">
     <value>M'envoyer un courriel pour</value>
   </data>
   <data name="Email settings" xml:space="preserve">
     <value>Paramètres de courriel</value>
+  </data>
+  <data name="Email {0} an invoice of {1}, to pay by {2}?" xml:space="preserve">
+    <value>Envoyer par courriel à {0} une facture de {1}, à payer d'ici le {2}?</value>
   </data>
   <data name="Emailed to 1 guardian" xml:space="preserve">
     <value>Envoyé par courriel à 1 parent ou tuteur</value>
@@ -2767,6 +2875,9 @@
   <data name="Enter what the alert is about." xml:space="preserve">
     <value>Indiquez l'objet de l'alerte.</value>
   </data>
+  <data name="Enter what the credit is for, as the family will read it." xml:space="preserve">
+    <value>Entrez la raison du crédit, telle que la famille la lira.</value>
+  </data>
   <data name="Enter when the child fell asleep." xml:space="preserve">
     <value>Indiquez quand l'enfant s'est endormi.</value>
   </data>
@@ -2778,6 +2889,9 @@
   </data>
   <data name="Enter who in the family answered, and how." xml:space="preserve">
     <value>Indiquez qui dans la famille a répondu, et comment.</value>
+  </data>
+  <data name="Enter why it is cancelled." xml:space="preserve">
+    <value>Entrez pourquoi elle est annulée.</value>
   </data>
   <data name="Enter why there is no invoice." xml:space="preserve">
     <value>Entrez pourquoi il n'y a pas de facture.</value>
@@ -2859,6 +2973,12 @@
   </data>
   <data name="Every incident to report has its checklist done, and no required drill was missed." xml:space="preserve">
     <value>La liste de chaque incident à signaler est terminée, et aucun exercice obligatoire n'a été manqué.</value>
+  </data>
+  <data name="Every invoice for this month was sent." xml:space="preserve">
+    <value>Toutes les factures de ce mois ont été envoyées.</value>
+  </data>
+  <data name="Every invoice you send from now on says this below the total: for example where to send an e-transfer, and your address and phone number." xml:space="preserve">
+    <value>Chaque facture que vous enverrez désormais l'indiquera sous le total : par exemple où envoyer un virement électronique, votre adresse et votre numéro de téléphone.</value>
   </data>
   <data name="Every room's sheet (PDF)" xml:space="preserve">
     <value>La fiche de chaque salle (PDF)</value>
@@ -3088,6 +3208,12 @@
   <data name="For hours the time clock can't tell apart, such as a paid staff meeting outside opening hours (add it) or a training day (take it off)." xml:space="preserve">
     <value>Pour les heures que la pointeuse ne distingue pas, comme une réunion du personnel payée en dehors des heures d'ouverture (à ajouter) ou une journée de formation (à retirer).</value>
   </data>
+  <data name="For the next invoice" xml:space="preserve">
+    <value>Pour la prochaine facture</value>
+  </data>
+  <data name="For your records: the family doesn't see it." xml:space="preserve">
+    <value>Pour vos dossiers : la famille ne le voit pas.</value>
+  </data>
   <data name="for {0}" xml:space="preserve">
     <value>pour {0}</value>
   </data>
@@ -3253,6 +3379,9 @@
   <data name="Good Friday" xml:space="preserve">
     <value>Vendredi saint</value>
   </data>
+  <data name="GST on an optional service" xml:space="preserve">
+    <value>La TPS sur un service facultatif</value>
+  </data>
   <data name="guardian" xml:space="preserve">
     <value>tuteur ou tutrice</value>
   </data>
@@ -3295,6 +3424,9 @@
   <data name="Health alerts" xml:space="preserve">
     <value>Alertes santé</value>
   </data>
+  <data name="Here is invoice {0} from {1} for {2}." xml:space="preserve">
+    <value>Voici la facture {0} de {1} pour {2}.</value>
+  </data>
   <data name="Here is {0}'s day at {1} on {2}." xml:space="preserve">
     <value>Voici la journée de {0} à {1} le {2}.</value>
   </data>
@@ -3303,6 +3435,9 @@
   </data>
   <data name="Here since {0}, from {1}" xml:space="preserve">
     <value>Ici depuis {0}, venant de {1}</value>
+  </data>
+  <data name="Holding a space" xml:space="preserve">
+    <value>Réservation d'une place</value>
   </data>
   <data name="Hourly wage" xml:space="preserve">
     <value>Salaire horaire</value>
@@ -3321,6 +3456,9 @@
   </data>
   <data name="Hours attended" xml:space="preserve">
     <value>Heures de présence</value>
+  </data>
+  <data name="How families pay" xml:space="preserve">
+    <value>Comment les familles paient</value>
   </data>
   <data name="How is {0} lying?" xml:space="preserve">
     <value>Comment {0} est-il couché?</value>
@@ -3607,8 +3745,41 @@
   <data name="Invoice" xml:space="preserve">
     <value>Facture</value>
   </data>
+  <data name="Invoice cancelled: {0}" xml:space="preserve">
+    <value>Facture annulée : {0}</value>
+  </data>
+  <data name="Invoice emailed: {0}" xml:space="preserve">
+    <value>Facture envoyée par courriel : {0}</value>
+  </data>
+  <data name="Invoice made: {0}" xml:space="preserve">
+    <value>Facture établie : {0}</value>
+  </data>
+  <data name="Invoice {0}" xml:space="preserve">
+    <value>Facture {0}</value>
+  </data>
+  <data name="Invoice {0} from {1} is cancelled" xml:space="preserve">
+    <value>La facture {0} de {1} est annulée</value>
+  </data>
+  <data name="Invoice {0} from {1}: nothing to pay" xml:space="preserve">
+    <value>Facture {0} de {1} : rien à payer</value>
+  </data>
+  <data name="Invoice {0} from {1}: {2} by {3}" xml:space="preserve">
+    <value>Facture {0} de {1} : {2} d'ici le {3}</value>
+  </data>
+  <data name="Invoice {0} was cancelled while it was being emailed. Tell {1}." xml:space="preserve">
+    <value>La facture {0} a été annulée pendant son envoi par courriel. Avisez {1}.</value>
+  </data>
+  <data name="Invoices" xml:space="preserve">
+    <value>Factures</value>
+  </data>
   <data name="Invoices and payments" xml:space="preserve">
     <value>Les factures et les paiements</value>
+  </data>
+  <data name="Invoices for {0}" xml:space="preserve">
+    <value>Factures pour {0}</value>
+  </data>
+  <data name="Invoices in the last year" xml:space="preserve">
+    <value>Factures de la dernière année</value>
   </data>
   <data name="It can't have been done in the future." xml:space="preserve">
     <value>Cela ne peut pas avoir été fait dans le futur.</value>
@@ -3646,6 +3817,9 @@
   <data name="It was due by {0} (Alta. Reg. 143/2008, Schedule 1, s. 25(2))." xml:space="preserve">
     <value>Elle était due au plus tard le {0} (Alta. Reg. 143/2008, Schedule 1, s. 25(2)).</value>
   </data>
+  <data name="It would be {0} now, because something has changed since it was sent. If that is right, cancel it and send a new one." xml:space="preserve">
+    <value>Elle serait de {0} maintenant, car quelque chose a changé depuis l'envoi. Si c'est exact, annulez-la et envoyez-en une nouvelle.</value>
+  </data>
   <data name="Its children and families" xml:space="preserve">
     <value>Ses enfants et ses familles</value>
   </data>
@@ -3675,6 +3849,9 @@
   </data>
   <data name="Keep it" xml:space="preserve">
     <value>La garder</value>
+  </data>
+  <data name="Keep it to {0} characters." xml:space="preserve">
+    <value>Limitez ce texte à {0} caractères.</value>
   </data>
   <data name="Keep me signed in on this device" xml:space="preserve">
     <value>Rester connecté sur cet appareil</value>
@@ -3799,6 +3976,12 @@
   <data name="Last saved by {0}, {1}." xml:space="preserve">
     <value>Dernier enregistrement par {0}, {1}.</value>
   </data>
+  <data name="Late payment" xml:space="preserve">
+    <value>Paiement en retard</value>
+  </data>
+  <data name="Late pick-up" xml:space="preserve">
+    <value>Départ tardif</value>
+  </data>
   <data name="Late: more than {0} minutes after the one before" xml:space="preserve">
     <value>En retard : plus de {0} minutes après la précédente</value>
   </data>
@@ -3813,6 +3996,9 @@
   </data>
   <data name="Leaves on {0}: the fee follows the hours until that day, {1}." xml:space="preserve">
     <value>Part le {0} : le tarif suit les heures jusqu'à ce jour, {1}.</value>
+  </data>
+  <data name="Leaving without notice" xml:space="preserve">
+    <value>Départ sans préavis</value>
   </data>
   <data name="Left on {0}: for this month, register them for {1}." xml:space="preserve">
     <value>Dernier jour le {0} : pour ce mois-ci, inscrivez l'enfant pour {1}.</value>
@@ -3958,8 +4144,23 @@
   <data name="Lunch" xml:space="preserve">
     <value>Dîner</value>
   </data>
+  <data name="Made" xml:space="preserve">
+    <value>Établie</value>
+  </data>
+  <data name="Made 1 invoice." xml:space="preserve">
+    <value>1 facture établie.</value>
+  </data>
+  <data name="Made {0} invoices and emailed {1}." xml:space="preserve">
+    <value>{0} factures établies, dont {1} envoyées par courriel.</value>
+  </data>
   <data name="Main menu" xml:space="preserve">
     <value>Menu principal</value>
+  </data>
+  <data name="make each family's invoice for the month, and send it" xml:space="preserve">
+    <value>établir la facture de chaque famille pour le mois, et l'envoyer</value>
+  </data>
+  <data name="Make {0}'s invoice of {1}, to pay by {2}, for you to print?" xml:space="preserve">
+    <value>Établir la facture de {0}, {1} à payer d'ici le {2}, que vous imprimerez?</value>
   </data>
   <data name="Manitoba" xml:space="preserve">
     <value>Manitoba</value>
@@ -4360,6 +4561,9 @@
   <data name="No certified educator worked here in {0}." xml:space="preserve">
     <value>Aucun éducateur certifié n'a travaillé ici en {0}.</value>
   </data>
+  <data name="No charge is waiting for an invoice." xml:space="preserve">
+    <value>Aucuns frais n'attendent une facture.</value>
+  </data>
   <data name="no check for {0} minutes, from {1} to {2}" xml:space="preserve">
     <value>aucune vérification pendant {0} minutes, de {1} à {2}</value>
   </data>
@@ -4368,6 +4572,9 @@
   </data>
   <data name="No child is at this centre in {0}." xml:space="preserve">
     <value>Aucun enfant n'est à ce centre en {0}.</value>
+  </data>
+  <data name="No child is at this centre then." xml:space="preserve">
+    <value>Aucun enfant n'est à ce centre à ce moment-là.</value>
   </data>
   <data name="No child is believed to be at risk" xml:space="preserve">
     <value>Rien ne porte à croire qu'un enfant est en danger</value>
@@ -4416,6 +4623,12 @@
   </data>
   <data name="No days" xml:space="preserve">
     <value>Aucun jour</value>
+  </data>
+  <data name="No email on file for {0}: print theirs from the list below." xml:space="preserve">
+    <value>Aucun courriel au dossier pour {0} : imprimez leur facture à partir de la liste ci-dessous.</value>
+  </data>
+  <data name="No email on file: print it once it is sent." xml:space="preserve">
+    <value>Aucun courriel au dossier : imprimez-la une fois établie.</value>
   </data>
   <data name="No fee yet." xml:space="preserve">
     <value>Aucun tarif pour l'instant.</value>
@@ -4750,6 +4963,9 @@
   <data name="Not counted, as they have no usual week on their page: {0}." xml:space="preserve">
     <value>Non comptés, car ils n'ont pas de semaine habituelle sur leur page : {0}.</value>
   </data>
+  <data name="Not emailed" xml:space="preserve">
+    <value>Pas envoyée par courriel</value>
+  </data>
   <data name="Not emailed (no guardian email on file): on their page only" xml:space="preserve">
     <value>Pas envoyé par courriel (aucun courriel de parent ou tuteur au dossier) : sur sa page seulement</value>
   </data>
@@ -5020,6 +5236,9 @@
   <data name="On a salary, so paid vacation can be claimed" xml:space="preserve">
     <value>Salaire fixe : les vacances payées peuvent être demandées</value>
   </data>
+  <data name="On an invoice" xml:space="preserve">
+    <value>Sur une facture</value>
+  </data>
   <data name="On file, renewal due {0}; not needed, as they aren't recorded as a registered early childhood educator." xml:space="preserve">
     <value>Au dossier, renouvellement dû le {0}; non requise, car la personne n'est pas enregistrée comme éducateur de la petite enfance inscrit.</value>
   </data>
@@ -5064,6 +5283,15 @@
   </data>
   <data name="One PDF with every day of the month: attendance, staff in the room, daily reports with sleep checks, incidents, medication given and observations. This month's runs to today." xml:space="preserve">
     <value>Un PDF avec chaque jour du mois : présences, personnel dans la salle, rapports quotidiens avec vérifications du sommeil, incidents, médicaments donnés et observations. Le mois en cours va jusqu'à aujourd'hui.</value>
+  </data>
+  <data name="One-time charge recorded: {0}" xml:space="preserve">
+    <value>Frais ponctuels enregistrés : {0}</value>
+  </data>
+  <data name="One-time charge taken back: {0}" xml:space="preserve">
+    <value>Frais ponctuels retirés : {0}</value>
+  </data>
+  <data name="One-time charges" xml:space="preserve">
+    <value>Frais ponctuels</value>
   </data>
   <data name="Only 120 vacation hours a year can be claimed, and {0} of {1} are on a claim already." xml:space="preserve">
     <value>Seulement 120 heures de vacances par année peuvent être demandées, et {0} de {1} sont déjà dans une demande.</value>
@@ -5149,6 +5377,9 @@
   <data name="Opens" xml:space="preserve">
     <value>Ouverture</value>
   </data>
+  <data name="Optional service" xml:space="preserve">
+    <value>Service facultatif</value>
+  </data>
   <data name="Optional service chosen: {0}" xml:space="preserve">
     <value>Service facultatif choisi : {0}</value>
   </data>
@@ -5169,6 +5400,9 @@
   </data>
   <data name="Organisation name" xml:space="preserve">
     <value>Nom de l'organisation</value>
+  </data>
+  <data name="Other charges" xml:space="preserve">
+    <value>Autres frais</value>
   </data>
   <data name="Other emergency drill (lockdown, shelter in place)" xml:space="preserve">
     <value>Autre exercice d'urgence (confinement, mise à l'abri)</value>
@@ -5286,6 +5520,15 @@
   </data>
   <data name="Patterns you see" xml:space="preserve">
     <value>Constats</value>
+  </data>
+  <data name="Pay by" xml:space="preserve">
+    <value>Payer d'ici le</value>
+  </data>
+  <data name="Pay by {0}" xml:space="preserve">
+    <value>Payer d'ici le {0}</value>
+  </data>
+  <data name="Payments" xml:space="preserve">
+    <value>Les paiements</value>
   </data>
   <data name="Pays another amount than the price list's" xml:space="preserve">
     <value>Paie un autre montant que celui de la liste de prix</value>
@@ -5557,6 +5800,9 @@
   <data name="Print them again when a child starts or leaves, or a phone number changes. The classroom tablet has the same records under &quot;Emergency records&quot;; in the Android app they open without a connection." xml:space="preserve">
     <value>Imprimez-les de nouveau quand un enfant commence ou part, ou quand un numéro de téléphone change. La tablette de salle a les mêmes dossiers sous « Dossiers d'urgence »; dans l'application Android, ils s'ouvrent sans connexion.</value>
   </data>
+  <data name="Print those that weren't emailed (PDF)" xml:space="preserve">
+    <value>Imprimer celles qui n'ont pas été envoyées par courriel (PDF)</value>
+  </data>
   <data name="Priority" xml:space="preserve">
     <value>Priorité</value>
   </data>
@@ -5652,6 +5898,9 @@
   </data>
   <data name="Read the {0} (PDF)" xml:space="preserve">
     <value>Lire « {0} » (PDF)</value>
+  </data>
+  <data name="Read what the agency says" xml:space="preserve">
+    <value>Lire ce qu'en dit l'Agence</value>
   </data>
   <data name="Reason" xml:space="preserve">
     <value>Raison</value>
@@ -5811,6 +6060,9 @@
   </data>
   <data name="Registered; renewal due {0}." xml:space="preserve">
     <value>Inscrit; renouvellement dû le {0}.</value>
+  </data>
+  <data name="Registration" xml:space="preserve">
+    <value>Inscription</value>
   </data>
   <data name="Registration number or reference" xml:space="preserve">
     <value>Numéro d'inscription ou référence</value>
@@ -6019,6 +6271,9 @@
   <data name="Restrictions on who may pick a child up, such as a court order, aren't imported: add them on the child's page, with the reason." xml:space="preserve">
     <value>Les restrictions sur qui peut venir chercher un enfant, comme une ordonnance du tribunal, ne sont pas importées : ajoutez-les sur la page de l'enfant, avec le motif.</value>
   </data>
+  <data name="Returned payment (insufficient funds)" xml:space="preserve">
+    <value>Paiement refusé (provision insuffisante)</value>
+  </data>
   <data name="Revoke" xml:space="preserve">
     <value>Révoquer</value>
   </data>
@@ -6181,6 +6436,9 @@
   <data name="Saved." xml:space="preserve">
     <value>Enregistré.</value>
   </data>
+  <data name="Saved. The invoices you send from now on say it." xml:space="preserve">
+    <value>Enregistré. Les factures que vous enverrez désormais l'indiqueront.</value>
+  </data>
   <data name="Saved. You can finish later from My children." xml:space="preserve">
     <value>Enregistré. Vous pourrez terminer plus tard à partir de Mes enfants.</value>
   </data>
@@ -6322,6 +6580,9 @@
   <data name="Send again {0}'s report" xml:space="preserve">
     <value>Renvoyer le rapport de {0}</value>
   </data>
+  <data name="Send all {0}" xml:space="preserve">
+    <value>Envoyer les {0}</value>
+  </data>
   <data name="Send at most {0} tries at a time." xml:space="preserve">
     <value>Envoyez au plus {0} essais à la fois.</value>
   </data>
@@ -6376,6 +6637,15 @@
   <data name="Send today's reports now" xml:space="preserve">
     <value>Envoyer les rapports d'aujourd'hui maintenant</value>
   </data>
+  <data name="Send {0} an invoice with nothing to pay?" xml:space="preserve">
+    <value>Envoyer à {0} une facture sans rien à payer?</value>
+  </data>
+  <data name="Send {0} invoices, {1} in all, to pay by {2}?" xml:space="preserve">
+    <value>Envoyer {0} factures, {1} en tout, à payer d'ici le {2}?</value>
+  </data>
+  <data name="Send {0}'s invoice" xml:space="preserve">
+    <value>Envoyer la facture de {0}</value>
+  </data>
   <data name="Send {0}'s report" xml:space="preserve">
     <value>Envoyer le rapport de {0}</value>
   </data>
@@ -6384,6 +6654,9 @@
   </data>
   <data name="Sent" xml:space="preserve">
     <value>Envoyé</value>
+  </data>
+  <data name="Sent 1 invoice, by email." xml:space="preserve">
+    <value>1 facture envoyée par courriel.</value>
   </data>
   <data name="Sent and scheduled" xml:space="preserve">
     <value>Envoyées et programmées</value>
@@ -6403,8 +6676,17 @@
   <data name="Sent on: {0}" xml:space="preserve">
     <value>Envoyée le : {0}</value>
   </data>
+  <data name="Sent to {0} on {1}" xml:space="preserve">
+    <value>Envoyée à {0} le {1}</value>
+  </data>
   <data name="Sent to {0} on {1} by {2}: {3}, {4}." xml:space="preserve">
     <value>Envoyée à {0} le {1} par {2} : {3}, {4}.</value>
+  </data>
+  <data name="Sent to {0}." xml:space="preserve">
+    <value>Envoyée à {0}.</value>
+  </data>
+  <data name="Sent {0} invoices, all by email." xml:space="preserve">
+    <value>{0} factures envoyées, toutes par courriel.</value>
   </data>
   <data name="Sent {0}, {1}." xml:space="preserve">
     <value>Envoyé : {0}, {1}.</value>
@@ -6624,6 +6906,9 @@
   </data>
   <data name="Sleep checks every (minutes)" xml:space="preserve">
     <value>Vérification du sommeil toutes les (minutes)</value>
+  </data>
+  <data name="Society or fundraising fee" xml:space="preserve">
+    <value>Cotisation de la société ou collecte de fonds</value>
   </data>
   <data name="someone" xml:space="preserve">
     <value>quelqu'un</value>
@@ -7024,6 +7309,9 @@
   <data name="That centre wasn't found." xml:space="preserve">
     <value>Ce centre est introuvable.</value>
   </data>
+  <data name="That charge wasn't found, or is on an invoice already." xml:space="preserve">
+    <value>Ces frais sont introuvables, ou sont déjà sur une facture.</value>
+  </data>
   <data name="That child accepted a place, so they can't go back on the waitlist." xml:space="preserve">
     <value>Cet enfant a accepté une place, il ne peut donc pas retourner sur la liste d'attente.</value>
   </data>
@@ -7089,6 +7377,9 @@
   </data>
   <data name="That health alert wasn't found." xml:space="preserve">
     <value>Cette alerte santé est introuvable.</value>
+  </data>
+  <data name="That invoice wasn't found, or was already cancelled." xml:space="preserve">
+    <value>Cette facture est introuvable, ou a déjà été annulée.</value>
   </data>
   <data name="That is more hours than a month has." xml:space="preserve">
     <value>C'est plus d'heures qu'il n'y en a dans un mois.</value>
@@ -7188,6 +7479,9 @@
   </data>
   <data name="the action taken" xml:space="preserve">
     <value>les mesures prises</value>
+  </data>
+  <data name="The address or the mail server refused it." xml:space="preserve">
+    <value>L'adresse ou le serveur de courriel l'a refusé.</value>
   </data>
   <data name="The allergy can cause a severe reaction (anaphylaxis)" xml:space="preserve">
     <value>L'allergie peut causer une réaction grave (anaphylaxie)</value>
@@ -7320,6 +7614,9 @@
   </data>
   <data name="The email to the family didn't go out, so the offer was withdrawn. Try again later." xml:space="preserve">
     <value>Le courriel à la famille n'est pas parti, l'offre a donc été retirée. Réessayez plus tard.</value>
+  </data>
+  <data name="The email to {0} didn't go out: {1}" xml:space="preserve">
+    <value>Le courriel à {0} n'est pas parti : {1}</value>
   </data>
   <data name="The emergency contact" xml:space="preserve">
     <value>Le contact d'urgence</value>
@@ -7476,6 +7773,12 @@
   </data>
   <data name="The invoice goes to {0}, {1}." xml:space="preserve">
     <value>La facture va à {0}, {1}.</value>
+  </data>
+  <data name="The invoice is cancelled, but the email that says so didn't go out: {0}" xml:space="preserve">
+    <value>La facture est annulée, mais le courriel qui l'annonce n'est pas parti : {0}</value>
+  </data>
+  <data name="The invoices don't say how to pay yet. Add it below, under “How families pay”, before you send them." xml:space="preserve">
+    <value>Les factures n'indiquent pas encore comment payer. Ajoutez-le plus bas, sous « Comment les familles paient », avant de les envoyer.</value>
   </data>
   <data name="The kind of care is the one the family chose on the inquiry form. Changing it moves the child to that kind of care's age group." xml:space="preserve">
     <value>Le type de garde est celui que la famille a choisi dans le formulaire de demande. Si vous le changez, l'enfant passe dans le groupe d'âge de ce type de garde.</value>
@@ -7876,14 +8179,29 @@
   <data name="There are no rooms you can see yet." xml:space="preserve">
     <value>Il n'y a encore aucune salle que vous pouvez voir.</value>
   </data>
+  <data name="There is a one-time charge for them, but no invoice goes out for them: {0}" xml:space="preserve">
+    <value>Il y a des frais ponctuels pour cet enfant, mais aucune facture n'est envoyée pour lui : {0}</value>
+  </data>
   <data name="There is a subsidy on file for {0} to {1}. Take it back first, or change the months." xml:space="preserve">
     <value>Une Child Care Subsidy est déjà au dossier, de {0} à {1}. Retirez-la d'abord, ou changez les mois.</value>
   </data>
   <data name="There is no Alberta centre whose claim you send." xml:space="preserve">
     <value>Il n'y a aucun centre de l'Alberta dont vous envoyez la demande.</value>
   </data>
+  <data name="There is no Alberta centre whose families you bill." xml:space="preserve">
+    <value>Il n'y a aucun centre de l'Alberta dont vous facturez les familles.</value>
+  </data>
   <data name="There is no Alberta centre whose fees you set." xml:space="preserve">
     <value>Il n'y a aucun centre de l'Alberta dont vous fixez les tarifs.</value>
+  </data>
+  <data name="There is nothing to bill for this month." xml:space="preserve">
+    <value>Il n'y a rien à facturer pour ce mois.</value>
+  </data>
+  <data name="There is nothing to pay on it. If another invoice comes for that month, it takes its place." xml:space="preserve">
+    <value>Il n'y a rien à payer pour celle-ci. Si une autre facture arrive pour ce mois, elle la remplace.</value>
+  </data>
+  <data name="There is nothing to pay." xml:space="preserve">
+    <value>Il n'y a rien à payer.</value>
   </data>
   <data name="There's already a centre called &quot;{0}&quot;." xml:space="preserve">
     <value>Il y a déjà un centre appelé « {0} ».</value>
@@ -7936,6 +8254,9 @@
   <data name="They get an email with a link to choose a password. The link works for {0}." xml:space="preserve">
     <value>La personne reçoit un courriel avec un lien pour choisir un mot de passe. Le lien est valide pendant {0}.</value>
   </data>
+  <data name="They go on the next invoice." xml:space="preserve">
+    <value>Ils iront sur la prochaine facture.</value>
+  </data>
   <data name="They have no room, so Alaga can't tell their fee. Choose it." xml:space="preserve">
     <value>L'enfant n'a pas de salle : Alaga ne peut pas déterminer le tarif. Choisissez-le.</value>
   </data>
@@ -7977,6 +8298,12 @@
   </data>
   <data name="This invitation has expired or has already been used. Ask the person who invited you to send a new one." xml:space="preserve">
     <value>Cette invitation est expirée ou a déjà été utilisée. Demandez à la personne qui vous a invité d'en envoyer une nouvelle.</value>
+  </data>
+  <data name="This invoice isn't one of a centre whose families you bill." xml:space="preserve">
+    <value>Cette facture n'est pas d'un centre dont vous facturez les familles.</value>
+  </data>
+  <data name="This is a credit of {0}. There is nothing to pay." xml:space="preserve">
+    <value>C'est un crédit de {0}. Il n'y a rien à payer.</value>
   </data>
   <data name="This is a critical incident ({0}). Start a safety plan right away. A licensing officer visits within one business day where possible, and approves the plan." xml:space="preserve">
     <value>C'est un incident critique ({0}). Commencez immédiatement un plan de sécurité. Un agent des permis vient au centre dans un délai d'un jour ouvrable si possible, et approuve le plan.</value>
@@ -8037,6 +8364,12 @@
   </data>
   <data name="Tick at least one day the child comes." xml:space="preserve">
     <value>Cochez au moins un jour où l'enfant vient.</value>
+  </data>
+  <data name="Tick each child it is for." xml:space="preserve">
+    <value>Cochez chaque enfant visé.</value>
+  </data>
+  <data name="Tick only a child whose parent agreed, and check who that was. The province asks that a parent chooses each service: keep what they signed or wrote." xml:space="preserve">
+    <value>Cochez seulement un enfant dont un parent a accepté, et vérifiez lequel. La province demande qu'un parent choisisse chaque service : gardez ce qu'il a signé ou écrit.</value>
   </data>
   <data name="Tick the box to confirm the forms are correct." xml:space="preserve">
     <value>Cochez la case pour confirmer que les formulaires sont exacts.</value>
@@ -8140,11 +8473,23 @@
   <data name="To go: {0}" xml:space="preserve">
     <value>Envoi prévu : {0}</value>
   </data>
+  <data name="To pay" xml:space="preserve">
+    <value>À payer</value>
+  </data>
+  <data name="To pay: {0} by {1}." xml:space="preserve">
+    <value>À payer : {0} d'ici le {1}.</value>
+  </data>
+  <data name="To send" xml:space="preserve">
+    <value>À envoyer</value>
+  </data>
   <data name="To {0}, at {1}. Written by {2}." xml:space="preserve">
     <value>Pour {0}, le {1}. Rédigée par {2}.</value>
   </data>
   <data name="To {0}. Cancelled by {1}; it was set for {2}." xml:space="preserve">
     <value>Pour {0}. Annulée par {1}; elle était prévue le {2}.</value>
+  </data>
+  <data name="To: {0}" xml:space="preserve">
+    <value>À : {0}</value>
   </data>
   <data name="Today" xml:space="preserve">
     <value>Aujourd'hui</value>
@@ -8184,6 +8529,9 @@
   </data>
   <data name="Took {0} off." xml:space="preserve">
     <value>{0} a été retiré.</value>
+  </data>
+  <data name="Total" xml:space="preserve">
+    <value>Total</value>
   </data>
   <data name="Training, sick time and hours worked from home, if they were on the time clock." xml:space="preserve">
     <value>La formation, les congés de maladie et les heures travaillées à la maison, s'ils figurent dans la pointeuse.</value>
@@ -8452,6 +8800,9 @@
   <data name="What has been or will be done" xml:space="preserve">
     <value>Ce qui a été fait ou sera fait</value>
   </data>
+  <data name="What is on it can then go on a new invoice. A cancelled invoice stays on file." xml:space="preserve">
+    <value>Ce qu'elle contient peut alors aller sur une nouvelle facture. Une facture annulée reste au dossier.</value>
+  </data>
   <data name="What it is" xml:space="preserve">
     <value>Ce que c'est</value>
   </data>
@@ -8505,6 +8856,9 @@
   </data>
   <data name="What the hazard is" xml:space="preserve">
     <value>Nature du danger</value>
+  </data>
+  <data name="What the invoice says about it" xml:space="preserve">
+    <value>Ce que la facture en dit</value>
   </data>
   <data name="What the province asks for" xml:space="preserve">
     <value>Ce que la province demande</value>
@@ -8611,6 +8965,12 @@
   <data name="Who agreed" xml:space="preserve">
     <value>Qui a accepté</value>
   </data>
+  <data name="Who agreed for {0}" xml:space="preserve">
+    <value>Qui a accepté pour {0}</value>
+  </data>
+  <data name="Who agreed?" xml:space="preserve">
+    <value>Qui a accepté?</value>
+  </data>
   <data name="Who are you?" xml:space="preserve">
     <value>Qui êtes-vous?</value>
   </data>
@@ -8628,6 +8988,9 @@
   </data>
   <data name="Who in the family answered, and how" xml:space="preserve">
     <value>Qui dans la famille a répondu, et comment</value>
+  </data>
+  <data name="Who it is for" xml:space="preserve">
+    <value>Pour qui</value>
   </data>
   <data name="Who must be on duty" xml:space="preserve">
     <value>Qui doit être en service</value>
@@ -8775,6 +9138,9 @@
   </data>
   <data name="Yes, remove" xml:space="preserve">
     <value>Oui, retirer</value>
+  </data>
+  <data name="Yes, send" xml:space="preserve">
+    <value>Oui, envoyer</value>
   </data>
   <data name="Yes, skin products are allowed" xml:space="preserve">
     <value>Oui, les produits pour la peau sont permis</value>
@@ -9118,6 +9484,9 @@
   <data name="{0} by {1}" xml:space="preserve">
     <value>{0} par {1}</value>
   </data>
+  <data name="{0} cancelled invoice {1} for {2}, which was {3}." xml:space="preserve">
+    <value>{0} a annulé la facture {1} pour {2}, qui était de {3}.</value>
+  </data>
   <data name="{0} changed a supply alert for {1}. It now says:" xml:space="preserve">
     <value>{0} a modifié une demande d'articles pour {1}. Elle dit maintenant :</value>
   </data>
@@ -9238,6 +9607,12 @@
   <data name="{0} from {1}" xml:space="preserve">
     <value>{0} à partir de {1}</value>
   </data>
+  <data name="{0} gets an email that it is cancelled." xml:space="preserve">
+    <value>{0} reçoit un courriel qui dit qu'elle est annulée.</value>
+  </data>
+  <data name="{0} go to people with no email on file, so you print them." xml:space="preserve">
+    <value>{0} vont à des personnes sans courriel au dossier : vous les imprimez.</value>
+  </data>
   <data name='{0} from {1} support has a session open at {2} until {3}, for this reason: "{4}". Everything they change is in the audit log.' xml:space="preserve">
     <value>{0}, du soutien {1}, a une session ouverte à {2} jusqu'à {3}, pour cette raison : « {4} ». Tout ce que cette personne modifie figure dans le journal d'audit.</value>
   </data>
@@ -9252,6 +9627,12 @@
   </data>
   <data name="{0} has details but no name." xml:space="preserve">
     <value>{0} a des renseignements mais pas de nom.</value>
+  </data>
+  <data name="{0} has no email on file, so print the PDF." xml:space="preserve">
+    <value>{0} n'a pas de courriel au dossier : imprimez le PDF.</value>
+  </data>
+  <data name="{0} has no email on file." xml:space="preserve">
+    <value>{0} n'a pas de courriel au dossier.</value>
   </data>
   <data name="{0} has no photo consent: the photo won't be shared with any family." xml:space="preserve">
     <value>{0} n'a pas de consentement pour les photos : la photo ne sera partagée avec aucune famille.</value>
@@ -9273,6 +9654,9 @@
   </data>
   <data name="{0} has the signed forms." xml:space="preserve">
     <value>{0} a les formulaires signés.</value>
+  </data>
+  <data name="{0} has this charge for that day already." xml:space="preserve">
+    <value>{0} a déjà ces frais pour ce jour.</value>
   </data>
   <data name="{0} has time off on {1}." xml:space="preserve">
     <value>{0} est en congé le {1}.</value>
@@ -9349,6 +9733,12 @@
   <data name="{0} invited you to {1} on {2}" xml:space="preserve">
     <value>{0} vous invite à {1} sur {2}</value>
   </data>
+  <data name="{0} invoices had nothing left on them: somebody else may have sent them a moment ago." xml:space="preserve">
+    <value>{0} factures n'avaient plus rien à facturer : quelqu'un d'autre les a peut-être envoyées il y a un instant.</value>
+  </data>
+  <data name="{0} invoices, {1} in all." xml:space="preserve">
+    <value>{0} factures, {1} en tout.</value>
+  </data>
   <data name="{0} is added to {1} on the first day, once the forms are signed" xml:space="preserve">
     <value>{0} sera ajouté à {1} le premier jour, une fois les formulaires signés</value>
   </data>
@@ -9414,6 +9804,9 @@
   </data>
   <data name="{0} isn't over yet, so these hours will still change. You can send the claim from {1}." xml:space="preserve">
     <value>Ce mois ({0}) n'est pas terminé : ces heures vont encore changer. Vous pourrez envoyer la demande à partir du {1}.</value>
+  </data>
+  <data name="{0} left to report to the ministry: due by {1}." xml:space="preserve">
+    <value>Il reste {0} pour faire la déclaration au ministère : au plus tard {1}.</value>
   </data>
   <data name="{0} liked it" xml:space="preserve">
     <value>{0} a aimé</value>
@@ -9640,6 +10033,9 @@
   <data name="{0} volunteers signed in don't count toward the ratio." xml:space="preserve">
     <value>{0} bénévoles présents en salle ne comptent pas dans le ratio.</value>
   </data>
+  <data name="{0} was billed {1}, and it would be {2} now. If that is right, cancel the invoice and send a new one." xml:space="preserve">
+    <value>La facture de {0} est de {1}, et elle serait de {2} maintenant. Si c'est exact, annulez-la et envoyez-en une nouvelle.</value>
+  </data>
   <data name="{0} were reported to the ministry after the 24 hours." xml:space="preserve">
     <value>{0} ont été déclarés au ministère après les 24 heures.</value>
   </data>
@@ -9663,6 +10059,9 @@
   </data>
   <data name="{0}'s email &quot;{1}&quot; doesn't look like an email address." xml:space="preserve">
     <value>Le courriel « {1} » de {0} ne ressemble pas à une adresse courriel.</value>
+  </data>
+  <data name="{0}'s invoice wasn't sent: it has changed from {1} to {2} since you opened this page. Look at it again." xml:space="preserve">
+    <value>La facture de {0} n'a pas été envoyée : elle est passée de {1} à {2} depuis que vous avez ouvert cette page. Vérifiez-la de nouveau.</value>
   </data>
   <data name="{0}'s name is too long." xml:space="preserve">
     <value>Le nom de {0} est trop long.</value>
@@ -9694,8 +10093,14 @@
   <data name="{0}, break {1} min" xml:space="preserve">
     <value>{0}, pause de {1} min</value>
   </data>
+  <data name="{0}, by email" xml:space="preserve">
+    <value>{0}, par courriel</value>
+  </data>
   <data name="{0}, by {1}" xml:space="preserve">
     <value>{0}, par {1}</value>
+  </data>
+  <data name="{0}, cancelled" xml:space="preserve">
+    <value>{0}, annulée</value>
   </data>
   <data name="{0}, enrollment forms" xml:space="preserve">
     <value>{0}, formulaires d'inscription</value>
@@ -9709,8 +10114,14 @@
   <data name="{0}, incident report" xml:space="preserve">
     <value>{0}, rapport d'incident</value>
   </data>
+  <data name="{0}, invoice {1}" xml:space="preserve">
+    <value>{0}, facture {1}</value>
+  </data>
   <data name="{0}, may not pick up" xml:space="preserve">
     <value>{0}, ne peut pas venir chercher l'enfant</value>
+  </data>
+  <data name="{0}, not emailed" xml:space="preserve">
+    <value>{0}, sans courriel</value>
   </data>
   <data name="{0}, page {1} of {2}" xml:space="preserve">
     <value>{0}, page {1} sur {2}</value>
@@ -9927,6 +10338,9 @@
   </data>
   <data name="← Children's fees" xml:space="preserve">
     <value>← Tarifs des enfants</value>
+  </data>
+  <data name="← Invoices" xml:space="preserve">
+    <value>← Factures</value>
   </data>
   <data name="← Previous month" xml:space="preserve">
     <value>← Mois précédent</value>

@@ -44,13 +44,13 @@ public static class Dates
     public static bool IsFrench => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
 
     public static string Format(DateTimeOffset value, string englishPattern) =>
-        IsFrench ? value.ToString(FrenchPattern(englishPattern), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
+        IsFrench ? value.ToString(FrenchPattern(englishPattern, value.Day), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
 
     public static string Format(DateTime value, string englishPattern) =>
-        IsFrench ? value.ToString(FrenchPattern(englishPattern), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
+        IsFrench ? value.ToString(FrenchPattern(englishPattern, value.Day), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
 
     public static string Format(DateOnly value, string englishPattern) =>
-        IsFrench ? value.ToString(FrenchPattern(englishPattern), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
+        IsFrench ? value.ToString(FrenchPattern(englishPattern, value.Day), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
 
     public static string Format(TimeOnly value, string englishPattern) =>
         IsFrench ? value.ToString(FrenchPattern(englishPattern), French) : value.ToString(englishPattern, CultureInfo.InvariantCulture);
@@ -59,4 +59,8 @@ public static class Dates
     // checks every pattern the code uses is listed.
     private static string FrenchPattern(string englishPattern) =>
         FrenchPatterns.TryGetValue(englishPattern, out var french) ? french : englishPattern;
+
+    /// <summary>The pattern for a date, whose first of the month French writes "1er janvier".</summary>
+    private static string FrenchPattern(string englishPattern, int day) =>
+        day == 1 ? FrenchPattern(englishPattern).Replace("d MMM", "d'er' MMM", StringComparison.Ordinal) : FrenchPattern(englishPattern);
 }

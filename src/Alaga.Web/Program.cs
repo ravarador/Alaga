@@ -160,6 +160,8 @@ builder.Services.AddScoped<Alaga.Web.Safety.ReportableIncidentService>();
 builder.Services.AddScoped<Alaga.Web.Claims.ClaimService>();
 builder.Services.AddScoped<Alaga.Web.Billing.FeeService>();
 builder.Services.AddScoped<Alaga.Web.Billing.ChildBillingService>();
+builder.Services.AddScoped<Alaga.Web.Billing.ChargeService>();
+builder.Services.AddScoped<Alaga.Web.Billing.InvoiceService>();
 builder.Services.AddScoped<Alaga.Web.Inspection.InspectionService>();
 builder.Services.AddScoped<Alaga.Web.Inspection.RoomPackService>();
 builder.Services.AddScoped<Alaga.Web.Safety.OccurrenceAnalysisService>();
@@ -252,6 +254,7 @@ app.MapChildImportTemplate();
 app.MapMenuTemplate();
 Alaga.Web.Schedule.TimesheetEndpoints.MapTimesheetCsv(app);
 Alaga.Web.Safety.SafetyEndpoints.MapSafetyFiles(app);
+Alaga.Web.Billing.BillingEndpoints.MapBillingFiles(app);
 Alaga.Web.Inspection.InspectionEndpoints.MapInspectionFiles(app);
 app.MapPhotoEndpoint();
 if (app.Environment.IsDevelopment() && app.Services.GetService<DevelopmentOutbox>() is not null)

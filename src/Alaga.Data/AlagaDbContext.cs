@@ -166,6 +166,14 @@ public class AlagaDbContext(
 
     public DbSet<ChildSubsidy> ChildSubsidies => Set<ChildSubsidy>();
 
+    /// <summary>One-time charges and credits (Alberta plan, task 14).</summary>
+    public DbSet<ChildCharge> ChildCharges => Set<ChildCharge>();
+
+    /// <summary>The invoices sent to families (Alberta plan, task 14).</summary>
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -415,6 +423,7 @@ public class AlagaDbContext(
             entity.Property(e => e.Province).HasMaxLength(2).IsFixedLength().HasDefaultValue(Provinces.Ontario);
             entity.Property(e => e.TimeZoneId).HasMaxLength(64).HasDefaultValue(OpeningHours.DefaultTimeZoneId);
             entity.Property(e => e.WaitlistPolicy).HasMaxLength(Centre.MaxWaitlistPolicyLength);
+            entity.Property(e => e.HowToPay).HasMaxLength(Centre.MaxHowToPayLength);
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
             entity.HasOne(e => e.Organisation)
                 .WithMany(o => o.Centres)
@@ -1706,6 +1715,151 @@ public class AlagaDbContext(
                 .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(e => e.ChildId);
+        });
+
+        modelBuilder.Entity<ChildCharge>(entity =>
+        {
+            // Never changed or deleted, only taken back once, and not while an invoice has it (Alberta plan, task 14).
+            entity.ToTable("ChildCharges", t =>
+            {
+                t.HasTrigger("TR_ChildCharges_TakenBackOnce");
+                t.HasCheckConstraint("CK_ChildCharges_Amount",
+                    "([Kind] = 'Credit' AND [Amount] BETWEEN -5000 AND -0.01) OR ([Kind] <> 'Credit' AND [Amount] BETWEEN 0.01 AND 5000)");
+                // A service is one from the price list that a parent agreed to; nothing else is.
+                t.HasCheckConstraint("CK_ChildCharges_Service",
+                    "([Kind] = 'Service' AND [FeeId] IS NOT NULL AND [AgreedOn] IS NOT NULL AND [AgreedByName] IS NOT NULL AND LEN([AgreedByName]) > 0)"
+                    + " OR ([Kind] <> 'Service' AND [FeeId] IS NULL AND [AgreedOn] IS NULL AND [AgreedByName] IS NULL)");
+                t.HasCheckConstraint("CK_ChildCharges_Note", "([Note] IS NULL AND [Kind] <> 'Credit') OR ([Note] IS NOT NULL AND LEN([Note]) > 0)");
+                t.HasCheckConstraint("CK_ChildCharges_RecordedByName", "LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_ChildCharges_TakenBack",
+                    "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND [TakenBackByName] IS NOT NULL AND LEN([TakenBackByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Note).HasMaxLength(ChildCharge.MaxNoteLength);
+            entity.Property(e => e.Amount).HasPrecision(8, 2);
+            entity.Property(e => e.AgreedByName).HasMaxLength(ChildCharge.MaxRecordedByLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(ChildCharge.MaxRecordedByLength);
+            entity.Property(e => e.TakenBackByName).HasMaxLength(ChildCharge.MaxRecordedByLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre, the child and the service must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CentreFee>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.FeeId })
+                .HasPrincipalKey(f => new { f.OrganisationId, f.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.CentreId, e.ChargedOn });
+        });
+
+        modelBuilder.Entity<Invoice>(entity =>
+        {
+            // Never changed or deleted, only emailed and cancelled once (Alberta plan, task 14).
+            entity.ToTable("Invoices", t =>
+            {
+                t.HasTrigger("TR_Invoices_CancelledOnce");
+                t.HasCheckConstraint("CK_Invoices_Number", "[Number] > 0");
+                t.HasCheckConstraint("CK_Invoices_Month", "DAY([Month]) = 1");
+                t.HasCheckConstraint("CK_Invoices_DueOn", "[DueOn] >= [IssuedOn]");
+                t.HasCheckConstraint("CK_Invoices_Names", "LEN([PayerName]) > 0 AND LEN([CentreName]) > 0 AND LEN([IssuedByName]) > 0");
+                t.HasCheckConstraint("CK_Invoices_Emailed",
+                    "([EmailedAtUtc] IS NULL AND [EmailedTo] IS NULL) OR ([EmailedAtUtc] IS NOT NULL AND [EmailedTo] IS NOT NULL AND LEN([EmailedTo]) > 0)");
+                t.HasCheckConstraint("CK_Invoices_Cancelled",
+                    "([CancelledAtUtc] IS NULL AND [CancelledByName] IS NULL AND [CancelReason] IS NULL)"
+                    + " OR ([CancelledAtUtc] IS NOT NULL AND [CancelledByName] IS NOT NULL AND LEN([CancelledByName]) > 0 AND [CancelReason] IS NOT NULL AND LEN([CancelReason]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.PayerName).HasMaxLength(Invoice.MaxNameLength);
+            entity.Property(e => e.CentreName).HasMaxLength(Invoice.MaxNameLength);
+            entity.Property(e => e.HowToPay).HasMaxLength(Centre.MaxHowToPayLength);
+            entity.Property(e => e.Total).HasPrecision(10, 2);
+            entity.Property(e => e.IssuedByName).HasMaxLength(Invoice.MaxNameLength);
+            entity.Property(e => e.EmailedTo).HasMaxLength(Invoice.MaxEmailLength);
+            entity.Property(e => e.CancelledByName).HasMaxLength(Invoice.MaxNameLength);
+            entity.Property(e => e.CancelReason).HasMaxLength(Invoice.MaxReasonLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and who pays must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Contact>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.PayerContactId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.CentreId, e.Number }).IsUnique();
+            entity.HasIndex(e => new { e.CentreId, e.Month });
+        });
+
+        modelBuilder.Entity<InvoiceLine>(entity =>
+        {
+            // Never changed or deleted; what it bills is cleared when its invoice is cancelled (Alberta plan, task 14).
+            entity.ToTable("InvoiceLines", t =>
+            {
+                t.HasTrigger("TR_InvoiceLines_Stays");
+                t.HasCheckConstraint("CK_InvoiceLines_Position", "[Position] > 0");
+                t.HasCheckConstraint("CK_InvoiceLines_ChildName", "LEN([ChildName]) > 0");
+                t.HasCheckConstraint("CK_InvoiceLines_Charge",
+                    "([Kind] = 'Charge' AND [ChargeId] IS NOT NULL AND [Charge] IS NOT NULL AND [ChargedOn] IS NOT NULL)"
+                    + " OR ([Kind] <> 'Charge' AND [ChargeId] IS NULL AND [Charge] IS NULL AND [ChargedOn] IS NULL)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.ChildName).HasMaxLength(InvoiceLine.MaxChildNameLength);
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Fee).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Charge).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Name).HasMaxLength(CentreFee.MaxNameLength);
+            entity.Property(e => e.Note).HasMaxLength(ChildCharge.MaxNoteLength);
+            entity.Property(e => e.Amount).HasPrecision(8, 2);
+            entity.Property(e => e.BilledFor).HasMaxLength(InvoiceLine.MaxBilledForLength).IsUnicode(false);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The invoice, the child and the charge must belong to the row's organisation.
+            entity.HasOne<Invoice>()
+                .WithMany(i => i.Lines)
+                .HasForeignKey(e => new { e.OrganisationId, e.InvoiceId })
+                .HasPrincipalKey(i => new { i.OrganisationId, i.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ChildCharge>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChargeId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The same thing is never on two invoices that stand.
+            entity.HasIndex(e => e.BilledFor).IsUnique().HasFilter("[BilledFor] IS NOT NULL");
+            entity.HasIndex(e => new { e.InvoiceId, e.Position }).IsUnique();
         });
 
         modelBuilder.Entity<EmergencyRollCall>(entity =>

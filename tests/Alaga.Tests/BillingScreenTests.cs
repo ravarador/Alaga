@@ -11,13 +11,13 @@ using Microsoft.Playwright;
 namespace Alaga.Tests;
 
 /// <summary>
-/// Alberta plan, tasks 12 and 13, in a real browser: a Calgary owner sets the centre's prices within the
+/// Alberta plan, tasks 12 to 14, in a real browser: a Calgary owner sets the centre's prices within the
 /// province's limits, sees what each family pays in the month being prepared and what can't be billed yet,
 /// and records who pays, another amount, an optional service, a subsidy and a last day. A billing admin
 /// sees fees and not the child's page. An owner in Ontario has none of it, and an educator can't open it.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
-public class BillingScreenTests(AspireAppFixture fixture) : IAsyncLifetime
+public partial class BillingScreenTests(AspireAppFixture fixture) : IAsyncLifetime
 {
     private static readonly TimeZoneInfo Calgary = CentreTime.Zone("America/Edmonton");
 
@@ -222,6 +222,8 @@ public class BillingScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByTestId("language-choice").ClickAsync();
         await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("lang", "fr");
         await Assertions.Expect(page.GetByTestId("bill-total")).ToHaveTextAsync("326,25 $");
+        await OpenAsync(page, "/app/billing/invoices");
+        await Assertions.Expect(page.GetByTestId("to-send-summary")).ToHaveTextAsync("2 factures, 736,25 $ en tout.");
     }
 
     [Fact]
@@ -232,23 +234,28 @@ public class BillingScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await OpenAsync(page, "/app/billing");
         await Assertions.Expect(page.GetByTestId("billing-fees")).ToHaveCountAsync(0);
         await Assertions.Expect(page.GetByTestId("billing-children")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByTestId("billing-invoices")).ToHaveCountAsync(0);
         await OpenAsync(page, "/app/billing/fees");
         await Assertions.Expect(page.GetByTestId("fees-no-centres")).ToHaveTextAsync("There is no Alberta centre whose fees you set.");
         await OpenAsync(page, "/app/billing/children");
         await Assertions.Expect(page.GetByTestId("children-fees-no-centres")).ToHaveTextAsync("There is no Alberta centre whose fees you set.");
         await OpenAsync(page, $"/app/billing/children/{Guid.NewGuid()}");
         await Assertions.Expect(page.GetByTestId("child-billing-none")).ToHaveTextAsync("This child isn't at an Alberta centre whose fees you set.");
+        await OpenAsync(page, "/app/billing/invoices");
+        await Assertions.Expect(page.GetByTestId("invoices-no-centres")).ToHaveTextAsync("There is no Alberta centre whose families you bill.");
+        await OpenAsync(page, "/app/billing/charges");
+        await Assertions.Expect(page.GetByTestId("charges-no-centres")).ToHaveTextAsync("There is no Alberta centre whose families you bill.");
 
         var educator = await SignedInAsync(await TestAccounts.CreateAccountAsync(fixture, "fees-educator", Role.Educator, ontario.Id, ontario.CentreId));
-        foreach (var path in new[] { "/app/billing/fees", "/app/billing/children" })
+        foreach (var path in new[] { "/app/billing/fees", "/app/billing/children", "/app/billing/invoices", "/app/billing/charges" })
         {
             await educator.GotoAsync(WebUrl(path));
             Assert.StartsWith(WebUrl("/app/not-allowed"), educator.Url, StringComparison.Ordinal);
         }
     }
 
-    /// <summary>Makes the centre one in Calgary with three children: one full time, one after school, and one without a usual week.</summary>
-    private async Task AddChildrenAsync(TestOrganisation organisation)
+    /// <summary>Makes the centre one in Calgary with three children: Maya full time, one after school, and one without a usual week.</summary>
+    private async Task<Child> AddChildrenAsync(TestOrganisation organisation)
     {
         var (now, started) = (DateTimeOffset.UtcNow, Now().ThisMonth.AddMonths(-6));
         await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
@@ -290,16 +297,21 @@ public class BillingScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         }
         db.Add(week);
         await db.SaveChangesAsync();
+        return maya;
     }
 
-    /// <summary>The province's most for full-time care, after-school care and a hot lunch, from this month.</summary>
-    private async Task AddPricesAsync(TestOrganisation organisation)
+    /// <summary>The province's most for full-time care, after-school care and a hot lunch, from this month, and services charged each time.</summary>
+    private async Task AddPricesAsync(TestOrganisation organisation, params (FeeKind Kind, string? Name, decimal Amount)[] eachTime)
     {
         var now = DateTimeOffset.UtcNow;
         await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
-        foreach (var (kind, name, amount) in new (FeeKind, string?, decimal)[] { (FeeKind.FullTime, null, 326.25m), (FeeKind.OutOfSchool, "After school", 410), (FeeKind.Meals, "Hot lunch", 45) })
+        foreach (var (kind, name, amount) in new (FeeKind, string?, decimal)[] { (FeeKind.FullTime, null, 326.25m), (FeeKind.OutOfSchool, "After school", 410), (FeeKind.Meals, "Hot lunch", 45) }.Concat(eachTime))
         {
-            var fee = new CentreFee { Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = organisation.CentreId, Kind = kind, Name = name, RecordedAtUtc = now, RecordedByName = "Olive Owner" };
+            var fee = new CentreFee
+            {
+                Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = organisation.CentreId, Kind = kind, Name = name, IsEachTime = eachTime.Any(e => e.Name == name),
+                RecordedAtUtc = now, RecordedByName = "Olive Owner",
+            };
             db.AddRange(fee, new FeePrice
             {
                 Id = Guid.NewGuid(), OrganisationId = organisation.Id, FeeId = fee.Id, StartsOn = Now().ThisMonth, Amount = amount, RecordedAtUtc = now, RecordedByName = "Olive Owner",

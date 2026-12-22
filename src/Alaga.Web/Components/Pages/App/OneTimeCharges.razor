@@ -1,0 +1,356 @@
+@page "/app/billing/charges"
+@attribute [Authorize(Policy = AppAreas.BillingPolicy)]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject ChargeService Service
+
+@* Alberta plan, task 14: charges that aren't by the month, such as a field trip or a late pick-up, and
+   credits. Each goes on the next invoice of whoever pays for the child. *@
+
+<PageTitle>@L["One-time charges"] · @Product.Name</PageTitle>
+<h1>@L["One-time charges"]</h1>
+<BillingLinks Here="@BillingLinks.Charges" Centre="@centreId" />
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="charges-no-centres">@L["There is no Alberta centre whose families you bill."]</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="controls">
+            <span class="pair">
+                <label for="charges-centre">@L["Centre"]</label>
+                <select id="charges-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </span>
+        </div>
+    }
+    @if (sheet is { } shown)
+    {
+        <h2 data-testid="charges-heading">@shown.CentreName</h2>
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="charges-status">@status</p>
+        }
+
+        <fieldset data-testid="charge-form">
+            <legend>@L["Add a charge or a credit"]</legend>
+            <div class="fields">
+                <label for="charge-for">@L["For"]</label>
+                <select id="charge-for" value="@What" @onchange="ChooseWhat" disabled="@Busy">
+                    <option value="">@L["Choose"]</option>
+                    @if (shown.Services.Count > 0)
+                    {
+                        <optgroup label="@L["Optional services"]">
+                            @foreach (var service in shown.Services)
+                            {
+                                <option value="@service.Id">@ServiceText(service)</option>
+                            }
+                        </optgroup>
+                    }
+                    <optgroup label="@L["Other charges"]">
+                        @foreach (var other in ChargeKinds.Others)
+                        {
+                            <option value="@other">@ChargeKinds.Describe(other)</option>
+                        }
+                    </optgroup>
+                </select>
+
+                <label for="charge-on">@L["Day it is for"]</label>
+                <input id="charge-on" type="date" value="@DayText(on)" @onchange="ChooseDayAsync" disabled="@Busy" />
+
+                @if (kind is not (null or ChargeKind.Service))
+                {
+                    <label for="charge-amount">@(kind == ChargeKind.Credit ? L["Dollars to give back"] : L["Dollars"])</label>
+                    <input id="charge-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@Busy" />
+                }
+
+                <label for="charge-note">
+                    @L["What the invoice says about it"]
+                    @if (kind != ChargeKind.Credit)
+                    {
+                        @(" ")
+                        <span class="optional">@L["(optional)"]</span>
+                    }
+                </label>
+                <input id="charge-note" type="text" maxlength="@ChildCharge.MaxNoteLength" value="@note" @onchange="e => note = e.Value?.ToString()" disabled="@Busy" />
+
+                @if (kind == ChargeKind.Service)
+                {
+                    <label for="charge-agreed-on">@L["Day they agreed"]</label>
+                    <input id="charge-agreed-on" type="date" value="@DayText(agreedOn)" @onchange="e => agreedOn = ParseDay(e.Value)" disabled="@Busy" />
+                }
+            </div>
+
+            <fieldset class="children" data-testid="charge-children">
+                <legend>@L["Who it is for"]</legend>
+                @if (kind == ChargeKind.Service)
+                {
+                    <p class="optional">@L["Tick only a child whose parent agreed, and check who that was. The province asks that a parent chooses each service: keep what they signed or wrote."]</p>
+                }
+                @if (shown.Children.Count == 0)
+                {
+                    <p class="muted" data-testid="charge-no-children">@L["No child is at this centre then."]</p>
+                }
+                @foreach (var room in shown.Children.GroupBy(c => c.RoomName))
+                {
+                    <div @key="@(room.Key ?? "")" class="room" role="group" aria-label="@(room.Key ?? L["No room"])">
+                        <h4>@(room.Key ?? L["No room"])</h4>
+                        <ul>
+                            @foreach (var child in room)
+                            {
+                                var isTicked = agreedBy.ContainsKey(child.Id);
+                                <li @key="child.Id" data-testid="charge-child">
+                                    <label class="check">
+                                        <input type="checkbox" checked="@isTicked" @onchange="e => Tick(child, e.Value is true)" disabled="@Busy" />
+                                        @child.Name
+                                    </label>
+                                    @if (isTicked && kind == ChargeKind.Service)
+                                    {
+                                        <select value="@agreedBy[child.Id]" @onchange="e => agreedBy[child.Id] = ParseId(e.Value)" aria-label="@L["Who agreed for {0}", child.Name]" disabled="@Busy">
+                                            <option value="">@L["Who agreed?"]</option>
+                                            @foreach (var person in child.Guardians)
+                                            {
+                                                <option value="@person.ContactId">@person.Label</option>
+                                            }
+                                        </select>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </fieldset>
+
+            <button type="button" @onclick="AddAsync" disabled="@Busy">@(agreedBy.Count > 1 ? L["Add it for {0} children", agreedBy.Count] : L["Add it"])</button>
+            @Problems(problems, "charge-problems")
+        </fieldset>
+
+        <section aria-labelledby="waiting-heading" data-testid="charges-waiting">
+            <h3 id="waiting-heading">@L["For the next invoice"]</h3>
+            @if (Waiting.Count == 0)
+            {
+                <p class="muted" data-testid="charges-none">@L["No charge is waiting for an invoice."]</p>
+            }
+            else
+            {
+                <ul class="charges">
+                    @foreach (var charge in Waiting)
+                    {
+                        <li @key="charge.Id" data-testid="charge">
+                            <span>@ChargeText(charge)</span>
+                            <span class="muted">@RecordedText(charge)</span>
+                            <ConfirmRemove What="@ChargeText(charge)" OnConfirmed="() => TakeBackAsync(charge)" />
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @if (Billed.Count > 0)
+        {
+            <section aria-labelledby="billed-heading" data-testid="charges-billed">
+                <h3 id="billed-heading">@L["On an invoice"]</h3>
+                <ul class="charges">
+                    @foreach (var charge in Billed)
+                    {
+                        <li @key="charge.Id" data-testid="billed-charge">
+                            <span>@ChargeText(charge)</span>
+                            <a href="/app/billing/invoices/@charge.InvoiceId">@L["Invoice {0}", charge.InvoiceNumber!]</a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    }
+}
+
+@code {
+    private IReadOnlyList<BillingCentre>? centres;
+    private Guid? centreId;
+    private ChargesSheet? sheet;
+    private string? status;
+
+    private ChargeKind? kind;
+    private Guid? feeId;
+    private DateOnly? on;
+    private decimal? amount;
+    private string? note;
+    private DateOnly? agreedOn;
+
+    // The children ticked, each with the parent who agreed to a service.
+    private readonly Dictionary<Guid, Guid?> agreedBy = [];
+    private IReadOnlyList<string> problems = [];
+
+    private readonly NewestLoad loads = new();
+    private int working;
+
+    private bool Busy => working > 0;
+
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
+    [SupplyParameterFromQuery(Name = "child")] private Guid? AskedChild { get; set; }
+
+    /// <summary>What is chosen, as the list has it: a service's id, or another kind of charge.</summary>
+    private string What => feeId?.ToString() ?? kind?.ToString() ?? "";
+
+    private IReadOnlyList<ChargeRow> Waiting => [.. sheet!.Charges.Where(c => c.InvoiceId is null)];
+
+    private IReadOnlyList<ChargeRow> Billed => [.. sheet!.Charges.Where(c => c.InvoiceId is not null).Reverse()];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await Service.CentresAsync();
+        centreId = open.FirstOrDefault(c => c.Id == AskedCentre)?.Id ?? open.FirstOrDefault()?.Id;
+        await LoadAsync();
+        if (sheet?.Children.FirstOrDefault(c => c.Id == AskedChild) is { } asked)
+        {
+            Tick(asked, isTicked: true);
+        }
+        centres = open;
+    }
+
+    /// <summary>The centre as it is on the day of the charge, today to begin with.</summary>
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var loaded = centreId is { } id ? await Service.SheetAsync(id, on) : null;
+        if (!isNewest())
+        {
+            return;
+        }
+        sheet = loaded;
+        if (loaded is null)
+        {
+            return;
+        }
+        (on, agreedOn) = (on ?? loaded.Today, agreedOn ?? loaded.Today);
+        // What isn't there on another day can't stay chosen.
+        foreach (var gone in agreedBy.Keys.Where(k => loaded.Children.All(c => c.Id != k)).ToList())
+        {
+            agreedBy.Remove(gone);
+        }
+        if (feeId is { } fee && loaded.Services.All(s => s.Id != fee))
+        {
+            (kind, feeId) = (null, null);
+        }
+    }
+
+    private Task ChooseCentreAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            centreId = id;
+            (status, problems) = (null, []);
+            await LoadAsync();
+        }
+    });
+
+    private Task ChooseDayAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        on = ParseDay(e.Value);
+        if (on is not null)
+        {
+            await LoadAsync();
+        }
+    });
+
+    private void ChooseWhat(ChangeEventArgs e)
+    {
+        feeId = ParseId(e.Value);
+        kind = feeId is not null ? ChargeKind.Service : Enum.TryParse<ChargeKind>(e.Value?.ToString(), out var other) ? other : null;
+        (status, problems) = (null, []);
+    }
+
+    /// <summary>Whoever pays for the child agreed, unless the centre says it was another parent.</summary>
+    private void Tick(ChargeableChild child, bool isTicked)
+    {
+        if (isTicked)
+        {
+            // Whoever pays, or the only parent on file. Otherwise it is for the centre to say.
+            agreedBy[child.Id] = (child.Guardians.FirstOrDefault(g => g.ContactId == child.Payer?.ContactId) ?? (child.Guardians.Count == 1 ? child.Guardians[0] : null))?.ContactId;
+        }
+        else
+        {
+            agreedBy.Remove(child.Id);
+        }
+    }
+
+    private Task AddAsync() => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
+    {
+        status = null;
+        problems = await Service.AddAsync(sheet!.CentreId, new ChargeInput(kind, feeId, on, amount, note, agreedOn, [.. agreedBy.Select(a => new ChargedChild(a.Key, a.Value))]));
+        if (problems.Count == 0)
+        {
+            status = agreedBy.Count == 1
+                ? Words.Of("Added for {0}. It goes on their next invoice.", sheet.Children.First(c => c.Id == agreedBy.Keys.First()).Name)
+                : Words.Of("Added for {0} children. It goes on their next invoices.", agreedBy.Count);
+            (amount, note) = (null, null);
+            agreedBy.Clear();
+            await LoadAsync();
+        }
+    });
+
+    private Task TakeBackAsync(ChargeRow charge) => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
+    {
+        var problem = await Service.TakeBackAsync(sheet!.CentreId, charge.Id);
+        (status, problems) = (problem is null ? Words.Of("Removed: {0}", ChargeText(charge)) : null, problem is null ? [] : [problem]);
+        await LoadAsync();
+    });
+
+    private async Task WhileBusyAsync(Func<Task> work)
+    {
+        working++;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            working--;
+        }
+    }
+
+    /// <summary>"Zoo trip, $25.00".</summary>
+    private string ServiceText(FeeRow service) =>
+        service.PriceIn(ClaimCalendar.MonthOf(on ?? sheet!.Today)) is { } price ? $"{service.Title}, {Money.Format(price.Amount)}" : service.Title;
+
+    /// <summary>"Ava Lind: Late pick-up, January 14, 2027, $20.00".</summary>
+    private string ChargeText(ChargeRow charge) =>
+        Words.Of("{0}: {1}", sheet!.Names.GetValueOrDefault(charge.ChildId) ?? "", $"{charge.Line(sheet.Prices).Text}, {Money.Format(charge.Amount)}");
+
+    /// <summary>"Ana Santos agreed on January 5, 2027. Recorded by Dana Fox."</summary>
+    private static string RecordedText(ChargeRow charge) =>
+        (charge is { AgreedByName: { } who, AgreedOn: { } day } ? Words.Of("{0} agreed on {1}.", who, ClaimCalendar.Day(day)) + " " : "") + Words.Of("Recorded by {0}.", charge.RecordedByName);
+
+    private static RenderFragment Problems(IReadOnlyList<string> found, string testId) => @<text>
+        @if (found.Count > 0)
+        {
+            <ul class="error" role="alert" data-testid="@testId">
+                @foreach (var problem in found)
+                {
+                    <li>@problem</li>
+                }
+            </ul>
+        }
+    </text>;
+
+    private static Guid? ParseId(object? value) => Guid.TryParse(value?.ToString(), out var id) ? id : null;
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}

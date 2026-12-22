@@ -12,7 +12,7 @@
 
 <PageTitle>@L["Price list"] · @Product.Name</PageTitle>
 <h1>@L["Price list"]</h1>
-<p><a href="/app/billing">@L["← Billing"]</a></p>
+<BillingLinks Here="@BillingLinks.Fees" Centre="@centreId" />
 
 @if (centres is null)
 {
@@ -139,6 +139,13 @@ else
                     <p>@L["Contract, nap, supply, technology, toy and “value-add” fees, equipment, curriculum and day-to-day programming, and yearly registration or membership: the province counts them as part of the monthly fee."]</p>
                 </details>
             }
+            <details data-testid="fees-gst">
+                <summary>@L["GST on an optional service"]</summary>
+                <p>
+                    @L["Child care is exempt from GST. A service a family chooses and pays for on its own may not be: the Canada Revenue Agency's example is a catered lunch. Alaga adds no tax. If your centre charges GST, enter prices that include it, and say so on the Invoices page, under “How families pay”."]
+                    <a href="@FeeRules.GstUrl" target="_blank" rel="noopener">@L["Read what the agency says"]</a>
+                </p>
+            </details>
         </section>
 
         <fieldset data-testid="fee-form">

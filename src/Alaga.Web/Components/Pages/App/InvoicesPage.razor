@@ -1,0 +1,396 @@
+@page "/app/billing/invoices"
+@attribute [Authorize(Policy = AppAreas.BillingPolicy)]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject InvoiceService Invoices
+
+@* Alberta plan, task 14: a month's invoices at a centre. Alaga makes one for each person who pays, from
+   their children's fees and one-time charges; sending keeps it as it is and emails it. What it can't bill
+   yet, and what has changed since it was sent, comes first. *@
+
+<PageTitle>@L["Invoices"] · @Product.Name</PageTitle>
+<h1>@L["Invoices"]</h1>
+<BillingLinks Here="@BillingLinks.Invoices" Centre="@centreId" Month="@(shown?.Month)" />
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="invoices-no-centres">@L["There is no Alberta centre whose families you bill."]</p>
+}
+else
+{
+    <div class="controls">
+        @if (centres.Count > 1)
+        {
+            <span class="pair">
+                <label for="invoices-centre">@L["Centre"]</label>
+                <select id="invoices-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </span>
+        }
+        @if (shown is not null)
+        {
+            <span class="pair">
+                <label for="invoices-month">@L["Month"]</label>
+                <select id="invoices-month" value="@BillingCalendar.Text(shown.Month)" @onchange="ChooseMonthAsync" disabled="@Busy">
+                    @foreach (var option in BillingCalendar.MonthsToOpen(shown.Today))
+                    {
+                        <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
+                    }
+                </select>
+            </span>
+        }
+    </div>
+
+    @if (shown is { } month)
+    {
+        var standing = month.Sent.Where(s => !s.Invoice.IsCancelled).ToList();
+        var changed = standing.Where(s => s.TotalNow is not null).ToList();
+        <h2 data-testid="invoices-heading">@L["{0}: {1}", month.CentreName, ClaimCalendar.Name(month.Month)]</h2>
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="invoices-status">@status</p>
+        }
+        @Problems(problems, "invoices-problems")
+        @if (month.LimitsEndOn is { } end)
+        {
+            <p class="to-check" data-testid="invoices-limits-end">@L["The province has set its limits on fees until {0}. Check what it allows after that before you bill this month.", ClaimCalendar.Day(end)]</p>
+        }
+        @if (month.Unbilled.Count > 0)
+        {
+            <section aria-labelledby="unbilled-heading" class="pressing" data-testid="unbilled">
+                <h3 id="unbilled-heading">@(month.Unbilled.Count == 1 ? L["1 child can't be billed yet"] : L["{0} children can't be billed yet", month.Unbilled.Count])</h3>
+                <ul>
+                    @foreach (var child in month.Unbilled)
+                    {
+                        <li @key="child.ChildId">
+                            <a href="/app/billing/children/@child.ChildId?centre=@month.CentreId&month=@BillingCalendar.Text(month.Month)">@child.Name</a>: @string.Join(" ", child.Problems)
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+        @if (changed.Count > 0)
+        {
+            <section aria-labelledby="changed-heading" class="to-check" data-testid="changed">
+                <h3 id="changed-heading">@L["Changed since they were sent"]</h3>
+                <ul>
+                    @foreach (var (invoice, _, now, _) in changed)
+                    {
+                        <li @key="invoice.Id">
+                            <a href="@Link(invoice)">@L["Invoice {0}", invoice.Number]</a>:
+                            @L["{0} was billed {1}, and it would be {2} now. If that is right, cancel the invoice and send a new one.", invoice.PayerName, Money.Format(invoice.Total), Money.Format(now!.Value)]
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        <section aria-labelledby="to-send-heading" data-testid="to-send">
+            <h3 id="to-send-heading">@L["To send"]</h3>
+            @if (month.Drafts.Count == 0)
+            {
+                <p data-testid="nothing-to-send">@(standing.Count > 0 ? L["Every invoice for this month was sent."] : L["There is nothing to bill for this month."])</p>
+            }
+            else
+            {
+                <p data-testid="to-send-summary">@SummaryOf(month.Drafts)</p>
+                @if (month.HowToPay is null)
+                {
+                    <p class="to-check" data-testid="no-how-to-pay">@L["The invoices don't say how to pay yet. Add it below, under “How families pay”, before you send them."]</p>
+                }
+                <div class="controls">
+                    <span class="pair">
+                        <label for="invoices-due">@L["Pay by"]</label>
+                        <input id="invoices-due" type="date" value="@DayText(dueOn)" @onchange="e => dueOn = ParseDay(e.Value)" disabled="@Busy" />
+                    </span>
+                    @if (month.Drafts.Count > 1)
+                    {
+                        @SendButton(All, month.Drafts, L["Send all {0}", month.Drafts.Count], L["Send all {0}", month.Drafts.Count])
+                    }
+                </div>
+                <ul class="drafts">
+                    @foreach (var draft in month.Drafts)
+                    {
+                        <li @key="draft.Payer.ContactId" data-testid="draft">
+                            <div class="draft-head">
+                                <h4 data-testid="draft-payer">@draft.Payer.Name</h4>
+                                <span class="total" data-testid="draft-total">@Money.Format(draft.Total)</span>
+                            </div>
+                            <p class="muted" data-testid="draft-email">@(draft.Payer.Email ?? L["No email on file: print it once it is sent."])</p>
+                            <InvoiceLines Lines="@draft.Lines" />
+                            @SendButton(draft.Payer.ContactId, [draft], L["Send"], L["Send {0}'s invoice", draft.Payer.Name])
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @if (month.Sent.Count > 0)
+        {
+            <section aria-labelledby="sent-heading" data-testid="sent">
+                <h3 id="sent-heading">@Words.Of("[invoices] Sent")</h3>
+                <p data-testid="sent-summary">
+                    @(standing.Count == 1 ? L["1 invoice, {0}.", Money.Format(standing[0].Invoice.Total)] : L["{0} invoices, {1} in all.", standing.Count, Money.Format(standing.Sum(s => s.Invoice.Total))])
+                    @if (standing.Any(s => s.Invoice.EmailedAtUtc is null))
+                    {
+                        @(" ")
+                        <a href="@BillingEndpoints.ToPrintUrl(month.CentreId, month.Month)" target="_blank" rel="noopener" data-testid="to-print">@L["Print those that weren't emailed (PDF)"]</a>
+                    }
+                </p>
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["Invoice"]</th>
+                                <th scope="col">@L["Who pays"]</th>
+                                <th scope="col" class="number">@L["Total"]</th>
+                                <th scope="col">@Words.Of("[invoice] Sent")</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var (invoice, zone, _, _) in month.Sent.OrderByDescending(s => s.Invoice.Number))
+                            {
+                                <tr @key="invoice.Id" class="@(invoice.IsCancelled ? "cancelled" : null)" data-testid="sent-invoice">
+                                    <th scope="row"><a href="@Link(invoice)">@L["Invoice {0}", invoice.Number]</a></th>
+                                    <td>@invoice.PayerName</td>
+                                    <td class="number">
+                                        <span class="amount">@Money.Format(invoice.Total)</span>
+                                        @if (invoice is { Total: > 0, IsCancelled: false })
+                                        {
+                                            <span class="muted band">@L["Pay by {0}", ClaimCalendar.Day(invoice.DueOn)]</span>
+                                        }
+                                    </td>
+                                    <td>@SentText(invoice, zone)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
+        <section aria-labelledby="how-heading" data-testid="how-to-pay">
+            <h3 id="how-heading">@L["How families pay"]</h3>
+            <p class="optional" id="how-hint">@L["Every invoice you send from now on says this below the total: for example where to send an e-transfer, and your address and phone number."]</p>
+            <textarea id="how-to-pay" rows="4" maxlength="@Centre.MaxHowToPayLength" value="@howToPay" @onchange="e => howToPay = e.Value?.ToString()" aria-labelledby="how-heading" aria-describedby="how-hint" disabled="@Busy"></textarea>
+            <button type="button" class="secondary" @onclick="SaveHowToPayAsync" disabled="@Busy">@L["Save"]</button>
+            @Problems(howProblems, "how-problems")
+        </section>
+    }
+}
+
+@code {
+    /// <summary>The key of the button that sends every invoice.</summary>
+    private static readonly Guid All = Guid.Empty;
+
+    private IReadOnlyList<BillingCentre>? centres;
+    private Guid? centreId;
+    private InvoicingMonth? shown;
+    private DateOnly? dueOn;
+    private string? howToPay;
+    private string? status;
+    private IReadOnlyList<string> problems = [];
+    private IReadOnlyList<string> howProblems = [];
+
+    // The button that was pressed once, and asks whether to send: a payer's, or every invoice's.
+    private Guid? asking;
+    private readonly NewestLoad loads = new();
+    private int working;
+
+    private bool Busy => working > 0;
+
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
+    [SupplyParameterFromQuery(Name = "month")] private string? AskedMonth { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await Invoices.CentresAsync();
+        centreId = open.FirstOrDefault(c => c.Id == AskedCentre)?.Id ?? open.FirstOrDefault()?.Id;
+        await LoadAsync(BillingCalendar.Parse(AskedMonth));
+        centres = open;
+    }
+
+    /// <summary>A centre's invoices for a month: the one asked for, or the one a centre is preparing now.</summary>
+    private async Task LoadAsync(DateOnly? wanted)
+    {
+        var isNewest = loads.Start();
+        if (centreId is not { } id || await Invoices.TodayAsync(id) is not { } today)
+        {
+            return;
+        }
+        var chosen = wanted is { } asked && BillingCalendar.MonthsToOpen(today).Contains(asked) ? asked : BillingCalendar.DefaultMonth(today);
+        var loaded = await Invoices.MonthAsync(id, chosen);
+        if (isNewest() && loaded is not null)
+        {
+            (shown, dueOn, howToPay, asking) = (loaded, loaded.DueOn, loaded.HowToPay, null);
+        }
+    }
+
+    private Task ChooseCentreAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            centreId = id;
+            (status, problems, howProblems) = (null, [], []);
+            await LoadAsync(shown?.Month);
+        }
+    });
+
+    private Task ChooseMonthAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        if (BillingCalendar.Parse(e.Value?.ToString()) is { } chosen)
+        {
+            (status, problems, howProblems) = (null, [], []);
+            await LoadAsync(chosen);
+        }
+    });
+
+    private void Ask(Guid key)
+    {
+        var problem = InvoiceRules.CheckDueOn(dueOn, shown!.Today);
+        (asking, status, problems) = (problem is null ? key : null, null, problem is null ? [] : [problem]);
+    }
+
+    /// <summary>Sends invoices as they were shown, then shows the month as it is now.</summary>
+    private Task SendAsync(IReadOnlyList<InvoiceDraft> drafts) => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
+    {
+        // The invoices say what the field below shows, whether or not it was saved.
+        if ((howToPay?.Trim() ?? "") != (shown!.HowToPay ?? "") && !await SetHowToPayAsync())
+        {
+            return;
+        }
+        var result = await Invoices.SendAsync(shown.CentreId, shown.Month, dueOn, [.. drafts.Select(d => new InvoiceToSend(d.Payer.ContactId, d.Total))]);
+        (status, problems) = (result.Sent == 0 ? null : ResultText(result), result.Problems);
+        await ReloadAsync();
+    });
+
+    private Task SaveHowToPayAsync() => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
+    {
+        if (await SetHowToPayAsync())
+        {
+            status = Words.Of("Saved. The invoices you send from now on say it.");
+            await ReloadAsync();
+        }
+    });
+
+    private async Task<bool> SetHowToPayAsync()
+    {
+        var problem = await Invoices.SetHowToPayAsync(shown!.CentreId, howToPay);
+        howProblems = problem is null ? [] : [problem];
+        return problem is null;
+    }
+
+    /// <summary>Shows the month as it is now, and keeps the day to pay by that was chosen.</summary>
+    private async Task ReloadAsync()
+    {
+        var due = dueOn;
+        await LoadAsync(shown!.Month);
+        dueOn = due;
+    }
+
+    private async Task WhileBusyAsync(Func<Task> work)
+    {
+        working++;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            working--;
+        }
+    }
+
+    private static string Link(InvoiceRow invoice) => $"/app/billing/invoices/{invoice.Id}";
+
+    /// <summary>"12 invoices, $4,850.00 in all. 1 goes to someone with no email on file."</summary>
+    private static string SummaryOf(IReadOnlyList<InvoiceDraft> drafts)
+    {
+        var total = Money.Format(drafts.Sum(d => d.Total));
+        var text = drafts.Count == 1 ? Words.Of("1 invoice, {0}.", total) : Words.Of("{0} invoices, {1} in all.", drafts.Count, total);
+        return drafts.Count(d => d.Payer.Email is null) switch
+        {
+            0 => text,
+            1 => text + " " + Words.Of("1 goes to someone with no email on file, so you print it."),
+            var n => text + " " + Words.Of("{0} go to people with no email on file, so you print them.", n),
+        };
+    }
+
+    /// <summary>"Sent 5 invoices, 4 by email. No email on file for Ravi Patel: print theirs."</summary>
+    private static string ResultText(SendResult result)
+    {
+        var text = result.Sent == 1
+            ? result.Emailed == 1 ? Words.Of("Sent 1 invoice, by email.") : Words.Of("Made 1 invoice.")
+            : result.Emailed == result.Sent ? Words.Of("Sent {0} invoices, all by email.", result.Sent) : Words.Of("Made {0} invoices and emailed {1}.", result.Sent, result.Emailed);
+        return result.NoEmail.Count == 0 ? text : text + " " + Words.Of("No email on file for {0}: print theirs from the list below.", string.Join(", ", result.NoEmail));
+    }
+
+    /// <summary>"December 22, 2026, by email", "December 22, 2026, not emailed", or "Cancelled on January 4, 2027".</summary>
+    private static string SentText(InvoiceRow invoice, string timeZoneId) => invoice switch
+    {
+        { CancelledAtUtc: { } at } => Words.Of("[invoice] Cancelled on {0}", ClaimCalendar.Day(CentreTime.DayAt(at, timeZoneId))),
+        { EmailedAtUtc: { } at } => Words.Of("{0}, by email", ClaimCalendar.Day(CentreTime.DayAt(at, timeZoneId))),
+        _ => Words.Of("{0}, not emailed", ClaimCalendar.Day(invoice.IssuedOn)),
+    };
+
+    /// <summary>A button that asks once before it sends, since an email can't be called back.</summary>
+    private RenderFragment SendButton(Guid key, IReadOnlyList<InvoiceDraft> drafts, string text, string label) => @<text>
+        @if (asking == key)
+        {
+            <span class="confirm" role="group" aria-label="@label">
+                <span data-testid="send-question">@Question(drafts)</span>
+                <button type="button" @onclick="() => SendAsync(drafts)" data-testid="confirm-send" disabled="@Busy">@L["Yes, send"]</button>
+                <button type="button" class="secondary" @onclick="() => asking = null" disabled="@Busy">@L["Not yet"]</button>
+            </span>
+        }
+        else
+        {
+            <button type="button" class="@(key == All ? null : "secondary")" @onclick="() => Ask(key)" aria-label="@label" disabled="@Busy">@text</button>
+        }
+    </text>;
+
+    /// <summary>"Email Ana Santos an invoice of $371.25, to pay by January 1, 2027?"</summary>
+    private string Question(IReadOnlyList<InvoiceDraft> drafts)
+    {
+        var total = Money.Format(drafts.Sum(d => d.Total));
+        var due = dueOn is { } day ? ClaimCalendar.Day(day) : "";
+        if (drafts.Count > 1)
+        {
+            return Words.Of("Send {0} invoices, {1} in all, to pay by {2}?", drafts.Count, total, due);
+        }
+        var payer = drafts[0].Payer;
+        return drafts[0].Total <= 0
+            ? Words.Of("Send {0} an invoice with nothing to pay?", payer.Name)
+            : payer.Email is null
+                ? Words.Of("Make {0}'s invoice of {1}, to pay by {2}, for you to print?", payer.Name, total, due)
+                : Words.Of("Email {0} an invoice of {1}, to pay by {2}?", payer.Name, total, due);
+    }
+
+    private static RenderFragment Problems(IReadOnlyList<string> found, string testId) => @<text>
+        @if (found.Count > 0)
+        {
+            <ul class="error" role="alert" data-testid="@testId">
+                @foreach (var problem in found)
+                {
+                    <li>@problem</li>
+                }
+            </ul>
+        }
+    </text>;
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}

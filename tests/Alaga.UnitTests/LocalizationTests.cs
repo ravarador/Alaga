@@ -130,6 +130,8 @@ public class LocalizationTests
                 Alaga.Web.Billing.FeeService.FeeNotFound,
                 Alaga.Web.Billing.ChildBillingService.ChildNotFound,
                 Alaga.Web.Billing.ChildBillingService.EntryNotFound,
+                Alaga.Web.Billing.ChargeService.ChargeNotFound,
+                Alaga.Web.Billing.InvoiceService.InvoiceNotFound,
             ])
             .Concat(Alaga.Data.Rules.OpeningHours.TimeZones.Select(z => z.Name))
             // Task 5c: the audit log's words chosen by value.
@@ -288,6 +290,9 @@ public class LocalizationTests
         var at = new DateTimeOffset(2026, 12, 6, 14, 5, 0, TimeSpan.FromHours(-5));
         Assert.Equal("December 6, 2026", Languages.In("en", () => Dates.Format(day, "MMMM d, yyyy")));
         Assert.Equal("6 décembre 2026", Languages.In("fr", () => Dates.Format(day, "MMMM d, yyyy")));
+        Assert.Equal("1er décembre 2026", Languages.In("fr", () => Dates.Format(new DateOnly(2026, 12, 1), "MMMM d, yyyy")));
+        Assert.Equal("mardi 1er décembre, 14 h 05", Languages.In("fr", () => Dates.Format(new DateTimeOffset(2026, 12, 1, 14, 5, 0, TimeSpan.Zero), "dddd, MMMM d, h:mm tt")));
+        Assert.Equal("décembre 2026", Languages.In("fr", () => Dates.Format(new DateOnly(2026, 12, 1), "MMMM yyyy")));
         Assert.Equal("Sunday, December 6, 2:05 PM", Languages.In("en", () => Dates.Format(at, "dddd, MMMM d, h:mm tt")));
         Assert.Equal("dimanche 6 décembre, 14 h 05", Languages.In("fr", () => Dates.Format(at, "dddd, MMMM d, h:mm tt")));
         Assert.Equal("6 décembre 2026 à 14 h 05 HNE", Languages.In("fr", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime(), Alaga.Shared.DisplayTime.DefaultTimeZone)));

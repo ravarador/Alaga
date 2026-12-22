@@ -11,7 +11,7 @@
 
 <PageTitle>@L["Children's fees"] · @Product.Name</PageTitle>
 <h1>@L["Children's fees"]</h1>
-<p><a href="/app/billing">@L["← Billing"]</a> · <a href="/app/billing/fees">@L["Price list"]</a></p>
+<BillingLinks Here="@BillingLinks.Children" Centre="@centreId" Month="@(shown?.Month)" />
 
 @if (centres is null)
 {

@@ -23,7 +23,7 @@ namespace Alaga.Tests;
 /// admins see them, and the database keeps every row as it was recorded.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
-public class BillingDatabaseTests(AspireAppFixture fixture)
+public partial class BillingDatabaseTests(AspireAppFixture fixture)
 {
     private static readonly PhotoLinks Links = new(new EphemeralDataProtectionProvider(), TimeProvider.System);
 

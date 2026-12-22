@@ -174,6 +174,14 @@ public static class FeeRules
     /// </summary>
     public const string GrantEmail = "ccaffordgrant@gov.ab.ca";
 
+    /// <summary>
+    /// The Canada Revenue Agency's GST/HST Memorandum 21-1, "Child Care Services" (December 2019), in the language
+    /// shown now. Care of children 14 and under is exempt, and in its example 30 an optional catered lunch is taxable.
+    /// </summary>
+    public static string GstUrl => "https://www.canada.ca/" + (Dates.IsFrench
+        ? "fr/agence-revenu/services/formulaires-publications/publications/21-1/services-garde-enfants.html"
+        : "en/revenue-agency/services/forms-publications/publications/21-1/child-care-services.html");
+
     /// <summary>What is wrong with a price, in the form's order, or nothing.</summary>
     /// <param name="limit">The province's limit in the month the price starts, if there is one.</param>
     public static IReadOnlyList<string> CheckPrice(PriceInput input, decimal? limit, DateOnly today)

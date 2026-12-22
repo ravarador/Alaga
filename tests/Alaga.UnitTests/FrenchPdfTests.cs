@@ -116,7 +116,7 @@ public class FrenchPdfTests
                 "Mesures prises", "La barrière est verrouillée.",
                 "Période d'affichage",
                 "Affiché le vendredi 18 décembre 2026. Le laisser affiché jusqu'à la fin du mardi 5 janvier 2027 : "
-                + "10 jours ouvrables après le jour de l'affichage, sans compter les fins de semaine, Jour de Noël (25 décembre) ou Jour de l'An (1 janvier), "
+                + "10 jours ouvrables après le jour de l'affichage, sans compter les fins de semaine, Jour de Noël (25 décembre) ou Jour de l'An (1er janvier), "
                 + "comme l'exige l'alinéa 38 (1) c) du Règl. de l'Ont. 137/15.",
                 "Affiché en application de l'alinéa 38 (1) c) du Règl. de l'Ont. 137/15. Préparé par Dana Director avec Alaga.",
             ],
