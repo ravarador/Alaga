@@ -12,6 +12,7 @@ using Alaga.Web.Setup;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Enrollment;
 
@@ -373,7 +374,7 @@ public sealed class EnrollmentFormService(
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(form.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(form.Centre.TimeZoneId);
         return new EnrollmentFormView(
             form.Id, form.Centre.Name, form.PlaceOffer.Room.Name, form.PlaceOffer.StartDate, form.PlaceOffer.Days, InputOf(form),
             form.SignedAtUtc is { } signed ? TimeZoneInfo.ConvertTime(signed, zone) : null, form.SignedByName);
@@ -404,7 +405,7 @@ public sealed class EnrollmentFormService(
         {
             return [];
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var zone = CentreTime.Zone(zoneId);
         var forms = await db.EnrollmentForms.AsNoTracking()
             .Where(f => f.CentreId == centreId)
             .OrderByDescending(f => f.CreatedAtUtc)
@@ -452,7 +453,7 @@ public sealed class EnrollmentFormService(
         {
             return [Words.Of(SignedAlready)];
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(form.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(form.Centre.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
         var problems = EnrollmentFormRules.Check(input, today, signing: signature is not null).ToList();
         var typed = signature?.TypedName?.Trim();

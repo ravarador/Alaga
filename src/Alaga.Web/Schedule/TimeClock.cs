@@ -6,6 +6,7 @@ using Alaga.Web.Staff;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Schedule;
 
@@ -131,7 +132,7 @@ public sealed class TimeClockService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var zone = await db.Centres.Where(c => c.Id == session.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
         var punches = await PunchesAsync(db, session.StaffId, cancellationToken);
-        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(zone);
+        var timeZone = CentreTime.Zone(zone);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), timeZone).DateTime);
         return new TabletClock(AlagaClaims.DisplayNameOf(currentUser.User) ?? "", zone, TimeClockRules.StatusOf(punches),
             punches.Where(p => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(p.AtUtc, timeZone).DateTime) == today).ToList());
@@ -185,7 +186,7 @@ public sealed class TimeClockService(
         {
             return null;
         }
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+        var today = CentreTime.DayAt(time.GetUtcNow(), zone);
         var staff = await db.Staff.AsNoTracking().Where(s => s.CentreId == centreId).ToDictionaryAsync(s => s.Id, s => s.FullName, cancellationToken);
         var ids = staff.Keys.ToList();
         // Each staff member's latest punch.

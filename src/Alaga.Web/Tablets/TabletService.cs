@@ -19,7 +19,7 @@ public sealed record TabletRow(Guid Id, string Name, DateTimeOffset RegisteredAt
 
 public sealed record LockoutRow(Guid TabletId, string TabletName, Guid StaffMemberId, string StaffName, DateTimeOffset LockedUntilUtc);
 
-public sealed record CentreTablets(Guid CentreId, string CentreName, IReadOnlyList<TabletRow> Tablets, IReadOnlyList<LockoutRow> Lockouts);
+public sealed record CentreTablets(Guid CentreId, string CentreName, string TimeZoneId, IReadOnlyList<TabletRow> Tablets, IReadOnlyList<LockoutRow> Lockouts);
 
 /// <summary>A registered tablet, as its device credential proves it.</summary>
 public sealed record TabletIdentity(Guid OrganisationId, Guid CentreId, string CentreName, Guid TabletId, string TabletName);
@@ -94,7 +94,7 @@ public sealed class TabletService(
                 .OrderBy(l => l.StaffName, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
             return new CentreTablets(
-                c.Id, c.Name,
+                c.Id, c.Name, c.TimeZoneId,
                 here.OrderBy(t => t.RevokedAtUtc is not null).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
                     .Select(t => new TabletRow(t.Id, t.Name, t.RegisteredAtUtc, t.RevokedAtUtc)).ToList(),
                 lockouts);
@@ -498,6 +498,6 @@ public sealed class TabletService(
     private async Task<DateOnly> TodayAtAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
     {
         var zoneId = await db.Centres.Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(zoneId)).DateTime);
+        return CentreTime.DayAt(time.GetUtcNow(), zoneId);
     }
 }

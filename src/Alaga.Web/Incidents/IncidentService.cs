@@ -130,7 +130,7 @@ public sealed class IncidentService(
         var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [child.Id], FamilyEmail.Incident, cancellationToken))[child.Id]);
         var linkBase = configuration?[ScheduledReportSender.PublicBaseUrlSetting];
         var link = string.IsNullOrWhiteSpace(linkBase) ? null : linkBase.TrimEnd('/') + FamilyIncidentPath(child.Id, incident.Id);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(child.Centre.TimeZoneId);
         var sent = 0;
         foreach (var recipient in to)
         {
@@ -183,7 +183,7 @@ public sealed class IncidentService(
             return null;
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(link.Child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(link.Child.Centre.TimeZoneId);
         var incidents = await db.Incidents.AsNoTracking()
             .Where(i => i.ChildId == childId)
             .OrderByDescending(i => i.OccurredAtUtc).ThenByDescending(i => i.RecordedAtUtc)
@@ -212,7 +212,7 @@ public sealed class IncidentService(
         {
             return NotFound;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(link.Child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(link.Child.Centre.TimeZoneId);
         if (incident.SignedAtUtc is { } signed)
         {
             return AlreadySigned(incident.SignedByName, signed, zone);
@@ -354,7 +354,7 @@ public sealed class IncidentService(
                 i.FamilyEmailCount, i.SignedByName, i.SignedAtUtc, db.IncidentPdfs.Any(p => p.IncidentId == i.Id)))
             .ToListAsync(cancellationToken);
         return new IncidentList(
-            ChildrenAccess.CanManage(currentUser.User, child.CentreId), TimeZoneInfo.FindSystemTimeZoneById(child.TimeZoneId), incidents);
+            ChildrenAccess.CanManage(currentUser.User, child.CentreId), CentreTime.Zone(child.TimeZoneId), incidents);
     }
 
     /// <summary>
@@ -455,7 +455,7 @@ public sealed class IncidentService(
             return "That child isn't at this centre.";
         }
         // An incident at the centre happens on a day the child was there.
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.TimeZoneId);
+        var zone = CentreTime.Zone(child.TimeZoneId);
         var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(incident.OccurredAtUtc, zone).DateTime);
         var (from, until) = AttendanceService.DayInUtc(day, zone);
         if ((await ReportService.CheckedInAsync(db, centreId, from, until, incident.ChildId, cancellationToken)).Count == 0)
@@ -477,7 +477,7 @@ public sealed class IncidentService(
     }
 
     private static async Task<TimeZoneInfo> ZoneOfAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken) =>
-        TimeZoneInfo.FindSystemTimeZoneById(
+        CentreTime.Zone(
             await db.Centres.AsNoTracking().Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken));
 
     private static bool Same(Incident stored, Guid centreId, IncidentRecord incident) =>

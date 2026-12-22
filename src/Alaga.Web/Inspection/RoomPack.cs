@@ -243,7 +243,7 @@ public sealed class RoomPackService(IDbContextFactory<AlagaDbContext> dbFactory,
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(room.TimeZoneId);
+        var zone = CentreTime.Zone(room.TimeZoneId);
         if (RoomPackRules.CheckPeriod(from, to, TimesheetRules.LocalDay(time.GetUtcNow(), zone)) is not null)
         {
             return null;

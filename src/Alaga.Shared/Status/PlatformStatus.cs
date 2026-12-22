@@ -1,11 +1,16 @@
 namespace Alaga.Shared.Status;
 
 /// <summary>The API's answer to GET /api/status. Matches Alaga.Api's PlatformStatusResponse.</summary>
+/// <param name="OldTimeZones">
+/// The time zones Canadian centres use that the server's own time data has wrong or doesn't have;
+/// empty on a server with the 2026 clock changes.
+/// </param>
 public record PlatformStatus(
     string ApiVersion,
     string Environment,
     DatabaseStatus Database,
-    UptimeStatus? Uptime = null);
+    UptimeStatus? Uptime = null,
+    IReadOnlyList<string>? OldTimeZones = null);
 
 /// <summary>The website's uptime (Milestone 4.5, task 2), as percents of whole minutes; null before any was measured.</summary>
 public record UptimeStatus(

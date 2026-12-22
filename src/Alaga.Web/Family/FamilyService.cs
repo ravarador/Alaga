@@ -6,6 +6,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Photos;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Family;
 
@@ -110,7 +111,7 @@ public sealed class FamilyService(
             return null;
         }
         var centre = await db.Centres.AsNoTracking().Where(c => c.Id == sentFrom).Select(c => new { c.Name, c.TimeZoneId }).SingleAsync(cancellationToken);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var (from, until) = Attendance.AttendanceService.DayInUtc(date, zone);
         var entries = (await Reports.ReportService.EntriesInAsync(db, sentFrom, from, until, cancellationToken))
             .Where(e => e.ChildId == childId)
@@ -176,7 +177,7 @@ public sealed class FamilyService(
             .Where(c => sharedIds.Contains(c.PhotoId) && c.ChildId == child.Id)
             .ToListAsync(cancellationToken);
         var me = AlagaClaims.UserIdOf(currentUser.User);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(child.Centre.TimeZoneId);
         return shared
             .OrderByDescending(p => p.TakenAtUtc).ThenBy(p => p.Id)
             .Select(p => new FamilyPhoto(
@@ -320,7 +321,7 @@ public sealed class FamilyService(
         {
             return [];
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(links[0].Child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(links[0].Child.Centre.TimeZoneId);
         var since = time.GetUtcNow() - SupplyAlertsShownFor;
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var alerts = await db.ReportEntries.AsNoTracking()
@@ -379,7 +380,7 @@ public sealed class FamilyService(
             .ToList();
         return new FamilyChild(
             child.Id, child.DisplayName, child.FirstName, child.LastName,
-            ChildRules.AgeText(child.DateOfBirth, children.Today()), child.DateOfBirth, child.StartDate,
+            ChildRules.AgeText(child.DateOfBirth, children.TodayAt(child.Centre.TimeZoneId)), child.DateOfBirth, child.StartDate,
             child.Centre.Name, child.Room?.Name, link.Relationship,
             photoLinks.For(currentUser.User, child.OrganisationId, child.ProfilePhotoId),
             ChildrenService.BadgesFor(alerts.Select(a => (a.Name, a.IsSevere, a.Kind))),

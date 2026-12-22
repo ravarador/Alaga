@@ -51,7 +51,7 @@ public sealed class ReportSendService(
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
             ?? throw new SetupRefusedException(Words.Of(NotAllowed));
         var today = TodayAt(centre.TimeZoneId);
-        var (from, until) = AttendanceService.DayInUtc(today, TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId));
+        var (from, until) = AttendanceService.DayInUtc(today, CentreTime.Zone(centre.TimeZoneId));
         var ids = (await ReportService.CheckedInAsync(db, centreId, from, until, childId: null, cancellationToken)).ToList();
         var entries = (await ReportService.EntriesInAsync(db, centreId, from, until, cancellationToken)).ToLookup(e => e.ChildId);
         var children = await db.Children.AsNoTracking()
@@ -123,5 +123,5 @@ public sealed class ReportSendService(
     }
 
     private DateOnly TodayAt(string timeZoneId) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 }

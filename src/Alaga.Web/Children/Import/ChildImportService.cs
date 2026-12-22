@@ -162,7 +162,7 @@ public sealed class ChildImportService(IDbContextFactory<AlagaDbContext> dbFacto
     {
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
             ?? throw new ChildrenRefusedException(Words.Of("That centre wasn't found."));
-        var read = ChildImportFile.Read(file, children.Today());
+        var read = ChildImportFile.Read(file, children.TodayAt(centre.TimeZoneId));
         if (read.Error is not null)
         {
             return new ImportPreview(centre.Id, centre.Name, read.Error, read.IgnoredColumns, []);

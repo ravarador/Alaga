@@ -74,7 +74,7 @@ public class ReportSendScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             await office.GetByRole(AriaRole.Button, new() { Name = "Save the send time" }).ClickAsync();
             await Assertions.Expect(office.GetByTestId("reports-status")).ToHaveTextAsync("Send time saved: 5:30 PM.");
             await Assertions.Expect(office.GetByTestId("send-time-now")).ToHaveTextAsync(
-                "Reports go to families at 5:30 PM each day, Eastern time (most of Ontario).");
+                "Reports go to families at 5:30 PM each day, Eastern time.");
             var parent = await SignedInAsync(ParentEmail);
             await parent.GotoAsync(WebUrl($"/app/family/{DemoData.Maya.Id}"));
             await Assertions.Expect(parent.GetByTestId("report-days").GetByText(day.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture))).ToHaveCountAsync(0);

@@ -44,7 +44,7 @@ else
         @* Task 3: an emergency roll call of everyone present now. *@
         <section aria-labelledby="roll-call-heading" data-testid="safety-roll-calls">
             <h2 id="roll-call-heading">@L["Emergency roll call"]</h2>
-            @{ var rollCallZone = TimeZoneInfo.FindSystemTimeZoneById(rollCalls.TimeZoneId); }
+            @{ var rollCallZone = CentreTime.Zone(rollCalls.TimeZoneId); }
             @foreach (var call in rollCalls.RollCalls.Where(r => r.EndedAtUtc is null))
             {
                 <p class="notice" role="alert" data-testid="safety-roll-call-open">
@@ -94,7 +94,7 @@ else
             }
             else
             {
-                var zone = TimeZoneInfo.FindSystemTimeZoneById(list.TimeZoneId);
+                var zone = CentreTime.Zone(list.TimeZoneId);
                 <ul class="occurrences">
                     @foreach (var row in list.Occurrences)
                     {
@@ -261,7 +261,7 @@ else
             }
             else
             {
-                var drillZone = TimeZoneInfo.FindSystemTimeZoneById(drills.TimeZoneId);
+                var drillZone = CentreTime.Zone(drills.TimeZoneId);
                 <table class="drill-log" data-testid="safety-drill-log">
                     <thead>
                         <tr><th scope="col">@L["What"]</th><th scope="col">@L["When"]</th><th scope="col">@L["Time taken"]</th><th scope="col">@L["Children"]</th><th scope="col">@L["Staff"]</th><th scope="col">@L["Notes"]</th><th scope="col">@L["Recorded by"]</th></tr>

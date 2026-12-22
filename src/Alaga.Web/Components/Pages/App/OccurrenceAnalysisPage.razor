@@ -17,7 +17,7 @@
 }
 else if (analysis is not null)
 {
-    var zone = TimeZoneInfo.FindSystemTimeZoneById(analysis.TimeZoneId);
+    var zone = CentreTime.Zone(analysis.TimeZoneId);
     var summary = analysis.Summary;
     <h1 data-testid="analysis-heading">@L["Serious occurrences in {0} at {1}", analysis.Year, analysis.CentreName]</h1>
     <p data-testid="analysis-total">@(summary.Total == 1 ? "1 serious occurrence." : $"{summary.Total} serious occurrences.")</p>

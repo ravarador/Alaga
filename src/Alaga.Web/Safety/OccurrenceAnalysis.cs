@@ -2,6 +2,7 @@ using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 using Alaga.Web.Identity;
 using Alaga.Web.Incidents;
 using Alaga.Web.Schedule;
@@ -206,7 +207,7 @@ public sealed class OccurrenceAnalysisService(IDbContextFactory<AlagaDbContext> 
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var thisYear = TimesheetRules.LocalDay(time.GetUtcNow(), zone).Year;
         var occurred = await db.SeriousOccurrences.AsNoTracking()
             .Where(o => o.CentreId == centreId)
@@ -231,7 +232,7 @@ public sealed class OccurrenceAnalysisService(IDbContextFactory<AlagaDbContext> 
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         // A day either side, then the local day decides.
         var from = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(-1);
         var until = new DateTimeOffset(year + 1, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(1);
@@ -274,7 +275,7 @@ public sealed class OccurrenceAnalysisService(IDbContextFactory<AlagaDbContext> 
         {
             return [Words.Of(CentreNotFound)];
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         if (year < 2000 || year > TimesheetRules.LocalDay(time.GetUtcNow(), zone).Year)
         {
             return [Words.Of("Choose this year or an earlier one.")];

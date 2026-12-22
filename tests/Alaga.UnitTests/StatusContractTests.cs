@@ -15,7 +15,8 @@ public class StatusContractTests
         var response = new PlatformStatusResponse(
             "0.1.0+abc",
             "Development",
-            new DatabaseStatusResponse(true, 4, first, last, null));
+            new DatabaseStatusResponse(true, 4, first, last, null),
+            OldTimeZones: ["America/Edmonton"]);
 
         // Same JSON settings as ASP.NET Core minimal APIs and GetFromJsonAsync.
         var json = JsonSerializer.Serialize(response, JsonSerializerOptions.Web);
@@ -25,6 +26,7 @@ public class StatusContractTests
         Assert.Equal("0.1.0+abc", status.ApiVersion);
         Assert.Equal("Development", status.Environment);
         Assert.Equal(new DatabaseStatus(true, 4, first, last, null), status.Database);
+        Assert.Equal(["America/Edmonton"], status.OldTimeZones);
     }
 
     [Fact]

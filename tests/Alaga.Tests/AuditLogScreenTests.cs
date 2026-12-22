@@ -1,5 +1,7 @@
 using Alaga.Data.Demo;
 using Alaga.Data.Entities;
+using Alaga.Data.Tenancy;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 
 namespace Alaga.Tests;
@@ -47,6 +49,27 @@ public class AuditLogScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("America/Toronto"));
         await Assertions.Expect(lines.Nth(0).Locator("time")).ToContainTextAsync(today.ToString("MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture));
         await Assertions.Expect(lines.Nth(0).Locator("time")).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(" E[SD]T$"));
+    }
+
+    [Fact]
+    public async Task ACalgaryCentresChanges_ShowInAlbertaTime()
+    {
+        // Alberta plan, task 1. The log shows each change in its centre's time zone as it is now.
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "CalgaryLog");
+        var directorEmail = await TestAccounts.CreateAccountAsync(fixture, "calgary-director", Role.Director, organisation.Id, organisation.CentreId);
+        var director = await SignedInPageAsync(directorEmail);
+        await AddToddlerRoomAndRaiseItsCapacityAsync(director);
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            var centre = await db.Centres.SingleAsync(c => c.Id == organisation.CentreId);
+            (centre.Province, centre.TimeZoneId) = (Provinces.Alberta, "America/Edmonton");
+            await db.SaveChangesAsync();
+        }
+
+        await OpenAsync(director, "/app/audit");
+
+        await Assertions.Expect(director.GetByText("Times are in the time zone of the centre each change is about.")).ToBeVisibleAsync();
+        await Assertions.Expect(director.GetByTestId("audit-line").Nth(0).Locator("time")).ToHaveTextAsync(new System.Text.RegularExpressions.Regex(" ABT$"));
     }
 
     [Fact]

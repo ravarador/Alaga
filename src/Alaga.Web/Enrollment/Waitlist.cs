@@ -9,6 +9,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Enrollment;
 
@@ -168,7 +169,7 @@ public sealed class WaitlistService(
         {
             return new Waitlist([], [], null, DateOnly.MinValue);
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var inquiries = await db.Inquiries.AsNoTracking().Where(i => i.CentreId == centreId).ToListAsync(cancellationToken);
         var rules = await RulesAsync(db, centre.Province, cancellationToken);
 

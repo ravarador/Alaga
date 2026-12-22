@@ -60,6 +60,16 @@
                         <span class="detail" data-testid="uptime-measured">@UptimeMeasured(uptime)</span>
                     </dd>
                 }
+
+                @if (status.OldTimeZones is { } oldZones)
+                {
+                    @* Alberta plan, task 1: a Windows server learns of clock changes from its updates. *@
+                    <dt>Time zones</dt>
+                    <dd>
+                        <span class="state @(oldZones.Count == 0 ? "state-ok" : "state-bad")" data-testid="time-zones">@(oldZones.Count == 0 ? "Up to date" : "Out of date")</span>
+                        <span class="detail" data-testid="time-zones-detail">@TimeZonesSummary(oldZones)</span>
+                    </dd>
+                }
             </dl>
         }
     </section>
@@ -94,8 +104,8 @@
     internal static string UptimeMeasured(UptimeStatus uptime) =>
         uptime.MeasuredSinceUtc is not { } since
             ? "Measured each minute once the website is running."
-            : $"Measured each minute since {DisplayTime.Format(since)}"
-                + (uptime.LastBeatUtc is { } last ? $"; last up {DisplayTime.Format(last)}." : ".");
+            : $"Measured each minute since {DisplayTime.Format(since, DisplayTime.DefaultTimeZone)}"
+                + (uptime.LastBeatUtc is { } last ? $"; last up {DisplayTime.Format(last, DisplayTime.DefaultTimeZone)}." : ".");
 
     /// <summary>
     /// Green from 99.9% over the last 24 hours, a common service level (Claude's choice, for Ravni
@@ -111,6 +121,12 @@
     private static string Percent(double value) =>
         value.ToString(value % 1 == 0 ? "0" : "0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
 
+    /// <summary>Whether the server's own time data knows Canada's clocks, and what to do when it doesn't.</summary>
+    public static string TimeZonesSummary(IReadOnlyList<string> old) =>
+        old.Count == 0
+            ? "The server knows the 2026 clock changes in Alberta, British Columbia, Manitoba, the Northwest Territories and northwestern Ontario."
+            : $"The server's own data is wrong or missing for {string.Join(", ", old)}. {Product.Name} corrects the times it shows. Install the latest Windows updates on the server, then restart it.";
+
     internal static string StartSummary(DatabaseStatus database)
     {
         if (database.StartCount == 0 || database.FirstStartedAtUtc is null)
@@ -119,9 +135,9 @@
         }
 
         var times = database.StartCount == 1 ? "once" : $"{database.StartCount} times";
-        var summary = $"Started {times} since {DisplayTime.Format(database.FirstStartedAtUtc.Value)}";
+        var summary = $"Started {times} since {DisplayTime.Format(database.FirstStartedAtUtc.Value, DisplayTime.DefaultTimeZone)}";
         return database.LastStartedAtUtc is { } last && database.StartCount > 1
-            ? $"{summary}; last started {DisplayTime.Format(last)}."
+            ? $"{summary}; last started {DisplayTime.Format(last, DisplayTime.DefaultTimeZone)}."
             : summary + ".";
     }
 }

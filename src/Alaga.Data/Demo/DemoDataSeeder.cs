@@ -239,7 +239,7 @@ public class DemoDataSeeder(
             .Select(c => c.Id)
             .ToListAsync(cancellationToken);
         var zone = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+        var today = CentreTime.DayAt(now, zone);
         foreach (var demo in DemoData.StaffCredentials.Where(c => !recorded.Contains(c.Id)))
         {
             db.StaffCredentials.Add(new StaffCredential
@@ -268,7 +268,7 @@ public class DemoDataSeeder(
     {
         var now = timeProvider.GetUtcNow();
         var zoneId = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var zone = CentreTime.Zone(zoneId);
         var local = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         var monday = local.AddDays(-(((int)local.DayOfWeek + 6) % 7));
         var staff = DemoData.Staff.Select(m => m.Id).ToList();
@@ -378,7 +378,7 @@ public class DemoDataSeeder(
     {
         var now = timeProvider.GetUtcNow();
         var zoneId = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var zone = CentreTime.Zone(zoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         DateTimeOffset At(DateOnly day, TimeOnly time) => new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(time), zone), TimeSpan.Zero);
         const string director = "Demo Director";
@@ -486,7 +486,7 @@ public class DemoDataSeeder(
     {
         var now = timeProvider.GetUtcNow();
         var zoneId = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var zone = CentreTime.Zone(zoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         DateTimeOffset At(DateOnly day, int hour, int minute) => new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, minute)), zone), TimeSpan.Zero);
         var day = today.AddDays(-DemoData.InspectionDaysAgo);
@@ -885,7 +885,7 @@ public class DemoDataSeeder(
         {
             // Next week at the centre, in its own time zone, as the planner shows it.
             var zone = await db.Centres.Where(c => c.Id == DemoData.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-            var local = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+            var local = CentreTime.DayAt(now, zone);
             var nextMonday = local.AddDays(7 - (((int)local.DayOfWeek + 6) % 7));
             foreach (var demo in DemoData.PlannedActivities.Where(a => !planned.Contains(a.Id)))
             {

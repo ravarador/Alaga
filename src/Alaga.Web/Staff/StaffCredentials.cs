@@ -4,6 +4,7 @@ using Alaga.Data.Entities;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Staff;
 
@@ -292,7 +293,7 @@ public sealed record StaffCredentialAlert(Guid StaffId, string FullName, Guid Ce
 
 /// <summary>A staff member's page: who they are, where each credential stands, and every credential recorded, newest first.</summary>
 public sealed record StaffMemberCredentials(
-    Guid StaffId, string FullName, string CentreName, StaffKind Kind, StaffQualification Qualification, DateOnly? StartDate,
+    Guid StaffId, string FullName, string CentreName, string TimeZoneId, StaffKind Kind, StaffQualification Qualification, DateOnly? StartDate,
     bool IsCurrent, DateOnly Today, IReadOnlyList<CredentialState> States, IReadOnlyList<CredentialRow> History);
 
 /// <summary>
@@ -317,7 +318,7 @@ public sealed class StaffCredentialService(IDbContextFactory<AlagaDbContext> dbF
         var history = (await AllAsync(db, [staffId], cancellationToken)).GetValueOrDefault(staffId) ?? [];
         var today = TodayAt(member.TimeZoneId);
         return new StaffMemberCredentials(
-            member.Id, member.FullName, member.CentreName, member.Kind, member.Qualification, member.StartDate,
+            member.Id, member.FullName, member.CentreName, member.TimeZoneId, member.Kind, member.Qualification, member.StartDate,
             member.EndDate is null || member.EndDate >= today, today,
             CredentialRules.StatesOf(member.Kind, member.Qualification, member.StartDate, history, today),
             history);
@@ -424,7 +425,7 @@ public sealed class StaffCredentialService(IDbContextFactory<AlagaDbContext> dbF
     }
 
     private DateOnly TodayAt(string timeZoneId) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 
     private string NameOf()
     {

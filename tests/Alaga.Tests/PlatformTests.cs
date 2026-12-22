@@ -57,6 +57,8 @@ public class PlatformTests(AspireAppFixture fixture)
         Assert.NotNull(status.Database.FirstStartedAtUtc);
         Assert.Equal(status.Database.FirstStartedAtUtc, status.Database.LastStartedAtUtc);
         Assert.InRange(status.Database.FirstStartedAtUtc.Value, DateTimeOffset.UtcNow.AddMinutes(-10), DateTimeOffset.UtcNow.AddMinutes(1));
+        // Which of Canada's time zones this machine has wrong: none on a current one, but always said.
+        Assert.Equal(Alaga.Ratios.CentreTime.OldOnThisMachine, status.OldTimeZones);
     }
 
     [Theory]
@@ -102,6 +104,7 @@ public class PlatformTests(AspireAppFixture fixture)
         Assert.Contains("System status", html);
         Assert.Matches(@"data-testid=""build-version""[^>]*>0\.1\.0", html);
         Assert.Matches(@"data-testid=""database-status""[^>]*>Connected<", html);
+        Assert.Matches(@"data-testid=""time-zones""[^>]*>(Up to date|Out of date)<", html);
     }
 
     [Fact]

@@ -49,7 +49,7 @@ else
                     <label for="centre-name">@L["Centre name"]</label>
                     <InputText id="centre-name" @bind-Value="CentreInput.Name" autocomplete="off" />
                     <ValidationMessage For="() => CentreInput.Name" />
-                    <HoursFields Hours="CentreInput" />
+                    <HoursFields Hours="CentreInput" Province="@progress.Province" />
                     <p class="hint">@L["The centre follows Ontario's rules."]</p>
                     <div class="actions"><button type="submit" disabled="@busy">@L["Save the centre"]</button></div>
                 </EditForm>
@@ -58,7 +58,7 @@ else
             {
                 <p><strong>@progress.CentreName</strong>@L[". Now its time zone and opening hours."]</p>
                 <EditForm Model="CentreInput" OnSubmit="SaveCentreAsync" FormName="get-started-hours" novalidate>
-                    <HoursFields Hours="CentreInput" />
+                    <HoursFields Hours="CentreInput" Province="@progress.Province" />
                     <div class="actions"><button type="submit" disabled="@busy">@L["Save the hours"]</button></div>
                 </EditForm>
             }
@@ -203,7 +203,7 @@ else
         {
             // Check the hours before the centre is made, so a refused time leaves nothing half done.
             var allDay = CentreInput.IsOpen24Hours;
-            if (OpeningHours.CheckHours(allDay ? null : CentreInput.OpensAt, allDay ? null : CentreInput.ClosesAt, allDay, CentreInput.TimeZoneId) is { } problem)
+            if (OpeningHours.CheckHours(allDay ? null : CentreInput.OpensAt, allDay ? null : CentreInput.ClosesAt, allDay, CentreInput.TimeZoneId, progress.Province) is { } problem)
             {
                 throw new SetupRefusedException(problem);
             }

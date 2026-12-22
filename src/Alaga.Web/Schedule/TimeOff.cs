@@ -6,6 +6,7 @@ using Alaga.Web.Staff;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Schedule;
 
@@ -186,7 +187,7 @@ public sealed class TimeOffService(
     private async Task<DateOnly> TodayAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
     {
         var zone = await db.Centres.Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
+        return CentreTime.DayAt(time.GetUtcNow(), zone);
     }
 
     private static string Shorten(string? name)

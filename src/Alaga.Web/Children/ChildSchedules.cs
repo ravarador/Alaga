@@ -4,6 +4,7 @@ using Alaga.Data.Entities;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Children;
 
@@ -132,7 +133,7 @@ public static class UsualWeekRules
 
 /// <summary>A child's usual weeks, as their page shows them.</summary>
 public sealed record ChildUsualWeek(
-    Guid ChildId, string ChildName, bool CanManage, DateOnly Today, TimeOnly? OpensAt, TimeOnly? ClosesAt,
+    Guid ChildId, string ChildName, bool CanManage, string TimeZoneId, DateOnly Today, TimeOnly? OpensAt, TimeOnly? ClosesAt,
     UsualWeekRow? Current, UsualWeekRow? Next, IReadOnlyList<UsualWeekRow> History);
 
 /// <summary>
@@ -158,7 +159,7 @@ public sealed class ChildScheduleService(IDbContextFactory<AlagaDbContext> dbFac
         }
         var weeks = (await AllAsync(db, [childId], cancellationToken)).GetValueOrDefault(childId) ?? [];
         var today = TodayAt(child.TimeZoneId);
-        return new ChildUsualWeek(child.Id, child.Name, ChildrenAccess.CanManage(currentUser.User, child.CentreId), today,
+        return new ChildUsualWeek(child.Id, child.Name, ChildrenAccess.CanManage(currentUser.User, child.CentreId), child.TimeZoneId, today,
             child.OpensAt, child.ClosesAt, UsualWeekRules.InForce(weeks, today), UsualWeekRules.Next(weeks, today), weeks);
     }
 
@@ -236,5 +237,5 @@ public sealed class ChildScheduleService(IDbContextFactory<AlagaDbContext> dbFac
     }
 
     private DateOnly TodayAt(string timeZoneId) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 }

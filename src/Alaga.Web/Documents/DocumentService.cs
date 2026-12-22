@@ -8,6 +8,7 @@ using Alaga.Web.Setup;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Documents;
 
@@ -185,7 +186,7 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
     internal static async Task<CentreDocuments> LoadAsync(AlagaDbContext db, Centre centre, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var centreId = centre.Id;
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var versions = (await db.CentreDocuments.AsNoTracking()
                 .Where(d => d.CentreId == centreId)
                 .Select(d => new { d.Id, d.Kind, d.Version, d.Title, d.Note, d.FileName, Bytes = d.Content.Length, d.PublishedAtUtc, d.PublishedByName })
@@ -264,7 +265,7 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Select(d =>
             {
                 var centre = centres.Single(c => c.Id == d.CentreId);
-                var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+                var zone = CentreTime.Zone(centre.TimeZoneId);
                 var signed = mine.GetValueOrDefault(d.Id);
                 return new FamilyDocument(d.Id, centre.Name, d.Kind, d.Version, d.Title, d.Note, TimeZoneInfo.ConvertTime(d.PublishedAtUtc, zone),
                     signed is null ? null : TimeZoneInfo.ConvertTime(signed.SignedAtUtc, zone), signed?.SignedByName);

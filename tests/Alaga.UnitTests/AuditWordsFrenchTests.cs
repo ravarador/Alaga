@@ -37,7 +37,7 @@ public class AuditWordsFrenchTests
             """, currentName: "Main Street"));
         Assert.Equal(
             ["Ouverture : aucun → 7 h 00", "Ouvert 24 heures sur 24 : oui → non",
-             "Fuseau horaire : Heure du Centre (une partie du nord-ouest de l'Ontario) → Heure de l'Est (la majeure partie de l'Ontario)"],
+             "Fuseau horaire : Heure avancée du Centre (nord-ouest de l'Ontario, à l'ouest du 90e degré de longitude, toute l'année) → Heure de l'Est (la majeure partie de l'Ontario)"],
             details);
     }
 

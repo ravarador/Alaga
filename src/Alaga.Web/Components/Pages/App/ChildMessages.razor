@@ -23,7 +23,7 @@
             {
                 <li class="@(m.FromFamily ? "from-family" : "from-centre")" data-testid="office-message">
                     <strong>@m.SenderName@(m.FromFamily ? " " + L["(family)"] : "")</strong>
-                    <span class="muted">@Alaga.Shared.DisplayTime.Format(m.SentAtUtc)</span>
+                    <span class="muted">@Alaga.Shared.DisplayTime.Format(m.SentAtUtc, Zone)</span>
                     <p>@m.Text</p>
                 </li>
             }
@@ -46,6 +46,9 @@
     [Parameter, EditorRequired] public Guid ChildId { get; set; }
 
     [Parameter, EditorRequired] public string ChildName { get; set; } = "";
+
+    /// <summary>The time zone of the child's centre.</summary>
+    [Parameter, EditorRequired] public TimeZoneInfo Zone { get; set; } = Alaga.Shared.DisplayTime.DefaultTimeZone;
 
     private IReadOnlyList<ConversationMessage>? messages;
     private string? problem;

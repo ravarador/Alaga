@@ -12,6 +12,7 @@ using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Messages;
 
@@ -54,7 +55,7 @@ public sealed class MessageService(
             .OrderBy(m => m.SentAtUtc).ThenBy(m => m.Id)
             .Select(m => new { m.Id, m.SentAtUtc, m.FromFamily, m.SenderName, m.Text, m.SenderUserId })
             .ToListAsync(cancellationToken);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(link.Child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(link.Child.Centre.TimeZoneId);
         return new FamilyConversation(
             link.Child.DisplayName, link.Child.Centre.Name,
             [.. messages.Select(m => new FamilyMessage(
@@ -146,7 +147,7 @@ public sealed class MessageService(
         var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [childId], FamilyEmail.Message, cancellationToken))[childId]);
         var linkBase = configuration[ScheduledReportSender.PublicBaseUrlSetting];
         var link = string.IsNullOrWhiteSpace(linkBase) ? null : linkBase.TrimEnd('/') + FamilyMessagesPath(childId);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(child.Centre.TimeZoneId);
         foreach (var recipient in to)
         {
             try

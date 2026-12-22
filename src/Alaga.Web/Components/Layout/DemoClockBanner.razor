@@ -7,7 +7,7 @@
 @if (Services.GetService<DemoClock>() is { IsMoved: true } clock)
 {
     <p class="demo-clock-banner" role="note" data-testid="demo-clock-banner">
-        <strong>Demo clock:</strong> @Alaga.Shared.DisplayTime.Format(clock.GetUtcNow()), @DemoClock.DescribeOffset(clock.Offset).
+        <strong>Demo clock:</strong> @Alaga.Shared.DisplayTime.Format(clock.GetUtcNow(), DemoClock.Zone), @DemoClock.DescribeOffset(clock.Offset).
         @if (Link)
         {
             <a href="@DemoClockPath">Change it</a>

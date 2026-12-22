@@ -44,7 +44,7 @@ public sealed class OrganisationDashboardService(
         var lines = new List<CentreOverview>();
         foreach (var centre in centres)
         {
-            var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+            var zone = CentreTime.Zone(centre.TimeZoneId);
             var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
             var monthStart = new DateOnly(today.Year, today.Month, 1);
 

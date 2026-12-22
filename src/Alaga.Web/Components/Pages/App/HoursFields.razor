@@ -4,7 +4,7 @@
 
 <label for="hours-zone">@L["Time zone"]</label>
 <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
-    @foreach (var zone in OpeningHours.TimeZones)
+    @foreach (var zone in OpeningHours.TimeZonesIn(Province))
     {
         <option value="@zone.Id">@Words.Of(zone.Name)</option>
     }
@@ -21,6 +21,9 @@
 
 @code {
     [Parameter, EditorRequired] public IHours Hours { get; set; } = default!;
+
+    /// <summary>The centre's province, whose time zones are offered.</summary>
+    [Parameter, EditorRequired] public string Province { get; set; } = "";
 
     /// <summary>What the fields change.</summary>
     public interface IHours

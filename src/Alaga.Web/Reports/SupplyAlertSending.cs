@@ -149,7 +149,7 @@ public static class SupplyAlertSending
                 continue;
             }
             var centre = centres[entry.CentreId];
-            var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+            var zone = CentreTime.Zone(centre.TimeZoneId);
             var link = linkBase is null ? null : linkBase.TrimEnd('/') + FamilyChildPath(entry.ChildId);
             emails.AddRange(to.Select(r => Alaga.Web.Localization.Languages.In(r.Language, () =>
                 Email(r.Email, children[entry.ChildId], centre.Name, entry.ToRecord(), isUpdate: entry.ReplacesEntryId is not null, zone, link))));

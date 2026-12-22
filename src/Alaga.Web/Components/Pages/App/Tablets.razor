@@ -36,6 +36,7 @@
 
 @foreach (var centre in centres)
 {
+    var zone = CentreTime.Zone(centre.TimeZoneId);
     <section aria-labelledby="@($"tablets-{centre.CentreId}")" data-testid="centre-tablets">
         <h2 id="@($"tablets-{centre.CentreId}")">@centre.CentreName</h2>
 
@@ -46,7 +47,7 @@
                 @foreach (var lockout in centre.Lockouts)
                 {
                     <li data-testid="lockout">
-                        <span><strong>@lockout.StaffName</strong> @L["on {0}, until {1}", lockout.TabletName, Alaga.Shared.DisplayTime.Format(lockout.LockedUntilUtc)]</span>
+                        <span><strong>@lockout.StaffName</strong> @L["on {0}, until {1}", lockout.TabletName, Alaga.Shared.DisplayTime.Format(lockout.LockedUntilUtc, zone)]</span>
                         <form method="post" @formname="@($"clear-{lockout.TabletId}-{lockout.StaffMemberId}")" @onsubmit="() => ClearAsync(lockout)">
                             <AntiforgeryToken />
                             <button type="submit" class="secondary">@L["Clear lockout"]</button>
@@ -71,8 +72,8 @@
                     {
                         <tr data-testid="tablet-row">
                             <td>@tablet.Name</td>
-                            <td>@Alaga.Shared.DisplayTime.Format(tablet.RegisteredAtUtc)</td>
-                            <td data-testid="tablet-status">@(tablet.RevokedAtUtc is { } revoked ? L["Revoked {0}", Alaga.Shared.DisplayTime.Format(revoked)] : L["In use"])</td>
+                            <td>@Alaga.Shared.DisplayTime.Format(tablet.RegisteredAtUtc, zone)</td>
+                            <td data-testid="tablet-status">@(tablet.RevokedAtUtc is { } revoked ? L["Revoked {0}", Alaga.Shared.DisplayTime.Format(revoked, zone)] : L["In use"])</td>
                             <td>
                                 @if (tablet.RevokedAtUtc is null && RevokeId == tablet.Id)
                                 {

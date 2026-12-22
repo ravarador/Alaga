@@ -2,6 +2,7 @@ using Alaga.Data;
 using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
+using Alaga.Ratios;
 using Alaga.Web.Reports;
 using Microsoft.EntityFrameworkCore;
 
@@ -315,7 +316,7 @@ public static class EnrollmentStarting
     }
 
     private static DateOnly Today(DateTimeOffset now, string timeZoneId) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        CentreTime.DayAt(now, timeZoneId);
 }
 
 /// <summary>Runs <see cref="EnrollmentStarting"/> once a minute, and when nudged.</summary>

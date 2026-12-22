@@ -8,6 +8,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Enrollment;
 
@@ -258,7 +259,7 @@ public sealed class InquiryService(
         {
             return [];
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var zone = CentreTime.Zone(zoneId);
         var rows = await db.Inquiries.AsNoTracking()
             .Where(i => i.CentreId == centreId)
             .OrderByDescending(i => i.ReceivedAtUtc)
@@ -301,7 +302,7 @@ public sealed class InquiryService(
     }
 
     private DateOnly Today(string timeZoneId) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 
     private AlagaDbContext SystemContext() =>
         new(options, new FixedTenantContext(TenantScope.System), FixedAuditActor.System, time);

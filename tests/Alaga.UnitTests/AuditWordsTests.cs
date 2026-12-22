@@ -127,8 +127,28 @@ public class AuditWordsTests
             "Closes: none → 6:00 PM",
             "Open 24 hours: yes → no",
             "Opens: none → 7:00 AM",
-            "Time zone: Eastern time (most of Ontario) → Central time (part of northwestern Ontario)",
+            "Time zone: Eastern time (most of Ontario) → Central daylight time (northwestern Ontario west of 90° longitude, all year)",
         ], details);
+    }
+
+    [Fact]
+    public void Times_AreInTheCentresZone()
+    {
+        // Alberta plan, task 1: 15:00 UTC is 9:00 AM in Calgary in December 2026, and 10:00 AM in Toronto.
+        var calgary = Alaga.Ratios.CentreTime.Zone("America/Edmonton");
+        string[] Details(string type, AuditAction action, string changes) => [.. AuditWords.Describe(type, action, changes, "Maya Santos", calgary).Details];
+
+        Assert.Equal(["Taken: December 7, 2026 at 9:00 AM ABT"], Details("Photo", AuditAction.Added, """{"TakenAtUtc":{"new":"2026-12-07T15:00:00+00:00"}}"""));
+        Assert.Equal(["Happened: December 7, 2026 at 9:00 AM ABT"],
+            Details("AttendanceEvent", AuditAction.Added, """{"Kind":{"new":"ChildCheckedIn"},"OccurredAtUtc":{"new":"2026-12-07T15:00:00+00:00"}}"""));
+        Assert.Equal(["Given: December 7, 2026 at 9:00 AM ABT"], Details("MedicationDose", AuditAction.Added, """{"GivenAtUtc":{"new":"2026-12-07T15:00:00+00:00"}}"""));
+        Assert.Equal(["Happened: December 7, 2026 at 9:00 AM ABT → December 7, 2026 at 9:30 AM ABT"],
+            Details("Incident", AuditAction.Modified, """{"OccurredAtUtc":{"old":"2026-12-07T15:00:00+00:00","new":"2026-12-07T15:30:00+00:00"}}"""));
+        Assert.Equal(["Clocked in", "At: December 7, 2026 at 9:00 AM ABT", "Reason: Forgot"],
+            Details("TimePunchCorrection", AuditAction.Added, """{"Kind":{"new":"ClockIn"},"AtUtc":{"new":"2026-12-07T15:00:00+00:00"},"Reason":{"new":"Forgot"}}"""));
+        var nap = Details("ReportEntry", AuditAction.Added, """{"Kind":{"new":"Nap"},"StartedAtUtc":{"new":"2026-12-07T19:00:00+00:00"},"EndedAtUtc":{"new":"2026-12-07T20:30:00+00:00"},"OccurredAtUtc":{"new":"2026-12-07T20:31:00+00:00"}}""");
+        Assert.Contains("1:00", nap[0], StringComparison.Ordinal);
+        Assert.Equal("Recorded: December 7, 2026 at 2:31 PM ABT", nap[1]);
     }
 
     [Fact]
@@ -312,7 +332,7 @@ public class AuditWordsTests
         var added = """{"Caption":{"new":"Painting"},"CentreId":{"new":"aaaaaaaa-0000-4000-8000-000000000001"},"TakenAtUtc":{"new":"2026-12-07T15:00:00+00:00"}}""";
         var (summary, details) = AuditWords.Describe("Photo", AuditAction.Added, added, currentName: null);
         Assert.Equal("Photo added", summary);
-        Assert.Equal(["Caption: Painting", $"Taken: {Alaga.Shared.DisplayTime.Format(new DateTimeOffset(2026, 12, 7, 15, 0, 0, TimeSpan.Zero))}"], details);
+        Assert.Equal(["Caption: Painting", "Taken: December 7, 2026 at 10:00 AM EST"], details);
         (summary, _) = AuditWords.Describe("Photo", AuditAction.Deleted, """{"Caption":{"old":"Painting"}}""", currentName: null);
         Assert.Equal("Photo removed", summary);
 

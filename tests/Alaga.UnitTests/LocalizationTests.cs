@@ -280,8 +280,8 @@ public class LocalizationTests
         Assert.Equal("6 décembre 2026", Languages.In("fr", () => Dates.Format(day, "MMMM d, yyyy")));
         Assert.Equal("Sunday, December 6, 2:05 PM", Languages.In("en", () => Dates.Format(at, "dddd, MMMM d, h:mm tt")));
         Assert.Equal("dimanche 6 décembre, 14 h 05", Languages.In("fr", () => Dates.Format(at, "dddd, MMMM d, h:mm tt")));
-        Assert.Equal("6 décembre 2026 à 14 h 05 HNE", Languages.In("fr", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime())));
-        Assert.Equal("December 6, 2026 at 2:05 PM EST", Languages.In("en", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime())));
+        Assert.Equal("6 décembre 2026 à 14 h 05 HNE", Languages.In("fr", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime(), Alaga.Shared.DisplayTime.DefaultTimeZone)));
+        Assert.Equal("December 6, 2026 at 2:05 PM EST", Languages.In("en", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime(), Alaga.Shared.DisplayTime.DefaultTimeZone)));
     }
 
     [Fact]

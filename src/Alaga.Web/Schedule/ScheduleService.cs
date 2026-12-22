@@ -422,7 +422,7 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
     }
 
     private DateOnly TodayAt(string timeZoneId) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 
     private string NameOf()
     {

@@ -9,6 +9,7 @@ using Alaga.Web.Reports;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Announcements;
 
@@ -140,7 +141,7 @@ public static class AnnouncementSending
             var room = announcement.RoomId is { } roomId
                 ? await db.Rooms.AsNoTracking().Where(r => r.Id == roomId).Select(r => r.Name).SingleOrDefaultAsync(cancellationToken)
                 : null;
-            var zone = TimeZoneInfo.FindSystemTimeZoneById(announcement.TimeZoneId);
+            var zone = CentreTime.Zone(announcement.TimeZoneId);
             var link = linkBase is null ? null : linkBase.TrimEnd('/') + Identity.AppAreas.FamilyPath;
             emails.AddRange(to.Select(r => Alaga.Web.Localization.Languages.In(r.Language, () => Email(r.Email, announcement, centre.Name, room, zone, link))));
         }
@@ -189,7 +190,7 @@ public static class AnnouncementSending
     /// <summary>When a local time in a time zone happens. A time the clocks skipped (refused when scheduling) counts as an hour later.</summary>
     public static DateTimeOffset UtcOf(DateTime local, string timeZoneId)
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        var zone = CentreTime.Zone(timeZoneId);
         var (utc, _) = DemoClock.UtcFor(DateOnly.FromDateTime(local), TimeOnly.FromDateTime(local), zone);
         if (utc is null)
         {

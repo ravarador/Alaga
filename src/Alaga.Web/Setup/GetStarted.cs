@@ -1,4 +1,5 @@
 using Alaga.Data;
+using Alaga.Data.Entities;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,9 +28,10 @@ public enum GetStartedStep
 /// Where an organisation's first centre stands. Read from the records themselves, so a step done
 /// on its own page (Staff, People, the import) counts as done here too, and nothing is stored.
 /// </summary>
+/// <param name="Province">The first centre's province, whose time zones are offered.</param>
 public sealed record GetStartedProgress(
     string OrganisationName, Guid? CentreId, string? CentreName, bool HoursSet,
-    int Rooms, int Staff, int Team, int Children)
+    int Rooms, int Staff, int Team, int Children, string Province = Provinces.Ontario)
 {
     public bool IsDone(GetStartedStep step) => step switch
     {
@@ -78,7 +80,7 @@ public sealed class GetStartedService(IDbContextFactory<AlagaDbContext> dbFactor
         }
         var centre = await db.Centres.AsNoTracking()
             .OrderBy(c => c.CreatedAtUtc).ThenBy(c => c.Name)
-            .Select(c => new { c.Id, c.Name, HoursSet = c.IsOpen24Hours || (c.OpensAt != null && c.ClosesAt != null) })
+            .Select(c => new { c.Id, c.Name, c.Province, HoursSet = c.IsOpen24Hours || (c.OpensAt != null && c.ClosesAt != null) })
             .FirstOrDefaultAsync(cancellationToken);
         var team = await db.RoleAssignments.CountAsync(r => r.UserId != userId, cancellationToken);
         if (centre is null)
@@ -90,6 +92,7 @@ public sealed class GetStartedService(IDbContextFactory<AlagaDbContext> dbFactor
             await db.Rooms.CountAsync(r => r.CentreId == centre.Id, cancellationToken),
             await db.Staff.CountAsync(s => s.CentreId == centre.Id, cancellationToken),
             team,
-            await db.Children.CountAsync(c => c.CentreId == centre.Id, cancellationToken));
+            await db.Children.CountAsync(c => c.CentreId == centre.Id, cancellationToken),
+            centre.Province);
     }
 }

@@ -8,6 +8,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Setup;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Announcements;
 
@@ -71,7 +72,7 @@ public sealed class AnnouncementService(
             .Select(c => new AnnouncementCentre(
                 c.Id, c.Name, c.TimeZoneId,
                 rooms[c.Id].OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).Select(r => new AnnouncementRoom(r.Id, r.Name)).ToList(),
-                TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZoneId)).DateTime))
+                TimeZoneInfo.ConvertTime(now, CentreTime.Zone(c.TimeZoneId)).DateTime))
             .ToList();
     }
 
@@ -98,7 +99,7 @@ public sealed class AnnouncementService(
             .Select(a => new AnnouncementRow(
                 a.Id, a.Title, a.Text, a.RoomId is { } room ? rooms.GetValueOrDefault(room) : null, a.SendAtLocal, a.CreatedByName,
                 a.SentAtUtc, a.CancelledAtUtc, a.CancelledByName, a.Children, a.EmailCount,
-                a.SentAtUtc is { } sent ? TimeZoneInfo.ConvertTime(sent, TimeZoneInfo.FindSystemTimeZoneById(a.TimeZoneId)).DateTime : null))
+                a.SentAtUtc is { } sent ? TimeZoneInfo.ConvertTime(sent, CentreTime.Zone(a.TimeZoneId)).DateTime : null))
             .ToList();
     }
 
@@ -148,7 +149,7 @@ public sealed class AnnouncementService(
         {
             return (Words.Of("That room isn't at this centre."), null);
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var now = time.GetUtcNow();
         var nowLocal = TimeZoneInfo.ConvertTime(now, zone).DateTime;
         DateTime sendAt;
@@ -252,7 +253,7 @@ public sealed class AnnouncementService(
         return rows
             .Select(r => new FamilyAnnouncement(
                 r.Id, r.Title, r.Text, r.CreatedByName, centres.GetValueOrDefault(r.CentreId) ?? "", r.RoomId is { } room ? rooms.GetValueOrDefault(room) : null,
-                TimeZoneInfo.ConvertTime(r.SentAtUtc, TimeZoneInfo.FindSystemTimeZoneById(r.TimeZoneId))))
+                TimeZoneInfo.ConvertTime(r.SentAtUtc, CentreTime.Zone(r.TimeZoneId))))
             .ToList();
     }
 

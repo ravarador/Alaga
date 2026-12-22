@@ -48,7 +48,7 @@ else
             }
             else
             {
-                var zone = TimeZoneInfo.FindSystemTimeZoneById(onTheClock.TimeZoneId);
+                var zone = CentreTime.Zone(onTheClock.TimeZoneId);
                 <ul>
                     @foreach (var member in onTheClock.Staff)
                     {

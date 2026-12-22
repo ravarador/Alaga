@@ -1,16 +1,22 @@
 using System.Reflection;
 using Alaga.Data;
 using Alaga.Data.Platform;
+using Alaga.Ratios;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.Api.Status;
 
 /// <summary>What the home page shows about the API and its database.</summary>
+/// <param name="OldTimeZones">
+/// The time zones Canadian centres use that this server's own time data has wrong or doesn't have
+/// (<see cref="CentreTime.OldOnThisMachine"/>): empty on a server with the 2026 clock changes.
+/// </param>
 public record PlatformStatusResponse(
     string ApiVersion,
     string Environment,
     DatabaseStatusResponse Database,
-    UptimeResponse? Uptime = null);
+    UptimeResponse? Uptime = null,
+    IReadOnlyList<string>? OldTimeZones = null);
 
 /// <summary>The website's uptime (Milestone 4.5, task 2): percents of whole minutes, null before any was measured.</summary>
 public record UptimeResponse(
@@ -69,6 +75,6 @@ public static class StatusEndpoints
             database = new DatabaseStatusResponse(false, 0, null, null, "The database could not be reached.");
         }
 
-        return new PlatformStatusResponse(ApiVersion, environment.EnvironmentName, database, uptime);
+        return new PlatformStatusResponse(ApiVersion, environment.EnvironmentName, database, uptime, CentreTime.OldOnThisMachine);
     }
 }

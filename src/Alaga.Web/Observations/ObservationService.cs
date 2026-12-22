@@ -11,6 +11,7 @@ using Alaga.Web.Tablets;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Observations;
 
@@ -59,7 +60,7 @@ public sealed class ObservationService(
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime);
 
     private static async Task<TimeZoneInfo> ZoneOfAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken) =>
-        TimeZoneInfo.FindSystemTimeZoneById(
+        CentreTime.Zone(
             await db.Centres.AsNoTracking().Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken));
 
     /// <summary>A child's observations and what is needed to log one, or null when the person can't see the child.</summary>
@@ -192,7 +193,7 @@ public sealed class ObservationService(
         {
             return Words.Of("The observation's time is later than now. Check the device's clock.");
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var day = DayAt(record.ObservedAtUtc, zone);
         var problems = ObservationRules.Check(day, record.Text, record.Foundations, DayAt(now + AttendanceService.MaxClockAhead, zone));
         if (problems.Count > 0)

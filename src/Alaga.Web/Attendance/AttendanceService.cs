@@ -173,7 +173,7 @@ public sealed class AttendanceService(
     private bool MayUse(Guid centreId) =>
         ChildrenAccess.CanSee(currentUser.User, centreId) || TabletClaims.CentreIdOf(currentUser.User) == centreId;
 
-    private static TimeZoneInfo ZoneOf(Centre centre) => TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+    private static TimeZoneInfo ZoneOf(Centre centre) => CentreTime.Zone(centre.TimeZoneId);
 
     private static bool SameEvent(AttendanceEvent stored, AttendanceInput input) =>
         stored.CentreId == input.CentreId

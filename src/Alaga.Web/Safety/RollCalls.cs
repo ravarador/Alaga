@@ -139,7 +139,7 @@ public sealed class RollCallService(IDbContextFactory<AlagaDbContext> dbFactory,
         }
 
         var now = time.GetUtcNow();
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var today = TimesheetRules.LocalDay(now, zone);
         var (from, until) = AttendanceService.DayInUtc(today, zone);
         var events = await db.AttendanceEvents.AsNoTracking()

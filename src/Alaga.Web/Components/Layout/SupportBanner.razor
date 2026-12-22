@@ -58,5 +58,5 @@ else
     }
 
     private static string Until(OpenSupportSession session) =>
-        Dates.Format(TimeZoneInfo.ConvertTime(session.EndsAtUtc, TimeZoneInfo.FindSystemTimeZoneById(session.TimeZoneId)), "h:mm tt");
+        Dates.Format(TimeZoneInfo.ConvertTime(session.EndsAtUtc, CentreTime.Zone(session.TimeZoneId)), "h:mm tt");
 }

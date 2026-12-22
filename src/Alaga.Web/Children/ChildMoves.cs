@@ -250,7 +250,7 @@ public sealed class ChildMoveService(
     /// <summary>Whether the child is checked in at their centre now, from today's attendance there.</summary>
     private static async Task<bool> IsCheckedInAsync(AlagaDbContext db, Child child, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(child.Centre.TimeZoneId);
         var (from, until) = AttendanceService.DayInUtc(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime), zone);
         var events = (await db.AttendanceEvents.AsNoTracking()
                 .Where(e => e.CentreId == child.CentreId && e.OccurredAtUtc >= from && e.OccurredAtUtc < until)
@@ -261,7 +261,7 @@ public sealed class ChildMoveService(
     }
 
     private DateOnly TodayAt(string timeZoneId) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 }
 
 /// <summary>
@@ -300,7 +300,7 @@ public static class ChildMoving
                 .Select(m => new { m.Id, m.OrganisationId, m.MovesOn, m.ToCentre.TimeZoneId })
                 .ToListAsync(cancellationToken);
             due = waiting
-                .Where(m => ChildMoveRules.IsDue(m.MovesOn, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(m.TimeZoneId)).DateTime)))
+                .Where(m => ChildMoveRules.IsDue(m.MovesOn, CentreTime.DayAt(now, m.TimeZoneId)))
                 .OrderBy(m => m.MovesOn)
                 .Select(m => (m.Id, m.OrganisationId))
                 .ToList();
