@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.RegularExpressions;
 using Alaga.Data.Demo;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
@@ -25,8 +26,19 @@ public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     private const string ChooseAndPress =
         "([list, value, button]) => { list.value = value; list.dispatchEvent(new Event('change', { bubbles: true })); button.click(); }";
 
+    // Minutes that change by themselves: those left to report a serious occurrence or since that was due (the Safety page),
+    // and those of a nap nobody has checked (the Inspection page).
+    private static readonly Regex Minutes = new(
+        @".+(?= left to report to the ministry)|(?<=ministry overdue by )[^:]+|(?<=no check since [^(]+\()\d+(?= minutes)");
+
+    // How a page's events go to the server, and what the server sends once an event's handler has run to its end.
+    private static readonly byte[] Event = Encoding.ASCII.GetBytes("BeginInvokeDotNetFromJS");
+    private static readonly byte[] Answer = Encoding.ASCII.GetBytes("JS.EndInvokeDotNet");
+
     private IPlaywright playwright = null!;
     private IBrowser browser = null!;
+    private int events;
+    private int unanswered;
 
     public async Task InitializeAsync()
     {
@@ -63,19 +75,22 @@ public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             for (var round = 1; round <= 5; round++)
             {
                 await choices.EvaluateAsync(ChooseAll, new[] { first, last });
-                var quick = await SettledTextAsync(page);
+                var quick = Minutes.Replace(await SettledTextAsync(page), "some time");
                 await choices.EvaluateAsync(ChooseAll, new[] { first });
                 await SettledTextAsync(page);
                 await choices.EvaluateAsync(ChooseAll, new[] { last });
-                if (quick != await SettledTextAsync(page))
+                var alone = Minutes.Replace(await SettledTextAsync(page), "some time");
+                if (quick != alone)
                 {
-                    wrong.Add($"{path}, round {round}:\n{quick}");
+                    var (shown, right) = (quick.Split('\n'), alone.Split('\n'));
+                    wrong.Add($"{path}, round {round}: \"{string.Join("\n", shown.Except(right))}\" instead of \"{string.Join("\n", right.Except(shown))}\"");
                     break;
                 }
             }
         }
 
         Assert.True(wrong.Count == 0, "Two quick choices didn't show what the last one alone shows on " + string.Join("\n\n", wrong));
+        Assert.True(events >= 10 * 5 * 4, $"Only {events} events were seen going to the server. Has Blazor's name for them changed?");
     }
 
     [Fact]
@@ -265,22 +280,51 @@ public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         }
     }
 
-    /// <summary>The page's text once it has loaded and stopped changing.</summary>
-    private static async Task<string> SettledTextAsync(IPage page)
+    /// <summary>
+    /// The page's text once it has loaded and stopped changing. Most pages show what they had until what was
+    /// chosen has loaded, so the text alone can't tell: the server must have finished every event, too.
+    /// </summary>
+    private async Task<string> SettledTextAsync(IPage page)
     {
         var (text, same) = ("", 0);
-        for (var tries = 0; tries < 100 && same < 6; tries++)
+        for (var tries = 0; tries < 400 && same < 6; tries++)
         {
             await page.WaitForTimeoutAsync(50);
             var now = await page.Locator("main").InnerTextAsync();
-            same = now == text && !now.Contains("Loading…", StringComparison.Ordinal) ? same + 1 : 0;
+            var isLoading = Volatile.Read(ref unanswered) > 0 || now.Contains("Loading…", StringComparison.Ordinal);
+            same = now == text && !isLoading ? same + 1 : 0;
             text = now;
         }
+        Assert.True(same == 6, $"{page.Url} was still loading after 20 seconds, with {unanswered} events not finished.");
         return text;
     }
 
+    /// <summary>Counts the events a page sends to the server, and those the server hasn't finished.</summary>
+    private void WatchEvents(IPage page) => page.WebSocket += (_, socket) =>
+    {
+        // A page that was left takes its events along.
+        Volatile.Write(ref unanswered, 0);
+        socket.FrameSent += (_, frame) =>
+        {
+            var sent = Count(frame, Event);
+            Interlocked.Add(ref events, sent);
+            Interlocked.Add(ref unanswered, sent);
+        };
+        socket.FrameReceived += (_, frame) => Interlocked.Add(ref unanswered, -Count(frame, Answer));
+    };
+
+    private static int Count(IWebSocketFrame frame, byte[] name)
+    {
+        var count = 0;
+        for (var rest = (frame.Binary ?? []).AsSpan(); rest.IndexOf(name) is >= 0 and var at; rest = rest[(at + name.Length)..])
+        {
+            count++;
+        }
+        return count;
+    }
+
     /// <summary>Chooses a centre and presses a button in one tick, before the page can show the centre's own.</summary>
-    private static async Task ChooseAndPressAsync(IPage page, string list, Guid centreId, string button)
+    private async Task ChooseAndPressAsync(IPage page, string list, Guid centreId, string button)
     {
         await page.EvaluateAsync(ChooseAndPress, new object[]
         {
@@ -298,6 +342,7 @@ public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     {
         var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
         var page = await context.NewPageAsync();
+        WatchEvents(page);
         await page.GotoAsync(WebUrl("/signin"));
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(DemoData.Password);
