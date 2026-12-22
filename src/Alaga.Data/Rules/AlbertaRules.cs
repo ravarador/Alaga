@@ -1,12 +1,15 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 
 namespace Alaga.Data.Rules;
 
 /// <summary>
 /// Alberta's ratios and group sizes from the Early Learning and Child Care Regulation (Alta. Reg.
-/// 143/2008): s. 27 for daycare, s. 27.1 for out-of-school care and s. 27.2 for preschool care, in
-/// force since February 1, 2021. The ids are fixed so the migration can seed them. A rule change is
-/// a new pack in a new migration, never an edit here.
+/// 143/2008), Schedule 1: s. 27 for daycare, s. 27.1 for out-of-school care and s. 27.2 for preschool
+/// care, in force since February 1, 2021. The section numbers here are all Schedule 1's. The ids are
+/// fixed so the migration can seed them. A rule change is a new pack in a new migration, never an
+/// edit here. How the guard applies them, and which readings are Alaga's, is in
+/// docs/design/ratio-spec-alberta.md.
 /// <para>
 /// Read on Dec 22, 2026 in three places that agree: the province's Child Care Licensing Handbook
 /// (September 2025), its summary of the February 2021 changes, and a copy of the regulation current
@@ -27,9 +30,24 @@ public static class AlbertaRules
         EffectiveTo = null,
         Source = "https://kings-printer.alberta.ca/documents/Regs/2008_143.pdf",
 
-        // S. 28(1): at least two staff once 7 or more children are there, whatever their ages.
+        // S. 28(1): at least two adult staff members once 7 or more children are there, whatever their
+        // ages. Volunteers aren't staff members, except a parent's in preschool care (s. 28(2)).
         TwoAdultsFromChildren = 7,
         TwoAdultsFromInfants = null,
+        AdultsMustBeStaff = true,
+
+        // S. 27(2): the second ratio is for rest periods, and there is none for arrival or departure.
+        ReducedRatios = ReducedRatios.RestOnly,
+
+        // S. 27(6): in daycare the supervisor counts while the program's licensed capacity needs fewer
+        // than 7 full-time primary staff. There is no half day in between.
+        SupervisorAllDayBelow = 7,
+        SupervisorHalfDayBelow = 7,
+
+        // S. 27(4): with 3 or more infants, none joins a combined group from 8:30 AM to 4:30 PM.
+        InfantsApartFrom = 3,
+        InfantsApartStartsAt = new TimeOnly(8, 30),
+        InfantsApartEndsAt = new TimeOnly(16, 30),
 
         // Alberta has no family age group; mixed groups follow s. 27(3).
     };
@@ -41,8 +59,8 @@ public static class AlbertaRules
     /// the oldest groups no upper age, so theirs are Alaga's, used only to place a child on the
     /// waitlist: under 7 years in daycare and preschool care, which are for children who aren't in
     /// Grade 1 yet, and under 13 in out-of-school care, the handbook's age for a child. The
-    /// qualified share is s. 30: one of every three primary staff in daycare, and one of every four
-    /// in the other two, is certified at Level 2 or higher.
+    /// qualified share is ss. 30 to 30.2: one of every three primary staff in daycare, and one of every
+    /// four in the other two, is certified at Level 2 or higher.
     /// </summary>
     public static IReadOnlyList<RatioRule> Ratios2021 { get; } =
     [
@@ -73,5 +91,14 @@ public static class AlbertaRules
         ReducedStaff = atRest is null ? null : 1,
         ReducedChildren = atRest,
         MixedAgePercent = null,
+
+        // S. 27(3) for daycare; out-of-school care has a single group for every age. Preschool care's
+        // section says nothing about mixed ages, so Alaga takes the stricter: the youngest child's.
+        MixedAges = AgeGroups.ProgramOf(ageGroup) == CareProgram.PreschoolCare ? MixedAges.Youngest : MixedAges.Majority,
+
+        // S. 27.1(2) for out-of-school care. Preschool care's ratio counts staff members, not primary
+        // staff members (s. 27.2(1)), and its parent volunteers (s. 27.2(2)).
+        SupervisorAlwaysCounts = AgeGroups.ProgramOf(ageGroup) != CareProgram.DayCare,
+        ParentVolunteersCount = AgeGroups.ProgramOf(ageGroup) == CareProgram.PreschoolCare,
     };
 }

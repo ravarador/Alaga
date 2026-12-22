@@ -1,3 +1,5 @@
+using Alaga.Ratios;
+
 namespace Alaga.Data.Entities;
 
 /// <summary>
@@ -39,6 +41,43 @@ public class RulePack
     /// adults from 7 children of any age (<see cref="Rules.AlbertaRules"/>).
     /// </summary>
     public required int? TwoAdultsFromInfants { get; set; }
+
+    /// <summary>
+    /// Whether the adults on the premises have to be staff members. Alberta: yes, except that a
+    /// parent volunteer is one in preschool care (Alta. Reg. 143/2008, Schedule 1, s. 28(1) and (2)).
+    /// Ontario: Alaga counts anyone signed in to a room, as it always has (ratio-spec R6).
+    /// </summary>
+    public required bool AdultsMustBeStaff { get; set; }
+
+    /// <summary>
+    /// When a room may run at its reduced ratio. Ontario: at arrival, departure and rest (s. 8(4);
+    /// ratio-spec R5). Alberta: during rest periods only (Alta. Reg. 143/2008, Schedule 1, s. 27(2)).
+    /// </summary>
+    public required ReducedRatios ReducedRatios { get; set; }
+
+    /// <summary>
+    /// The supervisor counts toward the ratio all day while the centre needs fewer full-time staff
+    /// than this. Ontario: 5 (s. 8(5); ratio-spec R4). Alberta: 7 (Schedule 1, s. 27(6)).
+    /// </summary>
+    public required int SupervisorAllDayBelow { get; set; }
+
+    /// <summary>
+    /// ...and up to half the day while it needs fewer than this. Ontario: 7 (same source). Alberta
+    /// has no half day, so it is the same number as <see cref="SupervisorAllDayBelow"/>.
+    /// </summary>
+    public required int SupervisorHalfDayBelow { get; set; }
+
+    // Infants kept out of groups of mixed ages (Alberta: Schedule 1, s. 27(4)). Null when a pack
+    // has no such rule: Ontario's is the approval for younger children (RatioRule.MixedAgePercent).
+
+    /// <summary>The rule applies once a centre cares for this many infants: 3.</summary>
+    public int? InfantsApartFrom { get; set; }
+
+    /// <summary>When it starts each day, in the centre's time: 8:30 AM.</summary>
+    public TimeOnly? InfantsApartStartsAt { get; set; }
+
+    /// <summary>When it ends: 4:30 PM.</summary>
+    public TimeOnly? InfantsApartEndsAt { get; set; }
 
     // Family age groups (O. Reg. 137/15, s. 8.1 and Schedule 4; ratio-spec R9), from the manual,
     // Part 3, which doesn't reproduce Schedule 4's table: UNVERIFIED. Null when a pack has none.

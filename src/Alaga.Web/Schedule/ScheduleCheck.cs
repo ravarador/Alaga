@@ -2,6 +2,7 @@ using System.Globalization;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
+using Alaga.Shared.Classroom;
 using Alaga.Web.Children;
 
 namespace Alaga.Web.Schedule;
@@ -42,9 +43,10 @@ public sealed record DayCheck(DateOnly Day, IReadOnlyList<RoomDayCheck> Rooms, I
 /// hours, the children expected from their usual weeks (task 1) against the staff scheduled in the
 /// room who count toward its ratio (task 2), with the live ratio guard's rules (ratio-spec R1 to
 /// R5 and R8; <see cref="RatioGuard.Check"/>), and the minimum adults on the premises (R6) from
-/// every staff member on shift, in a room or not. Each hour is checked every 15 minutes, so a
+/// everyone on shift who counts as one, in a room or not. Each hour is checked every 15 minutes, so a
 /// shift ending at 3:30 shows in the 3 PM hour. Breaks aren't placed in the day, so a person on
-/// break still counts: covering breaks is the centre's to plan.
+/// break still counts: covering breaks is the centre's to plan. A plan can't know who will nap
+/// when, so in Alberta it goes by the rooms' rest periods alone.
 /// </summary>
 public static class ScheduleCheck
 {
@@ -67,12 +69,15 @@ public static class ScheduleCheck
             .Where(x => x.Week is not null)
             .ToList();
         var today = shifts.Where(s => s.Day == day).ToList();
-        // R4: whether the supervisor may count at all, from the centre's rooms (ratio-spec R4).
-        var supervisorCounts = RatioGuard.FullTimeStaffNeeded(rooms.Select(r => (rules.For(r.AgeGroup), r.LicensedCapacity))) < 7;
+        var sizes = rooms.Select(r => (r.AgeGroup, r.LicensedCapacity)).ToList();
+        var infantsAtCentre = RatioGuard.InfantsAtCentre(
+            sizes, children.Where(c => c.StartDate is null || c.StartDate <= day).Select(c => ClassroomState.AgeInMonths(c.DateOfBirth, day)), rules);
 
         var roomChecks = new List<RoomDayCheck>();
         foreach (var room in rooms)
         {
+            // R4: whether the supervisor may count at all, from the centre's rooms (ratio-spec R4).
+            var supervisorCounts = RatioGuard.FullTimeStaffNeeded(room.AgeGroup, sizes, rules) < rules.SupervisorHalfDayBelow;
             var hours = new List<HourCheck>();
             foreach (var (from, to) in Windows(opens, closes))
             {
@@ -82,14 +87,16 @@ public static class ScheduleCheck
                 {
                     var here = expected
                         .Where(x => x.Child.RoomId == room.Id && UsualWeekRules.ExpectedAt(x.Week!, day, at))
-                        .Select(x => new ChildInRoom(x.Child.Name, Alaga.Shared.Classroom.ClassroomState.AgeInMonths(x.Child.DateOfBirth, day)))
+                        .Select(x => new ChildInRoom(x.Child.Name, ClassroomState.AgeInMonths(x.Child.DateOfBirth, day)))
                         .ToList();
                     var adults = today
                         .Where(s => s.RoomId == room.Id && s.StartsAt <= at && at < s.EndsAt && s.Kind != StaffKind.Other)
                         .Select(s => new AdultInRoom(s.Name, Alaga.Web.Classroom.ServerClassroomStore.AdultKindOf(s.Kind), s.IsQualified))
                         .ToList();
                     var verdict = RatioGuard.Check(
-                        new RoomNow(room.Name, room.AgeGroup, room.LicensedCapacity, here, adults, at, programDay, room.RestPeriod, SupervisorCounts: supervisorCounts),
+                        new RoomNow(
+                            room.Name, room.AgeGroup, room.LicensedCapacity, here, adults, at, programDay, room.RestPeriod,
+                            SupervisorCounts: supervisorCounts, InfantsAtCentre: infantsAtCentre),
                         rules);
                     most = (Math.Max(most.Children, verdict.Children), Math.Min(most.Staff, verdict.CountingStaff), Math.Max(most.Required, verdict.StaffRequired));
                     if (worst is null && verdict.State == RoomState.Over && here.Count > 0)
@@ -105,6 +112,7 @@ public static class ScheduleCheck
 
         var premises = new List<HourCheck>();
         var infantRooms = rooms.Where(r => AgeGroups.IsInfant(r.AgeGroup)).Select(r => r.Id).ToHashSet();
+        var parentRooms = rooms.Where(r => rules.For(r.AgeGroup).ParentVolunteersCount).Select(r => r.Id).ToHashSet();
         foreach (var (from, to) in Windows(opens, closes))
         {
             string? problem = null;
@@ -113,7 +121,9 @@ public static class ScheduleCheck
             {
                 var present = expected.Where(x => x.Child.RoomId is not null && UsualWeekRules.ExpectedAt(x.Week!, day, at)).ToList();
                 var infants = present.Count(x => infantRooms.Contains(x.Child.RoomId!.Value));
-                var adults = today.Count(s => s.StartsAt <= at && at < s.EndsAt);
+                var parentsCount = present.All(x => parentRooms.Contains(x.Child.RoomId!.Value));
+                var adults = today.Count(s => s.StartsAt <= at && at < s.EndsAt
+                    && RatioGuard.CountsOnPremises(s.Kind == StaffKind.Other ? null : Alaga.Web.Classroom.ServerClassroomStore.AdultKindOf(s.Kind), parentsCount, rules));
                 var verdict = RatioGuard.CheckPremises(infants, present.Count - infants, adults, rules);
                 most = (Math.Max(most.Children, present.Count), Math.Min(most.Adults, adults), Math.Max(most.Required, verdict.AdultsRequired));
                 if (problem is null && verdict.Finding is { } finding)

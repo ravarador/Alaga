@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222061251_AlbertaAgeGroupsAndRatios";
+    public override string LastMigrationId => "20261222065538_AlbertaRatioMethods";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2455,6 +2455,14 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("MixedAgePercent")
                     .HasColumnType("int");
 
+                b.Property<string>("MixedAges")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
+                b.Property<bool>("ParentVolunteersCount")
+                    .HasColumnType("bit");
+
                 b.Property<int>("QualifiedStaff")
                     .HasColumnType("int");
 
@@ -2472,6 +2480,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("Staff")
                     .HasColumnType("int");
+
+                b.Property<bool>("SupervisorAlwaysCounts")
+                    .HasColumnType("bit");
 
                 b.HasKey("Id");
 
@@ -2500,10 +2511,13 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxAgeMonths = 18,
                         MaxGroupSize = 10,
                         MinAgeMonths = 0,
+                        MixedAges = "OwnWithApproval",
+                        ParentVolunteersCount = true,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
-                        Staff = 3
+                        Staff = 3,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2514,12 +2528,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxGroupSize = 15,
                         MinAgeMonths = 18,
                         MixedAgePercent = 20,
+                        MixedAges = "OwnWithApproval",
+                        ParentVolunteersCount = true,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
                         ReducedChildren = 8,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2530,12 +2547,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxGroupSize = 24,
                         MinAgeMonths = 30,
                         MixedAgePercent = 20,
+                        MixedAges = "OwnWithApproval",
+                        ParentVolunteersCount = true,
                         QualifiedStaff = 2,
                         QualifiedStaffOf = 3,
                         ReducedChildren = 12,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2546,12 +2566,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxGroupSize = 26,
                         MinAgeMonths = 44,
                         MixedAgePercent = 25,
+                        MixedAges = "OwnWithApproval",
+                        ParentVolunteersCount = true,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 2,
                         ReducedChildren = 20,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2562,12 +2585,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxGroupSize = 30,
                         MinAgeMonths = 68,
                         MixedAgePercent = 25,
+                        MixedAges = "OwnWithApproval",
+                        ParentVolunteersCount = true,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 2,
                         ReducedChildren = 23,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2578,10 +2604,13 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxGroupSize = 20,
                         MinAgeMonths = 108,
                         MixedAgePercent = 25,
+                        MixedAges = "OwnWithApproval",
+                        ParentVolunteersCount = true,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2591,12 +2620,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxAgeMonths = 12,
                         MaxGroupSize = 6,
                         MinAgeMonths = 0,
+                        MixedAges = "Majority",
+                        ParentVolunteersCount = false,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
                         ReducedChildren = 6,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2606,12 +2638,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxAgeMonths = 19,
                         MaxGroupSize = 8,
                         MinAgeMonths = 12,
+                        MixedAges = "Majority",
+                        ParentVolunteersCount = false,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
                         ReducedChildren = 8,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2621,12 +2656,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxAgeMonths = 36,
                         MaxGroupSize = 12,
                         MinAgeMonths = 19,
+                        MixedAges = "Majority",
+                        ParentVolunteersCount = false,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
                         ReducedChildren = 12,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2636,12 +2674,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxAgeMonths = 48,
                         MaxGroupSize = 16,
                         MinAgeMonths = 36,
+                        MixedAges = "Majority",
+                        ParentVolunteersCount = false,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
                         ReducedChildren = 16,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2651,12 +2692,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxAgeMonths = 84,
                         MaxGroupSize = 20,
                         MinAgeMonths = 48,
+                        MixedAges = "Majority",
+                        ParentVolunteersCount = false,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
                         ReducedChildren = 20,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = false
                     },
                     new
                     {
@@ -2666,10 +2710,13 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MaxAgeMonths = 156,
                         MaxGroupSize = 30,
                         MinAgeMonths = 48,
+                        MixedAges = "Majority",
+                        ParentVolunteersCount = false,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 4,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = true
                     },
                     new
                     {
@@ -2678,10 +2725,13 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         Children = 6,
                         MaxAgeMonths = 36,
                         MinAgeMonths = 19,
+                        MixedAges = "Youngest",
+                        ParentVolunteersCount = true,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 4,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = true
                     },
                     new
                     {
@@ -2690,10 +2740,13 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         Children = 12,
                         MaxAgeMonths = 84,
                         MinAgeMonths = 36,
+                        MixedAges = "Youngest",
+                        ParentVolunteersCount = true,
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 4,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
-                        Staff = 1
+                        Staff = 1,
+                        SupervisorAlwaysCounts = true
                     });
             });
 
@@ -2955,6 +3008,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<bool>("AdultsMustBeStaff")
+                    .HasColumnType("bit");
+
                 b.Property<DateOnly>("EffectiveFrom")
                     .HasColumnType("date");
 
@@ -2979,6 +3035,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("FamilyThreeStaffUnderMonths")
                     .HasColumnType("int");
 
+                b.Property<TimeOnly?>("InfantsApartEndsAt")
+                    .HasColumnType("time");
+
+                b.Property<int?>("InfantsApartFrom")
+                    .HasColumnType("int");
+
+                b.Property<TimeOnly?>("InfantsApartStartsAt")
+                    .HasColumnType("time");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -2990,10 +3055,21 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nchar(2)")
                     .IsFixedLength();
 
+                b.Property<string>("ReducedRatios")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("nvarchar(40)");
+
                 b.Property<string>("Source")
                     .IsRequired()
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
+
+                b.Property<int>("SupervisorAllDayBelow")
+                    .HasColumnType("int");
+
+                b.Property<int>("SupervisorHalfDayBelow")
+                    .HasColumnType("int");
 
                 b.Property<int>("TwoAdultsFromChildren")
                     .HasColumnType("int");
@@ -3012,6 +3088,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_RulePacks_Family", "([FamilyMaxChildren] IS NULL AND [FamilyMaxUnder24Months] IS NULL AND [FamilyOneStaffMaxChildren] IS NULL AND [FamilyOneStaffMaxUnder24Months] IS NULL AND [FamilyThreeStaffAboveChildren] IS NULL AND [FamilyThreeStaffUnderMonths] IS NULL) OR ([FamilyMaxChildren] IS NOT NULL AND [FamilyMaxUnder24Months] IS NOT NULL AND [FamilyOneStaffMaxChildren] IS NOT NULL AND [FamilyOneStaffMaxUnder24Months] IS NOT NULL AND [FamilyThreeStaffAboveChildren] IS NOT NULL AND [FamilyThreeStaffUnderMonths] IS NOT NULL AND [FamilyMaxChildren] > 0 AND [FamilyMaxUnder24Months] > 0 AND [FamilyOneStaffMaxChildren] > 0 AND [FamilyOneStaffMaxUnder24Months] > 0 AND [FamilyThreeStaffAboveChildren] > 0 AND [FamilyThreeStaffUnderMonths] > 0)");
 
+                        t.HasCheckConstraint("CK_RulePacks_InfantsApart", "([InfantsApartFrom] IS NULL AND [InfantsApartStartsAt] IS NULL AND [InfantsApartEndsAt] IS NULL) OR ([InfantsApartFrom] IS NOT NULL AND [InfantsApartStartsAt] IS NOT NULL AND [InfantsApartEndsAt] IS NOT NULL AND [InfantsApartFrom] > 0 AND [InfantsApartEndsAt] > [InfantsApartStartsAt])");
+
+                        t.HasCheckConstraint("CK_RulePacks_Supervisor", "[SupervisorAllDayBelow] > 0 AND [SupervisorHalfDayBelow] >= [SupervisorAllDayBelow]");
+
                         t.HasCheckConstraint("CK_RulePacks_TwoAdults", "[TwoAdultsFromChildren] > 1 AND ([TwoAdultsFromInfants] IS NULL OR [TwoAdultsFromInfants] > 1)");
                     });
 
@@ -3019,6 +3099,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
+                        AdultsMustBeStaff = false,
                         EffectiveFrom = new DateOnly(2015, 8, 31),
                         FamilyMaxChildren = 15,
                         FamilyMaxUnder24Months = 6,
@@ -3028,17 +3109,27 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         FamilyThreeStaffUnderMonths = 12,
                         Name = "Ontario O. Reg. 137/15, Schedule 1",
                         Province = "ON",
+                        ReducedRatios = "ArrivalDepartureAndRest",
                         Source = "https://www.ontario.ca/laws/regulation/150137",
+                        SupervisorAllDayBelow = 5,
+                        SupervisorHalfDayBelow = 7,
                         TwoAdultsFromChildren = 6,
                         TwoAdultsFromInfants = 4
                     },
                     new
                     {
                         Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
+                        AdultsMustBeStaff = true,
                         EffectiveFrom = new DateOnly(2021, 2, 1),
+                        InfantsApartEndsAt = new TimeOnly(16, 30, 0),
+                        InfantsApartFrom = 3,
+                        InfantsApartStartsAt = new TimeOnly(8, 30, 0),
                         Name = "Alberta Early Learning and Child Care Regulation, ss. 27 to 28",
                         Province = "AB",
+                        ReducedRatios = "RestOnly",
                         Source = "https://kings-printer.alberta.ca/documents/Regs/2008_143.pdf",
+                        SupervisorAllDayBelow = 7,
+                        SupervisorHalfDayBelow = 7,
                         TwoAdultsFromChildren = 7
                     });
             });

@@ -348,7 +348,7 @@ public class RatioGuardTests
     [InlineData(6, 330, 660, false)] // Half the day used.
     [InlineData(7, 0, 660, false)] // 7 or more: never.
     public void SupervisorCounts_ByFullTimeStaffNeeded(int needed, int minutesCounted, int openMinutes, bool counts) =>
-        Assert.Equal(counts, RatioGuard.SupervisorCounts(needed, minutesCounted, openMinutes));
+        Assert.Equal(counts, RatioGuard.SupervisorCounts(needed, minutesCounted, openMinutes, Ontario));
 
     [Fact]
     public void FullTimeStaffNeeded_AddsUpEachRoomsCapacityAtItsRatio()

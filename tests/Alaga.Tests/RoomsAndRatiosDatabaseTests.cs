@@ -163,6 +163,10 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
             Source = "test",
             TwoAdultsFromChildren = 6,
             TwoAdultsFromInfants = 4,
+            AdultsMustBeStaff = false,
+            ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
+            SupervisorAllDayBelow = 5,
+            SupervisorHalfDayBelow = 7,
             RatioRules =
             {
                 new RatioRule
@@ -208,6 +212,10 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
             Source = "test",
             TwoAdultsFromChildren = 6,
             TwoAdultsFromInfants = 4,
+            AdultsMustBeStaff = false,
+            ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
+            SupervisorAllDayBelow = 5,
+            SupervisorHalfDayBelow = 7,
         });
 
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
@@ -265,6 +273,10 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
             Source = "test",
             TwoAdultsFromChildren = 6,
             TwoAdultsFromInfants = 4,
+            AdultsMustBeStaff = false,
+            ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
+            SupervisorAllDayBelow = 5,
+            SupervisorHalfDayBelow = 7,
             RatioRules =
             {
                 new RatioRule
@@ -274,6 +286,46 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
                     ReducedStaff = reducedStaff, ReducedChildren = reducedChildren,
                 },
             },
+        });
+
+        try
+        {
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            Assert.Contains(constraint, error.InnerException?.Message);
+        }
+        finally
+        {
+            await db.RulePacks.Where(p => p.Province == province).ExecuteDeleteAsync();
+        }
+    }
+
+    /// <summary>Alberta plan, task 4: the rules that differ by province.</summary>
+    [Theory]
+    [InlineData(5, 4, null, null, null, "CK_RulePacks_Supervisor")] // The half day can't end before the full day.
+    [InlineData(0, 7, null, null, null, "CK_RulePacks_Supervisor")]
+    [InlineData(7, 7, 3, null, null, "CK_RulePacks_InfantsApart")] // No hours.
+    [InlineData(7, 7, null, 8, 16, "CK_RulePacks_InfantsApart")] // No number.
+    [InlineData(7, 7, 3, 16, 8, "CK_RulePacks_InfantsApart")] // Backwards.
+    public async Task RulePack_WithRulesThatCantWork_IsRefused(int allDay, int halfDay, int? infants, int? startsAt, int? endsAt, string constraint)
+    {
+        await using var db = await OpenDatabaseAsync();
+        var province = "W" + (char)('A' + Random.Shared.Next(26));
+        db.RulePacks.Add(new RulePack
+        {
+            Id = Guid.NewGuid(),
+            Province = province,
+            Name = "Can't work",
+            EffectiveFrom = new DateOnly(1999, 1, 1),
+            Source = "test",
+            TwoAdultsFromChildren = 7,
+            TwoAdultsFromInfants = null,
+            AdultsMustBeStaff = true,
+            ReducedRatios = ReducedRatios.RestOnly,
+            SupervisorAllDayBelow = allDay,
+            SupervisorHalfDayBelow = halfDay,
+            InfantsApartFrom = infants,
+            InfantsApartStartsAt = startsAt is { } from ? new TimeOnly(from, 0) : null,
+            InfantsApartEndsAt = endsAt is { } until ? new TimeOnly(until, 0) : null,
         });
 
         try
@@ -301,6 +353,10 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
             Source = "test",
             TwoAdultsFromChildren = 6,
             TwoAdultsFromInfants = 4,
+            AdultsMustBeStaff = false,
+            ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
+            SupervisorAllDayBelow = 5,
+            SupervisorHalfDayBelow = 7,
             FamilyMaxChildren = 15,
         });
 

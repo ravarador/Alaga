@@ -113,6 +113,17 @@ public class ProvinceScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(ageGroup).ToHaveValueAsync("DayCare19MonthsTo2Years");
         await Assertions.Expect(ageGroup.Locator("option")).ToHaveTextAsync(AlbertaGroups);
 
+        // Task 4: a daycare room may have a rest period, of up to four hours; an out-of-school room has none.
+        await ageGroup.SelectOptionAsync("OutOfSchoolCare");
+        await Assertions.Expect(page.GetByLabel("Rest period starts")).ToHaveCountAsync(0);
+        await ageGroup.SelectOptionAsync("DayCare19MonthsTo2Years");
+        await Assertions.Expect(page.GetByTestId("room-rest-hint")).ToHaveTextAsync(
+            "During the rest period the room may run at its rest ratio, while the children are lying down. The classroom tablet goes back to the full ratio once a nap ends.");
+        await page.GetByLabel("Rest period starts").FillAsync("12:30");
+        await page.GetByLabel("Rest period lasts (minutes, up to 240)").FillAsync("150");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Save changes" }).ClickAsync();
+        await Assertions.Expect(page.GetByTestId("room").Filter(new() { HasText = "Bears" }).GetByTestId("room-rest-period")).ToHaveTextAsync("12:30 PM to 3:00 PM");
+
         // The same page in French.
         await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
         {

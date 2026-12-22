@@ -1,3 +1,5 @@
+using Alaga.Ratios;
+
 namespace Alaga.Data.Entities;
 
 /// <summary>
@@ -66,6 +68,26 @@ public class RatioRule
     /// school age 25 (same page and date; UNVERIFIED against the regulation text).
     /// </summary>
     public int? MixedAgePercent { get; set; }
+
+    /// <summary>
+    /// Whose age group sets the ratio when a room of this group holds children of several: its own
+    /// (Ontario), the one most of them are in (Alberta's day care), or the youngest child's (Alberta's
+    /// preschool care). Sources on <see cref="Alaga.Ratios.MixedAges"/>.
+    /// </summary>
+    public MixedAges MixedAges { get; set; }
+
+    /// <summary>
+    /// Whether the supervisor counts in this group whatever the centre's size: Alberta's
+    /// out-of-school care (Alta. Reg. 143/2008, Schedule 1, s. 27.1(2)) and preschool care, whose
+    /// ratio counts every staff member (s. 27.2(1)).
+    /// </summary>
+    public bool SupervisorAlwaysCounts { get; set; }
+
+    /// <summary>
+    /// Whether a parent helping out counts: Ontario's duty parents (ratio-spec R3), and parent
+    /// volunteers in Alberta's preschool care (Schedule 1, s. 27.2(2)), but not in its other programs.
+    /// </summary>
+    public bool ParentVolunteersCount { get; set; }
 
     /// <summary>The ratio as people read it, for example "1:5".</summary>
     public string RatioText => $"{Staff}:{Children}";

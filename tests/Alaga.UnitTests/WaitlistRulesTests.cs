@@ -1,5 +1,6 @@
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
+using Alaga.Ratios;
 using Alaga.Web.Components.Enrollment;
 using Alaga.Web.Enrollment;
 
@@ -62,12 +63,14 @@ public sealed class WaitlistRulesTests
         {
             Id = Guid.NewGuid(), Province = Provinces.Ontario, Name = "Older", Source = "test",
             EffectiveFrom = new DateOnly(2015, 8, 31), EffectiveTo = new DateOnly(2029, 12, 31),
-            TwoAdultsFromChildren = 6, TwoAdultsFromInfants = 4,
+            TwoAdultsFromChildren = 6, TwoAdultsFromInfants = 4, AdultsMustBeStaff = false,
+            ReducedRatios = ReducedRatios.ArrivalDepartureAndRest, SupervisorAllDayBelow = 5, SupervisorHalfDayBelow = 7,
         };
         var newer = new RulePack
         {
             Id = Guid.NewGuid(), Province = Provinces.Ontario, Name = "Newer", Source = "test",
-            EffectiveFrom = new DateOnly(2030, 1, 1), TwoAdultsFromChildren = 6, TwoAdultsFromInfants = 4,
+            EffectiveFrom = new DateOnly(2030, 1, 1), TwoAdultsFromChildren = 6, TwoAdultsFromInfants = 4, AdultsMustBeStaff = false,
+            ReducedRatios = ReducedRatios.ArrivalDepartureAndRest, SupervisorAllDayBelow = 5, SupervisorHalfDayBelow = 7,
         };
         var rules = OntarioRules.Ratios2015.Select(r => Copy(r, older)).ToList();
         // In the newer pack, toddlers are 18 to 36 months.

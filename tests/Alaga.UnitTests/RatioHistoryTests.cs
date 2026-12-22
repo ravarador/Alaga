@@ -67,6 +67,34 @@ public class RatioHistoryTests
     }
 
     [Fact]
+    public void InAlberta_TheNapsLogged_SayWhenTheRestRatioApplied()
+    {
+        // Alberta plan, task 4. Twelve two-year-olds with Grace alone from 12:00: 1:6 awake, 1:12 at
+        // rest. The room has no rest period, so only the naps lower the ratio: everyone is asleep by
+        // 12:20, and one child is up at 12:45.
+        var alberta = GuardRuleBook.ToGuardRules(AlbertaRules.Pack2021, AlbertaRules.Ratios2021);
+        var poplar = new HistoryRoom(BusyBees.Id, "Poplar", AgeGroup.DayCare19MonthsTo2Years, 12, null);
+        var children = Enumerable.Range(0, 12).Select(_ => Guid.NewGuid()).ToList();
+        var events = new List<AttendanceRecord> { Event(AttendanceKind.StaffSignedIn, At(12, 0), staff: Grace) };
+        events.AddRange(children.Select(c => Event(AttendanceKind.ChildCheckedIn, At(12, 0), child: c)));
+        events.AddRange(children.Select(c => Event(AttendanceKind.ChildCheckedOut, At(13, 0), child: c)));
+        var naps = children.Select((c, i) => new ReportEntryRecord(
+            Guid.NewGuid(), c, ReportEntryKind.Nap, At(12, 20), At(12, 20), StartedAtUtc: At(12, 20), EndedAtUtc: i == 0 ? At(12, 45) : null)).ToList();
+
+        Assert.Equal(new RatioCompliance(4, 3), History(naps, poplar)); // Over at 12:00, 12:15 and 12:45.
+        Assert.Equal(new RatioCompliance(4, 4), History([], poplar));
+        // A rest period from 12:15 covers the quarter hours a nap doesn't, until a child gets up in it.
+        var resting = poplar with { RestPeriod = new RestPeriod(new TimeOnly(12, 15), 60) };
+        Assert.Equal(new RatioCompliance(4, 2), History(naps, resting)); // 12:00 and 12:45.
+        Assert.Equal(new RatioCompliance(4, 1), History([], resting));
+
+        RatioCompliance History(IEnumerable<ReportEntryRecord> logged, HistoryRoom room) => RatioHistory.Check(
+            [Day], _ => events, [room], children.ToDictionary(c => c, _ => Day.AddMonths(-28)),
+            new Dictionary<Guid, HistoryAdult> { [Grace] = new("Grace Mensah", AdultKind.Employee, true) },
+            new ProgramDay(new TimeOnly(7, 0), new TimeOnly(18, 0)), Toronto, alberta, At(23, 0), logged.ToLookup(n => n.ChildId));
+    }
+
+    [Fact]
     public void TimesStillToCome_AreNotChecked()
     {
         Assert.Equal(new RatioCompliance(5, 1), Check(At(12, 10)));

@@ -88,6 +88,24 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void AnAlbertaRoomAtRest_ShowsItsRestRatio_InBothLanguages()
+    {
+        // Alberta plan, task 4: 10:00 in Toronto is 9:00 in Calgary, inside the room's rest period.
+        var maples = new ClassroomRoom(Guid.NewGuid(), "Maples", AgeGroup.DayCare3Years, 16, new RestPeriod(new TimeOnly(8, 30), 60));
+        store.Day = store.Day! with
+        {
+            TimeZoneId = "America/Edmonton",
+            Rooms = [maples],
+            Children = [],
+            Rules = GuardRuleBook.ToGuardRules(AlbertaRules.Pack2021, AlbertaRules.Ratios2021),
+        };
+
+        Assert.Equal("3 to under 4 years: rest ratio 1:16 until 9:30 AM, groups of up to 16", Render<RoomScreen>().Find("[data-testid=ratio-rule]").TextContent);
+        Assert.Equal("3 à moins de 4 ans : ratio de repos 1:16 jusqu'à 9 h 30, groupes d'au plus 16",
+            Alaga.Web.Localization.Languages.In("fr", () => Render<RoomScreen>().Find("[data-testid=ratio-rule]").TextContent));
+    }
+
+    [Fact]
     public void AnEntryShowsSaving_ThenNotSavedYet_ThenNothingOnceSaved()
     {
         var answer = new TaskCompletionSource<ClassroomSaveResult>();

@@ -98,6 +98,88 @@ public class ScheduleCheckTests
         Assert.Equal((new TimeOnly(7, 0), new TimeOnly(18, 0)), ScheduleCheck.Hours(new ProgramDay(null, null)));
     }
 
+    // ---- Alberta (Alberta plan, task 4) ----
+
+    private static readonly GuardRules Alberta = GuardRuleBook.ToGuardRules(AlbertaRules.Pack2021, AlbertaRules.Ratios2021);
+
+    private static readonly CheckRoom Poplar = new(Guid.NewGuid(), "Poplar", AgeGroup.DayCare19MonthsTo2Years, 12, new RestPeriod(new TimeOnly(12, 30), 120));
+
+    private static List<CheckChild> Twos(int count) =>
+        Enumerable.Range(1, count).Select(i => Child($"Child {i}", Poplar, Monday.AddMonths(-28), "07:00", "16:00")).ToList();
+
+    [Fact]
+    public void InAlberta_TheRestPeriodLowersTheRatio_AndArrivalDoesNot()
+    {
+        // 1:6 awake and 1:12 at rest: the second educator may be away from 12:30 to 2:30, not at 7:00.
+        CheckShift[] shifts =
+        [
+            Shift("Grace", Poplar, "07:00", "16:00"), Shift("Liam", Poplar, "08:00", "12:30"), Shift("Liam", Poplar, "14:30", "16:00"),
+            Shift("Rosa", null, "07:00", "16:00", StaffKind.Other),
+        ];
+        var hours = ScheduleCheck.Check(Monday, SevenToSix, [Poplar], Twos(12), shifts, Alberta).Rooms.Single().Hours;
+
+        Assert.Equal(["7 AM"], hours.Where(h => h.Breaks).Select(h => h.Label));
+        Assert.Equal("At 7:00 AM: Poplar needs 2 staff for 12 children; 1 scheduled.", hours[0].Problem);
+
+        var noRest = ScheduleCheck.Check(Monday, SevenToSix, [Poplar with { RestPeriod = null }], Twos(12), shifts, Alberta).Rooms.Single().Hours;
+        Assert.Equal(["7 AM", "12 PM", "1 PM", "2 PM"], noRest.Where(h => h.Breaks).Select(h => h.Label));
+        Assert.Equal("At 12:30 PM: Poplar needs 2 staff for 12 children; 1 scheduled.", noRest[5].Problem);
+    }
+
+    [Fact]
+    public void InAlberta_ABreakAtRest_SaysScheduled_InBothLanguages()
+    {
+        CheckShift[] shifts = [Shift("Grace", Poplar, "07:00", "16:00"), Shift("Liam", Poplar, "07:00", "12:30"), Shift("Amara", Poplar, "07:00", "12:30")];
+
+        Assert.Equal("At 12:30 PM: Poplar needs 2 staff for 13 children, even at the rest ratio of 1:12; 1 scheduled.", AtRest());
+        Assert.Equal("À 12 h 30 : Poplar a besoin de 2 membres du personnel pour 13 enfants, même au ratio de repos de 1:12; prévus à l'horaire : 1.",
+            Languages.In(Languages.French, AtRest));
+
+        // Thirteen is over the largest group all day, so only the rest period's hours are looked at.
+        string? AtRest() => ScheduleCheck.Check(Monday, new ProgramDay(new TimeOnly(12, 30), new TimeOnly(14, 30)), [Poplar], Twos(13), shifts, Alberta)
+            .Rooms.Single().Hours[0].Problem;
+    }
+
+    [Fact]
+    public void InAlberta_TheTwoAdults_AreStaff_ACookToo_ButNotAVolunteerOrAParent()
+    {
+        var fives = new CheckRoom(Guid.NewGuid(), "Spruce", AgeGroup.DayCare4YearsAndOlder, 20, null);
+        var seven = Enumerable.Range(1, 7).Select(i => Child($"Child {i}", fives, Monday.AddMonths(-55), "09:00", "10:00")).ToList();
+        HourCheck NineToTen(CheckRoom room, IReadOnlyList<CheckChild> children, StaffKind second) => ScheduleCheck.Check(
+            Monday, new ProgramDay(new TimeOnly(9, 0), new TimeOnly(10, 0)), [room], children,
+            [Shift("Grace", room, "09:00", "10:00"), Shift("Second", second == StaffKind.Other ? null : room, "09:00", "10:00", second)], Alberta).Premises.Single();
+
+        foreach (var second in new[] { StaffKind.StudentOrVolunteer, StaffKind.DutyParent, StaffKind.ResourceConsultant })
+        {
+            var hour = NineToTen(fives, seven, second);
+            Assert.Equal((7, 1, 2), (hour.Children, hour.CountingStaff, hour.StaffRequired));
+            Assert.Equal("At 9:00 AM: The centre needs at least 2 adult staff members on duty for 7 children; 1 is scheduled.", hour.Problem);
+        }
+        Assert.All([StaffKind.Employee, StaffKind.Supervisor, StaffKind.StudentEmployee, StaffKind.Other], second => Assert.False(NineToTen(fives, seven, second).Breaks));
+
+        // A parent helps out in preschool care: there they are one of the two.
+        var foxes = new CheckRoom(Guid.NewGuid(), "Foxes", AgeGroup.PreschoolCare3YearsAndOlder, 24, null);
+        var preschoolers = seven.Select(c => c with { RoomId = foxes.Id }).ToList();
+        Assert.False(NineToTen(foxes, preschoolers, StaffKind.DutyParent).Breaks);
+        Assert.True(NineToTen(foxes, preschoolers, StaffKind.StudentOrVolunteer).Breaks);
+    }
+
+    [Fact]
+    public void InAlberta_TheSupervisorCounts_WhileDaycareNeedsFewerThanSevenStaff_WhateverTheOutOfSchoolRooms()
+    {
+        var spruce = new CheckRoom(Guid.NewGuid(), "Spruce", AgeGroup.DayCare4YearsAndOlder, 40, null); // 4 staff, with Poplar 6
+        var afterSchool = new CheckRoom(Guid.NewGuid(), "After school", AgeGroup.OutOfSchoolCare, 30, null); // 2 staff
+        CheckShift[] shifts = [Shift("Sam", Poplar, "07:00", "16:00", StaffKind.Supervisor), Shift("Grace", Poplar, "07:00", "16:00")];
+
+        Assert.DoesNotContain(Hours(Poplar, spruce, afterSchool), h => h.Breaks);
+        // One more daycare room and it needs seven.
+        var birch = new CheckRoom(Guid.NewGuid(), "Birch", AgeGroup.DayCare3Years, 8, null);
+        Assert.Equal("At 7:00 AM: Poplar needs 2 staff for 12 children; 1 scheduled.", Hours(Poplar, spruce, afterSchool, birch)[0].Problem);
+
+        IReadOnlyList<HourCheck> Hours(params CheckRoom[] rooms) =>
+            ScheduleCheck.Check(Monday, SevenToSix, rooms, Twos(12), shifts, Alberta).Rooms[0].Hours;
+    }
+
     // ---- In French (Milestone 4.4, task 5c) ----
 
     [Fact]

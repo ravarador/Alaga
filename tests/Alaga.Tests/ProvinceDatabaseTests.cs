@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Data.Tenancy;
+using Alaga.Ratios;
 using Alaga.Web.Email;
 using Alaga.Web.Enrollment;
 using Alaga.Web.Identity;
@@ -54,6 +55,60 @@ public class ProvinceDatabaseTests(AspireAppFixture fixture)
         Assert.Equal(AlbertaRules.Ratios2021.Select(r => r.Id), (await book.AllAsync("AB", new DateOnly(2026, 12, 22))).Select(r => r.Id));
         Assert.Equal(OntarioRules.Ratios2015.Select(r => r.Id), (await book.AllAsync("ON", new DateOnly(2026, 12, 22))).Select(r => r.Id));
         Assert.Empty(await book.AllAsync("AB", new DateOnly(2021, 1, 31)));
+    }
+
+    /// <summary>Alberta plan, task 4: how each province's rules work is in its pack, so the guard needs no code of its own for it.</summary>
+    [Fact]
+    public async Task TheGuardsRules_ComeFromTheDatabase_ForEachProvince()
+    {
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
+        foreach (var (pack, ratios) in new[] { (OntarioRules.Pack2015, OntarioRules.Ratios2015), (AlbertaRules.Pack2021, AlbertaRules.Ratios2021) })
+        {
+            var stored = await db.RulePacks.AsNoTracking().Include(p => p.RatioRules).SingleAsync(p => p.Id == pack.Id);
+            var expected = GuardRuleBook.ToGuardRules(pack, ratios);
+            var actual = GuardRuleBook.ToGuardRules(stored, stored.RatioRules);
+
+            Assert.Equal(expected with { Rules = [] }, actual with { Rules = [] });
+            Assert.Equal(expected.Rules.OrderBy(r => r.AgeGroup), actual.Rules.OrderBy(r => r.AgeGroup));
+        }
+
+        var alberta = GuardRuleBook.ToGuardRules(
+            await db.RulePacks.AsNoTracking().SingleAsync(p => p.Id == AlbertaRules.Pack2021Id),
+            await db.RatioRules.AsNoTracking().Where(r => r.RulePackId == AlbertaRules.Pack2021Id).ToListAsync());
+        Assert.Equal(
+            ("AB", ReducedRatios.RestOnly, 7, 7, new InfantsApartRule(3, new TimeOnly(8, 30), new TimeOnly(16, 30))),
+            (alberta.Province, alberta.ReducedRatios, alberta.SupervisorAllDayBelow, alberta.SupervisorHalfDayBelow, alberta.InfantsApart));
+        Assert.Equal((MixedAges.Majority, false, false), Methods(AgeGroup.DayCare3Years));
+        Assert.Equal((MixedAges.Majority, true, false), Methods(AgeGroup.OutOfSchoolCare));
+        Assert.Equal((MixedAges.Youngest, true, true), Methods(AgeGroup.PreschoolCareUnder3Years));
+
+        (MixedAges, bool, bool) Methods(AgeGroup ageGroup)
+        {
+            var rule = alberta.For(ageGroup);
+            return (rule.MixedAges, rule.SupervisorAlwaysCounts, rule.ParentVolunteersCount);
+        }
+    }
+
+    [Fact]
+    public async Task AnAlbertaDaycareRoom_MayHaveARestPeriod_WithinTheCentresHours()
+    {
+        var organisation = await SavedOrganisationAsync("Rest periods");
+        var setup = Setup(Owner(organisation));
+        var calgary = await setup.AddCentreAsync("Calgary", "AB");
+        await setup.SetCentreHoursAsync(calgary, "America/Edmonton", new TimeOnly(7, 0), new TimeOnly(18, 0), isOpen24Hours: false);
+
+        // Two and a half hours: longer than Ontario allows, and fine here.
+        await setup.AddRoomAsync(calgary, "Poplar", AgeGroup.DayCare19MonthsTo2Years, 12, new TimeOnly(12, 30), 150);
+        var room = Assert.Single(Assert.Single(await setup.LoadRoomsAsync()).Rooms);
+        Assert.Equal("12:30 PM to 3:00 PM", room.RestPeriodText);
+
+        var refused = await Assert.ThrowsAsync<SetupRefusedException>(() => setup.AddRoomAsync(calgary, "After school", AgeGroup.OutOfSchoolCare, 30, new TimeOnly(15, 30), 30));
+        Assert.StartsWith("Only daycare rooms have a rest ratio", refused.Message);
+
+        // The hours can't leave the rest period outside them.
+        refused = await Assert.ThrowsAsync<SetupRefusedException>(
+            () => setup.SetCentreHoursAsync(calgary, "America/Edmonton", new TimeOnly(7, 0), new TimeOnly(14, 0), isOpen24Hours: false));
+        Assert.Equal("Poplar's rest period would fall outside these hours. Change it on the Rooms page first.", refused.Message);
     }
 
     [Fact]

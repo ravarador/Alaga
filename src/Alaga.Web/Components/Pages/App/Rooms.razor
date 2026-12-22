@@ -114,14 +114,16 @@ else
                 <InputNumber id="room-capacity" @bind-Value="Input.LicensedCapacity" min="1" max="@SetupService.MaxLicensedCapacity" />
                 <ValidationMessage For="() => Input.LicensedCapacity" />
 
-                @if (OpeningHours.RestPeriodAgeGroups.Contains(Input.AgeGroup))
+                @if (OpeningHours.MayHaveRestPeriod(Input.AgeGroup))
                 {
                     <label for="room-rest-start">@L["Rest period starts"] <span class="optional">@L["(optional)"]</span></label>
                     <InputDate id="room-rest-start" Type="InputDateType.Time" @bind-Value="Input.RestStartsAt" />
 
-                    <label for="room-rest-minutes">@L["Rest period lasts"] <span class="optional">@L["(minutes, up to {0})", OpeningHours.MaxRestPeriodMinutes]</span></label>
-                    <InputNumber id="room-rest-minutes" @bind-Value="Input.RestMinutes" min="1" max="@OpeningHours.MaxRestPeriodMinutes" />
-                    <p class="hint">@L["During the rest period, a toddler or preschool room may run at a reduced ratio."]</p>
+                    <label for="room-rest-minutes">@L["Rest period lasts"] <span class="optional">@L["(minutes, up to {0})", OpeningHours.MaxRestPeriodMinutes(Input.AgeGroup)]</span></label>
+                    <InputNumber id="room-rest-minutes" @bind-Value="Input.RestMinutes" min="1" max="@OpeningHours.MaxRestPeriodMinutes(Input.AgeGroup)" />
+                    <p class="hint" data-testid="room-rest-hint">@(AgeGroups.ProgramOf(Input.AgeGroup) is null
+                        ? L["During the rest period, a toddler or preschool room may run at a reduced ratio."]
+                        : L["During the rest period the room may run at its rest ratio, while the children are lying down. The classroom tablet goes back to the full ratio once a nap ends."])</p>
                 }
 
                 <label for="room-sleep-checks">@L["Check each sleeping child every"] <span class="optional">@L["(minutes, from your sleep supervision policy; leave empty for none)"]</span></label>
@@ -220,7 +222,7 @@ else
         {
             var capacity = Input.LicensedCapacity ?? 0;
             // A room whose age group can't have a rest period has none, whatever the hidden fields held.
-            var restAllowed = OpeningHours.RestPeriodAgeGroups.Contains(Input.AgeGroup);
+            var restAllowed = OpeningHours.MayHaveRestPeriod(Input.AgeGroup);
             var restStartsAt = restAllowed ? Input.RestStartsAt : null;
             var restMinutes = restAllowed ? Input.RestMinutes : null;
             Guid roomId;
