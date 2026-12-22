@@ -412,7 +412,7 @@ public class LocalizationTests
     private static List<(string Key, string File)> UsedKeys()
     {
         var keys = new List<(string, string)>();
-        foreach (var file in new[] { "Alaga.Web", "Alaga.Shared", "Alaga.Ratios" }
+        foreach (var file in new[] { "Alaga.Web", "Alaga.Shared", "Alaga.Ratios", "Alaga.Data" }
                      .SelectMany(project => Directory.EnumerateFiles(Path.Combine(SourceFolder, project), "*.*", SearchOption.AllDirectories))
                      .Where(f => f.EndsWith(".razor", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
                      .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)

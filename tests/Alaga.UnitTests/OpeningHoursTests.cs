@@ -92,6 +92,32 @@ public class OpeningHoursTests
             OpeningHours.CheckRestPeriod(AgeGroup.Toddler, new TimeOnly(13, 0), 60, null, null, false));
     }
 
+    [Theory]
+    [InlineData(AgeGroup.InfantUnder12Months)]
+    [InlineData(AgeGroup.Infant12To18Months)]
+    [InlineData(AgeGroup.DayCare19MonthsTo2Years)]
+    [InlineData(AgeGroup.DayCare3Years)]
+    [InlineData(AgeGroup.DayCare4YearsAndOlder)]
+    public void AlbertasDaycareRooms_MayRestForUpToFourHours(AgeGroup ageGroup)
+    {
+        // Alberta plan, task 4: every daycare group has a rest ratio, and the regulation sets no longest rest.
+        Assert.True(OpeningHours.MayHaveRestPeriod(ageGroup));
+        Assert.Null(OpeningHours.CheckRestPeriod(ageGroup, new TimeOnly(12, 0), 240, Seven, Six, false));
+        Assert.Equal("Enter how long the rest period lasts, from 1 to 240 minutes.",
+            OpeningHours.CheckRestPeriod(ageGroup, new TimeOnly(12, 0), 241, Seven, Six, false));
+    }
+
+    [Theory]
+    [InlineData(AgeGroup.OutOfSchoolCare)]
+    [InlineData(AgeGroup.PreschoolCareUnder3Years)]
+    [InlineData(AgeGroup.PreschoolCare3YearsAndOlder)]
+    public void AlbertasOtherRooms_HaveNoRestPeriod(AgeGroup ageGroup)
+    {
+        Assert.False(OpeningHours.MayHaveRestPeriod(ageGroup));
+        Assert.Equal("Only daycare rooms have a rest ratio, so this room can't have a rest period (Alta. Reg. 143/2008, Schedule 1, s. 27(2)).",
+            OpeningHours.CheckRestPeriod(ageGroup, new TimeOnly(13, 0), 60, Seven, Six, false));
+    }
+
     [Fact]
     public void HoursAndRestPeriods_ReadAsWords()
     {
@@ -115,6 +141,18 @@ public class OpeningHoursTests
         Assert.Equal("7 h 00 à 18 h 00, heure de l'Est", hours);
         Assert.Equal("Ouvert 24 heures sur 24, heure avancée du Centre", allDay);
         Assert.Equal("Non précisé", none);
+    }
+
+    [Fact]
+    public void Problems_ReadInFrench()
+    {
+        var (order, outside, tooLong) = Alaga.Web.Localization.Languages.In(Alaga.Web.Localization.Languages.French, () => (
+            OpeningHours.CheckTimes(Six, Seven, false),
+            OpeningHours.CheckRestPeriod(AgeGroup.Toddler, new TimeOnly(6, 30), 60, Seven, Six, false),
+            OpeningHours.CheckRestPeriod(AgeGroup.Toddler, new TimeOnly(13, 0), 121, Seven, Six, false)));
+        Assert.Equal("L'heure de fermeture doit être plus tard le même jour que l'heure d'ouverture.", order);
+        Assert.Equal("La période de repos doit être comprise dans les heures du centre, de 7 h 00 à 18 h 00.", outside);
+        Assert.Equal("Une période de repos dure au plus 2 heures (Règl. de l'Ont. 137/15, par. 8(4)).", tooLong);
     }
 
     [Fact]

@@ -2168,10 +2168,19 @@ public class AlagaDbContext(
                     " AND [FamilyOneStaffMaxUnder24Months] IS NOT NULL AND [FamilyThreeStaffAboveChildren] IS NOT NULL AND [FamilyThreeStaffUnderMonths] IS NOT NULL" +
                     " AND [FamilyMaxChildren] > 0 AND [FamilyMaxUnder24Months] > 0 AND [FamilyOneStaffMaxChildren] > 0" +
                     " AND [FamilyOneStaffMaxUnder24Months] > 0 AND [FamilyThreeStaffAboveChildren] > 0 AND [FamilyThreeStaffUnderMonths] > 0)");
+                // The half day starts where the full day ends, or the two are the same number (no half day).
+                t.HasCheckConstraint("CK_RulePacks_Supervisor", "[SupervisorAllDayBelow] > 0 AND [SupervisorHalfDayBelow] >= [SupervisorAllDayBelow]");
+                // All three or none, like the family age group's.
+                t.HasCheckConstraint(
+                    "CK_RulePacks_InfantsApart",
+                    "([InfantsApartFrom] IS NULL AND [InfantsApartStartsAt] IS NULL AND [InfantsApartEndsAt] IS NULL)" +
+                    " OR ([InfantsApartFrom] IS NOT NULL AND [InfantsApartStartsAt] IS NOT NULL AND [InfantsApartEndsAt] IS NOT NULL" +
+                    " AND [InfantsApartFrom] > 0 AND [InfantsApartEndsAt] > [InfantsApartStartsAt])");
             });
             entity.Property(e => e.Province).HasMaxLength(2).IsFixedLength();
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Source).HasMaxLength(500);
+            entity.Property(e => e.ReducedRatios).HasConversion<string>().HasMaxLength(40);
             entity.HasIndex(e => new { e.Province, e.EffectiveFrom }).IsUnique();
             entity.HasData(OntarioRules.Pack2015, AlbertaRules.Pack2021);
         });
@@ -2192,6 +2201,7 @@ public class AlagaDbContext(
                 t.HasCheckConstraint("CK_RatioRules_MixedAge", "[MixedAgePercent] IS NULL OR [MixedAgePercent] BETWEEN 1 AND 100");
             });
             entity.Property(e => e.AgeGroup).HasConversion<string>().HasMaxLength(50);
+            entity.Property(e => e.MixedAges).HasConversion<string>().HasMaxLength(40);
             entity.Ignore(e => e.RatioText);
             entity.HasOne(e => e.RulePack)
                 .WithMany(p => p.RatioRules)

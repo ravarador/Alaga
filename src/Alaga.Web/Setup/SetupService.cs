@@ -217,7 +217,7 @@ public sealed class SetupService(
         {
             if (OpeningHours.CheckRestPeriod(room.AgeGroup, room.RestPeriodStartsAt, room.RestPeriodMinutes, opensAt, closesAt, isOpen24Hours) is not null)
             {
-                throw new SetupRefusedException($"{room.Name}'s rest period would fall outside these hours. Change it on the Rooms page first.");
+                throw new SetupRefusedException(Words.Of("{0}'s rest period would fall outside these hours. Change it on the Rooms page first.", room.Name));
             }
         }
         centre.TimeZoneId = timeZoneId!;
@@ -286,10 +286,11 @@ public sealed class SetupService(
     }
 
     /// <summary>
-    /// Adds a room, for one of the age groups of its centre's province (Alberta plan, task 3). A
-    /// toddler or preschool room may have a rest period (start and length, both or
-    /// neither), which must fall within the centre's hours (Milestone 1.2, task 1). Any room may
-    /// have a sleep-check interval from the centre's sleep policy (Milestone 1.6, task 3).
+    /// Adds a room, for one of the age groups of its centre's province (Alberta plan, task 3). A room
+    /// whose ratio is lower at rest (<see cref="OpeningHours.MayHaveRestPeriod"/>) may have a rest
+    /// period (start and length, both or neither), which must fall within the centre's hours
+    /// (Milestone 1.2, task 1). Any room may have a sleep-check interval from the centre's sleep
+    /// policy (Milestone 1.6, task 3).
     /// </summary>
     public async Task<Guid> AddRoomAsync(
         Guid centreId, string name, AgeGroup ageGroup, int licensedCapacity,

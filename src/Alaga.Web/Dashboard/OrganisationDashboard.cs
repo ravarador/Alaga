@@ -96,9 +96,25 @@ public sealed class OrganisationDashboardService(
                 r.RestPeriodStartsAt is { } start && r.RestPeriodMinutes is { } minutes ? new RestPeriod(start, minutes) : null))
             .ToList();
         var days = Enumerable.Range(0, today.DayNumber - monthStart.DayNumber + 1).Select(monthStart.AddDays);
+        var rules = GuardRuleBook.ToGuardRules(pack, pack.RatioRules);
         return RatioHistory.Check(
             days, day => byDay.GetValueOrDefault(day) ?? [], historyRooms, birthdays, staff,
-            new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours), zone,
-            GuardRuleBook.ToGuardRules(pack, pack.RatioRules), now);
+            new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours), zone, rules, now,
+            rules.ReducedRatios == ReducedRatios.RestOnly ? await NapsAsync(db, centre.Id, fromUtc, cancellationToken) : null);
+    }
+
+    /// <summary>
+    /// The naps logged at a centre since a day, as their corrections left them, by child. An entry
+    /// that corrects another is read whatever its kind: it may have taken a nap out.
+    /// </summary>
+    private static async Task<ILookup<Guid, ReportEntryRecord>> NapsAsync(
+        AlagaDbContext db, Guid centreId, DateTimeOffset fromUtc, CancellationToken cancellationToken)
+    {
+        var entries = await db.ReportEntries.AsNoTracking()
+            .Where(e => e.CentreId == centreId && e.OccurredAtUtc >= fromUtc && (e.Kind == ReportEntryKind.Nap || e.ReplacesEntryId != null))
+            .ToListAsync(cancellationToken);
+        return DailyReport.Current(entries.Select(e => e.ToRecord()))
+            .Where(e => e.Kind == ReportEntryKind.Nap)
+            .ToLookup(e => e.ChildId);
     }
 }

@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 
 namespace Alaga.Data.Rules;
 
@@ -24,12 +25,19 @@ public static class OntarioRules
         // No value the pack already held changed. Sources and UNVERIFIED notes on RulePack.
         TwoAdultsFromChildren = 6,
         TwoAdultsFromInfants = 4,
+        AdultsMustBeStaff = false,
         FamilyMaxChildren = 15,
         FamilyMaxUnder24Months = 6,
         FamilyOneStaffMaxChildren = 6,
         FamilyOneStaffMaxUnder24Months = 3,
         FamilyThreeStaffAboveChildren = 10,
         FamilyThreeStaffUnderMonths = 12,
+
+        // Added in the Alberta plan's task 4, when these stopped being the same everywhere. They were
+        // in the guard's code before, with the same values.
+        ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
+        SupervisorAllDayBelow = 5,
+        SupervisorHalfDayBelow = 7,
     };
 
     /// <summary>
@@ -66,5 +74,8 @@ public static class OntarioRules
         ReducedStaff = reduced?.Staff,
         ReducedChildren = reduced?.Children,
         MixedAgePercent = mixedAgePercent,
+        MixedAges = MixedAges.OwnWithApproval,
+        SupervisorAlwaysCounts = false,
+        ParentVolunteersCount = true,
     };
 }

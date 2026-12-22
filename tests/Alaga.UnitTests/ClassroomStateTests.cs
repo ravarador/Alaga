@@ -219,8 +219,10 @@ public class ClassroomStateTests
         // Open 7:00 to 18:00 is 660 minutes, so the supervisor counts for less than 330 of them (R4).
         var state = NewState(Stored(SignIn(Sam, BusyBees, At(7))));
 
-        Assert.True(state.SupervisorCounts(Sam.Id, At(12, 29)));
-        Assert.False(state.SupervisorCounts(Sam.Id, At(12, 30)));
+        Assert.True(state.SupervisorCounts(Sam.Id, BusyBees, At(12, 29)));
+        Assert.False(state.SupervisorCounts(Sam.Id, BusyBees, At(12, 30)));
+        Assert.True(state.CountsIn(BusyBees, Sam, At(12, 29)));
+        Assert.False(state.CountsIn(BusyBees, Sam, At(12, 30)));
 
         state.Add(CheckIn(Toddlers[0], BusyBees, At(12, 40)), At(12, 40));
         var verdict = state.Verdict(BusyBees, At(12, 45));

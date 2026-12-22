@@ -32,8 +32,9 @@ public sealed record RatioCompliance(int Checked, int Over)
 /// Replays a centre's attendance (children checked in and moved, staff signed in to rooms) every
 /// 15 minutes through its opening hours, and asks the ratio guard about each room that had
 /// children in it then, as the classroom tablet does live (ratio-spec R1 to R5 and R8). The
-/// supervisor is counted, as R4's daily limit can't be told from attendance alone. Plain code,
-/// so it is tested without a database.
+/// supervisor is counted, as neither R4's daily limit nor, in Alberta, whether someone was
+/// unexpectedly absent can be told from attendance alone. Where only rest lowers the ratio
+/// (Alberta), the naps logged say who was resting. Plain code, so it is tested without a database.
 /// </summary>
 public static class RatioHistory
 {
@@ -48,7 +49,8 @@ public static class RatioHistory
         ProgramDay programDay,
         TimeZoneInfo zone,
         GuardRules rules,
-        DateTimeOffset nowUtc)
+        DateTimeOffset nowUtc,
+        ILookup<Guid, ReportEntryRecord>? naps = null)
     {
         ArgumentNullException.ThrowIfNull(days);
         ArgumentNullException.ThrowIfNull(eventsOn);
@@ -56,7 +58,9 @@ public static class RatioHistory
         ArgumentNullException.ThrowIfNull(childBirthdays);
         ArgumentNullException.ThrowIfNull(staff);
         ArgumentNullException.ThrowIfNull(zone);
+        ArgumentNullException.ThrowIfNull(rules);
         var (opens, closes) = ScheduleCheck.Hours(programDay);
+        var sizes = rooms.Select(r => (r.AgeGroup, r.LicensedCapacity)).ToList();
         int checkedCount = 0, over = 0;
         foreach (var day in days)
         {
@@ -65,6 +69,8 @@ public static class RatioHistory
             {
                 continue;
             }
+            var infantsAtCentre = RatioGuard.InfantsAtCentre(sizes, childBirthdays.Values.Select(b => ClassroomState.AgeInMonths(b, day)), rules);
+            var restSince = rooms.ToDictionary(r => r.Id, r => r.RestPeriod is { } rest ? Utc(day.ToDateTime(rest.StartsAt), zone) : (DateTimeOffset?)null);
             foreach (var local in Steps(opens, closes))
             {
                 var wall = day.ToDateTime(local);
@@ -72,7 +78,7 @@ public static class RatioHistory
                 {
                     continue; // The hour skipped when clocks go forward.
                 }
-                var atUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(wall, zone), TimeSpan.Zero);
+                var atUtc = Utc(wall, zone);
                 if (atUtc > nowUtc)
                 {
                     break;
@@ -83,7 +89,9 @@ public static class RatioHistory
                 {
                     var children = presence.ChildrenIn(room.Id)
                         .Where(childBirthdays.ContainsKey)
-                        .Select(c => new ChildInRoom("", ClassroomState.AgeInMonths(childBirthdays[c], day)))
+                        .Select(c => new ChildInRoom(
+                            "", ClassroomState.AgeInMonths(childBirthdays[c], day),
+                            naps is null ? null : RestRatio.IsResting(naps[c], atUtc, restSince[room.Id])))
                         .ToList();
                     if (children.Count == 0)
                     {
@@ -94,7 +102,9 @@ public static class RatioHistory
                         .Select(s => new AdultInRoom(staff[s].Name, staff[s].Kind, staff[s].IsQualified))
                         .ToList();
                     var verdict = RatioGuard.Check(
-                        new RoomNow(room.Name, room.AgeGroup, room.LicensedCapacity, children, adults, local, programDay, room.RestPeriod),
+                        new RoomNow(
+                            room.Name, room.AgeGroup, room.LicensedCapacity, children, adults, local, programDay, room.RestPeriod,
+                            InfantsAtCentre: infantsAtCentre),
                         rules);
                     checkedCount++;
                     if (verdict.State == RoomState.Over)
@@ -106,6 +116,10 @@ public static class RatioHistory
         }
         return new RatioCompliance(checkedCount, over);
     }
+
+    /// <summary>The instant of a local time; one skipped when clocks go forward is an hour later.</summary>
+    private static DateTimeOffset Utc(DateTime local, TimeZoneInfo zone) =>
+        new(TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(local) ? local.AddHours(1) : local, zone), TimeSpan.Zero);
 
     /// <summary>Every quarter hour from opening until before closing.</summary>
     public static IEnumerable<TimeOnly> Steps(TimeOnly opens, TimeOnly closes)

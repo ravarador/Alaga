@@ -301,29 +301,56 @@ public sealed class ClassroomState
     /// <summary>The time now at the centre.</summary>
     public TimeOnly LocalTime(DateTimeOffset nowUtc) => TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowUtc, TimeZone).DateTime);
 
-    /// <summary>The ratio guard's verdict for a room now (ratio-spec R1 to R5 and R8).</summary>
+    /// <summary>
+    /// The ratio guard's verdict for a room now (ratio-spec R1 to R5 and R8). Where only rest lowers
+    /// the ratio (Alberta), the naps in the children's reports say who is resting.
+    /// </summary>
     public RoomVerdict Verdict(ClassroomRoom room, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(room);
         var presence = Presence;
+        var restOnly = Day.Rules.ReducedRatios == ReducedRatios.RestOnly;
+        DateTimeOffset? restSince = room.RestPeriod is { } rest ? ToUtc(rest.StartsAt) : null;
         var inRoom = presence.ChildrenIn(room.Id).Select(Child).OfType<ClassroomChild>()
-            .Select(c => new ChildInRoom(c.Name, AgeInMonths(c.DateOfBirth, Day.Date)))
+            .Select(c => new ChildInRoom(
+                c.Name, AgeInMonths(c.DateOfBirth, Day.Date),
+                restOnly ? RestRatio.IsResting(ReportFor(c.Id), nowUtc, restSince) : null))
             .ToList();
         var adults = presence.StaffIn(room.Id).Select(Staff).OfType<ClassroomStaff>().ToList();
         var supervisorCounts = adults
             .Where(a => a.Kind == AdultKind.Supervisor)
-            .All(a => SupervisorCounts(a.Id, nowUtc));
+            .All(a => SupervisorCounts(a.Id, room, nowUtc));
         return RatioGuard.Check(
             new RoomNow(
                 room.Name, room.AgeGroup, room.LicensedCapacity, inRoom,
                 adults.Select(a => new AdultInRoom(a.Name, a.Kind, a.IsQualified)).ToList(),
-                LocalTime(nowUtc), Day.Program, room.RestPeriod, SupervisorCounts: supervisorCounts),
+                LocalTime(nowUtc), Day.Program, room.RestPeriod, SupervisorCounts: supervisorCounts,
+                InfantsAtCentre: RatioGuard.InfantsAtCentre(
+                    RoomSizes, Day.Children.Select(c => AgeInMonths(c.DateOfBirth, Day.Date)), Day.Rules)),
             Day.Rules);
     }
 
     /// <summary>
+    /// Whether a staff member counts toward the ratio of the room they are signed in to, for the list
+    /// of its staff (ratio-spec R3 and R4).
+    /// </summary>
+    public bool CountsIn(ClassroomRoom room, ClassroomStaff member, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(member);
+        var rule = Day.Rules.For(room.AgeGroup);
+        return RatioGuard.Counts(
+            member.Kind,
+            member.Kind != AdultKind.Supervisor || rule.SupervisorAlwaysCounts || SupervisorCounts(member.Id, room, nowUtc),
+            rule.ParentVolunteersCount);
+    }
+
+    private IEnumerable<(AgeGroup AgeGroup, int LicensedCapacity)> RoomSizes => Day.Rooms.Select(r => (r.AgeGroup, r.LicensedCapacity));
+
+    /// <summary>
     /// R6, the minimum adults on the whole premises: everyone signed in to a room counts as an
-    /// adult here. Staff who aren't in a room, such as a cook, aren't counted (a known gap).
+    /// adult here, or in Alberta every staff member who is (<see cref="RatioGuard.CountsOnPremises"/>).
+    /// Staff who aren't in a room, such as a cook, aren't counted (a known gap).
     /// </summary>
     public PremisesVerdict Premises()
     {
@@ -333,25 +360,30 @@ public sealed class ClassroomState
             .Where(c => c.Value.Status == ChildStatus.Present && children.ContainsKey(c.Key))
             .ToList();
         var infants = present.Count(c => c.Value.RoomId is { } room && infantRooms.Contains(room));
-        return RatioGuard.CheckPremises(infants, present.Count - infants, presence.Staff.Count, Day.Rules);
+        var parentRooms = Day.Rooms.Where(r => Day.Rules.For(r.AgeGroup).ParentVolunteersCount).Select(r => r.Id).ToHashSet();
+        var parentsCount = present.All(c => c.Value.RoomId is { } room && parentRooms.Contains(room));
+        var adults = presence.Staff.Keys.Count(id => RatioGuard.CountsOnPremises(Staff(id)?.Kind, parentsCount, Day.Rules));
+        return RatioGuard.CheckPremises(infants, present.Count - infants, adults, Day.Rules);
     }
 
     /// <summary>
-    /// R4 for one supervisor now: from the full-time staff the centre's rooms need, the minutes the
-    /// supervisor has been signed in to a room today, and the day's opening minutes. With no opening
-    /// hours set, the day counts as 0 minutes, so a supervisor counts only where the centre needs
-    /// fewer than 5 full-time staff: the stricter reading.
+    /// R4 for one supervisor in a room now: from the full-time staff the centre's rooms need (in
+    /// Alberta, the rooms of the same program), the minutes the supervisor has been signed in to a
+    /// room today, and the day's opening minutes. With no opening hours set, the day counts as 0
+    /// minutes, so an Ontario supervisor counts only where the centre needs fewer than 5 full-time
+    /// staff: the stricter reading.
     /// </summary>
-    public bool SupervisorCounts(Guid staffMemberId, DateTimeOffset nowUtc)
+    public bool SupervisorCounts(Guid staffMemberId, ClassroomRoom room, DateTimeOffset nowUtc)
     {
-        var needed = RatioGuard.FullTimeStaffNeeded(Day.Rooms.Select(r => (Day.Rules.For(r.AgeGroup), r.LicensedCapacity)));
+        ArgumentNullException.ThrowIfNull(room);
+        var needed = RatioGuard.FullTimeStaffNeeded(room.AgeGroup, RoomSizes, Day.Rules);
         var openMinutes = Day.Program switch
         {
             { IsOpen24Hours: true } => 24 * 60,
             { OpensAt: { } opens, ClosesAt: { } closes } when closes > opens => (int)(closes - opens).TotalMinutes,
             _ => 0,
         };
-        return RatioGuard.SupervisorCounts(needed, MinutesSignedIn(staffMemberId, nowUtc), openMinutes);
+        return RatioGuard.SupervisorCounts(needed, MinutesSignedIn(staffMemberId, nowUtc), openMinutes, Day.Rules);
     }
 
     /// <summary>How many minutes a staff member has been signed in to a room today, up to now.</summary>

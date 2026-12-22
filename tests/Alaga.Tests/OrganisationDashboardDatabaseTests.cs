@@ -94,6 +94,72 @@ public class OrganisationDashboardDatabaseTests(AspireAppFixture fixture)
         ],
         authenticationType: "Test"));
 
+    /// <summary>
+    /// Alberta plan, task 4: a Calgary room's ratios this month follow the naps its educators logged,
+    /// as corrected. Seven two-year-olds need two staff awake (1:6) and one asleep (1:12).
+    /// </summary>
+    [Fact]
+    public async Task ACalgaryCentresRatios_FollowTheNapsLogged_AndTheirCorrections()
+    {
+        var organisation = new Organisation { Id = Guid.NewGuid(), Name = "Calgary Dashboard", CreatedAtUtc = Now };
+        await using (var system = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            system.Add(organisation);
+            await system.SaveChangesAsync();
+        }
+        var id = organisation.Id;
+        var calgary = new Centre
+        {
+            Id = Guid.NewGuid(), OrganisationId = id, Name = "Calgary", Province = Provinces.Alberta, TimeZoneId = "America/Edmonton",
+            OpensAt = new TimeOnly(7, 0), ClosesAt = new TimeOnly(18, 0), CreatedAtUtc = Now,
+        };
+        var poplar = new Room { Id = Guid.NewGuid(), OrganisationId = id, CentreId = calgary.Id, Name = "Poplar", AgeGroup = AgeGroup.DayCare19MonthsTo2Years, LicensedCapacity = 12, CreatedAtUtc = Now };
+        var twos = Enumerable.Range(1, 7).Select(i => new Child
+        {
+            Id = Guid.NewGuid(), OrganisationId = id, CentreId = calgary.Id, RoomId = poplar.Id,
+            FirstName = $"Two {i}", LastName = "Dash", DateOfBirth = new DateOnly(2024, 6, 1), CreatedAtUtc = Now,
+        }).ToList();
+        var grace = new StaffMember { Id = Guid.NewGuid(), OrganisationId = id, CentreId = calgary.Id, FullName = "Grace Mensah", Kind = StaffKind.Employee, CreatedAtUtc = Now };
+        // 10:00 in Toronto is 9:00 in Calgary, on UTC-6 all year.
+        static DateTimeOffset At(int hour, int minute) => new(2026, 11, 10, hour + 6, minute, 0, TimeSpan.Zero);
+        AttendanceEvent Arrived(Guid? child, Guid? staff) => new()
+        {
+            Id = Guid.NewGuid(), OrganisationId = id, CentreId = calgary.Id, RoomId = poplar.Id, ChildId = child, StaffMemberId = staff,
+            Kind = child is null ? AttendanceKind.StaffSignedIn : AttendanceKind.ChildCheckedIn, OccurredAtUtc = At(8, 0), ReceivedAtUtc = At(8, 0),
+        };
+        ReportEntry Entry(Child child, ReportEntryKind kind, DateTimeOffset at, DateTimeOffset? from = null, DateTimeOffset? until = null, Guid? replaces = null) => new()
+        {
+            Id = Guid.NewGuid(), OrganisationId = id, CentreId = calgary.Id, ChildId = child.Id, Kind = kind,
+            OccurredAtUtc = at, ReceivedAtUtc = at, StartedAtUtc = from, EndedAtUtc = until, ReplacesEntryId = replaces,
+        };
+        var naps = twos.Select(c => Entry(c, ReportEntryKind.Nap, At(8, 15), At(8, 15))).ToList();
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(id)))
+        {
+            db.Add(calgary);
+            db.Add(poplar);
+            db.AddRange(twos);
+            db.Add(grace);
+            db.Add(Arrived(null, grace.Id));
+            db.AddRange(twos.Select(c => Arrived(c.Id, null)));
+            db.AddRange(naps);
+            // The first child woke at 8:40: the nap is saved again with its end.
+            db.Add(Entry(twos[0], ReportEntryKind.Nap, At(8, 40), At(8, 15), At(8, 40), naps[0].Id));
+            await db.SaveChangesAsync();
+        }
+        var owner = SignedInDatabase.Person(id, Role.Owner, centreId: null);
+
+        // 8:00 awake, 8:15 and 8:30 all asleep, 8:45 and 9:00 (now) with one child up.
+        Assert.Equal(new RatioCompliance(5, 3), Assert.Single(await Dashboard(owner).CentresAsync()).Ratio);
+
+        // The second child's nap was logged by mistake and taken out: not everyone was ever asleep.
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(id)))
+        {
+            db.Add(Entry(twos[1], ReportEntryKind.Removed, At(8, 55), replaces: naps[1].Id));
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(new RatioCompliance(5, 5), Assert.Single(await Dashboard(owner).CentresAsync()).Ratio);
+    }
+
     [Fact]
     public async Task TheOwner_SeesEachCentre_SideBySide()
     {

@@ -118,7 +118,7 @@ else
                     var pendingStaff = state.PendingForStaff(member.Id);
                     <li data-testid="staff-in-room">
                         <span>@member.Name</span>
-                        @if (!RatioGuard.Counts(member.Kind, member.Kind != AdultKind.Supervisor || state.SupervisorCounts(member.Id, now)))
+                        @if (!state.CountsIn(room, member, now))
                         {
                             <span class="muted"> @Words.Of("(doesn't count toward the ratio)")</span>
                         }
@@ -1121,6 +1121,12 @@ else
         var group = AgeGroupNames.Describe(verdict.RuleApplied);
         // "Toddler ratio 1:5", but "3 to under 4 years: ratio 1:8": see GoesBeforeANoun.
         var beforeRatio = AgeGroupNames.GoesBeforeANoun(verdict.RuleApplied);
+        if (verdict.IsReduced && state.Day.Rules.ReducedRatios == ReducedRatios.RestOnly)
+        {
+            return Capitalised(verdict.ReducedUntil is { } restEnds
+                ? Words.Of("{0}: rest ratio {1}:{2} until {3}, groups of up to {4}", group, rule.ReducedStaff, rule.ReducedChildren, Dates.Format(restEnds, "h:mm tt"), verdict.MaxGroupSize)
+                : Words.Of("{0}: rest ratio {1}:{2} while every child is asleep, groups of up to {3}", group, rule.ReducedStaff, rule.ReducedChildren, verdict.MaxGroupSize));
+        }
         if (verdict.IsReduced && verdict.ReducedUntil is { } until)
         {
             return Capitalised(beforeRatio

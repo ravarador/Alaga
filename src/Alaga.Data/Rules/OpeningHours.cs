@@ -76,11 +76,19 @@ public static class OpeningHours
     /// <summary>A program that runs this long or longer gets the longer reduced-ratio windows.</summary>
     public static TimeSpan LongProgram => ReducedRatioWindows.LongProgram;
 
-    /// <summary>The longest rest period during which a reduced ratio may apply.</summary>
-    public const int MaxRestPeriodMinutes = ReducedRatioWindows.MaxRestPeriodMinutes;
+    /// <summary>
+    /// Whether rooms of this age group may have a rest period with a lower ratio: toddler and
+    /// preschool rooms in Ontario, daycare rooms in Alberta (Alta. Reg. 143/2008, Schedule 1, s. 27(2)).
+    /// </summary>
+    public static bool MayHaveRestPeriod(AgeGroup ageGroup) =>
+        ReducedRatioWindows.RestPeriodAgeGroups.Contains(ageGroup) || AgeGroups.ProgramOf(ageGroup) == CareProgram.DayCare;
 
-    /// <summary>Age groups whose rooms may have a rest period with a reduced ratio.</summary>
-    public static IReadOnlySet<AgeGroup> RestPeriodAgeGroups => ReducedRatioWindows.RestPeriodAgeGroups;
+    /// <summary>
+    /// The longest rest period such a room may have, in minutes: 2 hours in Ontario, whose rules end
+    /// the reduced ratio then, and Alaga's own limit in Alberta, whose rules have none.
+    /// </summary>
+    public static int MaxRestPeriodMinutes(AgeGroup ageGroup) =>
+        AgeGroups.ProgramOf(ageGroup) is null ? ReducedRatioWindows.MaxRestPeriodMinutes : RestRatio.MaxRestPeriodMinutes;
 
     /// <summary>Why a centre in this province can't have these hours in this time zone, or null.</summary>
     public static string? CheckHours(TimeOnly? opensAt, TimeOnly? closesAt, bool isOpen24Hours, string? timeZoneId, string province) =>
@@ -88,22 +96,22 @@ public static class OpeningHours
 
     /// <summary>A centre's time zone is one its province offers.</summary>
     public static string? CheckTimeZone(string? timeZoneId, string province) =>
-        TimeZonesIn(province).Any(z => z.Id == timeZoneId) ? null : "Choose the centre's time zone.";
+        TimeZonesIn(province).Any(z => z.Id == timeZoneId) ? null : Words.Of("Choose the centre's time zone.");
 
     public static string? CheckTimes(TimeOnly? opensAt, TimeOnly? closesAt, bool isOpen24Hours)
     {
         if (isOpen24Hours)
         {
-            return opensAt is null && closesAt is null ? null : "A 24-hour centre has no opening or closing time.";
+            return opensAt is null && closesAt is null ? null : Words.Of("A 24-hour centre has no opening or closing time.");
         }
         if (opensAt is null || closesAt is null)
         {
-            return "Enter both the opening and the closing time.";
+            return Words.Of("Enter both the opening and the closing time.");
         }
         if (closesAt <= opensAt)
         {
             // Overnight hours aren't modelled: a centre open past midnight is a 24-hour centre.
-            return "The closing time must be later the same day than the opening time.";
+            return Words.Of("The closing time must be later the same day than the opening time.");
         }
         return null;
     }
@@ -113,7 +121,8 @@ public static class OpeningHours
 
     /// <summary>
     /// Checks a room's rest period. A rest period needs both a start and a length, or neither; is
-    /// at most 2 hours; is only for toddler and preschool rooms; and falls within the centre's hours.
+    /// only for rooms whose ratio is lower at rest (<see cref="MayHaveRestPeriod"/>), and no longer
+    /// than <see cref="MaxRestPeriodMinutes"/>; and falls within the centre's hours.
     /// </summary>
     public static string? CheckRestPeriod(
         AgeGroup ageGroup, TimeOnly? startsAt, int? minutes, TimeOnly? opensAt, TimeOnly? closesAt, bool isOpen24Hours)
@@ -124,30 +133,36 @@ public static class OpeningHours
         }
         if (startsAt is null || minutes is null)
         {
-            return "Enter both when the rest period starts and how long it lasts.";
+            return Words.Of("Enter both when the rest period starts and how long it lasts.");
         }
-        if (!RestPeriodAgeGroups.Contains(ageGroup))
+        var hasPrograms = AgeGroups.ProgramOf(ageGroup) is not null;
+        if (!MayHaveRestPeriod(ageGroup))
         {
-            return $"Only toddler and preschool rooms can have a rest period with a reduced ratio, not {AgeGroupNames.Describe(ageGroup)} rooms (O. Reg. 137/15, s. 8(4)).";
+            return hasPrograms
+                ? Words.Of("Only daycare rooms have a rest ratio, so this room can't have a rest period (Alta. Reg. 143/2008, Schedule 1, s. 27(2)).")
+                : Words.Of("Only toddler and preschool rooms can have a rest period with a reduced ratio, not {0} rooms (O. Reg. 137/15, s. 8(4)).", AgeGroupNames.Describe(ageGroup));
         }
-        if (minutes is < 1 or > MaxRestPeriodMinutes)
+        if (minutes < 1 || minutes > MaxRestPeriodMinutes(ageGroup))
         {
-            return "A rest period lasts at most 2 hours (O. Reg. 137/15, s. 8(4)).";
+            return hasPrograms
+                ? Words.Of("Enter how long the rest period lasts, from 1 to {0} minutes.", MaxRestPeriodMinutes(ageGroup))
+                : Words.Of("A rest period lasts at most 2 hours (O. Reg. 137/15, s. 8(4)).");
         }
         if (isOpen24Hours)
         {
             return startsAt.Value.AddMinutes(minutes.Value) < startsAt.Value
-                ? "The rest period must end the same day it starts."
+                ? Words.Of("The rest period must end the same day it starts.")
                 : null;
         }
         if (opensAt is null || closesAt is null)
         {
-            return "Set the centre's opening hours first, on the Organisation page.";
+            return Words.Of("Set the centre's opening hours first, on the Organisation page.");
         }
         var endsAt = startsAt.Value.AddMinutes(minutes.Value);
         if (startsAt < opensAt || endsAt > closesAt || endsAt < startsAt)
         {
-            return $"The rest period must fall within the centre's hours, {opensAt:h:mm tt} to {closesAt:h:mm tt}.";
+            return Words.Of("The rest period must fall within the centre's hours, {0} to {1}.",
+                Dates.Format(opensAt.Value, "h:mm tt"), Dates.Format(closesAt.Value, "h:mm tt"));
         }
         return null;
     }

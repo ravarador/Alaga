@@ -45,6 +45,29 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
     }
 
     [Fact]
+    public void RulesKeptByAnOlderVersionOfTheApp_AreOntarios()
+    {
+        // Alberta plan, task 4: a copy from before then has none of the rules that differ by province.
+        var rules = JsonSerializer.SerializeToNode(FullDay().Rules, Json)!.AsObject();
+        foreach (var added in new[] { "province", "reducedRatios", "supervisorAllDayBelow", "supervisorHalfDayBelow", "infantsApart" })
+        {
+            Assert.True(rules.Remove(added), added);
+        }
+        foreach (var rule in rules["rules"]!.AsArray())
+        {
+            foreach (var added in new[] { "mixedAges", "supervisorAlwaysCounts", "parentVolunteersCount" })
+            {
+                Assert.True(rule!.AsObject().Remove(added), added);
+            }
+        }
+
+        var read = rules.Deserialize<GuardRules>(Json)!;
+
+        Assert.Equal(JsonSerializer.Serialize(FullDay().Rules, Json), JsonSerializer.Serialize(read, Json));
+        Assert.Equal((Provinces.Ontario, MixedAges.OwnWithApproval, true), (read.Province, read.For(AgeGroup.Toddler).MixedAges, read.For(AgeGroup.Toddler).ParentVolunteersCount));
+    }
+
+    [Fact]
     public async Task WithNothingKept_ReadGivesAnEmptyCopy()
     {
         var saved = await new FileClassroomDeviceCopy(folder).ReadAsync();

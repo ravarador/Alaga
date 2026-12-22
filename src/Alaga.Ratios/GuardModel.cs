@@ -3,8 +3,47 @@ using Alaga.Data.Entities;
 namespace Alaga.Ratios;
 
 /// <summary>
+/// Whose age group sets the ratio and the largest group when a room holds children of several: a
+/// rule pack has one of these for each age group.
+/// </summary>
+public enum MixedAges
+{
+    /// <summary>
+    /// The room's own, with younger children only on the Ministry director's approval and up to a
+    /// share of the room; past that, the youngest child's. Ontario (O. Reg. 137/15, s. 7(2) and
+    /// s. 8(2) and (3)).
+    /// </summary>
+    OwnWithApproval,
+
+    /// <summary>
+    /// The one most of the children are in, whatever the room is for. Alberta's day care (Alta. Reg.
+    /// 143/2008, Schedule 1, s. 27(3)). When two are equal it is the younger one, as the province's
+    /// licensing handbook says; when none of three or more holds over half, the youngest (see
+    /// docs/design/ratio-spec-alberta.md, A4).
+    /// </summary>
+    Majority,
+
+    /// <summary>
+    /// The youngest child's. Alberta's preschool care, whose ratios go by age with no rule for a
+    /// mixed group (s. 27.2): the stricter reading.
+    /// </summary>
+    Youngest,
+}
+
+/// <summary>When a room may run at its reduced ratio: a rule pack has one of these.</summary>
+public enum ReducedRatios
+{
+    /// <summary>At arrival, at departure and at rest, as Ontario sets the windows (<see cref="ReducedRatioWindows"/>).</summary>
+    ArrivalDepartureAndRest,
+
+    /// <summary>Only while the children rest, as in Alberta's day care (<see cref="RestRatio"/>).</summary>
+    RestOnly,
+}
+
+/// <summary>
 /// One age group's rule from the rule pack in force that day, as the guard needs it. The web app
-/// fills it from the database's rule pack; the tablet app will fill it from its cached copy.
+/// fills it from the database's rule pack; the tablet app fills it from its cached copy. What a
+/// copy made before Alberta leaves out has Ontario's value.
 /// </summary>
 /// <param name="Staff">The staff side of the ratio: the 1 in 1:5.</param>
 /// <param name="Children">The children side: the 5 in 1:5.</param>
@@ -12,11 +51,15 @@ namespace Alaga.Ratios;
 /// <param name="ReducedStaff">The staff side of the lowest reduced ratio, or null when the group is never reduced.</param>
 /// <param name="ReducedChildren">The children side of the lowest reduced ratio.</param>
 /// <param name="MixedAgePercent">The share of younger children a group may hold with the Ministry director's approval, or null for none.</param>
+/// <param name="MixedAges">Whose age group sets the rules when the room holds several.</param>
+/// <param name="SupervisorAlwaysCounts">Whether the supervisor counts in this group whatever the centre's size (Alberta's out-of-school care and preschool care).</param>
+/// <param name="ParentVolunteersCount">Whether a parent helping out counts: Ontario's duty parents, and parent volunteers in Alberta's preschool care.</param>
 public sealed record GuardRule(
     AgeGroup AgeGroup, int MinAgeMonths, int MaxAgeMonths,
     int Staff, int Children, int? MaxGroupSize,
     int QualifiedStaff, int QualifiedStaffOf,
-    int? ReducedStaff = null, int? ReducedChildren = null, int? MixedAgePercent = null)
+    int? ReducedStaff = null, int? ReducedChildren = null, int? MixedAgePercent = null,
+    MixedAges MixedAges = MixedAges.OwnWithApproval, bool SupervisorAlwaysCounts = false, bool ParentVolunteersCount = true)
 {
     public bool MayBeReduced => ReducedStaff is not null && ReducedChildren is not null;
 }
@@ -37,19 +80,38 @@ public sealed record FamilyGroupRule(
     int ThreeStaffAboveChildren, int ThreeStaffUnderMonths);
 
 /// <summary>
+/// The hours in which a centre keeps infants out of groups of mixed ages, once it cares for this
+/// many: Alberta, 3 infants, from 8:30 AM to 4:30 PM (Alta. Reg. 143/2008, Schedule 1, s. 27(4)).
+/// </summary>
+public sealed record InfantsApartRule(int FromInfants, TimeOnly From, TimeOnly Until);
+
+/// <summary>
 /// The rules in force for a centre on one day: one per age group, the premises minimums (R6) and
-/// the family age group rule (R9), all from the rule pack.
+/// the family age group rule (R9), all from the rule pack. What a tablet's copy made before Alberta
+/// leaves out has Ontario's value.
 /// </summary>
 /// <param name="TwoAdultsFromChildren">Two adults on the premises from this many children who aren't infants: 6.</param>
 /// <param name="TwoAdultsFromInfants">
 /// Two adults on the premises from this many infants: 4. Null where the rules count every child
 /// together, infants too (Alberta: from 7 children of any age).
 /// </param>
+/// <param name="AdultsMustBeStaff">Whether those adults are staff members only (Alberta), or anyone signed in, a volunteer too (Ontario).</param>
+/// <param name="Province">Whose rules these are, by its two-letter code: what a finding cites.</param>
+/// <param name="ReducedRatios">When a room may run at its reduced ratio.</param>
+/// <param name="SupervisorAllDayBelow">The supervisor counts all day while the centre needs fewer full-time staff than this (R4): 5 in Ontario, 7 in Alberta.</param>
+/// <param name="SupervisorHalfDayBelow">...and up to half the day while it needs fewer than this: 7. In Alberta there is no such middle, so it is the same number.</param>
+/// <param name="InfantsApart">When infants stay out of mixed groups, or null where the rules don't say.</param>
 public sealed record GuardRules(
     IReadOnlyList<GuardRule> Rules,
     int TwoAdultsFromChildren,
     int? TwoAdultsFromInfants,
-    FamilyGroupRule? Family = null)
+    FamilyGroupRule? Family = null,
+    string Province = Provinces.Ontario,
+    ReducedRatios ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
+    int SupervisorAllDayBelow = 5,
+    int SupervisorHalfDayBelow = 7,
+    InfantsApartRule? InfantsApart = null,
+    bool AdultsMustBeStaff = false)
 {
     public GuardRule For(AgeGroup ageGroup) =>
         Rules.FirstOrDefault(r => r.AgeGroup == ageGroup)
@@ -68,7 +130,7 @@ public enum AdultKind
     /// <summary>A student who is an employee doing a placement at their own workplace: counts (since January 1, 2024).</summary>
     EmployeeStudent,
 
-    /// <summary>A duty parent standing in for an employee in a co-operative: counts.</summary>
+    /// <summary>A duty parent standing in for an employee in a co-operative: counts. In Alberta, a parent volunteer: counts in preschool care only.</summary>
     DutyParent,
 
     /// <summary>A volunteer: doesn't count, and may never be left alone with children (s. 11).</summary>
@@ -84,7 +146,12 @@ public enum AdultKind
 public sealed record AdultInRoom(string Name, AdultKind Kind, bool IsQualified = false);
 
 /// <summary>A child in a room, by age in whole months on the day.</summary>
-public sealed record ChildInRoom(string Name, int AgeMonths);
+/// <param name="IsResting">
+/// Whether the child is lying down to rest, where that changes the ratio: true while a nap of
+/// theirs is logged, false once they got up from one during the room's rest period, null when
+/// nothing is logged (<see cref="RestRatio.IsResting"/>).
+/// </param>
+public sealed record ChildInRoom(string Name, int AgeMonths, bool? IsResting = null);
 
 /// <summary>The centre's day: opening hours as local times, and a room's rest period if it has one.</summary>
 public sealed record ProgramDay(TimeOnly? OpensAt, TimeOnly? ClosesAt, bool IsOpen24Hours = false);
@@ -98,12 +165,14 @@ public sealed record RestPeriod(TimeOnly StartsAt, int Minutes)
 /// <param name="LicensedCapacity">The room's licensed capacity, which the mixed-age limit is a share of (R8).</param>
 /// <param name="LocalTime">The time now in the centre's time zone.</param>
 /// <param name="SupervisorCounts">Whether the supervisor counts right now, from <see cref="RatioGuard.SupervisorCounts"/>.</param>
-/// <param name="MixedAgeApproval">The Ministry director's approval reference for younger children, if the room has one.</param>
+/// <param name="MixedAgeApproval">The Ministry director's approval reference for younger children, if the room has one. In Alberta, the exemption that lets infants join a mixed group.</param>
+/// <param name="InfantsAtCentre">How many infants the centre cares for, from <see cref="RatioGuard.InfantsAtCentre"/>.</param>
 public sealed record RoomNow(
     string RoomName, AgeGroup AgeGroup, int LicensedCapacity,
     IReadOnlyList<ChildInRoom> Children, IReadOnlyList<AdultInRoom> Adults,
     TimeOnly LocalTime, ProgramDay Day, RestPeriod? RestPeriod = null,
-    bool IsOutdoors = false, bool SupervisorCounts = true, string? MixedAgeApproval = null);
+    bool IsOutdoors = false, bool SupervisorCounts = true, string? MixedAgeApproval = null,
+    int InfantsAtCentre = 0);
 
 public enum RoomState
 {
@@ -124,9 +193,9 @@ public sealed record Finding(string Rule, string Message, string Source, bool Is
 /// <summary>
 /// The guard's answer for one room (ratio-spec section 3).
 /// </summary>
-/// <param name="RuleApplied">The age group whose rule set the ratio: the room's own, or the youngest child's past the mixed-age limit (R8).</param>
+/// <param name="RuleApplied">The age group whose rule set the ratio: the room's own, or the one its children's ages call for (R8).</param>
 /// <param name="MaxGroupSize">The most children in the group, or null where the rules set no maximum.</param>
-/// <param name="ReducedUntil">When the reduced-ratio window ends, while one applies.</param>
+/// <param name="ReducedUntil">When the reduced ratio ends, while one applies. Null too while it lasts only as long as every child is asleep (<see cref="RestRatio"/>).</param>
 public sealed record RoomVerdict(
     RoomState State, AgeGroup RuleApplied, int Children, int CountingStaff, int StaffRequired, int? MaxGroupSize,
     bool IsReduced, TimeOnly? ReducedUntil, IReadOnlyList<Finding> Findings, int QualifiedPresent);

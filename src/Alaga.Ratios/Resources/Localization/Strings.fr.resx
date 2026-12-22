@@ -436,6 +436,9 @@
   <data name="[yes or no] No" xml:space="preserve">
     <value>Non</value>
   </data>
+  <data name="A 24-hour centre has no opening or closing time." xml:space="preserve">
+    <value>Un centre ouvert 24 heures n'a ni heure d'ouverture ni heure de fermeture.</value>
+  </data>
   <data name="a change of clothes" xml:space="preserve">
     <value>des vêtements de rechange</value>
   </data>
@@ -588,6 +591,9 @@
   </data>
   <data name="A report from today isn't listed: families usually sign at pick-up." xml:space="preserve">
     <value>Un rapport d'aujourd'hui n'est pas listé : les familles signent habituellement au départ.</value>
+  </data>
+  <data name="A rest period lasts at most 2 hours (O. Reg. 137/15, s. 8(4))." xml:space="preserve">
+    <value>Une période de repos dure au plus 2 heures (Règl. de l'Ont. 137/15, par. 8(4)).</value>
   </data>
   <data name="A room" xml:space="preserve">
     <value>Une salle</value>
@@ -1477,6 +1483,9 @@
   <data name="Choose the centre's province." xml:space="preserve">
     <value>Choisissez la province du centre.</value>
   </data>
+  <data name="Choose the centre's time zone." xml:space="preserve">
+    <value>Choisissez le fuseau horaire du centre.</value>
+  </data>
   <data name="Choose the centre." xml:space="preserve">
     <value>Choisissez le centre.</value>
   </data>
@@ -1960,6 +1969,9 @@
   <data name="Due each year after the vulnerable sector check, once there is one." xml:space="preserve">
     <value>Due chaque année après la vérification des antécédents, une fois qu'il y en a une.</value>
   </data>
+  <data name="During the rest period the room may run at its rest ratio, while the children are lying down. The classroom tablet goes back to the full ratio once a nap ends." xml:space="preserve">
+    <value>Pendant la période de repos, la salle peut fonctionner à son ratio de repos, tant que les enfants sont couchés. La tablette de salle revient au ratio complet dès qu'une sieste se termine.</value>
+  </data>
   <data name="During the rest period, a toddler or preschool room may run at a reduced ratio." xml:space="preserve">
     <value>Pendant la période de repos, une salle de tout-petits ou d'âge préscolaire peut fonctionner à un ratio réduit.</value>
   </data>
@@ -2160,6 +2172,15 @@
   </data>
   <data name="Enter an email address, like name@example.com." xml:space="preserve">
     <value>Entrez une adresse courriel, comme nom@exemple.com.</value>
+  </data>
+  <data name="Enter both the opening and the closing time." xml:space="preserve">
+    <value>Entrez l'heure d'ouverture et l'heure de fermeture.</value>
+  </data>
+  <data name="Enter both when the rest period starts and how long it lasts." xml:space="preserve">
+    <value>Entrez à la fois le début de la période de repos et sa durée.</value>
+  </data>
+  <data name="Enter how long the rest period lasts, from 1 to {0} minutes." xml:space="preserve">
+    <value>Entrez la durée de la période de repos, de 1 à {0} minutes.</value>
   </data>
   <data name="Enter the centre's name." xml:space="preserve">
     <value>Entrez le nom du centre.</value>
@@ -4063,11 +4084,17 @@
   <data name="Only an offer waiting for an answer can be withdrawn." xml:space="preserve">
     <value>Seule une offre en attente de réponse peut être retirée.</value>
   </data>
+  <data name="Only daycare rooms have a rest ratio, so this room can't have a rest period (Alta. Reg. 143/2008, Schedule 1, s. 27(2))." xml:space="preserve">
+    <value>Seules les salles de garderie ont un ratio de repos : cette salle ne peut donc pas avoir de période de repos (Alta. Reg. 143/2008, Schedule 1, s. 27(2)).</value>
+  </data>
   <data name="Only owners, regional managers and directors can import children." xml:space="preserve">
     <value>Seuls les propriétaires, les gestionnaires régionaux et les directions peuvent importer des enfants.</value>
   </data>
   <data name="Only the organisation's owner can change this." xml:space="preserve">
     <value>Seul le propriétaire de l'organisation peut changer ceci.</value>
+  </data>
+  <data name="Only toddler and preschool rooms can have a rest period with a reduced ratio, not {0} rooms (O. Reg. 137/15, s. 8(4))." xml:space="preserve">
+    <value>Seules les salles de tout-petits et d'âge préscolaire peuvent avoir une période de repos à ratio réduit, pas les salles « {0} » (Règl. de l'Ont. 137/15, par. 8(4)).</value>
   </data>
   <data name="Ontario" xml:space="preserve">
     <value>Ontario</value>
@@ -5239,6 +5266,9 @@
   <data name="Set PIN" xml:space="preserve">
     <value>Définir le NIP</value>
   </data>
+  <data name="Set the centre's opening hours first, on the Organisation page." xml:space="preserve">
+    <value>Définissez d'abord les heures d'ouverture du centre, sur la page Organisation.</value>
+  </data>
   <data name="Set up this tablet" xml:space="preserve">
     <value>Configurer cette tablette</value>
   </data>
@@ -5881,6 +5911,9 @@
   <data name="The centre may take photos of the child and share them with the family" xml:space="preserve">
     <value>Le centre peut photographier l'enfant et partager les photos avec la famille</value>
   </data>
+  <data name="The centre needs at least {0} on duty for {1}; {2}." xml:space="preserve">
+    <value>Le centre doit avoir au moins {0} en service pour {1}; {2}.</value>
+  </data>
   <data name="The centre needs at least {0} on the premises for {1}; {2}." xml:space="preserve">
     <value>Le centre doit avoir au moins {0} sur les lieux pour {1}; {2}.</value>
   </data>
@@ -5907,6 +5940,9 @@
   </data>
   <data name="The children's aid society step is for abuse or neglect." xml:space="preserve">
     <value>L'étape de la société d'aide à l'enfance concerne la maltraitance ou la négligence.</value>
+  </data>
+  <data name="The closing time must be later the same day than the opening time." xml:space="preserve">
+    <value>L'heure de fermeture doit être plus tard le même jour que l'heure d'ouverture.</value>
   </data>
   <data name="The comment is too long. Keep it under {0} characters." xml:space="preserve">
     <value>Le commentaire est trop long. Limitez-le à {0} caractères.</value>
@@ -6211,6 +6247,18 @@
   <data name="The reply wasn't sent: {0}" xml:space="preserve">
     <value>La réponse n'a pas été envoyée : {0}</value>
   </data>
+  <data name="The rest period must end the same day it starts." xml:space="preserve">
+    <value>La période de repos doit se terminer le jour où elle commence.</value>
+  </data>
+  <data name="The rest period must fall within the centre's hours, {0} to {1}." xml:space="preserve">
+    <value>La période de repos doit être comprise dans les heures du centre, de {0} à {1}.</value>
+  </data>
+  <data name="The rest ratio doesn't apply while {0} child is up." xml:space="preserve">
+    <value>Le ratio de repos ne s'applique pas tant que {0} enfant est levé.</value>
+  </data>
+  <data name="The rest ratio doesn't apply while {0} children are up." xml:space="preserve">
+    <value>Le ratio de repos ne s'applique pas tant que {0} enfants sont levés.</value>
+  </data>
   <data name="the room" xml:space="preserve">
     <value>la salle</value>
   </data>
@@ -6243,6 +6291,9 @@
   </data>
   <data name="the summary" xml:space="preserve">
     <value>le résumé</value>
+  </data>
+  <data name="The supervisor counts toward the ratio only while children are being dropped off or picked up, or when another staff member is unexpectedly absent." xml:space="preserve">
+    <value>La personne superviseure compte dans le ratio seulement pendant que des enfants arrivent ou partent, ou quand un autre membre du personnel est absent de façon imprévue.</value>
   </data>
   <data name="The supervisor doesn't count toward the ratio right now." xml:space="preserve">
     <value>La personne superviseure ne compte pas dans le ratio pour l'instant.</value>
@@ -7324,6 +7375,12 @@
   <data name="{0} adult" xml:space="preserve">
     <value>{0} adulte</value>
   </data>
+  <data name="{0} adult staff member" xml:space="preserve">
+    <value>{0} membre du personnel adulte</value>
+  </data>
+  <data name="{0} adult staff members" xml:space="preserve">
+    <value>{0} membres du personnel adultes</value>
+  </data>
   <data name="{0} adults" xml:space="preserve">
     <value>{0} adultes</value>
   </data>
@@ -7459,6 +7516,15 @@
   <data name="{0} filled in {1} meals. Check the table, then save the menu." xml:space="preserve">
     <value>{0} a rempli {1} repas. Vérifiez le tableau, puis enregistrez le menu.</value>
   </data>
+  <data name="{0} follows the ratio for {1}, the youngest here: no age group has more than half of the children." xml:space="preserve">
+    <value>{0} suit le ratio prévu pour {1}, le plus jeune ici : aucun groupe d'âge ne compte plus de la moitié des enfants.</value>
+  </data>
+  <data name="{0} follows the ratio for {1}: its youngest children are that age." xml:space="preserve">
+    <value>{0} suit le ratio prévu pour {1} : ses enfants les plus jeunes ont cet âge.</value>
+  </data>
+  <data name="{0} follows the ratio for {1}: {2} of its {3} children are that age." xml:space="preserve">
+    <value>{0} suit le ratio prévu pour {1} : {2} de ses {3} enfants ont cet âge.</value>
+  </data>
   <data name="{0} for {1}" xml:space="preserve">
     <value>{0} pour {1}</value>
   </data>
@@ -7510,6 +7576,15 @@
   <data name="{0} has {1} children under 24 months; a family age group may have at most {2}." xml:space="preserve">
     <value>{0} compte {1} enfants de moins de 24 mois; un groupe d'âges multiples peut en compter au plus {2}.</value>
   </data>
+  <data name="{0} has {1} in a group of mixed ages. From {2} to {3}, a centre with {4} or more infants keeps each infant age group on its own, unless it has an exemption." xml:space="preserve">
+    <value>{0} compte {1} dans un groupe d'âges mixtes. De {2} à {3}, un centre qui accueille {4} nourrissons ou plus garde chaque groupe d'âge de nourrissons à part, sauf s'il a une exemption.</value>
+  </data>
+  <data name="{0} has {1} under {2} months. {3} is for children that age and older." xml:space="preserve">
+    <value>{0} compte {1} de moins de {2} mois. {3} : seulement pour les enfants de cet âge ou plus âgés.</value>
+  </data>
+  <data name="{0} has {1} under {2} years. {3} is for children that age and older." xml:space="preserve">
+    <value>{0} compte {1} de moins de {2} ans. {3} : seulement pour les enfants de cet âge ou plus âgés.</value>
+  </data>
   <data name="{0} has {1}, more than the {2} its approval allows ({3}% of {4}), so {5} rules apply to the whole room." xml:space="preserve">
     <value>{0} compte {1}, plus que les {2} que permet son approbation ({3} % de {4}); les règles « {5} » s'appliquent donc à toute la salle.</value>
   </data>
@@ -7542,6 +7617,12 @@
   </data>
   <data name="{0} in {1}." xml:space="preserve">
     <value>{0} en {1}.</value>
+  </data>
+  <data name="{0} infant" xml:space="preserve">
+    <value>{0} nourrisson</value>
+  </data>
+  <data name="{0} infants" xml:space="preserve">
+    <value>{0} nourrissons</value>
   </data>
   <data name="{0} invited you to join {1} on {2} as {3}. Open the link below to choose a password and sign in. It works for {4}." xml:space="preserve">
     <value>{0} vous invite à vous joindre à {1} sur {2} en tant que {3}. Ouvrez le lien ci-dessous pour choisir un mot de passe et vous connecter. Il est valide pendant {4}.</value>
@@ -7630,6 +7711,9 @@
   <data name="{0} needs {1} staff for {2}, even at the reduced ratio of {3}:{4}; {5} signed in." xml:space="preserve">
     <value>{0} a besoin de {1} membres du personnel pour {2}, même au ratio réduit de {3}:{4}; présents en salle : {5}.</value>
   </data>
+  <data name="{0} needs {1} staff for {2}, even at the rest ratio of {3}:{4}; {5} signed in." xml:space="preserve">
+    <value>{0} a besoin de {1} membres du personnel pour {2}, même au ratio de repos de {3}:{4}; présents en salle : {5}.</value>
+  </data>
   <data name="{0} needs {1} staff for {2}, {3} under 24 months; {4} signed in." xml:space="preserve">
     <value>{0} a besoin de {1} membres du personnel pour {2}, dont {3} de moins de 24 mois; présents en salle : {4}.</value>
   </data>
@@ -7686,6 +7770,12 @@
   </data>
   <data name="{0} over" xml:space="preserve">
     <value>{0} de plus</value>
+  </data>
+  <data name="{0} parent volunteer signed in doesn't count toward the ratio." xml:space="preserve">
+    <value>{0} parent bénévole présent en salle ne compte pas dans le ratio.</value>
+  </data>
+  <data name="{0} parent volunteers signed in don't count toward the ratio." xml:space="preserve">
+    <value>{0} parents bénévoles présents en salle ne comptent pas dans le ratio.</value>
   </data>
   <data name="{0} problems" xml:space="preserve">
     <value>{0} problèmes</value>
@@ -7837,6 +7927,9 @@
   <data name="{0}'s report" xml:space="preserve">
     <value>Rapport de {0}</value>
   </data>
+  <data name="{0}'s rest period would fall outside these hours. Change it on the Rooms page first." xml:space="preserve">
+    <value>La période de repos de {0} tomberait en dehors de ces heures. Modifiez-la d'abord sur la page Salles.</value>
+  </data>
   <data name="{0}, born {1}" xml:space="preserve">
     <value>{0}, né(e) le {1}</value>
   </data>
@@ -7959,6 +8052,12 @@
   </data>
   <data name="{0}: reduced ratio {1}:{2} until {3}, groups of up to {4}" xml:space="preserve">
     <value>{0} : ratio réduit {1}:{2} jusqu'à {3}, groupes d'au plus {4}</value>
+  </data>
+  <data name="{0}: rest ratio {1}:{2} until {3}, groups of up to {4}" xml:space="preserve">
+    <value>{0} : ratio de repos {1}:{2} jusqu'à {3}, groupes d'au plus {4}</value>
+  </data>
+  <data name="{0}: rest ratio {1}:{2} while every child is asleep, groups of up to {3}" xml:space="preserve">
+    <value>{0} : ratio de repos {1}:{2} tant que tous les enfants dorment, groupes d'au plus {3}</value>
   </data>
   <data name="{0}: {1}" xml:space="preserve">
     <value>{0} : {1}</value>
