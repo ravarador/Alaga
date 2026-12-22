@@ -13,9 +13,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Alaga.Tests;
 
 /// <summary>
-/// Alberta plan, tasks 2 and 3, against SQL Server: one organisation with a centre in Ontario and
+/// Alberta plan, tasks 2, 3 and 6, against SQL Server: one organisation with a centre in Ontario and
 /// one in Alberta, each with its own province's age groups, ratios, time zone and waitlist; which
-/// provinces can be chosen; and putting a wrong choice right.
+/// provinces can be chosen; putting a wrong choice right; and the kind of care a family asks for.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class ProvinceDatabaseTests(AspireAppFixture fixture)
@@ -155,7 +155,9 @@ public class ProvinceDatabaseTests(AspireAppFixture fixture)
     public async Task ACentre_CantBeInAProvinceTheSiteDoesntOffer_OrOneWithoutRules()
     {
         var organisation = await SavedOrganisationAsync("Not offered");
-        var ontarioOnly = Setup(Owner(organisation), OfferedProvinces.Default);
+        // Without the setting, a site offers both provinces that have rules (task 6); this one leaves Alberta out.
+        Assert.Equal(["AB", "ON"], await Setup(Owner(organisation), OfferedProvinces.Default).ProvincesAsync());
+        var ontarioOnly = Setup(Owner(organisation), OfferedProvinces.From("ON"));
         Assert.Equal(["ON"], await ontarioOnly.ProvincesAsync());
 
         // British Columbia is offered here but has no rule pack, so it can't be chosen either.
@@ -246,5 +248,129 @@ public class ProvinceDatabaseTests(AspireAppFixture fixture)
         var link = Assert.Single(outbox.Newest(), m => m.To == $"ben-{calgary:N}@family.example").Link!;
         var position = await waitlists.PositionAsync(link[(link.LastIndexOf('/') + 1)..]);
         Assert.Equal(("4 years and older", 1, 1), (position!.GroupTitle, position.Position, position.Waiting));
+    }
+
+    // ---- Task 6: the kind of care ----
+
+    private async Task<InquiryService> FormAsync(DevelopmentOutbox outbox)
+    {
+        var nobody = new ClaimsPrincipal(new ClaimsIdentity());
+        return new InquiryService(
+            new SignedInDatabase(fixture, nobody), await fixture.DatabaseOptionsAsync(), new CurrentUser { User = nobody },
+            TimeProvider.System, outbox, new InquiryLimiter(), NullLogger<InquiryService>.Instance);
+    }
+
+    private async Task<WaitlistService> WaitlistsAsync(ClaimsPrincipal user) =>
+        new(new SignedInDatabase(fixture, user), await fixture.DatabaseOptionsAsync(), new CurrentUser { User = user }, TimeProvider.System);
+
+    private static readonly DateOnly Start = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(3);
+
+    private static Task<InquiryResult> AskAsync(InquiryService form, Guid centre, string child, int months, CareProgram? program) =>
+        form.SubmitAsync(centre, new InquiryInput(
+            child, "Test", Start.AddMonths(-months), Start, CareDays.Weekdays, $"{child}'s parent", $"{child}-{centre:N}@family.example".ToLowerInvariant(), null, null,
+            Consent: true, Program: program), $"198.51.100.{Random.Shared.Next(1, 255)}", "https://alaga.example/");
+
+    private static async Task<IEnumerable<string>> GroupsAsync(WaitlistService waitlists, Guid centre) =>
+        (await waitlists.LoadAsync(centre)).Groups.Select(g => $"{g.Title}: {string.Join(", ", g.Entries.Select(e => $"{e.ChildName} ({e.Program})"))}");
+
+    [Fact]
+    public async Task AFamilyChoosesTheKindOfCare_AndTheChildWaitsInItsAgeGroup_UntilTheCentreChangesIt()
+    {
+        var organisation = await SavedOrganisationAsync("Three programs");
+        var owner = Owner(organisation);
+        var setup = Setup(owner);
+        var calgary = await setup.AddCentreAsync("Programs Calgary", "AB");
+        await setup.AddRoomAsync(calgary, "Bears", AgeGroup.DayCare4YearsAndOlder, 20);
+        await setup.AddRoomAsync(calgary, "Homework club", AgeGroup.OutOfSchoolCare, 30);
+        await setup.AddRoomAsync(calgary, "Robins", AgeGroup.PreschoolCare3YearsAndOlder, 12);
+        var outbox = new DevelopmentOutbox();
+        var form = await FormAsync(outbox);
+
+        Assert.Equal([CareProgram.DayCare, CareProgram.OutOfSchoolCare, CareProgram.PreschoolCare], (await form.CentreAsync(calgary))!.Programs);
+        Assert.Equal(["Choose the kind of care you'd like."], (await AskAsync(form, calgary, "Ava", 60, null)).Problems);
+        // Three children of the same age, each wanting something else.
+        Assert.True((await AskAsync(form, calgary, "Ava", 60, CareProgram.DayCare)).Sent);
+        Assert.True((await AskAsync(form, calgary, "Ben", 60, CareProgram.OutOfSchoolCare)).Sent);
+        Assert.True((await AskAsync(form, calgary, "Cal", 60, CareProgram.PreschoolCare)).Sent);
+
+        var waitlists = await WaitlistsAsync(owner);
+        Assert.Equal(
+            ["Daycare: 4 years and older: Ava Test (DayCare)", "Out-of-school care: Ben Test (OutOfSchoolCare)", "Preschool care, 3 years and older: Cal Test (PreschoolCare)"],
+            await GroupsAsync(waitlists, calgary));
+
+        // Cal's family wants full days after all: the centre changes it, and Cal waits behind Ava.
+        var cal = (await waitlists.LoadAsync(calgary)).Groups.SelectMany(g => g.Entries).Single(e => e.ChildName == "Cal Test").Id;
+        Assert.Null(await waitlists.SetProgramAsync(cal, CareProgram.DayCare));
+        Assert.Equal(
+            ["Daycare: 4 years and older: Ava Test (DayCare), Cal Test (DayCare)", "Out-of-school care: Ben Test (OutOfSchoolCare)"],
+            await GroupsAsync(waitlists, calgary));
+
+        // The family's own link follows.
+        var link = Assert.Single(outbox.Newest(), m => m.To == $"cal-{calgary:N}@family.example").Link!;
+        var position = await waitlists.PositionAsync(link[(link.LastIndexOf('/') + 1)..]);
+        Assert.Equal((CareProgram.DayCare, "4 years and older", 2, 2), (position!.Program, position.GroupTitle, position.Position, position.Waiting));
+
+        // The log has who asked for what, and who changed it.
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(organisation.Id));
+        var entries = await db.AuditLog.AsNoTracking().Where(e => e.EntityType == "Inquiry" && e.EntityId == cal.ToString()).OrderBy(e => e.Id).ToListAsync();
+        Assert.Equal(["Inquiry form", "Olive Owner"], entries.Select(e => e.ActorName));
+        Assert.Contains("\"Program\":{\"new\":\"PreschoolCare\"}", entries[0].Changes, StringComparison.Ordinal);
+        Assert.Contains("\"Program\":{\"old\":\"PreschoolCare\",\"new\":\"DayCare\"}", entries[1].Changes, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OnlyTheCentresOwnKindsOfCare_CanBeSet_AndOnlyByItsManagers()
+    {
+        var organisation = await SavedOrganisationAsync("Two programs");
+        var owner = Owner(organisation);
+        var setup = Setup(owner);
+        var calgary = await setup.AddCentreAsync("Two programs Calgary", "AB");
+        await setup.AddRoomAsync(calgary, "Bears", AgeGroup.DayCare4YearsAndOlder, 20);
+        await setup.AddRoomAsync(calgary, "Homework club", AgeGroup.OutOfSchoolCare, 30);
+        var form = await FormAsync(new DevelopmentOutbox());
+        Assert.True((await AskAsync(form, calgary, "Ava", 60, CareProgram.DayCare)).Sent);
+        var waitlists = await WaitlistsAsync(owner);
+        var ava = Assert.Single(Assert.Single((await waitlists.LoadAsync(calgary)).Groups).Entries).Id;
+
+        Assert.Equal("Choose a kind of care from the list.", await waitlists.SetProgramAsync(ava, CareProgram.PreschoolCare));
+
+        // An educator of the centre, and another organisation's owner, change nothing.
+        var educator = SignedInDatabase.Person(organisation.Id, Role.Educator, calgary, "Eli Educator");
+        Assert.Equal(WaitlistService.NotAllowed, await (await WaitlistsAsync(educator)).SetProgramAsync(ava, CareProgram.OutOfSchoolCare));
+        var stranger = Owner(await SavedOrganisationAsync("Strangers to programs"));
+        Assert.Equal(WaitlistService.NotFound, await (await WaitlistsAsync(stranger)).SetProgramAsync(ava, CareProgram.OutOfSchoolCare));
+        Assert.Equal(["Daycare: 4 years and older: Ava Test (DayCare)"], await GroupsAsync(waitlists, calgary));
+
+        // The database knows only the three.
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(organisation.Id));
+        await Assert.ThrowsAnyAsync<System.Data.Common.DbException>(() =>
+            db.Database.ExecuteSqlAsync($"UPDATE [Inquiries] SET [Program] = 'Camp' WHERE [Id] = {ava}"));
+    }
+
+    [Fact]
+    public async Task ACentreWithOneKindOfCare_KeepsItWithoutAsking_AndOntarioHasNone()
+    {
+        var organisation = await SavedOrganisationAsync("One program");
+        var owner = Owner(organisation);
+        var setup = Setup(owner);
+        var calgary = await setup.AddCentreAsync("One program Calgary", "AB");
+        await setup.AddRoomAsync(calgary, "Bears", AgeGroup.DayCare4YearsAndOlder, 20);
+        var toronto = await setup.AddCentreAsync("One program Toronto", "ON");
+        var form = await FormAsync(new DevelopmentOutbox());
+
+        Assert.Empty((await form.CentreAsync(calgary))!.Programs);
+        Assert.Empty((await form.CentreAsync(toronto))!.Programs);
+        Assert.True((await AskAsync(form, calgary, "Ava", 60, null)).Sent);
+        // Sent by hand to a form that doesn't ask: Ontario's rules have no programs, so nothing is kept.
+        Assert.True((await AskAsync(form, toronto, "Ben", 60, CareProgram.OutOfSchoolCare)).Sent);
+
+        var waitlists = await WaitlistsAsync(owner);
+        Assert.Equal(["4 years and older: Ava Test (DayCare)"], await GroupsAsync(waitlists, calgary));
+        Assert.Equal(["Preschool: Ben Test ()"], await GroupsAsync(waitlists, toronto));
+        Assert.Empty((await waitlists.LoadAsync(toronto)).Programs);
+
+        // The centre opens a room for school-aged children: Ava still waits for daycare.
+        await setup.AddRoomAsync(calgary, "Homework club", AgeGroup.OutOfSchoolCare, 30);
+        Assert.Equal(["Daycare: 4 years and older: Ava Test (DayCare)"], await GroupsAsync(waitlists, calgary));
     }
 }

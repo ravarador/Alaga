@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222074246_AlbertaStaffRules";
+    public override string LastMigrationId => "20261222084002_InquiryProgram";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1549,6 +1549,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("nvarchar(20)");
 
+                b.Property<string>("Program")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
                 b.Property<DateTimeOffset>("ReceivedAtUtc")
                     .HasColumnType("datetimeoffset");
 
@@ -1580,6 +1584,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_Inquiries_Parent", "LEN([ParentName]) > 0 AND LEN([ParentEmail]) > 0");
 
                         t.HasCheckConstraint("CK_Inquiries_Priority", "[Priority] IN ('None', 'Sibling', 'StaffChild', 'Other')");
+
+                        t.HasCheckConstraint("CK_Inquiries_Program", "[Program] IN ('DayCare', 'OutOfSchoolCare', 'PreschoolCare')");
                     });
             });
 

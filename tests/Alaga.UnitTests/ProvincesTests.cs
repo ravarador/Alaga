@@ -35,10 +35,11 @@ public class ProvincesTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData(" , ")]
-    public void ASiteWithoutTheSetting_OffersOntarioOnly(string? setting) =>
-        Assert.Equal([Provinces.Ontario], OfferedProvinces.From(setting).Codes);
+    public void ASiteWithoutTheSetting_OffersEachProvinceWhoseRulesAreFinished(string? setting) =>
+        Assert.Equal([Provinces.Alberta, Provinces.Ontario], OfferedProvinces.From(setting).Codes);
 
     [Theory]
+    [InlineData("ON", new[] { "ON" })] // Fewer than without the setting.
     [InlineData("AB", new[] { "AB" })]
     [InlineData("ON,AB", new[] { "AB", "ON" })]
     [InlineData(" on , ab, ON ", new[] { "AB", "ON" })]

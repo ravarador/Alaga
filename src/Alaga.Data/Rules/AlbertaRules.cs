@@ -77,6 +77,19 @@ public static class AlbertaRules
         Rule(8, AgeGroup.PreschoolCare3YearsAndOlder, 36, 84, 12, null, qualifiedOf: 4, atRest: null),
     ];
 
+    /// <summary>
+    /// The sections of the regulation's Schedule 1 that a row's numbers come from: the ratio, the
+    /// rest ratio and the group size, then the share of qualified staff. Shown beside the numbers on
+    /// Rooms, so a director can check each against the official text.
+    /// </summary>
+    public static string SectionsOf(AgeGroup ageGroup) => AgeGroups.ProgramOf(ageGroup) switch
+    {
+        CareProgram.DayCare => "ss. 27(1), 27(2), 30(a)",
+        CareProgram.OutOfSchoolCare => "ss. 27.1, 30.1(a)",
+        CareProgram.PreschoolCare => "ss. 27.2(1), 30.2(1)(a)",
+        _ => throw new ArgumentOutOfRangeException(nameof(ageGroup), ageGroup, "Not one of Alberta's age groups."),
+    };
+
     // Every Alberta ratio is one staff member to so many children.
     private static RatioRule Rule(
         int n, AgeGroup ageGroup, int minMonths, int maxMonths, int children, int? maxGroup, int qualifiedOf, int? atRest) => new()

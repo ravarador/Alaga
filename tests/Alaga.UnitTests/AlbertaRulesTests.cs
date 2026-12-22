@@ -49,6 +49,20 @@ public class AlbertaRulesTests
     public void AlbertaPack_QualifiedStaff_IsOneInThreeInDaycare_AndOneInFourElsewhere() =>
         Assert.All(AlbertaRules.Ratios2021, r => Assert.Equal(DayCare.Contains(r.AgeGroup) ? "1 of 3 staff" : "1 of 4 staff", r.QualifiedStaffText));
 
+    /// <summary>Task 6: the sections Rooms shows beside each row's numbers. Ontario's groups have none of them.</summary>
+    [Theory]
+    [InlineData(CareProgram.DayCare, "ss. 27(1), 27(2), 30(a)")]
+    [InlineData(CareProgram.OutOfSchoolCare, "ss. 27.1, 30.1(a)")]
+    [InlineData(CareProgram.PreschoolCare, "ss. 27.2(1), 30.2(1)(a)")]
+    public void EveryRow_NamesItsSections(CareProgram program, string sections)
+    {
+        var groups = AlbertaRules.Ratios2021.Select(r => r.AgeGroup).Where(g => AgeGroups.ProgramOf(g) == program).ToList();
+
+        Assert.NotEmpty(groups);
+        Assert.All(groups, g => Assert.Equal(sections, AlbertaRules.SectionsOf(g)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AlbertaRules.SectionsOf(AgeGroup.Toddler));
+    }
+
     [Fact]
     public void AlbertaPack_HasOneRulePerAlbertaGroup_AndSharesNothingWithOntarios()
     {

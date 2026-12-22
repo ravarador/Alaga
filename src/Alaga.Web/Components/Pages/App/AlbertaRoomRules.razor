@@ -1,0 +1,61 @@
+@using Alaga.Data.Entities
+@using Alaga.Data.Rules
+
+@* Alberta plan, task 6: every number an Alberta centre's rooms are checked against, program by
+   program, each with its section of the regulation, so a director can compare them with the
+   official text. Closed until someone opens it. *@
+
+@if (Rules.Count > 0)
+{
+    <details class="rules" data-testid="room-rules">
+        <summary>@L["Alberta's rules for each age group"]</summary>
+        <div class="scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Age group"]</th><th scope="col">@L["Ratio"]</th><th scope="col">@L["At rest"]</th>
+                        <th scope="col">@L["Maximum group"]</th><th scope="col">@L["At Level 2 or higher"]</th><th scope="col">@L["Section"]</th>
+                    </tr>
+                </thead>
+                @foreach (var program in Rules.GroupBy(r => AgeGroups.ProgramOf(r.AgeGroup)))
+                {
+                    <tbody data-testid="room-rules-program">
+                        @if (program.Key is { } name)
+                        {
+                            <tr><th colspan="6" scope="rowgroup">@AgeGroupNames.Program(name)</th></tr>
+                        }
+                        @foreach (var rule in program)
+                        {
+                            <tr data-testid="room-rule">
+                                <td>@AgeGroupNames.Title(rule.AgeGroup)</td>
+                                <td>@rule.RatioText</td>
+                                <td>@(rule is { ReducedStaff: { } staff, ReducedChildren: { } children } ? $"{staff}:{children}" : L["The same"])</td>
+                                <td>@(rule.MaxGroupSize?.ToString() ?? L["No maximum"])</td>
+                                <td>@Qualified(rule)</td>
+                                <td>@AlbertaRules.SectionsOf(rule.AgeGroup)</td>
+                            </tr>
+                        }
+                    </tbody>
+                }
+            </table>
+        </div>
+        <p class="hint" data-testid="room-rules-source">
+            @L["In force since {0}.", Dates.Format(Rules[0].RulePack.EffectiveFrom, "MMMM d, yyyy")]
+            <a href="@Rules[0].RulePack.Source" target="_blank" rel="noopener">@L["Schedule 1 of the Early Learning and Child Care Regulation, Alta. Reg. 143/2008 (PDF)"]</a>
+        </p>
+    </details>
+}
+
+@code {
+    /// <summary>The rules in force at the centre today, one for each age group.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<RatioRule> Rules { get; set; } = [];
+
+    /// <summary>"1 of 3 staff, 8:30 AM to 4:30 PM", or without hours where the share holds all day.</summary>
+    private string Qualified(RatioRule rule)
+    {
+        var share = L["{0} of {1} staff", rule.QualifiedStaff, rule.QualifiedStaffOf];
+        return rule is { QualifiedStartsAt: { } from, QualifiedEndsAt: { } until }
+            ? L["{0}, {1} to {2}", share, Dates.Format(from, "h:mm tt"), Dates.Format(until, "h:mm tt")]
+            : share;
+    }
+}

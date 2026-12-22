@@ -4,16 +4,17 @@ namespace Alaga.Web.Setup;
 
 /// <summary>
 /// The provinces this site lets an owner open a centre in (Alberta plan, task 2), from the setting
-/// <see cref="Setting"/>: two-letter codes separated by commas. Only Ontario unless it is set, so a
-/// province's rules can be built and tested before anyone can choose it. A province also needs a
-/// rule pack in force: see <see cref="SetupService.ProvincesAsync"/>.
+/// <see cref="Setting"/>: two-letter codes separated by commas. Without it, every province whose
+/// rules are finished: Ontario, and Alberta since task 6. The setting can offer fewer, or a
+/// province still being built, to try it. A province also needs a rule pack in force: see
+/// <see cref="SetupService.ProvincesAsync"/>.
 /// </summary>
 public sealed class OfferedProvinces
 {
     public const string Setting = "Provinces:Offered";
 
     /// <summary>What a site offers when the setting is empty.</summary>
-    public static OfferedProvinces Default { get; } = new([Provinces.Ontario]);
+    public static OfferedProvinces Default { get; } = new([Provinces.Alberta, Provinces.Ontario]);
 
     private OfferedProvinces(IReadOnlyList<string> codes) => Codes = codes;
 

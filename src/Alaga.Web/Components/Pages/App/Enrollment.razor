@@ -63,6 +63,10 @@ else
         else
         {
             <p class="hint">@L["Each child waits in the age group they'll be in on the day they'd start. Children you give a priority go first, then everyone by when they asked."]</p>
+            @if (waitlist.Programs.Count > 1)
+            {
+                <p class="hint" data-testid="programs-hint">@L["The kind of care is the one the family chose on the inquiry form. Changing it moves the child to that kind of care's age group."]</p>
+            }
             @foreach (var group in waitlist.Groups)
             {
                 <h3 class="group" data-testid="waitlist-group">@group.Title <span class="count">@L["({0} waiting)", group.Entries.Count]</span></h3>
@@ -145,6 +149,21 @@ else
                                         <option value="@priority">@WaitlistRules.Describe(priority)</option>
                                     }
                                 </select>
+                                @if (waitlist.Programs.Count > 1)
+                                {
+                                    <label for="program-@row.Id">@L["Kind of care"]</label>
+                                    <select id="program-@row.Id" value="@row.Program" disabled="@busy"
+                                            @onchange="e => SetProgramAsync(row.Id, e.Value?.ToString())">
+                                        @if (row.Program is not { } wanted || !waitlist.Programs.Contains(wanted))
+                                        {
+                                            <option value="@row.Program">@L["Not known"]</option>
+                                        }
+                                        @foreach (var program in waitlist.Programs)
+                                        {
+                                            <option value="@program">@AgeGroupNames.Program(program)</option>
+                                        }
+                                    </select>
+                                }
                                 @if (closing == row.Id)
                                 {
                                     <label for="reason-@row.Id">@L["Why is {0} coming off the waitlist?", row.ChildName]</label>
@@ -363,6 +382,11 @@ else
         RunAsync(() => Enum.TryParse<WaitlistPriority>(value, out var priority)
             ? WaitlistData.SetPriorityAsync(id, priority)
             : Task.FromResult<string?>(Words.Of("Choose a priority from the list.")));
+
+    private Task SetProgramAsync(Guid id, string? value) =>
+        RunAsync(() => Enum.TryParse<CareProgram>(value, out var program)
+            ? WaitlistData.SetProgramAsync(id, program)
+            : Task.FromResult<string?>(Words.Of("Choose a kind of care from the list.")));
 
     private async Task CloseAsync(Guid id)
     {

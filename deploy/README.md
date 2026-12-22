@@ -283,17 +283,17 @@ start, so it stays. Leave the setting out to keep the support staff as they are.
 
 ### 6e. The provinces centres can open in
 
-An owner can add centres in Ontario. To offer other provinces that Alaga has rules for, add their
-two-letter codes, separated by commas, to the website's `appsettings.Staging.json` and restart the
-site:
+An owner can add centres in Alberta and Ontario, the provinces Alaga has rules for. Leave this setting
+out to offer both. To offer only one, add its two-letter code to the website's
+`appsettings.Staging.json` and restart the site:
 
 ```json
-"Provinces": { "Offered": "ON,AB" }
+"Provinces": { "Offered": "ON" }
 ```
 
-Leave the setting out for now. Alberta (`AB`) is the only other province with rules, and its ratio
-checks aren't finished: `docs/STATUS.md`, "Alberta". If a code isn't a province or territory, the
-website doesn't start, and the error names the setting.
+Centres already open in the other province keep working; the setting only decides where a new one can
+open. For more than one, separate the codes with commas (`"ON,AB"`). If a code isn't a province or
+territory, the website doesn't start, and the error names the setting.
 
 ### 7. Turn on deploys
 

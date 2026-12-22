@@ -80,6 +80,10 @@ else
                     </tbody>
                 </table>
             }
+            @if (centre.Province == Provinces.Alberta)
+            {
+                <AlbertaRoomRules Rules="centre.Rules" />
+            }
         </section>
     }
 

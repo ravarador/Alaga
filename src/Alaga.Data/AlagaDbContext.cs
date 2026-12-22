@@ -2234,6 +2234,7 @@ public class AlagaDbContext(
                     "([ClosedAtUtc] IS NULL AND [ClosedReason] IS NULL AND [ClosedByName] IS NULL)"
                     + " OR ([ClosedAtUtc] IS NOT NULL AND LEN([ClosedReason]) > 0 AND [ClosedByName] IS NOT NULL)");
                 t.HasCheckConstraint("CK_Inquiries_Priority", "[Priority] IN ('None', 'Sibling', 'StaffChild', 'Other')");
+                t.HasCheckConstraint("CK_Inquiries_Program", "[Program] IN ('DayCare', 'OutOfSchoolCare', 'PreschoolCare')");
                 t.HasCheckConstraint("CK_Inquiries_Language", "[Language] IN ('en', 'fr')");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
@@ -2245,6 +2246,7 @@ public class AlagaDbContext(
             entity.Property(e => e.Language).HasMaxLength(2);
             entity.Property(e => e.Notes).HasMaxLength(Inquiry.MaxNotesLength);
             entity.Property(e => e.Priority).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Program).HasConversion<string>().HasMaxLength(20);
             entity.Property(e => e.ClosedReason).HasMaxLength(Inquiry.MaxReasonLength);
             entity.Property(e => e.ClosedByName).HasMaxLength(200);
             entity.Property(e => e.PositionLinkHash).HasMaxLength(32);

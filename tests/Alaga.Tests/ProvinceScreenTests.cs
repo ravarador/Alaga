@@ -7,10 +7,11 @@ using Microsoft.Playwright;
 namespace Alaga.Tests;
 
 /// <summary>
-/// Alberta plan, tasks 2 and 3, on the screens: an owner opens a Calgary centre beside their
+/// Alberta plan, tasks 2, 3 and 6, on the screens: an owner opens a Calgary centre beside their
 /// Ontario one, and each follows its own province's age groups, ratios and time; a wrong province
-/// is put right; and the setup wizard asks a new organisation for its first centre's province. The
-/// test site offers Ontario and Alberta (AspireAppFixture); the real sites offer Ontario only so far.
+/// is put right; the setup wizard asks a new organisation for its first centre's province; and a
+/// family chooses the kind of care they want. The test site leaves out the setting for the
+/// provinces, as staging does, so these also check that it offers Alberta and Ontario without it.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class ProvinceScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -97,6 +98,9 @@ public class ProvinceScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("room-status")).ToHaveTextAsync("Saved Foxes.");
         await Assertions.Expect(page.GetByTestId("room").Filter(new() { HasText = "Foxes" }).Locator("td"))
             .ToHaveTextAsync(["Foxes", "Preschool care, 3 years and older", "1:12", "No maximum", "1 of 4 staff", "40", "None", "None", "Change"]);
+
+        // Task 6: Alberta's rules are under its own centre alone.
+        await Assertions.Expect(page.GetByTestId("room-rules")).ToHaveCountAsync(1);
 
         // An Ontario room beside them keeps Ontario's rule.
         await centre.SelectOptionAsync(new SelectOptionValue { Label = organisation.CentreName });
@@ -209,6 +213,85 @@ public class ProvinceScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     {
         await page.GotoAsync(WebUrl(path));
         await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+    }
+
+    /// <summary>Alberta plan, task 6: a Calgary centre with daycare and out-of-school care, and the rules its rooms follow.</summary>
+    [Fact]
+    public async Task AFamilyChoosesDaycareOrOutOfSchoolCare_AndTheCentreSeesWhich()
+    {
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Kindsofcare");
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            await db.Centres.Where(c => c.Id == organisation.CentreId)
+                .ExecuteUpdateAsync(c => c.SetProperty(x => x.Province, Provinces.Alberta).SetProperty(x => x.TimeZoneId, "America/Edmonton"));
+            foreach (var (name, group) in new[] { ("Bears", AgeGroup.DayCare4YearsAndOlder), ("Homework club", AgeGroup.OutOfSchoolCare) })
+            {
+                db.Rooms.Add(new Room
+                {
+                    Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = organisation.CentreId, Name = name, AgeGroup = group,
+                    LicensedCapacity = 20, CreatedAtUtc = DateTimeOffset.UtcNow,
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        // The family, signed out, on a phone. The form asks for the kind of care and explains each.
+        var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true, ViewportSize = new() { Width = 390, Height = 844 } });
+        var family = await context.NewPageAsync();
+        await family.GotoAsync(WebUrl($"/inquire/{organisation.CentreId}"));
+        var kinds = family.GetByRole(AriaRole.Radiogroup, new() { Name = "Kind of care" });
+        await Assertions.Expect(kinds.GetByRole(AriaRole.Radio)).ToHaveCountAsync(2);
+        await Assertions.Expect(kinds).ToContainTextAsync("Before and after school, at lunch and when schools are closed, for children in kindergarten or school.");
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        await family.GetByLabel("First name").FillAsync("Noah");
+        await family.GetByLabel("Last name").FillAsync("Park");
+        await family.GetByLabel("Date of birth (or the expected date)").FillAsync(today.AddYears(-5).ToString("yyyy-MM-dd"));
+        await family.GetByLabel("Start date").FillAsync(today.AddMonths(4).ToString("yyyy-MM-dd"));
+        await family.GetByLabel("Monday").CheckAsync();
+        await family.GetByLabel("Your name").FillAsync("June Park");
+        await family.GetByLabel("Email").FillAsync($"june-{organisation.Id:N}@family.example");
+        await family.GetByLabel(new System.Text.RegularExpressions.Regex("may keep these details")).CheckAsync();
+        await family.GetByRole(AriaRole.Button, new() { Name = "Send the inquiry" }).ClickAsync();
+        await Assertions.Expect(family.GetByTestId("inquiry-problems").GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["Choose the kind of care you'd like."]);
+        // What was typed is still there; only the choice is missing.
+        await Assertions.Expect(family.GetByLabel("First name")).ToHaveValueAsync("Noah");
+        await kinds.GetByLabel("Out-of-school care").CheckAsync();
+        await family.GetByRole(AriaRole.Button, new() { Name = "Send the inquiry" }).ClickAsync();
+        await Assertions.Expect(family.GetByTestId("inquiry-sent")).ToBeVisibleAsync();
+
+        // The same form in French.
+        await family.GotoAsync(WebUrl($"/inquire/{organisation.CentreId}"));
+        await family.GetByTestId("language-choice").ClickAsync();
+        await Assertions.Expect(family.GetByRole(AriaRole.Radiogroup, new() { Name = "Type de garde" })).ToContainTextAsync("Garde parascolaire");
+        await context.DisposeAsync();
+
+        // The centre: Noah waits for out-of-school care, until his family changes their mind.
+        var owner = await SignedInPageAsync(organisation.OwnerEmail);
+        await OpenAsync(owner, "/app/enrollment");
+        await Assertions.Expect(owner.GetByTestId("waitlist-group")).ToHaveTextAsync(["Out-of-school care (1 waiting)"]);
+        var kind = owner.GetByTestId("inquiry").GetByLabel("Kind of care");
+        await Assertions.Expect(kind).ToHaveValueAsync("OutOfSchoolCare");
+        await Assertions.Expect(kind.Locator("option")).ToHaveTextAsync(["Daycare", "Out-of-school care"]);
+        await kind.SelectOptionAsync("DayCare");
+        await Assertions.Expect(owner.GetByTestId("waitlist-group")).ToHaveTextAsync(["Daycare: 4 years and older (1 waiting)"]);
+        await OpenAsync(owner, "/app/audit");
+        await Assertions.Expect(owner.Locator("main")).ToContainTextAsync("Kind of care on the waitlist set: Noah Park");
+        await Assertions.Expect(owner.Locator("main")).ToContainTextAsync("Kind of care: Daycare");
+
+        // Rooms: every number with its section, closed until it is asked for.
+        await OpenAsync(owner, "/app/rooms");
+        var rules = owner.GetByTestId("room-rules");
+        await Assertions.Expect(rules.GetByRole(AriaRole.Table)).ToBeHiddenAsync();
+        await rules.GetByText("Alberta's rules for each age group").ClickAsync();
+        await Assertions.Expect(rules.GetByRole(AriaRole.Table)).ToBeVisibleAsync();
+        await Assertions.Expect(rules.GetByTestId("room-rule")).ToHaveCountAsync(8);
+        await Assertions.Expect(rules.GetByTestId("room-rule").Nth(2).Locator("td")).ToHaveTextAsync(
+            ["19 months to under 3 years", "1:6", "1:12", "12", "1 of 3 staff, 8:30 AM to 4:30 PM", "ss. 27(1), 27(2), 30(a)"]);
+        await Assertions.Expect(rules.GetByTestId("room-rule").Nth(5).Locator("td")).ToHaveTextAsync(
+            ["Out-of-school care", "1:15", "The same", "30", "1 of 4 staff", "ss. 27.1, 30.1(a)"]);
+        await Assertions.Expect(rules.GetByTestId("room-rules-source")).ToContainTextAsync("In force since February 1, 2021.");
+        await Assertions.Expect(rules.GetByRole(AriaRole.Link)).ToHaveAttributeAsync("href", "https://kings-printer.alberta.ca/documents/Regs/2008_143.pdf");
     }
 
     private async Task<IPage> SignedInPageAsync(string email)

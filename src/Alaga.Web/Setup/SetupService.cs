@@ -39,10 +39,13 @@ public sealed record RoomRow(
         : null;
 }
 
-/// <param name="AgeGroups">The age groups its rooms can have: those of its province's rules today.</param>
+/// <param name="Rules">Its province's rules today, one for each age group, in order.</param>
 public sealed record CentreRooms(
-    Guid CentreId, string CentreName, bool CanManage, IReadOnlyList<RoomRow> Rooms, string Province, IReadOnlyList<AgeGroup> AgeGroups)
+    Guid CentreId, string CentreName, bool CanManage, IReadOnlyList<RoomRow> Rooms, string Province, IReadOnlyList<RatioRule> Rules)
 {
+    /// <summary>The age groups its rooms can have: those of its province's rules today.</summary>
+    public IReadOnlyList<AgeGroup> AgeGroups { get; } = [.. Rules.Select(r => r.AgeGroup)];
+
     /// <summary>The age group a new room's form starts on: toddler where the province has it, otherwise its first.</summary>
     public AgeGroup UsualAgeGroup => AgeGroups.Contains(AgeGroup.Toddler) ? AgeGroup.Toddler : AgeGroups.FirstOrDefault();
 }
@@ -266,7 +269,7 @@ public sealed class SetupService(
                     room.RestPeriodStartsAt, room.RestPeriodMinutes, room.SleepCheckMinutes));
             }
             result.Add(new CentreRooms(
-                centre.Id, centre.Name, SetupAccess.CanManageRooms(user, centre.Id), rows, centre.Province, [.. inForce.Select(r => r.AgeGroup)]));
+                centre.Id, centre.Name, SetupAccess.CanManageRooms(user, centre.Id), rows, centre.Province, inForce));
         }
         return result;
     }

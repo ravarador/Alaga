@@ -265,6 +265,9 @@
   <data name="3 to under 4 years" xml:space="preserve">
     <value>3 à moins de 4 ans</value>
   </data>
+  <data name="4 or more hours in a row each day, for children who haven't started Grade 1." xml:space="preserve">
+    <value>4 heures de suite ou plus par jour, pour les enfants qui n'ont pas commencé la 1re année.</value>
+  </data>
   <data name="4 years and older" xml:space="preserve">
     <value>4 ans et plus</value>
   </data>
@@ -853,6 +856,9 @@
   <data name="Alberta time (East Kootenay and Golden)" xml:space="preserve">
     <value>Heure de l'Alberta (East Kootenay et Golden)</value>
   </data>
+  <data name="Alberta's rules for each age group" xml:space="preserve">
+    <value>Règles de l'Alberta pour chaque groupe d'âge</value>
+  </data>
   <data name="all" xml:space="preserve">
     <value>tout</value>
   </data>
@@ -1051,6 +1057,12 @@
   <data name="At a set time" xml:space="preserve">
     <value>À une heure précise</value>
   </data>
+  <data name="At Level 2 or higher" xml:space="preserve">
+    <value>Au niveau 2 ou plus</value>
+  </data>
+  <data name="At rest" xml:space="preserve">
+    <value>Au repos</value>
+  </data>
   <data name="At the limit: one more child needs another staff member or a smaller group." xml:space="preserve">
     <value>À la limite : un enfant de plus demande un autre membre du personnel ou un groupe plus petit.</value>
   </data>
@@ -1143,6 +1155,9 @@
   </data>
   <data name="Before 9 AM" xml:space="preserve">
     <value>Avant 9 h</value>
+  </data>
+  <data name="Before and after school, at lunch and when schools are closed, for children in kindergarten or school." xml:space="preserve">
+    <value>Avant et après l'école, à midi et quand les écoles sont fermées, pour les enfants à la maternelle ou à l'école.</value>
   </data>
   <data name="Being filled in; last saved {0}" xml:space="preserve">
     <value>En cours de remplissage; dernier enregistrement le {0}</value>
@@ -1450,6 +1465,9 @@
   <data name="Choose a document from the list." xml:space="preserve">
     <value>Choisissez un document dans la liste.</value>
   </data>
+  <data name="Choose a kind of care from the list." xml:space="preserve">
+    <value>Choisissez un type de garde dans la liste.</value>
+  </data>
   <data name="Choose a kind of staff and a qualification from the lists." xml:space="preserve">
     <value>Choisissez un type de personnel et une qualification dans les listes.</value>
   </data>
@@ -1566,6 +1584,9 @@
   </data>
   <data name="Choose the first day." xml:space="preserve">
     <value>Choisissez le premier jour.</value>
+  </data>
+  <data name="Choose the kind of care you'd like." xml:space="preserve">
+    <value>Choisissez le type de garde que vous souhaitez.</value>
   </data>
   <data name="Choose the kind of serious occurrence." xml:space="preserve">
     <value>Choisissez le type d'incident grave.</value>
@@ -2908,6 +2929,9 @@
   <data name="In a photo: {0}" xml:space="preserve">
     <value>Sur une photo : {0}</value>
   </data>
+  <data name="In force since {0}." xml:space="preserve">
+    <value>En vigueur depuis le {0}.</value>
+  </data>
   <data name="In preschool care only" xml:space="preserve">
     <value>En garde préscolaire seulement</value>
   </data>
@@ -3139,6 +3163,15 @@
   <data name="Kind" xml:space="preserve">
     <value>Type</value>
   </data>
+  <data name="Kind of care" xml:space="preserve">
+    <value>Type de garde</value>
+  </data>
+  <data name="Kind of care on the waitlist set: {0}" xml:space="preserve">
+    <value>Type de garde sur la liste d'attente fixé : {0}</value>
+  </data>
+  <data name="Kind of care: {0}" xml:space="preserve">
+    <value>Type de garde : {0}</value>
+  </data>
   <data name="Kind of serious occurrence" xml:space="preserve">
     <value>Type d'incident grave</value>
   </data>
@@ -3183,6 +3216,9 @@
   </data>
   <data name="Leaves" xml:space="preserve">
     <value>Part</value>
+  </data>
+  <data name="Less than 4 hours a day, for children from 19 months who haven't started Grade 1." xml:space="preserve">
+    <value>Moins de 4 heures par jour, pour les enfants de 19 mois et plus qui n'ont pas commencé la 1re année.</value>
   </data>
   <data name="Level 1 early childhood educator" xml:space="preserve">
     <value>Éducateur de la petite enfance de niveau 1</value>
@@ -3990,6 +4026,9 @@
   </data>
   <data name="Not in the photo, because not checked in today: {0}." xml:space="preserve">
     <value>Pas sur la photo, car pas arrivé aujourd'hui : {0}.</value>
+  </data>
+  <data name="Not known" xml:space="preserve">
+    <value>Non précisé</value>
   </data>
   <data name="Not needed before the new check, due by {0}: none is needed in a year with a check (s. 62(1)(b))." xml:space="preserve">
     <value>Non requise avant la nouvelle vérification, due au plus tard le {0} : aucune n'est requise l'année d'une vérification (alinéa 62(1)b)).</value>
@@ -5302,6 +5341,9 @@
   <data name="Schedule" xml:space="preserve">
     <value>Horaire</value>
   </data>
+  <data name="Schedule 1 of the Early Learning and Child Care Regulation, Alta. Reg. 143/2008 (PDF)" xml:space="preserve">
+    <value>Annexe 1 de l'Early Learning and Child Care Regulation, Alta. Reg. 143/2008 (PDF, en anglais)</value>
+  </data>
   <data name="Schedule the announcement" xml:space="preserve">
     <value>Programmer l'annonce</value>
   </data>
@@ -5316,6 +5358,9 @@
   </data>
   <data name="Seconds taken" xml:space="preserve">
     <value>Secondes</value>
+  </data>
+  <data name="Section" xml:space="preserve">
+    <value>Article</value>
   </data>
   <data name="See it on {0}'s page in Alaga." xml:space="preserve">
     <value>Voyez-la sur la page de {0} dans Alaga.</value>
@@ -6328,6 +6373,9 @@
   <data name="The instructions are longer than {0} characters." xml:space="preserve">
     <value>Les instructions comptent plus de {0} caractères.</value>
   </data>
+  <data name="The kind of care is the one the family chose on the inquiry form. Changing it moves the child to that kind of care's age group." xml:space="preserve">
+    <value>Le type de garde est celui que la famille a choisi dans le formulaire de demande. Si vous le changez, l'enfant passe dans le groupe d'âge de ce type de garde.</value>
+  </data>
   <data name="The last day can't be after today." xml:space="preserve">
     <value>Le dernier jour ne peut pas être après aujourd'hui.</value>
   </data>
@@ -6486,6 +6534,9 @@
   </data>
   <data name="the room" xml:space="preserve">
     <value>la salle</value>
+  </data>
+  <data name="The same" xml:space="preserve">
+    <value>Le même</value>
   </data>
   <data name="The same child is on line {0}." xml:space="preserve">
     <value>Le même enfant est à la ligne {0}.</value>
@@ -7932,6 +7983,9 @@
   </data>
   <data name="{0} isn't checked in today, so their report isn't open." xml:space="preserve">
     <value>{0} n'est pas arrivé aujourd'hui, son rapport n'est donc pas ouvert.</value>
+  </data>
+  <data name="{0} isn't for a child of that age on the day you'd start. Choose another kind of care, or check the dates." xml:space="preserve">
+    <value>{0} : un enfant de cet âge n'y est pas admis le jour où vous commenceriez. Choisissez un autre type de garde, ou vérifiez les dates.</value>
   </data>
   <data name="{0} isn't in the week of {1}." xml:space="preserve">
     <value>{0} n'est pas dans la semaine du {1}.</value>

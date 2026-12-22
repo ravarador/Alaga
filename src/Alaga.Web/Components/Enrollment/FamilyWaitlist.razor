@@ -1,6 +1,7 @@
 @page "/waitlist/{Token}"
 @attribute [ExcludeFromInteractiveRouting]
 @using System.Globalization
+@using Alaga.Data.Rules
 @using Alaga.Web.Enrollment
 @inject WaitlistService Waitlists
 
@@ -30,6 +31,10 @@
     {
         <h1>@L["Your child's place at {0}", position.CentreName]</h1>
         <p class="asked">@L["Care asked for from {0}.", Dates.Format(position.WantedStartDate, "MMMM d, yyyy")]</p>
+        @if (position.Program is { } program)
+        {
+            <p class="asked" data-testid="waitlist-program">@L["Kind of care: {0}", AgeGroupNames.Program(program)]</p>
+        }
         @if (position.Position is { } place)
         {
             <p class="place" data-testid="waitlist-position">
