@@ -73,26 +73,28 @@ public class MonthlyClaimScreenTests(AspireAppFixture fixture) : IAsyncLifetime
 
         // A name in that list opens the days behind the hours, and the missed check-out is added by hand.
         await page.GetByTestId("claim-checks").GetByRole(AriaRole.Button, new() { Name = "Mayumi Ito" }).ClickAsync();
-        var person = page.GetByTestId("claim-person");
-        await Assertions.Expect(person).ToBeFocusedAsync();
-        await Assertions.Expect(person.GetByTestId("claim-day")).ToHaveCountAsync(days.Count);
-        await Assertions.Expect(person.GetByTestId("claim-day").First).ToContainTextAsync("Never checked out, so not counted.");
-        await person.GetByRole(AriaRole.Button, new() { Name = "Record the hours" }).ClickAsync();
-        await Assertions.Expect(person.GetByTestId("claim-hours-problems").GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["Enter the hours.", "Say why."]);
-        await AddHoursAsync(person, "7.75", "Left at 3:45 PM");
-        await Assertions.Expect(person.GetByTestId("claim-person-status")).ToHaveTextAsync("Added 7.75 h.");
-        await Assertions.Expect(person.GetByTestId("claim-by-hand-entry")).ToContainTextAsync("Hours attended, 7.75 h: Left at 3:45 PM Recorded by Test Claimcalgary-owner on ");
+        // Each panel is found by its person's name: just after a click, the one opened before can still be there.
+        ILocator Panel(string of) => page.GetByRole(AriaRole.Region, new() { Name = of, Exact = true });
+        var (maya, grace) = (Panel("Mayumi Ito"), Panel("Grace Mensah"));
+        await Assertions.Expect(maya).ToBeFocusedAsync();
+        await Assertions.Expect(maya.GetByTestId("claim-day")).ToHaveCountAsync(days.Count);
+        await Assertions.Expect(maya.GetByTestId("claim-day").First).ToContainTextAsync("Never checked out, so not counted.");
+        await maya.GetByRole(AriaRole.Button, new() { Name = "Record the hours" }).ClickAsync();
+        await Assertions.Expect(maya.GetByTestId("claim-hours-problems").GetByRole(AriaRole.Listitem)).ToHaveTextAsync(["Enter the hours.", "Say why."]);
+        await AddHoursAsync(maya, "7.75", "Left at 3:45 PM");
+        await Assertions.Expect(maya.GetByTestId("claim-person-status")).ToHaveTextAsync("Added 7.75 h.");
+        await Assertions.Expect(maya.GetByTestId("claim-by-hand-entry")).ToContainTextAsync("Hours attended, 7.75 h: Left at 3:45 PM Recorded by Test Claimcalgary-owner on ");
         await Assertions.Expect(page.GetByTestId("claim-child-hours")).ToHaveTextAsync(Hours(attended + 7.75m));
 
         // The educator's wage, from the first of the month.
         await page.GetByRole(AriaRole.Button, new() { Name = "Days and wage for Grace Mensah" }).ClickAsync();
-        await Assertions.Expect(person).ToHaveCountAsync(1);
-        await Assertions.Expect(person.GetByTestId("claim-no-wage")).ToHaveTextAsync("None recorded.");
-        await person.GetByRole(AriaRole.Button, new() { Name = "Record the wage" }).ClickAsync();
-        await Assertions.Expect(person.GetByTestId("claim-wage-problems")).ToHaveTextAsync("Enter the hourly wage.");
-        await person.GetByLabel("Dollars an hour").FillAsync("21.50");
-        await person.GetByRole(AriaRole.Button, new() { Name = "Record the wage" }).ClickAsync();
-        await Assertions.Expect(person.GetByTestId("claim-person-status")).ToHaveTextAsync($"Recorded $21.50 an hour from {ClaimCalendar.Day(month)}.");
+        await Assertions.Expect(grace.GetByTestId("claim-no-wage")).ToHaveTextAsync("None recorded.");
+        await Assertions.Expect(page.GetByTestId("claim-person")).ToHaveCountAsync(1);
+        await grace.GetByRole(AriaRole.Button, new() { Name = "Record the wage" }).ClickAsync();
+        await Assertions.Expect(grace.GetByTestId("claim-wage-problems")).ToHaveTextAsync("Enter the hourly wage.");
+        await grace.GetByLabel("Dollars an hour").FillAsync("21.50");
+        await grace.GetByRole(AriaRole.Button, new() { Name = "Record the wage" }).ClickAsync();
+        await Assertions.Expect(grace.GetByTestId("claim-person-status")).ToHaveTextAsync($"Recorded $21.50 an hour from {ClaimCalendar.Day(month)}.");
         await Assertions.Expect(page.GetByTestId("claim-educator-wage")).ToHaveTextAsync("$21.50");
         await Assertions.Expect(page.GetByTestId("claim-check-text")).ToHaveTextAsync(["Never checked out, so not counted"]);
 
@@ -103,9 +105,9 @@ public class MonthlyClaimScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("claim-unchanged")).ToHaveTextAsync("Nothing has changed since.");
         await Assertions.Expect(page.GetByTestId("claim-checks").GetByRole(AriaRole.Heading)).ToHaveTextAsync("Still to check");
         await page.GetByRole(AriaRole.Button, new() { Name = "Days for Mayumi Ito" }).ClickAsync();
-        await person.GetByLabel("Add or take off").SelectOptionAsync("off");
-        await AddHoursAsync(person, "0.75", "Left at 3:00 PM");
-        await Assertions.Expect(person.GetByTestId("claim-person-status")).ToHaveTextAsync("Took 0.75 h off.");
+        await maya.GetByLabel("Add or take off").SelectOptionAsync("off");
+        await AddHoursAsync(maya, "0.75", "Left at 3:00 PM");
+        await Assertions.Expect(maya.GetByTestId("claim-person-status")).ToHaveTextAsync("Took 0.75 h off.");
         await Assertions.Expect(page.GetByTestId("claim-change")).ToHaveTextAsync(
             $"Mayumi Ito: hours attended were {ClaimCalendar.DecimalHours((int)((attended + 7.75m) * 60))}, now {ClaimCalendar.DecimalHours((attended + 7) * 60)}");
         await Assertions.Expect(page.GetByTestId("claim-changes")).ToContainTextAsync($"ask for an adjustment in the portal by {ClaimCalendar.Day(ClaimCalendar.AdjustBy(today))}.");
@@ -117,9 +119,9 @@ public class MonthlyClaimScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByTestId("billing-claim").ClickAsync();
         await Assertions.Expect(page.GetByTestId("claim-heading")).ToHaveTextAsync($"Claimcalgary Main: {name}");
         await page.GetByRole(AriaRole.Button, new() { Name = "Days for Mayumi Ito" }).ClickAsync();
-        await person.GetByRole(AriaRole.Button, new() { Name = "Remove Hours attended, -0.75 h: Left at 3:00 PM" }).ClickAsync();
-        await person.GetByTestId("confirm-remove").ClickAsync();
-        await Assertions.Expect(person.GetByTestId("claim-person-status")).ToHaveTextAsync("Removed: Hours attended, -0.75 h: Left at 3:00 PM");
+        await maya.GetByRole(AriaRole.Button, new() { Name = "Remove Hours attended, -0.75 h: Left at 3:00 PM" }).ClickAsync();
+        await maya.GetByTestId("confirm-remove").ClickAsync();
+        await Assertions.Expect(maya.GetByTestId("claim-person-status")).ToHaveTextAsync("Removed: Hours attended, -0.75 h: Left at 3:00 PM");
         await Assertions.Expect(page.GetByTestId("claim-unchanged")).ToBeVisibleAsync();
 
         // Marked by mistake: it is to be sent again, unless the centre sends no claims.
