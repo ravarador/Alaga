@@ -88,6 +88,10 @@
 
     private async Task SaveAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         problem = null;
         if (!TimeOnly.TryParseExact(when, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
         {

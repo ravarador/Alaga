@@ -99,6 +99,10 @@
 
     private async Task SaveAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         problem = null;
         if (Authorizations.FirstOrDefault(m => m.Id == chosen) is not { } authorization)
         {

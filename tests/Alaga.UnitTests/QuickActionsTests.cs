@@ -22,6 +22,8 @@ public class QuickActionsTests
         "Child.razor ChangeAsync",
         // The waitlist's lists come here too, and the page already shows what was chosen. Its buttons look first.
         "Enrollment.razor RunAsync",
+        // Registering the tablet loads the lock screen while it is still busy.
+        "AppShell.razor LoadLockScreenAsync",
     ];
 
     [Fact]
@@ -65,11 +67,11 @@ public class QuickActionsTests
     [Fact]
     public void EveryButtonThatSaves_IgnoresASecondClick()
     {
-        var pages = Path.Combine(SourceFolder(), "Alaga.Web", "Components");
+        string[] folders = [Path.Combine(SourceFolder(), "Alaga.Web", "Components"), Path.Combine(SourceFolder(), "Alaga.Shared", "Classroom")];
         var method = new Regex(@"\n    (?:private|protected|public|internal)[^\n;=]*?\b(?<name>\w+)\([^\n]*\n    \{\n(?<body>.*?)\n    \}\n", RegexOptions.Singleline);
-        var busy = new Regex(@"\b(?<flag>busy|sending) = true;");
+        var busy = new Regex(@"\b(?<flag>busy|sending|savingPhoto|savingObservation) = true;");
         var (guarded, unguarded) = (0, new List<string>());
-        foreach (var file in Directory.EnumerateFiles(pages, "*.razor", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var file in folders.SelectMany(f => Directory.EnumerateFiles(f, "*.razor", SearchOption.AllDirectories)).Order(StringComparer.Ordinal))
         {
             foreach (Match found in method.Matches(File.ReadAllText(file).ReplaceLineEndings("\n")))
             {

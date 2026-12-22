@@ -183,8 +183,15 @@
 
     private string? NameOf(Guid childId) => State.Day.Children.FirstOrDefault(c => c.Id == childId)?.Name;
 
+    // The panel changes a moment after a tap, so a second one can still reach the same button: each of
+    // these does its work only while the panel still asks for it.
+
     private async Task RemovePhotoAsync(Guid photoId)
     {
+        if (removingPhoto != photoId)
+        {
+            return;
+        }
         removingPhoto = null;
         await OnRemovePhoto.InvokeAsync(photoId);
     }
@@ -240,6 +247,10 @@
     /// </summary>
     private async Task CorrectAsync(ReportEntryRecord entry, SleepPosition? position)
     {
+        if (correcting != entry.Id)
+        {
+            return;
+        }
         var reason = correctionReason?.Trim();
         if (string.IsNullOrEmpty(reason))
         {
@@ -257,6 +268,10 @@
 
     private async Task SaveAsync(ReportEntryRecord entry)
     {
+        if (!adding && changing is null)
+        {
+            return;
+        }
         adding = false;
         changing = null;
         await OnRecord.InvokeAsync(entry);
@@ -265,6 +280,10 @@
 
     private async Task RemoveAsync(ReportEntryRecord entry)
     {
+        if (removing != entry.Id)
+        {
+            return;
+        }
         removing = null;
         await OnRecord.InvokeAsync(new ReportEntryRecord(Guid.Empty, Child.Id, ReportEntryKind.Removed, Now, Now, entry.Id));
         entries = State.ReportFor(Child.Id);

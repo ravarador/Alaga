@@ -87,6 +87,10 @@
 
     private async Task SendAsync()
     {
+        if (sending)
+        {
+            return;
+        }
         problem = null;
         var text = reply?.Trim();
         if (string.IsNullOrEmpty(text))

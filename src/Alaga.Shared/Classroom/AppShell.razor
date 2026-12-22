@@ -190,6 +190,10 @@
 
     private async Task SignInAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         error = null;
         notice = null;
         if (TabletSetup.ParseSite(siteText) is not { } site)
@@ -229,6 +233,10 @@
 
     private async Task RegisterAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         error = null;
         if (centreId is not { } centre)
         {
@@ -304,6 +312,10 @@
 
     private async Task UnlockAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         error = null;
         if (Device.Tablet is not { } tablet || lockScreen is null)
         {

@@ -162,6 +162,7 @@ else
             <div class="sign-in">
                 <label for="staff-sign-in">@Words.Of("Staff member")</label>
                 <select id="staff-sign-in" @bind="staffToSignIn">
+                    <option value="">@Words.Of("Choose a person")</option>
                     @foreach (var member in others)
                     {
                         <option value="@member.Id">@member.Name@(state.RoomOf(member.Id) is { } elsewhere ? " " + Words.Of("(in {0})", state.Room(elsewhere)?.Name) : "")</option>
@@ -357,6 +358,9 @@ else
 
     /// <summary>How often an idle screen shows sleep checks again, so one falling due or late shows by itself.</summary>
     private static readonly TimeSpan SleepCheckRefresh = TimeSpan.FromSeconds(15);
+
+    /// <summary>A second sleep check this soon, with no position to choose, is the same look at the child tapped twice.</summary>
+    private static readonly TimeSpan SameSleepCheck = TimeSpan.FromSeconds(10);
     private Guid? checkingOut;
     private Guid? reportFor;
     private Guid? messagesFor;
@@ -420,11 +424,11 @@ else
             else
             {
                 state.Replace(day, loadStarted);
+                KeepStaffChoice();
             }
             loadError = null;
             offline = false;
             loadedAt = now;
-            SetStaffDefault();
             await SaveDayCopyAsync(day, now);
             QueueChanged();
         }
@@ -440,7 +444,6 @@ else
                 Start(copy, saved);
                 loadError = null;
                 loadedAt = saved.LoadedAtUtc ?? Time.GetUtcNow();
-                SetStaffDefault();
                 Offline();
             }
             else
@@ -475,6 +478,7 @@ else
         selectedRoomId = (day.UnlockedBy is { } me ? state.RoomOf(me) : null)
             ?? day.Rooms.FirstOrDefault()?.Id ?? Guid.Empty;
         sendRestored = saved is not null && state.Restore(saved.Queue) > 0;
+        OfferWhoUnlocked();
     }
 
     /// <summary>The connection is down: the ratio notice says so, and the screen tries again after <see cref="RetryAfter"/>.</summary>
@@ -596,27 +600,31 @@ else
         medicationFor = null;
         message = null;
         moveTo = null;
-        SetStaffDefault();
+        KeepStaffChoice();
+        if (staffToSignIn is null)
+        {
+            OfferWhoUnlocked();
+        }
     }
 
-    /// <summary>The staff list offers the person who unlocked the tablet first, when they aren't in this room.</summary>
-    private void SetStaffDefault()
+    /// <summary>
+    /// When the screen or another room opens, the staff list offers the person who unlocked the tablet,
+    /// unless they are in this room. It offers nobody else, and nobody after a sign-in: a second tap on
+    /// "Sign in" would sign that person in too, and the ratio would count someone who isn't there.
+    /// </summary>
+    private void OfferWhoUnlocked() =>
+        staffToSignIn = state!.Day.UnlockedBy is { } me && CanSignIn(me) ? me : null;
+
+    /// <summary>The person chosen stays chosen, unless they are in this room by now.</summary>
+    private void KeepStaffChoice()
     {
-        if (state is null)
-        {
-            return;
-        }
-        var others = state.Day.Staff.Where(s => state.RoomOf(s.Id) != selectedRoomId).Select(s => s.Id).ToList();
-        if (staffToSignIn is { } chosen && others.Contains(chosen))
-        {
-            return;
-        }
-        staffToSignIn = state.Day.UnlockedBy is { } me && others.Contains(me) ? me : others.FirstOrDefault();
-        if (staffToSignIn == Guid.Empty)
+        if (staffToSignIn is { } chosen && !CanSignIn(chosen))
         {
             staffToSignIn = null;
         }
     }
+
+    private bool CanSignIn(Guid staffId) => state!.Staff(staffId) is not null && state.RoomOf(staffId) != selectedRoomId;
 
     private void Toggle(Guid childId, ChangeEventArgs e)
     {
@@ -630,8 +638,15 @@ else
         }
     }
 
+    // From here on, what a button does first looks at whether it was done already. The screen changes a
+    // moment after a tap, so a second one, meant or not, can still reach the same button.
+
     private void CheckIn(ClassroomChild child, ClassroomRoom room)
     {
+        if (state!.Presence.Children.GetValueOrDefault(child.Id) is { Status: ChildStatus.Present })
+        {
+            return;
+        }
         Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, Time.GetUtcNow(), ChildId: child.Id, RoomId: room.Id));
         message = null;
     }
@@ -755,11 +770,20 @@ else
             choosingPosition = child.Id;
             return;
         }
+        if (state!.ReportFor(child.Id).LastOrDefault(e => e.Kind == ReportEntryKind.SleepCheck) is { } last
+            && (Time.GetUtcNow() - last.OccurredAtUtc).Duration() < SameSleepCheck)
+        {
+            return;
+        }
         RecordSleepCheck(child, null);
     }
 
     private void RecordSleepCheck(ClassroomChild child, SleepPosition? position)
     {
+        if (position is not null && choosingPosition != child.Id)
+        {
+            return;
+        }
         choosingPosition = null;
         var now = Time.GetUtcNow();
         RecordReport(new ReportEntryRecord(Guid.Empty, child.Id, ReportEntryKind.SleepCheck, now, now, Position: position), child.Id);
@@ -779,6 +803,10 @@ else
     /// <summary>The same entry for each selected child whose report is open: a nap for five at once.</summary>
     private void RecordForSelected(ReportEntryRecord entry, ClassroomRoom room)
     {
+        if (!bulkReport)
+        {
+            return;
+        }
         var (todo, skipped) = Split(row => state!.ReportIsOpen(row.Child.Id), room);
         foreach (var row in todo)
         {
@@ -798,6 +826,10 @@ else
     /// <summary>The child goes home with someone on their pickup list (task 7).</summary>
     private void Release(ClassroomChild child, PickupPerson person)
     {
+        if (checkingOut != child.Id)
+        {
+            return;
+        }
         Record(new ClassroomEntry(
             Guid.NewGuid(), AttendanceKind.ChildCheckedOut, Time.GetUtcNow(), ChildId: child.Id, PickedUpBy: person.ContactId));
         checkingOut = null;
@@ -806,6 +838,10 @@ else
 
     private void CheckInSelected(ClassroomRoom room)
     {
+        if (selected.Count == 0)
+        {
+            return;
+        }
         var (todo, skipped) = Split(row => !row.IsPresent, room);
         foreach (var row in todo)
         {
@@ -816,6 +852,10 @@ else
 
     private void MarkSelectedAbsent()
     {
+        if (selected.Count == 0)
+        {
+            return;
+        }
         var room = state!.Room(selectedRoomId)!;
         var (todo, skipped) = Split(row => !row.IsPresent, room);
         var note = string.IsNullOrWhiteSpace(absentReason) ? null : absentReason.Trim();
@@ -829,6 +869,10 @@ else
 
     private void MoveSelected(ClassroomRoom room)
     {
+        if (selected.Count == 0)
+        {
+            return;
+        }
         if (moveTo is not { } targetId || state!.Room(targetId) is not { } target)
         {
             message = Words.Of("Choose the room to move them to.");
@@ -850,16 +894,17 @@ else
         }
         Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedIn, Time.GetUtcNow(), StaffMemberId: staffId, RoomId: room.Id));
         staffToSignIn = null;
-        SetStaffDefault();
     }
 
     private void SignOut(ClassroomStaff member)
     {
+        if (state!.RoomOf(member.Id) is null)
+        {
+            return;
+        }
         Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedOut, Time.GetUtcNow(), StaffMemberId: member.Id));
-        SetStaffDefault();
     }
 
-    /// <summary>The selected children an action applies to, and how many it skips; the selection then clears.</summary>
     private void TogglePhotoForm()
     {
         photoForm = !photoForm;
@@ -883,6 +928,10 @@ else
     /// </summary>
     private async Task SaveObservationAsync(ObservationForm.ObservationDraft draft, ClassroomRoom room)
     {
+        if (savingObservation || !observationForm)
+        {
+            return;
+        }
         var children = state!.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).Select(r => r.Child).ToList();
         if (children.Count == 0)
         {
@@ -937,6 +986,10 @@ else
     /// </summary>
     private async Task SavePhotoAsync((byte[] Image, string? Caption) photo, ClassroomRoom room)
     {
+        if (savingPhoto || !photoForm)
+        {
+            return;
+        }
         var children = state!.ChildrenFor(room.Id)
             .Where(r => selected.Contains(r.Child.Id) && state.ReportIsOpen(r.Child.Id))
             .Select(r => r.Child)
@@ -996,6 +1049,7 @@ else
         }
     }
 
+    /// <summary>The selected children an action applies to, and how many it skips; the selection then clears.</summary>
     private (List<ChildRow> Todo, int Skipped) Split(Func<ChildRow, bool> applies, ClassroomRoom room)
     {
         var rows = state!.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
