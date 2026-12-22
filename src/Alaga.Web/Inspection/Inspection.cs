@@ -72,9 +72,16 @@ public sealed record InspectionDashboard(
 
     public IReadOnlyList<CheckOutGap> NotCheckedOut { get; init; } = [];
 
+    /// <summary>
+    /// Children whose portable emergency record lacks something, or null where the province asks for
+    /// no such record (<see cref="EmergencyRecordRules"/>).
+    /// </summary>
+    public IReadOnlyList<EmergencyGap>? EmergencyRecords { get; init; }
+
     /// <summary>Everything found: each line the page lists, and each flag of a staff member.</summary>
     public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + Staffing.Count + RoomsWithoutInterval.Count + SleepGaps.Count
-        + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + Occurrences.Count + Drills.Count + Hazards.Count + NotCheckedOut.Count;
+        + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + Occurrences.Count + Drills.Count + Hazards.Count + NotCheckedOut.Count
+        + (EmergencyRecords?.Count ?? 0);
 }
 
 /// <summary>
@@ -104,7 +111,9 @@ public sealed record InspectionDashboard(
 /// <para>
 /// The sections above are for Ontario. In another province the dashboard leaves out what only
 /// Ontario asks for: the documents (<see cref="LooksAtDocuments"/>), immunization records
-/// (<see cref="ImmunizationRules.IsRequired"/>), serious occurrences and hazards.
+/// (<see cref="ImmunizationRules.IsRequired"/>), serious occurrences and hazards. In Alberta it adds
+/// the children whose portable emergency record lacks something, among those who have started
+/// (<see cref="EmergencyRecordRules"/>).
 /// </para>
 /// </summary>
 public static class InspectionRules
@@ -437,6 +446,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
         var drillLog = await new DrillService(dbFactory, currentUser, time).LogAsync(centreId, cancellationToken);
         var drills = drillLog is null ? [] : InspectionRules.DrillGaps(drillLog.Statuses, from, to);
         var hazards = HazardRules.AppliesIn(centre.Province) ? await HazardGapsAsync(db, centreId, today, cancellationToken) : [];
+        var emergencyRecords = await new EmergencyRecordService(dbFactory, currentUser, time).ForCentreAsync(centreId, cancellationToken);
         var notCheckedOut = await CheckOutGapsAsync(db, centreId, zone, fromUtc, untilUtc < todayUtc ? untilUtc : todayUtc, roomNames, NameOf, cancellationToken);
 
         return new InspectionDashboard(
@@ -452,6 +462,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             Drills = drills,
             Hazards = hazards,
             NotCheckedOut = notCheckedOut,
+            EmergencyRecords = emergencyRecords?.Gaps.Where(g => g.StartsOn is null).ToList(),
         };
     }
 

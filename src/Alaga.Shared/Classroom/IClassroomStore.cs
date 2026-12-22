@@ -97,6 +97,7 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="DayIncidents">The incident reports of the day, in the order they happened (Milestone 1.6, task 1).</param>
 /// <param name="DayMedications">Each child's medication authorizations that cover the day and aren't ended (Milestone 1.6, task 5).</param>
 /// <param name="DayDoses">The doses given that day, in the order they were given (Milestone 1.6, task 5).</param>
+/// <param name="EmergencyRecords">Every child's emergency record, where the centre's province asks for a portable one (Alberta plan, task 8); null elsewhere, and in a copy made before that.</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
@@ -104,7 +105,7 @@ public sealed record ClassroomDay(
     IReadOnlyList<ReportEntryRecord>? Reports = null, IReadOnlyList<MenuMeal>? Menu = null,
     IReadOnlyList<ClassroomPhoto>? DayPhotos = null, IReadOnlyDictionary<Guid, int>? Unread = null,
     IReadOnlyList<IncidentRecord>? DayIncidents = null, IReadOnlyList<ClassroomMedication>? DayMedications = null,
-    IReadOnlyList<MedicationDoseRecord>? DayDoses = null)
+    IReadOnlyList<MedicationDoseRecord>? DayDoses = null, IReadOnlyList<EmergencyRecord>? EmergencyRecords = null)
 {
     public IReadOnlyList<IncidentRecord> Incidents => DayIncidents ?? [];
 

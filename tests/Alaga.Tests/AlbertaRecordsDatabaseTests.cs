@@ -28,7 +28,7 @@ namespace Alaga.Tests;
 [Collection(AspireAppCollection.Name)]
 public class AlbertaRecordsDatabaseTests(AspireAppFixture fixture)
 {
-    // Monday, December 14, 2026, 10:00 AM in Calgary (MST, UTC-7) and noon in Toronto.
+    // Monday, December 14, 2026, 11:00 AM in Calgary (UTC-6 all year since 2026) and noon in Toronto.
     private static readonly DateTimeOffset Now = new(2026, 12, 14, 17, 0, 0, TimeSpan.Zero);
 
     private static readonly DateOnly Today = new(2026, 12, 14);
@@ -106,6 +106,22 @@ public class AlbertaRecordsDatabaseTests(AspireAppFixture fixture)
 
     private DocumentService Documents(ClaimsPrincipal user) =>
         new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, new FixedTime(Now), Family(user));
+
+    [Fact]
+    public async Task AChildOfThirteen_CanBeAddedInAlberta_ForASpecialNeed_AndNotInOntario()
+    {
+        var place = await SavedPlaceAsync("Alberta ages");
+        var children = Children(Owner(place));
+        ChildInput Born(CentrePlace at, DateOnly day) => new(at.Centre.Id, null, "Ira", "Santos", null, day, null);
+
+        var ira = await children.AddChildAsync(Born(place.Calgary, Today.AddYears(-14).AddDays(1)));
+
+        Assert.Equal("13 years 11 months", (await children.LoadChildAsync(ira))!.AgeText);
+        Assert.Equal("Child care is for children under 13, or under 14 with a special need. Check the date of birth.",
+            (await Assert.ThrowsAsync<ChildrenRefusedException>(() => children.AddChildAsync(Born(place.Calgary, Today.AddYears(-14))))).Message);
+        Assert.Equal("Child care is for children under 13. Check the date of birth.",
+            (await Assert.ThrowsAsync<ChildrenRefusedException>(() => children.AddChildAsync(Born(place.Toronto, Today.AddYears(-13))))).Message);
+    }
 
     [Fact]
     public async Task ObservationsAndPlans_AreTaggedWithFlightsGoals_OrWithNone()
@@ -228,9 +244,11 @@ public class AlbertaRecordsDatabaseTests(AspireAppFixture fixture)
         var calgary = (await Inspections(place).DashboardAsync(place.Calgary.Centre.Id, Today.AddDays(-7), Today))!;
         var toronto = (await Inspections(place).DashboardAsync(place.Toronto.Centre.Id, Today.AddDays(-7), Today))!;
         Assert.Equal((Provinces.Ontario, 1, 2, 3), (toronto.Province, toronto.Immunizations.Count, toronto.DocumentsMissing.Count, toronto.Count));
-        // Calgary's one gap is the supervisor it hasn't recorded yet.
-        Assert.Equal((Provinces.Alberta, 0, 0, 1), (calgary.Province, calgary.Immunizations.Count, calgary.DocumentsMissing.Count, calgary.Count));
+        // Calgary's two gaps are the supervisor it hasn't recorded yet, and Maya's emergency record.
+        Assert.Equal((Provinces.Alberta, 0, 0, 2), (calgary.Province, calgary.Immunizations.Count, calgary.DocumentsMissing.Count, calgary.Count));
         Assert.StartsWith("No program supervisor at Level 3 is on staff.", Assert.Single(calgary.Staffing).Text, StringComparison.Ordinal);
+        Assert.Equal("Missing: a parent's phone number; an emergency contact who isn't a parent.", Assert.Single(calgary.EmergencyRecords!).Text);
+        Assert.Null(toronto.EmergencyRecords);
 
         // A handbook is any centre's to publish; the program statement is Ontario's.
         Assert.Equal(["Choose a document from the list."],
@@ -244,7 +262,7 @@ public class AlbertaRecordsDatabaseTests(AspireAppFixture fixture)
         Assert.Equal([DocumentKind.ProgramStatement], toronto.DocumentsMissing);
         Assert.Equal(place.Toronto.Child.Id, Assert.Single(toronto.DocumentsUnsigned).ChildId);
         calgary = (await Inspections(place).DashboardAsync(place.Calgary.Centre.Id, Today.AddDays(-7), Today))!;
-        Assert.Equal((0, 0, 1), (calgary.DocumentsMissing.Count, calgary.DocumentsUnsigned.Count, calgary.Count));
+        Assert.Equal((0, 0, 2), (calgary.DocumentsMissing.Count, calgary.DocumentsUnsigned.Count, calgary.Count));
         var handbook = Assert.Single((await documents.ForCentreAsync(place.Calgary.Centre.Id)).Current);
         Assert.Equal((0, 1), (handbook.Signed, handbook.Families.Count));
 

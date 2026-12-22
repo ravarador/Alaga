@@ -169,6 +169,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/tablet", Visitor.Tablet, Shows: "Ann Low"),
         new("/tablet/home", Visitor.Tablet, Shows: "Ava Lind", Presses:
         [
+            new("[data-testid=emergency-panel]", "Emergency records"),
             new("[data-testid=report]", "Report for {0}", "Ava Lind"), new("[data-testid=incident-form]", "Log an incident for {0}", "Ava Lind"),
             new("[data-testid=medication-form]", "Medication for {0}", "Ava Lind"), new("[data-testid=check-out]", "Check out {0}", "Ava Lind"),
         ]),
@@ -213,7 +214,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                             await ReadAsync(page, $"{name}, after \"{button}\"");
                         }
                         foreach (var link in (await page.EvaluateAsync<string[]>(EveryLink))
-                            .Where(link => link.StartsWith("/app/safety/", StringComparison.Ordinal) && !link.StartsWith("/app/safety/roll-calls/", StringComparison.Ordinal)))
+                            .Where(link => link.StartsWith("/app/safety/", StringComparison.Ordinal)
+                                && !link.StartsWith("/app/safety/roll-calls/", StringComparison.Ordinal) && !link.StartsWith("/app/safety/emergency-records/", StringComparison.Ordinal)))
                         {
                             problems.Add($"{name}: links to {link}, which an Alberta centre doesn't have");
                         }
@@ -226,13 +228,20 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                 }
                 if (who is Visitor.Owner)
                 {
-                    // The room's records for an inspector. The families' enrollment forms are read by ProvinceWordingTests.
-                    var response = await page.Context.APIRequest.GetAsync(WebUrl($"/app/inspection/rooms/{calgary.RoomId}/pack.pdf?from={Today.AddDays(-7):yyyy-MM-dd}&to={Today:yyyy-MM-dd}"));
-                    Assert.True(response.Ok, $"The room's records: {response.Status}");
-                    using var document = PdfDocument.Open(await response.BodyAsync());
-                    var text = string.Join(" ", document.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
-                    Assert.Contains("Ava Lind", text);
-                    Look([text], $"{who}, {language}, the room's records");
+                    // The room's records for an inspector, and the emergency sheets. The families' enrollment forms are read by ProvinceWordingTests.
+                    foreach (var (name, path) in new[]
+                    {
+                        ("the room's records", $"/app/inspection/rooms/{calgary.RoomId}/pack.pdf?from={Today.AddDays(-7):yyyy-MM-dd}&to={Today:yyyy-MM-dd}"),
+                        ("the emergency sheets", $"/app/safety/emergency-records/{calgary.Organisation.CentreId}.pdf"),
+                    })
+                    {
+                        var response = await page.Context.APIRequest.GetAsync(WebUrl(path));
+                        Assert.True(response.Ok, $"{name}: {response.Status}");
+                        using var document = PdfDocument.Open(await response.BodyAsync());
+                        var text = string.Join(" ", document.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+                        Assert.Contains("Ava Lind", text);
+                        Look([text], $"{who}, {language}, {name}");
+                    }
                 }
                 await page.Context.CloseAsync();
             }));

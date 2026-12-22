@@ -54,7 +54,7 @@ public class ChildImportFileTests
 
     private static readonly string Header = string.Join(",", ChildImportFile.Columns);
 
-    private static ImportedFile Read(string text) => ChildImportFile.Read(Encoding.UTF8.GetBytes(text), Today);
+    private static ImportedFile Read(string text, string province = Provinces.Ontario) => ChildImportFile.Read(Encoding.UTF8.GetBytes(text), Today, province);
 
     private static string Row(params (string Column, string Value)[] cells) =>
         string.Join(",", ChildImportFile.Columns.Select(c => cells.FirstOrDefault(x => x.Column == c).Value ?? ""));
@@ -62,7 +62,7 @@ public class ChildImportFileTests
     [Fact]
     public void TheTemplate_ReadsBackAsOneGoodChild()
     {
-        var file = ChildImportFile.Read(Encoding.UTF8.GetBytes(ChildImportFile.Template()), Today);
+        var file = ChildImportFile.Read(Encoding.UTF8.GetBytes(ChildImportFile.Template()), Today, Provinces.Ontario);
 
         Assert.Null(file.Error);
         var row = Assert.Single(file.Rows);
@@ -81,7 +81,7 @@ public class ChildImportFileTests
     [Fact]
     public void TheSampleSpreadsheet_HasFortyGoodChildrenInFourRooms()
     {
-        var file = ChildImportFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestData", "sample-children-40.csv")), Today);
+        var file = ChildImportFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestData", "sample-children-40.csv")), Today, Provinces.Ontario);
 
         Assert.Null(file.Error);
         Assert.Equal(40, file.Rows.Count);
@@ -156,6 +156,19 @@ public class ChildImportFileTests
     }
 
     [Fact]
+    public void AnAlbertaCentresChildOfThirteen_IsRead_ForASpecialNeed()
+    {
+        var text = string.Join("\n", Header,
+            Row(("First name", "Ira"), ("Last name", "Test"), ("Date of birth", "2013-06-01")),
+            Row(("First name", "Uma"), ("Last name", "Test"), ("Date of birth", "2012-06-01")));
+
+        Assert.Equal(
+            [[], ["Child care is for children under 13, or under 14 with a special need. Check the date of birth."]],
+            Read(text, Provinces.Alberta).Rows.Select(r => r.Problems));
+        Assert.All(Read(text).Rows, r => Assert.Equal(["Child care is for children under 13. Check the date of birth."], r.Problems));
+    }
+
+    [Fact]
     public void SeveralAllergies_SplitOnSemicolons_AndOneInBothColumnsIsSevere()
     {
         var file = Read(Header + "\n" + Row(
@@ -182,7 +195,7 @@ public class ChildImportFileTests
     [Fact]
     public void AnExcelWorkbook_IsRefusedWithHowToSaveAsCsv()
     {
-        var file = ChildImportFile.Read([0x50, 0x4B, 0x03, 0x04, 0, 0], Today);
+        var file = ChildImportFile.Read([0x50, 0x4B, 0x03, 0x04, 0, 0], Today, Provinces.Ontario);
 
         Assert.Equal("This looks like an Excel workbook. In Excel, choose File, Save As, \"CSV UTF-8\", and choose that file.", file.Error);
     }
@@ -190,7 +203,7 @@ public class ChildImportFileTests
     [Fact]
     public void AnEmptyFile_OrHeadingsOnly_AreRefused()
     {
-        Assert.Equal("The file is empty.", ChildImportFile.Read([], Today).Error);
+        Assert.Equal("The file is empty.", ChildImportFile.Read([], Today, Provinces.Ontario).Error);
         Assert.Equal("The file has headings but no children.", Read(Header + "\n").Error);
     }
 }

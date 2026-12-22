@@ -1,7 +1,9 @@
 using Alaga.Data.Demo;
+using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Shared.Classroom;
 using Bunit;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.Tests;
@@ -85,16 +87,16 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
     private static void Press(IRenderedComponent<AppShell> app, string text) =>
         app.FindAll("button").Single(b => b.TextContent.Trim() == text).Click();
 
-    private string SetUp(IRenderedComponent<AppShell> app)
+    private string SetUp(IRenderedComponent<AppShell> app, string email = "director@demo.alaga.test", string centre = DemoData.CentreName)
     {
         var name = $"App shell {Guid.NewGuid().ToString()[..6]}";
         app.WaitForAssertion(() => Assert.Equal("Set up this tablet", app.Find("h1").TextContent), Patience);
         Assert.Equal(Site.ToString(), app.Find("#site").GetAttribute("value"));
-        Type(app, "#email", "director@demo.alaga.test");
+        Type(app, "#email", email);
         Type(app, "#password", DemoData.Password);
         app.Find("form").Submit();
         app.WaitForAssertion(() => Assert.Equal("Register this tablet", app.Find("h1").TextContent), Patience);
-        Choose(app, DemoData.CentreName);
+        Choose(app, centre);
         Type(app, "#tablet-name", name);
         app.Find("form").Submit();
         app.WaitForAssertion(() => Assert.Equal(name, app.Find("[data-testid=tablet-name]").TextContent), Patience);
@@ -190,6 +192,84 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
                 Directory.Delete(folder, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public async Task AnAlbertaCentresEmergencyRecords_OpenInTheApp_WithNoConnection()
+    {
+        // Alberta plan, task 8: the app keeps them with the day, for an evacuation without power or Wi-Fi.
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Emergencyapp");
+        await AddMayaInCalgaryAsync(organisation);
+        var secrets = new Secrets();
+        var connection = new Connection();
+        try
+        {
+            var app = await StartAppAsync(secrets, connection);
+            SetUp(app, organisation.OwnerEmail, organisation.CentreName);
+            Unlock(app, "Grace Mensah", "2468");
+            app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("[data-testid=emergency-button]")), Patience);
+
+            // The app is closed, the connection goes, and the app is opened again.
+            connection.Off = true;
+            app = await StartAppAsync(secrets, connection);
+            app.WaitForAssertion(() => Assert.Equal(AppTablet.OfflineNotice, app.Find("[data-testid=lock-offline]").TextContent), Patience);
+            Unlock(app, "Grace Mensah", "2468");
+            app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("[data-testid=emergency-button]")), Patience);
+            app.Find("[data-testid=emergency-button]").Click();
+            // The screen's own timer can be drawing when the button is pressed: the panel comes right after.
+            app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("[data-testid=emergency-record]")), Patience);
+
+            var record = app.Find("[data-testid=emergency-record]").TextContent;
+            foreach (var expected in new[] { "Maya Santos", "Born September 14, 2024", "Ana Santos (Mother)", "403-555-0101", "Ben Tran (Neighbour)", "587-555-0102", "Allergy: Peanuts (severe)", "EpiPen in the red bag" })
+            {
+                Assert.Contains(expected, record, StringComparison.Ordinal);
+            }
+            Assert.Equal(["911", "1-800-332-1414"], app.FindAll("[data-testid=emergency-numbers] strong").Select(n => n.TextContent));
+
+            // What the device keeps of them is encrypted.
+            Assert.All(Directory.GetFiles(folder), f => Assert.DoesNotContain("403-555-0101", File.ReadAllText(f), StringComparison.Ordinal));
+        }
+        finally
+        {
+            await DisposeComponentsAsync();
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>Moves the organisation's centre to Calgary, with one room, a child with everything on file, and an educator with a PIN.</summary>
+    private async Task AddMayaInCalgaryAsync(TestOrganisation organisation)
+    {
+        var made = DateTimeOffset.UtcNow;
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
+        var centre = await db.Centres.SingleAsync(c => c.Id == organisation.CentreId);
+        centre.Province = Provinces.Alberta;
+        centre.TimeZoneId = "America/Edmonton";
+        var poplar = new Room
+        {
+            Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = centre.Id, Name = "Poplar", AgeGroup = AgeGroup.DayCare19MonthsTo2Years, LicensedCapacity = 12, CreatedAtUtc = made,
+        };
+        var maya = new Child
+        {
+            Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = centre.Id, RoomId = poplar.Id, FirstName = "Maya", LastName = "Santos", DateOfBirth = new DateOnly(2024, 9, 14), CreatedAtUtc = made,
+        };
+        var grace = new StaffMember { Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = centre.Id, FullName = "Grace Mensah", Kind = StaffKind.Employee, CreatedAtUtc = made };
+        grace.PinHash = new PasswordHasher<StaffMember>().HashPassword(grace, "2468");
+        db.AddRange(poplar, maya, grace, new HealthAlert
+        {
+            Id = Guid.NewGuid(), OrganisationId = organisation.Id, ChildId = maya.Id, Kind = HealthAlertKind.Allergy, Name = "Peanuts", IsSevere = true, Instructions = "EpiPen in the red bag", CreatedAtUtc = made,
+        });
+        foreach (var (name, phone, relationship, isGuardian) in new[] { ("Ana Santos", "403-555-0101", "Mother", true), ("Ben Tran", "587-555-0102", "Neighbour", false) })
+        {
+            var contact = new Contact { Id = Guid.NewGuid(), OrganisationId = organisation.Id, FullName = name, Phone = phone, CreatedAtUtc = made };
+            db.AddRange(contact, new ChildContact
+            {
+                Id = Guid.NewGuid(), OrganisationId = organisation.Id, ChildId = maya.Id, ContactId = contact.Id, Relationship = relationship, IsGuardian = isGuardian, IsEmergencyContact = !isGuardian, CreatedAtUtc = made,
+            });
+        }
+        await db.SaveChangesAsync();
     }
 
     [Fact]

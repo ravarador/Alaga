@@ -41,7 +41,25 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
             Reports: [new ReportEntryRecord(Guid.NewGuid(), child.Id, ReportEntryKind.Meal, Now, Now, Meal: MealKind.Lunch, Eaten: AmountEaten.All)],
             Menu: [new MenuMeal(MealKind.Lunch, "Chicken, rice and peas")],
             Unread: new Dictionary<Guid, int> { [child.Id] = 2 },
-            DayMedications: [new ClassroomMedication(Guid.NewGuid(), child.Id, "Amoxicillin", "5 mL", [new TimeOnly(12, 0)], "With food")]);
+            DayMedications: [new ClassroomMedication(Guid.NewGuid(), child.Id, "Amoxicillin", "5 mL", [new TimeOnly(12, 0)], "With food")],
+            EmergencyRecords:
+            [
+                new EmergencyRecord(
+                    child.Id, "Maya Santos", null, new DateOnly(2025, 4, 1), null,
+                    [new EmergencyPerson("Ana Santos", "Mother", "416-555-0101")], [new EmergencyPerson("Ben Okafor", "Neighbour", null)],
+                    [new EmergencyHealthNote("Allergy", "Peanuts", true, "EpiPen in the red bag")], "Record received March 3, 2026.",
+                    [new EmergencyPerson("Daniel Santos", "Father", null, MayNotPickUp: true)]),
+            ]);
+    }
+
+    [Fact]
+    public void ADayKeptByAnOlderVersionOfTheApp_HasNoEmergencyRecords()
+    {
+        // Alberta plan, task 8: the room screen then shows no button for them until the next day is fetched.
+        var day = JsonSerializer.SerializeToNode(FullDay(), Json)!.AsObject();
+        Assert.True(day.Remove("emergencyRecords"));
+
+        Assert.Null(day.Deserialize<ClassroomDay>(Json)!.EmergencyRecords);
     }
 
     [Fact]

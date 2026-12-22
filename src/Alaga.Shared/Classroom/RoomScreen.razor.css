@@ -46,6 +46,16 @@ button {
     text-align: center;
 }
 
+/* Alberta plan, task 8: opens what staff take outside in an emergency. */
+.emergency-button {
+    margin-bottom: 1rem;
+    border: 2px solid #cf222e;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #82071e;
+    font-weight: 600;
+}
+
 .ratio {
     border: 1px solid #d0d7de;
     border-radius: 0.5rem;

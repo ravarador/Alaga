@@ -1,3 +1,4 @@
+using Alaga.Data.Entities;
 using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Children;
@@ -14,6 +15,14 @@ public static class ChildRules
     /// </summary>
     public const int ChildUnderYears = 13;
 
+    /// <summary>
+    /// In Alberta, "a child under the age of 13 years, or a child under the age of 14 years who,
+    /// because of a special need, requires childcare" (Child Care Licensing Handbook, September
+    /// 2025, "Child"; read December 22, 2026). Whether a child of 13 has such a need is the
+    /// centre's to say, so Alaga takes one there.
+    /// </summary>
+    public const int AlbertaSpecialNeedUnderYears = 14;
+
     public static string CleanName(string? name, string what, int maxLength, bool required = true)
     {
         var cleaned = name?.Trim() ?? "";
@@ -28,14 +37,22 @@ public static class ChildRules
         return cleaned;
     }
 
-    /// <summary>Refuses a birth date in the future, or one that makes the child 13 or older.</summary>
-    public static void CheckDateOfBirth(DateOnly dateOfBirth, DateOnly today)
+    /// <summary>Refuses a birth date in the future, or one that makes the child too old for child care in the centre's province.</summary>
+    public static void CheckDateOfBirth(DateOnly dateOfBirth, DateOnly today, string province)
     {
         if (dateOfBirth > today)
         {
             throw new ChildrenRefusedException(Words.Of("The date of birth can't be in the future."));
         }
-        if (dateOfBirth <= today.AddYears(-ChildUnderYears))
+        if (province == Provinces.Alberta)
+        {
+            if (dateOfBirth <= today.AddYears(-AlbertaSpecialNeedUnderYears))
+            {
+                throw new ChildrenRefusedException(Words.Of(
+                    "Child care is for children under {0}, or under {1} with a special need. Check the date of birth.", ChildUnderYears, AlbertaSpecialNeedUnderYears));
+            }
+        }
+        else if (dateOfBirth <= today.AddYears(-ChildUnderYears))
         {
             throw new ChildrenRefusedException(Words.Of("Child care is for children under {0}. Check the date of birth.", ChildUnderYears));
         }

@@ -8,6 +8,7 @@
 @inject DrillService Drills
 @inject HazardService Hazards
 @inject OccurrenceAnalysisService Analyses
+@inject EmergencyRecordService EmergencyRecords
 @inject NavigationManager Navigation
 
 @* Milestone 3.5, task 1: serious occurrences (O. Reg. 137/15, s. 38). The centre's managers start
@@ -82,6 +83,11 @@ else
                 </details>
             }
         </section>
+    }
+
+    @if (emergencyRecords is not null)
+    {
+        <EmergencySheets Records="emergencyRecords" />
     }
 
     @if (list is not null)
@@ -361,6 +367,7 @@ else
     private Guid? centreId;
     private CentreOccurrences? list;
     private CentreRollCalls? rollCalls;
+    private CentreEmergencyRecords? emergencyRecords;
     private string? rollCallReason;
     private IReadOnlyList<string> rollCallProblems = [];
     private CentreDrills? drills;
@@ -415,6 +422,7 @@ else
     {
         list = centreId is { } id ? await Occurrences.ListAsync(id) : null;
         rollCalls = centreId is { } centre ? await RollCalls.ListAsync(centre) : null;
+        emergencyRecords = centreId is { } sheetCentre ? await EmergencyRecords.ForCentreAsync(sheetCentre) : null;
         drills = centreId is { } drillCentre ? await Drills.LogAsync(drillCentre) : null;
         hazards = centreId is { } hazardCentre ? await Hazards.ListAsync(hazardCentre) : null;
         analysisYears = centreId is { } analysisCentre ? await Analyses.YearsAsync(analysisCentre) : null;

@@ -1,0 +1,64 @@
+@using Alaga.Ratios
+@using Alaga.Web.Safety
+
+@* Alberta plan, task 8: the emergency records an Alberta centre takes outside, one sheet for each
+   room to print, and what is still missing from the children's files. *@
+
+<section aria-labelledby="emergency-heading" data-testid="safety-emergency-records">
+    <h2 id="emergency-heading">@L["Emergency records"]</h2>
+    <p class="optional">
+        @L["A staff member takes them to every outing and evacuation ({0}). Each sheet has a room's children with their parents, emergency contacts, allergies and health information, and the numbers to call.", EmergencyRecordRules.Source]
+    </p>
+    @if (Records.Total == 0)
+    {
+        <p class="muted" data-testid="safety-no-emergency-records">@L["This centre has no children yet."]</p>
+    }
+    else
+    {
+        <ul class="sheets">
+            @foreach (var room in Records.Rooms)
+            {
+                <li data-testid="safety-emergency-room">
+                    @if (room.Children.Count == 0)
+                    {
+                        <span>@room.Name</span>
+                    }
+                    else
+                    {
+                        <a href="@SafetyEndpoints.EmergencyRecordsUrl(Records.CentreId, new EmergencySheet(room.RoomId))" target="_blank">@L["{0} (PDF)", room.Name]</a>
+                    }
+                    @(" ")<span class="muted">@Children(room.Children.Count)</span>
+                </li>
+            }
+        </ul>
+        @if (Records.Rooms.Count(r => r.Children.Count > 0) > 1)
+        {
+            <p><a href="@SafetyEndpoints.EmergencyRecordsUrl(Records.CentreId)" target="_blank" data-testid="safety-emergency-all">@L["Every room's sheet (PDF)"]</a></p>
+        }
+        <p class="optional">
+            @L["Print them again when a child starts or leaves, or a phone number changes. The classroom tablet has the same records under \"Emergency records\"; in the Android app they open without a connection."]
+        </p>
+        @if (Records.Gaps.Count > 0)
+        {
+            <h3>@L["Still missing"]</h3>
+            <ul class="gaps" data-testid="safety-emergency-gaps">
+                @foreach (var gap in Records.Gaps)
+                {
+                    <li data-testid="safety-emergency-gap">
+                        <a href="/app/children/@gap.ChildId">@gap.ChildName</a> (@gap.RoomName). @gap.Text
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p data-testid="safety-emergency-complete">@L["Every child's emergency record has a parent and an emergency contact, each with a phone number."]</p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public CentreEmergencyRecords Records { get; set; } = null!;
+
+    private static string Children(int count) => count == 1 ? Words.Of("1 child") : Words.Of("{0} children", count);
+}

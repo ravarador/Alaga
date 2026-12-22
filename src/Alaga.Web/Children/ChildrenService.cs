@@ -526,8 +526,8 @@ public sealed class ChildrenService(
         {
             throw new ChildrenRefusedException(Words.Of("Enter the child's date of birth."));
         }
-        var timeZoneId = await db.Centres.Where(c => c.Id == child.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-        ChildRules.CheckDateOfBirth(dateOfBirth, TodayAt(timeZoneId));
+        var centre = await db.Centres.Where(c => c.Id == child.CentreId).Select(c => new { c.TimeZoneId, c.Province }).SingleAsync(cancellationToken);
+        ChildRules.CheckDateOfBirth(dateOfBirth, TodayAt(centre.TimeZoneId), centre.Province);
         child.DateOfBirth = dateOfBirth;
         if (input.StartDate is { } start && start < dateOfBirth)
         {
