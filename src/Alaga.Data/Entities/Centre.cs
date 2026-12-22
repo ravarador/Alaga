@@ -57,6 +57,12 @@ public class Centre : ITenantOwned
     /// </summary>
     public bool ClaimRemindersOff { get; set; }
 
+    /// <summary>
+    /// The centre has no agreement for its province's grant, so the province's limits on parent fees don't
+    /// bind it (Alberta plan, task 12). Used only where there is a grant.
+    /// </summary>
+    public bool HasNoGrant { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public List<Room> Rooms { get; } = [];

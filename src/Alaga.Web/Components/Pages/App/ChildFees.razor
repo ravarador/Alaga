@@ -1,0 +1,586 @@
+@page "/app/billing/children/{ChildId:guid}"
+@attribute [Authorize(Policy = AppAreas.BillingPolicy)]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Data.Rules
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject ChildBillingService Billing
+
+@* Alberta plan, task 13: how one child is billed. Their bill for a month as it stands, then what the
+   centre can record: who pays and which fee, the optional services the family chose, and their subsidy.
+   A change starts with a month, so the months before it keep what applied to them. *@
+
+<PageTitle>@(sheet?.Bill.Name ?? L["Children's fees"]) · @Product.Name</PageTitle>
+
+@if (!loaded)
+{
+    <h1>@L["Children's fees"]</h1>
+    <p>@L["Loading…"]</p>
+}
+else if (sheet is null)
+{
+    <h1>@L["Children's fees"]</h1>
+    <p><a href="/app/billing/children">@L["← Children's fees"]</a></p>
+    <p data-testid="child-billing-none">@L["This child isn't at an Alberta centre whose fees you set."]</p>
+}
+else
+{
+    var bill = sheet.Bill;
+    <h1 data-testid="child-billing-name">@bill.Name</h1>
+    <p>
+        <a href="/app/billing/children?centre=@sheet.CentreId&month=@BillingCalendar.Text(sheet.Month)">@L["← Children's fees"]</a>
+        @if (sheet.CanSeeChild)
+        {
+            @(" · ")
+            <a href="/app/children/@ChildId">@L["{0}'s page", bill.Name]</a>
+        }
+    </p>
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="child-billing-status">@status</p>
+    }
+
+    <section aria-labelledby="bill-heading" data-testid="child-bill">
+        <h2 id="bill-heading">@L["What the family pays"]</h2>
+        <div class="controls">
+            <label for="bill-month">@L["Month"]</label>
+            <select id="bill-month" value="@BillingCalendar.Text(month)" @onchange="ChooseMonthAsync">
+                @foreach (var option in BillingCalendar.MonthsToOpen(sheet.Today))
+                {
+                    <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
+                }
+            </select>
+        </div>
+        @if (bill.WhyNoInvoice is { } why)
+        {
+            <p data-testid="bill-no-invoice">@L["No invoice: {0}", why]</p>
+        }
+        else
+        {
+            @if (bill.Problems.Count > 0)
+            {
+                <ul class="pressing" data-testid="bill-problems">
+                    @foreach (var problem in bill.Problems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            }
+            @if (bill.Lines.Count > 0)
+            {
+                <table data-testid="bill-lines">
+                    <tbody>
+                        @foreach (var line in bill.Lines)
+                        {
+                            <tr data-testid="bill-line">
+                                <td>@line.Text</td>
+                                <td class="number">@Money.Format(line.Amount)</td>
+                            </tr>
+                        }
+                    </tbody>
+                    @if (bill.Problems.Count == 0)
+                    {
+                        <tfoot>
+                            <tr>
+                                <th scope="row">@L["Family pays"]</th>
+                                <td class="number total" data-testid="bill-total">@Money.Format(bill.Total)</td>
+                            </tr>
+                        </tfoot>
+                    }
+                </table>
+            }
+            @if (bill.UsualMinutes is { } usual)
+            {
+                <p class="muted" data-testid="bill-hours">@L["Their usual week comes to {0} in this month.", ClaimCalendar.Hours(usual)]</p>
+            }
+            @if (bill.Payer is { } payer)
+            {
+                <p data-testid="bill-payer">
+                    @(payer.Email is { } email ? L["The invoice goes to {0}, {1}.", payer.Name, email] : L["The invoice goes to {0}, who has no email on file.", payer.Name])
+                </p>
+            }
+            @if (bill.Notes.Count > 0)
+            {
+                <ul class="to-check" data-testid="bill-notes">
+                    @foreach (var note in bill.Notes)
+                    {
+                        <li>@note</li>
+                    }
+                </ul>
+            }
+        }
+    </section>
+
+    <section aria-labelledby="change-heading" data-testid="billing-change">
+        <h2 id="change-heading">@L["Who pays, and which fee"]</h2>
+        <fieldset>
+            <legend>@L["Change it from a month"]</legend>
+            <div class="fields">
+                <label for="billing-from">@Words.Of("[month] From")</label>
+                @MonthSelect("billing-from", BillingCalendar.MonthsToStart(sheet.Today), from, m => from = m)
+
+                <label for="billing-none">@L["Invoice"]</label>
+                <select id="billing-none" value="@(noInvoice ? "no" : "yes")" @onchange="@(e => noInvoice = e.Value?.ToString() == "no")" disabled="@busy">
+                    <option value="yes">@L["Each month"]</option>
+                    <option value="no">@L["None: somebody else pays the whole fee"]</option>
+                </select>
+
+                @if (!noInvoice)
+                {
+                    <label for="billing-payer">@L["Who pays"]</label>
+                    <select id="billing-payer" value="@payerId" @onchange="e => payerId = ParseId(e.Value)" disabled="@busy">
+                        <option value="">@(DefaultPayer is { } usually ? L["{0} (Alaga's choice)", usually.Name] : L["Nobody yet"])</option>
+                        @foreach (var person in sheet.People)
+                        {
+                            <option value="@person.ContactId">@PersonText(person)</option>
+                        }
+                    </select>
+
+                    <label for="billing-fee">@L["Fee"]</label>
+                    <select id="billing-fee" value="@feeId" @onchange="e => feeId = ParseId(e.Value)" disabled="@busy">
+                        <option value="">@(bill.Program is CareProgram.DayCare or null ? L["From their usual week"] : L["The one for their program"])</option>
+                        @foreach (var fee in CareFees)
+                        {
+                            <option value="@fee.Id">@FeeText(fee)</option>
+                        }
+                    </select>
+
+                    <label for="billing-amount">@L["Another amount"] <span class="optional">@L["(optional)"]</span></label>
+                    <span class="inline">
+                        <input id="billing-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(ownAmount)" @onchange="e => ownAmount = Money.Parse(e.Value)" disabled="@busy" />
+                        <span class="muted">@L["dollars a month, for example with a staff discount"]</span>
+                    </span>
+                }
+                @if (noInvoice || ownAmount is not null)
+                {
+                    <label for="billing-reason">@L["Why"]</label>
+                    <input id="billing-reason" type="text" maxlength="@ChildBilling.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
+                }
+
+                <label for="billing-last-day">@L["Last day at the centre"] <span class="optional">@L["(if they are leaving)"]</span></label>
+                <input id="billing-last-day" type="date" value="@DayText(lastDay)" @onchange="e => lastDay = ParseDay(e.Value)" disabled="@busy" />
+            </div>
+            <p class="optional">@L["The last day also ends their hours on the monthly claim."]</p>
+            <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Record it"]</button>
+            @Problems(problems, "billing-problems")
+        </fieldset>
+        @if (sheet.History.Count > 0)
+        {
+            <details data-testid="billing-history">
+                <summary>@L["What was recorded"]</summary>
+                <ul>
+                    @foreach (var row in sheet.History)
+                    {
+                        <li @key="row.Id">
+                            @HistoryText(row)
+                            <span class="muted">@RecordedText(row.RecordedByName, row.RecordedAtUtc)</span>
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+    </section>
+
+    <section aria-labelledby="services-heading" data-testid="billing-services">
+        <h2 id="services-heading">@L["Optional services each month"]</h2>
+        @if (sheet.Services.Count == 0)
+        {
+            <p class="muted" data-testid="no-services">@L["The family has chosen none."]</p>
+        }
+        else
+        {
+            <ul data-testid="services">
+                @foreach (var service in sheet.Services.OrderBy(s => s.LastMonth is not null).ThenBy(s => s.FirstMonth))
+                {
+                    var title = sheet.Prices.Find(service.FeeId)!.Title;
+                    <li @key="service.Id" data-testid="service">
+                        <strong>@title</strong>: @ServiceText(service)
+                        <span class="muted">@L["{0} agreed on {1}.", service.AgreedByName, ClaimCalendar.Day(service.AgreedOn)]</span>
+                        @if (service.LastMonth is null)
+                        {
+                            <span class="stop">
+                                <label for="stop-@service.Id" class="visually-hidden">@L["Last month of {0}", title]</label>
+                                <select id="stop-@service.Id" value="@StopText(service)" @onchange="e => stopWith[service.Id] = e.Value?.ToString()" disabled="@busy">
+                                    @foreach (var option in ChildBillingRules.MonthsToStop(service, sheet.Today))
+                                    {
+                                        <option value="@BillingCalendar.Text(option)">@(option < service.FirstMonth ? L["Never charge it"] : L["Last month: {0}", ClaimCalendar.Name(option)])</option>
+                                    }
+                                </select>
+                                <button type="button" class="secondary" @onclick="() => StopAsync(service, title)" aria-label="@L["Stop {0}", title]" disabled="@busy">@L["Stop"]</button>
+                            </span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (MonthlyServices.Count == 0)
+        {
+            <p class="optional" data-testid="no-services-offered">@L["Your price list has no optional service charged each month."] <a href="/app/billing/fees?centre=@sheet.CentreId">@L["Price list"]</a></p>
+        }
+        else
+        {
+            <fieldset data-testid="service-form">
+                <legend>@L["Add a service the family chose"]</legend>
+                <p class="optional">@L["The province asks that a parent chooses each service. Keep what they signed or wrote."]</p>
+                <div class="fields">
+                    <label for="service-fee">@L["Service"]</label>
+                    <select id="service-fee" value="@serviceFeeId" @onchange="e => serviceFeeId = ParseId(e.Value)" disabled="@busy">
+                        <option value="">@L["Choose"]</option>
+                        @foreach (var fee in MonthlyServices)
+                        {
+                            <option value="@fee.Id">@FeeText(fee)</option>
+                        }
+                    </select>
+                    <label for="service-from">@L["First month"]</label>
+                    @MonthSelect("service-from", BillingCalendar.MonthsToStart(sheet.Today), serviceFrom, m => serviceFrom = m)
+                    <label for="service-agreed-by">@L["Who agreed"]</label>
+                    <select id="service-agreed-by" value="@agreedById" @onchange="e => agreedById = ParseId(e.Value)" disabled="@busy">
+                        <option value="">@L["Choose"]</option>
+                        @foreach (var person in sheet.People.Where(p => p.IsGuardian))
+                        {
+                            <option value="@person.ContactId">@person.Name</option>
+                        }
+                    </select>
+                    <label for="service-agreed-on">@L["Day they agreed"]</label>
+                    <input id="service-agreed-on" type="date" value="@DayText(agreedOn)" @onchange="e => agreedOn = ParseDay(e.Value)" disabled="@busy" />
+                </div>
+                <button type="button" @onclick="ChooseServiceAsync" disabled="@busy">@L["Add the service"]</button>
+                @Problems(serviceProblems, "service-problems")
+            </fieldset>
+        }
+    </section>
+
+    @if (sheet.Subsidies.Count > 0 || bill.Program is CareProgram.OutOfSchoolCare or null)
+    {
+        <section aria-labelledby="subsidy-heading" data-testid="billing-subsidy">
+            <h2 id="subsidy-heading">@L["Child Care Subsidy"]</h2>
+            <p class="optional">
+                @L["For a child in full-time kindergarten to grade 6 whose family was approved. The province pays it to you, so it comes off their fee."]
+                <a href="@ChildBillingRules.SubsidyPage" target="_blank" rel="noopener">@L["Child Care Subsidy (alberta.ca)"]</a>
+            </p>
+            @if (sheet.Subsidies.Count > 0)
+            {
+                <ul data-testid="subsidies">
+                    @foreach (var subsidy in sheet.Subsidies)
+                    {
+                        <li @key="subsidy.Id" data-testid="subsidy">
+                            @SubsidyText(subsidy)
+                            <span class="muted">@RecordedText(subsidy.RecordedByName, subsidy.RecordedAtUtc)</span>
+                            <ConfirmRemove What="@SubsidyText(subsidy).TrimEnd('.')" OnConfirmed="() => TakeBackAsync(subsidy)" />
+                        </li>
+                    }
+                </ul>
+            }
+            <fieldset data-testid="subsidy-form">
+                <legend>@L["Add an approval"]</legend>
+                <div class="fields">
+                    <label for="subsidy-from">@L["First month"]</label>
+                    @MonthSelect("subsidy-from", ChildBillingRules.SubsidyMonths(sheet.Today), subsidyFrom, m => subsidyFrom = m)
+                    <label for="subsidy-to">@L["Last month"]</label>
+                    @MonthSelect("subsidy-to", ChildBillingRules.SubsidyMonths(sheet.Today), subsidyTo, m => subsidyTo = m)
+                    <label for="subsidy-amount">@L["Dollars a month"]</label>
+                    <input id="subsidy-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(subsidyAmount)" @onchange="e => subsidyAmount = Money.Parse(e.Value)" disabled="@busy" />
+                    <label for="subsidy-reference">@L["Number on the letter"] <span class="optional">@L["(optional)"]</span></label>
+                    <input id="subsidy-reference" type="text" maxlength="@ChildSubsidy.MaxReferenceLength" value="@subsidyReference" @onchange="e => subsidyReference = e.Value?.ToString()" disabled="@busy" />
+                </div>
+                <button type="button" @onclick="AddSubsidyAsync" disabled="@busy">@L["Add the approval"]</button>
+                @Problems(subsidyProblems, "subsidy-problems")
+            </fieldset>
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public Guid ChildId { get; set; }
+
+    [SupplyParameterFromQuery] private Guid? Centre { get; set; }
+
+    [SupplyParameterFromQuery] private string? Month { get; set; }
+
+    private bool loaded;
+    private Guid? centreId;
+    private DateOnly month;
+    private ChildBillingSheet? sheet;
+    private string? status;
+    private bool busy;
+    private readonly NewestLoad loads = new();
+
+    private DateOnly? from;
+    private bool noInvoice;
+    private Guid? payerId;
+    private Guid? feeId;
+    private decimal? ownAmount;
+    private string? reason;
+    private DateOnly? lastDay;
+    private IReadOnlyList<string> problems = [];
+
+    private Guid? serviceFeeId;
+    private DateOnly? serviceFrom;
+    private Guid? agreedById;
+    private DateOnly? agreedOn;
+    private readonly Dictionary<Guid, string?> stopWith = [];
+    private IReadOnlyList<string> serviceProblems = [];
+
+    private DateOnly? subsidyFrom;
+    private DateOnly? subsidyTo;
+    private decimal? subsidyAmount;
+    private string? subsidyReference;
+    private IReadOnlyList<string> subsidyProblems = [];
+
+    private PayerRow? DefaultPayer => ChildBills.DefaultPayer(sheet!.People);
+
+    private IEnumerable<FeeRow> CareFees => sheet!.Prices.Fees.Where(f => FeeKinds.IsCare(f.Kind) && (f.IsOfferedIn(sheet.Month) || f.Id == feeId));
+
+    private IReadOnlyList<FeeRow> MonthlyServices =>
+        [.. sheet!.Prices.Fees.Where(f => FeeKinds.IsService(f.Kind) && !f.IsEachTime && f.IsOfferedIn(ClaimCalendar.MonthOf(sheet.Today)))];
+
+    protected override async Task OnInitializedAsync()
+    {
+        foreach (var centre in (await Billing.CentresAsync()).OrderByDescending(c => c.Id == Centre))
+        {
+            if (await Billing.TodayAsync(centre.Id) is not { } today)
+            {
+                continue;
+            }
+            var asked = BillingCalendar.Parse(Month) is { } wanted && BillingCalendar.MonthsToOpen(today).Contains(wanted) ? wanted : BillingCalendar.DefaultMonth(today);
+            if (await Billing.ChildAsync(centre.Id, ChildId, asked) is { } found)
+            {
+                (centreId, month, sheet) = (centre.Id, asked, found);
+                Fill();
+                break;
+            }
+        }
+        loaded = true;
+    }
+
+    /// <summary>The forms as things stand, to change from there.</summary>
+    private void Fill()
+    {
+        var now = sheet!.Billing;
+        // An invoice made ahead is for next month, so a change usually starts with the month shown.
+        var first = BillingCalendar.MonthsToStart(sheet.Today);
+        from = first.Contains(sheet.Month) ? sheet.Month : ClaimCalendar.MonthOf(sheet.Today);
+        (noInvoice, payerId, feeId, ownAmount, reason, lastDay) = (now?.NoInvoice ?? false, now?.PayerContactId, now?.FeeId, now?.OwnAmount, now?.Reason, now?.LastDay);
+        serviceFrom ??= from;
+        agreedOn ??= sheet.Today;
+        subsidyFrom ??= from;
+        subsidyTo ??= from!.Value.AddMonths(ChildBillingRules.MaxSubsidyMonths - 1);
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        if (await Billing.ChildAsync(centreId!.Value, ChildId, month) is { } found && isNewest())
+        {
+            sheet = found;
+            Fill();
+        }
+    }
+
+    private async Task ChooseMonthAsync(ChangeEventArgs e)
+    {
+        if (BillingCalendar.Parse(e.Value?.ToString()) is { } chosen)
+        {
+            month = chosen;
+            (status, problems) = (null, []);
+            await LoadAsync();
+        }
+    }
+
+    // A second click can arrive before the browser hears that the buttons are off: it does nothing.
+    private async Task RecordAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            problems = await Billing.RecordAsync(centreId!.Value, ChildId, new BillingInput(from, noInvoice ? null : payerId, noInvoice ? null : feeId, noInvoice ? null : ownAmount, noInvoice, reason, lastDay));
+            if (problems.Count == 0)
+            {
+                status = Words.Of("Recorded from {0}.", ClaimCalendar.Name(from!.Value));
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ChooseServiceAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            serviceProblems = await Billing.ChooseServiceAsync(centreId!.Value, ChildId, new ServiceInput(serviceFeeId, serviceFrom, agreedById, agreedOn));
+            if (serviceProblems.Count == 0)
+            {
+                status = Words.Of("Added: {0} from {1}.", sheet!.Prices.Find(serviceFeeId!.Value)!.Title, ClaimCalendar.Name(serviceFrom!.Value));
+                serviceFeeId = null;
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task StopAsync(ServiceRow service, string title)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            serviceProblems = await Billing.StopServiceAsync(centreId!.Value, service.Id, BillingCalendar.Parse(StopText(service)));
+            if (serviceProblems.Count == 0)
+            {
+                status = Words.Of("Stopped: {0}.", title);
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task AddSubsidyAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            subsidyProblems = await Billing.RecordSubsidyAsync(centreId!.Value, ChildId, new SubsidyInput(subsidyFrom, subsidyTo, subsidyAmount, subsidyReference));
+            if (subsidyProblems.Count == 0)
+            {
+                status = Words.Of("Added a subsidy of {0} a month.", Money.Format(subsidyAmount!.Value));
+                (subsidyAmount, subsidyReference) = (null, null);
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task TakeBackAsync(SubsidyRow subsidy)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            subsidyProblems = await Billing.TakeBackSubsidyAsync(centreId!.Value, ChildId, subsidy.Id);
+            if (subsidyProblems.Count == 0)
+            {
+                status = Words.Of("Removed: {0}", SubsidyText(subsidy));
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>The month chosen to stop a service with: this one until another is chosen.</summary>
+    private string StopText(ServiceRow service)
+    {
+        var months = ChildBillingRules.MonthsToStop(service, sheet!.Today);
+        var thisMonth = ClaimCalendar.MonthOf(sheet.Today);
+        return stopWith.GetValueOrDefault(service.Id) ?? BillingCalendar.Text(months.Contains(thisMonth) ? thisMonth : months[0]);
+    }
+
+    /// <summary>"Ana Santos", or "Ravi Patel (may not pick up)" for somebody who must not be given the child.</summary>
+    private static string PersonText(PayerRow person) => person.MayNotPickUp ? Words.Of("{0} (may not pick up)", person.Name) : person.Name;
+
+    /// <summary>"Hot lunch, $45.00".</summary>
+    private string FeeText(FeeRow fee) => fee.PriceIn(sheet!.Month) is { } price ? $"{fee.Title}, {Money.Format(price.Amount)}" : fee.Title;
+
+    /// <summary>"from January 2027.", "January 2027 to March 2027.", or "January 2027 only."</summary>
+    private static string ServiceText(ServiceRow service) => service.LastMonth switch
+    {
+        null => Words.Of("from {0}.", ClaimCalendar.Name(service.FirstMonth)),
+        { } last when last < service.FirstMonth => Words.Of("never charged."),
+        { } last when last == service.FirstMonth => Words.Of("{0} only.", ClaimCalendar.Name(last)),
+        { } last => Words.Of("{0} to {1}.", ClaimCalendar.Name(service.FirstMonth), ClaimCalendar.Name(last)),
+    };
+
+    private static string SubsidyText(SubsidyRow subsidy) => subsidy.Reference is { } number
+        ? Words.Of("{0} a month, {1} to {2}, number {3}.", Money.Format(subsidy.Amount), ClaimCalendar.Name(subsidy.FirstMonth), ClaimCalendar.Name(subsidy.LastMonth), number)
+        : Words.Of("{0} a month, {1} to {2}.", Money.Format(subsidy.Amount), ClaimCalendar.Name(subsidy.FirstMonth), ClaimCalendar.Name(subsidy.LastMonth));
+
+    private string RecordedText(string name, DateTimeOffset atUtc) =>
+        Words.Of("Recorded by {0} on {1}.", name, ClaimCalendar.Day(CentreTime.DayAt(atUtc, sheet!.TimeZoneId)));
+
+    /// <summary>"From January 2027: Ana Santos pays; $200.00 a month (staff discount); last day June 30, 2027."</summary>
+    private string HistoryText(BillingRow row)
+    {
+        var parts = new List<string>();
+        if (row.NoInvoice)
+        {
+            parts.Add(Words.Of("no invoice ({0})", row.Reason ?? ""));
+        }
+        else
+        {
+            if (row.PayerContactId is { } payer && sheet!.People.FirstOrDefault(p => p.ContactId == payer) is { } person)
+            {
+                parts.Add(Words.Of("{0} pays", person.Name));
+            }
+            parts.Add(row.FeeId is { } fee && sheet!.Prices.Find(fee) is { } chosen ? chosen.Title : Words.Of("the fee from their usual week or program"));
+            if (row.OwnAmount is { } own)
+            {
+                parts.Add(Words.Of("{0} a month ({1})", Money.Format(own), row.Reason ?? ""));
+            }
+        }
+        if (row.LastDay is { } last)
+        {
+            parts.Add(Words.Of("last day {0}", ClaimCalendar.Day(last)));
+        }
+        return Words.Of("[month] From {0}: {1}.", ClaimCalendar.Name(row.StartsOn), string.Join("; ", parts));
+    }
+
+    private RenderFragment MonthSelect(string id, IReadOnlyList<DateOnly> months, DateOnly? value, Action<DateOnly?> choose) => @<select id="@id" value="@(value is { } chosen ? BillingCalendar.Text(chosen) : "")" @onchange="e => choose(BillingCalendar.Parse(e.Value?.ToString()))" disabled="@busy">
+        @foreach (var option in months)
+        {
+            <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
+        }
+    </select>;
+
+    private RenderFragment Problems(IReadOnlyList<string> found, string testId) => @<text>
+        @if (found.Count > 0)
+        {
+            <ul class="error" role="alert" data-testid="@testId">
+                @foreach (var problem in found)
+                {
+                    <li>@problem</li>
+                }
+            </ul>
+        }
+    </text>;
+
+    private static Guid? ParseId(object? value) => Guid.TryParse(value?.ToString(), out var id) ? id : null;
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}

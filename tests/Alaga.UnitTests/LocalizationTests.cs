@@ -125,6 +125,11 @@ public class LocalizationTests
                 Alaga.Web.Claims.ClaimService.CentreNotFound,
                 Alaga.Web.Claims.ClaimService.PersonNotFound,
                 Alaga.Web.Claims.ClaimService.EntryNotFound,
+                // Alberta plan, tasks 12 and 13: the messages about prices and children's fees.
+                Alaga.Web.Billing.BillingAccess.CentreNotFound,
+                Alaga.Web.Billing.FeeService.FeeNotFound,
+                Alaga.Web.Billing.ChildBillingService.ChildNotFound,
+                Alaga.Web.Billing.ChildBillingService.EntryNotFound,
             ])
             .Concat(Alaga.Data.Rules.OpeningHours.TimeZones.Select(z => z.Name))
             // Task 5c: the audit log's words chosen by value.

@@ -1,0 +1,197 @@
+@page "/app/billing/children"
+@attribute [Authorize(Policy = AppAreas.BillingPolicy)]
+@using Alaga.Data.Rules
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject ChildBillingService Billing
+
+@* Alberta plan, task 13: what each child's family pays in a month, and who pays. Alaga works it out from
+   the usual week, the price list, the services the family chose and their subsidy; what it can't tell is
+   listed first. *@
+
+<PageTitle>@L["Children's fees"] · @Product.Name</PageTitle>
+<h1>@L["Children's fees"]</h1>
+<p><a href="/app/billing">@L["← Billing"]</a> · <a href="/app/billing/fees">@L["Price list"]</a></p>
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="children-fees-no-centres">@L["There is no Alberta centre whose fees you set."]</p>
+}
+else
+{
+    <div class="controls">
+        @if (centres.Count > 1)
+        {
+            <label for="children-fees-centre">@L["Centre"]</label>
+            <select id="children-fees-centre" value="@centreId" @onchange="ChooseCentreAsync">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        }
+        <label for="children-fees-month">@L["Month"]</label>
+        <select id="children-fees-month" value="@BillingCalendar.Text(month)" @onchange="ChooseMonthAsync">
+            @foreach (var option in months)
+            {
+                <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
+            }
+        </select>
+    </div>
+
+    @if (shown is { } sheet)
+    {
+        var toSettle = sheet.Bills.Where(b => b.Problems.Count > 0).ToList();
+        var toCheck = sheet.Bills.Where(b => b.Problems.Count == 0 && b.Notes.Count > 0).ToList();
+        <h2 data-testid="children-fees-heading">@L["{0}: {1}", sheet.CentreName, ClaimCalendar.Name(sheet.Month)]</h2>
+        @if (sheet.LimitsEndOn is { } end)
+        {
+            <p class="to-check" data-testid="children-fees-limits-end">@L["The province has set its limits on fees until {0}. Check what it allows after that before you bill this month.", ClaimCalendar.Day(end)]</p>
+        }
+        @if (toSettle.Count > 0)
+        {
+            <section aria-labelledby="to-settle-heading" class="pressing" data-testid="to-settle">
+                <h3 id="to-settle-heading">@(toSettle.Count == 1 ? L["1 child can't be billed yet"] : L["{0} children can't be billed yet", toSettle.Count])</h3>
+                @People(toSettle, b => b.Problems)
+            </section>
+        }
+        @if (toCheck.Count > 0)
+        {
+            <section aria-labelledby="to-check-heading" class="to-check" data-testid="to-check">
+                <h3 id="to-check-heading">@L["To check"]</h3>
+                @People(toCheck, b => b.Notes)
+            </section>
+        }
+        @if (sheet.Bills.Count == 0)
+        {
+            <p data-testid="children-fees-none">@L["No child is at this centre in {0}.", ClaimCalendar.Name(sheet.Month)]</p>
+        }
+        else
+        {
+            <div class="scroll">
+                <table data-testid="children-fees">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["Child"]</th>
+                            <th scope="col">@L["Care"]</th>
+                            <th scope="col">@L["What the family pays for"]</th>
+                            <th scope="col" class="number">@L["Family pays"]</th>
+                            <th scope="col">@L["Who pays"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var bill in sheet.Bills)
+                        {
+                            <tr @key="bill.ChildId" data-testid="child-fee">
+                                <th scope="row"><a href="@Link(bill)" data-testid="child-fee-name">@bill.Name</a></th>
+                                <td>
+                                    @(bill.Program is { } program ? AgeGroupNames.Program(program) : L["No room"])
+                                    @if (bill.UsualMinutes is { } usual)
+                                    {
+                                        <span class="muted band" data-testid="child-fee-hours">@L["{0} usually", ClaimCalendar.Hours(usual)]</span>
+                                    }
+                                </td>
+                                <td data-testid="child-fee-lines">
+                                    @if (bill.WhyNoInvoice is { } why)
+                                    {
+                                        <span class="muted">@L["No invoice: {0}", why]</span>
+                                    }
+                                    else
+                                    {
+                                        <ul>
+                                            @foreach (var line in bill.Lines)
+                                            {
+                                                <li>@line.Text: @Money.Format(line.Amount)</li>
+                                            }
+                                        </ul>
+                                    }
+                                </td>
+                                <td class="number total" data-testid="child-fee-total">@(bill.WhyNoInvoice is not null || bill.Problems.Count > 0 ? "–" : Money.Format(bill.Total))</td>
+                                <td data-testid="child-fee-payer">@(bill.WhyNoInvoice is null ? bill.Payer?.Name : null)</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row" colspan="3">@L["All families"]</th>
+                            <td class="number total" data-testid="children-fees-total">@Money.Format(sheet.Bills.Where(b => b.Problems.Count == 0).Sum(b => b.Total))</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+    }
+}
+
+@code {
+    private IReadOnlyList<BillingCentre>? centres;
+    private Guid? centreId;
+    private IReadOnlyList<DateOnly> months = [];
+    private DateOnly month;
+    private BillingMonth? shown;
+    private readonly NewestLoad loads = new();
+
+    [SupplyParameterFromQuery] private Guid? Centre { get; set; }
+
+    [SupplyParameterFromQuery] private string? Month { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await Billing.CentresAsync();
+        centreId = open.FirstOrDefault(c => c.Id == Centre)?.Id ?? open.FirstOrDefault()?.Id;
+        await LoadAsync(BillingCalendar.Parse(Month));
+        centres = open;
+    }
+
+    /// <summary>A centre's children for a month: the one asked for, or the one a centre is preparing now.</summary>
+    private async Task LoadAsync(DateOnly? wanted)
+    {
+        var isNewest = loads.Start();
+        if (centreId is not { } id || await Billing.TodayAsync(id) is not { } today)
+        {
+            return;
+        }
+        var open = BillingCalendar.MonthsToOpen(today);
+        var chosen = wanted is { } asked && open.Contains(asked) ? asked : BillingCalendar.DefaultMonth(today);
+        var loaded = await Billing.MonthAsync(id, chosen);
+        if (isNewest())
+        {
+            (months, month, shown) = (open, chosen, loaded);
+        }
+    }
+
+    private async Task ChooseCentreAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            centreId = id;
+            await LoadAsync(month);
+        }
+    }
+
+    private async Task ChooseMonthAsync(ChangeEventArgs e)
+    {
+        if (BillingCalendar.Parse(e.Value?.ToString()) is { } chosen)
+        {
+            // The list shows the choice at once, and a second one can come before the first has loaded.
+            month = chosen;
+            await LoadAsync(chosen);
+        }
+    }
+
+    private string Link(ChildBill bill) => $"/app/billing/children/{bill.ChildId}?centre={shown!.CentreId}&month={BillingCalendar.Text(shown.Month)}";
+
+    private RenderFragment People(IReadOnlyList<ChildBill> bills, Func<ChildBill, IReadOnlyList<string>> texts) => @<ul>
+        @foreach (var bill in bills)
+        {
+            <li @key="bill.ChildId">
+                <a href="@Link(bill)">@bill.Name</a>: @string.Join(" ", texts(bill))
+            </li>
+        }
+    </ul>;
+}

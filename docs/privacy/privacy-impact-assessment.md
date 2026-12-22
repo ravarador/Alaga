@@ -71,6 +71,7 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 | Incidents to report (Alberta): the kind, such as an injury or an allegation of abuse, when it happened and when the centre knew, what happened, what was done, and each step with its reference number and note, such as who was told or that the police were. The text can name children, parents or staff | `ReportableIncidents`, `ReportableIncidentSteps` | Reporting to the province's licensing staff (Alta. Reg. 143/2008, Schedule 1, s. 7) and, from March 1, 2027, telling the police and families | The centre's managers |
 | Roll calls in an emergency: each person's name and room, and who accounted for them and when | `EmergencyRollCalls`, `EmergencyRollCallEntries` | Knowing that everyone is out (3.5) | The centre's staff |
 | The monthly claim (Alberta): hours added by hand for a child or an educator with the reason, and each claim as it was sent, with every child's and educator's name and hours and every educator's hourly wage | `ClaimHours`, `MonthlyClaims` | The affordability grant and the wage top-up (Alberta plan, task 11) | The centre's owner and directors |
+| How a child is billed (Alberta): who pays, the fee, an amount of their own or no invoice with the reason, which can say that they are in foster care or that a parent works here, and their last day. The optional services the family chose, with who agreed and when. The months and amount of their Child Care Subsidy, which tells that the family's income is under the province's limit | `ChildBillings`, `ServiceChoices`, `ChildSubsidies` | Monthly invoices (Alberta plan, task 13) | The centre's owner, directors and billing admins, who see no other part of the child's record |
 | Notices sent: which child's report, photos, supply alert or announcement went out, when, and to how many addresses | `ReportSends`, `PhotoEmailSends`, `SupplyAlertSends`, `Announcements`, `AnnouncementRecipients` | Not sending twice; showing that it went | Staff |
 
 An Alberta centre's **emergency records** (Alta. Reg. 143/2008, ss. 4(2), 22 and 24) have no table of
@@ -103,8 +104,8 @@ printed sheet leaves the building, so the centre has to keep it safe.
 | Classroom tablets: name, secret hash, push ID | `ClassroomTablets` | Device registration, push notifications |
 
 Most tables also keep the name of the person who made the entry. In `PlannedActivities`,
-`MenuPublications`, `CentreDocuments`, `SafetyDrills`, `Hazards` and `HazardSteps` that is the only
-information about a person, unless someone types more into a note.
+`MenuPublications`, `CentreDocuments`, `SafetyDrills`, `Hazards`, `HazardSteps`, `CentreFees` and
+`FeePrices` that is the only information about a person, unless someone types more into a note.
 
 ### The audit log
 

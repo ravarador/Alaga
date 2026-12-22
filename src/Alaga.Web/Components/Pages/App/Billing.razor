@@ -1,19 +1,33 @@
 @page "/app/billing"
 @attribute [Authorize(Policy = AppAreas.BillingPolicy)]
+@using Alaga.Web.Billing
 @using Alaga.Web.Claims
 @inject ClaimService Claims
+@inject FeeService Fees
 
 <PageTitle>@L["Billing"] · @Product.Name</PageTitle>
 <h1>@L["Billing"]</h1>
-@if (hasClaim)
+@* Alberta plan, tasks 11 to 13: only for someone with a centre in Alberta. *@
+@if (hasFees || hasClaim)
 {
-    @* Alberta plan, task 11: only an owner or director with a centre in Alberta has one. *@
-    <p><a href="/app/billing/claim" data-testid="billing-claim">@L["Monthly claim for Alberta"]</a></p>
+    <ul>
+        @if (hasFees)
+        {
+            <li><a href="/app/billing/children" data-testid="billing-children">@L["Children's fees"]</a>: @L["what each family pays this month, and who pays"]</li>
+            <li><a href="/app/billing/fees" data-testid="billing-fees">@L["Price list"]</a>: @L["what a month of care costs, and the optional services"]</li>
+        }
+        @if (hasClaim)
+        {
+            <li><a href="/app/billing/claim" data-testid="billing-claim">@L["Monthly claim for Alberta"]</a>: @L["the hours and wages to type into the province's portal"]</li>
+        }
+    </ul>
 }
 <ComingLater What="@L["Invoices and payments"]" Milestone="2.2" />
 
 @code {
+    private bool hasFees;
     private bool hasClaim;
 
-    protected override async Task OnInitializedAsync() => hasClaim = (await Claims.CentresAsync()).Count > 0;
+    protected override async Task OnInitializedAsync() =>
+        (hasFees, hasClaim) = ((await Fees.CentresAsync()).Count > 0, (await Claims.CentresAsync()).Count > 0);
 }

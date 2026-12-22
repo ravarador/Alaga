@@ -30,7 +30,7 @@ public enum RegistrationBand
 /// <param name="Name">Their full name as registered, which is how the province's portal has it.</param>
 /// <param name="GoesBy">What the centre calls them, when that is something else.</param>
 /// <param name="FirstDay">Their first day at this centre, if it is known.</param>
-/// <param name="LastDay">Their last day here, for a child who has moved to another centre.</param>
+/// <param name="LastDay">Their last day here, for a child who has moved to another centre or whose last day was recorded with their billing.</param>
 public sealed record ClaimChildFacts(
     Guid Id, string Name, string? GoesBy, DateOnly DateOfBirth, CareProgram? Program, DateOnly? FirstDay, DateOnly? LastDay,
     IReadOnlyList<UsualWeekRow> Weeks);

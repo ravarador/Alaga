@@ -151,6 +151,21 @@ public class AlagaDbContext(
 
     public DbSet<MonthlyClaim> MonthlyClaims => Set<MonthlyClaim>();
 
+    /// <summary>What each province lets a centre charge parents (Alberta plan, task 12).</summary>
+    public DbSet<ParentFeeRule> ParentFeeRules => Set<ParentFeeRule>();
+
+    /// <summary>Centres' price lists (Alberta plan, task 12).</summary>
+    public DbSet<CentreFee> CentreFees => Set<CentreFee>();
+
+    public DbSet<FeePrice> FeePrices => Set<FeePrice>();
+
+    /// <summary>How each child is billed (Alberta plan, task 13).</summary>
+    public DbSet<ChildBilling> ChildBillings => Set<ChildBilling>();
+
+    public DbSet<ServiceChoice> ServiceChoices => Set<ServiceChoice>();
+
+    public DbSet<ChildSubsidy> ChildSubsidies => Set<ChildSubsidy>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1498,6 +1513,199 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
             // A centre's claims by month.
             entity.HasIndex(e => new { e.CentreId, e.Month });
+        });
+
+        modelBuilder.Entity<ParentFeeRule>(entity =>
+        {
+            entity.ToTable("ParentFeeRules", t =>
+            {
+                t.HasCheckConstraint("CK_ParentFeeRules_EffectiveDates", "DAY([EffectiveFrom]) = 1 AND ([EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom])");
+                t.HasCheckConstraint("CK_ParentFeeRules_Amounts", "[PartTimeLimit] > 0 AND [FullTimeLimit] >= [PartTimeLimit] AND [PreschoolReduction] >= 0");
+            });
+            entity.Property(e => e.Province).HasMaxLength(2).IsFixedLength();
+            entity.Property(e => e.FullTimeLimit).HasPrecision(8, 2);
+            entity.Property(e => e.PartTimeLimit).HasPrecision(8, 2);
+            entity.Property(e => e.PreschoolReduction).HasPrecision(8, 2);
+            entity.Property(e => e.Source).HasMaxLength(500);
+            entity.HasIndex(e => new { e.Province, e.EffectiveFrom }).IsUnique();
+            entity.HasData(AlbertaFeeRules.Agreement2026);
+        });
+
+        modelBuilder.Entity<CentreFee>(entity =>
+        {
+            entity.ToTable("CentreFees", t =>
+            {
+                t.HasTrigger("TR_CentreFees_OnlyEnds");
+                // Daycare's three fees go by their hours; every other line has the centre's name for it.
+                t.HasCheckConstraint("CK_CentreFees_Name",
+                    "([Kind] IN ('FullTime', 'PartTime', 'UnderFiftyHours') AND [Name] IS NULL)"
+                    + " OR ([Kind] NOT IN ('FullTime', 'PartTime', 'UnderFiftyHours') AND [Name] IS NOT NULL AND LEN([Name]) > 0)");
+                // Care is by the month.
+                t.HasCheckConstraint("CK_CentreFees_IsEachTime", "[IsEachTime] = 0 OR [Kind] NOT IN ('FullTime', 'PartTime', 'UnderFiftyHours', 'OutOfSchool', 'Preschool')");
+                t.HasCheckConstraint("CK_CentreFees_LastMonth", "[LastMonth] IS NULL OR DAY([LastMonth]) = 1");
+                t.HasCheckConstraint("CK_CentreFees_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Name).HasMaxLength(CentreFee.MaxNameLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(CentreFee.MaxRecordedByLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.CentreId, e.Kind }).IsUnique().HasFilter("[Name] IS NULL");
+        });
+
+        modelBuilder.Entity<FeePrice>(entity =>
+        {
+            // Append-only: a new price is a new row, so an earlier month keeps its own (Alberta plan, task 12).
+            entity.ToTable("FeePrices", t =>
+            {
+                t.HasTrigger("TR_FeePrices_Stays");
+                t.HasCheckConstraint("CK_FeePrices_StartsOn", "DAY([StartsOn]) = 1");
+                t.HasCheckConstraint("CK_FeePrices_Amount", "[Amount] BETWEEN 0 AND 5000");
+                t.HasCheckConstraint("CK_FeePrices_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Amount).HasPrecision(8, 2);
+            entity.Property(e => e.RecordedByName).HasMaxLength(FeePrice.MaxRecordedByLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The fee must belong to the row's organisation.
+            entity.HasOne<CentreFee>()
+                .WithMany(f => f.Prices)
+                .HasForeignKey(e => new { e.OrganisationId, e.FeeId })
+                .HasPrincipalKey(f => new { f.OrganisationId, f.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.FeeId, e.StartsOn });
+        });
+
+        modelBuilder.Entity<ChildBilling>(entity =>
+        {
+            // Append-only: a change is a new row from a month (Alberta plan, task 13).
+            entity.ToTable("ChildBillings", t =>
+            {
+                t.HasTrigger("TR_ChildBillings_Stays");
+                t.HasCheckConstraint("CK_ChildBillings_StartsOn", "DAY([StartsOn]) = 1");
+                t.HasCheckConstraint("CK_ChildBillings_OwnAmount", "[OwnAmount] IS NULL OR [OwnAmount] BETWEEN 0 AND 5000");
+                // The province asks for a record of a lower fee; no invoice at all needs a reason too.
+                t.HasCheckConstraint("CK_ChildBillings_Reason", "([OwnAmount] IS NULL AND [NoInvoice] = 0) OR ([Reason] IS NOT NULL AND LEN([Reason]) > 0)");
+                t.HasCheckConstraint("CK_ChildBillings_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.OwnAmount).HasPrecision(8, 2);
+            entity.Property(e => e.Reason).HasMaxLength(ChildBilling.MaxReasonLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(ChildBilling.MaxRecordedByLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre, the child, the payer and the fee must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Contact>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.PayerContactId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CentreFee>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.FeeId })
+                .HasPrincipalKey(f => new { f.OrganisationId, f.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.ChildId, e.StartsOn });
+        });
+
+        modelBuilder.Entity<ServiceChoice>(entity =>
+        {
+            // Never changed or deleted, only stopped once (Alberta plan, task 13).
+            entity.ToTable("ServiceChoices", t =>
+            {
+                t.HasTrigger("TR_ServiceChoices_StoppedOnce");
+                t.HasCheckConstraint("CK_ServiceChoices_Months", "DAY([FirstMonth]) = 1 AND ([LastMonth] IS NULL OR DAY([LastMonth]) = 1)");
+                t.HasCheckConstraint("CK_ServiceChoices_Names", "LEN([AgreedByName]) > 0 AND LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_ServiceChoices_Stopped",
+                    "([StoppedAtUtc] IS NULL AND [StoppedByName] IS NULL AND [LastMonth] IS NULL)"
+                    + " OR ([StoppedAtUtc] IS NOT NULL AND [LastMonth] IS NOT NULL AND LEN([StoppedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.AgreedByName).HasMaxLength(ServiceChoice.MaxNameLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(ServiceChoice.MaxNameLength);
+            entity.Property(e => e.StoppedByName).HasMaxLength(ServiceChoice.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The child and the service must belong to the row's organisation.
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CentreFee>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.FeeId })
+                .HasPrincipalKey(f => new { f.OrganisationId, f.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A child has a service once at a time.
+            entity.HasIndex(e => new { e.ChildId, e.FeeId }).IsUnique().HasFilter("[StoppedAtUtc] IS NULL");
+        });
+
+        modelBuilder.Entity<ChildSubsidy>(entity =>
+        {
+            // Never changed or deleted, only taken back once (Alberta plan, task 13).
+            entity.ToTable("ChildSubsidies", t =>
+            {
+                t.HasTrigger("TR_ChildSubsidies_TakenBackOnce");
+                t.HasCheckConstraint("CK_ChildSubsidies_Months", "DAY([FirstMonth]) = 1 AND DAY([LastMonth]) = 1 AND [LastMonth] >= [FirstMonth]");
+                t.HasCheckConstraint("CK_ChildSubsidies_Amount", "[Amount] > 0 AND [Amount] <= 5000");
+                t.HasCheckConstraint("CK_ChildSubsidies_RecordedByName", "LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_ChildSubsidies_TakenBack",
+                    "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND LEN([TakenBackByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Amount).HasPrecision(8, 2);
+            entity.Property(e => e.Reference).HasMaxLength(ChildSubsidy.MaxReferenceLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(ChildSubsidy.MaxNameLength);
+            entity.Property(e => e.TakenBackByName).HasMaxLength(ChildSubsidy.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The child must belong to the row's organisation.
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.ChildId);
         });
 
         modelBuilder.Entity<EmergencyRollCall>(entity =>
