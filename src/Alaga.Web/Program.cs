@@ -162,6 +162,7 @@ builder.Services.AddScoped<Alaga.Web.Billing.FeeService>();
 builder.Services.AddScoped<Alaga.Web.Billing.ChildBillingService>();
 builder.Services.AddScoped<Alaga.Web.Billing.ChargeService>();
 builder.Services.AddScoped<Alaga.Web.Billing.InvoiceService>();
+builder.Services.AddScoped<Alaga.Web.Billing.PaymentService>();
 builder.Services.AddScoped<Alaga.Web.Inspection.InspectionService>();
 builder.Services.AddScoped<Alaga.Web.Inspection.RoomPackService>();
 builder.Services.AddScoped<Alaga.Web.Safety.OccurrenceAnalysisService>();

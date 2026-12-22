@@ -288,13 +288,19 @@ public static class TimesheetRules
     public static string FileName(Timesheet sheet)
     {
         ArgumentNullException.ThrowIfNull(sheet);
-        var slug = new string(sheet.CentreName.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray());
+        return $"timesheets-{InFileName(sheet.CentreName)}{sheet.From:yyyy-MM-dd}-to-{sheet.To:yyyy-MM-dd}.csv";
+    }
+
+    /// <summary>A centre's name as a part of a file's name, with a dash after it: "sunrise-main-street-". Nothing when it has no plain letter.</summary>
+    internal static string InFileName(string centreName)
+    {
+        var slug = new string(centreName.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray());
         while (slug.Contains("--", StringComparison.Ordinal))
         {
             slug = slug.Replace("--", "-", StringComparison.Ordinal);
         }
         slug = slug.Trim('-');
-        return $"timesheets-{(slug.Length > 0 ? slug + "-" : "")}{sheet.From:yyyy-MM-dd}-to-{sheet.To:yyyy-MM-dd}.csv";
+        return slug.Length > 0 ? slug + "-" : "";
     }
 
     /// <summary>

@@ -41,10 +41,10 @@ public partial class BillingDatabaseTests(AspireAppFixture fixture)
 
     private static DateTimeOffset At(DateOnly day, int hour, int minute = 0) => TimesheetRules.UtcOf(day, new TimeOnly(hour, minute), Calgary);
 
-    /// <summary>A clock the test sets, at noon in Calgary on December 22, that moves a second with each look.</summary>
-    private sealed class SteppingTime : TimeProvider
+    /// <summary>A clock the test sets, at noon in Calgary on December 22 or another day, that moves a second with each look.</summary>
+    private sealed class SteppingTime(DateOnly? day = null) : TimeProvider
     {
-        private DateTimeOffset now = At(Dec22, 12);
+        private DateTimeOffset now = At(day ?? Dec22, 12);
 
         public override DateTimeOffset GetUtcNow() => now += TimeSpan.FromSeconds(1);
     }

@@ -7,13 +7,14 @@
 
 <PageTitle>@L["Billing"] · @Product.Name</PageTitle>
 <h1>@L["Billing"]</h1>
-@* Alberta plan, tasks 11 to 14: only for someone with a centre in Alberta. *@
+@* Alberta plan, tasks 11 to 15: only for someone with a centre in Alberta. *@
 @if (hasFees || hasClaim)
 {
     <ul>
         @if (hasFees)
         {
             <li><a href="/app/billing/invoices" data-testid="billing-invoices">@L["Invoices"]</a>: @L["make each family's invoice for the month, and send it"]</li>
+            <li><a href="/app/billing/payments" data-testid="billing-payments">@L["Payments"]</a>: @L["what families paid, and what they still owe"]</li>
             <li><a href="/app/billing/children" data-testid="billing-children">@L["Children's fees"]</a>: @L["what each family pays this month, and who pays"]</li>
             <li><a href="/app/billing/charges" data-testid="billing-charges">@L["One-time charges"]</a>: @L["a field trip, a late pick-up, or an amount to give back"]</li>
             <li><a href="/app/billing/fees" data-testid="billing-fees">@L["Price list"]</a>: @L["what a month of care costs, and the optional services"]</li>
@@ -24,7 +25,7 @@
         }
     </ul>
 }
-<ComingLater What="@(hasFees ? L["Payments"] : L["Invoices and payments"])" Milestone="2.2" />
+<ComingLater What="@(hasFees ? L["Card payments"] : L["Invoices and payments"])" Milestone="@(hasFees ? "2.3" : "2.2")" />
 
 @code {
     private bool hasFees;

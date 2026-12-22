@@ -174,6 +174,9 @@ public class AlagaDbContext(
 
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
 
+    /// <summary>What families paid, and what they were given back (Alberta plan, task 15).</summary>
+    public DbSet<FamilyPayment> FamilyPayments => Set<FamilyPayment>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1860,6 +1863,49 @@ public class AlagaDbContext(
             // The same thing is never on two invoices that stand.
             entity.HasIndex(e => e.BilledFor).IsUnique().HasFilter("[BilledFor] IS NOT NULL");
             entity.HasIndex(e => new { e.InvoiceId, e.Position }).IsUnique();
+        });
+
+        modelBuilder.Entity<FamilyPayment>(entity =>
+        {
+            // Never changed or deleted, only taken back once (Alberta plan, task 15).
+            entity.ToTable("FamilyPayments", t =>
+            {
+                t.HasTrigger("TR_FamilyPayments_TakenBackOnce");
+                t.HasCheckConstraint("CK_FamilyPayments_Amount", "[Amount] <> 0 AND [Amount] BETWEEN -50000 AND 50000");
+                t.HasCheckConstraint("CK_FamilyPayments_Reference", "[Reference] IS NULL OR LEN([Reference]) > 0");
+                t.HasCheckConstraint("CK_FamilyPayments_RecordedByName", "LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_FamilyPayments_TakenBack",
+                    "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND [TakenBackByName] IS NOT NULL AND LEN([TakenBackByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Method).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Amount).HasPrecision(8, 2);
+            entity.Property(e => e.Reference).HasMaxLength(FamilyPayment.MaxReferenceLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(FamilyPayment.MaxRecordedByLength);
+            entity.Property(e => e.TakenBackByName).HasMaxLength(FamilyPayment.MaxRecordedByLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and who pays must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Contact>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.PayerContactId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // Two people with the same bank statement can't both record a payment: a second one that is really
+            // another payment has a reference of its own.
+            entity.HasIndex(e => new { e.CentreId, e.PayerContactId, e.PaidOn, e.Method, e.Amount, e.Reference })
+                .IsUnique()
+                .HasFilter("[TakenBackAtUtc] IS NULL")
+                .HasDatabaseName("IX_FamilyPayments_Once");
         });
 
         modelBuilder.Entity<EmergencyRollCall>(entity =>

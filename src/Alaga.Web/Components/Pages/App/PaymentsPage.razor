@@ -1,0 +1,273 @@
+@page "/app/billing/payments"
+@attribute [Authorize(Policy = AppAreas.BillingPolicy)]
+@using Alaga.Data.Entities
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject PaymentService Payments
+
+@* Alberta plan, task 15: what the families of a centre owe, the payments somebody records as they come
+   in, and the record of fees the province asks a centre to keep. *@
+
+<PageTitle>@L["Payments"] · @Product.Name</PageTitle>
+<h1>@L["Payments"]</h1>
+<BillingLinks Here="@BillingLinks.Payments" Centre="@centreId" />
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="payments-no-centres">@L["There is no Alberta centre whose families you bill."]</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="controls">
+            <label for="payments-centre">@L["Centre"]</label>
+            <select id="payments-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        </div>
+    }
+    @if (sheet is { } shown)
+    {
+        var owing = shown.Accounts.Where(a => a.Balance > 0).ToList();
+        var others = shown.Accounts.Where(a => a.Balance <= 0).OrderByDescending(a => a.Credit > 0).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        <h2 data-testid="payments-heading">@shown.CentreName</h2>
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="payments-status">@status</p>
+        }
+        @if (problem is not null)
+        {
+            <p class="error" role="alert" data-testid="payments-problem">@problem</p>
+        }
+
+        <PaymentForm @key="shown.CentreId" CentreId="@shown.CentreId" Today="@shown.Today" Accounts="@shown.Accounts" OnRecorded="RecordedAsync" />
+
+        <section aria-labelledby="owed-heading" data-testid="owed">
+            <h3 id="owed-heading">@L["What is owed"]</h3>
+            <p data-testid="owed-summary">@SummaryOf(owing)</p>
+            @if (owing.Count > 0)
+            {
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["Who pays"]</th>
+                                <th scope="col" class="number">@L["Owes"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var account in owing)
+                            {
+                                <tr @key="account.ContactId" data-testid="owing">
+                                    <th scope="row">
+                                        <a href="@Link(account)">@account.Name</a>
+                                        <span class="muted band">@string.Join(", ", account.Children)</span>
+                                    </th>
+                                    <td class="number">
+                                        @Money.Format(account.Balance)
+                                        @if (account.OverdueSince is { } since)
+                                        {
+                                            <span class="late band">@(account.Overdue >= account.Balance ? L["overdue since {0}", ClaimCalendar.Day(since)] : L["{0} of it overdue since {1}", Money.Format(account.Overdue), ClaimCalendar.Day(since)])</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (others.Count > 0)
+            {
+                <details data-testid="owe-nothing">
+                    <summary>@(others.Count == 1 ? L["1 person owes nothing"] : L["{0} people owe nothing", others.Count])</summary>
+                    <ul>
+                        @foreach (var account in others)
+                        {
+                            <li @key="account.ContactId">
+                                <a href="@Link(account)">@account.Label</a>@(account.Credit > 0 ? ", " + Words.Of("credit of {0}", Money.Format(account.Credit)) : null)
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+        </section>
+
+        <section aria-labelledby="lately-heading" data-testid="lately">
+            <h3 id="lately-heading">@L["Recorded last"]</h3>
+            @if (shown.Lately.Count == 0)
+            {
+                <p class="muted" data-testid="no-payments">@L["No payment was recorded yet."]</p>
+            }
+            else
+            {
+                <PaymentList Payments="@shown.Lately" CentreId="@shown.CentreId" NameOf="shown.NameOf" OnTakeBack="TakeBackAsync" />
+                <p class="optional">@L["If a cheque is returned, remove its payment here, and add what you charge for it under One-time charges."]</p>
+            }
+        </section>
+
+        @if (shown.CanOpenRecord)
+        {
+            <section aria-labelledby="record-heading" data-testid="fee-record">
+                <h3 id="record-heading">@L["Fees charged and collected"]</h3>
+                <p class="optional">
+                    @L["The province asks a centre with its grant to keep this for each child and month, with their birth date, their parents and the hours expected, until six years after the agreement ends."]
+                    <a href="@ClaimCalendar.AffordabilityGuide" target="_blank" rel="noopener">@L["Funding guide"]</a>
+                </p>
+                @if (RecordMonths.Count == 0)
+                {
+                    <p class="muted" data-testid="record-none">@L["Once you send an invoice, you can download the record here."]</p>
+                }
+                else
+                {
+                    <div class="controls">
+                        <label for="record-from">@Words.Of("[month] From")</label>
+                        @MonthSelect("record-from", recordFrom, chosen => recordFrom = chosen)
+                        <label for="record-to">@Words.Of("[month] To")</label>
+                        @MonthSelect("record-to", recordTo, chosen => recordTo = chosen)
+                        @if (FeeRecords.CanDownload(recordFrom, recordTo))
+                        {
+                            <a href="@BillingEndpoints.FeeRecordUrl(shown.CentreId, recordFrom, recordTo)" download data-testid="record-download">@L["Download the record (CSV)"]</a>
+                        }
+                        else
+                        {
+                            <span class="muted" data-testid="record-too-long">@L["Choose at most {0} months, the earlier one first.", FeeRecords.MostMonths]</span>
+                        }
+                    </div>
+                }
+            </section>
+        }
+    }
+}
+
+@code {
+    private IReadOnlyList<BillingCentre>? centres;
+    private Guid? centreId;
+    private PaymentsSheet? sheet;
+    private string? status;
+    private string? problem;
+    private DateOnly recordFrom;
+    private DateOnly recordTo;
+    private readonly NewestLoad loads = new();
+    private int working;
+
+    private bool Busy => working > 0;
+
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
+    /// <summary>The months the record can start and end with, the last one first: from the first invoice's to the last one's, or this one.</summary>
+    private IReadOnlyList<DateOnly> RecordMonths
+    {
+        get
+        {
+            if (sheet is not { FirstMonth: { } first, LastMonth: { } last, Today: var today })
+            {
+                return [];
+            }
+            var months = new List<DateOnly>();
+            for (var month = last > today ? last : ClaimCalendar.MonthOf(today); month >= first; month = month.AddMonths(-1))
+            {
+                months.Add(month);
+            }
+            return months;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await Payments.CentresAsync();
+        centreId = open.FirstOrDefault(c => c.Id == AskedCentre)?.Id ?? open.FirstOrDefault()?.Id;
+        await LoadAsync();
+        centres = open;
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var loaded = centreId is { } id ? await Payments.SheetAsync(id) : null;
+        if (!isNewest())
+        {
+            return;
+        }
+        var isAnother = loaded?.CentreId != sheet?.CentreId;
+        sheet = loaded;
+        if ((isAnother || recordFrom == default) && RecordMonths is { Count: > 0 } months)
+        {
+            // The last year there is, as far as this month.
+            recordTo = months.FirstOrDefault(m => m <= sheet!.Today, months[0]);
+            recordFrom = recordTo.AddMonths(1 - FeeRecords.MostMonths) is var yearAgo && yearAgo > months[^1] ? yearAgo : months[^1];
+        }
+    }
+
+    private Task ChooseCentreAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            centreId = id;
+            (status, problem) = (null, null);
+            await LoadAsync();
+        }
+    });
+
+    private Task RecordedAsync(PaymentForm.Recorded recorded) => WhileBusyAsync(async () =>
+    {
+        problem = null;
+        await LoadAsync();
+        status = Words.Of("Recorded: {0}. {1}", recorded.Text, sheet?.Accounts.FirstOrDefault(a => a.ContactId == recorded.ContactId)?.Text ?? "");
+    });
+
+    private Task TakeBackAsync(PaymentRow payment) => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
+    {
+        var text = payment.Text(sheet!.NameOf(payment));
+        problem = await Payments.TakeBackAsync(sheet.CentreId, payment.Id);
+        status = problem is null ? Words.Of("Removed: {0}", text) : null;
+        await LoadAsync();
+    });
+
+    private async Task WhileBusyAsync(Func<Task> work)
+    {
+        working++;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            working--;
+        }
+    }
+
+    private string Link(FamilyAccount account) => $"/app/billing/payments/{account.ContactId}?centre={sheet!.CentreId}";
+
+    /// <summary>"3 people owe $1,215.00 in all, $410.00 of it overdue."</summary>
+    private static string SummaryOf(IReadOnlyList<FamilyAccount> owing)
+    {
+        if (owing.Count == 0)
+        {
+            return Words.Of("Nobody owes anything.");
+        }
+        var (total, late) = (Money.Format(owing.Sum(a => a.Balance)), owing.Sum(a => a.Overdue));
+        return (owing.Count, late) switch
+        {
+            (1, 0) => Words.Of("1 person owes {0}.", total),
+            (1, _) => Words.Of("1 person owes {0}, {1} of it overdue.", total, Money.Format(late)),
+            (_, 0) => Words.Of("{0} people owe {1} in all.", owing.Count, total),
+            _ => Words.Of("{0} people owe {1} in all, {2} of it overdue.", owing.Count, total, Money.Format(late)),
+        };
+    }
+
+    private RenderFragment MonthSelect(string id, DateOnly value, Action<DateOnly> choose) => @<select id="@id" value="@BillingCalendar.Text(value)"
+            @onchange="e => { if (BillingCalendar.Parse(e.Value?.ToString()) is { } chosen) { choose(chosen); } }">
+        @foreach (var month in RecordMonths)
+        {
+            <option value="@BillingCalendar.Text(month)">@ClaimCalendar.Name(month)</option>
+        }
+    </select>;
+}

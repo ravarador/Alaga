@@ -49,7 +49,16 @@ else
 
     <dl>
         <dt>@L["Who pays"]</dt>
-        <dd data-testid="invoice-payer">@invoice.PayerName</dd>
+        <dd data-testid="invoice-payer">
+            @if (invoice.IsCancelled)
+            {
+                @invoice.PayerName
+            }
+            else
+            {
+                <a href="/app/billing/payments/@invoice.PayerContactId?centre=@invoice.CentreId">@invoice.PayerName</a>
+            }
+        </dd>
         <dt>@L["Month"]</dt>
         <dd>@ClaimCalendar.Name(invoice.Month)</dd>
         <dt>@L["Centre"]</dt>
@@ -60,6 +69,11 @@ else
         {
             <dt>@L["Pay by"]</dt>
             <dd data-testid="invoice-due">@ClaimCalendar.Day(invoice.DueOn)</dd>
+        }
+        @if (shown.Standing is { } stands && (stands.Paid != 0 || stands.IsOverdue))
+        {
+            <dt>@L["Payment"]</dt>
+            <dd data-testid="invoice-standing">@stands.Text</dd>
         }
         <dt>@L["Email"]</dt>
         <dd data-testid="invoice-email">
@@ -96,6 +110,11 @@ else
                 {
                     @(" ")
                     @L["{0} gets an email that it is cancelled.", invoice.PayerName]
+                }
+                @if (shown.Standing?.Paid > 0)
+                {
+                    @(" ")
+                    @L["What was paid for it stays on their account, for their other invoices."]
                 }
             </p>
             <div class="controls">

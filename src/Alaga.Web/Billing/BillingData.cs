@@ -13,9 +13,9 @@ namespace Alaga.Web.Billing;
 internal sealed record BillingCentreRow(Guid Id, Guid OrganisationId, string Name, string Province, string TimeZoneId, bool HasNoGrant, string? HowToPay);
 
 /// <summary>
-/// What the billing services read (Alberta plan, tasks 12 to 14): the centres a person may open, a
-/// centre's price list, what each child's bill is worked out from, one-time charges and invoices. Rows go
-/// through the tenant-scoped context, so they stay in the organisation.
+/// What the billing services read (Alberta plan, tasks 12 to 15): the centres a person may open, a
+/// centre's price list, what each child's bill is worked out from, one-time charges, invoices and payments.
+/// Rows go through the tenant-scoped context, so they stay in the organisation.
 /// </summary>
 internal static class BillingData
 {
@@ -186,6 +186,39 @@ internal static class BillingData
     /// <summary>The invoices a query picks, with their lines, by number.</summary>
     public static async Task<IReadOnlyList<InvoiceRow>> InvoicesAsync(IQueryable<Invoice> invoices, CancellationToken cancellationToken) =>
         [.. (await invoices.AsNoTracking().Include(i => i.Lines).OrderBy(i => i.Number).ToListAsync(cancellationToken)).Select(RowOf)];
+
+    /// <summary>What the invoices that stand ask of each person who pays at a centre, by who they are.</summary>
+    /// <param name="payerIds">Of these people only, or of everybody when null.</param>
+    public static async Task<ILookup<Guid, BilledAmount>> BilledAsync(
+        AlagaDbContext db, Guid centreId, IReadOnlyCollection<Guid>? payerIds, CancellationToken cancellationToken) =>
+        (await db.Invoices.AsNoTracking()
+            .Where(i => i.CentreId == centreId && i.CancelledAtUtc == null && (payerIds == null || payerIds.Contains(i.PayerContactId)))
+            .Select(i => new { i.PayerContactId, i.Id, i.Number, i.DueOn, i.Total })
+            .ToListAsync(cancellationToken))
+        .ToLookup(i => i.PayerContactId, i => new BilledAmount(i.Id, i.Number, i.DueOn, i.Total));
+
+    /// <summary>What was paid at a centre and given back, the last day first, without what was taken back.</summary>
+    /// <param name="payerIds">By these people only, or by everybody when null.</param>
+    public static async Task<IReadOnlyList<PaymentRow>> PaymentsAsync(
+        AlagaDbContext db, Guid centreId, IReadOnlyCollection<Guid>? payerIds, CancellationToken cancellationToken) =>
+        [.. (await db.FamilyPayments.AsNoTracking()
+                .Where(p => p.CentreId == centreId && p.TakenBackAtUtc == null && (payerIds == null || payerIds.Contains(p.PayerContactId)))
+                .ToListAsync(cancellationToken))
+            .Select(p => new PaymentRow(p.Id, p.PayerContactId, p.PaidOn, p.Method, p.Amount, p.Reference, p.RecordedAtUtc, p.RecordedByName))
+            .OrderByDescending(p => p.PaidOn).ThenByDescending(p => p.RecordedAtUtc)];
+
+    /// <summary>How much of each invoice that stands is settled, for the people who pay at a centre, by the invoice's id.</summary>
+    public static async Task<IReadOnlyDictionary<Guid, decimal>> PaidAsync(
+        AlagaDbContext db, Guid centreId, IReadOnlyCollection<Guid> payerIds, CancellationToken cancellationToken)
+    {
+        if (payerIds.Count == 0)
+        {
+            return new Dictionary<Guid, decimal>();
+        }
+        var billed = await BilledAsync(db, centreId, payerIds, cancellationToken);
+        var payments = (await PaymentsAsync(db, centreId, payerIds, cancellationToken)).ToLookup(p => p.PayerContactId, p => p.Amount);
+        return billed.SelectMany(b => Accounts.Settle([.. b], payments[b.Key].Sum()).Paid).ToDictionary(p => p.Key, p => p.Value);
+    }
 
     public static InvoiceRow RowOf(Invoice i) => new(
         i.Id, i.CentreId, i.CentreName, i.Number, i.Month, i.PayerContactId, i.PayerName, i.HowToPay, i.IssuedOn, i.DueOn, i.Total, i.IssuedAtUtc, i.IssuedByName,

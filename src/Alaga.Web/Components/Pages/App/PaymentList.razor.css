@@ -1,0 +1,42 @@
+/* A wide table scrolls by itself, so the page doesn't on a phone. */
+.scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+/* A reference such as CA3x7 as it was typed: the font would draw an x between two digits as a times sign. */
+table {
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+    font-variant-ligatures: no-contextual;
+}
+
+th,
+td {
+    border: 1px solid #d0d7de;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+th.number,
+td.number {
+    text-align: right;
+}
+
+.muted {
+    color: #59636e;
+}
+
+.band {
+    display: block;
+}
+
+/* The button beside the rest, and under it on a phone. */
+.details {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.4rem 1.5rem;
+}

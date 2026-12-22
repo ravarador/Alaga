@@ -14,6 +14,8 @@
 @code {
     public const string Invoices = "invoices";
 
+    public const string Payments = "payments";
+
     public const string Children = "children";
 
     public const string Charges = "charges";
@@ -30,6 +32,7 @@
     private static (string Page, string Title)[] Pages =>
     [
         (Invoices, Words.Of("Invoices")),
+        (Payments, Words.Of("Payments")),
         (Children, Words.Of("Children's fees")),
         (Charges, Words.Of("One-time charges")),
         (Fees, Words.Of("Price list")),

@@ -20,7 +20,8 @@ public sealed record InvoicingMonth(
 /// <summary>An invoice that was sent.</summary>
 /// <param name="TotalNow">What it would come to if it were made now, when that is something else.</param>
 /// <param name="EmailNow">Where an email to whoever pays would go today.</param>
-public sealed record SentInvoice(InvoiceRow Invoice, string TimeZoneId, decimal? TotalNow, string? EmailNow);
+/// <param name="Standing">What was paid of it, or null when it is cancelled.</param>
+public sealed record SentInvoice(InvoiceRow Invoice, string TimeZoneId, decimal? TotalNow, string? EmailNow, InvoiceStanding? Standing);
 
 /// <summary>An invoice to send, with the total the person saw, so that nobody sends another amount than they read.</summary>
 public sealed record InvoiceToSend(Guid PayerContactId, decimal Total);
@@ -69,10 +70,11 @@ public sealed class InvoiceService(
         month = ClaimCalendar.MonthOf(month);
         var today = TodayAt(centre);
         var work = await WorkAsync(db, centre, month, cancellationToken);
+        var paid = await BillingData.PaidAsync(db, centre.Id, [.. work.Invoices.Select(i => i.PayerContactId).Distinct()], cancellationToken);
         return new InvoicingMonth(
             centre.Id, centre.Name, centre.TimeZoneId, month, today, InvoiceRules.DefaultDueOn(month, today), centre.HowToPay,
             work.Prices.Rule is { } rule && !PriceList.IsKnown(rule, month) ? rule.EffectiveTo : null, work.Drafts, work.Unbilled,
-            [.. work.Invoices.Select(i => new SentInvoice(i, centre.TimeZoneId, InvoiceDrafts.TotalNow(i, work.Bills), null))]);
+            [.. work.Invoices.Select(i => new SentInvoice(i, centre.TimeZoneId, InvoiceDrafts.TotalNow(i, work.Bills), null, StandingOf(i, paid, today)))]);
     }
 
     /// <summary>One invoice, or null when it isn't the person's to open.</summary>
@@ -85,9 +87,13 @@ public sealed class InvoiceService(
             return null;
         }
         var work = invoice.IsCancelled ? null : await WorkAsync(db, centre, invoice.Month, cancellationToken);
+        var paid = await BillingData.PaidAsync(db, centre.Id, [invoice.PayerContactId], cancellationToken);
         return new SentInvoice(invoice, centre.TimeZoneId, work is null ? null : InvoiceDrafts.TotalNow(invoice, work.Bills),
-            (await PayerAsync(db, invoice.PayerContactId, cancellationToken)).Email);
+            (await PayerAsync(db, invoice.PayerContactId, cancellationToken)).Email, StandingOf(invoice, paid, TodayAt(centre)));
     }
+
+    private static InvoiceStanding? StandingOf(InvoiceRow invoice, IReadOnlyDictionary<Guid, decimal> paid, DateOnly today) =>
+        paid.TryGetValue(invoice.Id, out var part) ? new InvoiceStanding(invoice.Total, part, invoice.DueOn, today) : null;
 
     /// <summary>
     /// Makes the invoices of the people named, as they were shown, then emails each. One whose amount has
