@@ -28,7 +28,7 @@ The product name shown in the apps is kept in one place, `src/Alaga.Shared/Produ
 
 ## Prerequisites
 
-- .NET 11 SDK (11.0.100 or later; `global.json` pins the band)
+- .NET 11 SDK (11.0.101 or later, which has the December 2026 security fixes; `global.json` pins the band)
 - Visual Studio 2026 with the "ASP.NET and web development" and ".NET Multi-platform App UI development" workloads, or VS Code with C# Dev Kit
 - Docker Desktop with WSL 2, running, for the SQL Server database
 - A trusted HTTPS dev certificate: `dotnet dev-certs https --trust`
