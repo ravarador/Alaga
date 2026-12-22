@@ -1,6 +1,7 @@
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
+using Alaga.Shared.Reports;
 using Microsoft.Playwright;
 
 namespace Alaga.Tests;
@@ -78,14 +79,14 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(inAlberta).ToBeHiddenAsync();
         await Assertions.Expect(chosen).ToHaveTextAsync(["Ontario", "Ontario", "Ontario"]);
         await Assertions.Expect(warning).ToContainTextAsync(GuardSays(OntarioRules.Pack2015, OntarioRules.Ratios2015, "Toddler 2", AgeGroup.Toddler, children: 11, staff: 2));
-        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Within ratio · 9 children, 2 educators (1:5)");
+        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Toddler 2: within ratio, room for 1 more");
 
         await page.Locator("#ontario").GetByRole(AriaRole.Button, new() { Name = "Alberta" }).ClickAsync();
         await Assertions.Expect(inAlberta).ToBeVisibleAsync();
         await Assertions.Expect(inOntario).ToBeHiddenAsync();
         await Assertions.Expect(chosen).ToHaveTextAsync(["Alberta", "Alberta", "Alberta"]);
         await Assertions.Expect(warning).ToContainTextAsync(GuardSays(AlbertaRules.Pack2021, AlbertaRules.Ratios2021, "Foxes", AgeGroup.DayCare19MonthsTo2Years, children: 7, staff: 1));
-        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Within ratio · 7 children, 2 educators (1:6)");
+        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Foxes: within ratio, room for 5 more");
         await Assertions.Expect(page.Locator("#ontario").GetByText("from Alta. Reg. 143/2008")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#ontario").GetByText("from O. Reg. 137/15")).ToBeHiddenAsync();
         await Assertions.Expect(page.GetByLabel("Province", new() { Exact = true })).ToHaveValueAsync("Alberta");
@@ -103,6 +104,51 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(inOntario).ToBeVisibleAsync();
         await Assertions.Expect(chosen).ToHaveTextAsync(["Ontario", "Ontario", "Ontario"]);
         Assert.Empty(scriptErrors);
+    }
+
+    /// <summary>
+    /// The three screens show what the app does, in the app's words: what the tablet logs comes to the
+    /// family's phone by itself and is counted for the director, a nap that ends keeps its line, and a photo
+    /// of a child whose family didn't agree to photos stays at the centre.
+    /// </summary>
+    [Fact]
+    public async Task HomePagesThreeScreens_SayWhatTheAppSays()
+    {
+        var page = await NewPageAsync(new() { TimezoneId = "America/Toronto", ReducedMotion = ReducedMotion.Reduce });
+        await page.GotoAsync(WebUrl("/"));
+        var (lines, status, note) = (page.Locator("#tl li"), page.Locator("#phs"), page.Locator("#tnote"));
+        var (children, entries, latest) = (page.Locator("#vChildren"), page.Locator("#vEntries"), page.Locator("#dlog li"));
+        ILocator Button(string name) => page.Locator("#apps").GetByRole(AriaRole.Button, new() { Name = name });
+        await Assertions.Expect(status).ToHaveTextAsync("At the centre since 8:05 am");
+        await Assertions.Expect(lines).ToHaveTextAsync([$"9:30{AppSays(ReportEntryKind.Meal, MealKind.MorningSnack, "apple slices")}", "8:05Checked in."]);
+        await Assertions.Expect(entries).ToHaveTextAsync("212");
+
+        await Button("Nap started").ClickAsync();
+        await Assertions.Expect(lines.First).ToHaveTextAsync($"12:11{AppSays(ReportEntryKind.Nap, asleep: new(12, 11))}");
+        await Button("Lunch: all eaten").ClickAsync();
+        await Assertions.Expect(lines.First).ToHaveTextAsync($"12:14{AppSays(ReportEntryKind.Meal, MealKind.Lunch, "pasta")}");
+        await Button("Nap ended").ClickAsync();
+        await Assertions.Expect(lines.Nth(1)).ToHaveTextAsync($"12:11{AppSays(ReportEntryKind.Nap, asleep: new(12, 11), awake: new(12, 17))}");
+        await Assertions.Expect(lines).ToHaveCountAsync(4);
+        await Assertions.Expect(entries).ToHaveTextAsync("214");
+
+        await Button("Check out").ClickAsync();
+        await Assertions.Expect(status).ToHaveTextAsync("Left the centre at 12:20 pm");
+        await Assertions.Expect(lines.First).ToHaveTextAsync("12:20Checked out.");
+        await Assertions.Expect(latest.First).ToHaveTextAsync("12:20Leo M. checked out");
+        await Assertions.Expect(children).ToHaveTextAsync("65");
+        // The tablet knows who came for Leo; the family's page doesn't say.
+        await Assertions.Expect(note).ToHaveTextAsync("Leo went home with Dad. The family and the director have it already.");
+        await Assertions.Expect(page.Locator("#tl")).Not.ToContainTextAsync("Dad");
+
+        await Button("Ivy").ClickAsync();
+        await Button("Share a photo").ClickAsync();
+        await Assertions.Expect(note).ToHaveTextAsync("Photo saved. It isn't shared with families: Ivy has no photo consent.");
+        await Button("Maya").ClickAsync();
+        await Button("Share a photo").ClickAsync();
+        await Assertions.Expect(lines.First).ToHaveTextAsync("12:26Photo");
+        await Button("Ivy").ClickAsync();
+        await Assertions.Expect(lines).ToHaveTextAsync(["9:45Mood: happy.", "8:40Checked in."]);
     }
 
     /// <summary>Alberta comes first only for a visitor whose device keeps Alberta's time.</summary>
@@ -189,6 +235,15 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
 
         Assert.NotNull(response);
         Assert.Equal(404, response.Status);
+    }
+
+    // What the app's page says of an entry of the day's report, at the sample centre in Ontario.
+    private static string AppSays(ReportEntryKind kind, MealKind? meal = null, string? text = null, TimeOnly? asleep = null, TimeOnly? awake = null)
+    {
+        static DateTimeOffset? At(TimeOnly? time) => time is { } t ? new DateTimeOffset(new DateOnly(2026, 11, 3), t, TimeSpan.FromHours(-5)).ToUniversalTime() : null;
+        var entry = new ReportEntryRecord(Guid.NewGuid(), Guid.NewGuid(), kind, default, default,
+            Meal: meal, Eaten: meal is null ? null : AmountEaten.All, Text: text, StartedAtUtc: At(asleep), EndedAtUtc: At(awake));
+        return ReportWords.Describe(entry, CentreTime.Zone("America/Toronto"));
     }
 
     // What the ratio guard finds in a room of two-year-olds at a quarter to ten.
