@@ -1,6 +1,6 @@
 # Alaga
 
-Alaga (Tagalog for "care") is childcare management software for Ontario centres: attendance and live ratios, daily reports, family messaging, billing with CWELCC rules, and compliance records. See the product and build plans for scope and milestones.
+Alaga (Tagalog for "care") is childcare management software for centres in Ontario and Alberta: attendance and live ratios, daily reports, family messaging, billing by each province's rules, and compliance records. See the product and build plans for scope and milestones.
 
 The product name shown in the apps is kept in one place, `src/Alaga.Shared/Product.cs`.
 
@@ -88,9 +88,9 @@ A development database starts with a demo organisation, **Sunrise Childcare (dem
 | `educator@calgary.alaga.test` | Educator | Prairie Sky Calgary |
 | `parent@calgary.alaga.test` | Parent | Prairie Sky Calgary: Poppy's mother |
 
-Prairie Sky Calgary follows Alberta's rules and starts with sample children, staff, shifts, and attendance since the first of last month. A few things are left to follow up, so each Alberta page has something to show. On its classroom tablet, Caleb Ross unlocks with PIN 1357.
+Prairie Sky Calgary follows Alberta's rules and starts with sample children, staff, shifts, and attendance since the first of last month. It has a price list, last month's and this month's invoices with what families paid, and next month's still to send. A few things are left to follow up, so each Alberta page has something to show. On its classroom tablet, Caleb Ross unlocks with PIN 1357.
 
-The migration service adds whichever of these are missing each time it starts, and never changes or removes them. For Prairie Sky Calgary it also fills in the open days since the last start, leaving alone any day someone has used. The lists live in `src/Alaga.Data/Demo/DemoData.cs` and `CalgaryDemoData.cs`. They're added when `DemoData:Enabled` is true, which is the default in Development; Production never gets them, whatever the setting says.
+The migration service adds whichever of these are missing each time it starts, and never changes or removes them. For Prairie Sky Calgary it also fills in the open days since the last start, leaving alone any day someone has used, and the invoices of last month and this one, unless someone has sent any for that month or made a price list of their own. The lists live in `src/Alaga.Data/Demo`: `DemoData.cs`, `CalgaryDemoData.cs` and `CalgaryDemoBilling.cs`. They're added when `DemoData:Enabled` is true, which is the default in Development; Production never gets them, whatever the setting says.
 
 ## Change the website
 

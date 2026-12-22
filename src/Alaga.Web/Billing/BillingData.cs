@@ -207,6 +207,15 @@ internal static class BillingData
             .Select(p => new PaymentRow(p.Id, p.PayerContactId, p.PaidOn, p.Method, p.Amount, p.Reference, p.RecordedAtUtc, p.RecordedByName))
             .OrderByDescending(p => p.PaidOn).ThenByDescending(p => p.RecordedAtUtc)];
 
+    /// <summary>What the families of a centre owe it in all.</summary>
+    /// <param name="today">Today at the centre.</param>
+    public static async Task<CentreBalance> BalanceAsync(AlagaDbContext db, Guid centreId, DateOnly today, CancellationToken cancellationToken)
+    {
+        var billed = await BilledAsync(db, centreId, payerIds: null, cancellationToken);
+        var payments = (await PaymentsAsync(db, centreId, payerIds: null, cancellationToken)).ToLookup(p => p.PayerContactId, p => p.Amount);
+        return CentreBalance.Of(billed.Select(b => FamilyAccount.Make(b.Key, "", [], [.. b], Accounts.Settle([.. b], payments[b.Key].Sum()), today)));
+    }
+
     /// <summary>How much of each invoice that stands is settled, for the people who pay at a centre, by the invoice's id.</summary>
     public static async Task<IReadOnlyDictionary<Guid, decimal>> PaidAsync(
         AlagaDbContext db, Guid centreId, IReadOnlyCollection<Guid> payerIds, CancellationToken cancellationToken)

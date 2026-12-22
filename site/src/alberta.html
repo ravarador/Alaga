@@ -1,6 +1,6 @@
 <!--title: Alberta rules · Alaga-->
 <style>
-/* Layout: a Calgary centre's records screen opens the page, then the annotated copy of Alberta's regulation, with what the app does in a note beside each section. The dark band holds the ratios and a tool for groups of mixed ages. The monthly claim's worksheet follows it. */
+/* Layout: a Calgary centre's records screen opens the page, then the annotated copy of Alberta's regulation, with what the app does in a note beside each section. The dark band holds the ratios and a tool for groups of mixed ages. The monthly claim's worksheet follows it, then a family's invoice. */
 .binder ul{list-style:none;margin:0;padding:6px 0}
 .binder li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 18px;border-bottom:1px solid #eef1f5;align-items:center}
 .binder li:last-child{border-bottom:0}
@@ -197,12 +197,47 @@ mark{background:linear-gradient(transparent 10%,var(--hl) 10%,var(--hl) 90%,tran
   </div>
 </section>
 
+<section id="invoices" style="padding-bottom:0">
+  <div class="wrap claim">
+    <div>
+      <h2>Each family's invoice, from your price list.</h2>
+      <p>Alaga works out a child's monthly fee from the days they usually come. With the Affordability Grant, a daycare fee can't go over the province's limits by mistake: $326.25 a month for 100 hours or more and $230 for 50 to 99, until March 31, 2027.</p>
+      <ul>
+        <li>A hot lunch or a field trip is billed only to the families who chose it.</li>
+        <li>The Child Care Subsidy comes off an out-of-school fee, on a line of its own.</li>
+        <li>You send a month's invoices at once and record what families pay. Parents see both on their own page.</li>
+        <li>The record of fees the province asks you to keep is one download.</li>
+      </ul>
+      <p>The limits are in the province's <a href="https://open.alberta.ca/publications/alberta-child-care-affordability-grant-funding-guide" target="_blank" rel="noopener">funding guide</a>.</p>
+    </div>
+    <div>
+      <div class="aw" aria-label="Sample invoice and payments for a Calgary centre">
+        <div class="ab"><span class="mk" aria-hidden="true"></span><b>Prairie Sky Calgary</b><span class="cr">Invoice 41</span><span class="end"><span class="pill">Paid</span></span></div>
+        <table>
+          <thead><tr><th scope="col">Zainab O., December</th><th scope="col" class="num">Amount</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Before and after school</th><td class="num">$430.00</td></tr>
+            <tr><th scope="row">Paid by the province<small>Child Care Subsidy</small></th><td class="num">−$300.00</td></tr>
+            <tr><th scope="row">To pay by December 1</th><td class="num"><b>$130.00</b></td></tr>
+          </tbody>
+          <thead><tr><th scope="col">Who still owes</th><th scope="col" class="num">Left to pay</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Kate F.<small>Paid $200.00 by e-transfer</small></th><td class="num">$171.25</td></tr>
+            <tr><th scope="row">Elisa C.<small>Nothing paid for December yet</small></th><td class="num"><span class="pill b">Overdue</span> $345.00</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sample">Sample screen with an example centre and records.</p>
+    </div>
+  </div>
+</section>
+
 <section aria-labelledby="nextH" style="padding-bottom:clamp(32px,4vw,56px)">
   <div class="wrap">
     <h2 id="nextH" style="font-size:clamp(26px,3vw,36px);font-weight:900;margin-bottom:18px">What isn't ready yet.</h2>
     <ul class="next">
       <li class="rv"><b>A director's check</b>Before the first Alberta centre goes live, an Alberta director goes through every rule on this page with us.</li>
-      <li class="rv"><b>Invoices and payments</b>Billing families from Alaga comes later, for every province.</li>
+      <li class="rv"><b>Paying online</b>Families pay you by e-transfer, cheque or cash, and you record it. Cards and pre-authorized debit come later, for every province.</li>
     </ul>
     <p style="margin:22px 0 0;color:var(--sub)"><a class="more" href="rules.html">Centre in Ontario? Read Ontario's rules</a> &nbsp; <a class="more" href="day.html">Follow a room through a day</a></p>
   </div>

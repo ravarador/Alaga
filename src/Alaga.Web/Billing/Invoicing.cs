@@ -1,4 +1,3 @@
-using System.Globalization;
 using Alaga.Data.Entities;
 using Alaga.Ratios.Localization;
 using Alaga.Web.Claims;
@@ -55,14 +54,7 @@ public sealed record InvoiceLineRow(Guid ChildId, string ChildName, BillLine Lin
     public static string KeyOf(BillLine line, Guid centreId, Guid childId, DateOnly month)
     {
         ArgumentNullException.ThrowIfNull(line);
-        var of = month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        return line.Kind switch
-        {
-            BillLineKind.Service => $"service:{line.ChoiceId:N}:{of}",
-            BillLineKind.Charge => $"charge:{line.Charge!.Id:N}",
-            // A child who moves in the middle of a month has care at two centres in it.
-            _ => $"{line.Kind.ToString().ToLowerInvariant()}:{centreId:N}:{childId:N}:{of}",
-        };
+        return InvoiceLine.KeyOf(line.Kind, centreId, childId, month, line.ChoiceId, line.Charge?.Id);
     }
 }
 

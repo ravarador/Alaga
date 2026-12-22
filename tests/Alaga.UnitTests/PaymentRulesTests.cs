@@ -146,6 +146,24 @@ public class PaymentRulesTests
         Assert.Equal("Ana Santos doit 878,75 $, dont 552,50 $ en retard depuis le 1er décembre 2026.", Languages.In(Languages.French, () => late.Text));
     }
 
+    [Fact]
+    public void ACentre_SaysWhatItsFamiliesOweInAll()
+    {
+        var (owes, late, ahead) = (Account(326.25m), Account(500, 171.25m, January), Account(-50));
+        // One family's credit doesn't pay for another.
+        Assert.Equal(new CentreBalance(826.25m, 171.25m), CentreBalance.Of([owes, late, ahead]));
+
+        void Says(string english, string french, params FamilyAccount[] accounts)
+        {
+            Assert.Equal(english, CentreBalance.Of(accounts).Text);
+            Assert.Equal(french, Languages.In(Languages.French, () => CentreBalance.Of(accounts).Text));
+        }
+        Says("$826.25 owed, $171.25 of it overdue", "826,25 $ à recevoir, dont 171,25 $ en retard", owes, late, ahead);
+        Says("$326.25 owed", "326,25 $ à recevoir", owes, ahead);
+        Says("$171.25 overdue", "171,25 $ en retard", Account(171.25m, 171.25m, January));
+        Says("Nothing owed", "Rien à recevoir", ahead);
+    }
+
     // What can be recorded.
 
     [Fact]

@@ -5260,6 +5260,9 @@
   <data name="Nothing on file. A child's record holds the immunization information the family gives, if any (Alta. Reg. 143/2008, Schedule 1, s. 22(1)(g))." xml:space="preserve">
     <value>Rien au dossier. Le dossier d'un enfant contient les renseignements sur l'immunisation fournis par la famille, s'il y en a (Alta. Reg. 143/2008, Schedule 1, s. 22(1)(g)).</value>
   </data>
+  <data name="Nothing owed" xml:space="preserve">
+    <value>Rien à recevoir</value>
+  </data>
   <data name="Nothing planned." xml:space="preserve">
     <value>Rien de prévu.</value>
   </data>
@@ -10171,8 +10174,17 @@
   <data name="{0} over" xml:space="preserve">
     <value>{0} de plus</value>
   </data>
+  <data name="{0} overdue" xml:space="preserve">
+    <value>{0} en retard</value>
+  </data>
   <data name="{0} overdue since {1}" xml:space="preserve">
     <value>{0} en retard depuis le {1}</value>
+  </data>
+  <data name="{0} owed" xml:space="preserve">
+    <value>{0} à recevoir</value>
+  </data>
+  <data name="{0} owed, {1} of it overdue" xml:space="preserve">
+    <value>{0} à recevoir, dont {1} en retard</value>
   </data>
   <data name="{0} owes nothing." xml:space="preserve">
     <value>{0} ne doit rien.</value>
