@@ -2,6 +2,7 @@ using System.Net.Mail;
 using Alaga.Data;
 using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
+using Alaga.Data.Rules;
 using Alaga.Data.Tenancy;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
@@ -16,13 +17,17 @@ namespace Alaga.Web.Enrollment;
 /// A centre as the public inquiry form shows it, with its written waitlist policy (Milestone 2.5,
 /// task 2) when the form shows one.
 /// </summary>
-public sealed record InquiryCentre(Guid Id, string Name, string? WaitlistPolicy = null);
+public sealed record InquiryCentre(Guid Id, string Name, string? WaitlistPolicy = null)
+{
+    /// <summary>The kinds of care the form asks the family to choose from: none unless the centre gives more than one (Alberta).</summary>
+    public IReadOnlyList<CareProgram> Programs { get; init; } = [];
+}
 
 /// <summary>What a family types on the inquiry form. Dates come as the form's yyyy-MM-dd text.</summary>
 public sealed record InquiryInput(
     string? ChildFirstName, string? ChildLastName, DateOnly? ChildDateOfBirth, DateOnly? WantedStartDate, CareDays Days,
     string? ParentName, string? ParentEmail, string? ParentPhone, string? Notes, bool Consent,
-    string? Trap = null);
+    string? Trap = null, CareProgram? Program = null);
 
 /// <summary>What sending the form gave: sent, or the sentences to show.</summary>
 public sealed record InquiryResult(bool Sent, IReadOnlyList<string> Problems)
@@ -72,6 +77,8 @@ public sealed class InquiryService(
     /// <summary>
     /// The form takes children younger than this: the Child Care and Early Years Act, 2014, s. 2(1),
     /// defines a child as "a person who is younger than 13 years old" (e-Laws, read Dec 5, 2026).
+    /// Alberta's Child Care Licensing Handbook (September 2025) says the same under "Child", except
+    /// for a child with a special need, who may be 13: that family has to call the centre.
     /// </summary>
     public const int OldestYears = 13;
 
@@ -82,10 +89,12 @@ public sealed class InquiryService(
     public async Task<InquiryCentre?> CentreAsync(Guid centreId, CancellationToken cancellationToken = default)
     {
         await using var db = SystemContext();
-        return await db.Centres.AsNoTracking()
-            .Where(c => c.Id == centreId)
-            .Select(c => new InquiryCentre(c.Id, c.Name, c.WaitlistPolicy))
-            .SingleOrDefaultAsync(cancellationToken);
+        if (await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken) is not { } centre)
+        {
+            return null;
+        }
+        var programs = WaitlistRules.ProgramsIn(await WaitlistService.RulesAsync(db, centre, cancellationToken));
+        return new InquiryCentre(centre.Id, centre.Name, centre.WaitlistPolicy) { Programs = programs.Count > 1 ? programs : [] };
     }
 
     /// <summary>Today at the centre, for the form's date limits.</summary>
@@ -100,7 +109,11 @@ public sealed class InquiryService(
     /// What is wrong with an inquiry, in the order the form asks, or nothing. Dates are checked
     /// against <paramref name="today"/> at the centre.
     /// </summary>
-    public static IReadOnlyList<string> Check(InquiryInput input, DateOnly today)
+    /// <param name="rules">
+    /// The rules that place children at the centre (<see cref="WaitlistRules.RulesAt"/>). When they
+    /// have more than one kind of care, the family has to choose one.
+    /// </param>
+    public static IReadOnlyList<string> Check(InquiryInput input, DateOnly today, IReadOnlyCollection<RatioRule> rules)
     {
         ArgumentNullException.ThrowIfNull(input);
         var problems = new List<string>();
@@ -119,6 +132,17 @@ public sealed class InquiryService(
         else if (born > today.AddYears(1) || born <= today.AddYears(-OldestYears))
         {
             problems.Add(Words.Of("Check your child's date of birth: it should be within the last {0} years, or the expected date within a year.", OldestYears - 1));
+        }
+        if (WaitlistRules.ProgramsIn(rules) is { Count: > 1 } programs)
+        {
+            if (input.Program is not { } program || !programs.Contains(program))
+            {
+                problems.Add(Words.Of("Choose the kind of care you'd like."));
+            }
+            else if (input is { ChildDateOfBirth: { } childBorn, WantedStartDate: { } firstDay } && WaitlistRules.AnotherProgramFits(rules, program, childBorn, firstDay))
+            {
+                problems.Add(Words.Of("{0} isn't for a child of that age on the day you'd start. Choose another kind of care, or check the dates.", AgeGroupNames.Program(program)));
+            }
         }
         if (input.WantedStartDate is not { } start)
         {
@@ -172,15 +196,20 @@ public sealed class InquiryService(
         ArgumentException.ThrowIfNullOrEmpty(sender);
         ArgumentException.ThrowIfNullOrEmpty(baseUri);
         Centre? centre;
+        List<RatioRule> rules = [];
         await using (var system = SystemContext())
         {
             centre = await system.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
+            if (centre is not null)
+            {
+                rules = await WaitlistService.RulesAsync(system, centre, cancellationToken);
+            }
         }
         if (centre is null)
         {
             return InquiryResult.Refused(Words.Of("This inquiry form's link isn't right. Ask the centre for it again."));
         }
-        var problems = Check(input, Today(centre.TimeZoneId));
+        var problems = Check(input, Today(centre.TimeZoneId), rules);
         if (problems.Count > 0)
         {
             return new InquiryResult(false, problems);
@@ -196,6 +225,8 @@ public sealed class InquiryService(
             return InquiryResult.Ok;
         }
 
+        // A centre that gives one kind of care doesn't ask, and that is the one the family wants.
+        CareProgram? wanted = WaitlistRules.ProgramsIn(rules) switch { [] => null, [var only] => only, _ => input.Program };
         var parentEmail = input.ParentEmail!.Trim();
         var (token, hash) = WaitlistLinks.Create();
         await using (var db = new AlagaDbContext(
@@ -206,6 +237,7 @@ public sealed class InquiryService(
                 Id = Guid.NewGuid(), OrganisationId = centre.OrganisationId, CentreId = centre.Id,
                 ChildFirstName = input.ChildFirstName!.Trim(), ChildLastName = input.ChildLastName!.Trim(),
                 ChildDateOfBirth = input.ChildDateOfBirth!.Value, WantedStartDate = input.WantedStartDate!.Value, Days = input.Days,
+                Program = wanted,
                 ParentName = input.ParentName!.Trim(), ParentEmail = parentEmail,
                 ParentPhone = string.IsNullOrWhiteSpace(input.ParentPhone) ? null : input.ParentPhone.Trim(),
                 Notes = string.IsNullOrWhiteSpace(input.Notes) ? null : input.Notes.Trim(),

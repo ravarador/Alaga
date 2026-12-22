@@ -36,7 +36,7 @@ var web = builder.AddProject<Projects.Alaga_Web>("web")
     .WithReference(db)
     .WaitFor(api);
 
-// The provinces an owner can open a centre in (`--Provinces:Offered=ON,AB`); Ontario when not set.
+// The provinces an owner can open a centre in (`--Provinces:Offered=ON`); Alberta and Ontario when not set.
 if (builder.Configuration["Provinces:Offered"] is { Length: > 0 } provinces)
 {
     web.WithEnvironment("Provinces__Offered", provinces);

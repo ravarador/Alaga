@@ -2,6 +2,7 @@
 @attribute [ExcludeFromInteractiveRouting]
 @using System.Globalization
 @using Alaga.Data.Entities
+@using Alaga.Data.Rules
 @using Alaga.Web.Enrollment
 @inject InquiryService Inquiries
 @inject NavigationManager Navigation
@@ -63,6 +64,21 @@
 
             <fieldset>
                 <legend>@L["Care you'd like"]</legend>
+                @if (centre.Programs.Count > 0)
+                {
+                    <p class="label" id="program-label">@L["Kind of care"]</p>
+                    <div class="programs" role="radiogroup" aria-labelledby="program-label" data-testid="inquiry-programs">
+                        <InputRadioGroup @bind-Value="Input.Program">
+                            @foreach (var program in centre.Programs)
+                            {
+                                <label class="program">
+                                    <InputRadio Value="program" />
+                                    <span><strong>@AgeGroupNames.Program(program)</strong> <span class="about">@WaitlistRules.Describe(program)</span></span>
+                                </label>
+                            }
+                        </InputRadioGroup>
+                    </div>
+                }
                 <label for="start">@L["Start date"]</label>
                 <InputDate id="start" @bind-Value="Input.WantedStartDate" min="@Today" />
                 <p class="label" id="days-label">@L["Days"]</p>
@@ -147,6 +163,8 @@
 
         public DateOnly? WantedStartDate { get; set; }
 
+        public CareProgram? Program { get; set; }
+
         public bool Monday { get; set; }
 
         public bool Tuesday { get; set; }
@@ -173,6 +191,6 @@
             ChildFirstName, ChildLastName, ChildDateOfBirth, WantedStartDate,
             (Monday ? CareDays.Monday : 0) | (Tuesday ? CareDays.Tuesday : 0) | (Wednesday ? CareDays.Wednesday : 0)
                 | (Thursday ? CareDays.Thursday : 0) | (Friday ? CareDays.Friday : 0),
-            ParentName, ParentEmail, ParentPhone, Notes, Consent, Website);
+            ParentName, ParentEmail, ParentPhone, Notes, Consent, Website, Program);
     }
 }

@@ -64,6 +64,13 @@ public class Inquiry : ITenantOwned
 
     public CareDays Days { get; set; }
 
+    /// <summary>
+    /// The kind of care the family wants, where a province's rules go by program (Alberta plan,
+    /// task 6): what they chose on the form, or the only one the centre ran when they asked. It
+    /// decides which of the centre's age groups the child waits in. Null in Ontario.
+    /// </summary>
+    public CareProgram? Program { get; set; }
+
     public required string ParentName { get; set; }
 
     public required string ParentEmail { get; set; }

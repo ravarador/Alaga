@@ -476,6 +476,27 @@ public class AuditWordsTests
         Assert.Equal(["Priority: Sibling at the centre"], given);
     }
 
+    // Alberta plan, task 6.
+    [Fact]
+    public void TheKindOfCareAFamilyAskedFor_AndAChangeToIt_AreShownInWords()
+    {
+        var (received, asked) = AuditWords.Describe("Inquiry", AuditAction.Added, """
+            {"ChildFirstName":{"new":"Noah"},"ChildLastName":{"new":"Park"},"ParentName":{"new":"June Park"},"Program":{"new":"OutOfSchoolCare"}}
+            """, currentName: null);
+        Assert.Equal("Inquiry received: Noah Park", received);
+        Assert.Equal(["From: June Park", "Kind of care: Out-of-school care"], asked);
+
+        var (changed, now) = AuditWords.Describe("Inquiry", AuditAction.Modified,
+            """{"Program":{"old":"OutOfSchoolCare","new":"DayCare"}}""", currentName: "Noah Park");
+        Assert.Equal("Kind of care on the waitlist set: Noah Park", changed);
+        Assert.Equal(["Kind of care: Daycare"], now);
+
+        // Ontario's inquiries have no kind of care, and say nothing about it.
+        Assert.Equal(["From: Claire Tremblay"], AuditWords.Describe("Inquiry", AuditAction.Added, """
+            {"ChildFirstName":{"new":"Noah"},"ChildLastName":{"new":"Tremblay"},"ParentName":{"new":"Claire Tremblay"}}
+            """, currentName: null).Details);
+    }
+
     [Fact]
     public void ACentresWaitlistPolicy_IsShownInWords()
     {

@@ -112,7 +112,7 @@ builder.Services.AddIdentityCore<AlagaUser>(options => SignInRules.Apply(options
     .AddTokenProvider<InvitationTokenProvider>(InvitationTokenProvider.ProviderName);
 builder.Services.AddScoped<InvitationService>();
 builder.Services.AddScoped<Alaga.Web.Setup.SetupService>();
-// Alberta plan, task 2: the provinces a centre can be added in, "Provinces:Offered". Ontario unless set.
+// Alberta plan, task 2: the provinces a centre can be added in, "Provinces:Offered". Alberta and Ontario unless set.
 builder.Services.AddSingleton(Alaga.Web.Setup.OfferedProvinces.From(builder.Configuration[Alaga.Web.Setup.OfferedProvinces.Setting]));
 builder.Services.AddScoped<Alaga.Web.Children.ChildrenService>();
 builder.Services.AddScoped<Alaga.Web.Children.Import.ChildImportService>();

@@ -292,6 +292,10 @@ public static class AuditWords
             {
                 inquiryDetails.Add(Words.Of("From: {0}", parent));
             }
+            if (Enum.TryParse<Alaga.Data.Entities.CareProgram>(Value(changes, "Program", "new"), out var wantedCare))
+            {
+                inquiryDetails.Add(Words.Of("Kind of care: {0}", Alaga.Data.Rules.AgeGroupNames.Program(wantedCare)));
+            }
             if (action == AuditAction.Added)
             {
                 return (Words.Of("Inquiry received: {0}", (child.Length > 0 ? child : currentName ?? Words.Of("a child"))), inquiryDetails);
@@ -310,6 +314,10 @@ public static class AuditWords
                     ? Alaga.Web.Enrollment.WaitlistRules.Describe(given)
                     : Value(changes, "Priority", "new") ?? "None";
                 return (Words.Of("Waitlist priority set: {0}", named), [Words.Of("Priority: {0}", priority)]);
+            }
+            if (changes.ContainsKey("Program"))
+            {
+                return (Words.Of("Kind of care on the waitlist set: {0}", named), inquiryDetails);
             }
             return (Words.Of("Inquiry changed: {0}", named), inquiryDetails);
         }

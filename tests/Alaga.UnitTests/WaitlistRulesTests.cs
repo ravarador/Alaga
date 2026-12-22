@@ -133,6 +133,48 @@ public sealed class WaitlistRulesTests
         Assert.Equal(AgeGroup.OutOfSchoolCare, WaitlistRules.AgeGroupFor(rules, Start.AddMonths(-96), Start));
     }
 
+    // Alberta plan, task 6: the family says which kind of care they want.
+    [Theory]
+    [InlineData(CareProgram.DayCare, 60, AgeGroup.DayCare4YearsAndOlder)]
+    [InlineData(CareProgram.OutOfSchoolCare, 60, AgeGroup.OutOfSchoolCare)]
+    [InlineData(CareProgram.PreschoolCare, 60, AgeGroup.PreschoolCare3YearsAndOlder)]
+    [InlineData(CareProgram.PreschoolCare, 20, AgeGroup.PreschoolCareUnder3Years)]
+    [InlineData(null, 60, AgeGroup.DayCare4YearsAndOlder)] // Not known: the first that covers them.
+    [InlineData(CareProgram.OutOfSchoolCare, 20, AgeGroup.DayCare19MonthsTo2Years)] // It has no group for a toddler.
+    [InlineData(CareProgram.DayCare, 100, AgeGroup.OutOfSchoolCare)] // Too old for daycare.
+    [InlineData(CareProgram.DayCare, 156, null)]
+    public void TheKindOfCareTheFamilyWants_DecidesTheGroup(CareProgram? wanted, int months, AgeGroup? expected) =>
+        Assert.Equal(expected, WaitlistRules.AgeGroupFor(
+            AlbertaAt(AgeGroup.DayCare3Years, AgeGroup.OutOfSchoolCare, AgeGroup.PreschoolCareUnder3Years), Start.AddMonths(-months), Start, wanted));
+
+    [Fact]
+    public void AKindOfCareTheCentreNoLongerGives_DoesntLoseTheChild() =>
+        Assert.Equal(AgeGroup.DayCare4YearsAndOlder, WaitlistRules.AgeGroupFor(
+            AlbertaAt(AgeGroup.DayCare3Years), Start.AddMonths(-60), Start, CareProgram.PreschoolCare));
+
+    [Fact]
+    public void ACentresKindsOfCare_AreThoseOfItsRooms()
+    {
+        Assert.Equal(
+            [CareProgram.DayCare, CareProgram.OutOfSchoolCare],
+            WaitlistRules.ProgramsIn(AlbertaAt(AgeGroup.OutOfSchoolCare, AgeGroup.InfantUnder12Months, AgeGroup.DayCare3Years)));
+        Assert.Equal([CareProgram.DayCare], WaitlistRules.ProgramsIn(AlbertaAt()));
+        Assert.Empty(WaitlistRules.ProgramsIn(WaitlistRules.RulesAt(Ontario(), [AgeGroup.Toddler])));
+    }
+
+    [Theory]
+    [InlineData(AgeGroup.DayCare4YearsAndOlder, "Daycare: 4 years and older")]
+    [InlineData(AgeGroup.InfantUnder12Months, "Daycare: infants under 12 months")]
+    [InlineData(AgeGroup.OutOfSchoolCare, "Out-of-school care")]
+    [InlineData(AgeGroup.PreschoolCareUnder3Years, "Preschool care, under 3 years")]
+    [InlineData(null, "No age group")]
+    public void WithSeveralKindsOfCare_AHeadingSaysWhichItIs(AgeGroup? ageGroup, string expected) =>
+        Assert.Equal(expected, WaitlistRules.TitleWithProgram(ageGroup));
+
+    [Fact]
+    public void EachKindOfCare_IsExplainedToFamilies() =>
+        Assert.Equal(3, Enum.GetValues<CareProgram>().Select(WaitlistRules.Describe).Distinct().Count());
+
     [Fact]
     public void OntariosRules_HaveNoPrograms_SoEveryGroupStays()
     {
