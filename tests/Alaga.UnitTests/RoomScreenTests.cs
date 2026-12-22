@@ -674,12 +674,23 @@ public class RoomScreenTests : BunitContext
         Assert.Equal((ReportEntryKind.SleepCheck, Toddlers[0].Id, (SleepPosition?)null, time.GetUtcNow()), (check.Kind, check.ChildId, check.Position, check.OccurredAtUtc));
         Assert.Equal("Sleep check due at 10:24 AM", screen.Find("[data-testid=sleep-check-due]").TextContent.Trim());
 
-        // The report shows the check, marked late, with no way to change it (only to remove it).
+        // The report shows the check, marked late. QA BUG-008: it can't be changed or removed, only
+        // corrected with a reason; in a toddler room, which records no position, only as logged by mistake.
         screen.Find("button[aria-label='Report for Toddler 1']").Click();
         var entry = screen.FindAll("[data-testid=report-entry]").Single(e => e.TextContent.Contains("Sleep check.", StringComparison.Ordinal));
         Assert.Equal("Late: more than 15 minutes after the one before", entry.QuerySelector("[data-testid=sleep-check-late]")!.TextContent);
         Assert.Empty(screen.FindAll("button[aria-label='Change the sleep check at 10:09 AM']"));
-        Assert.Single(screen.FindAll("button[aria-label='Remove the sleep check at 10:09 AM']"));
+        Assert.Empty(screen.FindAll("button[aria-label='Remove the sleep check at 10:09 AM']"));
+        screen.Find("button[aria-label='Correct the sleep check at 10:09 AM']").Click();
+        var correction = screen.Find("[data-testid=sleep-check-correction]");
+        Assert.Equal(
+            ["No check was made: logged by mistake", "Cancel"],
+            correction.QuerySelectorAll("button").Select(b => b.TextContent.Trim()));
+        Button(screen, "No check was made: logged by mistake").Click();
+        Assert.Equal("Say why the sleep check is corrected.", screen.Find("[data-testid=sleep-check-correction] [role=alert]").TextContent);
+        Assert.Equal(2, store.SavedReports.Count);
+        screen.FindAll("[data-testid=sleep-check-correction] button").Single(b => b.TextContent.Trim() == "Cancel").Click();
+        Assert.Empty(screen.FindAll("[data-testid=sleep-check-correction]"));
         Button(screen, "Close the report").Click();
 
         // An infant in Tiny Steps: the check asks how the baby is lying.
@@ -710,6 +721,20 @@ public class RoomScreenTests : BunitContext
         Assert.Equal((ReportEntryKind.SleepCheck, baby.Id, (SleepPosition?)SleepPosition.Back),
             (store.SavedReports[3].Kind, store.SavedReports[3].ChildId, store.SavedReports[3].Position));
         Assert.Equal("Sleep check saved for Baby Reyes: on their back.", screen.Find("[data-testid=room-message]").TextContent.Trim());
+
+        // QA BUG-008: the infant's check is corrected with a reason, to how she lay.
+        screen.Find("button[aria-label='Report for Baby Reyes']").Click();
+        screen.FindAll("button").Single(b => (b.GetAttribute("aria-label") ?? "").StartsWith("Correct the sleep check at", StringComparison.Ordinal)).Click();
+        Assert.Equal(
+            ["Lying on their back", "Lying on their side", "Lying on their front", "No check was made: logged by mistake", "Cancel"],
+            screen.FindAll("[data-testid=sleep-check-correction] button").Select(b => b.TextContent.Trim()));
+        screen.Find("[data-testid=sleep-check-correction] input").Input("Pressed back by mistake");
+        Button(screen, "Lying on their side").Click();
+        screen.WaitForAssertion(() => Assert.Equal(5, store.SavedReports.Count));
+        var corrected = store.SavedReports[4];
+        Assert.Equal((ReportEntryKind.SleepCheck, (Guid?)store.SavedReports[3].Id, (SleepPosition?)SleepPosition.Side, "Pressed back by mistake"),
+            (corrected.Kind, corrected.ReplacesEntryId, corrected.Position, corrected.Text));
+        screen.WaitForAssertion(() => Assert.Equal("Corrected: Pressed back by mistake", screen.Find("[data-testid=sleep-check-corrected]").TextContent));
     }
 
     [Fact]

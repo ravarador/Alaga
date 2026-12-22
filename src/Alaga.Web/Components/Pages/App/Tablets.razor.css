@@ -77,3 +77,20 @@ button.secondary {
     overflow: hidden;
     clip: rect(0 0 0 0);
 }
+
+button.danger {
+    background: #cf222e;
+}
+
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    max-width: 32rem;
+}
+
+.confirm p {
+    margin: 0;
+    flex-basis: 100%;
+}

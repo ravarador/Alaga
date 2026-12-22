@@ -3,7 +3,9 @@
 
 @* Milestone 1.3, task 2: one child's daily report on the room screen, under their row: the entries
    so far, in the order they happened, each with "Change" and "Remove"; and a form to add one. A
-   change or a removal is a new entry that replaces the old one (task 1). *@
+   change or a removal is a new entry that replaces the old one (task 1). A sleep check, the
+   centre's supervision record, has neither: it is corrected the same day with a reason, which the
+   audit log keeps (QA BUG-008). *@
 
 <section class="report-panel" data-testid="report" aria-label="@Words.Of("{0}'s report", Child.Name)">
     <h4>@Words.Of("{0}'s report", Child.Name)</h4>
@@ -30,8 +32,39 @@
                     {
                         <span class="muted">@Words.Of("by {0}", by)</span>
                     }
+                    @if (entry.Kind == ReportEntryKind.SleepCheck && entry.ReplacesEntryId is not null && entry.Text is { } reason)
+                    {
+                        <span class="muted" data-testid="sleep-check-corrected">@Words.Of("Corrected: {0}", reason)</span>
+                    }
                     <SavingNote Entry="pending" Now="Now" Description="@Words.Of("{0}: {1}", Child.Name, ReportWords.Describe(entry, State.TimeZone).TrimEnd('.'))" />
-                    @if (removing == entry.Id)
+                    @if (entry.Kind == ReportEntryKind.SleepCheck)
+                    {
+                        @if (correcting == entry.Id)
+                        {
+                            <span class="sleep-correction" role="group" aria-label="@Words.Of("Correct the sleep check at {0}", time)" data-testid="sleep-check-correction">
+                                <label for="@($"correct-{entry.Id:N}")">@Words.Of("Why it is corrected")</label>
+                                <input id="@($"correct-{entry.Id:N}")" @bind="correctionReason" @bind:event="oninput" maxlength="@ReportEntryRules.MaxTextLength" autocomplete="off" />
+                                @if (correctionProblem is { } problem)
+                                {
+                                    <span class="error" role="alert">@problem</span>
+                                }
+                                @if (AsksPosition)
+                                {
+                                    @foreach (var position in Enum.GetValues<SleepPosition>())
+                                    {
+                                        <button type="button" @onclick="() => CorrectAsync(entry, position)">@Words.Of("Lying {0}", ReportWords.Position(position))</button>
+                                    }
+                                }
+                                <button type="button" class="danger" @onclick="() => CorrectAsync(entry, null)">@Words.Of("No check was made: logged by mistake")</button>
+                                <button type="button" class="secondary" @onclick="() => correcting = null">@Words.Of("Cancel")</button>
+                            </span>
+                        }
+                        else
+                        {
+                            <button type="button" class="secondary" aria-label="@Words.Of("Correct the sleep check at {0}", time)" @onclick="() => StartCorrect(entry.Id)">@Words.Of("Correct")</button>
+                        }
+                    }
+                    else if (removing == entry.Id)
                     {
                         <span role="group" aria-label="@Words.Of("Remove this entry?")">
                             <span>@Words.Of("Remove this entry?")</span>
@@ -41,10 +74,7 @@
                     }
                     else
                     {
-                        @if (entry.Kind != ReportEntryKind.SleepCheck)
-                        {
-                            <button type="button" class="secondary" aria-label="@Words.Of("Change the {0} at {1}", what, time)" @onclick="() => StartChange(entry.Id)">@Words.Of("Change")</button>
-                        }
+                        <button type="button" class="secondary" aria-label="@Words.Of("Change the {0} at {1}", what, time)" @onclick="() => StartChange(entry.Id)">@Words.Of("Change")</button>
                         <button type="button" class="secondary" aria-label="@Words.Of("Remove the {0} at {1}", what, time)" @onclick="() => StartRemove(entry.Id)">@Words.Of("Remove")</button>
                     }
                     @if (changing == entry.Id)
@@ -137,6 +167,9 @@
     /// <summary>How often the child's room checks a sleeping child, for marking a late check (Milestone 1.6, task 3).</summary>
     [Parameter] public int? SleepCheckMinutes { get; set; }
 
+    /// <summary>Whether the child's room records how a sleeping child lies (an infant room), so a sleep check's correction can say it.</summary>
+    [Parameter] public bool AsksPosition { get; set; }
+
     /// <summary>An entry for this child, checked, with no id yet: the room screen gives it one and sends it.</summary>
     [Parameter] public EventCallback<ReportEntryRecord> OnRecord { get; set; }
 
@@ -161,6 +194,9 @@
     private bool adding;
     private Guid? changing;
     private Guid? removing;
+    private Guid? correcting;
+    private string? correctionReason;
+    private string? correctionProblem;
 
     protected override void OnParametersSet() => entries = State.ReportFor(Child.Id);
 
@@ -169,6 +205,7 @@
         adding = true;
         changing = null;
         removing = null;
+        correcting = null;
     }
 
     private void StartChange(Guid id)
@@ -176,12 +213,46 @@
         changing = id;
         adding = false;
         removing = null;
+        correcting = null;
     }
 
     private void StartRemove(Guid id)
     {
         removing = id;
         changing = null;
+        correcting = null;
+    }
+
+    private void StartCorrect(Guid id)
+    {
+        correcting = id;
+        correctionReason = null;
+        correctionProblem = null;
+        adding = false;
+        changing = null;
+        removing = null;
+    }
+
+    /// <summary>
+    /// QA BUG-008: a sleep check corrected with a reason: how the child was lying, or, with no
+    /// position, that no check was made (a removal that says why). The server takes it only on the
+    /// day of the check.
+    /// </summary>
+    private async Task CorrectAsync(ReportEntryRecord entry, SleepPosition? position)
+    {
+        var reason = correctionReason?.Trim();
+        if (string.IsNullOrEmpty(reason))
+        {
+            correctionProblem = Words.Of("Say why the sleep check is corrected.");
+            return;
+        }
+        correcting = null;
+        correctionProblem = null;
+        var correction = position is { } lying
+            ? new ReportEntryRecord(Guid.Empty, Child.Id, ReportEntryKind.SleepCheck, Now, Now, entry.Id, Text: reason, Position: lying)
+            : new ReportEntryRecord(Guid.Empty, Child.Id, ReportEntryKind.Removed, Now, Now, entry.Id, Text: reason);
+        await OnRecord.InvokeAsync(correction);
+        entries = State.ReportFor(Child.Id);
     }
 
     private async Task SaveAsync(ReportEntryRecord entry)

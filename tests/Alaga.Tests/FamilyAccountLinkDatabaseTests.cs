@@ -11,7 +11,8 @@ namespace Alaga.Tests;
 /// <summary>
 /// QA BUG-003: a guardian the director added by hand is linked to the parent's sign-in with the
 /// same email, so the parent sees the child on My children. Only a confirmed account with a Parent
-/// role in the same organisation is linked, one contact per account, and never across organisations.
+/// role in the same organisation is linked, never across organisations. QA BUG-004: every guardian
+/// with the email is linked, so a parent added by hand to two siblings sees both.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class FamilyAccountLinkDatabaseTests(AspireAppFixture fixture)
@@ -77,21 +78,26 @@ public class FamilyAccountLinkDatabaseTests(AspireAppFixture fixture)
     }
 
     [Fact]
-    public async Task AnAccountIsOneContactPerOrganisation_TheOldestGuardianIsLinked_AndALinkedOneIsKept()
+    public async Task TwoGuardiansWithOneEmail_AreBothLinked_AndOneAddedLaterIsLinkedToo()
     {
+        // QA BUG-004: a director added the same parent by hand to two siblings.
         var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "LinkOne");
         var parentEmail = await TestAccounts.CreateAccountAsync(fixture, "link-one", Role.Parent, organisation.Id, organisation.CentreId);
         var first = await AddChildAsync(organisation, "First");
         var second = await AddChildAsync(organisation, "Second");
         var older = await AddGuardianAsync(organisation, first, "Rosa One", parentEmail, isGuardian: true);
-        var newer = await AddGuardianAsync(organisation, second, "Rosa One", parentEmail, isGuardian: true);
+        var newer = await AddGuardianAsync(organisation, second, "Rosa One", parentEmail.ToUpperInvariant(), isGuardian: true);
 
-        Assert.Equal(1, await LinkAsync(organisation.Id, [parentEmail]));
-        Assert.Equal(await UserIdAsync(parentEmail), await ContactUserIdAsync(older));
-        Assert.Null(await ContactUserIdAsync(newer));
-
+        Assert.Equal(2, await LinkAsync(organisation.Id, [parentEmail]));
+        var userId = await UserIdAsync(parentEmail);
+        Assert.Equal(userId, await ContactUserIdAsync(older));
+        Assert.Equal(userId, await ContactUserIdAsync(newer));
         Assert.Equal(0, await LinkAsync(organisation.Id, [parentEmail]));
-        Assert.Equal(await UserIdAsync(parentEmail), await ContactUserIdAsync(older));
+
+        // A third child added by hand later, while the account already has two contacts here.
+        var third = await AddGuardianAsync(organisation, await AddChildAsync(organisation, "Third"), "Rosa One", parentEmail, isGuardian: true);
+        Assert.Equal(1, await LinkAsync(organisation.Id, null));
+        Assert.Equal(userId, await ContactUserIdAsync(third));
     }
 
     [Fact]

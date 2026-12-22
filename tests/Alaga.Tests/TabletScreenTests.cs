@@ -115,8 +115,20 @@ public class TabletScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await UnlockAsync(device, "Grace Mensah", "2468");
         await device.WaitForURLAsync(url => url.EndsWith("/tablet/home"));
 
+        // QA BUG-007: revoking asks first; "No, keep it" leaves the tablet in use.
+        await office.GetByRole(AriaRole.Button, new() { Name = "Revoke Busy Bees tablet" }).ClickAsync();
+        var confirm = office.GetByTestId("revoke-confirm");
+        await Assertions.Expect(confirm).ToContainTextAsync("Revoke Busy Bees tablet? Staff can't unlock it any more, and only a director at the tablet can register it again.");
+        await Assertions.Expect(office.GetByTestId("tablet-status")).ToHaveTextAsync("In use");
+        await confirm.GetByRole(AriaRole.Link, new() { Name = "No, keep it" }).ClickAsync();
+        await Assertions.Expect(office.GetByTestId("revoke-confirm")).ToHaveCountAsync(0);
+        await Assertions.Expect(office.GetByTestId("tablet-status")).ToHaveTextAsync("In use");
+        await device.ReloadAsync();
+        await device.WaitForURLAsync(url => url.EndsWith("/tablet/home"));
+
         // Revoking the tablet ends Grace's session there and the device is no longer a tablet.
         await office.GetByRole(AriaRole.Button, new() { Name = "Revoke Busy Bees tablet" }).ClickAsync();
+        await office.GetByTestId("revoke-confirm").GetByRole(AriaRole.Button, new() { Name = "Yes, revoke it" }).ClickAsync();
         await Assertions.Expect(office.GetByTestId("tablets-status")).ToHaveTextAsync("Tablet revoked. It can't be unlocked any more.");
         await Assertions.Expect(office.GetByTestId("tablet-status")).ToContainTextAsync("Revoked");
         await device.ReloadAsync();

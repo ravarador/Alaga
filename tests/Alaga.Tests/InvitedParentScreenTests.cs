@@ -76,6 +76,29 @@ public class InvitedParentScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AParentAddedByHandToTwoChildren_SeesBoth()
+    {
+        // QA BUG-004 (WEB-088): the director adds the same parent by hand to two children, so the
+        // parent is two contacts with one email. Before the fix only the older one's child showed.
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "InviteTwoChildren");
+        var older = await AddChildAsync(organisation, "Ana", "Twice");
+        var younger = await AddChildAsync(organisation, "Ben", "Twice");
+        var email = $"invited-twice-{Guid.NewGuid():N}@test.alaga.test";
+        var owner = await SignedInPageAsync(organisation.OwnerEmail, Alaga.Data.Demo.DemoData.Password);
+
+        await AddGuardianAsync(owner, older, "Tess Twice", email);
+        await InviteParentAsync(owner, "Tess Twice", email, organisation.CentreName);
+        var parent = await AcceptAsync(await InvitationLinkAsync(email));
+        // The second child's guardian is added after the parent accepted.
+        await AddGuardianAsync(owner, younger, "Tess Twice", email);
+
+        await parent.GotoAsync(WebUrl("/app/family"));
+        await Assertions.Expect(parent.GetByTestId("family-child-name")).ToHaveTextAsync(["Ana Twice", "Ben Twice"]);
+        await parent.GotoAsync(WebUrl($"/app/family/{younger}"));
+        await Assertions.Expect(parent.GetByTestId("child-name")).ToHaveTextAsync("Ben Twice");
+    }
+
+    [Fact]
     public async Task SomeoneWithAnAccount_InvitedAsParent_SeesTheChildWhoseGuardianTheyAre()
     {
         var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "InviteExisting");

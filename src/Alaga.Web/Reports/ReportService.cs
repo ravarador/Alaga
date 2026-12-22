@@ -298,7 +298,7 @@ public sealed class ReportService(
         {
             var replaced = await db.ReportEntries.AsNoTracking()
                 .Where(e => e.Id == replacedId && e.CentreId == centreId)
-                .Select(e => new { e.ChildId, e.Kind })
+                .Select(e => new { e.ChildId, e.Kind, e.OccurredAtUtc })
                 .SingleOrDefaultAsync(cancellationToken);
             if (replaced is null)
             {
@@ -315,6 +315,27 @@ public sealed class ReportService(
             if (entry.Kind != ReportEntryKind.Removed && entry.Kind != replaced.Kind)
             {
                 return Words.Of("A correction must be the same kind of entry as the one it changes.");
+            }
+            // QA BUG-008: a sleep check is the centre's supervision record (O. Reg. 137/15, s. 33.1). It is corrected
+            // or taken out only on the day it was made, with a reason, which the audit log keeps.
+            if (replaced.Kind == ReportEntryKind.SleepCheck)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Text))
+                {
+                    return Words.Of("Say why the sleep check is corrected.");
+                }
+                if (DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(replaced.OccurredAtUtc, zone).DateTime) != day)
+                {
+                    return Words.Of("A sleep check can be corrected only on the day it was made.");
+                }
+                if (entry.Kind == ReportEntryKind.SleepCheck && entry.Position is null && child.InInfantRoom)
+                {
+                    return Words.Of("Say how {0} was lying: on their back, side or front.", child.Name);
+                }
+            }
+            else if (entry.Kind == ReportEntryKind.Removed && entry.Text is not null)
+            {
+                return Words.Of("A {0} entry carries something it doesn't use.", "removal");
             }
         }
         return null;

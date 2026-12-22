@@ -273,8 +273,9 @@ public class AlagaDbContext(
             Shape(ReportEntryKind.Health, "([TemperatureC] IS NOT NULL OR [Text] IS NOT NULL)", "TemperatureC", "Text"),
             Shape(ReportEntryKind.Note, "[Text] IS NOT NULL", "Text"),
             Shape(ReportEntryKind.SupplyAlert, "[Supply] IS NOT NULL", "Supply", "Text"),
-            Shape(ReportEntryKind.Removed, "[ReplacesEntryId] IS NOT NULL"),
-            Shape(ReportEntryKind.SleepCheck, "1 = 1", "Position"));
+            Shape(ReportEntryKind.Removed, "[ReplacesEntryId] IS NOT NULL", "Text"),
+            // A sleep check's correction says why (QA BUG-008); the check itself carries no text.
+            Shape(ReportEntryKind.SleepCheck, "([Text] IS NULL OR [ReplacesEntryId] IS NOT NULL)", "Position", "Text"));
     }
 
     private void CheckChangesStayInScope()
@@ -518,9 +519,9 @@ public class AlagaDbContext(
 
             entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
 
-            // An account is one contact per organisation, so a parent's children are found in one place.
+            // A parent's contacts, to find their children. An account can be several contacts in
+            // one organisation: a director may add the same parent by hand to two siblings (QA BUG-004).
             entity.HasIndex(e => new { e.OrganisationId, e.UserId })
-                .IsUnique()
                 .HasFilter("[UserId] IS NOT NULL");
         });
 

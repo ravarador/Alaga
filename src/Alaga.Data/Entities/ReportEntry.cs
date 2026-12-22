@@ -31,7 +31,7 @@ public class ReportEntry : ITenantOwned
 
     public AmountEaten? Eaten { get; set; }
 
-    /// <summary>The food, drink, activity or note; or a health or supply note.</summary>
+    /// <summary>The food, drink, activity or note; a health or supply note; or why a sleep check was corrected or taken out.</summary>
     public string? Text { get; set; }
 
     public int? AmountMl { get; set; }

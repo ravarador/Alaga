@@ -9,7 +9,8 @@ namespace Alaga.Tests;
 /// Tiny Steps to check each sleeping child every 15 minutes, from the centre's own sleep policy.
 /// On the tablet, Isla falls asleep; when her first check is overdue her row says so, and the
 /// educator records the check with how she lay, which moves the next one on 15 minutes. The check
-/// is in her report on the tablet and in the audit log.
+/// is in her report on the tablet and in the audit log. QA BUG-008: the check has no "Remove"; the
+/// educator corrects how she lay, with a reason, which the audit log shows.
 /// </summary>
 /// <remarks>
 /// The demo clock is set four days ahead, the menu and incident-signing tests' day: none of the
@@ -88,12 +89,30 @@ public class SleepCheckScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             await tablet.GetByRole(AriaRole.Button, new() { Name = "Report for Isla Campbell" }).ClickAsync();
             await Assertions.Expect(tablet.GetByTestId("report-text")).ToHaveTextAsync(["Asleep since 12:40 PM.", "Sleep check: on their back."]);
 
+            // QA BUG-008: a sleep check has no "Remove"; it is corrected the same day, with a reason.
+            var check = tablet.GetByTestId("report-entry").Filter(new() { HasText = "Sleep check:" });
+            await Assertions.Expect(check.GetByRole(AriaRole.Button, new() { Name = "Remove" })).ToHaveCountAsync(0);
+            await check.GetByRole(AriaRole.Button, new() { Name = "Correct the sleep check at" }).ClickAsync();
+            var correction = check.GetByTestId("sleep-check-correction");
+            await correction.GetByRole(AriaRole.Button, new() { Name = "Lying on their side" }).ClickAsync();
+            await Assertions.Expect(correction.GetByRole(AriaRole.Alert)).ToHaveTextAsync("Say why the sleep check is corrected.");
+            await correction.GetByLabel("Why it is corrected").FillAsync("She was on her side; I pressed back by mistake");
+            await correction.GetByRole(AriaRole.Button, new() { Name = "Lying on their side" }).ClickAsync();
+            await Assertions.Expect(tablet.GetByTestId("report-text")).ToHaveTextAsync(["Asleep since 12:40 PM.", "Sleep check: on their side."]);
+            await Assertions.Expect(tablet.GetByTestId("sleep-check-corrected")).ToHaveTextAsync("Corrected: She was on her side; I pressed back by mistake");
+            await Assertions.Expect(tablet.GetByTestId("saving")).ToHaveCountAsync(0);
+            await Assertions.Expect(tablet.GetByTestId("not-saved")).ToHaveCountAsync(0);
+            // The correction keeps the check's time, so the next one is still due at 1:15.
+            await Assertions.Expect(tablet.GetByTestId("sleep-check-due")).ToHaveTextAsync("Sleep check due at 1:15 PM");
+
             // Twenty minutes on with no check, it is late again, by itself.
             await SetClockAsync(office, day, "13:20");
             await Assertions.Expect(tablet.GetByTestId("sleep-check-due")).ToHaveTextAsync("Sleep check late: was due at 1:15 PM", new() { Timeout = 30_000 });
 
             await office.GotoAsync(WebUrl("/app/audit"));
             await Assertions.Expect(office.GetByText("Daily report: Isla Campbell, sleep check").First).ToBeVisibleAsync();
+            await Assertions.Expect(office.GetByText("Daily report: Isla Campbell, sleep check corrected").First).ToBeVisibleAsync();
+            await Assertions.Expect(office.GetByText("Reason: She was on her side; I pressed back by mistake").First).ToBeVisibleAsync();
             await Assertions.Expect(office.GetByText("Changed room Tiny Steps").First).ToBeVisibleAsync();
         }
         finally

@@ -547,6 +547,9 @@ else
     protected override async Task OnParametersSetAsync()
     {
         await LoadAsync();
+        // QA BUG-006: the form starts on the family's answer as it stands, so recording it again
+        // unchanged never withdraws a consent given. With no answer yet it starts on "Not shared".
+        Consent = new() { IsGiven = child?.PhotoConsent?.IsGiven ?? false };
         if (Added == 1 && child is not null)
         {
             status = Words.Of("Added {0}. Add their guardians and any health alerts below.", child.DisplayName);
@@ -689,7 +692,7 @@ else
     private Task RecordConsentAsync() => RunAsync(async () =>
     {
         await ChildrenData.RecordPhotoConsentAsync(ChildId, Consent.IsGiven, Consent.GivenBy);
-        Consent = new();
+        Consent = new() { IsGiven = Consent.IsGiven };
         return Words.Of("Recorded the family's answer about photos.");
     });
 

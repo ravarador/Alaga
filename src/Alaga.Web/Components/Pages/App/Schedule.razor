@@ -110,9 +110,20 @@ else
                                             }
                                             @foreach (var shift in member.Shifts.Where(s => s.Day == day))
                                             {
-                                                <div class="@(off ? "shift gap" : "shift")" data-testid="schedule-shift">
+                                                @* QA BUG-005: a shift after the person's last day (or before their first) isn't worked. *@
+                                                var left = member.HasLeftBy(day);
+                                                var notStarted = member.HasNotStartedBy(day);
+                                                <div class="@(off || left || notStarted ? "shift gap" : "shift")" data-testid="schedule-shift">
                                                     <span data-testid="schedule-shift-text">@shift.Text</span>
-                                                    @if (off)
+                                                    @if (left)
+                                                    {
+                                                        <span class="gap-flag" data-testid="schedule-gap">@L["Gap: after their last day"]</span>
+                                                    }
+                                                    else if (notStarted)
+                                                    {
+                                                        <span class="gap-flag" data-testid="schedule-gap">@L["Gap: before their first day"]</span>
+                                                    }
+                                                    else if (off)
                                                     {
                                                         <span class="gap-flag" data-testid="schedule-gap">@L["Gap: on time off"]</span>
                                                     }
@@ -180,6 +191,21 @@ else
                             @(gaps.Count == 1
                                 ? L["1 shift falls on approved time off, so the ratio check leaves it out: {0}. Plan someone else, then remove it.", gapList]
                                 : L["{0} shifts fall on approved time off, so the ratio check leaves them out: {1}. Plan someone else, then remove them.", gaps.Count, gapList])
+                        </p>
+                    }
+                    @{
+                        var away = week.Away.ToList();
+                    }
+                    @if (away.Count > 0)
+                    {
+                        @* QA BUG-005. *@
+                        <p class="gap-summary" data-testid="schedule-away">
+                            @{
+                                var awayList = string.Join("; ", away.Select(g => $"{week.Staff.First(m => m.Id == g.StaffId).FullName}, {PlannerRules.Day(g.Day)}"));
+                            }
+                            @(away.Count == 1
+                                ? L["1 shift falls on a day its staff member doesn't work here (after their last day or before their first), so the ratio check leaves it out: {0}. Plan someone else, then remove it.", awayList]
+                                : L["{0} shifts fall on days their staff member doesn't work here (after their last day or before their first), so the ratio check leaves them out: {1}. Plan someone else, then remove them.", away.Count, awayList])
                         </p>
                     }
                 </section>

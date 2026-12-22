@@ -30,6 +30,11 @@ public class DailyReportTests
         Entry(ReportEntryKind.SupplyAlert) with { Supply = Supply.Diapers },
         Entry(ReportEntryKind.SupplyAlert) with { Supply = Supply.Other, Text = "sun hat" },
         Entry(ReportEntryKind.Removed, replaces: Guid.NewGuid()),
+        // QA BUG-008: a removal may say why (a sleep check's must, which the server checks), and a
+        // sleep check's correction says why.
+        Entry(ReportEntryKind.Removed, replaces: Guid.NewGuid()) with { Text = "Logged for the wrong child" },
+        Entry(ReportEntryKind.SleepCheck) with { Position = SleepPosition.Back },
+        Entry(ReportEntryKind.SleepCheck, replaces: Guid.NewGuid()) with { Position = SleepPosition.Side, Text = "Pressed back by mistake" },
     };
 
     [Theory]
@@ -61,7 +66,9 @@ public class DailyReportTests
         { Entry(ReportEntryKind.SupplyAlert), "A supply alert needs what to bring." },
         { Entry(ReportEntryKind.SupplyAlert) with { Supply = Supply.Other }, "Say what to bring." },
         { Entry(ReportEntryKind.Removed), "Say which entry to take out." },
-        { Entry(ReportEntryKind.Removed, replaces: Guid.NewGuid()) with { Text = "why" }, "A removal entry carries something it doesn't use." },
+        { Entry(ReportEntryKind.Removed, replaces: Guid.NewGuid()) with { Mood = Mood.Happy }, "A removal entry carries something it doesn't use." },
+        { Entry(ReportEntryKind.SleepCheck) with { Text = "Snoring" }, "A sleep check entry carries something it doesn't use." },
+        { Entry(ReportEntryKind.SleepCheck, replaces: Guid.NewGuid()) with { Position = SleepPosition.Side }, "Say why the sleep check is corrected." },
         { Entry(ReportEntryKind.Note) with { Id = Guid.Empty, Text = "x" }, "The entry has no id." },
     };
 
