@@ -128,6 +128,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/account/passkeys", Visitor.Owner),
         new("/app/get-started", Visitor.Owner),
         new("/app/overview", Visitor.Owner, Shows: "Bow Valley"),
+        new("/app/attendance", Visitor.Owner, Shows: "Homework club"),
         new("/app/organisation", Visitor.Owner, Shows: "Bow Valley", Presses: new Press("#hours-24", "Change hours for {0}", "Bow Valley")),
         new("/app/people", Visitor.Owner),
         new("/app/rooms", Visitor.Owner, Shows: "Homework club",

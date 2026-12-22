@@ -107,7 +107,7 @@ public class RegionalManagerTests(AspireAppFixture fixture) : IAsyncLifetime
         await manager.GetByLabel("Type it again").FillAsync(ChosenPassword);
         await manager.GetByRole(AriaRole.Button, new() { Name = "Choose password and sign in" }).ClickAsync();
         await manager.WaitForURLAsync(WebUrl("/app"));
-        await Assertions.Expect(manager.GetByTestId("centres").Locator("li")).ToHaveTextAsync([region.East, region.North]);
+        await Assertions.Expect(manager.GetByTestId("centre-name")).ToHaveTextAsync([region.East, region.North]);
 
         await manager.GotoAsync(WebUrl("/app/children"));
         await Assertions.Expect(manager.GetByTestId("child-link")).ToHaveTextAsync(["Ethan Region", "Nora Region"]);

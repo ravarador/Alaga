@@ -48,6 +48,8 @@ public static class AppAreas
 
     public const string OverviewPolicy = "Area.Overview";
 
+    public const string AttendancePolicy = "Area.Attendance";
+
     public const string RoomsPolicy = "Area.Rooms";
 
     public const string ChildrenPolicy = "Area.Children";
@@ -98,6 +100,11 @@ public static class AppAreas
     public static readonly AppArea Overview = new(
         OverviewPolicy, "Centres", "/app/overview",
         new HashSet<Role> { Role.Owner, Role.RegionalManager });
+
+    /// <summary>Every room's ratio now and who is here, from the office: owners, regional managers and directors.</summary>
+    public static readonly AppArea Attendance = new(
+        AttendancePolicy, "Attendance", Alaga.Web.Attendance.CentreTodayService.Path,
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
     public static readonly AppArea Rooms = new(
         RoomsPolicy, "Rooms", "/app/rooms",
@@ -188,7 +195,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Overview, Rooms, Children, Observations, Planner, Staff, Schedule, Safety, Inspection, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Overview, Attendance, Rooms, Children, Observations, Planner, Staff, Schedule, Safety, Inspection, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

@@ -98,7 +98,7 @@ else
         <p class="ratio-summary" data-testid="ratio-summary">
             @Count(verdict.Children, Words.Of("{0} child here"), Words.Of("{0} children here")) · @Count(verdict.CountingStaff, Words.Of("{0} staff member counting"), Words.Of("{0} staff counting")) · @Words.Of("{0} needed", verdict.StaffRequired)
         </p>
-        <p class="ratio-rule" data-testid="ratio-rule">@RuleText(verdict)</p>
+        <p class="ratio-rule" data-testid="ratio-rule">@RatioWords.Rule(verdict, state.Day.Rules)</p>
         @if (offline)
         {
             @* docs/design/phase-1-spike.md, section 3: offline, the ratio comes from this tablet's own entries. *@
@@ -1203,31 +1203,6 @@ else
         return Dates.Format(local, "h:mm tt");
     }
 
-    private string RuleText(RoomVerdict verdict)
-    {
-        var rule = state!.Day.Rules.For(verdict.RuleApplied);
-        var group = AgeGroupNames.Describe(verdict.RuleApplied);
-        // "Toddler ratio 1:5", but "3 to under 4 years: ratio 1:8": see GoesBeforeANoun.
-        var beforeRatio = AgeGroupNames.GoesBeforeANoun(verdict.RuleApplied);
-        if (verdict.IsReduced && state.Day.Rules.ReducedRatios == ReducedRatios.RestOnly)
-        {
-            return Capitalised(verdict.ReducedUntil is { } restEnds
-                ? Words.Of("{0}: rest ratio {1}:{2} until {3}, groups of up to {4}", group, rule.ReducedStaff, rule.ReducedChildren, Dates.Format(restEnds, "h:mm tt"), verdict.MaxGroupSize)
-                : Words.Of("{0}: rest ratio {1}:{2} while every child is asleep, groups of up to {3}", group, rule.ReducedStaff, rule.ReducedChildren, verdict.MaxGroupSize));
-        }
-        if (verdict.IsReduced && verdict.ReducedUntil is { } until)
-        {
-            return Capitalised(beforeRatio
-                ? Words.Of("Reduced {0} ratio {1}:{2} until {3}, groups of up to {4}", group, rule.ReducedStaff, rule.ReducedChildren, Dates.Format(until, "h:mm tt"), verdict.MaxGroupSize)
-                : Words.Of("{0}: reduced ratio {1}:{2} until {3}, groups of up to {4}", group, rule.ReducedStaff, rule.ReducedChildren, Dates.Format(until, "h:mm tt"), verdict.MaxGroupSize));
-        }
-        return Capitalised(verdict.MaxGroupSize is null
-            ? Words.Of("{0}: ratio {1}:{2}", group, rule.Staff, rule.Children)
-            : beforeRatio
-                ? Words.Of("{0} ratio {1}:{2}, groups of up to {3}", group, rule.Staff, rule.Children, verdict.MaxGroupSize)
-                : Words.Of("{0}: ratio {1}:{2}, groups of up to {3}", group, rule.Staff, rule.Children, verdict.MaxGroupSize));
-    }
-
     private string Describe(PendingEntry item) =>
         item.Entry is { } entry
             ? Describe(entry)
@@ -1237,21 +1212,10 @@ else
     {
         var who = entry.ChildId is { } c ? state!.Child(c)?.Name : entry.StaffMemberId is { } s ? state!.Staff(s)?.Name : null;
         var room = entry.RoomId is { } r ? state!.Room(r)?.Name : null;
-        return entry.Kind switch
-        {
-            AttendanceKind.ChildCheckedIn => Words.Of("{0} checked in to {1}", who, room),
-            AttendanceKind.ChildAbsent => Words.Of("{0} marked absent", who),
-            AttendanceKind.ChildMoved => Words.Of("{0} moved to {1}", who, room),
-            AttendanceKind.ChildCheckedOut when entry.PickedUpBy is { } contact && entry.ChildId is { } childId
-                => Words.Of("{0} released to {1}", who, state!.Child(childId)?.PickupList.FirstOrDefault(p => p.ContactId == contact)?.Name ?? Words.Of("someone on the pickup list")),
-            AttendanceKind.ChildCheckedOut => Words.Of("{0} checked out", who),
-            AttendanceKind.StaffSignedIn => Words.Of("{0} signed in to {1}", who, room),
-            AttendanceKind.StaffSignedOut => Words.Of("{0} signed out", who),
-            _ => Words.Of("An entry"),
-        };
+        return entry.Kind == AttendanceKind.ChildCheckedOut && entry is { PickedUpBy: { } contact, ChildId: { } childId }
+            ? Words.Of("{0} released to {1}", who, state!.Child(childId)?.PickupList.FirstOrDefault(p => p.ContactId == contact)?.Name ?? Words.Of("someone on the pickup list"))
+            : RatioWords.Event(entry.Kind, who, room) ?? Words.Of("An entry");
     }
-
-    private static string Capitalised(string words) => char.ToUpperInvariant(words[0]) + words[1..];
 
     private static string StateClass(RoomState state) => state switch
     {

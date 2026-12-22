@@ -172,7 +172,7 @@ public class OrganisationSwitcherTests(AspireAppFixture fixture) : IAsyncLifetim
         {
             await Assertions.Expect(page.GetByTestId("organisation-name")).ToHaveTextAsync(organisationName);
         }
-        await Assertions.Expect(page.GetByTestId("centres")).ToHaveTextAsync(centreName);
+        await Assertions.Expect(page.GetByTestId("centre-name")).ToHaveTextAsync(centreName);
     }
 
     private async Task SignInAsync(IPage page, string email)

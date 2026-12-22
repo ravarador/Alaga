@@ -46,11 +46,7 @@ public sealed class ServerClassroomStore(
             ?? throw new ClassroomLockedException(LockedMessage);
         var today = attendance.TodayAt(centre);
 
-        var rooms = await db.Rooms.AsNoTracking()
-            .Where(r => r.CentreId == centreId)
-            .OrderBy(r => r.Name)
-            .Select(r => new { r.Id, r.Name, r.AgeGroup, r.LicensedCapacity, r.RestPeriodStartsAt, r.RestPeriodMinutes, r.SleepCheckMinutes })
-            .ToListAsync(cancellationToken);
+        var rooms = await CentreDay.RoomsAsync(db, centreId, cancellationToken);
         var children = await db.Children.AsNoTracking()
             .Where(c => c.CentreId == centreId)
             .Select(c => new
@@ -69,24 +65,8 @@ public sealed class ServerClassroomStore(
             })
             .ToListAsync(cancellationToken))
             .ToLookup(l => l.ChildId);
-        // Other staff, such as a cook, don't sign in to a room (a known gap for R6).
-        var staff = await db.Staff.AsNoTracking()
-            .Where(s => s.CentreId == centreId && s.Kind != StaffKind.Other && (s.EndDate == null || s.EndDate >= today))
-            .OrderBy(s => s.FullName)
-            .Select(s => new { s.Id, s.FullName, s.Kind, s.Qualification, s.StartDate, s.TurnsEighteenOn })
-            .ToListAsync(cancellationToken);
-        // Alberta: who may be alone with the children yet. The tablet gets the answer, not the reason.
-        var credentials = centre.Province == Provinces.Alberta
-            ? await Staff.StaffCredentialService.AllAsync(db, staff.Select(s => s.Id).ToList(), cancellationToken)
-            : [];
-        bool MayBeAlone(Guid id, Staff.StaffFacts facts) =>
-            facts.Province != Provinces.Alberta || Staff.AlbertaStaffRules.MayBeAlone(facts, credentials.GetValueOrDefault(id) ?? [], today);
-        var pack = await db.RulePacks.AsNoTracking()
-            .Include(p => p.RatioRules)
-            .Where(p => p.Province == centre.Province && p.EffectiveFrom <= today && (p.EffectiveTo == null || p.EffectiveTo >= today))
-            .OrderByDescending(p => p.EffectiveFrom)
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new InvalidOperationException($"No rule pack covers {centre.Province} on {today:yyyy-MM-dd}.");
+        var staff = await CentreDay.StaffAsync(db, centre, today, cancellationToken);
+        var rules = await CentreDay.RulesAsync(db, centre.Province, today, cancellationToken);
 
         var withConsent = await PhotoConsents.GivenAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
         var day = await attendance.DayAsync(centreId, today, cancellationToken);
@@ -105,14 +85,11 @@ public sealed class ServerClassroomStore(
         return new ClassroomDay(
             centre.Id, centre.Name, today, centre.TimeZoneId,
             new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours),
-            rooms.Select(r => new ClassroomRoom(
-                r.Id, r.Name, r.AgeGroup, r.LicensedCapacity,
-                r is { RestPeriodStartsAt: { } starts, RestPeriodMinutes: { } minutes } ? new RestPeriod(starts, minutes) : null,
-                r.SleepCheckMinutes)).ToList(),
+            rooms,
             children
                 .Select(c => new ClassroomChild(
                     c.Id,
-                    $"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}",
+                    CentreDay.ChildName(c.FirstName, c.PreferredName, c.LastName),
                     c.RoomId, c.DateOfBirth,
                     ChildrenService.BadgesFor(c.Alerts.Select(a => (a.Name, a.IsSevere, a.Kind))),
                     PhotoFor(centre.OrganisationId, c.ProfilePhotoId),
@@ -127,11 +104,8 @@ public sealed class ServerClassroomStore(
                     NoPhotos: !withConsent.Contains(c.Id)))
                 .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList(),
-            staff.Select(s => new ClassroomStaff(
-                s.Id, s.FullName, AdultKindOf(s.Kind), StaffQualifications.IsQualified(s.Qualification),
-                IsAdult: s.TurnsEighteenOn is null || s.TurnsEighteenOn <= today,
-                MayBeAlone: MayBeAlone(s.Id, new(centre.Province, s.Kind, s.Qualification, s.StartDate, TurnsEighteenOn: s.TurnsEighteenOn)))).ToList(),
-            GuardRuleBook.ToGuardRules(pack, pack.RatioRules),
+            staff,
+            rules,
             TabletClaims.StaffMemberIdOf(currentUser.User),
             day.Events,
             reportEntries,

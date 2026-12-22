@@ -1,0 +1,83 @@
+@implements IDisposable
+@using Alaga.Web.Attendance
+@using Alaga.Web.Classroom
+@inject CentreTodayService Days
+@inject ClassroomChanges Changes
+@inject TimeProvider Time
+
+@* The day's numbers at one centre, on the first page of whoever runs it: children in, ratios, report
+   entries and messages nobody has opened. They keep themselves up to date (CentreWatch). Read only
+   once the page is live, so that the page itself never waits for them. *@
+
+@if (today is null)
+{
+    <p class="muted" data-testid="centre-numbers-loading">@L["Loading…"]</p>
+}
+else
+{
+    <ul class="numbers" data-testid="centre-numbers">
+        <li>
+            <a href="@CentreTodayService.PathFor(CentreId)" data-testid="number-children">@today.InText</a>
+            @if (today.OthersText is { } others)
+            {
+                <span class="muted" data-testid="number-others">@others</span>
+            }
+        </li>
+        <li class="@(IsOver ? "over" : "")">
+            @if (today.Rooms.Count == 0)
+            {
+                <a href="/app/rooms" data-testid="number-rooms">@today.RoomsText</a>
+            }
+            else
+            {
+                <a href="@CentreTodayService.PathFor(CentreId)" data-testid="number-rooms">@today.RoomsText</a>
+            }
+            @if (today.RoomsOver.Count > 0)
+            {
+                <span data-testid="number-rooms-over">@string.Join(", ", today.RoomsOver.Select(r => r.Name))</span>
+            }
+            @foreach (var finding in today.CentreFindings)
+            {
+                <span data-testid="number-finding">@finding.Message</span>
+            }
+        </li>
+        <li>
+            <a href="@($"/app/reports?centre={CentreId}")" data-testid="number-entries">@(today.ReportEntries == 1 ? L["1 report entry today"] : L["{0} report entries today", today.ReportEntries])</a>
+        </li>
+        <li>
+            <span class="number" data-testid="number-unread">@(Unread switch { 0 => L["No unread messages"], 1 => L["1 unread message"], _ => L["{0} unread messages", Unread] })</span>
+            @foreach (var from in today.Unread)
+            {
+                <a class="from" @key="from.ChildId" href="@($"/app/children/{from.ChildId}")" data-testid="number-unread-child">@from.ChildName</a>
+            }
+        </li>
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid CentreId { get; set; }
+
+    private CentreToday? today;
+    private CentreWatch? watch;
+
+    private int Unread => today!.Unread.Sum(u => u.Count);
+
+    private bool IsOver => today!.RoomsOver.Count > 0 || today.CentreFindings.Count > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (RendererInfo.IsInteractive)
+        {
+            watch = new CentreWatch(Changes, Time, CentreId, InvokeAsync, LoadAsync);
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        today = await Days.LoadAsync(CentreId) ?? today;
+        StateHasChanged();
+    }
+
+    public void Dispose() => watch?.Dispose();
+}

@@ -99,6 +99,10 @@ else
 @code {
     private IReadOnlyList<ReportCentre>? centres;
     private Guid centreId;
+
+    // The first page's count of a centre's entries links here.
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
     private IReadOnlyList<ReportRow>? rows;
     private string? sendTime;
     private bool busy;
@@ -119,7 +123,7 @@ else
         centres = await Reports.CentresAsync();
         if (centres.Count > 0)
         {
-            centreId = centres[0].Id;
+            centreId = (centres.FirstOrDefault(c => c.Id == AskedCentre) ?? centres[0]).Id;
             await LoadAsync();
         }
     }
