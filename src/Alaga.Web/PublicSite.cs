@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Rewrite;
 namespace Alaga.Web;
 
 /// <summary>
-/// Alaga's public website: five plain pages that <c>site/build.py</c> writes to <c>wwwroot/site</c>.
+/// Alaga's public website: six plain pages that <c>site/build.py</c> writes to <c>wwwroot/site</c>.
 /// They're served at clean addresses, and the Blazor app keeps everything else, such as /status.
 /// </summary>
 public static class PublicSite
@@ -14,6 +14,7 @@ public static class PublicSite
         ["/"] = "site/index.html",
         ["/day"] = "site/day.html",
         ["/rules"] = "site/rules.html",
+        ["/alberta"] = "site/alberta.html",
         ["/billing"] = "site/billing.html",
         ["/start"] = "site/start.html",
     };

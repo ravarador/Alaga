@@ -65,6 +65,7 @@ public class PlatformTests(AspireAppFixture fixture)
     [InlineData("/", "<h1>Childcare management software, built for Ontario centres.</h1>")]
     [InlineData("/day", "<h1>Seven to six, in one app.</h1>")]
     [InlineData("/rules", "<h1>Built from Ontario's regulation, section by section.</h1>")]
+    [InlineData("/alberta", "<h1>Alberta's rules, section by section.</h1>")]
     [InlineData("/billing", "already worked out.</h1>")]
     [InlineData("/start", "<h1>Start with one room.</h1>")]
     public async Task WebServesTheWebsitePages(string address, string expectedHeading)

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Alberta rules · Alaga</title>
+<meta name="description" content="Alaga checks an Alberta centre by Alta. Reg. 143/2008: ratios for daycare, out-of-school care and preschool care, who must be on duty, emergency records and incident reports.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="/site/site.css">
+<style>
+/* Layout: a Calgary centre's records screen opens the page, then the annotated copy of Alberta's regulation, with what the app does in a note beside each section. The dark band holds the ratios and a tool for groups of mixed ages. */
+.binder ul{list-style:none;margin:0;padding:6px 0}
+.binder li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 18px;border-bottom:1px solid #eef1f5;align-items:center}
+.binder li:last-child{border-bottom:0}
+.binder li b{font-weight:700;font-size:16px}
+.binder li small{grid-column:1;color:var(--sub);font-size:14px}
+.binder li .pill{grid-row:1/3;grid-column:2}
+
+/* annotated copy */
+mark{background:linear-gradient(transparent 10%,var(--hl) 10%,var(--hl) 90%,transparent 90%) no-repeat 0 0/100% 100%;color:inherit;padding:0 2px}
+.seen mark{animation:hl 1.1s cubic-bezier(.5,0,.2,1) both}
+@keyframes hl{from{background-size:0% 100%}}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.filters button{font:700 14px var(--sans);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;min-height:40px;border-radius:999px;cursor:pointer}
+.filters button:hover{border-color:var(--ink)}
+.filters button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.filters .cnt{margin-left:auto;align-self:center;font-size:14px;color:var(--sub)}
+.doc{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.sec{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,340px);gap:16px 32px;padding:26px 28px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec .s{font:600 13px var(--mono);color:var(--sub);padding-top:4px}
+.sec h3{font-size:21px;line-height:1.25;margin-bottom:6px}
+.sec p{margin:0;font-size:17px;color:#2a3342}
+.sec .area{display:inline-block;margin-top:10px}
+.mn{align-self:start;background:var(--brand-bg);border-left:3px solid var(--brand);border-radius:0 12px 12px 0;padding:12px 14px;font-size:15px;color:#134e48;display:flex;flex-direction:column;gap:8px}
+.mn > b{font:700 11.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--brand-d)}
+.ui{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--ink)}
+.ui .r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.disclaim{margin:14px 0 0;font-size:14px;color:var(--sub)}
+
+/* ratios and the mixed group */
+.cfg .prog td,.cfg .prog th{border-top:2px solid var(--line)}
+.cfg td.num{white-space:nowrap}
+.mixed{margin-top:28px;background:var(--dk-panel);border:1px solid var(--dk-line);border-radius:16px;padding:22px}
+.mixed h3{font-size:22px;margin-bottom:6px;color:#fff}
+.mixed p{margin:0 0 16px;color:var(--dk-sub);font-size:16px}
+.mctl{display:flex;gap:12px 22px;flex-wrap:wrap;align-items:center;margin-bottom:18px;font-size:15px}
+.mctl label{display:flex;align-items:center;gap:8px;font-weight:700}
+.mctl select{font:600 15px var(--mono);background:var(--dk);color:#fff;border:1px solid #3a4763;border-radius:8px;padding:0 10px;min-height:40px}
+.mctl input{width:20px;height:20px;accent-color:#5eead4}
+.teams{display:flex;gap:12px;flex-wrap:wrap;min-height:62px}
+.team{display:flex;align-items:center;gap:7px;background:var(--dk);border:1px solid var(--dk-line);border-radius:999px;padding:10px 14px}
+.team b{width:32px;height:32px;border-radius:50%;background:#5eead4;color:var(--dk);display:grid;place-items:center;font:700 13px var(--sans);margin-right:4px}
+.team i{width:15px;height:15px;border-radius:50%;border:2px solid #3a4763}
+.team .two{background:#fbbf24;border-color:#fbbf24}.team .three{background:#93c5fd;border-color:#93c5fd}
+.mixed .mout{margin:18px 0 0;font-size:16px;color:var(--dk-fg);min-height:3.1em}
+.mout b{color:#5eead4}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--dk-sub)}
+.legend i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border-radius:50%}
+
+/* what is still to come */
+.next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.next li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;font-size:16px;color:var(--sub)}
+.next b{display:block;color:var(--ink);font:700 19px var(--disp);margin-bottom:4px}
+
+@media (max-width:960px){
+.sec{grid-template-columns:minmax(0,1fr);gap:10px;padding:22px 18px}
+.next{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+.cfg th,.cfg td{padding:10px 8px}.cfg table{font-size:14px}
+.filters .cnt{margin-left:0;width:100%}
+.team{gap:5px;padding:9px 10px}.team i{width:13px;height:13px}
+}
+</style>
+</head>
+<body>
+<header class="site-h"><div class="wrap"><a class="brand" href="/"><i aria-hidden="true"></i>Alaga</a><button class="navtoggle" type="button" aria-expanded="false" aria-controls="nav"><i aria-hidden="true"></i>Menu</button><nav class="nav" id="nav" aria-label="Main"><a href="/">Product</a><a href="/day">A day in the app</a><a href="/rules">Ontario rules</a><a href="/alberta" aria-current="page">Alberta rules</a><a href="/billing">Billing</a><a href="/start">Getting started</a><a class="btn" href="#pilot">Apply to pilot</a></nav></div></header>
+<main>
+<div class="wrap phero">
+  <div>
+    <p class="eyebrow">Alberta rules</p>
+    <h1>Alberta's rules, section by section.</h1>
+    <p class="lead">Daycare, out-of-school care and preschool care each have their own part of Alberta Regulation 143/2008. In an Alberta centre, Alaga checks ratios, staff on duty and safety records by those sections. Below is the annotated copy we build from.</p>
+    <div class="cta"><a class="btn" href="#features">Read the annotated copy</a><a class="btn ghost" href="#ratios">See the ratios</a></div>
+  </div>
+  <div>
+  <div class="binder aw" aria-label="Sample licensing records screen for a Calgary centre">
+    <div class="ab"><span class="mk" aria-hidden="true"></span><b>Prairie Sky Calgary</b><span class="cr">Records</span><span class="end"><span class="pill w">3 to look at</span></span></div>
+    <ul>
+      <li><b>Ratios</b><small>5 rooms, checked at every check-in</small><span class="pill">Within ratio</span></li>
+      <li><b>Supervisor on duty</b><small>Nobody on Thursday from 3:00 pm</small><span class="pill b">1 gap</span></li>
+      <li><b>Emergency records</b><small>24 of 25 children complete</small><span class="pill w">1 to finish</span></li>
+      <li><b>Incident report</b><small>Reported Monday, 40 minutes after</small><span class="pill w">Written report due Wed</span></li>
+      <li><b>Staff certificates</b><small>2 at Level 3, 3 at Level 2, 2 at Level 1</small><span class="pill">Up to date</span></li>
+    </ul>
+  </div>
+  <p class="sample">Sample screen with an example centre and records.</p>
+  </div>
+</div>
+
+<section id="features" style="padding-top:clamp(32px,4vw,56px)">
+  <div class="wrap">
+    <div class="sh"><h2>The annotated copy.</h2><p>Plain-language summaries of what a licensing officer looks at, with what the app does about each one.</p></div>
+    <div class="filters" role="group" aria-label="Filter sections"><button type="button" aria-pressed="true" data-f="all">All</button><button type="button" aria-pressed="false" data-f="ratio">Ratios</button><button type="button" aria-pressed="false" data-f="staff">Staff</button><button type="button" aria-pressed="false" data-f="safety">Safety</button><span class="cnt" id="cnt" aria-live="polite">10 sections</span></div>
+    <div class="doc" id="doc">
+      <article class="sec" data-a="ratio" data-seen><span class="s">s. 27(1)</span><div><h3>Ratios and group sizes</h3><p>In daycare, one staff member looks after <mark>3 babies, or up to 10 four-year-olds</mark>. Every age has a largest group.</p><span class="area pill g">Ratios</span></div>
+        <div class="mn"><b>What the app does</b>The classroom tablet checks every check-in and room move, and warns when a room goes over.<div class="ui" aria-hidden="true"><div class="r"><span>Foxes · 7 children, 1 educator</span><span class="pill b">1 more needed</span></div></div></div></article>
+      <article class="sec" data-a="ratio" data-seen><span class="s">s. 27(2)</span><div><h3>Rest time</h3><p>While the children lie down to sleep or rest, one staff member may have <mark>twice as many</mark>. Alberta has no lower ratio for arrival or departure.</p><span class="area pill g">Ratios</span></div>
+        <div class="mn"><b>What the app does</b>The rest ratio follows the room's rest period and ends as soon as one child is up.<div class="ui" aria-hidden="true"><div class="r"><span>Foxes · 7 asleep, 1 educator</span><span class="pill">Within ratio</span></div></div></div></article>
+      <article class="sec" data-a="ratio" data-seen><span class="s">s. 27(3)</span><div><h3>Mixed ages</h3><p>A daycare group of different ages follows <mark>the age most of its children are</mark>.</p><span class="area pill g">Ratios</span></div>
+        <div class="mn"><b>What the app does</b>Works it out from birthdates as children come and go. When two ages tie, the younger one counts, as the licensing handbook says.<div class="ui" aria-hidden="true"><div class="r"><span>5 aged two, 5 aged three</span><span class="pill g">1 to 6</span></div></div></div></article>
+      <article class="sec" data-a="ratio" data-seen><span class="s">s. 28(1)</span><div><h3>Two adults</h3><p>With 7 or more children in care, <mark>at least two adult staff members</mark> are on duty.</p><span class="area pill g">Ratios</span></div>
+        <div class="mn"><b>What the app does</b>Checks the centre as a whole as well as each room, on the week's schedule and on the tablet.<div class="ui" aria-hidden="true"><div class="r"><span>Tue 7:00 am · 3 children</span><span class="pill">1 adult is enough</span></div></div></div></article>
+      <article class="sec" data-a="staff" data-seen><span class="s">s. 26</span><div><h3>A supervisor on duty</h3><p>While children are in daycare or out-of-school care, the Level 3 program supervisor is on duty, or <mark>someone designated to take their place</mark>.</p><span class="area pill g">Staff</span></div>
+        <div class="mn"><b>What the app does</b>The schedule lists the hours when nobody who may supervise is on shift, before the week starts.<div class="ui" aria-hidden="true"><div class="r"><span>Thu, 3:00 to 6:00 pm</span><span class="pill b">No supervisor</span></div></div></div></article>
+      <article class="sec" data-a="staff" data-seen><span class="s">ss. 29 to 30.2</span><div><h3>Certificate levels</h3><p>A new educator gets Level 1 <mark>within six months</mark>. In daycare, one in three educators on duty holds Level 2 or higher from 8:30 am to 4:30 pm.</p><span class="area pill g">Staff</span></div>
+        <div class="mn"><b>What the app does</b>Each person's page says when a first certificate is due, and the schedule counts levels hour by hour.<div class="ui" aria-hidden="true"><div class="r"><span>S. Lam · Level 1</span><span class="pill w">Due June 1</span></div></div></div></article>
+      <article class="sec" data-a="staff" data-seen><span class="s">s. 25</span><div><h3>First aid and record checks</h3><p>One in two educators has first aid, and one is always on duty. A vulnerable sector check is <mark>renewed every three years</mark>.</p><span class="area pill g">Staff</span></div>
+        <div class="mn"><b>What the app does</b>Keeps each person's dates and lists what is due 30 days ahead.<div class="ui" aria-hidden="true"><div class="r"><span>H. Weiss · first aid</span><span class="pill w">Due January 11</span></div></div></div></article>
+      <article class="sec" data-a="safety" data-seen><span class="s">ss. 4(2) · 24</span><div><h3>Emergency records</h3><p>Staff take <mark>a portable record of every child</mark> on outings and in an evacuation: parents, emergency contacts, allergies and health information.</p><span class="area pill g">Safety</span></div>
+        <div class="mn"><b>What the app does</b>Prints one sheet for each room from the children's files, shows the same records on the tablet, and lists what a file lacks.<div class="ui" aria-hidden="true"><div class="r"><span>Owls · 5 children</span><span class="pill w">1 contact missing</span></div></div></div></article>
+      <article class="sec" data-a="safety" data-seen><span class="s">s. 7(2)</span><div><h3>Incidents</h3><p>An incident is <mark>reported to the province at once</mark>. The licensing handbook asks for the written report within two working days.</p><span class="area pill g">Safety</span></div>
+        <div class="mn"><b>What the app does</b>A checklist for each kind of incident, with the day the written report is due. The steps the province has announced for March 1, 2027 are already in it.<div class="ui" aria-hidden="true"><div class="r"><span>Reported Monday</span><span class="pill w">Written report due Wed</span></div></div></div></article>
+      <article class="sec" data-a="safety" data-seen><span class="s">Fire code</span><div><h3>Fire drills</h3><p>Alberta's edition of the National Fire Code asks daycares for <mark>a fire drill every month</mark>.</p><span class="area pill g">Safety</span></div>
+        <div class="mn"><b>What the app does</b>Says when this month's drill is still to do, and keeps the log.<div class="ui" aria-hidden="true"><div class="r"><span>December drill</span><span class="pill w">Due by the 31st</span></div></div></div></article>
+    </div>
+    <p class="disclaim">These are plain-language summaries, not the regulation's wording. Read <a href="https://open.alberta.ca/publications/2008_143" target="_blank" rel="noopener">Alberta Regulation 143/2008 on open.alberta.ca</a> for the exact text: the sections above are in its Schedule 1.</p>
+  </div>
+</section>
+
+<section id="ratios" class="dark">
+  <div class="wrap">
+    <div class="sh"><h2>One centre, three kinds of care.</h2><p>A room follows the rules of its own program. They are stored as dated rules, so a change to the regulation is an update, not a rebuild.</p></div>
+    <div class="cfg">
+      <div class="ab"><span class="mk" aria-hidden="true"></span><b>Prairie Sky Calgary</b><span class="cr">Rooms</span><span class="cr hs">Ratio rules</span><span class="end"><span class="pill g">Alberta · Alta. Reg. 143/2008</span></span></div>
+      <div class="tw"><table>
+        <thead><tr><th scope="col">Program</th><th scope="col">Ages</th><th scope="col">Staff : children</th><th scope="col">At rest</th><th scope="col">Max group</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-ages="Under 12 months">Daycare</th><td>Under 12 months</td><td class="num">1 : 3</td><td class="num">1 : 6</td><td class="num">6</td></tr>
+          <tr><th scope="row" data-ages="12 to under 19 months">Daycare</th><td>12 to under 19 months</td><td class="num">1 : 4</td><td class="num">1 : 8</td><td class="num">8</td></tr>
+          <tr><th scope="row" data-ages="19 months to under 3 years">Daycare</th><td>19 months to under 3 years</td><td class="num">1 : 6</td><td class="num">1 : 12</td><td class="num">12</td></tr>
+          <tr><th scope="row" data-ages="3 to under 4 years">Daycare</th><td>3 to under 4 years</td><td class="num">1 : 8</td><td class="num">1 : 16</td><td class="num">16</td></tr>
+          <tr><th scope="row" data-ages="4 years and older">Daycare</th><td>4 years and older</td><td class="num">1 : 10</td><td class="num">1 : 20</td><td class="num">20</td></tr>
+          <tr class="prog"><th scope="row" data-ages="Kindergarten and school age">Out-of-school care</th><td>Kindergarten and school age</td><td class="num">1 : 15</td><td>None</td><td class="num">30</td></tr>
+          <tr class="prog"><th scope="row" data-ages="Under 3 years">Preschool care</th><td>Under 3 years</td><td class="num">1 : 6</td><td>None</td><td>None set</td></tr>
+          <tr><th scope="row" data-ages="3 years and older">Preschool care</th><td>3 years and older</td><td class="num">1 : 12</td><td>None</td><td>None set</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="mixed">
+      <h3>Try a mixed group</h3>
+      <p>Two-year-olds and three-year-olds in one daycare room. The age most of them are decides the ratio for everyone.</p>
+      <div class="mctl"><label for="two">Aged two <select id="two"></select></label><label for="three">Aged three <select id="three"></select></label><label for="rest"><input id="rest" type="checkbox"> Everyone is lying down</label></div>
+      <div class="teams" id="teams" aria-hidden="true"></div>
+      <p class="mout" id="mout" role="status" aria-live="polite"></p>
+      <div class="legend"><span><i style="background:#5eead4"></i>Educator</span><span><i style="background:#fbbf24"></i>Aged two</span><span><i style="background:#93c5fd"></i>Aged three</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="nextH" style="padding-bottom:clamp(32px,4vw,56px)">
+  <div class="wrap">
+    <h2 id="nextH" style="font-size:clamp(26px,3vw,36px);font-weight:900;margin-bottom:18px">What isn't ready yet.</h2>
+    <ul class="next">
+      <li class="rv"><b>A director's check</b>Before the first Alberta centre goes live, an Alberta director goes through every rule on this page with us.</li>
+      <li class="rv"><b>The monthly claim</b>A worksheet of each child's and educator's hours, in the order the province's claim portal asks for them, is being built.</li>
+      <li class="rv"><b>Invoices and payments</b>Billing families from Alaga comes later, for every province.</li>
+    </ul>
+    <p style="margin:22px 0 0;color:var(--sub)"><a class="more" href="/rules">Centre in Ontario? Read Ontario's rules</a> &nbsp; <a class="more" href="/day">Follow a room through a day</a></p>
+  </div>
+</section>
+
+<section id="pilot" style="padding-top:0"><div class="wrap"><div class="pilot">
+  <div><h2>Run a centre in Alberta?</h2><p>We're getting ready for our first centres in Calgary and the rest of the province. Tell us where to reach you and we'll set up a call.</p>
+    <ul><li>We show you the demo centre on this page</li><li>You tell us which rules cost you the most time</li><li>When you start, we import your children and families</li></ul></div>
+  <form data-preview data-note="Pilot applications aren't open yet, so nothing was sent. Please check back soon."><label for="cn">Centre name</label><input id="cn" type="text" autocomplete="organization" placeholder="Your centre">
+    <label for="em">Work email</label><input id="em" type="email" placeholder="director@yourcentre.ca" autocomplete="email" required>
+    <button class="btn" type="submit">Ask for a call</button></form>
+</div></div></section>
+</main>
+<footer class="site-f"><div class="wrap"><div><a class="brand" href="/"><i aria-hidden="true"></i>Alaga</a><p>Childcare management software for licensed centres in Ontario and Alberta. In development, with pilot centres from May 2027.</p></div><nav aria-label="Footer"><a href="/">Product</a><a href="/day">A day in the app</a><a href="/rules">Ontario rules</a><a href="/alberta">Alberta rules</a><a href="/billing">Billing</a><a href="/start">Getting started</a><a href="#pilot">Apply to pilot</a><a href="/status">System status</a></nav><p class="f-fine">© 2026 Alaga · Made in Ontario · Records stored in Canada · Children, families and numbers shown are made-up examples</p></div></footer>
+<script>
+(function(){
+  // Filter the annotated sections.
+  var btns = document.querySelectorAll('.filters button'), secs = document.querySelectorAll('#doc .sec'), cnt = document.getElementById('cnt');
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      var f = b.getAttribute('data-f'), n = 0;
+      btns.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      secs.forEach(function (s) { var on = f === 'all' || s.getAttribute('data-a') === f; s.hidden = !on; if (on) n++; });
+      cnt.textContent = n + (n === 1 ? ' section' : ' sections');
+    });
+  });
+  // A mixed daycare group follows the age most of its children are (s. 27(3)); in a tie, the younger (the licensing handbook).
+  // Two: 19 months to under 3 years. Three: 3 to under 4 years. The numbers are s. 27(1) and (2).
+  var two = document.getElementById('two'), three = document.getElementById('three'), rest = document.getElementById('rest'), teams = document.getElementById('teams'), out = document.getElementById('mout');
+  function fill(sel, value) { for (var i = 0; i <= 12; i++) { var o = document.createElement('option'); o.value = o.textContent = i; sel.appendChild(o); } sel.value = value; }
+  function draw() {
+    var a = +two.value, b = +three.value, n = a + b, younger = a >= b;
+    var per = (younger ? 6 : 8) * (rest.checked ? 2 : 1), max = younger ? 12 : 16, need = Math.ceil(n / per), left2 = a, html = '';
+    for (var t = 0, k = 0; t < need; t++) {
+      html += '<span class="team"><b>E</b>';
+      for (var s = 0; s < per; s++, k++) { html += k < n ? '<i class="' + (left2-- > 0 ? 'two' : 'three') + '"></i>' : '<i></i>'; }
+      html += '</span>';
+    }
+    teams.innerHTML = html;
+    if (!n) { out.textContent = 'Choose how many children are in the room.'; return; }
+    var why = !a || !b ? 'Everyone is the same age' : a === b ? 'It\'s a tie, so the younger age counts' : 'Most are aged ' + (younger ? 'two' : 'three');
+    out.innerHTML = why + '. The ratio is <b>1 to ' + per + '</b>' + (rest.checked ? ' at rest' : '') + ': ' + n + (n === 1 ? ' child needs ' : ' children need ') + '<b>' + need + (need === 1 ? ' educator' : ' educators') + '</b>.'
+      + (n > max ? ' But the largest group for this age is ' + max + ', so this one is too big.' : n >= 7 && need < 2 ? ' With 7 or more children, a second adult must still be on duty in the centre.' : '');
+  }
+  fill(two, 5); fill(three, 5);
+  two.addEventListener('change', draw); three.addEventListener('change', draw); rest.addEventListener('change', draw); draw();
+})();
+</script>
+<script src="/site/site.js"></script>
+</body>
+</html>

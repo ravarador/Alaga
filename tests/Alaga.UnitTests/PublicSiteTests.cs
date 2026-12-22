@@ -15,6 +15,7 @@ public class PublicSiteTests
         ["/"] = "index.html",
         ["/day"] = "day.html",
         ["/rules"] = "rules.html",
+        ["/alberta"] = "alberta.html",
         ["/billing"] = "billing.html",
         ["/start"] = "start.html",
     };

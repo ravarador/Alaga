@@ -4,7 +4,7 @@
     python site/build.py          writes the web app's copy to src/Alaga.Web/wwwroot/site (commit it)
     python site/build.py preview  writes a stand-alone preview to site/out, with relative links
 
-The web app serves the pages at /, /day, /rules, /billing and /start (see src/Alaga.Web/PublicSite.cs).
+The web app serves the pages at /, /day, /rules, /alberta, /billing and /start (see src/Alaga.Web/PublicSite.cs).
 """
 import re, sys, pathlib
 
@@ -17,9 +17,12 @@ OUT.mkdir(parents=True, exist_ok=True)
 FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@500;600&display=swap">'
 DESCRIPTION = ('Alaga is childcare management software for licensed Ontario centres: attendance and live ratios, '
                'daily reports, family messaging, CWELCC billing and licensing records, in one app.')
-NAV = [('index.html', 'Product'), ('day.html', 'A day in the app'), ('rules.html', 'Ontario rules'), ('billing.html', 'Billing'), ('start.html', 'Getting started')]
+# A page about something else has its own.
+DESCRIPTIONS = {'alberta.html': ('Alaga checks an Alberta centre by Alta. Reg. 143/2008: ratios for daycare, out-of-school care and '
+                                 'preschool care, who must be on duty, emergency records and incident reports.')}
+NAV = [('index.html', 'Product'), ('day.html', 'A day in the app'), ('rules.html', 'Ontario rules'), ('alberta.html', 'Alberta rules'), ('billing.html', 'Billing'), ('start.html', 'Getting started')]
 # The web app serves each page at a clean address.
-WEB_PATHS = {'index.html': '/', 'day.html': '/day', 'rules.html': '/rules', 'billing.html': '/billing', 'start.html': '/start'}
+WEB_PATHS = {'index.html': '/', 'day.html': '/day', 'rules.html': '/rules', 'alberta.html': '/alberta', 'billing.html': '/billing', 'start.html': '/start'}
 WEB_TITLES = {'index.html': 'Alaga · Childcare management software for Ontario centres'}
 
 if PREVIEW:
@@ -37,7 +40,7 @@ def header(cur):
 
 FOOTER = ('<footer class="site-f"><div class="wrap">'
           '<div><a class="brand" href="index.html"><i aria-hidden="true"></i>Alaga</a>'
-          '<p>Childcare management software for licensed Ontario centres. In development, with pilot centres from May 2027.</p></div>'
+          '<p>Childcare management software for licensed centres in Ontario and Alberta. In development, with pilot centres from May 2027.</p></div>'
           '<nav aria-label="Footer">' + ''.join('<a href="%s">%s</a>' % n for n in NAV) + '<a href="#pilot">Apply to pilot</a>'
           + ('' if PREVIEW else '<a href="/status">System status</a>') + '</nav>'
           '<p class="f-fine">© 2026 Alaga · Made in Ontario · Records stored in Canada · Children, families and numbers shown are made-up examples</p>'
@@ -56,7 +59,7 @@ def web_links(page):
     """Points page links at the web app's addresses: day.html#x becomes /day#x, index.html becomes /."""
     def to_web(m):
         return 'href="%s%s"' % (WEB_PATHS[m.group(1)], m.group(2) or '')
-    page = re.sub(r'href="((?:index|day|rules|billing|start)\.html)(#[^"]*)?"', to_web, page)
+    page = re.sub(r'href="((?:index|day|rules|alberta|billing|start)\.html)(#[^"]*)?"', to_web, page)
     return page.replace('href="site.css"', 'href="/site/site.css"').replace('src="site.js"', 'src="/site/site.js"')
 
 for f in sorted(SRC.glob('*.html')):
@@ -75,7 +78,7 @@ for f in sorted(SRC.glob('*.html')):
             title = WEB_TITLES.get(f.name, title)
         page = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
                 '<title>%s</title>\n' % title
-                + ('' if PREVIEW else '<meta name="description" content="%s">\n' % DESCRIPTION)
+                + ('' if PREVIEW else '<meta name="description" content="%s">\n' % DESCRIPTIONS.get(f.name, DESCRIPTION))
                 + '%s\n<link rel="stylesheet" href="site.css">\n' % FONTS)
         # Page styles stay in the head; everything else is the body.
         styles = ''.join(re.findall(r'<style>.*?</style>\n?', s, flags=re.S))

@@ -1,0 +1,278 @@
+using Alaga.Data.Demo;
+using Alaga.Data.Entities;
+using Alaga.Data.Rules;
+using Alaga.Ratios;
+using Alaga.Web.Children;
+using Alaga.Web.Classroom;
+using Alaga.Web.Dashboard;
+using Alaga.Web.Schedule;
+using Alaga.Web.Staff;
+using Demo = Alaga.Data.Demo.CalgaryDemoData;
+
+namespace Alaga.UnitTests;
+
+/// <summary>
+/// Alberta plan, task 10: the demo centre in Calgary, checked by Alaga's own Alberta rules. What it
+/// shows a visitor has to be right: a month of attendance within the ratios except where the demo
+/// means one to be found, and a schedule with the one gap it says.
+/// </summary>
+public class CalgaryDemoDataTests
+{
+    private static readonly GuardRules Alberta = GuardRuleBook.ToGuardRules(AlbertaRules.Pack2021, AlbertaRules.Ratios2021);
+
+    private static readonly TimeZoneInfo Zone = CentreTime.Zone(Demo.TimeZoneId);
+
+    private static readonly ProgramDay Hours = new(DemoData.OpensAt, DemoData.ClosesAt);
+
+    /// <summary>The days the demo data could be first made, a month apart, with their weekdays and month lengths.</summary>
+    public static TheoryData<DateOnly> DaysMade()
+    {
+        var days = new TheoryData<DateOnly>();
+        foreach (var month in Enumerable.Range(0, 14))
+        {
+            days.Add(new DateOnly(2026, 12, 22).AddMonths(month).AddDays(month));
+        }
+        return days;
+    }
+
+    /// <summary>Every open day the seeder fills when the demo data is made on a day.</summary>
+    private static List<DateOnly> Filled(DateOnly madeOn)
+    {
+        var first = new DateOnly(madeOn.Year, madeOn.Month, 1).AddMonths(-1);
+        return Enumerable.Range(0, madeOn.DayNumber - first.DayNumber).Select(first.AddDays).Where(Demo.IsOpen).ToList();
+    }
+
+    [Fact]
+    public void ItsLogins_AreItsOwn_AndCoverTheOwnerDirectorEducatorAndParent()
+    {
+        Assert.Equal([Role.Owner, Role.Director, Role.Educator, Role.Parent], Demo.Logins.Select(l => l.Role));
+        Assert.Equal([Role.Owner], Demo.Logins.Where(l => l.WholeOrganisation).Select(l => l.Role));
+        var others = DemoData.Logins.Concat(DemoData.SecondOrganisationLogins).Append(DemoData.FrenchParent).Append(DemoData.RegionalManager).Select(l => l.Email);
+        Assert.Empty(Demo.Logins.Select(l => l.Email).Intersect(others, StringComparer.OrdinalIgnoreCase));
+        Assert.DoesNotContain(Demo.OrganisationId, new[] { DemoData.OrganisationId, DemoData.SecondOrganisationId });
+        Assert.DoesNotContain(Demo.CentreId, new[] { DemoData.CentreId, DemoData.SecondCentreId, DemoData.Lakeshore.Id, DemoData.Hillside.Id });
+    }
+
+    [Fact]
+    public void EveryId_IsUsedOnce()
+    {
+        var made = new DateOnly(2026, 12, 22);
+        var days = Filled(made);
+        var ids = Demo.Rooms.Select(r => r.Id)
+            .Concat(Demo.Children.SelectMany(c => new[]
+            {
+                c.Id, c.GuardianId, c.EmergencyId, Demo.ChildContactId(c, 0), Demo.ChildContactId(c, 1), Demo.ChildContactId(c, 2),
+                Demo.UsualWeekId(c), Demo.ImmunizationId(c), Demo.PhotoConsentId(c),
+            }))
+            .Concat([Demo.RestrictedContactId, Demo.AnikaAllergyId, Demo.OscarAsthmaId, Demo.JoyTimeOffId])
+            .Concat(Demo.Staff.Select(s => s.Id)).Concat(Demo.Credentials.Select(c => c.Id)).Concat(Demo.Observations.Select(o => o.Id))
+            .Concat(Demo.PlannedActivities.Select(a => a.Id)).Concat(Demo.Waitlist.Select(i => i.Id))
+            .Concat(Demo.Incidents.SelectMany(i => i.Done.Select(d => i.StepId(d.Kind)).Append(i.Id)))
+            .Concat(days.SelectMany(d => Demo.AttendanceOn(d, made).Select(e => e.Id)))
+            .Concat(days.SelectMany(d => Demo.PunchesOn(d, made).Select(p => p.Id)))
+            .Concat(days.SelectMany(d => Demo.PlannedOn(d, made).Select(p => p.Id)))
+            .Concat(days.SelectMany(d => Demo.ReportOn(d, made).Select(e => e.Id).Append(Demo.ReportSentId(d, Demo.Poppy))))
+            .Concat(days.Select(Demo.DrillId))
+            .ToList();
+
+        Assert.True(ids.Count > 3000, $"Only {ids.Count} ids were compared.");
+        Assert.Empty(ids.GroupBy(i => i).Where(g => g.Count() > 1).Select(g => g.Key));
+    }
+
+    [Fact]
+    public void TheChildren_AreTheRightAgeForTheirRooms_AndFewEnough()
+    {
+        foreach (var room in Demo.Rooms)
+        {
+            var rule = AlbertaRules.Ratios2021.Single(r => r.AgeGroup == room.AgeGroup);
+            var children = Demo.Children.Where(c => c.Room == room).ToList();
+            Assert.All(children, c => Assert.InRange(c.AgeInMonths, rule.MinAgeMonths, rule.MaxAgeMonths - 1));
+            Assert.InRange(children.Count, 1, room.LicensedCapacity);
+            Assert.True(room.LicensedCapacity <= rule.MaxGroupSize, $"{room.Name} is licensed for more than Alberta's largest group.");
+            // Each was old enough for the youngest room when they started.
+            Assert.All(children, c => Assert.InRange(c.AgeInMonths - c.StartedMonthsAgo, 12, 156));
+            Assert.All(children, c => Assert.InRange(c.StartedMonthsAgo, 2, 6));
+            var rest = Demo.RestPeriodOf(room);
+            Assert.Null(OpeningHours.CheckRestPeriod(room.AgeGroup, rest?.StartsAt, rest?.Minutes, DemoData.OpensAt, DemoData.ClosesAt, isOpen24Hours: false));
+        }
+        // One more than one educator may have (s. 27(1): 1 to 6), so the walk-through can see the tablet warn.
+        Assert.Equal(7, Demo.Children.Count(c => c.Room == Demo.Foxes));
+        Assert.Equal(["Fatima"], Demo.Children.Where(c => c.Emergency is null).Select(c => c.FirstName));
+    }
+
+    [Theory]
+    [MemberData(nameof(DaysMade))]
+    public void ItsAttendance_KeepsToAlbertasRatios_ExceptOnTheTwoDaysWithSomethingToFind(DateOnly madeOn)
+    {
+        var rooms = Demo.Rooms.Select(r => new HistoryRoom(r.Id, r.Name, r.AgeGroup, r.LicensedCapacity, Rest(r))).ToList();
+        var birthdays = Demo.Children.ToDictionary(c => c.Id, c => madeOn.AddMonths(-c.AgeInMonths));
+        var staff = Demo.Staff.Where(s => s.Kind != StaffKind.Other).ToDictionary(
+            s => s.Id, s => new HistoryAdult(s.FullName, ServerClassroomStore.AdultKindOf(s.Kind), StaffQualifications.LevelOf(s.Qualification) >= 2));
+        RatioCompliance On(DateOnly day) => RatioHistory.Check(
+            [day], d => [.. Demo.AttendanceOn(d, madeOn).Select(e => new AttendanceRecord(
+                e.Id, e.Kind, At(d, e.At), At(d, e.At), e.Child?.Id, e.Staff?.Id, e.Room?.Id))],
+            rooms, birthdays, staff, Hours, Zone, Alberta, At(madeOn, new(23, 0)));
+
+        var days = Filled(madeOn);
+        Assert.InRange(days.Count, 19, 45);
+        Assert.All(days, d => Assert.True(On(d).Checked > 100, $"Few children on {d}."));
+        // The second Tuesday of a month: nobody checked Kofi out, so he is in Foxes with no educator from 5:30 to 6:00.
+        var forgotten = days.Where(d => d.DayOfWeek == DayOfWeek.Tuesday && d.Day is > 7 and <= 14).ToList();
+        Assert.All(forgotten, d => Assert.Equal(2, On(d).Over));
+        // The second Thursday: seven children in Foxes with Caleb until Hannah comes at 9:45.
+        var late = days.Where(d => d.DayOfWeek == DayOfWeek.Thursday && d.Day is > 7 and <= 14).ToList();
+        Assert.All(late, d => Assert.InRange(On(d).Over, 1, 2));
+        Assert.All(days.Except(forgotten).Except(late), d => Assert.Equal(0, On(d).Over));
+    }
+
+    private static DateTimeOffset At(DateOnly day, TimeOnly time) => new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(time), Zone), TimeSpan.Zero);
+
+    private static RestPeriod? Rest(DemoData.DemoRoom room) => Demo.RestPeriodOf(room) is { } rest ? new RestPeriod(rest.StartsAt, rest.Minutes) : null;
+
+    [Theory]
+    [MemberData(nameof(DaysMade))]
+    public void EachDay_IsInOrder_TheSameEachTime_AndWithinTheHours(DateOnly madeOn)
+    {
+        foreach (var day in Filled(madeOn))
+        {
+            var events = Demo.AttendanceOn(day, madeOn).ToList();
+            Assert.Equal(events, Demo.AttendanceOn(day, madeOn));
+            Assert.All(events, e => Assert.InRange(e.At, DemoData.OpensAt, DemoData.ClosesAt));
+            foreach (var child in events.Where(e => e.Child is not null).GroupBy(e => e.Child!))
+            {
+                // In, out, and in and out again for a child who comes before school; or absent, alone.
+                var kinds = child.OrderBy(e => e.At).Select(e => e.Kind).ToList();
+                var forgotten = child.Key == Demo.Kofi && day.DayOfWeek == DayOfWeek.Tuesday && day.Day is > 7 and <= 14;
+                AttendanceKind[] visit = [AttendanceKind.ChildCheckedIn, AttendanceKind.ChildCheckedOut];
+                Assert.Equal(
+                    kinds.Contains(AttendanceKind.ChildAbsent) ? [AttendanceKind.ChildAbsent] : forgotten ? visit[..1] : child.Key.BeforeSchool ? [.. visit, .. visit] : visit,
+                    kinds);
+                Assert.True(child.Key.ComesOn(day.DayOfWeek));
+            }
+
+            var punches = Demo.PunchesOn(day, madeOn).ToList();
+            foreach (var person in punches.GroupBy(p => p.Staff))
+            {
+                var kinds = person.OrderBy(p => p.At).Select(p => p.Kind).ToList();
+                TimePunchKind[] straight = [TimePunchKind.ClockIn, TimePunchKind.BreakStart, TimePunchKind.BreakEnd, TimePunchKind.ClockOut];
+                TimePunchKind[] split = [TimePunchKind.ClockIn, TimePunchKind.ClockOut, TimePunchKind.ClockIn, TimePunchKind.ClockOut];
+                var forgotten = person.Key == Demo.Mehdi && day.DayOfWeek == DayOfWeek.Wednesday && day.Day is > 14 and <= 21;
+                Assert.Equal(person.Key == Demo.Ben ? split : forgotten ? straight[..3] : straight, kinds);
+                Assert.True(day >= madeOn.AddDays(-person.Key.StartedDaysAgo), $"{person.Key.FullName} hadn't started on {day}.");
+            }
+        }
+        // Jasper was away for the whole month before, and is back in this one.
+        var month = new DateOnly(madeOn.Year, madeOn.Month, 1);
+        Assert.All(Filled(madeOn).Where(d => d < month), d =>
+            Assert.Equal(AttendanceKind.ChildAbsent, Assert.Single(Demo.AttendanceOn(d, madeOn), e => e.Child == Demo.Jasper).Kind));
+    }
+
+    [Fact]
+    public void NothingHappens_WhenTheCentreIsClosed()
+    {
+        var made = new DateOnly(2026, 12, 22);
+        DateOnly[] closed = [new(2026, 11, 11), new(2026, 12, 25), new(2027, 1, 1), new(2027, 7, 1), new(2026, 12, 19), new(2026, 12, 20)];
+        Assert.All(closed, d => Assert.Empty(Demo.AttendanceOn(d, made)));
+        Assert.All(closed, d => Assert.Empty(Demo.PunchesOn(d, made)));
+        Assert.Equal(new(2026, 12, 28), Demo.OpenFrom(new(2026, 12, 25)));
+        Assert.Equal(new(2026, 12, 18), Demo.OpenBefore(new(2026, 12, 21)));
+    }
+
+    [Fact]
+    public void TheWeekAfter_IsScheduledWithinTheRules_ExceptThursdayAfternoonWithNoSupervisor()
+    {
+        var made = new DateOnly(2027, 1, 12);
+        var monday = new DateOnly(2027, 1, 18);
+        var rooms = Demo.Rooms.Select(r => new CheckRoom(r.Id, r.Name, r.AgeGroup, r.LicensedCapacity, Rest(r))).ToList();
+        var children = Demo.Children.Select(c => new CheckChild(c.FirstName, c.Room.Id, made.AddMonths(-c.AgeInMonths), made.AddMonths(-c.StartedMonthsAgo),
+            [new UsualWeekRow(Demo.UsualWeekId(c), made.AddMonths(-c.StartedMonthsAgo), [.. Enum.GetValues<DayOfWeek>().Where(c.ComesOn).Select(d => new ScheduleDay(d, c.Arrives, c.Leaves))], DateTimeOffset.UnixEpoch, "Demo data")])).ToList();
+        DayCheck On(DateOnly day) => ScheduleCheck.Check(day, Hours, rooms, children,
+            [.. Demo.PlannedOn(day, made).Select(p => p.Shift).Select(s => new CheckShift(
+                s.Staff.FullName, s.Staff.Kind, StaffQualifications.LevelOf(s.Staff.Qualification) >= 2, s.Room?.Id, day, s.StartsAt, s.EndsAt,
+                HasFirstAid: Demo.Credentials.Any(c => c.Staff == s.Staff && c.Kind == StaffCredentialKind.FirstAid && made.AddDays(c.ExpiresInDays!.Value) >= day),
+                Supervises: s.Staff.Kind == StaffKind.Supervisor || s.Staff.StandsInForSupervisor))], Alberta);
+
+        // The five weeks before and the four after keep to every rule, Friday January 1's included: that holiday is planned like any weekday.
+        foreach (var day in Enumerable.Range(-35, 70).Select(monday.AddDays).Where(d => d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)))
+        {
+            var check = On(day);
+            Assert.All(check.Rooms.SelectMany(r => r.Hours).Concat(check.Premises), h => Assert.Null(h.Problem));
+            if (day != monday.AddDays(3))
+            {
+                Assert.Empty(check.StaffingGaps);
+                continue;
+            }
+            // Caleb, who stands in for Priya, goes home at 3:30; children are there until a quarter to six.
+            var gap = Assert.Single(check.StaffingGaps);
+            Assert.Equal((new TimeOnly(15, 0), new TimeOnly(18, 0)), (gap.From, gap.To));
+            Assert.Contains("Neither the program supervisor nor anyone designated to take their place", gap.Problem, StringComparison.Ordinal);
+        }
+        Assert.Empty(Demo.PlannedOn(new(2027, 1, 23), made));
+        // Sophie started three weeks before, so she has no shift until then.
+        Assert.DoesNotContain(Demo.PlannedOn(made.AddDays(-22), made), p => p.Shift.Staff == Demo.Sophie);
+        Assert.Contains(Demo.PlannedOn(made.AddDays(-21), made), p => p.Shift.Staff == Demo.Sophie);
+    }
+
+    [Theory]
+    [MemberData(nameof(DaysMade))]
+    public void WhatIsWrittenAboutAChild_IsFromADayTheyCame(DateOnly madeOn)
+    {
+        bool Came(Demo.CalgaryChild child, DateOnly day) =>
+            Demo.AttendanceOn(day, madeOn).Any(e => e.Child == child && e.Kind == AttendanceKind.ChildCheckedIn);
+
+        Assert.All(Demo.Observations, o => Assert.All(o.Children, c => Assert.True(Came(c, o.ObservedOn(madeOn)))));
+        Assert.All(Demo.Observations, o => Assert.InRange(madeOn.DayNumber - o.ObservedOn(madeOn).DayNumber, o.DaysAgo, o.DaysAgo + 10));
+        foreach (var day in Filled(madeOn))
+        {
+            // Poppy's lunch, nap and mood, between her coming and her going, each as a tablet would send it.
+            var entries = Demo.ReportOn(day, madeOn).ToList();
+            Assert.Equal(Came(Demo.Poppy, day) ? [ReportEntryKind.Meal, ReportEntryKind.Nap, ReportEntryKind.Mood] : [], entries.Select(e => e.Kind));
+            Assert.Equal(entries, Demo.ReportOn(day, madeOn));
+            Assert.All(entries, e => Assert.InRange(e.At, Demo.Poppy.Arrives.AddMinutes(9), Demo.Poppy.Leaves.AddMinutes(-9)));
+            Assert.All(entries, e => Assert.Null(ReportEntryRules.Check(new ReportEntryRecord(
+                e.Id, e.Child.Id, e.Kind, At(day, e.At), At(day, e.At), Meal: e.Lunch is null ? null : MealKind.Lunch, Eaten: e.Eaten, Text: e.Lunch,
+                StartedAtUtc: e.AsleepFrom is { } asleep ? At(day, asleep) : null, EndedAtUtc: e.AsleepFrom is null ? null : At(day, e.At), Mood: e.Mood))));
+        }
+    }
+
+    [Fact]
+    public void TheStaff_HaveWhatAlbertaAsksFor_ExceptWhatIsLeftToFollowUp()
+    {
+        var made = new DateOnly(2026, 12, 22);
+        var toFollowUp = new List<string>();
+        foreach (var member in Demo.Staff)
+        {
+            var credentials = Demo.Credentials.Where(c => c.Staff == member).Select(c => new CredentialRow(
+                c.Id, c.Kind, made.AddDays(-c.IssuedDaysAgo), c.ExpiresInDays is { } days ? made.AddDays(days) : null, c.Reference, null, DateTimeOffset.UnixEpoch, "Demo data")).ToList();
+            var facts = new StaffFacts(Provinces.Alberta, member.Kind, member.Qualification, made.AddDays(-member.StartedDaysAgo), member.Certificate);
+            toFollowUp.AddRange(AlbertaStaffRules.StatesOf(facts, credentials, made).Where(s => s.Alert != CredentialAlert.None).Select(s => $"{member.FullName}: {s.Kind} {s.Alert}"));
+            Assert.Equal(member != Demo.Sophie, AlbertaStaffRules.MayBeAlone(facts, credentials, made));
+        }
+
+        Assert.Equal(
+            ["Hannah Weiss: FirstAid DueSoon", "Hannah Weiss: VulnerableSectorCheck DueSoon"],
+            toFollowUp.Order(StringComparer.Ordinal));
+        // One in two of the seven educators need first aid. Five have it, so Mehdi's, which has expired, asks nothing.
+        var educators = Demo.Staff.Where(s => AlbertaStaffRules.IsEducator(s.Kind)).ToList();
+        var withFirstAid = Demo.Credentials.Count(c => educators.Contains(c.Staff) && c is { Kind: StaffCredentialKind.FirstAid, ExpiresInDays: >= 0 });
+        Assert.Equal((7, 5), (educators.Count, withFirstAid));
+        Assert.True(withFirstAid >= AlbertaStaffRules.FirstAidNeeded(educators.Count));
+    }
+
+    [Fact]
+    public void ItsPins_AreValidAndDistinct_AndTheCookHasNone()
+    {
+        var pins = Demo.Staff.Where(s => s.Pin is not null).Select(s => s.Pin!).ToList();
+        Assert.All(pins, pin => Assert.Null(Alaga.Web.Tablets.TabletRules.CheckPin(pin)));
+        Assert.Equal(pins.Count, pins.Distinct().Count());
+        Assert.All(Demo.Staff, s => Assert.Equal(s.Kind != StaffKind.Other, s.Pin is not null));
+    }
+
+    [Fact]
+    public void EveryPhoneNumber_IsOneKeptForFiction_AndDifferent()
+    {
+        var phones = Demo.Children.SelectMany(c => new[] { Demo.GuardianPhone(c), Demo.EmergencyPhone(c) }).ToList();
+        Assert.All(phones, p => Assert.Matches("^403-555-01[0-9]{2}$", p));
+        Assert.Equal(phones.Count, phones.Distinct().Count());
+    }
+}
