@@ -1636,6 +1636,9 @@
   <data name="Choose a priority from the list." xml:space="preserve">
     <value>Choisissez une priorité dans la liste.</value>
   </data>
+  <data name="Choose a person" xml:space="preserve">
+    <value>Choisissez une personne</value>
+  </data>
   <data name="Choose a room" xml:space="preserve">
     <value>Choisissez une salle</value>
   </data>

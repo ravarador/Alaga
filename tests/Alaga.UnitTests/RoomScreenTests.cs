@@ -68,6 +68,87 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void AfterASignIn_TheStaffListOffersNobody_SoASecondTapSignsInNobodyElse()
+    {
+        var sam = new ClassroomStaff(Guid.NewGuid(), "Sam Rivera", AdultKind.Employee, true);
+        store.Day = store.Day with { Staff = [Grace, sam] };
+        var screen = Render<RoomScreen>();
+        var chosen = () => screen.Find("#staff-sign-in").GetAttribute("value") ?? "";
+        Assert.Equal(["Choose a person", "Grace Mensah", "Sam Rivera"], screen.FindAll("#staff-sign-in option").Select(o => o.TextContent));
+        Assert.Equal(Grace.Id.ToString(), chosen());
+
+        Button(screen, "Sign in to Busy Bees").Click();
+        screen.WaitForAssertion(() => Assert.Single(store.Saved));
+        Assert.Equal("", chosen());
+        Button(screen, "Sign in to Busy Bees").Click();
+        Assert.Equal(["Grace Mensah"], StaffInRoom(screen));
+
+        // Sam unlocked nothing here, so is chosen by name. After that, nobody is offered again.
+        screen.Find("#staff-sign-in").Change(sam.Id.ToString());
+        Button(screen, "Sign in to Busy Bees").Click();
+        screen.WaitForAssertion(() => Assert.Equal(["Grace Mensah", "Sam Rivera"], StaffInRoom(screen)));
+        screen.Find("button[aria-label='Sign out Grace Mensah']").Click();
+        screen.WaitForAssertion(() => Assert.Equal(["Sam Rivera"], StaffInRoom(screen)));
+        Assert.Equal("", chosen());
+        Assert.Equal(3, store.Saved.Count);
+
+        // Opening another room offers the person who unlocked the tablet again.
+        screen.FindAll("[data-testid=room-tab]")[1].Click();
+        Assert.Equal(Grace.Id.ToString(), chosen());
+    }
+
+    [Fact]
+    public async Task APersonChosen_StaysChosen_UntilTheySignInOnAnotherTablet()
+    {
+        var sam = new ClassroomStaff(Guid.NewGuid(), "Sam Rivera", AdultKind.Employee, true);
+        store.Day = store.Day with { Staff = [Grace, sam] };
+        var screen = Render<RoomScreen>();
+        screen.Find("#staff-sign-in").Change(sam.Id.ToString());
+
+        await store.ChangedElsewhereAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow(), ChildId: Toddlers[0].Id, RoomId: BusyBees.Id));
+        screen.WaitForAssertion(() => Assert.Contains("Here since", screen.FindAll("[data-testid=child-status]")[0].TextContent, StringComparison.Ordinal));
+        Assert.Equal(sam.Id.ToString(), screen.Find("#staff-sign-in").GetAttribute("value"));
+
+        await store.ChangedElsewhereAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedIn, time.GetUtcNow(), StaffMemberId: sam.Id, RoomId: BusyBees.Id));
+        screen.WaitForAssertion(() => Assert.Equal(["Sam Rivera"], StaffInRoom(screen)));
+        Assert.Equal("", screen.Find("#staff-sign-in").GetAttribute("value") ?? "");
+        Button(screen, "Sign in to Busy Bees").Click();
+        Assert.Empty(store.Saved);
+    }
+
+    private static IEnumerable<string> StaffInRoom(IRenderedComponent<RoomScreen> screen) =>
+        screen.FindAll("[data-testid=staff-in-room] > span:first-child").Select(s => s.TextContent);
+
+    [Fact]
+    public void ASecondSleepCheckAtOnce_IsTheSameCheck_ButNotALaterOne_OrOneAfterTheClockWentBack()
+    {
+        store.Day = store.Day with { Rooms = [BusyBees with { SleepCheckMinutes = 15 }, TinySteps] };
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("input[aria-label='Select Toddler 1']").Change(true);
+        Button(screen, "Add to the report of selected").Click();
+        screen.Find("#bulk-kind").Change("Nap");
+        screen.Find("#bulk-asleep").Change("09:50");
+        Button(screen, "Save").Click();
+        var check = () => screen.Find("button[aria-label='Sleep check for Toddler 1']").Click();
+        var checks = () => store.SavedReports.Count(e => e.Kind == ReportEntryKind.SleepCheck);
+
+        check();
+        time.Advance(TimeSpan.FromSeconds(2));
+        check();
+        screen.WaitForAssertion(() => Assert.Equal(1, checks()));
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        check();
+        screen.WaitForAssertion(() => Assert.Equal(2, checks()));
+
+        // The device's clock was ahead and is put right: a check made now is a new one.
+        time.Advance(TimeSpan.FromMinutes(-5));
+        check();
+        screen.WaitForAssertion(() => Assert.Equal(3, checks()));
+    }
+
+    [Fact]
     public void AnAlbertaRoom_ShowsItsAgesAndRatio_InItsOwnWords()
     {
         // Alberta plan, task 3: "19 months to under 3 years" doesn't go before "ratio", and preschool care has no maximum group.
