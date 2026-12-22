@@ -374,7 +374,7 @@ public class InvoicingRulesTests
     [Fact]
     public void TheEmail_SaysAllTheInvoiceDoes()
     {
-        var email = InvoiceEmails.Sent(MayasInvoice(), "ana@example.test");
+        var email = InvoiceEmails.Sent(MayasInvoice(), "ana@example.test", hasAccount: false, link: null);
 
         Assert.Equal(("ana@example.test", "Invoice 12 from Bow Valley Child Care: $551.25 by January 1"), (email.To, email.Subject));
         Assert.Equal(
@@ -395,10 +395,10 @@ public class InvoicingRulesTests
             12 River Road, Calgary
             """.ReplaceLineEndings("\n"), email.Body);
 
-        var nothing = InvoiceEmails.Sent(MayasInvoice() with { Total = 0, HowToPay = null }, "ana@example.test");
+        var nothing = InvoiceEmails.Sent(MayasInvoice() with { Total = 0, HowToPay = null }, "ana@example.test", hasAccount: false, link: null);
         Assert.Equal("Invoice 12 from Bow Valley Child Care: nothing to pay", nothing.Subject);
         Assert.EndsWith("There is nothing to pay.", nothing.Body, StringComparison.Ordinal);
-        Assert.EndsWith("This is a credit of $50.00. There is nothing to pay.", InvoiceEmails.Sent(MayasInvoice() with { Total = -50, HowToPay = null }, "ana@example.test").Body, StringComparison.Ordinal);
+        Assert.EndsWith("This is a credit of $50.00. There is nothing to pay.", InvoiceEmails.Sent(MayasInvoice() with { Total = -50, HowToPay = null }, "ana@example.test", hasAccount: false, link: null).Body, StringComparison.Ordinal);
 
         var cancelled = InvoiceEmails.Cancelled(MayasInvoice() with { CancelReason = "Wrong fee" }, "ana@example.test");
         Assert.Equal("Invoice 12 from Bow Valley Child Care is cancelled", cancelled.Subject);
@@ -411,7 +411,7 @@ public class InvoicingRulesTests
     {
         var invoice = MayasInvoice();
 
-        var (email, text) = Languages.In(Languages.French, () => (InvoiceEmails.Sent(invoice, "ana@example.test"), TextOf(InvoicePdfMaker.Pages([invoice]))));
+        var (email, text) = Languages.In(Languages.French, () => (InvoiceEmails.Sent(invoice, "ana@example.test", hasAccount: false, link: null), TextOf(InvoicePdfMaker.Pages([invoice]))));
 
         Assert.Equal("Facture 12 de Bow Valley Child Care : 551,25 $ d'ici le 1er janvier", email.Subject);
         Assert.Contains("Voici la facture 12 de Bow Valley Child Care pour janvier 2027.", email.Body, StringComparison.Ordinal);

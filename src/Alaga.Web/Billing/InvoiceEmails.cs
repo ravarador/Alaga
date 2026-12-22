@@ -5,13 +5,15 @@ using Alaga.Web.Email;
 namespace Alaga.Web.Billing;
 
 /// <summary>
-/// The emails about an invoice (Alberta plan, task 14), in the language of whoever pays. Each says all that
-/// the invoice does, because not every parent has an account to open it with.
+/// The emails about an invoice (Alberta plan, tasks 14 and 16), in the language of whoever pays. Each says
+/// all that the invoice does, because not every parent has an account to open it with.
 /// </summary>
 public static class InvoiceEmails
 {
     /// <summary>The invoice itself: every line, what to pay by when, and how.</summary>
-    public static EmailMessage Sent(InvoiceRow invoice, string to)
+    /// <param name="hasAccount">Whether they can find their invoices in Alaga.</param>
+    /// <param name="link">Where they find them, or null when the app's address isn't set.</param>
+    public static EmailMessage Sent(InvoiceRow invoice, string to, bool hasAccount, string? link)
     {
         ArgumentNullException.ThrowIfNull(invoice);
         var lines = new List<string>
@@ -31,10 +33,17 @@ public static class InvoiceEmails
             lines.Add("");
             lines.Add(how);
         }
+        if (hasAccount)
+        {
+            lines.Add("");
+            lines.Add(link is null
+                ? Words.Of("All your invoices and what you paid are in Alaga, under My children.")
+                : Words.Of("All your invoices and what you paid are in Alaga:"));
+        }
         return new EmailMessage(to, invoice.Total > 0
             ? Words.Of("Invoice {0} from {1}: {2} by {3}", invoice.Number, invoice.CentreName, Money.Format(invoice.Total), Dates.Format(invoice.DueOn, "MMMM d"))
             : Words.Of("Invoice {0} from {1}: nothing to pay", invoice.Number, invoice.CentreName),
-            string.Join("\n", lines));
+            string.Join("\n", lines), link);
     }
 
     /// <summary>That an invoice the family was emailed is cancelled.</summary>

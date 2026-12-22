@@ -88,8 +88,8 @@
   <data name="(optional, shown to families)" xml:space="preserve">
     <value>(facultatif, visible par les familles)</value>
   </data>
-  <data name="(optional, such as a cheque's number)" xml:space="preserve">
-    <value>(facultatif, comme le numéro d'un chèque)</value>
+  <data name="(optional, such as a cheque's number; the family sees it)" xml:space="preserve">
+    <value>(facultatif, comme le numéro d'un chèque; la famille le voit)</value>
   </data>
   <data name="(starts {0})" xml:space="preserve">
     <value>(commence le {0})</value>
@@ -456,6 +456,9 @@
   </data>
   <data name="[form status] Signed" xml:space="preserve">
     <value>Signé</value>
+  </data>
+  <data name="[invoice] Cancelled" xml:space="preserve">
+    <value>Annulée</value>
   </data>
   <data name="[invoice] Cancelled on {0}" xml:space="preserve">
     <value>Annulée le {0}</value>
@@ -1071,6 +1074,12 @@
   </data>
   <data name="All of it is paid." xml:space="preserve">
     <value>Tout est payé.</value>
+  </data>
+  <data name="All your invoices and what you paid are in Alaga, under My children." xml:space="preserve">
+    <value>Toutes vos factures et ce que vous avez payé se trouvent dans Alaga, sous Mes enfants.</value>
+  </data>
+  <data name="All your invoices and what you paid are in Alaga:" xml:space="preserve">
+    <value>Toutes vos factures et ce que vous avez payé se trouvent dans Alaga :</value>
   </data>
   <data name="Allergies" xml:space="preserve">
     <value>Allergies</value>
@@ -3439,6 +3448,9 @@
   <data name="given back" xml:space="preserve">
     <value>remboursé</value>
   </data>
+  <data name="Given back to you: {0}" xml:space="preserve">
+    <value>Remboursé : {0}</value>
+  </data>
   <data name="Given by {0}" xml:space="preserve">
     <value>Donné par {0}</value>
   </data>
@@ -3576,6 +3588,9 @@
   </data>
   <data name="How the centre orders its waitlist" xml:space="preserve">
     <value>Comment le centre ordonne sa liste d'attente</value>
+  </data>
+  <data name="How to pay" xml:space="preserve">
+    <value>Comment payer</value>
   </data>
   <data name="How {0} orders its waitlist" xml:space="preserve">
     <value>Comment {0} ordonne sa liste d'attente</value>
@@ -4659,6 +4674,9 @@
   </data>
   <data name="No announcements yet." xml:space="preserve">
     <value>Aucune annonce pour l'instant.</value>
+  </data>
+  <data name="No centre has sent you an invoice here yet." xml:space="preserve">
+    <value>Aucun centre ne vous a encore envoyé de facture ici.</value>
   </data>
   <data name="No certificate on file. Record it on their page, so an inspector can see it." xml:space="preserve">
     <value>Aucun certificat au dossier. Enregistrez-le sur sa page pour qu'un inspecteur puisse le voir.</value>
@@ -7717,6 +7735,9 @@
   <data name="The centre needs at least {0} on the premises for {1}; {2}." xml:space="preserve">
     <value>Le centre doit avoir au moins {0} sur les lieux pour {1}; {2}.</value>
   </data>
+  <data name="The centre records payments by hand, so a new one can take a few days to show. If one is missing, ask the centre." xml:space="preserve">
+    <value>Le centre enregistre les paiements à la main : un nouveau paiement peut donc prendre quelques jours à apparaître. S'il en manque un, demandez au centre.</value>
+  </data>
   <data name="The centre will contact you when it can offer a place. Being on the waitlist costs nothing." xml:space="preserve">
     <value>Le centre communiquera avec vous lorsqu'il pourra offrir une place. Être sur la liste d'attente ne coûte rien.</value>
   </data>
@@ -8391,6 +8412,9 @@
   </data>
   <data name="There's no incident report here that you can see." xml:space="preserve">
     <value>Il n'y a ici aucun rapport d'incident que vous pouvez voir.</value>
+  </data>
+  <data name="There's no invoice here that you can see." xml:space="preserve">
+    <value>Il n'y a aucune facture ici que vous puissiez voir.</value>
   </data>
   <data name="There's no menu for {0} yet." xml:space="preserve">
     <value>Il n'y a pas encore de menu pour {0}.</value>
@@ -9091,6 +9115,9 @@
   <data name="What will be done" xml:space="preserve">
     <value>Ce qui sera fait</value>
   </data>
+  <data name="What you paid" xml:space="preserve">
+    <value>Ce que vous avez payé</value>
+  </data>
   <data name="What you pay them, before the province's top-up. For a salary, enter what it comes to an hour. To correct a wage, record it again from the same day." xml:space="preserve">
     <value>Ce que vous versez, avant le supplément de la province. Pour un salaire fixe, entrez l'équivalent horaire. Pour corriger un salaire, enregistrez-le de nouveau à partir du même jour.</value>
   </data>
@@ -9099,6 +9126,9 @@
   </data>
   <data name="What you saw can be at most {0} characters." xml:space="preserve">
     <value>Ce que vous avez observé peut compter au plus {0} caractères.</value>
+  </data>
+  <data name="what you were billed and what you paid." xml:space="preserve">
+    <value>ce qui vous a été facturé et ce que vous avez payé.</value>
   </data>
   <data name="What's new" xml:space="preserve">
     <value>Nouveautés</value>
@@ -9433,6 +9463,9 @@
   <data name="You get this email at most once an hour. To stop it, open Email settings from My children in Alaga." xml:space="preserve">
     <value>Vous recevez ce courriel au plus une fois par heure. Pour l'arrêter, ouvrez Paramètres de courriel à partir de Mes enfants dans Alaga.</value>
   </data>
+  <data name="You have a credit of {0}. It goes towards your next invoice." xml:space="preserve">
+    <value>Vous avez un crédit de {0}. Il servira à votre prochaine facture.</value>
+  </data>
   <data name="You have {0} passkeys, the most allowed. Remove one to add another." xml:space="preserve">
     <value>Vous avez {0} clés d'accès, le maximum permis. Retirez-en une pour en ajouter une autre.</value>
   </data>
@@ -9447,6 +9480,21 @@
   </data>
   <data name="You need to be signed in to an organisation to invite people." xml:space="preserve">
     <value>Vous devez être connecté à une organisation pour inviter des personnes.</value>
+  </data>
+  <data name="You owe nothing." xml:space="preserve">
+    <value>Vous ne devez rien.</value>
+  </data>
+  <data name="You owe {0}, overdue since {1}." xml:space="preserve">
+    <value>Vous devez {0}, en retard depuis le {1}.</value>
+  </data>
+  <data name="You owe {0}, to pay by {1}." xml:space="preserve">
+    <value>Vous devez {0}, à payer d'ici le {1}.</value>
+  </data>
+  <data name="You owe {0}, {1} of it overdue since {2}." xml:space="preserve">
+    <value>Vous devez {0}, dont {1} en retard depuis le {2}.</value>
+  </data>
+  <data name="You owe {0}." xml:space="preserve">
+    <value>Vous devez {0}.</value>
   </data>
   <data name="You'll use it with this email to sign in." xml:space="preserve">
     <value>Vous l'utiliserez avec ce courriel pour vous connecter.</value>
@@ -9516,6 +9564,9 @@
   </data>
   <data name="Your inquiry to {0}" xml:space="preserve">
     <value>Votre demande à {0}</value>
+  </data>
+  <data name="Your invoices" xml:space="preserve">
+    <value>Vos factures</value>
   </data>
   <data name="Your name" xml:space="preserve">
     <value>Votre nom</value>

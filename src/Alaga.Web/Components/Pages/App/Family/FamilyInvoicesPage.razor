@@ -1,0 +1,69 @@
+@page "/app/family/invoices"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject FamilyInvoiceService Invoices
+
+@* Alberta plan, task 16: what a parent was billed, what they paid and what they still owe. Server-rendered
+   like the other family pages, so it works the same on a weak phone signal. *@
+
+<PageTitle>@L["Invoices"] · @Product.Name</PageTitle>
+<p class="back"><a href="app/family">← @L["My children"]</a></p>
+<h1>@L["Invoices"]</h1>
+
+@if (accounts.Count == 0)
+{
+    <p data-testid="family-no-invoices">@L["No centre has sent you an invoice here yet."]</p>
+}
+@foreach (var account in accounts)
+{
+    <section class="account" aria-labelledby="@($"centre-{account.CentreId:N}")" data-testid="family-account">
+        <h2 id="@($"centre-{account.CentreId:N}")">@account.CentreName</h2>
+        <p class="balance @(account.Overdue > 0 ? "late" : null)" data-testid="family-balance">@account.Text</p>
+        @if (account is { Balance: > 0, HowToPay: { } how })
+        {
+            <h3>@L["How to pay"]</h3>
+            <p class="how" data-testid="family-how-to-pay">@how</p>
+        }
+        @if (account.Invoices.Count > 0)
+        {
+            <h3>@L["Your invoices"]</h3>
+            <ul class="rows">
+                @foreach (var (invoice, standing) in account.Invoices)
+                {
+                    <li data-testid="family-invoice">
+                        <a href="@($"{FamilyInvoiceService.Path}/{invoice.Id}".TrimStart('/'))">@L["Invoice {0}", invoice.Number], @ClaimCalendar.Name(invoice.Month)</a>
+                        <span class="amount">@Money.Format(invoice.Total)</span>
+                        <span class="@(standing?.IsOverdue == true ? "late" : "muted")">@(standing?.Text ?? Words.Of("[invoice] Cancelled"))</span>
+                    </li>
+                }
+            </ul>
+        }
+        <h3>@L["What you paid"]</h3>
+        @if (account.Payments.Count == 0)
+        {
+            <p class="muted" data-testid="family-no-payments">@L["No payment was recorded yet."]</p>
+        }
+        else
+        {
+            <ul class="rows">
+                @foreach (var payment in account.Payments)
+                {
+                    <li data-testid="family-payment">
+                        <span>@ClaimCalendar.Day(payment.PaidOn)</span>
+                        <span class="amount">@Money.Format(Math.Abs(payment.Amount))</span>
+                        <span class="muted">@(payment.Amount < 0 ? L["Given back to you: {0}", payment.How] : payment.How)</span>
+                    </li>
+                }
+            </ul>
+        }
+        <p class="muted">@L["The centre records payments by hand, so a new one can take a few days to show. If one is missing, ask the centre."]</p>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<MyAccount> accounts = [];
+
+    protected override async Task OnInitializedAsync() => accounts = await Invoices.MineAsync();
+}

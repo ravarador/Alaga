@@ -1,0 +1,52 @@
+/* Alberta plan, task 16: a parent's invoices and payments, read on a phone. */
+.back {
+    margin: 0 0 1rem;
+}
+
+.account {
+    max-width: 36rem;
+    margin-bottom: 2rem;
+}
+
+.balance {
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.how {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* A reference such as CA3x7 as it was typed: the font would draw an x between two digits as a times sign. */
+.rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-variant-ligatures: no-contextual;
+}
+
+.rows li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.15rem 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid #d0d7de;
+}
+
+.rows li > :last-child {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+}
+
+.amount {
+    font-variant-numeric: tabular-nums;
+}
+
+.muted {
+    color: #59636e;
+}
+
+.late {
+    color: #a40e26;
+}

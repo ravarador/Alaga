@@ -5,6 +5,7 @@
 @inject FamilyService FamilyData
 @inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
 @inject Alaga.Web.Enrollment.EnrollmentFormService EnrollmentForms
+@inject Alaga.Web.Billing.FamilyInvoiceService Invoices
 
 @* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
    works the same on a weak phone signal (docs/design/phase-1-spike.md, section 2). *@
@@ -60,6 +61,16 @@ else
 
     <p class="settings-link"><a href="app/family/documents" data-testid="family-documents-link">@L["Documents"]</a>: @Alaga.Web.Setup.ProvinceTexts.FamilyDocuments(children.Select(c => c.Province))</p>
     <p class="settings-link"><a href="app/family/menu" data-testid="family-menu-link">@L["Menu"]</a>: @L["what the centre serves this month and next."]</p>
+}
+
+@* Alberta plan, task 16: what the parent was billed, also once their child has left. *@
+@if (accounts.Count > 0)
+{
+    <p class="settings-link" data-testid="family-invoices"><a href="@Alaga.Web.Billing.FamilyInvoiceService.Path.TrimStart('/')">@L["Invoices"]</a>: @(accounts.Count == 1 ? accounts[0].Text : L["what you were billed and what you paid."])</p>
+}
+
+@if (children.Count > 0)
+{
     <p class="settings-link"><a href="app/family/email" data-testid="family-email-settings-link">@L["Email settings"]</a>: @L["choose which emails you get."]</p>
 }
 
@@ -67,11 +78,13 @@ else
     private IReadOnlyList<FamilyChild> children = [];
     private IReadOnlyList<Alaga.Web.Announcements.FamilyAnnouncement> announcements = [];
     private IReadOnlyList<Alaga.Web.Enrollment.MyEnrollmentForm> forms = [];
+    private IReadOnlyList<Alaga.Web.Billing.MyAccount> accounts = [];
 
     protected override async Task OnInitializedAsync()
     {
         children = await FamilyData.LoadMyChildrenAsync();
         forms = await EnrollmentForms.MineAsync();
         announcements = children.Count == 0 ? [] : await AnnouncementData.ForFamilyAsync();
+        accounts = await Invoices.MineAsync();
     }
 }

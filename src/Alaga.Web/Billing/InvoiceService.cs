@@ -6,6 +6,7 @@ using Alaga.Web.Claims;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Alaga.Web.Localization;
+using Alaga.Web.Reports;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.Web.Billing;
@@ -38,7 +39,7 @@ public sealed record SendResult(int Sent, int Emailed, IReadOnlyList<string> NoE
 /// the audit log.
 /// </summary>
 public sealed class InvoiceService(
-    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, IEmailSender email, TimeProvider time, ILogger<InvoiceService> logger)
+    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, IEmailSender email, IConfiguration configuration, TimeProvider time, ILogger<InvoiceService> logger)
 {
     public const string InvoiceNotFound = "That invoice wasn't found, or was already cancelled.";
 
@@ -171,7 +172,7 @@ public sealed class InvoiceService(
                 // Forgotten when a later one had to be tried again.
                 db.Attach(invoice);
             }
-            var (problem, goOn) = await EmailAsync(db, invoice, (payer.Name, payer.Email, payer.Language), cancellationToken);
+            var (problem, goOn) = await EmailAsync(db, invoice, (payer.Name, payer.Email, payer.Language, payer.HasAccount), cancellationToken);
             if (problem is null)
             {
                 emailed++;
@@ -365,22 +366,25 @@ public sealed class InvoiceService(
             : null;
 
     /// <summary>Whoever pays, with the address and the language on file now.</summary>
-    private static async Task<(string Name, string? Email, string? Language)> PayerAsync(AlagaDbContext db, Guid contactId, CancellationToken cancellationToken)
+    private static async Task<(string Name, string? Email, string? Language, bool HasAccount)> PayerAsync(AlagaDbContext db, Guid contactId, CancellationToken cancellationToken)
     {
         var payer = await db.Contacts.AsNoTracking().Where(c => c.Id == contactId)
-            .Select(c => new { c.FullName, c.Email, AccountEmail = c.User!.Email, c.User!.Language })
+            .Select(c => new { c.FullName, c.Email, AccountEmail = c.User!.Email, c.User!.Language, c.UserId })
             .SingleAsync(cancellationToken);
-        return (payer.FullName, payer.AccountEmail ?? payer.Email, payer.Language);
+        return (payer.FullName, payer.AccountEmail ?? payer.Email, payer.Language, payer.UserId is not null);
     }
 
     /// <summary>Emails an invoice and records that it went. Otherwise says why not, and whether the next one is worth trying.</summary>
     private async Task<(string? Problem, bool GoOn)> EmailAsync(
-        AlagaDbContext db, Invoice invoice, (string Name, string? Email, string? Language) payer, CancellationToken cancellationToken)
+        AlagaDbContext db, Invoice invoice, (string Name, string? Email, string? Language, bool HasAccount) payer, CancellationToken cancellationToken)
     {
         var to = payer.Email!;
+        var link = payer.HasAccount && configuration[ScheduledReportSender.PublicBaseUrlSetting] is { Length: > 0 } address
+            ? address.TrimEnd('/') + FamilyInvoiceService.Path
+            : null;
         try
         {
-            await email.SendAsync(Languages.In(payer.Language, () => InvoiceEmails.Sent(BillingData.RowOf(invoice), to)), cancellationToken);
+            await email.SendAsync(Languages.In(payer.Language, () => InvoiceEmails.Sent(BillingData.RowOf(invoice), to, payer.HasAccount, link)), cancellationToken);
         }
         catch (EmailNotConfiguredException e)
         {

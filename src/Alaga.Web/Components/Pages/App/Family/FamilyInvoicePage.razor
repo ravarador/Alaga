@@ -1,0 +1,54 @@
+@page "/app/family/invoices/{InvoiceId:guid}"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject FamilyInvoiceService Invoices
+
+@* Alberta plan, task 16: one of a parent's invoices, as it was sent to them. *@
+
+<PageTitle>@(shown is { } titled ? L["Invoice {0}", titled.Invoice.Number] : L["Invoice"]) · @Product.Name</PageTitle>
+<p class="back"><a href="@FamilyInvoiceService.Path.TrimStart('/')">@L["← Invoices"]</a></p>
+
+@if (shown is not { Invoice: var invoice, Standing: var standing })
+{
+    <h1>@L["Invoice"]</h1>
+    <p data-testid="family-invoice-none">@L["There's no invoice here that you can see."]</p>
+}
+else
+{
+    <h1>@L["Invoice {0}", invoice.Number]</h1>
+    @if (standing is null)
+    {
+        <p class="notice" data-testid="family-invoice-cancelled">@L["Cancelled. There is nothing to pay on this invoice."]</p>
+    }
+    <dl>
+        <dt>@L["Centre"]</dt>
+        <dd>@invoice.CentreName</dd>
+        <dt>@L["Month"]</dt>
+        <dd>@ClaimCalendar.Name(invoice.Month)</dd>
+        <dt>@Words.Of("[invoice] Date")</dt>
+        <dd>@ClaimCalendar.Day(invoice.IssuedOn)</dd>
+        @if (standing is not null)
+        {
+            <dt>@L["Payment"]</dt>
+            <dd class="@(standing.IsOverdue ? "late" : null)" data-testid="family-invoice-standing">@standing.Text</dd>
+        }
+    </dl>
+    <div class="lines">
+        <InvoiceLines Lines="@invoice.Lines" Total="@invoice.Total" />
+    </div>
+    @if (standing is not null && invoice.HowToPay is { } how)
+    {
+        <p class="how">@how</p>
+    }
+    <p><a href="@FamilyInvoiceService.PdfUrl(invoice.Id).TrimStart('/')" target="_blank" rel="noopener" data-testid="family-invoice-pdf">@L["Open the PDF"]</a></p>
+}
+
+@code {
+    [Parameter] public Guid InvoiceId { get; set; }
+
+    private MyInvoice? shown;
+
+    protected override async Task OnInitializedAsync() => shown = await Invoices.InvoiceAsync(InvoiceId);
+}
