@@ -305,7 +305,36 @@ public sealed class ClassroomState
     /// The ratio guard's verdict for a room now (ratio-spec R1 to R5 and R8). Where only rest lowers
     /// the ratio (Alberta), the naps in the children's reports say who is resting.
     /// </summary>
-    public RoomVerdict Verdict(ClassroomRoom room, DateTimeOffset nowUtc)
+    public RoomVerdict Verdict(ClassroomRoom room, DateTimeOffset nowUtc) => RatioGuard.Check(Now(room, nowUtc), Day.Rules);
+
+    /// <summary>
+    /// How many more children could come in to a room now, with the staff signed in to it: children of
+    /// its own age group, awake, as long as the guard finds nothing wrong, and never more than the room
+    /// is licensed for. None while it already breaks a rule. For the office, which decides where a
+    /// child or a staff member goes.
+    /// </summary>
+    public int RoomFor(ClassroomRoom room, DateTimeOffset nowUtc)
+    {
+        var now = Now(room, nowUtc);
+        if (RatioGuard.Check(now, Day.Rules).State == RoomState.Over)
+        {
+            return 0;
+        }
+        var newcomer = new ChildInRoom("", Day.Rules.For(room.AgeGroup).MinAgeMonths, IsResting: Day.Rules.ReducedRatios == ReducedRatios.RestOnly ? false : null);
+        var children = now.Children.ToList();
+        while (children.Count < room.LicensedCapacity)
+        {
+            children.Add(newcomer);
+            if (RatioGuard.Check(now with { Children = children }, Day.Rules).State == RoomState.Over)
+            {
+                return children.Count - 1 - now.Children.Count;
+            }
+        }
+        return children.Count - now.Children.Count;
+    }
+
+    /// <summary>A room as the ratio guard takes it: who is in it now, the time, and the centre's day.</summary>
+    private RoomNow Now(ClassroomRoom room, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(room);
         var presence = Presence;
@@ -320,14 +349,12 @@ public sealed class ClassroomState
         var supervisorCounts = adults
             .Where(a => a.Kind == AdultKind.Supervisor)
             .All(a => SupervisorCounts(a.Id, room, nowUtc));
-        return RatioGuard.Check(
-            new RoomNow(
-                room.Name, room.AgeGroup, room.LicensedCapacity, inRoom,
-                adults.Select(a => new AdultInRoom(a.Name, a.Kind, a.IsQualified, a.MayBeAlone)).ToList(),
-                LocalTime(nowUtc), Day.Program, room.RestPeriod, SupervisorCounts: supervisorCounts,
-                InfantsAtCentre: RatioGuard.InfantsAtCentre(
-                    RoomSizes, Day.Children.Select(c => AgeInMonths(c.DateOfBirth, Day.Date)), Day.Rules)),
-            Day.Rules);
+        return new RoomNow(
+            room.Name, room.AgeGroup, room.LicensedCapacity, inRoom,
+            adults.Select(a => new AdultInRoom(a.Name, a.Kind, a.IsQualified, a.MayBeAlone)).ToList(),
+            LocalTime(nowUtc), Day.Program, room.RestPeriod, SupervisorCounts: supervisorCounts,
+            InfantsAtCentre: RatioGuard.InfantsAtCentre(
+                RoomSizes, Day.Children.Select(c => AgeInMonths(c.DateOfBirth, Day.Date)), Day.Rules));
     }
 
     /// <summary>

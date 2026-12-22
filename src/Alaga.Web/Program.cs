@@ -137,6 +137,7 @@ builder.Services.AddScoped<Alaga.Web.Enrollment.WaitlistService>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.EnrollmentFormService>();
 builder.Services.AddScoped<Alaga.Web.Enrollment.OfferService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceService>();
+builder.Services.AddScoped<Alaga.Web.Attendance.CentreTodayService>();
 builder.Services.AddScoped<Alaga.Web.Reports.ReportService>();
 builder.Services.AddScoped<Alaga.Web.Photos.ClassroomPhotoService>();
 builder.Services.AddScoped<Alaga.Web.Menus.MenuService>();

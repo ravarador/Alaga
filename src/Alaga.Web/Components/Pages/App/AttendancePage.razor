@@ -1,0 +1,213 @@
+@page "/app/attendance"
+@attribute [Authorize(Policy = AppAreas.AttendancePolicy)]
+@implements IDisposable
+@using Alaga.Shared.Classroom
+@using Alaga.Web.Attendance
+@using Alaga.Web.Classroom
+@using Alaga.Web.Schedule
+@inject CentreTodayService Days
+@inject ClassroomChanges Changes
+@inject TimeProvider Time
+
+@* Every room's ratio now, who is here and who isn't, for the people who run a centre: the office's
+   side of the classroom tablet's screen, from the same day and the same guard. A check-in on a
+   tablet shows here at once (CentreWatch). Nothing is recorded from here: attendance is taken in the
+   room, by whoever is with the children. *@
+
+<PageTitle>@L["Attendance"] · @Product.Name</PageTitle>
+<h1>@L["Attendance"]</h1>
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="attendance-none">@L["There are no centres you manage."]</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="controls">
+            <label for="attendance-centre">@L["Centre"]</label>
+            <select id="attendance-centre" value="@centreId" @onchange="ChooseCentreAsync">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        </div>
+    }
+
+    @if (today is null)
+    {
+        <p>@L["Loading…"]</p>
+    }
+    else
+    {
+        <p class="children-in" data-testid="children-in">@today.InText</p>
+        @if (today.OthersText is { } others)
+        {
+            <p class="others" data-testid="children-others">@others</p>
+        }
+        <p class="muted" data-testid="attendance-as-of">@L["As of {0}. This page keeps itself up to date.", LocalTime(today.AsOfUtc)]</p>
+
+        @foreach (var finding in today.CentreFindings)
+        {
+            <p class="warning" role="alert" data-testid="attendance-centre-warning">@finding.Text</p>
+        }
+
+        <div class="board">
+            <div>
+                @if (today.Rooms.Count == 0)
+                {
+                    <p data-testid="attendance-no-rooms">@L["{0} has no rooms yet.", today.Name] <a href="/app/rooms">@L["Add its rooms"]</a></p>
+                }
+                <div class="rooms">
+                    @foreach (var room in today.Rooms)
+                    {
+                        <article @key="room.Id" class="@($"room {Class(room)}")" aria-labelledby="@($"room-{room.Id}")" data-testid="attendance-room">
+                            <h2 id="@($"room-{room.Id}")" data-testid="attendance-room-name">@room.Name</h2>
+                            <p class="rule" data-testid="attendance-rule">@room.Rule</p>
+                            <p class="counts" data-testid="attendance-counts">
+                                @Count(room.Verdict.Children, L["{0} child here"], L["{0} children here"]) · @Count(room.Verdict.CountingStaff, L["{0} staff member counting"], L["{0} staff counting"])
+                            </p>
+                            <progress value="@room.Verdict.Children" max="@(Math.Max(1, room.Verdict.Children + room.RoomFor))" aria-hidden="true"></progress>
+                            <p class="state" data-testid="attendance-state">@room.State</p>
+                            @foreach (var finding in room.Verdict.Findings)
+                            {
+                                @if (finding.IsBreach)
+                                {
+                                    <p class="finding" role="alert" data-testid="attendance-finding">@finding.Text</p>
+                                }
+                                else
+                                {
+                                    <p class="muted" data-testid="attendance-note">@finding.Text</p>
+                                }
+                            }
+                            @if (room.Staff.Count > 0)
+                            {
+                                <p class="staff" data-testid="attendance-staff">
+                                    @L["Staff: {0}", string.Join(", ", room.Staff.Select(s => s.Counts ? s.Name : L["{0} (doesn't count toward the ratio)", s.Name].Value))]
+                                </p>
+                            }
+                            @if (room.Here.Count + room.Others.Count > 0)
+                            {
+                                <details>
+                                    <summary>@L["Children"]</summary>
+                                    <ul>
+                                        @foreach (var child in room.Here.Concat(room.Others))
+                                        {
+                                            <li @key="child.Id" data-testid="attendance-child">
+                                                <a href="@($"/app/children/{child.Id}")">@child.Name</a>
+                                                <span class="muted">@StatusText(child, room)</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </details>
+                            }
+                        </article>
+                    }
+                </div>
+                @if (today.NotInARoom.Count > 0)
+                {
+                    <p data-testid="attendance-not-in-a-room">
+                        <strong>@L["On the clock, not in a room:"]</strong>
+                        @string.Join(", ", today.NotInARoom.Select(s => s.State == ClockState.OnBreak ? L["{0} (on a break)", s.FullName].Value : s.FullName))
+                    </p>
+                }
+            </div>
+
+            <section class="latest" aria-labelledby="latest-heading">
+                <h2 id="latest-heading">@L["Latest activity"]</h2>
+                @if (today.Latest.Count == 0)
+                {
+                    <p class="muted" data-testid="attendance-nothing-yet">@L["Nobody has checked in today."]</p>
+                }
+                else
+                {
+                    <ol>
+                        @foreach (var line in today.Latest)
+                        {
+                            <li data-testid="attendance-latest"><span class="time">@LocalTime(line.AtUtc)</span> @line.Text</li>
+                        }
+                    </ol>
+                }
+            </section>
+        </div>
+    }
+}
+
+@code {
+    private IReadOnlyList<ManagedCentre>? centres;
+    private Guid centreId;
+    private CentreToday? today;
+    private CentreWatch? watch;
+    private readonly NewestLoad loads = new();
+
+    // The first page's numbers link here.
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        centres = await Days.CentresAsync();
+        if (centres.Count > 0)
+        {
+            await OpenAsync((centres.FirstOrDefault(c => c.Id == AskedCentre) ?? centres[0]).Id);
+        }
+    }
+
+    private async Task ChooseCentreAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var chosen))
+        {
+            await OpenAsync(chosen);
+        }
+    }
+
+    private async Task OpenAsync(Guid id)
+    {
+        centreId = id;
+        today = null;
+        // Watched from before the first load, so nothing that happens during it is missed.
+        watch?.Dispose();
+        watch = RendererInfo.IsInteractive ? new CentreWatch(Changes, Time, id, InvokeAsync, LoadAsync) : null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var loaded = await Days.LoadAsync(centreId);
+        if (isNewest())
+        {
+            today = loaded;
+            StateHasChanged();
+        }
+    }
+
+    private string LocalTime(DateTimeOffset utc) => Dates.Format(TimeZoneInfo.ConvertTime(utc, today!.Zone), "h:mm tt");
+
+    private static string Class(RoomToday room) => room.Verdict.State switch
+    {
+        RoomState.Over => "over",
+        _ when room.IsEmpty => "empty",
+        RoomState.AtTheLimit => "full",
+        _ => "ok",
+    };
+
+    private static string Count(int count, string one, string more) => string.Format(System.Globalization.CultureInfo.CurrentCulture, count == 1 ? one : more, count);
+
+    private string StatusText(ChildToday child, RoomToday room) => child.Where switch
+    {
+        Whereabouts.Here when child.RoomId == room.Id => L["Here since {0}", LocalTime(child.SinceUtc!.Value)],
+        Whereabouts.Here => L["In {0} since {1}", today!.Rooms.FirstOrDefault(r => r.Id == child.RoomId)?.Name ?? L["another room"], LocalTime(child.SinceUtc!.Value)],
+        Whereabouts.Absent => L["Absent today"],
+        Whereabouts.GoneHome => L["Gone home at {0}", LocalTime(child.SinceUtc!.Value)],
+        _ when child.DueAt is { } due => L["Not here yet, usually comes at {0}", Dates.Format(due, "h:mm tt")],
+        _ => L["Not here yet"],
+    };
+
+    public void Dispose() => watch?.Dispose();
+}

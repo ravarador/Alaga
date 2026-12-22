@@ -43,7 +43,7 @@ public class MultiCentreChecklistTests(AspireAppFixture fixture) : IAsyncLifetim
 
         // 1. The regional manager sees only their two centres.
         var regional = await SignedInAsync(DemoData.RegionalManager.Email);
-        await Assertions.Expect(regional.GetByTestId("centres").Locator("li")).ToHaveTextAsync([lakeshore, main]);
+        await Assertions.Expect(regional.GetByTestId("centre-name")).ToHaveTextAsync([lakeshore, main]);
         await regional.GetByTestId("menu").GetByRole(AriaRole.Link, new() { Name = "Centres", Exact = true }).ClickAsync();
         await regional.WaitForURLAsync(WebUrl("/app/overview"));
         await Assertions.Expect(regional.GetByTestId("overview-name")).ToHaveTextAsync([lakeshore, main]);

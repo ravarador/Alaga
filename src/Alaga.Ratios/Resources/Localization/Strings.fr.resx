@@ -256,6 +256,9 @@
   <data name="1 report" xml:space="preserve">
     <value>1 rapport</value>
   </data>
+  <data name="1 report entry today" xml:space="preserve">
+    <value>1 entrée de rapport aujourd'hui</value>
+  </data>
   <data name="1 report has nothing in it yet." xml:space="preserve">
     <value>1 rapport ne contient encore rien.</value>
   </data>
@@ -276,6 +279,9 @@
   </data>
   <data name="1 thing to look at." xml:space="preserve">
     <value>1 point à examiner.</value>
+  </data>
+  <data name="1 unread message" xml:space="preserve">
+    <value>1 message non lu</value>
   </data>
   <data name="1 was reported to the ministry after the 24 hours." xml:space="preserve">
     <value>1 a été déclaré au ministère après les 24 heures.</value>
@@ -910,6 +916,9 @@
   <data name="Add it for {0} children" xml:space="preserve">
     <value>Ajouter pour {0} enfants</value>
   </data>
+  <data name="Add its rooms" xml:space="preserve">
+    <value>Ajouter ses salles</value>
+  </data>
   <data name="Add or take off" xml:space="preserve">
     <value>Ajouter ou retirer</value>
   </data>
@@ -1080,6 +1089,9 @@
   </data>
   <data name="All your invoices and what you paid are in Alaga:" xml:space="preserve">
     <value>Toutes vos factures et ce que vous avez payé se trouvent dans Alaga :</value>
+  </data>
+  <data name="All {0} rooms within ratio" xml:space="preserve">
+    <value>Ratio respecté dans les {0} salles</value>
   </data>
   <data name="Allergies" xml:space="preserve">
     <value>Allergies</value>
@@ -1273,6 +1285,9 @@
   <data name="As of today, whatever the period. The sheets to print are on the Safety page." xml:space="preserve">
     <value>À ce jour, quelle que soit la période. Les fiches à imprimer sont à la page Sécurité.</value>
   </data>
+  <data name="As of {0}. This page keeps itself up to date." xml:space="preserve">
+    <value>À {0}. Cette page se met à jour toute seule.</value>
+  </data>
   <data name="as their names match your child's allergies or dietary needs:" xml:space="preserve">
     <value>car leur nom correspond aux allergies ou aux besoins alimentaires de votre enfant :</value>
   </data>
@@ -1320,6 +1335,9 @@
   </data>
   <data name="At rest" xml:space="preserve">
     <value>Au repos</value>
+  </data>
+  <data name="At the limit" xml:space="preserve">
+    <value>À la limite</value>
   </data>
   <data name="At the limit: one more child needs another staff member or a smaller group." xml:space="preserve">
     <value>À la limite : un enfant de plus demande un autre membre du personnel ou un groupe plus petit.</value>
@@ -3949,6 +3967,9 @@
   <data name="Its name, time zone and opening hours. Reduced ratios at arrival and departure follow the hours." xml:space="preserve">
     <value>Son nom, son fuseau horaire et ses heures d'ouverture. Les ratios réduits à l'arrivée et au départ suivent ces heures.</value>
   </data>
+  <data name="Its room is within ratio" xml:space="preserve">
+    <value>Le ratio de sa salle est respecté</value>
+  </data>
   <data name="Its rooms" xml:space="preserve">
     <value>Ses salles</value>
   </data>
@@ -4101,6 +4122,9 @@
   </data>
   <data name="Late: more than {0} minutes after the one before" xml:space="preserve">
     <value>En retard : plus de {0} minutes après la précédente</value>
+  </data>
+  <data name="Latest activity" xml:space="preserve">
+    <value>Activité récente</value>
   </data>
   <data name="Leave the update's day empty: none is due here." xml:space="preserve">
     <value>Laissez vide la date de mise à jour : aucune n'est due ici.</value>
@@ -4735,6 +4759,9 @@
   <data name="No children checked in yet" xml:space="preserve">
     <value>Aucune arrivée d'enfant pour l'instant</value>
   </data>
+  <data name="No children expected today" xml:space="preserve">
+    <value>Aucun enfant attendu aujourd'hui</value>
+  </data>
   <data name="No children yet." xml:space="preserve">
     <value>Aucun enfant pour l'instant.</value>
   </data>
@@ -4921,6 +4948,9 @@
   <data name="No room yet" xml:space="preserve">
     <value>Pas encore de salle</value>
   </data>
+  <data name="No rooms yet" xml:space="preserve">
+    <value>Pas encore de salles</value>
+  </data>
   <data name="No rooms yet." xml:space="preserve">
     <value>Aucune salle pour l'instant.</value>
   </data>
@@ -4972,6 +5002,9 @@
   <data name="no times" xml:space="preserve">
     <value>aucune heure</value>
   </data>
+  <data name="No unread messages" xml:space="preserve">
+    <value>Aucun message non lu</value>
+  </data>
   <data name="No updates yet." xml:space="preserve">
     <value>Aucune mise à jour pour l'instant.</value>
   </data>
@@ -4989,6 +5022,12 @@
   </data>
   <data name="No {0} recorded in {1} ({2})." xml:space="preserve">
     <value>Aucun {0} enregistré en {1} ({2}).</value>
+  </data>
+  <data name="Nobody has checked in today." xml:space="preserve">
+    <value>Personne n'est encore arrivé aujourd'hui.</value>
+  </data>
+  <data name="Nobody here now" xml:space="preserve">
+    <value>Personne ici pour l'instant</value>
   </data>
   <data name="Nobody is clocked in." xml:space="preserve">
     <value>Personne n'a pointé son arrivée.</value>
@@ -5121,6 +5160,9 @@
   </data>
   <data name="Not here yet" xml:space="preserve">
     <value>Pas encore arrivé</value>
+  </data>
+  <data name="Not here yet, usually comes at {0}" xml:space="preserve">
+    <value>Pas encore arrivé, vient d'habitude à {0}</value>
   </data>
   <data name="Not in a room yet" xml:space="preserve">
     <value>Pas encore dans une salle</value>
@@ -5395,6 +5437,9 @@
   <data name="On the clock now" xml:space="preserve">
     <value>Au travail en ce moment</value>
   </data>
+  <data name="On the clock, not in a room:" xml:space="preserve">
+    <value>Au travail, dans aucune salle :</value>
+  </data>
   <data name="On the pickup list" xml:space="preserve">
     <value>Sur la liste des personnes autorisées</value>
   </data>
@@ -5589,6 +5634,9 @@
   </data>
   <data name="Outside opening hours" xml:space="preserve">
     <value>En dehors des heures d'ouverture</value>
+  </data>
+  <data name="Over ratio" xml:space="preserve">
+    <value>Ratio dépassé</value>
   </data>
   <data name="Over ratio." xml:space="preserve">
     <value>Ratio dépassé.</value>
@@ -7185,6 +7233,9 @@
   </data>
   <data name="Staff will give no more {0}. End it?" xml:space="preserve">
     <value>Le personnel ne donnera plus de {0}. Y mettre fin?</value>
+  </data>
+  <data name="Staff: {0}" xml:space="preserve">
+    <value>Personnel : {0}</value>
   </data>
   <data name="Standard first aid with infant and child CPR" xml:space="preserve">
     <value>Secourisme général avec RCR pour nourrissons et enfants</value>
@@ -9292,6 +9343,12 @@
   <data name="Withdrawn" xml:space="preserve">
     <value>Retirée</value>
   </data>
+  <data name="Within ratio, no room for another child" xml:space="preserve">
+    <value>Ratio respecté, pas de place pour un autre enfant</value>
+  </data>
+  <data name="Within ratio, room for {0} more" xml:space="preserve">
+    <value>Ratio respecté, places encore libres : {0}</value>
+  </data>
   <data name="Within ratio." xml:space="preserve">
     <value>Ratio respecté.</value>
   </data>
@@ -9622,11 +9679,17 @@
   <data name="{0} (Alaga's choice)" xml:space="preserve">
     <value>{0} (choix d'Alaga)</value>
   </data>
+  <data name="{0} (doesn't count toward the ratio)" xml:space="preserve">
+    <value>{0} (ne compte pas dans le ratio)</value>
+  </data>
   <data name="{0} (goes by {1})" xml:space="preserve">
     <value>{0} (dit {1})</value>
   </data>
   <data name="{0} (may not pick up)" xml:space="preserve">
     <value>{0} (ne peut pas venir chercher l'enfant)</value>
+  </data>
+  <data name="{0} (on a break)" xml:space="preserve">
+    <value>{0} (en pause)</value>
   </data>
   <data name="{0} (PDF)" xml:space="preserve">
     <value>{0} (PDF)</value>
@@ -9657,6 +9720,9 @@
   </data>
   <data name="{0} a month, {1} to {2}." xml:space="preserve">
     <value>{0} par mois, de {1} à {2}.</value>
+  </data>
+  <data name="{0} absent" xml:space="preserve">
+    <value>absents : {0}</value>
   </data>
   <data name="{0} absent." xml:space="preserve">
     <value>{0} absent(e).</value>
@@ -9823,6 +9889,9 @@
   <data name="{0} doesn't work here on {1}." xml:space="preserve">
     <value>{0} ne travaille pas ici le {1}.</value>
   </data>
+  <data name="{0} due later" xml:space="preserve">
+    <value>attendus plus tard : {0}</value>
+  </data>
   <data name="{0} emails" xml:space="preserve">
     <value>{0} courriels</value>
   </data>
@@ -9874,6 +9943,9 @@
   <data name="{0} go to people with no email on file, so you print them." xml:space="preserve">
     <value>{0} vont à des personnes sans courriel au dossier : vous les imprimez.</value>
   </data>
+  <data name="{0} gone home" xml:space="preserve">
+    <value>partis : {0}</value>
+  </data>
   <data name='{0} from {1} support has a session open at {2} until {3}, for this reason: "{4}". Everything they change is in the audit log.' xml:space="preserve">
     <value>{0}, du soutien {1}, a une session ouverte à {2} jusqu'à {3}, pour cette raison : « {4} ». Tout ce que cette personne modifie figure dans le journal d'audit.</value>
   </data>
@@ -9903,6 +9975,9 @@
   </data>
   <data name="{0} has no photo consent: this photo won't be shared with any family." xml:space="preserve">
     <value>{0} n'a pas de consentement pour les photos : cette photo ne sera partagée avec aucune famille.</value>
+  </data>
+  <data name="{0} has no rooms yet." xml:space="preserve">
+    <value>{0} n'a pas encore de salles.</value>
   </data>
   <data name="{0} has no rooms yet. A director adds them on the Rooms page." xml:space="preserve">
     <value>{0} n'a pas encore de salles. Une direction les ajoute sur la page Salles.</value>
@@ -10132,6 +10207,9 @@
   <data name="{0} new photos of {1}" xml:space="preserve">
     <value>{0} nouvelles photos de {1}</value>
   </data>
+  <data name="{0} not here yet" xml:space="preserve">
+    <value>pas encore arrivés : {0}</value>
+  </data>
   <data name='{0} not accounted for yet. End the roll call anyway? They stay "Not accounted for" on the record.' xml:space="preserve">
     <value>{0} pas encore comptés. Terminer l'appel quand même? Ils restent « Non comptés » au dossier.</value>
   </data>
@@ -10156,11 +10234,17 @@
   <data name="{0} of {1} accounted for." xml:space="preserve">
     <value>{0} sur {1} présents.</value>
   </data>
+  <data name="{0} of {1} children in" xml:space="preserve">
+    <value>Enfants présents : {0} sur {1}</value>
+  </data>
   <data name="{0} of {1} happened {2}." xml:space="preserve">
     <value>{0} sur {1} sont survenus {2}.</value>
   </data>
   <data name="{0} of {1} places ({2}%)" xml:space="preserve">
     <value>{0} places sur {1} ({2} %)</value>
+  </data>
+  <data name="{0} of {1} rooms over ratio" xml:space="preserve">
+    <value>Salles au ratio dépassé : {0} sur {1}</value>
   </data>
   <data name="{0} of {1} staff" xml:space="preserve">
     <value>{0} sur {1} membres du personnel</value>
@@ -10242,6 +10326,9 @@
   </data>
   <data name="{0} released to {1}." xml:space="preserve">
     <value>{0} confié à {1}.</value>
+  </data>
+  <data name="{0} report entries today" xml:space="preserve">
+    <value>{0} entrées de rapport aujourd'hui</value>
   </data>
   <data name="{0} reports" xml:space="preserve">
     <value>{0} rapports</value>
@@ -10326,6 +10413,9 @@
   </data>
   <data name="{0} unlocked {1}" xml:space="preserve">
     <value>{0} a déverrouillé {1}</value>
+  </data>
+  <data name="{0} unread messages" xml:space="preserve">
+    <value>{0} messages non lus</value>
   </data>
   <data name="{0} usually" xml:space="preserve">
     <value>{0} habituellement</value>

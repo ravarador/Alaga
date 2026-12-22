@@ -13,6 +13,16 @@ h2 {
     margin: 1.5rem 0 0.5rem;
 }
 
+.centres {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.centre-name {
+    font-weight: 600;
+}
+
 /* Milestone 3.3, task 2: staff credentials to follow up. */
 .home-alert {
     border-left: 4px solid #bf8700;

@@ -1,0 +1,148 @@
+/* Every room at a glance. As on the tablet, colour is never the only signal: the words say it too. */
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0.75rem 0;
+}
+
+.controls select {
+    padding: 0.4rem 0.5rem;
+    font-size: 1rem;
+    max-width: 100%;
+}
+
+.children-in {
+    margin: 0.75rem 0 0;
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.others {
+    margin: 0.1rem 0 0;
+}
+
+.muted {
+    color: #59636e;
+}
+
+.warning {
+    border: 2px solid #cf222e;
+    background: #ffebe9;
+    color: #82071e;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    margin: 0.75rem 0;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    gap: 1.5rem;
+    margin-top: 1rem;
+}
+
+.rooms {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+    gap: 0.9rem;
+    align-items: start;
+}
+
+.room {
+    border: 1px solid #d0d7de;
+    border-radius: 0.5rem;
+    padding: 0.8rem 0.9rem;
+}
+
+.room.over {
+    border: 2px solid #cf222e;
+}
+
+.room h2,
+.latest h2 {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.room p {
+    margin: 0.3rem 0 0;
+}
+
+.rule {
+    color: #59636e;
+    font-size: 0.9rem;
+}
+
+.counts {
+    font-weight: 600;
+}
+
+.room progress {
+    width: 100%;
+    height: 0.5rem;
+    margin-top: 0.5rem;
+    accent-color: #1a7f37;
+}
+
+.room.over progress {
+    accent-color: #cf222e;
+}
+
+.room.full progress {
+    accent-color: #bf8700;
+}
+
+.state {
+    font-weight: 600;
+}
+
+.ok .state {
+    color: #1a7f37;
+}
+
+.full .state {
+    color: #6b4700;
+}
+
+.over .state,
+.finding {
+    color: #82071e;
+}
+
+.empty .state {
+    color: #59636e;
+}
+
+details {
+    margin-top: 0.5rem;
+}
+
+summary {
+    cursor: pointer;
+    color: #0f5e5a;
+}
+
+details ul,
+.latest ol {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+}
+
+details li,
+.latest li {
+    padding: 0.3rem 0;
+    border-top: 1px solid #eaeef2;
+}
+
+.time {
+    color: #59636e;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 52rem) {
+    .board {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

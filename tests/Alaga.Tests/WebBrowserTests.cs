@@ -91,8 +91,11 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByLabel("Province", new() { Exact = true })).ToHaveValueAsync("Alberta");
 
         // Five more fill the room once a second educator is in it, and the next is too many for the group.
-        await page.GetByRole(AriaRole.Button, new() { Name = "Add the float educator" }).ClickAsync();
-        await Assertions.Expect(warning).ToHaveTextAsync("Foxes is within ratio again.Room for 5 more children.");
+        var foxes = page.Locator("#rooms .room").Filter(new() { HasText = "Foxes" }).Locator(".pill");
+        await Assertions.Expect(foxes).ToHaveTextAsync("Over ratio");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign Hannah in" }).ClickAsync();
+        await Assertions.Expect(warning).ToBeHiddenAsync();
+        await Assertions.Expect(foxes).ToHaveTextAsync("Within ratio, room for 5 more");
         await page.GetByRole(AriaRole.Button, new() { Name = "Check a child in" }).ClickAsync(new() { ClickCount = 6 });
         await Assertions.Expect(warning).ToContainTextAsync(GuardSays(AlbertaRules.Pack2021, AlbertaRules.Ratios2021, "Foxes", AgeGroup.DayCare19MonthsTo2Years, children: 13, staff: 3));
 

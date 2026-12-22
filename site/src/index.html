@@ -78,24 +78,22 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .room.over{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}.room.over .meter i{background:var(--bad)}.room.over .pill{background:var(--bad-bg);color:var(--bad)}
 .room.bump{animation:bump .5s ease}
 @keyframes bump{30%{transform:scale(1.025)}}
-.staff{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--sub);padding-top:4px}
+.staff{grid-column:1/-1;display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:14px;color:var(--sub);padding-top:4px;min-height:27px}
 .staff b{color:var(--ink)}
 .feed{border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .feed h4{margin:0;font:700 13px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
 .feed ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .feed li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;font-size:14px;line-height:1.4;animation:slide .4s cubic-bezier(.2,.8,.2,1)}
 .feed li time{font:500 12px var(--mono);color:var(--sub);padding-top:1px}
-.feed li.w span{color:var(--bad);font-weight:700}
-.feed li.g span{color:var(--ok);font-weight:700}
 @keyframes slide{from{transform:translateY(-10px);opacity:0}}
 /* The message keeps its place while there is none, so the buttons under it don't move away from the pointer. */
 .toast{position:relative;margin:0 16px 16px;display:flex;visibility:hidden;min-height:74px;gap:2px 12px;align-items:center;background:var(--bad-bg);color:#7f1d1d;border:1px solid #f5b5b5;border-radius:12px;padding:12px 14px;font-size:15px}
 .toast.on{visibility:visible;animation:slide .35s ease}
-.toast.good{background:var(--ok-bg);border-color:#a7dbb7;color:#14532d}
 .toast b{font-family:var(--disp);flex:none}
 .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line);background:var(--soft);font-size:14px;color:var(--sub)}
 .ctl button{font:700 14px var(--sans);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px 12px;cursor:pointer;min-height:40px}
 .ctl button:hover{border-color:var(--ink)}
+.ctl button:disabled,.ctlrow button:disabled{opacity:.5;cursor:default;border-color:var(--line)}
 .ctl .mode{margin-left:auto}
 
 /* six tools */
@@ -399,9 +397,9 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
         <div class="rooms" id="rooms"></div>
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
       </div>
-      <div class="feed"><h4>Activity</h4><ol id="feed"></ol></div>
+      <div class="feed"><h4>Latest activity</h4><ol id="feed"></ol></div>
     </div>
-    <div class="ctl"><span>Try it on <span class="p-on">Toddler 2</span><span class="p-ab">Foxes</span>:</span><button type="button" id="cin">Check a child in</button><button type="button" id="cout">Check a child out</button><button type="button" id="ed">Add the float educator</button><span class="mode"><span id="mode">Plays when you scroll here</span> · <button type="button" id="replay">Replay demo</button></span></div>
+    <div class="ctl"><span>Try it on <span class="p-on">Toddler 2</span><span class="p-ab">Foxes</span>:</span><button type="button" id="cin">Check a child in</button><button type="button" id="cout">Check a child out</button><button type="button" id="ed">Sign <span class="p-on">Jordan</span><span class="p-ab">Hannah</span> in</button><span class="mode"><span id="mode">Plays when you scroll here</span> · <button type="button" id="replay">Replay demo</button></span></div>
   </div>
   <p class="sample">Sample screen with example children and staff.</p>
   </div>
@@ -547,70 +545,72 @@ var Province=(function(){
   return {now:now,changed:function(f){told.push(f);}};
 })();
 
-// Director dashboard: a scripted morning that visitors can take over. As on the classroom tablet, a full room says so,
-// and one child more turns it red until another educator signs in. The app warns; it doesn't stop a check-in.
+// Director dashboard: a scripted morning that visitors can take over, in the words of the app's attendance page. A full
+// room says so, and one child more turns it red until another educator signs in. The app warns; it doesn't stop a check-in.
 (function(){
   var P={
-    on:{room:'t2',start:580,float:'Jordan',law:'O. Reg. 137/15, s.&nbsp;8(1) and Schedule&nbsp;1.',group:'a toddler group',rooms:[
+    on:{room:'t2',start:580,helper:'Jordan',helperIn:0,law:'O. Reg. 137/15, s.&nbsp;8(1) and Schedule&nbsp;1.',group:'a toddler group',rooms:[
         {id:'inf',name:'Infant',ages:'0–18 months',rs:'3:10',per:10/3,max:10,k:7,e:3},
         {id:'t1',name:'Toddler 1',ages:'18–30 months',rs:'1:5',per:5,max:15,k:9,e:2},
         {id:'t2',name:'Toddler 2',ages:'18–30 months',rs:'1:5',per:5,max:15,k:8,e:2},
         {id:'pre',name:'Preschool',ages:'30 months – 6 years',rs:'1:8',per:8,max:24,k:19,e:3},
         {id:'kg',name:'Kindergarten',ages:'44 months – 7 years',rs:'1:13',per:13,max:26,k:21,e:2}],
-      names:['Leo M.','Maya R.','Noah B.','Aanya S.','Eli W.','Zara K.','Omar H.','Ivy L.','Sam T.','Ruby P.'],
-      morning:[['in','t2'],['in','pre'],['in','t2'],['in','kg'],['in','t2'],['add','t2'],['in','t2'],['in','inf'],['out','t1']]},
-    // Prairie Sky Calgary's own morning: Hannah starts at nine, and the seventh toddler comes before her.
-    ab:{room:'foxes',start:508,float:'Hannah',law:'Alta. Reg. 143/2008, Schedule&nbsp;1, s.&nbsp;27(1).',group:'a group aged 19 months to under 3 years',rooms:[
+      names:['Felix M.','Priya R.','Owen B.','Aanya S.','Eli W.','Zara K.','Omar H.','Lucy L.','Tara T.','Ruby P.'],
+      before:[[566,'Jordan signed out'],[569,'Nadia F. checked in to Toddler 1'],[572,'Max P. checked in to Kindergarten'],[577,'Chloe D. checked in to Preschool']],
+      morning:[['in','t2'],['in','pre'],['in','t2'],['in','kg'],['in','t2'],['add','t2'],['in','t2'],['in','inf'],['out','t1','Nadia F.']]},
+    // Prairie Sky Calgary's own morning: Hannah starts at nine, and the seventh toddler comes just before she does.
+    ab:{room:'foxes',start:508,helper:'Hannah',helperIn:532,law:'Alta. Reg. 143/2008, Schedule&nbsp;1, s.&nbsp;27(1).',group:'a group aged 19 months to under 3 years',rooms:[
         {id:'cubs',name:'Cubs',ages:'12 to under 19 months',rs:'1:4',per:4,max:8,k:2,e:1},
         {id:'foxes',name:'Foxes',ages:'19 months to under 3 years',rs:'1:6',per:6,max:12,k:5,e:1},
         {id:'bears',name:'Bears',ages:'3 to under 4 years',rs:'1:8',per:8,max:16,k:3,e:1},
         {id:'owls',name:'Owls',ages:'4 years and older',rs:'1:10',per:10,max:20,k:1,e:1},
         {id:'club',name:'Homework Club',ages:'Out-of-school care',rs:'1:15',per:15,max:30,k:2,e:1}],
       names:['Nora F.','Emmett D.','Ravi G.','Clara B.','Tomas J.','Isla P.','Quinn A.','Amir S.'],
+      before:[[482,'Poppy L. checked in to Foxes'],[485,'Nina V. checked in to Bears'],[490,'Rowan F. checked in to Bears'],[494,'Theo B. checked in to Foxes']],
       morning:[['in','foxes','Kofi A.',510],['out','club','Aiden M.',511],['in','owls','Mei T.',520],['in','cubs','Juniper C.',525],['in','foxes','Elsie N.',532],['add','foxes','',534],['in','owls','Hugo B.',535],['in','bears','Diego R.',536],['in','owls','Ruby M.',545]]}};
   var $=function(id){return document.getElementById(id);};
   var host=$('rooms'),feed=$('feed'),toast=$('toast'),clock=$('clock'),mode=$('mode');
-  var D,R,float,mins,ni,step=0,timer=null,seen=null,mine=false,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var D,R,free,mins,ni,came,step=0,timer=null,seen=null,mine=false,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function cap(r){return Math.min(r.max,Math.floor(r.e*r.per+1e-9));}
   function needs(r){return Math.ceil(r.k/r.per-1e-9);}
-  function many(n,one,more){return n+' '+(n===1?one:more);}
-  function t(){var h=Math.floor(mins/60),m=mins%60;return (h>12?h-12:h)+':'+('0'+m).slice(-2);}
+  function t(at){var h=Math.floor(at/60),m=at%60;return (h>12?h-12:h)+':'+('0'+m).slice(-2);}
   function draw(bump){
     host.innerHTML='';
     R.forEach(function(r){
       var c=cap(r),st=r.k>c?'over':r.k===c?'limit':'ok',el=document.createElement('article');
       el.className='room'+(st==='ok'?'':' '+st)+(bump===r.id?' bump':'');
-      var pill=st==='over'?(r.k>r.max?'Group too big':'Needs '+(needs(r)-r.e)+' more educator'+(needs(r)-r.e===1?'':'s')):st==='limit'?'At the limit':'Within ratio · room for '+(c-r.k);
-      el.innerHTML='<div class="top"><h3>'+r.name+'</h3><span class="rt">'+r.rs+'</span></div><p class="ag">'+r.ages+'</p><div class="cnt"><div><b>'+r.k+'</b><small>'+(r.k===1?'child':'children')+'</small></div><div><b>'+r.e+'</b><small>'+(r.e===1?'educator':'educators')+'</small></div></div><div class="meter"><i style="--f:'+Math.min(100,r.k/c*100)+'%"></i></div><span class="pill">'+pill+'</span>';
+      var pill=st==='over'?'Over ratio':st==='limit'?'At the limit':'Within ratio, room for '+(c-r.k)+' more';
+      el.innerHTML='<div class="top"><h3>'+r.name+'</h3><span class="rt">'+r.rs+'</span></div><p class="ag">'+r.ages+'</p><div class="cnt"><div><b>'+r.k+'</b><small>'+(r.k===1?'child':'children')+'</small></div><div><b>'+r.e+'</b><small>staff</small></div></div><div class="meter"><i style="--f:'+Math.min(100,r.k/c*100)+'%"></i></div><span class="pill">'+pill+'</span>';
       host.appendChild(el);
     });
-    var s=document.createElement('div');s.className='staff';s.innerHTML='Float educators available: <b class="num">'+float+'</b>';host.appendChild(s);
-    clock.textContent=t()+(mins<720?' am':' pm');
+    var s=document.createElement('div');s.className='staff';if(free&&mins>=D.helperIn)s.innerHTML='On the clock, not in a room: <b>'+D.helper+'</b>';host.appendChild(s);
+    clock.textContent=t(mins)+(mins<720?' am':' pm');
   }
-  function log(txt,cls){var li=document.createElement('li');if(cls)li.className=cls;li.innerHTML='<time>'+t()+'</time><span>'+txt+'</span>';feed.insertBefore(li,feed.firstChild);while(feed.children.length>8)feed.removeChild(feed.lastChild);}
-  function say(html,good){toast.innerHTML=html;toast.className='toast on'+(good?' good':'');}
+  function log(txt,at){var li=document.createElement('li');li.innerHTML='<time>'+t(at||mins)+'</time><span>'+txt+'</span>';feed.insertBefore(li,feed.firstChild);while(feed.children.length>8)feed.removeChild(feed.lastChild);}
   function room(id){return R.filter(function(r){return r.id===id;})[0];}
   function next(at){mins=at||mins+1;}
   // The words of the app's own warning (RatioGuard).
   function warn(r){
     if(r.k<=cap(r)){toast.className='toast';return;}
-    say('<b>Over ratio.</b><span>'+(r.k>r.max?r.name+' has '+r.k+' children; '+D.group+' may have at most '+r.max+'.':r.name+' needs '+needs(r)+' staff for '+r.k+' children; '+r.e+' signed in.')+' '+D.law+'</span>');
+    toast.className='toast on';
+    toast.innerHTML='<b>Over ratio.</b><span>'+(r.k>r.max?r.name+' has '+r.k+' children; '+D.group+' may have at most '+r.max+'.':r.name+' needs '+needs(r)+' staff for '+r.k+' children; '+r.e+' signed in.')+' '+D.law+'</span>';
   }
   function checkin(id,name,at){
-    var r=room(id),was=r.k>cap(r);next(at);r.k++;draw(id);log((name||D.names[ni++%D.names.length])+' checked in · '+r.name);
-    if(!was&&r.k>cap(r))log(r.name+' is over ratio','w');
+    var r=room(id),who=name||D.names[ni++%D.names.length];next(at);r.k++;draw(id);log(who+' checked in to '+r.name);
+    if(id===D.room){came.push(who);warn(r);}
+  }
+  function checkout(id,name,at){
+    var r=room(id);if(r.k<1)return;
+    next(at);r.k--;draw(id);log((name||id===D.room&&came.pop()||D.names[ni++%D.names.length])+' checked out');
     if(id===D.room)warn(r);
   }
-  function checkout(id,name,at){var r=room(id),was=r.k>cap(r);if(r.k<1)return;next(at);r.k--;draw(id);log((name||D.names[ni++%D.names.length])+' checked out · '+r.name);if(was&&r.k<=cap(r))log(r.name+' is within ratio again','g');if(id===D.room)warn(r);}
-  function addEd(id,name,at){
-    var r=room(id),was=r.k>cap(r);
-    if(!float){say('<b>No float educator left.</b><span>Move someone from a room that stays within ratio.</span>');return;}
-    next(at);float--;r.e++;draw(id);log(D.float+' signed in to '+r.name,'g');
-    if(r.k>cap(r))warn(r);else say('<b>'+r.name+' is within ratio'+(was?' again':'')+'.</b><span>Room for '+many(cap(r)-r.k,'more child','more children')+'.</span>',true);
+  function signIn(id,name,at){
+    var r=room(id);if(!free)return;
+    next(at);free=false;$('ed').disabled=true;r.e++;draw(id);log(D.helper+' signed in to '+r.name);warn(r);
   }
-  function play(m){({'in':checkin,out:checkout,add:addEd})[m[0]](m[1],m[2],m[3]);}
+  function play(m){({'in':checkin,out:checkout,add:signIn})[m[0]](m[1],m[2],m[3]);}
   function stop(){clearInterval(timer);timer=null;}
-  function reset(){D=P[Province.now()];R=JSON.parse(JSON.stringify(D.rooms));float=1;mins=D.start;ni=0;feed.innerHTML='';toast.className='toast';draw();log('Morning check-ins open','g');}
+  function reset(){D=P[Province.now()];R=JSON.parse(JSON.stringify(D.rooms));free=true;came=[];mins=D.start;ni=0;feed.innerHTML='';toast.className='toast';$('ed').disabled=false;draw();D.before.forEach(function(b){log(b[1],b[0]);});}
   function run(){stop();step=0;mine=false;mode.textContent='Demo running';timer=setInterval(function(){if(step<D.morning.length){play(D.morning[step++]);}else{stop();mode.textContent='Demo finished';}},1900);}
   function takeOver(){stop();mine=true;mode.textContent='You have the controls';}
   // The demo starts once it can be seen. Without motion it shows the moment the room is over.
@@ -624,7 +624,7 @@ var Province=(function(){
   }
   $('cin').addEventListener('click',function(){takeOver();checkin(D.room);});
   $('cout').addEventListener('click',function(){takeOver();checkout(D.room);});
-  $('ed').addEventListener('click',function(){takeOver();addEd(D.room);});
+  $('ed').addEventListener('click',function(){takeOver();signIn(D.room);});
   $('replay').addEventListener('click',function(){reset();run();});
   Province.changed(ready);
   ready();

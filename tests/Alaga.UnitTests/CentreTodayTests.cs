@@ -1,0 +1,384 @@
+using Alaga.Data.Entities;
+using Alaga.Data.Rules;
+using Alaga.Ratios;
+using Alaga.Shared.Classroom;
+using Alaga.Web.Attendance;
+using Alaga.Web.Children;
+using Alaga.Web.Classroom;
+using Alaga.Web.Schedule;
+
+namespace Alaga.UnitTests;
+
+/// <summary>
+/// A centre's day as the office sees it: every room's ratio, from the tablet's own state, how many
+/// more children each could take, who is here and who isn't, and what happened last.
+/// </summary>
+public class CentreTodayTests
+{
+    private static readonly GuardRules Alberta = GuardRuleBook.ToGuardRules(AlbertaRules.Pack2021, AlbertaRules.Ratios2021);
+    private static readonly GuardRules Ontario = GuardRuleBook.ToGuardRules(OntarioRules.Pack2015, OntarioRules.Ratios2015);
+
+    // A Tuesday. Alberta is UTC-6 all year, Toronto UTC-5 in January.
+    private static readonly DateOnly Today = new(2027, 1, 12);
+    private static DateTimeOffset InCalgary(int hour, int minute = 0) => new(2027, 1, 12, hour + 6, minute, 0, TimeSpan.Zero);
+    private static DateTimeOffset InToronto(int hour, int minute = 0) => new(2027, 1, 12, hour + 5, minute, 0, TimeSpan.Zero);
+
+    private static readonly ClassroomRoom Foxes = new(Guid.NewGuid(), "Foxes", AgeGroup.DayCare19MonthsTo2Years, 12, new RestPeriod(new TimeOnly(12, 30), 120));
+    private static readonly ClassroomRoom Owls = new(Guid.NewGuid(), "Owls", AgeGroup.DayCare4YearsAndOlder, 20);
+    private static readonly ClassroomStaff Hannah = new(Guid.NewGuid(), "Hannah Weiss", AdultKind.Employee, true);
+    private static readonly ClassroomStaff Tolu = new(Guid.NewGuid(), "Tolu Bello", AdultKind.Employee, true);
+    private static readonly ClassroomStaff Jordan = new(Guid.NewGuid(), "Jordan Lee", AdultKind.Employee, true);
+    private static readonly ClassroomStaff Vic = new(Guid.NewGuid(), "Vic Moss", AdultKind.Volunteer, false);
+
+    private static List<ClassroomChild> ChildrenOf(ClassroomRoom room, int count, int months) =>
+        Enumerable.Range(1, count).Select(i => new ClassroomChild(Guid.NewGuid(), $"{room.Name} {i:00}", room.Id, Today.AddMonths(-months), [])).ToList();
+
+    private static readonly List<ClassroomChild> Twos = ChildrenOf(Foxes, 12, 28);
+    private static readonly List<ClassroomChild> Fours = ChildrenOf(Owls, 6, 54);
+
+    private static AttendanceRecord In(ClassroomChild child, ClassroomRoom room, DateTimeOffset at, bool moved = false) =>
+        new(Guid.NewGuid(), moved ? AttendanceKind.ChildMoved : AttendanceKind.ChildCheckedIn, at, at, child.Id, null, room.Id);
+
+    private static AttendanceRecord In(ClassroomStaff staff, ClassroomRoom room, DateTimeOffset at) =>
+        new(Guid.NewGuid(), AttendanceKind.StaffSignedIn, at, at, null, staff.Id, room.Id);
+
+    private static AttendanceRecord Child(AttendanceKind kind, ClassroomChild child, DateTimeOffset at) =>
+        new(Guid.NewGuid(), kind, at, at, child.Id);
+
+    private static ClassroomDay Calgary(IEnumerable<AttendanceRecord> events, IEnumerable<ReportEntryRecord>? reports = null, IReadOnlyDictionary<Guid, int>? unread = null) =>
+        new(Guid.NewGuid(), "Prairie Sky Calgary", Today, "America/Edmonton", new ProgramDay(new TimeOnly(6, 30), new TimeOnly(17, 30)),
+            [Foxes, Owls], [.. Twos, .. Fours], [Hannah, Tolu, Jordan, Vic], Alberta, null, [.. events], [.. reports ?? []], Unread: unread);
+
+    private static readonly Dictionary<Guid, TimeOnly?> NobodyDue = [];
+
+    private static Dictionary<Guid, TimeOnly?> Due(params (ClassroomChild Child, TimeOnly? At)[] children) => children.ToDictionary(c => c.Child.Id, c => c.At);
+
+    private static int RoomFor(ClassroomDay day, ClassroomRoom room, DateTimeOffset at) => new ClassroomState(day).RoomFor(room, at);
+
+    [Fact]
+    public void RoomFor_CountsUpToTheRatioOfTheStaffInTheRoom()
+    {
+        // One educator for six children from 19 months to under 3 years (Alta. Reg. 143/2008, Schedule 1, s. 27(1)).
+        Assert.Equal(0, RoomFor(Calgary([]), Foxes, InCalgary(9)));
+        Assert.Equal(6, RoomFor(Calgary([In(Hannah, Foxes, InCalgary(8))]), Foxes, InCalgary(9)));
+        Assert.Equal(1, RoomFor(Calgary([In(Hannah, Foxes, InCalgary(8)), .. Twos.Take(5).Select(c => In(c, Foxes, InCalgary(8)))]), Foxes, InCalgary(9)));
+        Assert.Equal(0, RoomFor(Calgary([In(Hannah, Foxes, InCalgary(8)), .. Twos.Take(6).Select(c => In(c, Foxes, InCalgary(8)))]), Foxes, InCalgary(9)));
+        // A second educator, and a volunteer, who doesn't count.
+        Assert.Equal(6, RoomFor(Calgary([In(Hannah, Foxes, InCalgary(8)), In(Tolu, Foxes, InCalgary(8)), .. Twos.Take(6).Select(c => In(c, Foxes, InCalgary(8)))]), Foxes, InCalgary(9)));
+        Assert.Equal(0, RoomFor(Calgary([In(Hannah, Foxes, InCalgary(8)), In(Vic, Foxes, InCalgary(8)), .. Twos.Take(6).Select(c => In(c, Foxes, InCalgary(8)))]), Foxes, InCalgary(9)));
+    }
+
+    [Fact]
+    public void RoomFor_IsNoneInARoomOverRatio_AndNeverMoreThanItsLicence()
+    {
+        Assert.Equal(0, RoomFor(Calgary([In(Hannah, Foxes, InCalgary(8)), .. Twos.Take(7).Select(c => In(c, Foxes, InCalgary(8)))]), Foxes, InCalgary(9)));
+
+        // Three educators could have eighteen, but the largest group is twelve; and a room licensed for eight takes eight.
+        AttendanceRecord[] three = [In(Hannah, Foxes, InCalgary(8)), In(Tolu, Foxes, InCalgary(8)), In(Jordan, Foxes, InCalgary(8))];
+        Assert.Equal(12, RoomFor(Calgary(three), Foxes, InCalgary(9)));
+        var small = Foxes with { LicensedCapacity = 8 };
+        Assert.Equal(8, RoomFor(Calgary(three) with { Rooms = [small, Owls] }, small, InCalgary(9)));
+    }
+
+    [Fact]
+    public void RoomFor_CountsAnArrivalAsAwake_SoTheRestRatioMakesNoRoom()
+    {
+        // Eight asleep with one educator is within the rest ratio, and one more child, up, would end it (Schedule 1, s. 27(2)).
+        AttendanceRecord[] events = [In(Hannah, Foxes, InCalgary(8)), .. Twos.Take(8).Select(c => In(c, Foxes, InCalgary(8)))];
+        var naps = Twos.Take(8).Select(c => new ReportEntryRecord(Guid.NewGuid(), c.Id, ReportEntryKind.Nap, InCalgary(12, 40), InCalgary(12, 40), StartedAtUtc: InCalgary(12, 40)));
+        var day = Calgary(events, naps);
+
+        var room = CentreToday.Of(day, NobodyDue, [], InCalgary(13)).Rooms[0];
+
+        Assert.Equal((RoomState.Ok, true, 0), (room.Verdict.State, room.Verdict.IsReduced, room.RoomFor));
+        Assert.Equal("Within ratio, no room for another child", room.State);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void RoomFor_AgreesWithTheGuard_InOntarioToo(int educators)
+    {
+        var bees = new ClassroomRoom(Guid.NewGuid(), "Busy Bees", AgeGroup.Toddler, 15);
+        var toddlers = ChildrenOf(bees, 16, 24);
+        ClassroomStaff[] staff = [Hannah, Tolu, Jordan];
+        ClassroomState With(int children) => new(new ClassroomDay(
+            Guid.NewGuid(), "Sunrise", Today, "America/Toronto", new ProgramDay(new TimeOnly(7, 0), new TimeOnly(18, 0)), [bees], toddlers, staff, Ontario, null,
+            [.. staff.Take(educators).Select(s => In(s, bees, InToronto(8))), .. toddlers.Take(children).Select(c => In(c, bees, InToronto(9)))]));
+
+        // At 10, past the arrival window, a toddler room runs at 1:5 (O. Reg. 137/15, Schedule 1).
+        for (var children = 0; children <= 15; children++)
+        {
+            var more = With(children).RoomFor(bees, InToronto(10));
+            Assert.Equal(Math.Max(0, (educators * 5) - children), more);
+            if (With(children).Verdict(bees, InToronto(10)).State != RoomState.Over)
+            {
+                Assert.NotEqual(RoomState.Over, With(children + more).Verdict(bees, InToronto(10)).State);
+                Assert.Equal(RoomState.Over, With(children + more + 1).Verdict(bees, InToronto(10)).State);
+            }
+        }
+    }
+
+    [Fact]
+    public void EachRoom_HasTheTabletsVerdict_ItsRuleAndItsState()
+    {
+        var day = Calgary([
+            In(Hannah, Foxes, InCalgary(8)), .. Twos.Take(7).Select(c => In(c, Foxes, InCalgary(8, 30))),
+            In(Tolu, Owls, InCalgary(8)), .. Fours.Take(2).Select(c => In(c, Owls, InCalgary(8, 40)))]);
+
+        var today = CentreToday.Of(day, NobodyDue, [], InCalgary(8, 52));
+
+        var tablet = new ClassroomState(day);
+        Assert.Equal(["Foxes", "Owls"], today.Rooms.Select(r => r.Name));
+        Assert.All(today.Rooms, r => Assert.Equal(tablet.Verdict(day.Rooms.Single(x => x.Id == r.Id), InCalgary(8, 52)).Findings, r.Verdict.Findings));
+        Assert.Equal(["Over ratio", "Within ratio, room for 8 more"], today.Rooms.Select(r => r.State));
+        Assert.Equal(["19 months to under 3 years: ratio 1:6, groups of up to 12", "4 years and older: ratio 1:10, groups of up to 20"], today.Rooms.Select(r => r.Rule));
+        Assert.Equal("Foxes needs 2 staff for 7 children; 1 signed in.", Assert.Single(today.Rooms[0].Verdict.Findings).Message);
+        Assert.Equal("1 of 2 rooms over ratio", today.RoomsText);
+        Assert.Equal(["Foxes"], today.RoomsOver.Select(r => r.Name));
+
+        var later = CentreToday.Of(day with { Events = [.. day.Events, In(Jordan, Foxes, InCalgary(8, 54))] }, NobodyDue, [], InCalgary(8, 55));
+        Assert.Equal(("All 2 rooms within ratio", "Within ratio, room for 5 more"), (later.RoomsText, later.Rooms[0].State));
+        Assert.Empty(later.RoomsOver);
+    }
+
+    [Fact]
+    public void ARoomWithNobodyInIt_SaysSo_AndAFullOneIsAtTheLimit()
+    {
+        var day = Calgary([In(Hannah, Foxes, InCalgary(8)), .. Twos.Take(6).Select(c => In(c, Foxes, InCalgary(8, 30)))]);
+
+        Assert.Equal(["At the limit", "Nobody here now"], CentreToday.Of(day, NobodyDue, [], InCalgary(9)).Rooms.Select(r => r.State));
+    }
+
+    [Fact]
+    public void EveryChild_IsCountedOnce_ByWhereTheyAre()
+    {
+        var day = Calgary([
+            In(Hannah, Foxes, InCalgary(8)), In(Tolu, Owls, InCalgary(8)),
+            In(Twos[0], Foxes, InCalgary(8, 5)), In(Twos[1], Foxes, InCalgary(8, 10)), In(Twos[1], Owls, InCalgary(9), moved: true),
+            Child(AttendanceKind.ChildAbsent, Twos[2], InCalgary(8, 15)),
+            In(Twos[3], Foxes, InCalgary(8, 20)), Child(AttendanceKind.ChildCheckedOut, Twos[3], InCalgary(11))]);
+        // One should be here since 9:00, one hasn't a time, and one comes after lunch. The rest of the centre isn't expected.
+        var due = Due((Twos[0], new TimeOnly(8, 0)), (Twos[2], null), (Twos[4], new TimeOnly(9, 0)), (Twos[5], null), (Fours[0], new TimeOnly(12, 30)));
+
+        var today = CentreToday.Of(day, due, [], InCalgary(11, 30));
+
+        Assert.Equal("2 of 7 children in", today.InText);
+        Assert.Equal("2 not here yet, 1 due later, 1 absent, 1 gone home", today.OthersText);
+        Assert.Equal(["Foxes 01"], today.Rooms[0].Here.Select(c => c.Name));
+        Assert.Equal(
+            [("Foxes 02", Whereabouts.Here), ("Foxes 05", Whereabouts.NotHereYet), ("Foxes 06", Whereabouts.NotHereYet), ("Foxes 03", Whereabouts.Absent), ("Foxes 04", Whereabouts.GoneHome)],
+            today.Rooms[0].Others.Select(c => (c.Name, c.Where)));
+        // The child who moved is in the room they moved to, since then.
+        Assert.Equal(("Foxes 02", InCalgary(9)), (Assert.Single(today.Rooms[1].Here).Name, today.Rooms[1].Here[0].SinceUtc));
+        Assert.Equal(("Owls 01", new TimeOnly(12, 30)), (Assert.Single(today.Rooms[1].Others).Name, today.Rooms[1].Others[0].DueAt));
+
+        // At half past twelve the last one is due.
+        Assert.Equal("3 not here yet, 1 absent, 1 gone home", CentreToday.Of(day, due, [], InCalgary(12, 30)).OthersText);
+        Assert.Null(CentreToday.Of(Calgary([In(Twos[0], Foxes, InCalgary(8))]), Due((Twos[0], null)), [], InCalgary(9)).OthersText);
+
+        // A day nobody is due says so, until somebody comes.
+        Assert.Equal("No children expected today", CentreToday.Of(Calgary([]), NobodyDue, [], InCalgary(9)).InText);
+        Assert.Equal("1 of 1 children in", CentreToday.Of(Calgary([In(Twos[0], Foxes, InCalgary(8))]), NobodyDue, [], InCalgary(9)).InText);
+    }
+
+    [Fact]
+    public void ChildrenAreExpected_OnTheDaysOfTheirUsualWeek_OrOnWeekdaysWithoutOne()
+    {
+        static UsualWeekRow Week(DateOnly from, params DayOfWeek[] days) =>
+            new(Guid.NewGuid(), from, days.Select(d => new ScheduleDay(d, new TimeOnly(8, 30), new TimeOnly(16, 0))).ToList(), DateTimeOffset.UnixEpoch, "Demo Director");
+        var (tuesdays, mondays, none, startsNextWeek, startedToday, weekFromFriday) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        (Guid, DateOnly?)[] children = [(tuesdays, null), (mondays, null), (none, null), (startsNextWeek, Today.AddDays(7)), (startedToday, Today), (weekFromFriday, null)];
+        var weeks = new Dictionary<Guid, List<UsualWeekRow>>
+        {
+            [tuesdays] = [Week(Today.AddDays(-30), DayOfWeek.Tuesday, DayOfWeek.Saturday)],
+            [mondays] = [Week(Today.AddDays(-30), DayOfWeek.Monday)],
+            [startsNextWeek] = [Week(Today.AddDays(7), DayOfWeek.Tuesday)],
+            [weekFromFriday] = [Week(Today.AddDays(3), DayOfWeek.Friday)],
+        };
+
+        var tuesday = CentreToday.Expected(children, weeks, Today);
+        Assert.Equal(new TimeOnly(8, 30), tuesday[tuesdays]);
+        Assert.Equal([tuesdays, none, startedToday, weekFromFriday], tuesday.Keys);
+        Assert.All([none, startedToday, weekFromFriday], id => Assert.Null(tuesday[id]));
+
+        // On a Saturday, only the child whose week says so.
+        Assert.Equal([tuesdays], CentreToday.Expected(children, weeks, Today.AddDays(4)).Keys);
+    }
+
+    [Fact]
+    public void StaffOnTheClock_WhoAreInNoRoom_CouldGoToOne()
+    {
+        var cook = new OnTheClock(Guid.NewGuid(), "Remy Cook", ClockState.In, InCalgary(7));
+        OnTheClock[] onTheClock = [new(Hannah.Id, Hannah.Name, ClockState.In, InCalgary(7)), new(Jordan.Id, Jordan.Name, ClockState.OnBreak, InCalgary(9)), cook];
+        var day = Calgary([In(Hannah, Foxes, InCalgary(8)), In(Tolu, Owls, InCalgary(8)), new(Guid.NewGuid(), AttendanceKind.StaffSignedOut, InCalgary(9), InCalgary(9), null, Tolu.Id)]);
+
+        // Hannah is in a room, Tolu never clocked in, and a cook never signs in to a room.
+        Assert.Equal(["Jordan Lee"], CentreToday.Of(day, NobodyDue, onTheClock, InCalgary(9, 30)).NotInARoom.Select(s => s.FullName));
+    }
+
+    [Fact]
+    public void TheCentreAsAWhole_NeedsASecondAdult_FromSevenChildren()
+    {
+        var day = Calgary([In(Hannah, Owls, InCalgary(8)), .. Fours.Select(c => In(c, Owls, InCalgary(8, 30))), In(Twos[0], Owls, InCalgary(8, 31))]);
+
+        var today = CentreToday.Of(day, NobodyDue, [], InCalgary(9));
+
+        Assert.Equal("Within ratio, room for 3 more", today.Rooms[1].State);
+        Assert.StartsWith("The centre needs at least 2 adult staff members on duty for 7 children; 1 is here.", Assert.Single(today.CentreFindings, f => f.Rule == "R6").Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheLatest_ComesNewestFirst_WithoutWhatWasUndone()
+    {
+        var mistake = In(Twos[3], Owls, InCalgary(8, 40));
+        var day = Calgary([
+            In(Hannah, Foxes, InCalgary(8)), In(Twos[0], Foxes, InCalgary(8, 5)), mistake,
+            new(Guid.NewGuid(), AttendanceKind.Undone, InCalgary(8, 41), InCalgary(8, 41), UndoesEventId: mistake.Id),
+            Child(AttendanceKind.ChildAbsent, Twos[1], InCalgary(8, 45)), In(Twos[0], Owls, InCalgary(8, 50), moved: true), Child(AttendanceKind.ChildCheckedOut, Twos[0], InCalgary(8, 55)),
+            // A child who has left the centre since.
+            new(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, InCalgary(8, 56), InCalgary(8, 56), Guid.NewGuid(), null, Owls.Id)]);
+
+        var today = CentreToday.Of(day, NobodyDue, [], InCalgary(9));
+
+        Assert.Equal(
+            ["Foxes 01 checked out", "Foxes 01 moved to Owls", "Foxes 02 marked absent", "Foxes 01 checked in to Foxes", "Hannah Weiss signed in to Foxes"],
+            today.Latest.Select(l => l.Text));
+        Assert.Equal(InCalgary(8, 55), today.Latest[0].AtUtc);
+
+        var busy = Calgary(Twos.Select((c, i) => In(c, Foxes, InCalgary(8, i))));
+        Assert.Equal(Enumerable.Range(3, 10).Reverse().Select(i => $"Foxes {i:00} checked in to Foxes"), CentreToday.Of(busy, NobodyDue, [], InCalgary(9)).Latest.Select(l => l.Text));
+    }
+
+    [Fact]
+    public void ReportEntries_CountACorrectionOnce_AndUnreadMessagesNameTheChild()
+    {
+        var lunch = new ReportEntryRecord(Guid.NewGuid(), Twos[0].Id, ReportEntryKind.Note, InCalgary(12), InCalgary(12), Text: "Ate well");
+        ReportEntryRecord[] entries =
+        [
+            lunch, lunch with { Id = Guid.NewGuid(), ReplacesEntryId = lunch.Id, OccurredAtUtc = InCalgary(12, 5), ReceivedAtUtc = InCalgary(12, 5), Text = "Ate everything" },
+            new(Guid.NewGuid(), Twos[1].Id, ReportEntryKind.Note, InCalgary(12), InCalgary(12), Text: "Sang"),
+        ];
+        var today = CentreToday.Of(Calgary([], entries, new Dictionary<Guid, int> { [Fours[0].Id] = 2, [Twos[4].Id] = 1, [Guid.NewGuid()] = 3 }), NobodyDue, [], InCalgary(13));
+
+        Assert.Equal(2, today.ReportEntries);
+        Assert.Equal([("Foxes 05", 1), ("Owls 01", 2)], today.Unread.Select(u => (u.ChildName, u.Count)));
+    }
+
+    [Fact]
+    public void ACentreWithNoRooms_SaysSo_AndOneRoomIsNotAll()
+    {
+        Assert.Equal("No rooms yet", CentreToday.Of(Calgary([]) with { Rooms = [] }, NobodyDue, [], InCalgary(9)).RoomsText);
+        Assert.Equal("Its room is within ratio", CentreToday.Of(Calgary([]) with { Rooms = [Owls] }, NobodyDue, [], InCalgary(9)).RoomsText);
+    }
+}
+
+/// <summary>What keeps an open office page about a centre's day up to date.</summary>
+public class CentreWatchTests
+{
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
+
+    /// <summary>A clock whose timers fire only when the test says so.</summary>
+    private sealed class HandTimers : TimeProvider
+    {
+        public List<(Action Fire, TimeSpan Every)> Timers { get; } = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new Timer(() => Timers.RemoveAll(t => t.Every == period));
+            Timers.Add((() => callback(state), period));
+            return timer;
+        }
+
+        private sealed class Timer(Action stop) : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+            public void Dispose() => stop();
+
+            public ValueTask DisposeAsync()
+            {
+                stop();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+
+    /// <summary>One thing at a time, in order, as a page's own turn runs it.</summary>
+    private sealed class Page
+    {
+        private readonly TaskScheduler turns = new ConcurrentExclusiveSchedulerPair().ExclusiveScheduler;
+
+        public Task Run(Func<Task> work) => Task.Factory.StartNew(work, CancellationToken.None, TaskCreationOptions.None, turns).Unwrap();
+    }
+
+    [Fact]
+    public async Task ItLoadsAgain_WhenSomethingChanges_AndEveryHalfMinute()
+    {
+        var (changes, time, centre, page) = (new ClassroomChanges(), new HandTimers(), Guid.NewGuid(), new Page());
+        var loads = new SemaphoreSlim(0);
+        using var watch = new CentreWatch(changes, time, centre, page.Run, () => { loads.Release(); return Task.CompletedTask; });
+
+        changes.Publish(centre);
+        Assert.True(await loads.WaitAsync(Wait));
+
+        var tick = Assert.Single(time.Timers);
+        Assert.Equal(TimeSpan.FromSeconds(30), tick.Every);
+        tick.Fire();
+        Assert.True(await loads.WaitAsync(Wait));
+
+        changes.Publish(Guid.NewGuid());
+        Assert.False(await loads.WaitAsync(TimeSpan.FromMilliseconds(100)));
+    }
+
+    [Fact]
+    public async Task ManyChangesDuringALoad_BringOneMore_NotOneEach()
+    {
+        var (changes, centre, page) = (new ClassroomChanges(), Guid.NewGuid(), new Page());
+        var (started, finish, count) = (new SemaphoreSlim(0), new SemaphoreSlim(0), 0);
+        using var watch = new CentreWatch(changes, new HandTimers(), centre, page.Run, async () =>
+        {
+            Interlocked.Increment(ref count);
+            started.Release();
+            await finish.WaitAsync(Wait);
+        });
+
+        // A group of twenty is checked in while the page loads for the first of them.
+        changes.Publish(centre);
+        Assert.True(await started.WaitAsync(Wait));
+        for (var i = 0; i < 19; i++)
+        {
+            changes.Publish(centre);
+        }
+        await Task.Delay(100);
+        Assert.Equal(1, count);
+
+        finish.Release();
+        Assert.True(await started.WaitAsync(Wait));
+        finish.Release();
+        Assert.False(await started.WaitAsync(TimeSpan.FromMilliseconds(100)));
+        Assert.Equal(2, count);
+    }
+
+    [Fact]
+    public async Task ALoadThatFails_IsTriedAgain_AndAClosedPageLoadsNothing()
+    {
+        var (changes, time, centre, page) = (new ClassroomChanges(), new HandTimers(), Guid.NewGuid(), new Page());
+        var loads = new SemaphoreSlim(0);
+        var watch = new CentreWatch(changes, time, centre, page.Run, () => { loads.Release(); throw new InvalidOperationException("The database is restarting."); });
+        var tick = Assert.Single(time.Timers);
+
+        tick.Fire();
+        Assert.True(await loads.WaitAsync(Wait));
+        tick.Fire();
+        Assert.True(await loads.WaitAsync(Wait));
+
+        watch.Dispose();
+        Assert.Empty(time.Timers);
+        Assert.Equal(0, changes.WatcherCount(centre));
+        // A tick already on its way when the page closed.
+        tick.Fire();
+        Assert.False(await loads.WaitAsync(TimeSpan.FromMilliseconds(100)));
+    }
+}

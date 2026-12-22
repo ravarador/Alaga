@@ -186,7 +186,15 @@ public sealed class TimeClockService(
         {
             return null;
         }
-        var today = CentreTime.DayAt(time.GetUtcNow(), zone);
+        return new CentreClock(zone, CentreTime.DayAt(time.GetUtcNow(), zone), await OnTheClockAsync(db, centreId, cancellationToken));
+    }
+
+    /// <summary>
+    /// The staff clocked in or on a break at a centre, by name, read by a service that has checked who
+    /// asks: for the schedule page, and the attendance page's staff who aren't in a room.
+    /// </summary>
+    internal static async Task<List<OnTheClock>> OnTheClockAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
+    {
         var staff = await db.Staff.AsNoTracking().Where(s => s.CentreId == centreId).ToDictionaryAsync(s => s.Id, s => s.FullName, cancellationToken);
         var ids = staff.Keys.ToList();
         // Each staff member's latest punch.
@@ -195,12 +203,12 @@ public sealed class TimeClockService(
             .GroupBy(p => p.StaffMemberId)
             .Select(g => g.OrderByDescending(p => p.AtUtc).First())
             .ToListAsync(cancellationToken);
-        return new CentreClock(zone, today, latest
+        return latest
             .Select(p => (p, Status: TimeClockRules.StatusOf([new PunchRow(p.Id, p.StaffMemberId, p.Kind, p.AtUtc)])))
             .Where(x => x.Status.State != ClockState.Out)
             .Select(x => new OnTheClock(x.p.StaffMemberId, staff[x.p.StaffMemberId], x.Status.State, x.p.AtUtc))
             .OrderBy(o => o.FullName, StringComparer.CurrentCultureIgnoreCase)
-            .ToList());
+            .ToList();
     }
 
     /// <summary>A staff member's punches, oldest first.</summary>
