@@ -1,3 +1,4 @@
+using Alaga.Data.Rules;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 
@@ -111,12 +112,66 @@ public class PublicSiteTests
         }
     }
 
+    // Alberta's own page has a form of its own, which needn't ask.
+    [Theory]
+    [InlineData("index.html")]
+    [InlineData("day.html")]
+    [InlineData("rules.html")]
+    [InlineData("billing.html")]
+    [InlineData("start.html")]
+    public void PilotFormIsForBothProvinces(string file)
+    {
+        var pilot = Load(file).GetElementById("pilot")!;
+
+        Assert.Contains("licensed centres in Ontario and Alberta", pilot.TextContent);
+        Assert.Equal(["Choose one", "Ontario", "Alberta", "Another province or territory"], pilot.QuerySelectorAll("#pv option").Select(o => o.TextContent));
+    }
+
+    // The website's numbers are typed by hand, so these hold them to the rule packs the app goes by.
+    [Fact]
+    public void OntariosRatiosAreTheOnesTheAppGoesBy()
+    {
+        var rows = Rows("index.html", "#ontario .p-on tbody tr");
+
+        // Junior school age, the last group in the pack, isn't on the page.
+        Assert.Equal(
+            OntarioRules.Ratios2015.SkipLast(1).Select(r => (AgeGroupNames.Title(r.AgeGroup).Replace(" school age", ""), $"{r.Staff} : {r.Children}", $"{r.MaxGroupSize}")),
+            rows.Select(cells => (cells[0], cells[2], cells[3])));
+    }
+
+    [Theory]
+    [InlineData("index.html", "#ontario .p-ab tbody tr")]
+    [InlineData("alberta.html", "#ratios tbody tr")]
+    public void AlbertasRatiosAreTheOnesTheAppGoesBy(string file, string rows) =>
+        Assert.Equal(
+            AlbertaRules.Ratios2021.Select(r => (
+                $"{r.Staff} : {r.Children}",
+                r.ReducedChildren is { } atRest ? $"{r.ReducedStaff} : {atRest}" : "None",
+                r.MaxGroupSize is { } most ? $"{most}" : "None set")),
+            Rows(file, rows).Select(cells => (cells[2], cells[3], cells[4])));
+
+    [Fact]
+    public void AlbertasFeeLimitsAreTheOnesTheAppGoesBy()
+    {
+        var limits = AlbertaFeeRules.Agreement2026;
+
+        Assert.Contains(
+            FormattableString.Invariant($"${limits.FullTimeLimit:0.00} a month for 100 hours or more and ${limits.PartTimeLimit:0} for 50 to 99, until {limits.EffectiveTo:MMMM d, yyyy}"),
+            Load("alberta.html").GetElementById("invoices")!.TextContent);
+        // The home page's invoice for a child in full-time care.
+        Assert.Contains(FormattableString.Invariant($"Full time, December${limits.FullTimeLimit:0.00}"), Load("index.html").GetElementById("features")!.TextContent);
+    }
+
     [Fact]
     public void SharedFilesArePresent()
     {
         Assert.True(File.Exists(Path.Combine(SiteFolder, "site.css")));
         Assert.True(File.Exists(Path.Combine(SiteFolder, "site.js")));
     }
+
+    // Each row's cells: the heading first, then the numbers.
+    private static List<List<string>> Rows(string file, string rows) =>
+        [.. Load(file).QuerySelectorAll(rows).Select(row => row.Children.Select(cell => cell.TextContent.Trim()).ToList())];
 
     private static IDocument Load(string file) =>
         new HtmlParser().ParseDocument(File.ReadAllText(Path.Combine(SiteFolder, file)));

@@ -1,3 +1,6 @@
+using Alaga.Data.Entities;
+using Alaga.Data.Rules;
+using Alaga.Ratios;
 using Microsoft.Playwright;
 
 namespace Alaga.Tests;
@@ -41,7 +44,7 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         Assert.NotNull(response);
         Assert.True(response.Ok, $"Home page returned {response.Status}");
         Assert.StartsWith("Alaga", await page.TitleAsync());
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Childcare management software, built for Ontario centres.");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Childcare management software, built for Ontario and Alberta.");
 
         var nav = page.GetByRole(AriaRole.Navigation, new() { Name = "Main" });
         await nav.GetByRole(AriaRole.Link, new() { Name = "A day in the app" }).ClickAsync();
@@ -51,6 +54,66 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         await nav.GetByRole(AriaRole.Link, new() { Name = "Product" }).ClickAsync();
         await page.WaitForURLAsync(WebUrl("/"));
         Assert.Empty(scriptErrors);
+    }
+
+    /// <summary>
+    /// The home page shows one sample centre at a time, in Ontario or in Alberta, and the same switch
+    /// stands above the sample screen, the ratio demo and the rules. The demo says of a room what the
+    /// app's own guard says of it.
+    /// </summary>
+    [Fact]
+    public async Task HomePageShowsTheProvinceTheVisitorChooses()
+    {
+        // For a visitor who asked for less motion, the demo stands still at the moment a room is over.
+        var page = await NewPageAsync(new() { TimezoneId = "America/Toronto", ReducedMotion = ReducedMotion.Reduce });
+        var scriptErrors = new List<string>();
+        page.PageError += (_, error) => scriptErrors.Add(error);
+        var inOntario = page.Locator("#ov").GetByText("Maple Street Childcare");
+        var inAlberta = page.Locator("#ov").GetByText("Prairie Sky Calgary");
+        var chosen = page.Locator(".seg button[aria-pressed=true]");
+        var warning = page.Locator("#toast");
+
+        await page.GotoAsync(WebUrl("/"));
+        await Assertions.Expect(inOntario).ToBeVisibleAsync();
+        await Assertions.Expect(inAlberta).ToBeHiddenAsync();
+        await Assertions.Expect(chosen).ToHaveTextAsync(["Ontario", "Ontario", "Ontario"]);
+        await Assertions.Expect(warning).ToContainTextAsync(GuardSays(OntarioRules.Pack2015, OntarioRules.Ratios2015, "Toddler 2", AgeGroup.Toddler, children: 11, staff: 2));
+        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Within ratio · 9 children, 2 educators (1:5)");
+
+        await page.Locator("#ontario").GetByRole(AriaRole.Button, new() { Name = "Alberta" }).ClickAsync();
+        await Assertions.Expect(inAlberta).ToBeVisibleAsync();
+        await Assertions.Expect(inOntario).ToBeHiddenAsync();
+        await Assertions.Expect(chosen).ToHaveTextAsync(["Alberta", "Alberta", "Alberta"]);
+        await Assertions.Expect(warning).ToContainTextAsync(GuardSays(AlbertaRules.Pack2021, AlbertaRules.Ratios2021, "Foxes", AgeGroup.DayCare19MonthsTo2Years, children: 7, staff: 1));
+        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Within ratio · 7 children, 2 educators (1:6)");
+        await Assertions.Expect(page.Locator("#ontario").GetByText("from Alta. Reg. 143/2008")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#ontario").GetByText("from O. Reg. 137/15")).ToBeHiddenAsync();
+        await Assertions.Expect(page.GetByLabel("Province", new() { Exact = true })).ToHaveValueAsync("Alberta");
+
+        // Five more fill the room once a second educator is in it, and the next is too many for the group.
+        await page.GetByRole(AriaRole.Button, new() { Name = "Add the float educator" }).ClickAsync();
+        await Assertions.Expect(warning).ToHaveTextAsync("Foxes is within ratio again.Room for 5 more children.");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Check a child in" }).ClickAsync(new() { ClickCount = 6 });
+        await Assertions.Expect(warning).ToContainTextAsync(GuardSays(AlbertaRules.Pack2021, AlbertaRules.Ratios2021, "Foxes", AgeGroup.DayCare19MonthsTo2Years, children: 13, staff: 3));
+
+        await page.Locator("#ratios").GetByRole(AriaRole.Button, new() { Name = "Ontario" }).ClickAsync();
+        await Assertions.Expect(inOntario).ToBeVisibleAsync();
+        await Assertions.Expect(chosen).ToHaveTextAsync(["Ontario", "Ontario", "Ontario"]);
+        Assert.Empty(scriptErrors);
+    }
+
+    /// <summary>Alberta comes first only for a visitor whose device keeps Alberta's time.</summary>
+    [Theory]
+    [InlineData("America/Edmonton", "Prairie Sky Calgary")]
+    [InlineData("America/Toronto", "Maple Street Childcare")]
+    [InlineData("America/Vancouver", "Maple Street Childcare")]
+    public async Task HomePageStartsWithTheVisitorsProvince(string timeZone, string centre)
+    {
+        var page = await NewPageAsync(new() { TimezoneId = timeZone });
+
+        await page.GotoAsync(WebUrl("/"));
+
+        await Assertions.Expect(page.Locator("#ov .ab b:visible")).ToHaveTextAsync(centre);
     }
 
     [Fact]
@@ -67,7 +130,7 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.WaitForFunctionAsync("() => window.Blazor !== undefined");
         await page.GetByRole(AriaRole.Link, new() { Name = "\u2190 Alaga home" }).ClickAsync();
         await page.WaitForURLAsync(WebUrl("/"));
-        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Childcare management software, built for Ontario centres.");
+        await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Childcare management software, built for Ontario and Alberta.");
     }
 
     [Fact]
@@ -125,10 +188,21 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         Assert.Equal(404, response.Status);
     }
 
-    private async Task<IPage> NewPageAsync()
+    // What the ratio guard finds in a room of two-year-olds at a quarter to ten.
+    private static string GuardSays(RulePack pack, IReadOnlyList<RatioRule> rules, string room, AgeGroup ageGroup, int children, int staff) =>
+        RatioGuard.Check(
+            new RoomNow(room, ageGroup, LicensedCapacity: 15,
+                [.. Enumerable.Range(1, children).Select(n => new ChildInRoom($"Child {n}", AgeMonths: 26))],
+                [.. Enumerable.Range(1, staff).Select(n => new AdultInRoom($"Educator {n}", AdultKind.Employee))],
+                new TimeOnly(9, 45), new ProgramDay(new TimeOnly(7, 0), new TimeOnly(18, 0))),
+            GuardRuleBook.ToGuardRules(pack, rules)).Findings.Single(f => f.IsBreach).Text;
+
+    private async Task<IPage> NewPageAsync(BrowserNewContextOptions? options = null)
     {
         // The web app uses the ASP.NET Core development certificate.
-        var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
+        options ??= new();
+        options.IgnoreHTTPSErrors = true;
+        var context = await browser.NewContextAsync(options);
         return await context.NewPageAsync();
     }
 
