@@ -73,8 +73,14 @@ public sealed class ServerClassroomStore(
         var staff = await db.Staff.AsNoTracking()
             .Where(s => s.CentreId == centreId && s.Kind != StaffKind.Other && (s.EndDate == null || s.EndDate >= today))
             .OrderBy(s => s.FullName)
-            .Select(s => new { s.Id, s.FullName, s.Kind, s.Qualification })
+            .Select(s => new { s.Id, s.FullName, s.Kind, s.Qualification, s.StartDate, s.TurnsEighteenOn })
             .ToListAsync(cancellationToken);
+        // Alberta: who may be alone with the children yet. The tablet gets the answer, not the reason.
+        var credentials = centre.Province == Provinces.Alberta
+            ? await Staff.StaffCredentialService.AllAsync(db, staff.Select(s => s.Id).ToList(), cancellationToken)
+            : [];
+        bool MayBeAlone(Guid id, Staff.StaffFacts facts) =>
+            facts.Province != Provinces.Alberta || Staff.AlbertaStaffRules.MayBeAlone(facts, credentials.GetValueOrDefault(id) ?? [], today);
         var pack = await db.RulePacks.AsNoTracking()
             .Include(p => p.RatioRules)
             .Where(p => p.Province == centre.Province && p.EffectiveFrom <= today && (p.EffectiveTo == null || p.EffectiveTo >= today))
@@ -121,7 +127,10 @@ public sealed class ServerClassroomStore(
                     NoPhotos: !withConsent.Contains(c.Id)))
                 .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList(),
-            staff.Select(s => new ClassroomStaff(s.Id, s.FullName, AdultKindOf(s.Kind), s.Qualification != StaffQualification.None)).ToList(),
+            staff.Select(s => new ClassroomStaff(
+                s.Id, s.FullName, AdultKindOf(s.Kind), StaffQualifications.IsQualified(s.Qualification),
+                IsAdult: s.TurnsEighteenOn is null || s.TurnsEighteenOn <= today,
+                MayBeAlone: MayBeAlone(s.Id, new(centre.Province, s.Kind, s.Qualification, s.StartDate, TurnsEighteenOn: s.TurnsEighteenOn)))).ToList(),
             GuardRuleBook.ToGuardRules(pack, pack.RatioRules),
             TabletClaims.StaffMemberIdOf(currentUser.User),
             day.Events,

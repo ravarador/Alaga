@@ -38,6 +38,9 @@ public static class OntarioRules
         ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
         SupervisorAllDayBelow = 5,
         SupervisorHalfDayBelow = 7,
+
+        // Added in the same plan's task 7: Ontario's share of qualified staff goes by who is employed.
+        OnDutyRules = false,
     };
 
     /// <summary>

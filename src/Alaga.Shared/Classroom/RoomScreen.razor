@@ -66,6 +66,10 @@ else
     {
         <div class="ratio-warning" role="alert" data-testid="premises-warning">@premisesFinding.Text</div>
     }
+    @foreach (var staffingFinding in state.Staffing(now))
+    {
+        <div class="ratio-warning" role="alert" data-testid="staffing-warning">@staffingFinding.Text</div>
+    }
 
     <section class="ratio" aria-labelledby="room-heading" data-testid="ratio">
         <h2 id="room-heading">@room.Name</h2>
@@ -189,6 +193,7 @@ else
                 var observed = state.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
                 <ObservationForm Children="observed.Select(r => r.Child).ToList()"
                                  NotCheckedIn="observed.Where(r => !state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
+                                 Province="@state.Day.Rules.Province"
                                  Busy="savingObservation" OnSave="draft => SaveObservationAsync(draft, room)" OnCancel="() => observationForm = false" />
             }
             @if (photoForm && selected.Count > 0)

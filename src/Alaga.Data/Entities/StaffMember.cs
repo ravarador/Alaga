@@ -38,9 +38,24 @@ public class StaffMember : ITenantOwned
 
     /// <summary>
     /// For a registered early childhood educator, their College of Early Childhood Educators
-    /// registration number; for an approval, its reference. Kept for the licensing inspection.
+    /// registration number; for an approval, its reference; in Alberta, the number on their early
+    /// childhood educator certificate. Kept for the licensing inspection.
     /// </summary>
     public string? QualificationReference { get; set; }
+
+    /// <summary>
+    /// The day a younger staff member or volunteer turns 18, or null for an adult. Kept only where
+    /// the rules treat people under 18 differently (Alberta: Alta. Reg. 143/2008, Schedule 1,
+    /// s. 25(1.1) and s. 28(1)), and as a day rather than a date of birth, so nothing has to be
+    /// changed on the birthday and no adult's age is asked for.
+    /// </summary>
+    public DateOnly? TurnsEighteenOn { get; set; }
+
+    /// <summary>
+    /// Whether the person is designated to take the program supervisor's place while they are away
+    /// (Alberta: Schedule 1, s. 26(2) and (4)).
+    /// </summary>
+    public bool StandsInForSupervisor { get; set; }
 
     /// <summary>The first day of work, as a date in the centre's time zone.</summary>
     public DateOnly? StartDate { get; set; }
@@ -58,6 +73,9 @@ public class StaffMember : ITenantOwned
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public bool IsCurrent(DateOnly today) => EndDate is null || EndDate >= today;
+
+    /// <summary>Whether the person is 18 or older on a day.</summary>
+    public bool IsAdult(DateOnly day) => TurnsEighteenOn is null || TurnsEighteenOn <= day;
 }
 
 /// <summary>
@@ -81,7 +99,10 @@ public enum StaffKind
     /// <summary>A resource consultant: doesn't count (s. 10).</summary>
     ResourceConsultant,
 
-    /// <summary>A parent standing in for an employee in a co-operative centre: counts.</summary>
+    /// <summary>
+    /// A parent standing in for an employee in a co-operative centre: counts. In Alberta, a parent
+    /// volunteer: counts in preschool care only (Alta. Reg. 143/2008, Schedule 1, s. 27.2(2)).
+    /// </summary>
     DutyParent,
 
     /// <summary>Other staff, such as a cook or an office administrator: doesn't count toward a ratio.</summary>
@@ -96,6 +117,11 @@ public enum StaffKind
 /// child and youth care, or in recreation and leisure services, or membership in good standing of
 /// the Ontario College of Teachers. Which of these counts for which room is a rule, applied with
 /// the rule pack by the ratio guard in Milestone 1.2; this records what the person holds.
+/// <para>
+/// Alberta certifies early childhood educators at three levels instead (the province's Early
+/// Childhood Educators Certification Guide, August 2026; Alta. Reg. 143/2008, Schedule 1, ss. 26 and
+/// 29 to 30.2). Which of a province's qualifications a form offers is in <c>StaffService</c>.
+/// </para>
 /// </summary>
 public enum StaffQualification
 {
@@ -115,4 +141,32 @@ public enum StaffQualification
 
     /// <summary>Member in good standing of the Ontario College of Teachers: school age groups only (s. 54(2)).</summary>
     OntarioCertifiedTeacher,
+
+    /// <summary>Alberta: certified as a Level 1 early childhood educator, the least an educator needs (s. 29).</summary>
+    EarlyChildhoodEducatorLevel1,
+
+    /// <summary>Alberta: Level 2, which a share of the educators on duty must have or exceed (ss. 30 to 30.2).</summary>
+    EarlyChildhoodEducatorLevel2,
+
+    /// <summary>Alberta: Level 3, which the program supervisor must have in day care and out-of-school care (s. 26).</summary>
+    EarlyChildhoodEducatorLevel3,
+}
+
+public static class StaffQualifications
+{
+    /// <summary>
+    /// Whether a person counts toward the share of qualified staff a rule pack asks for: any of
+    /// Ontario's qualifications, and in Alberta Level 2 or higher.
+    /// </summary>
+    public static bool IsQualified(StaffQualification qualification) =>
+        qualification is not (StaffQualification.None or StaffQualification.EarlyChildhoodEducatorLevel1);
+
+    /// <summary>The level of an Alberta certificate, 1 to 3, or null for anything else.</summary>
+    public static int? LevelOf(StaffQualification qualification) => qualification switch
+    {
+        StaffQualification.EarlyChildhoodEducatorLevel1 => 1,
+        StaffQualification.EarlyChildhoodEducatorLevel2 => 2,
+        StaffQualification.EarlyChildhoodEducatorLevel3 => 3,
+        _ => null,
+    };
 }

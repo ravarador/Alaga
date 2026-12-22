@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Web.Safety;
 using Alaga.Web.Schedule;
 
@@ -57,7 +58,7 @@ public class DrillRulesTests
             (SafetyDrillKind.FireDrill, new DateOnly(2026, 12, 2)),
         };
 
-        var statuses = DrillRules.Statuses(held, new DateOnly(2026, 12, 6));
+        var statuses = DrillRules.Statuses(held, new DateOnly(2026, 12, 6), Provinces.Ontario);
         Assert.Equal(2, statuses.Count);
         Assert.Equal("Fire drill: done this month, December 2.", statuses[0].Text);
         Assert.Equal(DrillAlert.None, statuses[0].Alert);
@@ -68,26 +69,26 @@ public class DrillRulesTests
         Assert.Equal(DrillAlert.None, statuses[1].Alert);
 
         // Late in a month with none yet, it is due soon; earlier in the month it is just due.
-        var late = DrillRules.Statuses(held.Take(3).ToList(), new DateOnly(2026, 12, 26))[0];
+        var late = DrillRules.Statuses(held.Take(3).ToList(), new DateOnly(2026, 12, 26), Provinces.Ontario)[0];
         Assert.Equal(("Fire drill: none yet in December 2026; due by December 31.", DrillAlert.DueSoon), (late.Text, late.Alert));
         Assert.Equal(["November 2026"], late.Missed);
-        Assert.Equal(DrillAlert.None, DrillRules.Statuses(held.Take(3).ToList(), new DateOnly(2026, 12, 6))[0].Alert);
+        Assert.Equal(DrillAlert.None, DrillRules.Statuses(held.Take(3).ToList(), new DateOnly(2026, 12, 6), Provinces.Ontario)[0].Alert);
         // A centre with nothing recorded has no missed months to show.
-        Assert.Empty(DrillRules.Statuses([], new DateOnly(2026, 12, 6))[0].Missed);
+        Assert.Empty(DrillRules.Statuses([], new DateOnly(2026, 12, 6), Provinces.Ontario)[0].Missed);
     }
 
     [Fact]
     public void AMissingChildDrill_IsDueWithinThreeMonths_FromJanuary2027()
     {
-        var none = DrillRules.Statuses([], new DateOnly(2027, 2, 10))[1];
+        var none = DrillRules.Statuses([], new DateOnly(2027, 2, 10), Provinces.Ontario)[1];
         Assert.Equal(("Missing child drill: due by March 31, 2027 (none recorded yet).", DrillAlert.None), (none.Text, none.Alert));
         Assert.Equal("O. Reg. 137/15, s. 68.2(3), from January 1, 2027", none.Source);
-        Assert.Equal(DrillAlert.DueSoon, DrillRules.Statuses([], new DateOnly(2027, 3, 20))[1].Alert);
+        Assert.Equal(DrillAlert.DueSoon, DrillRules.Statuses([], new DateOnly(2027, 3, 20), Provinces.Ontario)[1].Alert);
 
         var held = new List<(SafetyDrillKind, DateOnly)> { (SafetyDrillKind.MissingChildDrill, new DateOnly(2027, 1, 20)) };
-        var due = DrillRules.Statuses(held, new DateOnly(2027, 3, 1))[1];
+        var due = DrillRules.Statuses(held, new DateOnly(2027, 3, 1), Provinces.Ontario)[1];
         Assert.Equal("Missing child drill: due by April 20, 2027 (last on January 20, 2027).", due.Text);
-        var overdue = DrillRules.Statuses(held, new DateOnly(2027, 4, 25))[1];
+        var overdue = DrillRules.Statuses(held, new DateOnly(2027, 4, 25), Provinces.Ontario)[1];
         Assert.Equal(("Missing child drill: overdue; it was due by April 20, 2027 (last on January 20, 2027).", DrillAlert.Overdue), (overdue.Text, overdue.Alert));
     }
 }

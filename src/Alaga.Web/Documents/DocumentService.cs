@@ -34,7 +34,9 @@ public sealed record DocumentStatus(DocumentVersion Current, IReadOnlyList<Famil
 }
 
 /// <summary>A centre's documents as its managers see them: the current version of each kind, with signatures, and the earlier versions.</summary>
-public sealed record CentreDocuments(Guid CentreId, string CentreName, IReadOnlyList<DocumentStatus> Current, IReadOnlyList<DocumentVersion> Earlier);
+/// <param name="Province">The centre's province, whose kinds of document can be published (<see cref="DocumentService.KindsIn"/>).</param>
+public sealed record CentreDocuments(
+    Guid CentreId, string CentreName, string Province, IReadOnlyList<DocumentStatus> Current, IReadOnlyList<DocumentVersion> Earlier);
 
 /// <summary>A current document as a family sees it: theirs to read, and whether they signed it.</summary>
 public sealed record FamilyDocument(Guid Id, string CentreName, DocumentKind Kind, int Version, string Title, string? Note, DateTimeOffset PublishedAt, DateTimeOffset? SignedAt, string? SignedByName);
@@ -57,6 +59,14 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
     public const string NotAllowed = "You can't publish documents at this centre.";
 
     public const string NotYours = "That document isn't one for your family.";
+
+    /// <summary>
+    /// The kinds a centre publishes, by province. The program statement is Ontario's (O. Reg. 137/15,
+    /// s. 46); a parent handbook is where any centre tells its families how it works.
+    /// </summary>
+    public static IReadOnlyList<DocumentKind> KindsIn(string province) => province == Provinces.Ontario
+        ? [DocumentKind.ParentHandbook, DocumentKind.ProgramStatement]
+        : [DocumentKind.ParentHandbook];
 
     /// <summary>How each kind is called, and its title until the centre writes one.</summary>
     public static string Describe(DocumentKind kind) => kind switch
@@ -146,6 +156,10 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
         {
             return [Words.Of(NotAllowed)];
         }
+        if (!KindsIn(centre.Province).Contains(kind))
+        {
+            return [Words.Of("Choose a document from the list.")];
+        }
         var version = (await db.CentreDocuments.Where(d => d.CentreId == centreId && d.Kind == kind).MaxAsync(d => (int?)d.Version, cancellationToken) ?? 0) + 1;
         var name = AlagaClaims.DisplayNameOf(currentUser.User) is { Length: > 0 } shown ? shown : "Someone";
         db.CentreDocuments.Add(new CentreDocument
@@ -233,7 +247,7 @@ public sealed class DocumentService(IDbContextFactory<AlagaDbContext> dbFactory,
             .OrderBy(f => f.SignedAt is not null)
             .ThenBy(f => f.ChildName, StringComparer.CurrentCultureIgnoreCase)
             .ToList())).ToList();
-        return new CentreDocuments(centre.Id, centre.Name, statuses, versions.Except(current).ToList());
+        return new CentreDocuments(centre.Id, centre.Name, centre.Province, statuses, versions.Except(current).ToList());
     }
 
     /// <summary>The current documents of the signed-in parent's centres, with whether they signed each.</summary>

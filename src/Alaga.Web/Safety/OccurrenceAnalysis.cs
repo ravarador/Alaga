@@ -198,7 +198,10 @@ public sealed class OccurrenceAnalysisService(IDbContextFactory<AlagaDbContext> 
 {
     public const string CentreNotFound = "That centre wasn't found.";
 
-    /// <summary>The years to offer: this one, and each earlier one with a serious occurrence; null when the centre isn't the person's.</summary>
+    /// <summary>
+    /// The years to offer: this one, and each earlier one with a serious occurrence; null when the
+    /// centre isn't the person's, or its province has no serious occurrences.
+    /// </summary>
     public async Task<IReadOnlyList<AnalysisYear>?> YearsAsync(Guid centreId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -313,15 +316,16 @@ public sealed class OccurrenceAnalysisService(IDbContextFactory<AlagaDbContext> 
         return new IncidentPdfFile(content, $"serious-occurrences-{year}.pdf");
     }
 
-    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId);
+    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId, string Province);
 
+    /// <summary>The centre, when it is the person's to manage and in a province with serious occurrences.</summary>
     private async Task<CentreRow?> CentreAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
     {
         var centre = await db.Centres.AsNoTracking()
             .Where(c => c.Id == centreId)
-            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId))
+            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId, c.Province))
             .SingleOrDefaultAsync(cancellationToken);
-        return centre is not null && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
+        return centre is not null && SeriousOccurrenceRules.AppliesIn(centre.Province) && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
     }
 
     private string NameOf()

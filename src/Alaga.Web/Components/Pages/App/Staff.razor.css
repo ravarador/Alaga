@@ -15,6 +15,14 @@
     grid-column: 2;
 }
 
+/* A box to tick has its words beside it, so it takes the second column and leaves the first empty. */
+.staff-form ::deep .check {
+    grid-column: 2;
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+}
+
 ::deep form.inline {
     display: flex;
     flex-wrap: wrap;

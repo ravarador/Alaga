@@ -1,4 +1,5 @@
 ﻿using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Web.Localization;
 using Alaga.Web.Staff;
 
@@ -16,7 +17,7 @@ public class CredentialRulesTests
         new(Guid.NewGuid(), kind, issued, expires, null, null, new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero).AddDays(-recordedDaysAgo), "Dana Director");
 
     private static CredentialState State(StaffCredentialKind kind, StaffKind staffKind, StaffQualification qualification, DateOnly? start, params CredentialRow[] rows) =>
-        CredentialRules.StatesOf(staffKind, qualification, start, rows, Today).Single(s => s.Kind == kind);
+        CredentialRules.StatesOf(new(Provinces.Ontario, staffKind, qualification, start), rows, Today).Single(s => s.Kind == kind);
 
     private static CredentialState Educator(StaffCredentialKind kind, params CredentialRow[] rows) =>
         State(kind, StaffKind.Employee, StaffQualification.RegisteredEarlyChildhoodEducator, new DateOnly(2024, 1, 8), rows);
@@ -24,19 +25,19 @@ public class CredentialRulesTests
     [Fact]
     public void ARecordedCredential_NeedsItsDay_AndAnExpiryOnlyWhenItHasOne()
     {
-        Assert.Equal(["Choose the credential."], CredentialRules.Check(new CredentialInput(null, Today, null, null, null), Today));
+        Assert.Equal(["Choose the credential."], CredentialRules.Check(new CredentialInput(null, Today, null, null, null), Today, Provinces.Ontario));
         Assert.Equal(["Enter the day: certified on.", "Enter the day the certificate expires, as printed on it."],
-            CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, null, null, null, null), Today));
+            CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, null, null, null, null), Today, Provinces.Ontario));
         Assert.Equal(["The day on the credential can't be in the future.", "The expiry must come after the day on the credential."],
-            CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, Today.AddDays(1), Today, null, null), Today));
+            CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, Today.AddDays(1), Today, null, null), Today, Provinces.Ontario));
         Assert.Equal(["Enter the day the registration is due for renewal, as the College shows it."],
-            CredentialRules.Check(new CredentialInput(StaffCredentialKind.EceRegistration, Today, null, null, null), Today));
+            CredentialRules.Check(new CredentialInput(StaffCredentialKind.EceRegistration, Today, null, null, null), Today, Provinces.Ontario));
         Assert.Equal(["A check or a declaration has no expiry to enter: Alaga works out when the next is due."],
-            CredentialRules.Check(new CredentialInput(StaffCredentialKind.VulnerableSectorCheck, Today, Today.AddYears(5), null, null), Today));
+            CredentialRules.Check(new CredentialInput(StaffCredentialKind.VulnerableSectorCheck, Today, Today.AddYears(5), null, null), Today, Provinces.Ontario));
         Assert.Equal([$"The number can be at most {StaffCredential.MaxReferenceLength} characters.", $"The note can be at most {StaffCredential.MaxNoteLength} characters."],
-            CredentialRules.Check(new CredentialInput(StaffCredentialKind.OffenceDeclaration, Today, null, new string('1', 101), new string('n', 501)), Today));
-        Assert.Empty(CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, Today.AddYears(-1), Today.AddYears(2), " 12345 ", null), Today));
-        Assert.Empty(CredentialRules.Check(new CredentialInput(StaffCredentialKind.VulnerableSectorCheck, Today, null, null, null), Today));
+            CredentialRules.Check(new CredentialInput(StaffCredentialKind.OffenceDeclaration, Today, null, new string('1', 101), new string('n', 501)), Today, Provinces.Ontario));
+        Assert.Empty(CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, Today.AddYears(-1), Today.AddYears(2), " 12345 ", null), Today, Provinces.Ontario));
+        Assert.Empty(CredentialRules.Check(new CredentialInput(StaffCredentialKind.VulnerableSectorCheck, Today, null, null, null), Today, Provinces.Ontario));
     }
 
     [Fact]
@@ -143,7 +144,7 @@ public class CredentialRulesTests
                 .Select(c => new CredentialRow(c.Id, c.Kind, seededOn.AddDays(-c.IssuedDaysAgo), c.ExpiresInDays is { } d ? seededOn.AddDays(d) : null,
                     c.Reference, null, DateTimeOffset.UnixEpoch, "Demo data"))
                 .ToList();
-            var states = CredentialRules.StatesOf(member.Kind, member.Qualification, seededOn.AddYears(-1), rows, today);
+            var states = CredentialRules.StatesOf(new(Provinces.Ontario, member.Kind, member.Qualification, seededOn.AddYears(-1)), rows, today);
             Assert.DoesNotContain(states, s => s.Alert == CredentialAlert.Missing);
             flagged.AddRange(states.Where(s => s.Flag is not null).Select(s => $"{member.FullName}: {s.Flag}"));
         }
@@ -161,7 +162,7 @@ public class CredentialRulesTests
         {
             var soon = Educator(StaffCredentialKind.FirstAid, Row(StaffCredentialKind.FirstAid, new(2024, 1, 31), Today.AddDays(30)));
             return (missing.Flag, Educator(StaffCredentialKind.FirstAid).Text, soon.Flag, soon.Text,
-                CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, null, null, null, null), Today));
+                CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, null, null, null, null), Today, Provinces.Ontario));
         });
         Assert.Equal("Secourisme : manquant", missingFlag);
         Assert.StartsWith("Aucun au dossier. Le par. 58(2) du Règl. de l'Ont. 137/15", missingText);

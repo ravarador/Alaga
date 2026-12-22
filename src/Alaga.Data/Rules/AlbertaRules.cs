@@ -49,6 +49,9 @@ public static class AlbertaRules
         InfantsApartStartsAt = new TimeOnly(8, 30),
         InfantsApartEndsAt = new TimeOnly(16, 30),
 
+        // Ss. 25, 26 and 30 to 30.2: who has to be on duty while children are there.
+        OnDutyRules = true,
+
         // Alberta has no family age group; mixed groups follow s. 27(3).
     };
 
@@ -59,8 +62,8 @@ public static class AlbertaRules
     /// the oldest groups no upper age, so theirs are Alaga's, used only to place a child on the
     /// waitlist: under 7 years in daycare and preschool care, which are for children who aren't in
     /// Grade 1 yet, and under 13 in out-of-school care, the handbook's age for a child. The
-    /// qualified share is ss. 30 to 30.2: one of every three primary staff in daycare, and one of every
-    /// four in the other two, is certified at Level 2 or higher.
+    /// qualified share is ss. 30 to 30.2: one of every three primary staff in daycare, from 8:30 AM to
+    /// 4:30 PM, and one of every four in the other two at all times, is certified at Level 2 or higher.
     /// </summary>
     public static IReadOnlyList<RatioRule> Ratios2021 { get; } =
     [
@@ -88,6 +91,8 @@ public static class AlbertaRules
         MaxGroupSize = maxGroup,
         QualifiedStaff = 1,
         QualifiedStaffOf = qualifiedOf,
+        QualifiedStartsAt = AgeGroups.ProgramOf(ageGroup) == CareProgram.DayCare ? new TimeOnly(8, 30) : null,
+        QualifiedEndsAt = AgeGroups.ProgramOf(ageGroup) == CareProgram.DayCare ? new TimeOnly(16, 30) : null,
         ReducedStaff = atRest is null ? null : 1,
         ReducedChildren = atRest,
         MixedAgePercent = null,

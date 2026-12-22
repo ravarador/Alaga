@@ -11,7 +11,8 @@ namespace Alaga.Ratios;
 /// </summary>
 internal sealed record RatioSources(
     string Ratio, string Reduced, string MixedAges, string Premises, string Supervisor,
-    string Volunteers, string Consultants, string InfantsApart = "", string Programs = "")
+    string Volunteers, string Consultants, string InfantsApart = "", string Programs = "",
+    string Qualified = "", string OnDutySupervisor = "", string OnDutyFirstAid = "", string UnderEighteen = "", string Alone = "")
 {
     private const string AlbertaSchedule = "Alta. Reg. 143/2008, Schedule 1, ";
 
@@ -46,10 +47,24 @@ internal sealed record RatioSources(
             Volunteers: $"{AlbertaSchedule}s. 1 and {section}.",
             Consultants: $"{AlbertaSchedule}s. 1 and {section}.",
             InfantsApart: $"{AlbertaSchedule}s. 27(4).",
-            Programs: $"{AlbertaSchedule}s. 1.");
+            Programs: $"{AlbertaSchedule}s. 1.",
+            Qualified: AlbertaSchedule + program switch
+            {
+                CareProgram.OutOfSchoolCare => "s. 30.1(a).",
+                CareProgram.PreschoolCare => "s. 30.2(1)(a).",
+                _ => "s. 30(a).",
+            },
+            OnDutySupervisor: $"{AlbertaSchedule}s. 26(1) to (4).",
+            OnDutyFirstAid: $"{AlbertaSchedule}s. 25(3).",
+            UnderEighteen: $"{AlbertaSchedule}s. 25(1.1) and (1.2).",
+            Alone: AlbertaSchedule + (program == CareProgram.PreschoolCare ? "ss. 25 and 30.2(2)." : "ss. 25 and 29(2)."));
     }
 
     /// <param name="ageGroup">The room's age group, or null for a rule about the whole centre.</param>
     public static RatioSources For(string province, AgeGroup? ageGroup = null) =>
-        province == Provinces.Alberta ? Alberta(ageGroup is { } group ? AgeGroups.ProgramOf(group) : null) : Ontario;
+        For(province, ageGroup is { } group ? AgeGroups.ProgramOf(group) : null);
+
+    /// <param name="program">The program the rule is about, or null for the whole centre.</param>
+    public static RatioSources For(string province, CareProgram? program) =>
+        province == Provinces.Alberta ? Alberta(program) : Ontario;
 }

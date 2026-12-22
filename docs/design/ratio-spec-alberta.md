@@ -1,8 +1,11 @@
 # Alberta ratio specification
 
-Dec 22, 2026. How Alaga checks ratios in an Alberta centre, with the source of each rule. The 20
-situations in section 2 are unit tests (`AlbertaRatioGuardTests`), in the same order. Ontario's
-rules are in [ratio-spec.md](ratio-spec.md); the codes R1 to R9 on a finding are the same ones.
+Dec 22, 2026. How Alaga checks ratios, and who has to be on duty, in an Alberta centre, with the
+source of each rule. The 20 situations in section 2 are unit tests (`AlbertaRatioGuardTests`), in the
+same order; the rules about who is on duty (A7) are in `StaffingGuardTests`, and those about each
+person's certificate, record check and first aid (A8) in `AlbertaStaffRulesTests`. Ontario's rules are
+in [ratio-spec.md](ratio-spec.md). The codes R1 to R9 on a finding are the same ones; R10 and R11 are
+Alberta's alone.
 
 **Status: for an Alberta director's review** (`docs/STATUS.md`, "Alberta", task 6). Section 3 lists
 every place where the rules left a choice and Alaga made one.
@@ -108,19 +111,59 @@ While a group of 7 or more children is in care, at least 2 adult staff members a
 handbook), so they don't have to be in the same room.
 
 - Every child on the premises counts, infants too.
-- Any staff member counts, a cook on the schedule for example. Volunteers, students who aren't
-  employees and visiting consultants don't.
-- In preschool care a parent volunteer is one of the two (s. 28(2)). Alaga counts them only while
-  every child present is in a preschool care room.
+- Any staff member of 18 or older counts, a cook on the schedule for example. Volunteers, students who
+  aren't employees and visiting consultants don't.
+- In preschool care a parent volunteer is one of the two (s. 28(2)), and it is enough that one of the
+  two is an adult (s. 28(1)(c)). Alaga applies both only while every child present is in a preschool
+  care room.
 - With 1 to 6 children, one adult is enough.
 
-### A7. Not in this check
+### A7. Who else must be on duty
 
-- Certificate levels: 1 in 3 primary staff at Level 2 or higher in daycare from 8:30 AM to 4:30 PM,
-  1 in 4 in out-of-school care and of all staff in preschool care (ss. 30 to 30.2), and the Level 3
-  supervisor on duty. These are task 7.
-- Overnight care, from 12:01 to 5:00 AM, which goes by the rest ratios (the province's 2021 summary).
-  Alaga has no hours of its own for it: a room's rest period or the naps logged cover it.
+| Code | While children are there | Daycare | Out-of-school care | Preschool care | Source |
+| --- | --- | --- | --- | --- | --- |
+| R7 | Of the staff who count toward the ratios, at Level 2 or higher | 1 in 3, from 8:30 AM to 4:30 PM | 1 in 4 | 1 in 4 | ss. 30(a), 30.1(a), 30.2(1)(a) |
+| R10 | The program supervisor, or a staff member designated to take their place | Yes | Yes | Not asked | s. 26(1) to (4) |
+| R10 | A staff member with first aid | Yes | Yes | Yes | s. 25(3) |
+| R11 | For each person under 18, staff or volunteer, their own adult at Level 2 or higher | Yes | Yes | Yes | s. 25(1.1), (1.2) |
+
+The share in R7 is rounded up, and each program is counted on its own. A parent volunteer isn't staff, so
+isn't counted either way.
+
+Where each is checked:
+
+- **The schedule** checks all four for each hour of the week, from the children's usual weeks and the
+  shifts. It lists when someone is missing, under "Who must be on duty".
+- **The tablet** shows R7, from the people signed in to the rooms. It says nothing about the other
+  three, because the supervisor or a first aider may be in the building without being signed in to a
+  room.
+- **The tablet's note on being alone** (R11): someone under 18, or new and without a record check or a
+  first certificate, may not have "unsupervised access" to children (ss. 25(1)(a), 25(2), 29(2) and
+  30.2(2)). When nobody signed in to a room may be alone, the tablet says that another staff member has to
+  supervise the room too. It is a note, not a breach, and doesn't say why: the reason is on the person's
+  page in the office.
+
+### A8. Each person's record
+
+The Staff page keeps these, with the date each is due. A credential that is missing, overdue or due
+within 30 days shows on the Staff and Inspection pages and on the organisation's dashboard.
+
+| What | Rule | Source |
+| --- | --- | --- |
+| Certificate | Every educator is certified at Level 1, 2 or 3; someone new gets Level 1 within 6 months | ss. 29(1), (2), 30(b), 30.1(b), 30.2 |
+| Certificate number or record | The centre keeps evidence of each certification | s. 23(1)(c) |
+| Supervisor's certificate | Level 3, in daycare and out-of-school care | s. 26(1), (3) |
+| Criminal record check with a vulnerable sector search | Dated at most 6 months before the first day, then every 3 years; someone new brings it within 8 weeks | s. 25(1)(a), (2) |
+| First aid | At least 1 in 2 educators | s. 25(1)(b) |
+| Age | An educator is 16 or older | s. 1 |
+
+"Educator" is what Alaga calls a primary staff member. The supervisor is counted apart, and other staff,
+such as a cook, need only the record check.
+
+### A9. Not checked
+
+Overnight care, from 12:01 to 5:00 AM, goes by the rest ratios (the province's 2021 summary). Alaga has no
+hours of its own for it: a room's rest period or the naps logged cover it.
 
 ## 2. The 20 situations
 
@@ -175,16 +218,29 @@ can live with, Alaga took it.
 7. **The supervisor at drop-off and pick-up** (A2): with 7 or more full-time staff needed, should the
    tablet let the supervisor be marked as counting, with the reason?
 8. **Two adults** (A6): counted for the whole building, not program by program.
+9. **1 in 3, 1 in 4 and 1 in 2** (A7, A8): rounded up, so 4 educators in daycare need 2 at Level 2, and 5
+   need 3 with first aid.
+10. **Who is counted for first aid** (A8): 1 in 2 of the educators, leaving the supervisor out of both
+    numbers.
+11. **When the next record check is due** (A8): three years after the last one. A check brought in during
+    the first 8 weeks counts from the first day instead, which is the earlier of the two readings.
+12. **A record check for someone under 18** (A8): asked for by their 18th birthday, or after 8 weeks if
+    that is later. The regulation's rule is written for adults and for someone new.
+13. **Being alone** (A7): the tablet's note goes by the record only during someone's first 6 months.
+    After that, a missing record is more likely one that nobody typed in, and the Staff page flags it.
 
 ## 4. What Alaga doesn't know
 
-- **Anyone's age among the staff.** A staff member of 16 or 17 counts toward a ratio, but isn't one of the
-  two adults (A6). Task 7 adds this.
+- **Who is under 18**, unless the Staff page has the day they turn 18. Without it, someone is taken to be
+  an adult.
+- **Who is in the building without a room** (A7). The tablet can't check that the supervisor, a first aider
+  or an under-18's supervisor is there, so only the schedule does.
 - **Volunteers whose main duty is childcare.** The handbook lets a volunteer be a primary staff member.
   Record such a person as an employee in Alaga; its "volunteer" never counts, except a parent in preschool
   care.
-- **An exemption for infants in mixed groups** (A5). There is nowhere to record one yet, so a centre that
-  has one sees the warning anyway.
+- **An exemption** for infants in mixed groups (A5), for the staff rules (s. 31), or for the record checks of
+  parent volunteers in preschool care (s. 25(2.1)). There is nowhere to record one yet, so a centre that has
+  one sees the warning anyway.
 - **A cook or office worker in the building.** The tablet counts the people signed in to a room. The
   schedule check does count them.
 - **The minutes of a transfer.** Moving children between rooms changes the groups at once.

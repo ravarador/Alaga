@@ -47,9 +47,22 @@ public sealed record ImmunizationState(ImmunizationAlert Alert, string Text)
 /// qualified medical practitioner gives medical reasons, on a form the Minister approves (checked on
 /// e-Laws, Dec 6, 2026). The regulation sets no dates itself, so the centre enters, from the
 /// record, when an updated one is due; Alaga suggests the next visit of Ontario's routine schedule.
+/// <para>
+/// Alberta asks for less: a child's record holds the health information the parent gives, "including
+/// the child's immunizations and allergies, if any" (Alta. Reg. 143/2008, Schedule 1, s. 22(1)(g), read
+/// Dec 22, 2026 in a copy current to September 30, 2025). So there nothing is missing or overdue, and
+/// there are no exemptions to record.
+/// </para>
 /// </summary>
 public static class ImmunizationRules
 {
+    /// <summary>Whether a child in the province needs a record or an exemption before they start, kept up to date: in Ontario (s. 35).</summary>
+    public static bool IsRequired(string province) => province == Provinces.Ontario;
+
+    /// <summary>What a centre in the province records: the exemptions, and attending school, answer Ontario's s. 35.</summary>
+    public static IReadOnlyList<ImmunizationStatus> StatusesIn(string province) =>
+        IsRequired(province) ? Enum.GetValues<ImmunizationStatus>() : [ImmunizationStatus.Record];
+
     /// <summary>How far ahead a due record shows as "due soon". Alaga's choice, not a rule.</summary>
     public const int DueSoonDays = 30;
 
@@ -72,15 +85,16 @@ public static class ImmunizationRules
         _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
     };
 
-    /// <summary>The day of the routine visit after the day a record was received, or null when the 4-year visit has passed.</summary>
+    /// <summary>The day of the routine visit after the day a record was received, or null when the 4-year visit has passed. Ontario's schedule, so for its centres only.</summary>
     public static DateOnly? SuggestedNextDue(DateOnly dateOfBirth, DateOnly receivedOn) =>
         VisitAgesInMonths.Select(months => dateOfBirth.AddMonths(months)).Cast<DateOnly?>().FirstOrDefault(day => day > receivedOn);
 
     /// <summary>What is wrong with a record to save, in the form's order, or nothing.</summary>
-    public static IReadOnlyList<string> Check(ImmunizationStatus status, DateOnly? receivedOn, DateOnly? nextDueOn, string? note, DateOnly today)
+    public static IReadOnlyList<string> Check(
+        ImmunizationStatus status, DateOnly? receivedOn, DateOnly? nextDueOn, string? note, DateOnly today, string province)
     {
         var problems = new List<string>();
-        if (!Enum.IsDefined(status))
+        if (!StatusesIn(province).Contains(status))
         {
             problems.Add(Words.Of("Choose what the centre received."));
         }
@@ -92,7 +106,11 @@ public static class ImmunizationRules
         {
             problems.Add(Words.Of("The day received can't be in the future."));
         }
-        if (nextDueOn is not null && status != ImmunizationStatus.Record)
+        if (nextDueOn is not null && !IsRequired(province))
+        {
+            problems.Add(Words.Of("Leave the update's day empty: none is due here."));
+        }
+        else if (nextDueOn is not null && status != ImmunizationStatus.Record)
         {
             problems.Add(Words.Of("Only an immunization record has an update due."));
         }
@@ -107,9 +125,15 @@ public static class ImmunizationRules
         return problems;
     }
 
-    /// <summary>A child's state from their latest record, if any, their first day and today.</summary>
-    public static ImmunizationState StateOf(ImmunizationRow? latest, DateOnly? startDate, DateOnly today)
+    /// <summary>A child's state from their latest record, if any, their first day, today and the centre's province.</summary>
+    public static ImmunizationState StateOf(ImmunizationRow? latest, DateOnly? startDate, DateOnly today, string province)
     {
+        if (!IsRequired(province))
+        {
+            return new(ImmunizationAlert.None, latest is null
+                ? Words.Of("Nothing on file. A child's record holds the immunization information the family gives, if any (Alta. Reg. 143/2008, Schedule 1, s. 22(1)(g)).")
+                : Words.Of("{0} received {1}.", Describe(latest.Status), Day(latest.ReceivedOn)));
+        }
         if (latest is null)
         {
             if (startDate is { } start && start > today)

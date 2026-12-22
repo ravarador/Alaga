@@ -7,7 +7,9 @@
 
 @* Milestone 1.1, task 4. Each centre's staff, what kind of staff they are and the qualification
    they hold, which the ratio guard uses from Milestone 1.2. Milestone 3.3, task 2: credentials
-   missing, overdue or due within 30 days are flagged on each row and counted for each centre. *@
+   missing, overdue or due within 30 days are flagged on each row and counted for each centre.
+   Alberta plan, tasks 5 and 7: the kinds of staff, qualifications and rules are those of the
+   centre's province. *@
 
 <PageTitle>@L["Staff"] · @Product.Name</PageTitle>
 <h1>@L["Staff"]</h1>
@@ -41,20 +43,24 @@ else
             }
             else
             {
-                <p data-testid="staff-summary">@(centre.Current.Count == 1 ? L["1 current staff member, {0} qualified.", centre.Qualified] : L["{0} current staff, {1} qualified.", centre.Current.Count, centre.Qualified])</p>
+                <p data-testid="staff-summary">@StaffService.SummaryText(centre)</p>
+                @foreach (var line in centre.Lines)
+                {
+                    <p class="@(line.IsProblem ? "credential-summary" : "muted")" role="@(line.IsProblem ? "note" : null)" data-testid="staffing-line">@line.Text</p>
+                }
                 @if (alerts.Count(a => a.CentreId == centre.CentreId) is var flagged and > 0)
                 {
                     <p class="credential-summary" role="note" data-testid="credential-summary">
                         @(flagged == 1 ? L["1 staff member has a credential missing, overdue or due within {0} days.", CredentialRules.DueSoonDays] : L["{0} staff members have a credential missing, overdue or due within {1} days.", flagged, CredentialRules.DueSoonDays])
                     </p>
                 }
-                <StaffTable Rows="centre.Current" OnChange="row => StartEditing(row)" Alerts="alertsByStaff" ShowCredentials="true" />
+                <StaffTable Rows="centre.Current" Province="@centre.Province" OnChange="row => StartEditing(row)" Alerts="alertsByStaff" ShowCredentials="true" />
             }
             @if (centre.Former.Count > 0)
             {
                 <details data-testid="former-staff">
                     <summary>@L["Former staff ({0})", centre.Former.Count]</summary>
-                    <StaffTable Rows="centre.Former" OnChange="row => StartEditing(row)" />
+                    <StaffTable Rows="centre.Former" Province="@centre.Province" OnChange="row => StartEditing(row)" />
                 </details>
             }
         </section>
@@ -68,7 +74,7 @@ else
             @if (centres.Count > 1)
             {
                 <label for="staff-centre">@L["Centre"]</label>
-                <InputSelect id="staff-centre" @bind-Value="Input.CentreId">
+                <InputSelect id="staff-centre" @bind-Value="Input.CentreId" @bind-Value:after="UseTheProvincesChoices">
                     @foreach (var centre in centres)
                     {
                         <option value="@centre.CentreId">@centre.CentreName</option>
@@ -82,24 +88,29 @@ else
 
             <label for="staff-kind">@L["Kind of staff"]</label>
             <InputSelect id="staff-kind" @bind-Value="Input.Kind">
-                @foreach (var kind in Enum.GetValues<StaffKind>())
+                @foreach (var kind in StaffService.KindsIn(FormProvince))
                 {
-                    <option value="@kind">@StaffService.KindText(kind)</option>
+                    <option value="@kind">@StaffService.KindText(kind, FormProvince)</option>
                 }
             </InputSelect>
 
             <label for="staff-qualification">@L["Qualification"]</label>
             <InputSelect id="staff-qualification" @bind-Value="Input.Qualification">
-                @foreach (var qualification in Enum.GetValues<StaffQualification>())
+                @foreach (var qualification in StaffService.QualificationsIn(FormProvince))
                 {
-                    <option value="@qualification">@StaffService.QualificationText(qualification)</option>
+                    <option value="@qualification">@StaffService.QualificationText(qualification, FormProvince)</option>
                 }
             </InputSelect>
 
             @if (Input.Qualification != StaffQualification.None)
             {
-                <label for="staff-reference">@(Input.Qualification == StaffQualification.RegisteredEarlyChildhoodEducator ? L["College registration number"] : L["Reference"]) <span class="optional">@L["(optional)"]</span></label>
+                <label for="staff-reference">@StaffService.ReferenceText(Input.Qualification) <span class="optional">@L["(optional)"]</span></label>
                 <InputText id="staff-reference" @bind-Value="Input.QualificationReference" autocomplete="off" />
+            }
+
+            @if (StaffService.CanStandIn(Input.Kind, FormProvince))
+            {
+                <label class="check"><InputCheckbox id="staff-stands-in" @bind-Value="Input.StandsInForSupervisor" /> @L["Takes the program supervisor's place while they are away"]</label>
             }
 
             <label for="staff-phone">@L["Phone"] <span class="optional">@L["(optional)"]</span></label>
@@ -113,6 +124,12 @@ else
 
             <label for="staff-end">@L["Last day"] <span class="optional">@L["(once they leave)"]</span></label>
             <InputDate id="staff-end" @bind-Value="Input.EndDate" />
+
+            @if (StaffService.AsksWhoIsOnDuty(FormProvince))
+            {
+                <label for="staff-eighteen">@L["Turns 18 on"] <span class="optional">@L["(only for someone under 18)"]</span></label>
+                <InputDate id="staff-eighteen" @bind-Value="Input.TurnsEighteenOn" />
+            }
 
             <div class="actions">
                 <button type="submit" disabled="@busy">@(editingId is null ? L["Add staff member"] : L["Save changes"])</button>
@@ -137,6 +154,26 @@ else
 
     private StaffForm Input { get; set; } = new();
 
+    /// <summary>The province of the centre chosen in the form.</summary>
+    private string FormProvince => centres?.FirstOrDefault(c => c.CentreId == Input.CentreId)?.Province ?? Provinces.Ontario;
+
+    /// <summary>
+    /// When the chosen centre is in another province, a kind of staff or a qualification that province
+    /// doesn't have goes back to the first choice, so the form never shows one that isn't offered.
+    /// </summary>
+    private void UseTheProvincesChoices()
+    {
+        if (!StaffService.KindsIn(FormProvince).Contains(Input.Kind))
+        {
+            Input.Kind = StaffKind.Employee;
+        }
+        if (!StaffService.QualificationsIn(FormProvince).Contains(Input.Qualification))
+        {
+            Input.Qualification = StaffQualification.None;
+            Input.QualificationReference = null;
+        }
+    }
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
@@ -147,6 +184,7 @@ else
         if (centres.Count > 0 && !centres.Any(c => c.CentreId == Input.CentreId))
         {
             Input.CentreId = centres[0].CentreId;
+            UseTheProvincesChoices();
         }
     }
 
@@ -167,6 +205,8 @@ else
             QualificationReference = row.QualificationReference,
             StartDate = row.StartDate,
             EndDate = row.EndDate,
+            TurnsEighteenOn = row.TurnsEighteenOn,
+            StandsInForSupervisor = row.StandsInForSupervisor,
         };
     }
 
@@ -187,7 +227,7 @@ else
         {
             var input = new StaffInput(
                 Input.CentreId, Input.FullName, Input.Phone, Input.Email, Input.Kind, Input.Qualification,
-                Input.QualificationReference, Input.StartDate, Input.EndDate);
+                Input.QualificationReference, Input.StartDate, Input.EndDate, Input.TurnsEighteenOn, Input.StandsInForSupervisor);
             if (editingId is { } id)
             {
                 await StaffData.UpdateAsync(id, input);
@@ -233,5 +273,9 @@ else
         public DateOnly? StartDate { get; set; }
 
         public DateOnly? EndDate { get; set; }
+
+        public DateOnly? TurnsEighteenOn { get; set; }
+
+        public bool StandsInForSupervisor { get; set; }
     }
 }

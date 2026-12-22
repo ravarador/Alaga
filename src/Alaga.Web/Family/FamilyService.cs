@@ -14,7 +14,7 @@ namespace Alaga.Web.Family;
 public sealed record FamilyChild(
     Guid Id, string DisplayName, string FirstName, string LastName, string AgeText, DateOnly DateOfBirth, DateOnly? StartDate,
     string CentreName, string? RoomName, string Relationship, string? PhotoUrl,
-    IReadOnlyList<HealthBadge> Badges, IReadOnlyList<AlertRow> Alerts);
+    IReadOnlyList<HealthBadge> Badges, IReadOnlyList<AlertRow> Alerts, string Province);
 
 /// <summary>One day's daily report as a child's guardians see it once it was sent (Milestone 1.3, task 4).</summary>
 public sealed record FamilyReport(
@@ -384,6 +384,6 @@ public sealed class FamilyService(
             child.Centre.Name, child.Room?.Name, link.Relationship,
             photoLinks.For(currentUser.User, child.OrganisationId, child.ProfilePhotoId),
             ChildrenService.BadgesFor(alerts.Select(a => (a.Name, a.IsSevere, a.Kind))),
-            alerts);
+            alerts, child.Centre.Province);
     }
 }

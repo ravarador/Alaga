@@ -49,6 +49,16 @@ public class RatioRule
     public int QualifiedStaffOf { get; set; }
 
     /// <summary>
+    /// Where the share goes by who is on duty (<see cref="RulePack.OnDutyRules"/>), the time of day it
+    /// starts to apply, in the centre's time, or null when it applies all day. Alberta's day care:
+    /// 8:30 AM (Alta. Reg. 143/2008, Schedule 1, s. 30(a)).
+    /// </summary>
+    public TimeOnly? QualifiedStartsAt { get; set; }
+
+    /// <summary>...and when it stops: 4:30 PM.</summary>
+    public TimeOnly? QualifiedEndsAt { get; set; }
+
+    /// <summary>
     /// The staff side of the lowest reduced ratio the group may drop to in a reduced-ratio window
     /// (O. Reg. 137/15, s. 8(4); ratio-spec R5), or null when the group is never reduced. The
     /// manual gives toddler 1:8, preschool 1:12, kindergarten 1:20, primary/junior school age 1:23,

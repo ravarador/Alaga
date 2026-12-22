@@ -29,7 +29,8 @@ public sealed record ClosedWaitlistEntry(
     Guid Id, string ChildName, string ParentName, DateTimeOffset ReceivedAt, DateTimeOffset ClosedAt, string Reason, string ClosedBy);
 
 /// <summary>A centre's waitlist: the groups in age order, the children taken off it, and its written policy.</summary>
-public sealed record Waitlist(IReadOnlyList<WaitlistGroup> Groups, IReadOnlyList<ClosedWaitlistEntry> Closed, string? Policy, DateOnly Today);
+public sealed record Waitlist(
+    IReadOnlyList<WaitlistGroup> Groups, IReadOnlyList<ClosedWaitlistEntry> Closed, string? Policy, DateOnly Today, string Province);
 
 /// <summary>
 /// What the family's link shows: the centre, the start date they asked for, and the child's place.
@@ -56,6 +57,18 @@ public sealed record WaitlistPosition(
 /// </summary>
 public static class WaitlistRules
 {
+    /// <summary>
+    /// Whether the province has a centre write its waitlist policy down: Ontario does (O. Reg. 137/15,
+    /// s. 75.1(2)). No rule on waitlists was found in Alberta's Child Care Licensing Handbook (September
+    /// 2025), so there the policy is the centre's choice.
+    /// </summary>
+    public static bool NeedsPolicy(string province) => province == Provinces.Ontario;
+
+    /// <summary>What the policy is for, above the box it is written in.</summary>
+    public static string PolicyHint(string province) => NeedsPolicy(province)
+        ? Words.Of("Ontario requires a written policy that explains how you decide the order of offers from your waitlist, and lets families see their child's place while keeping everyone's details private (O. Reg. 137/15, s. 75.1(2)). Families see this text on the inquiry form and on their waitlist link. Say whether siblings or staff members' children go first, and that being on the waitlist costs nothing.")
+        : Words.Of("Explain how you decide the order of offers from your waitlist, such as whether siblings or staff members' children go first. Families see this text on the inquiry form and on their waitlist link.");
+
     /// <summary>The age group a child waits in, or null when none covers them on <paramref name="start"/>.</summary>
     public static AgeGroup? AgeGroupFor(IEnumerable<RatioRule> rules, DateOnly born, DateOnly start)
     {
@@ -186,7 +199,7 @@ public sealed class WaitlistService(
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
         if (centre is null)
         {
-            return new Waitlist([], [], null, DateOnly.MinValue);
+            return new Waitlist([], [], null, DateOnly.MinValue, "");
         }
         var zone = CentreTime.Zone(centre.TimeZoneId);
         var inquiries = await db.Inquiries.AsNoTracking().Where(i => i.CentreId == centreId).ToListAsync(cancellationToken);
@@ -204,7 +217,8 @@ public sealed class WaitlistService(
                 i.Id, $"{i.ChildFirstName} {i.ChildLastName}", i.ParentName, TimeZoneInfo.ConvertTime(i.ReceivedAtUtc, zone),
                 TimeZoneInfo.ConvertTime(i.ClosedAtUtc!.Value, zone), i.ClosedReason!, i.ClosedByName!))
             .ToList();
-        return new Waitlist(groups, closed, centre.WaitlistPolicy, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime));
+        return new Waitlist(groups, closed, centre.WaitlistPolicy,
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime), centre.Province);
     }
 
     /// <summary>Gives a waiting child a priority, or takes it away with <see cref="WaitlistPriority.None"/>.</summary>

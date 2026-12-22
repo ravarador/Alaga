@@ -111,7 +111,7 @@ else
                                             <label for="hours-closes">@L["Closes"]</label>
                                             <InputDate id="hours-closes" Type="InputDateType.Time" @bind-Value="Hours.ClosesAt" />
                                         }
-                                        <p class="hint">@L["The same hours every day the centre is open. Reduced ratios at arrival and departure follow them."]</p>
+                                        <p class="hint">@ProvinceTexts.OpeningHours(centre.Province)</p>
                                         <div class="actions">
                                             <button type="submit" disabled="@busy">@L["Save hours"]</button>
                                             <button type="button" class="secondary" @onclick="() => hoursCentreId = null">@L["Cancel"]</button>

@@ -58,8 +58,12 @@ public static class AuditWords
     private static readonly HashSet<string> QuietWhenEmpty = new(StringComparer.Ordinal)
     {
         "ProfilePhotoId", "RestPeriodStartsAt", "RestPeriodMinutes", "OpensAt", "ClosesAt",
-        "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes", "WaitlistPolicy",
+        "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes", "WaitlistPolicy", "TurnsEighteenOn",
     };
+
+    // Yes-or-no settings that only some centres' staff have (Alberta): a "no" on an added row says
+    // nothing about it.
+    private static readonly HashSet<string> QuietWhenNo = new(StringComparer.Ordinal) { "StandsInForSupervisor" };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
     {
@@ -87,6 +91,8 @@ public static class AuditWords
         ["Qualification"] = "Qualification",
         ["QualificationReference"] = "Registration number or reference",
         ["EndDate"] = "Last day",
+        ["TurnsEighteenOn"] = "Turns 18 on",
+        ["StandsInForSupervisor"] = "Takes the supervisor's place",
         ["ProfilePhotoId"] = "Photo",
         ["TimeZoneId"] = "Time zone",
         ["OpensAt"] = "Opens",
@@ -148,10 +154,12 @@ public static class AuditWords
     /// <summary>
     /// The summary and details for one entry. <paramref name="currentName"/> names the row when the
     /// change itself doesn't, for example a room whose capacity changed. Times in the details are in
-    /// <paramref name="zone"/>, the centre's; Eastern time when none is given.
+    /// <paramref name="zone"/>, the centre's; Eastern time when none is given. A word that differs
+    /// from one province to another, such as a kind of staff, is the one of <paramref name="province"/>,
+    /// the centre's; Ontario's when none is given.
     /// </summary>
     public static (string Summary, IReadOnlyList<string> Details) Describe(
-        string entityType, AuditAction action, string changesJson, string? currentName, TimeZoneInfo? zone = null)
+        string entityType, AuditAction action, string changesJson, string? currentName, TimeZoneInfo? zone = null, string province = Provinces.Ontario)
     {
         zone ??= Alaga.Shared.DisplayTime.DefaultTimeZone;
         var changes = Parse(changesJson);
@@ -370,11 +378,11 @@ public static class AuditWords
                 var observationDetails = new List<string>();
                 if (int.TryParse(Value(changes, "Foundations", "new"), out var foundations) && foundations > 0)
                 {
-                    observationDetails.Add(Words.Of("Foundations: {0}", Alaga.Shared.Observations.ObservationRules.List((LearningFoundation)foundations)));
+                    observationDetails.Add(FoundationsOf((LearningFoundation)foundations, province));
                 }
                 else if (Enum.TryParse<LearningFoundation>(Value(changes, "Foundations", "new"), out var named) && named != LearningFoundation.None)
                 {
-                    observationDetails.Add(Words.Of("Foundations: {0}", Alaga.Shared.Observations.ObservationRules.List(named)));
+                    observationDetails.Add(FoundationsOf(named, province));
                 }
                 if (Value(changes, "SharedWithFamily", "new") == "true")
                 {
@@ -400,11 +408,11 @@ public static class AuditWords
             }
             if (int.TryParse(Value(changes, "Foundations", side), out var plannedFoundations) && plannedFoundations > 0)
             {
-                activityDetails.Add(Words.Of("Foundations: {0}", Alaga.Shared.Observations.ObservationRules.List((LearningFoundation)plannedFoundations)));
+                activityDetails.Add(FoundationsOf((LearningFoundation)plannedFoundations, province));
             }
             else if (Enum.TryParse<LearningFoundation>(Value(changes, "Foundations", side), out var plannedNamed) && plannedNamed != LearningFoundation.None)
             {
-                activityDetails.Add(Words.Of("Foundations: {0}", Alaga.Shared.Observations.ObservationRules.List(plannedNamed)));
+                activityDetails.Add(FoundationsOf(plannedNamed, province));
             }
             if (action == AuditAction.Modified && Value(changes, "DoneAtUtc", "new") is not null)
             {
@@ -665,7 +673,7 @@ public static class AuditWords
             var credentialDetails = new List<string>();
             if (Enum.TryParse<StaffCredentialKind>(Value(changes, "Kind", "new"), out var credentialKind))
             {
-                credentialDetails.Add(Alaga.Web.Staff.CredentialRules.Describe(credentialKind));
+                credentialDetails.Add(Alaga.Web.Staff.CredentialRules.Describe(credentialKind, province));
                 if (Value(changes, "IssuedOn", "new") is { } issuedOn)
                 {
                     credentialDetails.Add(Words.Of("{0}: {1}", Alaga.Web.Staff.CredentialRules.IssuedLabel(credentialKind), issuedOn));
@@ -708,7 +716,7 @@ public static class AuditWords
         // "Added room Busy Bees": the verb comes first, the thing and its name after.
         var summary = name is null
             ? Words.Of(verb + " {0}", Words.Of(thing))
-            : Words.Of(verb + " {0} {1}", Words.Of(thing), Show(name, nameField));
+            : Words.Of(verb + " {0} {1}", Words.Of(thing), Show(name, nameField, province));
 
         var details = new List<string>();
         if (action == AuditAction.Modified)
@@ -747,7 +755,7 @@ public static class AuditWords
                     continue;
                 }
                 var label = Fields.GetValueOrDefault(field, field);
-                details.Add(Words.Of("{0}: {1} → {2}", Words.Of(label), Show(values.GetValueOrDefault("old"), field), Show(values.GetValueOrDefault("new"), field)));
+                details.Add(Words.Of("{0}: {1} → {2}", Words.Of(label), Show(values.GetValueOrDefault("old"), field, province), Show(values.GetValueOrDefault("new"), field, province)));
             }
         }
         else
@@ -756,12 +764,12 @@ public static class AuditWords
             {
                 if (Hidden.Contains(field) || field == nameField
                     || (QuietWhenEmpty.Contains(field) && values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new") is null)
-                    || (EmailSettings.Contains(field) && values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new") is null or "false"))
+                    || ((EmailSettings.Contains(field) || QuietWhenNo.Contains(field)) && values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new") is null or "false"))
                 {
                     continue;
                 }
                 var label = Fields.GetValueOrDefault(field, field);
-                details.Add(Words.Of("{0}: {1}", Words.Of(label), Show(values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new"), field)));
+                details.Add(Words.Of("{0}: {1}", Words.Of(label), Show(values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new"), field, province)));
             }
         }
 
@@ -1103,7 +1111,13 @@ public static class AuditWords
         return Guid.TryParse(value, out var id) ? id : null;
     }
 
-    private static string Show(string? value, string field) => value switch
+    /// <summary>"Foundations: Belonging, Expression", or "Flight goals: Play and playfulness".</summary>
+    private static string FoundationsOf(LearningFoundation foundations, string province) =>
+        province == Provinces.Alberta
+            ? Words.Of("Flight goals: {0}", Alaga.Shared.Observations.ObservationRules.List(foundations))
+            : Words.Of("Foundations: {0}", Alaga.Shared.Observations.ObservationRules.List(foundations));
+
+    private static string Show(string? value, string field, string province) => value switch
     {
         null => Words.Of("[audit value] none"),
         // The id names a file only staff can open; the log says a photo was set, not which.
@@ -1116,13 +1130,13 @@ public static class AuditWords
         _ when field == "Meal" && Enum.TryParse<Alaga.Ratios.MealKind>(value, out var meal) => Alaga.Shared.Reports.ReportWords.Meal(meal),
         _ when field == "Date" && DateOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var date) => Dates.Format(date, "dddd, MMMM d, yyyy"),
         _ when field == "Kind" && Enum.TryParse<HealthAlertKind>(value, out var kind) => Children.ChildrenService.KindText(kind),
-        _ when field == "Kind" && Enum.TryParse<StaffKind>(value, out var staffKind) => Staff.StaffService.KindText(staffKind),
-        _ when field == "Qualification" && Enum.TryParse<StaffQualification>(value, out var qualification) => Staff.StaffService.QualificationText(qualification),
+        _ when field == "Kind" && Enum.TryParse<StaffKind>(value, out var staffKind) => Staff.StaffService.KindText(staffKind, province),
+        _ when field == "Qualification" && Enum.TryParse<StaffQualification>(value, out var qualification) => Staff.StaffService.QualificationText(qualification, province),
         _ when field == "Pickup" && Enum.TryParse<PickupPermission>(value, out var pickup) => Children.ChildrenService.PickupText(pickup),
         "true" when EmailSettings.Contains(field) => Words.Of("[audit value] off"),
         "false" when EmailSettings.Contains(field) => Words.Of("[audit value] on"),
-        "true" when field.StartsWith("Is", StringComparison.Ordinal) => Words.Of("[audit value] yes"),
-        "false" when field.StartsWith("Is", StringComparison.Ordinal) => Words.Of("[audit value] no"),
+        "true" when field.StartsWith("Is", StringComparison.Ordinal) || QuietWhenNo.Contains(field) => Words.Of("[audit value] yes"),
+        "false" when field.StartsWith("Is", StringComparison.Ordinal) || QuietWhenNo.Contains(field) => Words.Of("[audit value] no"),
         _ => value,
     };
 
@@ -1188,17 +1202,18 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         var centres = AuditLogAccess.CentresFor(currentUser.User);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
-        // Each line's times are in the time zone of the centre it is about. A line about none, such
-        // as the organisation's name, uses the oldest centre's. Most organisations have one zone,
-        // and then no line's centre needs looking up for it.
-        var zones = await db.Centres.AsNoTracking()
+        // Each line's times are in the time zone of the centre it is about, and its words are those
+        // of the centre's province. A line about no centre, such as the organisation's name, uses the
+        // oldest centre's. Most organisations have one zone and one province, and then no line's
+        // centre needs looking up for them.
+        var places = await db.Centres.AsNoTracking()
             .OrderBy(c => c.CreatedAtUtc).ThenBy(c => c.Name)
-            .Select(c => new { c.Id, c.TimeZoneId })
+            .Select(c => new { c.Id, c.TimeZoneId, c.Province })
             .ToListAsync(cancellationToken);
-        var usualZone = zones.Count > 0 ? CentreTime.Zone(zones[0].TimeZoneId) : Alaga.Shared.DisplayTime.DefaultTimeZone;
-        var zoneIds = zones.ToDictionary(c => c.Id, c => c.TimeZoneId);
-        var everyCentre = zoneIds.Keys.ToHashSet();
-        var severalZones = zoneIds.Values.Distinct().Count() > 1;
+        var usual = places.Count > 0 ? (places[0].TimeZoneId, places[0].Province) : (null, Provinces.Ontario);
+        var placeOf = places.ToDictionary(c => c.Id, c => (TimeZoneId: (string?)c.TimeZoneId, c.Province));
+        var everyCentre = placeOf.Keys.ToHashSet();
+        var severalPlaces = placeOf.Values.Distinct().Count() > 1;
 
         var lines = new List<AuditLine>();
         var cursor = beforeId;
@@ -1226,12 +1241,14 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 {
                     return (lines, true);
                 }
-                if (centres is null && severalZones)
+                if (centres is null && severalPlaces)
                 {
                     centre = await CentreOfAsync(db, entry, everyCentre, cancellationToken);
                 }
-                var zone = centre is { } about && zoneIds.TryGetValue(about, out var zoneId) ? CentreTime.Zone(zoneId) : usualZone;
-                var (summary, details) = AuditWords.Describe(entry.EntityType, entry.Action, entry.Changes, names.GetValueOrDefault((entry.EntityType, entry.EntityId)), zone);
+                var (zoneId, province) = centre is { } about && placeOf.TryGetValue(about, out var place) ? place : usual;
+                var zone = zoneId is null ? Alaga.Shared.DisplayTime.DefaultTimeZone : CentreTime.Zone(zoneId);
+                var (summary, details) = AuditWords.Describe(
+                    entry.EntityType, entry.Action, entry.Changes, names.GetValueOrDefault((entry.EntityType, entry.EntityId)), zone, province);
                 lines.Add(new AuditLine(entry.Id, entry.OccurredAtUtc, AuditWords.Who(entry.ActorName), summary, details, zone));
             }
             cursor = batch[^1].Id;

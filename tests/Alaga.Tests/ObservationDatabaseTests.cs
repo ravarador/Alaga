@@ -103,13 +103,15 @@ public class ObservationDatabaseTests(AspireAppFixture fixture)
             await system.SaveChangesAsync();
         }
         Assert.Null(Assert.Single((await educator.ForChildAsync(place.Ava.Id))!.Observations).PhotoUrl);
-        // The database refuses an observation without a foundation.
+        // The database refuses a tag that is on no province's list. Whether one is needed at all is
+        // the province's rule, checked above for Ontario.
         db.Observations.Add(new Observation
         {
             Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, CentreId = place.Centre.Id, ObservedOn = Today, Text = "Text",
-            Foundations = LearningFoundation.None, RecordedAtUtc = DateTimeOffset.UtcNow, RecordedByName = "Test",
+            Foundations = (LearningFoundation)128, RecordedAtUtc = DateTimeOffset.UtcNow, RecordedByName = "Test",
         });
-        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        var refused = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains("CK_Observations_Foundations", refused.InnerException?.Message);
     }
 
     [Fact]

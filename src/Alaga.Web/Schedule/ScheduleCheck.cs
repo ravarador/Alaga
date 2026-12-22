@@ -1,5 +1,6 @@
 using System.Globalization;
 using Alaga.Data.Entities;
+using Alaga.Data.Rules;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
 using Alaga.Shared.Classroom;
@@ -13,8 +14,22 @@ public sealed record CheckRoom(Guid Id, string Name, AgeGroup AgeGroup, int Lice
 /// <summary>A child expected at the centre, for the schedule's ratio check: their room, age and usual week.</summary>
 public sealed record CheckChild(string Name, Guid? RoomId, DateOnly DateOfBirth, DateOnly? StartDate, IReadOnlyList<UsualWeekRow> Weeks);
 
-/// <summary>A planned shift, for the schedule's ratio check, with what the staff member is for counting.</summary>
-public sealed record CheckShift(string Name, StaffKind Kind, bool IsQualified, Guid? RoomId, DateOnly Day, TimeOnly StartsAt, TimeOnly EndsAt);
+/// <summary>
+/// A planned shift, for the schedule's ratio check, with what the staff member is for counting and,
+/// where the rules ask who is on duty (Alberta), whether they are an adult that day, hold a valid first
+/// aid certificate then, and are the supervisor or take their place (<see cref="PersonOnDuty"/>).
+/// </summary>
+public sealed record CheckShift(
+    string Name, StaffKind Kind, bool IsQualified, Guid? RoomId, DateOnly Day, TimeOnly StartsAt, TimeOnly EndsAt,
+    bool IsAdult = true, bool HasFirstAid = false, bool Supervises = false)
+{
+    /// <summary>What they are for counting, or null for other staff, such as a cook.</summary>
+    public AdultKind? CountsAs => Kind == StaffKind.Other ? null : Alaga.Web.Classroom.ServerClassroomStore.AdultKindOf(Kind);
+
+    public bool Covers(DateOnly day, TimeOnly at) => Day == day && StartsAt <= at && at < EndsAt;
+
+    public PersonOnDuty OnDuty => new(CountsAs, IsQualified, IsAdult, HasFirstAid, Supervises);
+}
 
 /// <summary>
 /// One hour of a room on a day: the most children expected in it, the fewest staff scheduled who
@@ -32,10 +47,60 @@ public sealed record HourCheck(TimeOnly From, TimeOnly To, int Children, int Cou
 /// <summary>A room's hours on a day.</summary>
 public sealed record RoomDayCheck(Guid RoomId, string RoomName, IReadOnlyList<HourCheck> Hours);
 
-/// <summary>A day of the schedule, checked: each room's hours and the whole centre's (the minimum adults on the premises).</summary>
-public sealed record DayCheck(DateOnly Day, IReadOnlyList<RoomDayCheck> Rooms, IReadOnlyList<HourCheck> Premises)
+/// <summary>
+/// One of the rules about who has to be on duty (<see cref="StaffingGuard"/>), hour by hour. An hour
+/// the rule doesn't apply to, with no children expected for example, is null.
+/// </summary>
+public sealed record StaffingDayCheck(string Name, IReadOnlyList<StaffingHour?> Hours);
+
+/// <summary>An hour of such a rule, at the point in it that comes closest to breaking it: how many scheduled meet the rule, how many must, and why it breaks.</summary>
+public sealed record StaffingHour(int Have, int Needed, Finding? Finding)
 {
-    public bool Breaks => Rooms.Any(r => r.Hours.Any(h => h.Breaks)) || Premises.Any(h => h.Breaks);
+    public bool Breaks => Finding is not null;
+}
+
+/// <summary>A stretch of a day when someone who has to be on duty isn't scheduled.</summary>
+public sealed record StaffingGap(TimeOnly From, TimeOnly To, string Problem);
+
+/// <summary>
+/// A day of the schedule, checked: each room's hours and the whole centre's (the minimum adults on the
+/// premises), and, where the rules have them (Alberta), who has to be on duty.
+/// </summary>
+public sealed record DayCheck(DateOnly Day, IReadOnlyList<RoomDayCheck> Rooms, IReadOnlyList<HourCheck> Premises, IReadOnlyList<StaffingDayCheck> Staffing)
+{
+    public bool Breaks => Rooms.Any(r => r.Hours.Any(h => h.Breaks)) || Premises.Any(h => h.Breaks) || Staffing.Any(s => s.Hours.Any(h => h is { Breaks: true }));
+
+    /// <summary>The hours someone is missing, one after the other with the same problem as one stretch, in the order of the day.</summary>
+    public IReadOnlyList<StaffingGap> StaffingGaps
+    {
+        get
+        {
+            var gaps = new List<StaffingGap>();
+            foreach (var rule in Staffing)
+            {
+                StaffingGap? open = null;
+                for (var i = 0; i < rule.Hours.Count; i++)
+                {
+                    var problem = rule.Hours[i]?.Finding?.Text;
+                    if (open is not null && problem == open.Problem)
+                    {
+                        open = open with { To = Premises[i].To };
+                        continue;
+                    }
+                    if (open is not null)
+                    {
+                        gaps.Add(open);
+                    }
+                    open = problem is null ? null : new StaffingGap(Premises[i].From, Premises[i].To, problem);
+                }
+                if (open is not null)
+                {
+                    gaps.Add(open);
+                }
+            }
+            return gaps.OrderBy(g => g.From).ToList();
+        }
+    }
 }
 
 /// <summary>
@@ -46,7 +111,8 @@ public sealed record DayCheck(DateOnly Day, IReadOnlyList<RoomDayCheck> Rooms, I
 /// everyone on shift who counts as one, in a room or not. Each hour is checked every 15 minutes, so a
 /// shift ending at 3:30 shows in the 3 PM hour. Breaks aren't placed in the day, so a person on
 /// break still counts: covering breaks is the centre's to plan. A plan can't know who will nap
-/// when, so in Alberta it goes by the rooms' rest periods alone.
+/// when, so in Alberta it goes by the rooms' rest periods alone. Alberta also has rules about who
+/// is on duty (<see cref="StaffingGuard"/>): everyone on shift is, in a room or not.
 /// </summary>
 public static class ScheduleCheck
 {
@@ -90,8 +156,8 @@ public static class ScheduleCheck
                         .Select(x => new ChildInRoom(x.Child.Name, ClassroomState.AgeInMonths(x.Child.DateOfBirth, day)))
                         .ToList();
                     var adults = today
-                        .Where(s => s.RoomId == room.Id && s.StartsAt <= at && at < s.EndsAt && s.Kind != StaffKind.Other)
-                        .Select(s => new AdultInRoom(s.Name, Alaga.Web.Classroom.ServerClassroomStore.AdultKindOf(s.Kind), s.IsQualified))
+                        .Where(s => s.RoomId == room.Id && s.Covers(day, at) && s.CountsAs is not null)
+                        .Select(s => new AdultInRoom(s.Name, s.CountsAs!.Value, s.IsQualified))
                         .ToList();
                     var verdict = RatioGuard.Check(
                         new RoomNow(
@@ -122,8 +188,7 @@ public static class ScheduleCheck
                 var present = expected.Where(x => x.Child.RoomId is not null && UsualWeekRules.ExpectedAt(x.Week!, day, at)).ToList();
                 var infants = present.Count(x => infantRooms.Contains(x.Child.RoomId!.Value));
                 var parentsCount = present.All(x => parentRooms.Contains(x.Child.RoomId!.Value));
-                var adults = today.Count(s => s.StartsAt <= at && at < s.EndsAt
-                    && RatioGuard.CountsOnPremises(s.Kind == StaffKind.Other ? null : Alaga.Web.Classroom.ServerClassroomStore.AdultKindOf(s.Kind), parentsCount, rules));
+                var adults = RatioGuard.AdultsOnPremises(today.Where(s => s.Covers(day, at)).Select(s => (s.CountsAs, s.IsAdult)), parentsCount, rules);
                 var verdict = RatioGuard.CheckPremises(infants, present.Count - infants, adults, rules);
                 most = (Math.Max(most.Children, present.Count), Math.Min(most.Adults, adults), Math.Max(most.Required, verdict.AdultsRequired));
                 if (problem is null && verdict.Finding is { } finding)
@@ -133,7 +198,68 @@ public static class ScheduleCheck
             }
             premises.Add(new HourCheck(from, to, most.Children, most.Adults == int.MaxValue ? 0 : most.Adults, most.Required, problem));
         }
-        return new DayCheck(day, roomChecks, premises);
+        return new DayCheck(day, roomChecks, premises, rules.OnDutyRules ? Staffing(day, opens, closes, rooms, expected, today, rules) : []);
+    }
+
+    /// <summary>
+    /// The rules about who has to be on duty: the share of qualified staff in each program the rooms
+    /// run, the supervisor or someone in their place, someone with first aid, and an adult for
+    /// each person under 18 when anyone that young has a shift.
+    /// </summary>
+    private static List<StaffingDayCheck> Staffing(
+        DateOnly day, TimeOnly opens, TimeOnly closes, IReadOnlyList<CheckRoom> rooms,
+        IReadOnlyList<(CheckChild Child, UsualWeekRow? Week)> expected, IReadOnlyList<CheckShift> today, GuardRules rules)
+    {
+        var programOf = rooms.ToDictionary(r => r.Id, r => AgeGroups.ProgramOf(r.AgeGroup));
+        var ruleOf = rooms.ToDictionary(r => r.Id, r => rules.For(r.AgeGroup));
+        var sizes = rooms.Select(r => (r.AgeGroup, r.LicensedCapacity)).ToList();
+        // R4 again: whether the supervisor counts toward a room's ratio, so is one of its program's staff.
+        var supervisorCounts = rooms.ToDictionary(r => r.Id,
+            r => ruleOf[r.Id].SupervisorAlwaysCounts || RatioGuard.FullTimeStaffNeeded(r.AgeGroup, sizes, rules) < rules.SupervisorHalfDayBelow);
+        var programs = programOf.Values.OfType<CareProgram>().Distinct().Order().ToList();
+
+        // Everyone at the centre at a moment: the children expected, by program, and the people on shift.
+        (Dictionary<CareProgram, int> Children, List<CheckShift> Shifts) Now(TimeOnly at) =>
+            (expected
+                .Where(x => x.Child.RoomId is { } room && programOf.GetValueOrDefault(room) is not null && UsualWeekRules.ExpectedAt(x.Week!, day, at))
+                .GroupBy(x => programOf[x.Child.RoomId!.Value]!.Value)
+                .ToDictionary(g => g.Key, g => g.Count()),
+             today.Where(s => s.Covers(day, at)).ToList());
+
+        StaffingVerdict? Share(CareProgram program, (Dictionary<CareProgram, int> Children, List<CheckShift> Shifts) now, TimeOnly at) =>
+            now.Children.ContainsKey(program)
+                ? StaffingGuard.QualifiedShare(
+                    program,
+                    now.Shifts
+                        .Where(s => s.RoomId is { } room && programOf.GetValueOrDefault(room) == program && s.CountsAs is { } kind
+                            && RatioGuard.Counts(kind, supervisorCounts[room], ruleOf[room].ParentVolunteersCount))
+                        .Select(s => s.OnDuty),
+                    at, rules)
+                : null;
+
+        StaffingDayCheck Row(string name, Func<(Dictionary<CareProgram, int> Children, List<CheckShift> Shifts), TimeOnly, StaffingVerdict?> check) =>
+            new(name, Windows(opens, closes)
+                .Select(w => Points(w.From, w.To)
+                    .Select(at => check(Now(at), at))
+                    .OfType<StaffingVerdict>()
+                    .OrderBy(v => v.Have - v.Needed)
+                    .Select(v => new StaffingHour(v.Have, v.Needed, v.Finding))
+                    .FirstOrDefault())
+                .ToList());
+
+        var checks = programs
+            .Select(program => Row(Words.Of("{0}: Level 2 or higher", AgeGroupNames.Program(program)), (now, at) => Share(program, now, at)))
+            .ToList();
+        if (programs.Any(p => p is CareProgram.DayCare or CareProgram.OutOfSchoolCare))
+        {
+            checks.Add(Row(Words.Of("Supervisor, or someone in their place"), (now, _) => StaffingGuard.Supervisor(now.Children.Keys, now.Shifts.Select(s => s.OnDuty), rules)));
+        }
+        checks.Add(Row(Words.Of("First aid"), (now, _) => StaffingGuard.FirstAid(now.Children.Values.Sum(), now.Shifts.Select(s => s.OnDuty), rules)));
+        if (today.Any(s => !s.IsAdult))
+        {
+            checks.Add(Row(Words.Of("An adult at Level 2 or higher for each person under 18"), (now, _) => StaffingGuard.UnderEighteen(now.Children.Values.Sum(), now.Shifts.Select(s => s.OnDuty), rules)));
+        }
+        return checks;
     }
 
     /// <summary>The hours checked: the opening hours, or 7 AM to 6 PM for a centre with none set, or the whole day when open 24 hours.</summary>

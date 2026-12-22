@@ -33,8 +33,9 @@ public sealed record TakingPartChild(Guid Id, string Name);
 /// <summary>One day of a room's week and what is planned for it.</summary>
 public sealed record PlannerDay(DateOnly Day, IReadOnlyList<PlannedActivityRow> Activities);
 
-/// <summary>A room's week, Monday to Friday, and the day today at the centre.</summary>
-public sealed record PlannerWeek(Guid RoomId, string RoomName, string CentreName, DateOnly Monday, DateOnly Today, IReadOnlyList<PlannerDay> Days);
+/// <summary>A room's week, Monday to Friday, the centre's province and the day today there.</summary>
+public sealed record PlannerWeek(
+    Guid RoomId, string RoomName, string CentreName, string Province, DateOnly Monday, DateOnly Today, IReadOnlyList<PlannerDay> Days);
 
 /// <summary>An activity to plan.</summary>
 public sealed record PlannedActivityInput(DateOnly? Day, string? Title, string? Description, LearningFoundation Foundations);
@@ -55,7 +56,7 @@ public static class PlannerRules
     public static string Day(DateOnly day) => Alaga.Ratios.Localization.Dates.Format(day, "dddd, MMMM d");
 
     /// <summary>What is wrong with an activity to plan, in the form's order, or nothing.</summary>
-    public static IReadOnlyList<string> Check(PlannedActivityInput input, DateOnly today)
+    public static IReadOnlyList<string> Check(PlannedActivityInput input, DateOnly today, string province)
     {
         ArgumentNullException.ThrowIfNull(input);
         var problems = new List<string>();
@@ -83,10 +84,9 @@ public static class PlannerRules
         {
             problems.Add(Words.Of("The description can be at most {0} characters.", PlannedActivity.MaxDescriptionLength));
         }
-        var all = LearningFoundation.Belonging | LearningFoundation.WellBeing | LearningFoundation.Engagement | LearningFoundation.Expression;
-        if ((input.Foundations & ~all) != 0)
+        if (!ObservationRules.AreFrom(input.Foundations, province))
         {
-            problems.Add(Words.Of("Choose foundations from the list."));
+            problems.Add(ObservationRules.NeedsOne(province) ? Words.Of("Choose foundations from the list.") : Words.Of("Choose goals from the list."));
         }
         return problems;
     }
@@ -94,8 +94,8 @@ public static class PlannerRules
 
 /// <summary>
 /// The weekly planner (Milestone 3.2, task 1): the centre's staff (educators, directors and above)
-/// plan a room's activities day by day, Monday to Friday, optionally with the foundations of "How
-/// does learning happen?" each means to support. On its day, an activity is marked done (task 2):
+/// plan a room's activities day by day, Monday to Friday, optionally with the foundations or goals
+/// of the province's learning framework each means to support. On its day, an activity is marked done (task 2):
 /// an activity entry goes into the daily report of each child who took part, one entry per child,
 /// so each can be changed on its own like any other entry. Rows go through the tenant-scoped
 /// context, so they stay in the organisation and land in the audit log.
@@ -159,7 +159,7 @@ public sealed class PlannerService(
                     a.DoneAtUtc is null ? null : doneFor[a.Id].Order(StringComparer.CurrentCultureIgnoreCase).ToList()))
                 .ToList()))
             .ToList();
-        return new PlannerWeek(room.Id, room.Name, room.CentreName, monday, today, days);
+        return new PlannerWeek(room.Id, room.Name, room.CentreName, room.Province, monday, today, days);
     }
 
     /// <summary>Plans an activity for a room. Nothing when saved; otherwise what is wrong.</summary>
@@ -172,7 +172,7 @@ public sealed class PlannerService(
         {
             return [Words.Of(RoomNotFound)];
         }
-        var problems = PlannerRules.Check(input, TodayAt(room.TimeZoneId));
+        var problems = PlannerRules.Check(input, TodayAt(room.TimeZoneId), room.Province);
         if (problems.Count > 0)
         {
             return problems;
@@ -343,13 +343,13 @@ public sealed class PlannerService(
         return ReportService.CheckedInAsync(db, activity.CentreId, from, until, childId: null, cancellationToken);
     }
 
-    private sealed record RoomRow(Guid Id, Guid OrganisationId, Guid CentreId, string Name, string CentreName, string TimeZoneId);
+    private sealed record RoomRow(Guid Id, Guid OrganisationId, Guid CentreId, string Name, string CentreName, string TimeZoneId, string Province);
 
     private async Task<RoomRow?> RoomAsync(AlagaDbContext db, Guid roomId, CancellationToken cancellationToken)
     {
         var room = await db.Rooms.AsNoTracking()
             .Where(r => r.Id == roomId)
-            .Select(r => new RoomRow(r.Id, r.OrganisationId, r.CentreId, r.Name, r.Centre.Name, r.Centre.TimeZoneId))
+            .Select(r => new RoomRow(r.Id, r.OrganisationId, r.CentreId, r.Name, r.Centre.Name, r.Centre.TimeZoneId, r.Centre.Province))
             .SingleOrDefaultAsync(cancellationToken);
         return room is not null && ChildrenAccess.CanSee(currentUser.User, room.CentreId) ? room : null;
     }

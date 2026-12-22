@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222065538_AlbertaRatioMethods";
+    public override string LastMigrationId => "20261222074246_AlbertaStaffRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1954,7 +1954,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("Observations", t =>
                     {
-                        t.HasCheckConstraint("CK_Observations_Foundations", "[Foundations] BETWEEN 1 AND 15");
+                        t.HasCheckConstraint("CK_Observations_Foundations", "[Foundations] BETWEEN 0 AND 127");
 
                         t.HasCheckConstraint("CK_Observations_RecordedByName", "LEN([RecordedByName]) > 0");
 
@@ -2398,7 +2398,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_PlannedActivities_Done", "([DoneAtUtc] IS NULL AND [DoneByName] IS NULL) OR ([DoneAtUtc] IS NOT NULL AND LEN([DoneByName]) > 0)");
 
-                        t.HasCheckConstraint("CK_PlannedActivities_Foundations", "[Foundations] BETWEEN 0 AND 15");
+                        t.HasCheckConstraint("CK_PlannedActivities_Foundations", "[Foundations] BETWEEN 0 AND 127");
 
                         t.HasCheckConstraint("CK_PlannedActivities_PlannedByName", "LEN([PlannedByName]) > 0");
 
@@ -2463,11 +2463,17 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("ParentVolunteersCount")
                     .HasColumnType("bit");
 
+                b.Property<TimeOnly?>("QualifiedEndsAt")
+                    .HasColumnType("time");
+
                 b.Property<int>("QualifiedStaff")
                     .HasColumnType("int");
 
                 b.Property<int>("QualifiedStaffOf")
                     .HasColumnType("int");
+
+                b.Property<TimeOnly?>("QualifiedStartsAt")
+                    .HasColumnType("time");
 
                 b.Property<int?>("ReducedChildren")
                     .HasColumnType("int");
@@ -2496,6 +2502,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_RatioRules_MaxGroupSize", "[MaxGroupSize] IS NULL OR [MaxGroupSize] > 0");
 
                         t.HasCheckConstraint("CK_RatioRules_MixedAge", "[MixedAgePercent] IS NULL OR [MixedAgePercent] BETWEEN 1 AND 100");
+
+                        t.HasCheckConstraint("CK_RatioRules_QualifiedHours", "([QualifiedStartsAt] IS NULL AND [QualifiedEndsAt] IS NULL) OR ([QualifiedStartsAt] IS NOT NULL AND [QualifiedEndsAt] IS NOT NULL AND [QualifiedStartsAt] < [QualifiedEndsAt])");
 
                         t.HasCheckConstraint("CK_RatioRules_Ratio", "[Staff] > 0 AND [Children] > 0");
 
@@ -2622,8 +2630,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MinAgeMonths = 0,
                         MixedAges = "Majority",
                         ParentVolunteersCount = false,
+                        QualifiedEndsAt = new TimeOnly(16, 30, 0),
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
+                        QualifiedStartsAt = new TimeOnly(8, 30, 0),
                         ReducedChildren = 6,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
@@ -2640,8 +2650,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MinAgeMonths = 12,
                         MixedAges = "Majority",
                         ParentVolunteersCount = false,
+                        QualifiedEndsAt = new TimeOnly(16, 30, 0),
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
+                        QualifiedStartsAt = new TimeOnly(8, 30, 0),
                         ReducedChildren = 8,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
@@ -2658,8 +2670,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MinAgeMonths = 19,
                         MixedAges = "Majority",
                         ParentVolunteersCount = false,
+                        QualifiedEndsAt = new TimeOnly(16, 30, 0),
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
+                        QualifiedStartsAt = new TimeOnly(8, 30, 0),
                         ReducedChildren = 12,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
@@ -2676,8 +2690,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MinAgeMonths = 36,
                         MixedAges = "Majority",
                         ParentVolunteersCount = false,
+                        QualifiedEndsAt = new TimeOnly(16, 30, 0),
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
+                        QualifiedStartsAt = new TimeOnly(8, 30, 0),
                         ReducedChildren = 16,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
@@ -2694,8 +2710,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         MinAgeMonths = 48,
                         MixedAges = "Majority",
                         ParentVolunteersCount = false,
+                        QualifiedEndsAt = new TimeOnly(16, 30, 0),
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 3,
+                        QualifiedStartsAt = new TimeOnly(8, 30, 0),
                         ReducedChildren = 20,
                         ReducedStaff = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
@@ -3049,6 +3067,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(200)
                     .HasColumnType("nvarchar(200)");
 
+                b.Property<bool>("OnDutyRules")
+                    .HasColumnType("bit");
+
                 b.Property<string>("Province")
                     .IsRequired()
                     .HasMaxLength(2)
@@ -3108,6 +3129,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         FamilyThreeStaffAboveChildren = 10,
                         FamilyThreeStaffUnderMonths = 12,
                         Name = "Ontario O. Reg. 137/15, Schedule 1",
+                        OnDutyRules = false,
                         Province = "ON",
                         ReducedRatios = "ArrivalDepartureAndRest",
                         Source = "https://www.ontario.ca/laws/regulation/150137",
@@ -3125,6 +3147,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         InfantsApartFrom = 3,
                         InfantsApartStartsAt = new TimeOnly(8, 30, 0),
                         Name = "Alberta Early Learning and Child Care Regulation, ss. 27 to 28",
+                        OnDutyRules = true,
                         Province = "AB",
                         ReducedRatios = "RestOnly",
                         Source = "https://kings-printer.alberta.ca/documents/Regs/2008_143.pdf",
@@ -3516,7 +3539,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasTrigger("TR_StaffCredentials_Stays");
 
-                        t.HasCheckConstraint("CK_StaffCredentials_ExpiresOn", "([Kind] IN ('EceRegistration', 'FirstAid') AND [ExpiresOn] IS NOT NULL AND [ExpiresOn] > [IssuedOn]) OR ([Kind] IN ('VulnerableSectorCheck', 'OffenceDeclaration') AND [ExpiresOn] IS NULL)");
+                        t.HasCheckConstraint("CK_StaffCredentials_ExpiresOn", "([Kind] IN ('EceRegistration', 'FirstAid') AND [ExpiresOn] IS NOT NULL AND [ExpiresOn] > [IssuedOn]) OR ([Kind] IN ('VulnerableSectorCheck', 'OffenceDeclaration') AND [ExpiresOn] IS NULL) OR ([Kind] = 'EceCertificate' AND ([ExpiresOn] IS NULL OR [ExpiresOn] > [IssuedOn]))");
 
                         t.HasCheckConstraint("CK_StaffCredentials_RecordedByName", "LEN([RecordedByName]) > 0");
                     });
@@ -3572,7 +3595,13 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("nvarchar(100)");
 
+                b.Property<bool>("StandsInForSupervisor")
+                    .HasColumnType("bit");
+
                 b.Property<DateOnly?>("StartDate")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("TurnsEighteenOn")
                     .HasColumnType("date");
 
                 b.HasKey("Id");

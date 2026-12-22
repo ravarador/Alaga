@@ -53,6 +53,12 @@ public sealed record HazardDetail(
 /// </summary>
 public static class HazardRules
 {
+    /// <summary>
+    /// Whether a province has families told of a hazard: Ontario's s. 24.3. No such duty was found in
+    /// Alberta's Child Care Licensing Handbook (September 2025), so its centres don't get the register.
+    /// </summary>
+    public static bool AppliesIn(string province) => province == Provinces.Ontario;
+
     /// <summary>The day s. 24.3 comes into force (O. Reg. 197/26, s. 22(2)).</summary>
     public static readonly DateOnly NoticeFrom = new(2027, 1, 1);
 
@@ -149,7 +155,10 @@ public sealed class HazardService(
 
     public const string AlreadyRemoved = "This hazard is already marked removed.";
 
-    /// <summary>A centre's hazards, open first, newest first; null when the centre isn't the person's to manage.</summary>
+    /// <summary>
+    /// A centre's hazards, open first, newest first; null when the centre isn't the person's to manage
+    /// or its province has no register (<see cref="HazardRules.AppliesIn"/>).
+    /// </summary>
     public async Task<CentreHazards?> ListAsync(Guid centreId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -344,15 +353,16 @@ public sealed class HazardService(
         return [];
     }
 
-    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId);
+    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId, string Province);
 
+    /// <summary>The centre, when it is the person's to manage and in a province with a hazard register.</summary>
     private async Task<CentreRow?> CentreAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
     {
         var centre = await db.Centres.AsNoTracking()
             .Where(c => c.Id == centreId)
-            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId))
+            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId, c.Province))
             .SingleOrDefaultAsync(cancellationToken);
-        return centre is not null && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
+        return centre is not null && HazardRules.AppliesIn(centre.Province) && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
     }
 
     private string NameOf()

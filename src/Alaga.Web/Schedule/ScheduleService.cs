@@ -52,7 +52,7 @@ public sealed record ScheduleStaff(Guid Id, string FullName, StaffKind Kind, IRe
 /// week; the time off requests waiting for a decision, and the approved time off in the week (task 5).
 /// </summary>
 public sealed record ScheduleWeek(
-    Guid CentreId, string CentreName, DateOnly Monday, DateOnly Today, IReadOnlyList<DateOnly> Days,
+    Guid CentreId, string CentreName, string Province, DateOnly Monday, DateOnly Today, IReadOnlyList<DateOnly> Days,
     IReadOnlyList<ScheduleRoom> Rooms, IReadOnlyList<ScheduleStaff> Staff,
     IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted,
     IReadOnlyList<TimeOffRow> Waiting, IReadOnlyList<TimeOffRow> TimeOff)
@@ -83,6 +83,14 @@ public sealed record ShiftInput(Guid? StaffId, DateOnly? Day, Guid? RoomId, Time
 public static class ScheduleRules
 {
     public static string Time(TimeOnly time) => Dates.Format(time, "h:mm tt");
+
+    /// <summary>What the hours of a day's ratio check show, with the rule they are checked by.</summary>
+    public static string CheckNote(string province) => province switch
+    {
+        Provinces.Ontario => Words.Of("Each hour shows the most children expected from their usual weeks, and the fewest staff scheduled who count toward the ratio (O. Reg. 137/15, s. 8 and Schedule 1). A break isn't placed in the day, so plan cover for it."),
+        Provinces.Alberta => Words.Of("Each hour shows the most children expected from their usual weeks, and the fewest staff scheduled who count toward the ratio (Alta. Reg. 143/2008, Schedule 1, ss. 27 to 28). A break isn't placed in the day, so plan cover for it."),
+        _ => Words.Of("Each hour shows the most children expected from their usual weeks, and the fewest staff scheduled who count toward the ratio. A break isn't placed in the day, so plan cover for it."),
+    };
 
     /// <summary>Paid minutes: from start to end, less the break.</summary>
     public static int Minutes(TimeOnly startsAt, TimeOnly endsAt, int breakMinutes) =>
@@ -214,7 +222,7 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Where(s => !dates.TryGetValue(s.StaffId, out var d) || !(d.StartDate > s.Day || d.EndDate < s.Day))
             .ToList();
         var (checks, uncounted) = await CheckAsync(db, centre, days, worked, cancellationToken);
-        return new ScheduleWeek(centreId, centre.Name, monday, today, days,
+        return new ScheduleWeek(centreId, centre.Name, centre.Province, monday, today, days,
             rooms,
             staff.OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
                 .Select(s => new ScheduleStaff(s.Id, s.FullName, s.Kind, shifts.Where(x => x.StaffId == s.Id).OrderBy(x => x.Day).ThenBy(x => x.StartsAt).ToList(), s.StartDate, s.EndDate))
@@ -244,12 +252,23 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .ToList();
         var uncounted = checkChildren.Where(c => c.Weeks.Count == 0).Select(c => c.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
         var staffIds = shifts.Select(s => s.StaffId).Distinct().ToList();
-        var staff = await db.Staff.AsNoTracking().Where(s => staffIds.Contains(s.Id))
-            .ToDictionaryAsync(s => s.Id, s => (s.FullName, s.Kind, s.Qualification), cancellationToken);
+        var staff = await db.Staff.AsNoTracking().Where(s => staffIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, cancellationToken);
+        // For the rules about who is on duty (Alberta): when each person's first aid certificate runs out.
+        var firstAidUntil = StaffService.AsksWhoIsOnDuty(centre.Province)
+            ? await db.StaffCredentials.AsNoTracking()
+                .Where(c => staffIds.Contains(c.StaffMemberId) && c.Kind == StaffCredentialKind.FirstAid && c.ExpiresOn != null)
+                .GroupBy(c => c.StaffMemberId)
+                .Select(g => new { g.Key, Until = g.Max(c => c.ExpiresOn) })
+                .ToDictionaryAsync(x => x.Key, x => x.Until, cancellationToken)
+            : [];
         var checkShifts = shifts
             .Where(s => staff.ContainsKey(s.StaffId))
-            .Select(s => new CheckShift(staff[s.StaffId].FullName, staff[s.StaffId].Kind, staff[s.StaffId].Qualification != StaffQualification.None,
-                s.RoomId, s.Day, s.StartsAt, s.EndsAt))
+            .Select(s => (Shift: s, Member: staff[s.StaffId]))
+            .Select(x => new CheckShift(
+                x.Member.FullName, x.Member.Kind, StaffQualifications.IsQualified(x.Member.Qualification), x.Shift.RoomId, x.Shift.Day, x.Shift.StartsAt, x.Shift.EndsAt,
+                IsAdult: x.Member.IsAdult(x.Shift.Day),
+                HasFirstAid: firstAidUntil.GetValueOrDefault(x.Member.Id) is { } until && until >= x.Shift.Day,
+                Supervises: x.Member.Kind == StaffKind.Supervisor || x.Member.StandsInForSupervisor))
             .ToList();
         var pack = await db.RulePacks.AsNoTracking()
             .Include(p => p.RatioRules)

@@ -866,7 +866,7 @@ public class AlagaDbContext(
             entity.ToTable("Observations", t =>
             {
                 t.HasCheckConstraint("CK_Observations_Text", "LEN([Text]) > 0");
-                t.HasCheckConstraint("CK_Observations_Foundations", "[Foundations] BETWEEN 1 AND 15");
+                t.HasCheckConstraint("CK_Observations_Foundations", "[Foundations] BETWEEN 0 AND 127");
                 t.HasCheckConstraint("CK_Observations_RecordedByName", "LEN([RecordedByName]) > 0");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
@@ -924,7 +924,7 @@ public class AlagaDbContext(
             entity.ToTable("PlannedActivities", t =>
             {
                 t.HasCheckConstraint("CK_PlannedActivities_Title", "LEN([Title]) > 0");
-                t.HasCheckConstraint("CK_PlannedActivities_Foundations", "[Foundations] BETWEEN 0 AND 15");
+                t.HasCheckConstraint("CK_PlannedActivities_Foundations", "[Foundations] BETWEEN 0 AND 127");
                 t.HasCheckConstraint("CK_PlannedActivities_PlannedByName", "LEN([PlannedByName]) > 0");
                 // Task 2: done means when and by whom.
                 t.HasCheckConstraint("CK_PlannedActivities_Done", "([DoneAtUtc] IS NULL AND [DoneByName] IS NULL) OR ([DoneAtUtc] IS NOT NULL AND LEN([DoneByName]) > 0)");
@@ -999,10 +999,12 @@ public class AlagaDbContext(
                 t.HasTrigger("TR_StaffCredentials_Stays");
                 t.HasCheckConstraint("CK_StaffCredentials_RecordedByName", "LEN([RecordedByName]) > 0");
                 // A registration and a first aid certificate have an expiry after their day; a check
-                // and a declaration don't (their due days follow from O. Reg. 137/15, s. 62).
+                // and a declaration don't (their due days follow from the rules). An Alberta educator's
+                // certificate may have one.
                 t.HasCheckConstraint("CK_StaffCredentials_ExpiresOn",
                     "([Kind] IN ('EceRegistration', 'FirstAid') AND [ExpiresOn] IS NOT NULL AND [ExpiresOn] > [IssuedOn])"
-                    + " OR ([Kind] IN ('VulnerableSectorCheck', 'OffenceDeclaration') AND [ExpiresOn] IS NULL)");
+                    + " OR ([Kind] IN ('VulnerableSectorCheck', 'OffenceDeclaration') AND [ExpiresOn] IS NULL)"
+                    + " OR ([Kind] = 'EceCertificate' AND ([ExpiresOn] IS NULL OR [ExpiresOn] > [IssuedOn]))");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
@@ -2199,6 +2201,11 @@ public class AlagaDbContext(
                     "([ReducedStaff] IS NULL AND [ReducedChildren] IS NULL)" +
                     " OR ([ReducedStaff] IS NOT NULL AND [ReducedChildren] IS NOT NULL AND [ReducedStaff] > 0 AND [ReducedChildren] > 0 AND [ReducedChildren] * [Staff] >= [Children] * [ReducedStaff])");
                 t.HasCheckConstraint("CK_RatioRules_MixedAge", "[MixedAgePercent] IS NULL OR [MixedAgePercent] BETWEEN 1 AND 100");
+                // The hours of the qualified share are both there, in order, or neither is.
+                t.HasCheckConstraint(
+                    "CK_RatioRules_QualifiedHours",
+                    "([QualifiedStartsAt] IS NULL AND [QualifiedEndsAt] IS NULL)" +
+                    " OR ([QualifiedStartsAt] IS NOT NULL AND [QualifiedEndsAt] IS NOT NULL AND [QualifiedStartsAt] < [QualifiedEndsAt])");
             });
             entity.Property(e => e.AgeGroup).HasConversion<string>().HasMaxLength(50);
             entity.Property(e => e.MixedAges).HasConversion<string>().HasMaxLength(40);

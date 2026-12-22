@@ -43,7 +43,7 @@ else
             <h2>@L["Your first centre"]</h2>
             @if (progress.CentreId is null)
             {
-                <p>@L["Its name, time zone and opening hours. Reduced ratios at arrival and departure follow the hours."]</p>
+                <p>@ProvinceTexts.FirstCentre(CentreInput.Province)</p>
                 <EditForm Model="CentreInput" OnValidSubmit="SaveCentreAsync" FormName="get-started-centre" novalidate>
                     <DataAnnotationsValidator />
                     <label for="centre-name">@L["Centre name"]</label>
@@ -107,8 +107,10 @@ else
                     <ValidationMessage For="() => RoomInput.LicensedCapacity" />
                     <label for="room-sleep-checks">@L["Check each sleeping child every"] <span class="optional">@L["(minutes, from your sleep supervision policy)"]</span></label>
                     <InputNumber id="room-sleep-checks" @bind-Value="RoomInput.SleepCheckMinutes" min="@Alaga.Ratios.SleepChecks.MinIntervalMinutes" max="@Alaga.Ratios.SleepChecks.MaxIntervalMinutes" />
-                    @* O. Reg. 137/15, s. 33.1(2)(a): checks of each sleeping child in an infant or toddler age group, as the centre's sleep policy says. *@
-                    <p class="hint">@L["Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1)."]</p>
+                    @if (ProvinceTexts.SleepChecks(progress.Province) is { } sleepRule)
+                    {
+                        <p class="hint">@sleepRule</p>
+                    }
                     <div class="actions"><button type="submit" disabled="@busy">@L["Add the room"]</button></div>
                 </EditForm>
             }

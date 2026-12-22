@@ -71,7 +71,7 @@ public class InspectionRulesTests
     {
         // Fire drills on October 10, 2026 and in August, none in September or November; today is December 6.
         var held = new[] { (SafetyDrillKind.FireDrill, new DateOnly(2026, 8, 10)), (SafetyDrillKind.FireDrill, new DateOnly(2026, 10, 10)) };
-        var statuses = DrillRules.Statuses(held, Today);
+        var statuses = DrillRules.Statuses(held, Today, Provinces.Ontario);
         Assert.Equal(
             ["No fire drill recorded in November 2026 (O. Reg. 137/15, s. 68(2))."],
             InspectionRules.DrillGaps(statuses, InspectionRules.DefaultFrom(Today), Today).Select(g => g.Text));
@@ -82,7 +82,7 @@ public class InspectionRulesTests
 
         // In April 2027, with no missing child drill since the rule began, it is overdue.
         var april = new DateOnly(2027, 4, 2);
-        var overdue = InspectionRules.DrillGaps(DrillRules.Statuses([(SafetyDrillKind.FireDrill, new DateOnly(2027, 4, 1)), (SafetyDrillKind.FireDrill, new DateOnly(2027, 3, 1)), (SafetyDrillKind.FireDrill, new DateOnly(2027, 2, 1)), (SafetyDrillKind.FireDrill, new DateOnly(2027, 1, 4)), .. held], april), new DateOnly(2027, 3, 1), april);
+        var overdue = InspectionRules.DrillGaps(DrillRules.Statuses([(SafetyDrillKind.FireDrill, new DateOnly(2027, 4, 1)), (SafetyDrillKind.FireDrill, new DateOnly(2027, 3, 1)), (SafetyDrillKind.FireDrill, new DateOnly(2027, 2, 1)), (SafetyDrillKind.FireDrill, new DateOnly(2027, 1, 4)), .. held], april, Provinces.Ontario), new DateOnly(2027, 3, 1), april);
         var gap = Assert.Single(overdue);
         Assert.Equal(SafetyDrillKind.MissingChildDrill, gap.Kind);
         Assert.StartsWith("Missing child drill: overdue; it was due by March 31, 2027", gap.Text);

@@ -323,7 +323,7 @@ public sealed class ClassroomState
         return RatioGuard.Check(
             new RoomNow(
                 room.Name, room.AgeGroup, room.LicensedCapacity, inRoom,
-                adults.Select(a => new AdultInRoom(a.Name, a.Kind, a.IsQualified)).ToList(),
+                adults.Select(a => new AdultInRoom(a.Name, a.Kind, a.IsQualified, a.MayBeAlone)).ToList(),
                 LocalTime(nowUtc), Day.Program, room.RestPeriod, SupervisorCounts: supervisorCounts,
                 InfantsAtCentre: RatioGuard.InfantsAtCentre(
                     RoomSizes, Day.Children.Select(c => AgeInMonths(c.DateOfBirth, Day.Date)), Day.Rules)),
@@ -349,7 +349,7 @@ public sealed class ClassroomState
 
     /// <summary>
     /// R6, the minimum adults on the whole premises: everyone signed in to a room counts as an
-    /// adult here, or in Alberta every staff member who is (<see cref="RatioGuard.CountsOnPremises"/>).
+    /// adult here, or in Alberta every staff member who is one (<see cref="RatioGuard.AdultsOnPremises"/>).
     /// Staff who aren't in a room, such as a cook, aren't counted (a known gap).
     /// </summary>
     public PremisesVerdict Premises()
@@ -362,8 +362,34 @@ public sealed class ClassroomState
         var infants = present.Count(c => c.Value.RoomId is { } room && infantRooms.Contains(room));
         var parentRooms = Day.Rooms.Where(r => Day.Rules.For(r.AgeGroup).ParentVolunteersCount).Select(r => r.Id).ToHashSet();
         var parentsCount = present.All(c => c.Value.RoomId is { } room && parentRooms.Contains(room));
-        var adults = presence.Staff.Keys.Count(id => RatioGuard.CountsOnPremises(Staff(id)?.Kind, parentsCount, Day.Rules));
+        var adults = RatioGuard.AdultsOnPremises(presence.Staff.Keys.Select(id => (Staff(id)?.Kind, Staff(id)?.IsAdult ?? true)), parentsCount, Day.Rules);
         return RatioGuard.CheckPremises(infants, present.Count - infants, adults, Day.Rules);
+    }
+
+    /// <summary>
+    /// What is missing from the share of qualified staff on duty, for each program with children here
+    /// now (Alberta, <see cref="StaffingGuard.QualifiedShare"/>), or nothing. The other people who have
+    /// to be on duty, the supervisor and someone with first aid, aren't checked here: a tablet knows who
+    /// is signed in to a room, not who is in the office. The schedule checks them.
+    /// </summary>
+    public IReadOnlyList<Finding> Staffing(DateTimeOffset nowUtc)
+    {
+        if (!Day.Rules.OnDutyRules)
+        {
+            return [];
+        }
+        var presence = Presence;
+        var local = LocalTime(nowUtc);
+        return Day.Rooms
+            .GroupBy(r => AgeGroups.ProgramOf(r.AgeGroup))
+            .Where(p => p.Key is not null && p.Any(room => presence.ChildrenIn(room.Id).Any(children.ContainsKey)))
+            .Select(p => StaffingGuard.QualifiedShare(
+                p.Key!.Value,
+                p.SelectMany(room => presence.StaffIn(room.Id).Select(Staff).OfType<ClassroomStaff>().Where(s => CountsIn(room, s, nowUtc)))
+                    .Select(s => new PersonOnDuty(s.Kind, s.IsQualified, s.IsAdult)),
+                local, Day.Rules)?.Finding)
+            .OfType<Finding>()
+            .ToList();
     }
 
     /// <summary>
