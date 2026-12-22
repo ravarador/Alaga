@@ -15,7 +15,8 @@ public sealed class AspireAppFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        App = await StartAsync(["--Database:UseDataVolume=false"]);
+        // Alberta is offered here before the real sites offer it (Alberta plan, task 6), so its rules are tested first.
+        App = await StartAsync(["--Database:UseDataVolume=false", "--Provinces:Offered=ON,AB"]);
     }
 
     public async Task DisposeAsync()

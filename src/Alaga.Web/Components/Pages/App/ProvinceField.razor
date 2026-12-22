@@ -1,0 +1,27 @@
+@using Alaga.Data.Entities
+
+@* The province a centre is in, which sets its rules, inside a form (Alberta plan, task 2). *@
+
+<label for="@Id">@L["Province"]</label>
+<select id="@Id" value="@Province" @onchange="e => ProvinceChanged.InvokeAsync((string?)e.Value ?? string.Empty)">
+    @if (string.IsNullOrEmpty(Province))
+    {
+        <option value="">@L["Choose…"]</option>
+    }
+    @foreach (var choice in Choices)
+    {
+        <option value="@choice">@Provinces.Name(choice)</option>
+    }
+</select>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>The provinces to choose from, by code (<see cref="Alaga.Web.Setup.SetupService.ProvincesAsync"/>).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Choices { get; set; } = [];
+
+    /// <summary>The province chosen, or empty while none is.</summary>
+    [Parameter, EditorRequired] public string Province { get; set; } = "";
+
+    [Parameter] public EventCallback<string> ProvinceChanged { get; set; }
+}

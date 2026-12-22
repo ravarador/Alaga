@@ -29,11 +29,17 @@ var api = builder.AddProject<Projects.Alaga_Api>("api")
     .WaitForCompletion(migrations);
 
 // The web app signs people in, so it reads accounts from the database too.
-builder.AddProject<Projects.Alaga_Web>("web")
+var web = builder.AddProject<Projects.Alaga_Web>("web")
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health")
     .WithReference(api)
     .WithReference(db)
     .WaitFor(api);
+
+// The provinces an owner can open a centre in (`--Provinces:Offered=ON,AB`); Ontario when not set.
+if (builder.Configuration["Provinces:Offered"] is { Length: > 0 } provinces)
+{
+    web.WithEnvironment("Provinces__Offered", provinces);
+}
 
 builder.Build().Run();

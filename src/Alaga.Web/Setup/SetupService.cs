@@ -12,9 +12,11 @@ namespace Alaga.Web.Setup;
 /// <summary>A change the signed-in person may not make, or one the data refuses, with a message for them.</summary>
 public sealed class SetupRefusedException(string message) : Exception(message);
 
+/// <param name="HasRooms">Whether the centre has a room yet: from then on its province stays.</param>
 public sealed record CentreSetup(
     Guid Id, string Name, string Province,
-    string TimeZoneId = OpeningHours.DefaultTimeZoneId, TimeOnly? OpensAt = null, TimeOnly? ClosesAt = null, bool IsOpen24Hours = false)
+    string TimeZoneId = OpeningHours.DefaultTimeZoneId, TimeOnly? OpensAt = null, TimeOnly? ClosesAt = null, bool IsOpen24Hours = false,
+    bool HasRooms = false)
 {
     /// <summary>The hours in words: "7:00 AM to 6:00 PM, Eastern time", "Open 24 hours", or "Not set".</summary>
     public string HoursText => SetupService.HoursText(OpensAt, ClosesAt, IsOpen24Hours, TimeZoneId, Province);
@@ -37,7 +39,13 @@ public sealed record RoomRow(
         : null;
 }
 
-public sealed record CentreRooms(Guid CentreId, string CentreName, bool CanManage, IReadOnlyList<RoomRow> Rooms);
+/// <param name="AgeGroups">The age groups its rooms can have: those of its province's rules today.</param>
+public sealed record CentreRooms(
+    Guid CentreId, string CentreName, bool CanManage, IReadOnlyList<RoomRow> Rooms, string Province, IReadOnlyList<AgeGroup> AgeGroups)
+{
+    /// <summary>The age group a new room's form starts on: toddler where the province has it, otherwise its first.</summary>
+    public AgeGroup UsualAgeGroup => AgeGroups.Contains(AgeGroup.Toddler) ? AgeGroup.Toddler : AgeGroups.FirstOrDefault();
+}
 
 /// <summary>
 /// Reads and changes the organisation, its centres and their rooms for the signed-in person.
@@ -46,11 +54,12 @@ public sealed record CentreRooms(Guid CentreId, string CentreName, bool CanManag
 /// Each call opens its own context: interactive pages live for a whole circuit, longer than a
 /// context should (see Microsoft's Blazor guidance on IDbContextFactory).
 /// </summary>
-public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time)
+public sealed class SetupService(
+    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, OfferedProvinces offered)
 {
     public const int MaxNameLength = 200;
 
-    /// <summary>A sanity limit on input, not a licensing rule: no Ontario room is licensed for this many.</summary>
+    /// <summary>A sanity limit on input, not a licensing rule: no room is licensed for this many.</summary>
     public const int MaxLicensedCapacity = 500;
 
     public async Task<OrganisationSetup> LoadOrganisationAsync(CancellationToken cancellationToken = default)
@@ -59,10 +68,35 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         var organisation = await db.Organisations.AsNoTracking().SingleAsync(cancellationToken);
         var centres = await db.Centres.AsNoTracking()
             .OrderBy(c => c.Name)
-            .Select(c => new CentreSetup(c.Id, c.Name, c.Province, c.TimeZoneId, c.OpensAt, c.ClosesAt, c.IsOpen24Hours))
+            .Select(c => new CentreSetup(c.Id, c.Name, c.Province, c.TimeZoneId, c.OpensAt, c.ClosesAt, c.IsOpen24Hours, c.Rooms.Any()))
             .ToListAsync(cancellationToken);
         return new OrganisationSetup(organisation.Name, centres);
     }
+
+    /// <summary>
+    /// The provinces a centre can be added in, in the order of their names: those this site offers
+    /// (<see cref="OfferedProvinces"/>) whose rules are in force today.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ProvincesAsync(CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await ProvincesAsync(db, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<string>> ProvincesAsync(AlagaDbContext db, CancellationToken cancellationToken)
+    {
+        var packs = await db.RulePacks.AsNoTracking()
+            .Select(p => new { p.Province, p.EffectiveFrom, p.EffectiveTo })
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. offered.Codes.Where(code => TodayAt(UsualTimeZoneId(code)) is var today
+                && packs.Any(p => p.Province == code && p.EffectiveFrom <= today && (p.EffectiveTo is null || p.EffectiveTo >= today))),
+        ];
+    }
+
+    /// <summary>The time zone most of a province uses: the first one offered to its centres.</summary>
+    private static string UsualTimeZoneId(string province) => OpeningHours.TimeZonesIn(province)[0].Id;
 
     public async Task RenameOrganisationAsync(string name, CancellationToken cancellationToken = default)
     {
@@ -74,11 +108,17 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<Guid> AddCentreAsync(string name, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Adds a centre in one of <see cref="ProvincesAsync"/>. The province sets the centre's rules:
+    /// its age groups, ratios and time zones. Until its hours are set, it is on the province's usual
+    /// time zone.
+    /// </summary>
+    public async Task<Guid> AddCentreAsync(string name, string? province, CancellationToken cancellationToken = default)
     {
         RequireOwner();
         var cleaned = CleanName(name, Words.Of("the centre"));
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var chosen = await ChosenProvinceAsync(db, province, cancellationToken);
         var organisationId = db.TenantScope.OrganisationId
             ?? throw new SetupRefusedException(Words.Of("Your account isn't part of an organisation."));
         if (await db.Centres.AnyAsync(c => c.Name == cleaned, cancellationToken))
@@ -91,13 +131,47 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             Id = Guid.NewGuid(),
             OrganisationId = organisationId,
             Name = cleaned,
-            Province = Provinces.Ontario,
+            Province = chosen,
+            TimeZoneId = UsualTimeZoneId(chosen),
             CreatedAtUtc = time.GetUtcNow(),
         };
         db.Centres.Add(centre);
         await db.SaveChangesAsync(cancellationToken);
         return centre.Id;
     }
+
+    /// <summary>
+    /// Corrects a centre's province, while it has no rooms: a room's age group comes from the
+    /// province's rules, so from the first room on the province stays. A time zone the new province
+    /// doesn't use becomes its usual one.
+    /// </summary>
+    public async Task SetCentreProvinceAsync(Guid centreId, string? province, CancellationToken cancellationToken = default)
+    {
+        RequireOwner();
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var chosen = await ChosenProvinceAsync(db, province, cancellationToken);
+        var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
+            ?? throw new SetupRefusedException(Words.Of("That centre wasn't found."));
+        if (centre.Province == chosen)
+        {
+            return;
+        }
+        if (await db.Rooms.AnyAsync(r => r.CentreId == centreId, cancellationToken))
+        {
+            throw new SetupRefusedException(Words.Of("{0} has rooms, whose age groups follow its province's rules, so its province can't change.", centre.Name));
+        }
+        centre.Province = chosen;
+        if (OpeningHours.CheckTimeZone(centre.TimeZoneId, chosen) is not null)
+        {
+            centre.TimeZoneId = UsualTimeZoneId(chosen);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The province someone chose, refused unless it is one of <see cref="ProvincesAsync"/>.</summary>
+    private async Task<string> ChosenProvinceAsync(AlagaDbContext db, string? province, CancellationToken cancellationToken) =>
+        (await ProvincesAsync(db, cancellationToken)).FirstOrDefault(p => p == province)
+        ?? throw new SetupRefusedException(Words.Of("Choose the centre's province."));
 
     public async Task RenameCentreAsync(Guid centreId, string name, CancellationToken cancellationToken = default)
     {
@@ -182,16 +256,17 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         var result = new List<CentreRooms>();
         foreach (var centre in centres)
         {
-            var today = TodayAt(centre.TimeZoneId);
+            var inForce = await rules.AllAsync(centre.Province, TodayAt(centre.TimeZoneId), cancellationToken);
             var rows = new List<RoomRow>();
             foreach (var room in centre.Rooms.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
             {
-                var rule = await rules.FindAsync(centre.Province, room.AgeGroup, today, cancellationToken);
+                var rule = inForce.FirstOrDefault(r => r.AgeGroup == room.AgeGroup);
                 rows.Add(new RoomRow(
                     room.Id, room.Name, room.AgeGroup, room.LicensedCapacity, rule, WarningsFor(room.LicensedCapacity, rule),
                     room.RestPeriodStartsAt, room.RestPeriodMinutes, room.SleepCheckMinutes));
             }
-            result.Add(new CentreRooms(centre.Id, centre.Name, SetupAccess.CanManageRooms(user, centre.Id), rows));
+            result.Add(new CentreRooms(
+                centre.Id, centre.Name, SetupAccess.CanManageRooms(user, centre.Id), rows, centre.Province, [.. inForce.Select(r => r.AgeGroup)]));
         }
         return result;
     }
@@ -211,7 +286,8 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     }
 
     /// <summary>
-    /// Adds a room. A toddler or preschool room may have a rest period (start and length, both or
+    /// Adds a room, for one of the age groups of its centre's province (Alberta plan, task 3). A
+    /// toddler or preschool room may have a rest period (start and length, both or
     /// neither), which must fall within the centre's hours (Milestone 1.2, task 1). Any room may
     /// have a sleep-check interval from the centre's sleep policy (Milestone 1.6, task 3).
     /// </summary>
@@ -227,6 +303,7 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
             ?? throw new SetupRefusedException(Words.Of("That centre wasn't found."));
+        await CheckAgeGroupAsync(db, centre, ageGroup, cancellationToken);
         CheckRestPeriod(centre, ageGroup, restPeriodStartsAt, restPeriodMinutes);
 
         var room = new Room
@@ -260,6 +337,10 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         var room = await db.Rooms.Include(r => r.Centre).SingleOrDefaultAsync(r => r.Id == roomId, cancellationToken)
             ?? throw new SetupRefusedException(Words.Of("That room wasn't found."));
         RequireRoomManager(room.CentreId);
+        if (room.AgeGroup != ageGroup)
+        {
+            await CheckAgeGroupAsync(db, room.Centre, ageGroup, cancellationToken);
+        }
         CheckRestPeriod(room.Centre, ageGroup, restPeriodStartsAt, restPeriodMinutes);
 
         room.Name = cleaned;
@@ -300,6 +381,15 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         if (!SetupAccess.CanManageRooms(currentUser.User, centreId))
         {
             throw new SetupRefusedException(Words.Of("You can't change rooms at that centre."));
+        }
+    }
+
+    /// <summary>A room's age group is one its centre's province has a rule for today.</summary>
+    private async Task CheckAgeGroupAsync(AlagaDbContext db, Centre centre, AgeGroup ageGroup, CancellationToken cancellationToken)
+    {
+        if (await new RatioRuleBook(db).FindAsync(centre.Province, ageGroup, TodayAt(centre.TimeZoneId), cancellationToken) is null)
+        {
+            throw new SetupRefusedException(Words.Of("Choose an age group from the list for {0}.", Provinces.Name(centre.Province)));
         }
     }
 

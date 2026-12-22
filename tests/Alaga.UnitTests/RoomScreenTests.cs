@@ -68,6 +68,26 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void AnAlbertaRoom_ShowsItsAgesAndRatio_InItsOwnWords()
+    {
+        // Alberta plan, task 3: "19 months to under 3 years" doesn't go before "ratio", and preschool care has no maximum group.
+        var bears = new ClassroomRoom(Guid.NewGuid(), "Bears", AgeGroup.DayCare19MonthsTo2Years, 12);
+        var foxes = new ClassroomRoom(Guid.NewGuid(), "Foxes", AgeGroup.PreschoolCare3YearsAndOlder, 24);
+        store.Day = store.Day! with
+        {
+            TimeZoneId = "America/Edmonton",
+            Rooms = [bears, foxes],
+            Children = [],
+            Rules = GuardRuleBook.ToGuardRules(AlbertaRules.Pack2021, AlbertaRules.Ratios2021),
+        };
+        var screen = Render<RoomScreen>();
+
+        Assert.Equal("19 months to under 3 years: ratio 1:6, groups of up to 12", screen.Find("[data-testid=ratio-rule]").TextContent);
+        screen.FindAll("[data-testid=room-tab]")[1].Click();
+        screen.WaitForAssertion(() => Assert.Equal("Preschool care, 3 years and older: ratio 1:12", screen.Find("[data-testid=ratio-rule]").TextContent));
+    }
+
+    [Fact]
     public void AnEntryShowsSaving_ThenNotSavedYet_ThenNothingOnceSaved()
     {
         var answer = new TaskCompletionSource<ClassroomSaveResult>();

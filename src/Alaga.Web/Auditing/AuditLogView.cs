@@ -1112,7 +1112,7 @@ public static class AuditWords
         _ when field is "OpensAt" or "ClosesAt" or "RestPeriodStartsAt" or "ReportSendTime" && TimeOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var time) => Dates.Format(time, "h:mm tt"),
         _ when field == "AgeGroup" && Enum.TryParse<AgeGroup>(value, out var ageGroup) => AgeGroupNames.Describe(ageGroup),
         _ when field == "Role" && Enum.TryParse<Role>(value, out var role) => RoleNames.Of(role),
-        _ when field == "Province" && value.Trim() == Provinces.Ontario => "Ontario",
+        _ when field == "Province" => Provinces.Name(value),
         _ when field == "Meal" && Enum.TryParse<Alaga.Ratios.MealKind>(value, out var meal) => Alaga.Shared.Reports.ReportWords.Meal(meal),
         _ when field == "Date" && DateOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var date) => Dates.Format(date, "dddd, MMMM d, yyyy"),
         _ when field == "Kind" && Enum.TryParse<HealthAlertKind>(value, out var kind) => Children.ChildrenService.KindText(kind),

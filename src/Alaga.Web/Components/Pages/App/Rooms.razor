@@ -58,9 +58,9 @@ else
                         {
                             <tr data-testid="room">
                                 <td>@room.Name</td>
-                                <td>@AgeGroupTitle(room.AgeGroup)</td>
+                                <td>@AgeGroupNames.Title(room.AgeGroup)</td>
                                 <td>@(room.Rule?.RatioText ?? "–")</td>
-                                <td>@(room.Rule?.MaxGroupSize.ToString() ?? "–")</td>
+                                <td>@(room.Rule is { } rule ? rule.MaxGroupSize?.ToString() ?? L["No maximum"] : "–")</td>
                                 <td>@(room.Rule is { } qualified ? L["{0} of {1} staff", qualified.QualifiedStaff, qualified.QualifiedStaffOf] : "–")</td>
                                 <td>@room.LicensedCapacity</td>
                                 <td data-testid="room-rest-period">@(room.RestPeriodText ?? L["None"])</td>
@@ -93,7 +93,7 @@ else
                 @if (editingRoomId is null && manageable.Count > 1)
                 {
                     <label for="room-centre">@L["Centre"]</label>
-                    <InputSelect id="room-centre" @bind-Value="Input.CentreId">
+                    <InputSelect id="room-centre" @bind-Value="Input.CentreId" @bind-Value:after="UseTheCentresAgeGroups">
                         @foreach (var centre in manageable)
                         {
                             <option value="@centre.CentreId">@centre.CentreName</option>
@@ -107,10 +107,7 @@ else
 
                 <label for="room-age-group">@L["Age group"]</label>
                 <InputSelect id="room-age-group" @bind-Value="Input.AgeGroup">
-                    @foreach (var ageGroup in Enum.GetValues<AgeGroup>())
-                    {
-                        <option value="@ageGroup">@AgeGroupTitle(ageGroup)</option>
-                    }
+                    <AgeGroupOptions Groups="AgeGroupChoices" />
                 </InputSelect>
 
                 <label for="room-capacity">@L["Licensed capacity"]</label>
@@ -165,6 +162,31 @@ else
         if (manageable.Count > 0 && !manageable.Any(c => c.CentreId == Input.CentreId))
         {
             Input.CentreId = manageable[0].CentreId;
+            UseTheCentresAgeGroups();
+        }
+    }
+
+    private CentreRooms? FormCentre => manageable.FirstOrDefault(c => c.CentreId == Input.CentreId);
+
+    /// <summary>
+    /// The age groups the form offers: those of its centre's province, and a room's own if the
+    /// rules no longer have it, so the form shows the room as it is.
+    /// </summary>
+    private IReadOnlyList<AgeGroup> AgeGroupChoices
+    {
+        get
+        {
+            var groups = FormCentre?.AgeGroups ?? [];
+            return editingRoomId is null || groups.Contains(Input.AgeGroup) ? groups : [Input.AgeGroup, .. groups];
+        }
+    }
+
+    // Centres in two provinces have different age groups, so a group the new centre doesn't have can't stay chosen.
+    private void UseTheCentresAgeGroups()
+    {
+        if (FormCentre is { } centre && !centre.AgeGroups.Contains(Input.AgeGroup))
+        {
+            Input.AgeGroup = centre.UsualAgeGroup;
         }
     }
 
@@ -186,6 +208,7 @@ else
         editingRoomId = null;
         editingName = null;
         Input = new() { CentreId = manageable.FirstOrDefault()?.CentreId ?? Guid.Empty };
+        UseTheCentresAgeGroups();
     }
 
     private async Task SaveAsync()
@@ -214,6 +237,7 @@ else
             var centreId = Input.CentreId;
             StopEditing();
             Input.CentreId = centreId;
+            UseTheCentresAgeGroups();
             await LoadAsync();
             var saved = centres!.SelectMany(c => c.Rooms).Single(r => r.Id == roomId);
             status = saved.Warnings.Count == 0
@@ -228,12 +252,6 @@ else
         {
             busy = false;
         }
-    }
-
-    private static string AgeGroupTitle(AgeGroup ageGroup)
-    {
-        var words = AgeGroupNames.Describe(ageGroup);
-        return char.ToUpperInvariant(words[0]) + words[1..];
     }
 
     private sealed class RoomForm

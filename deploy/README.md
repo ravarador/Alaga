@@ -281,6 +281,20 @@ one, adding and removing people (an email with no account yet is skipped until i
 With this set, the demo's support person is removed and added back by the demo data at the same
 start, so it stays. Leave the setting out to keep the support staff as they are.
 
+### 6e. The provinces centres can open in
+
+An owner can add centres in Ontario. To offer other provinces that Alaga has rules for, add their
+two-letter codes, separated by commas, to the website's `appsettings.Staging.json` and restart the
+site:
+
+```json
+"Provinces": { "Offered": "ON,AB" }
+```
+
+Leave the setting out for now. Alberta (`AB`) is the only other province with rules, and its ratio
+checks aren't finished: `docs/STATUS.md`, "Alberta". If a code isn't a province or territory, the
+website doesn't start, and the error names the setting.
+
 ### 7. Turn on deploys
 
 On GitHub, open **Settings → Secrets and variables → Actions → Variables** and add two repository

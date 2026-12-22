@@ -272,7 +272,7 @@ public sealed class ReportService(
             {
                 Name = string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName,
                 Centre = c.Centre.TimeZoneId,
-                InInfantRoom = c.Room != null && c.Room.AgeGroup == AgeGroup.Infant,
+                RoomAgeGroup = c.Room == null ? (AgeGroup?)null : c.Room.AgeGroup,
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (child is null)
@@ -280,7 +280,8 @@ public sealed class ReportService(
             return Words.Of("That child isn't at this centre.");
         }
         // Milestone 1.6, task 3: an infant's sleep check says how they were lying (see SleepChecks).
-        if (entry.Kind == ReportEntryKind.SleepCheck && entry.ReplacesEntryId is null && entry.Position is null && child.InInfantRoom)
+        var inInfantRoom = child.RoomAgeGroup is { } ageGroup && AgeGroups.IsInfant(ageGroup);
+        if (entry.Kind == ReportEntryKind.SleepCheck && entry.ReplacesEntryId is null && entry.Position is null && inInfantRoom)
         {
             return Words.Of("Say how {0} was lying: on their back, side or front.", child.Name);
         }
@@ -328,7 +329,7 @@ public sealed class ReportService(
                 {
                     return Words.Of("A sleep check can be corrected only on the day it was made.");
                 }
-                if (entry.Kind == ReportEntryKind.SleepCheck && entry.Position is null && child.InInfantRoom)
+                if (entry.Kind == ReportEntryKind.SleepCheck && entry.Position is null && inInfantRoom)
                 {
                     return Words.Of("Say how {0} was lying: on their back, side or front.", child.Name);
                 }

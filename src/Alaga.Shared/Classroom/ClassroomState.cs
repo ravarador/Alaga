@@ -328,7 +328,7 @@ public sealed class ClassroomState
     public PremisesVerdict Premises()
     {
         var presence = Presence;
-        var infantRooms = Day.Rooms.Where(r => r.AgeGroup == AgeGroup.Infant).Select(r => r.Id).ToHashSet();
+        var infantRooms = Day.Rooms.Where(r => AgeGroups.IsInfant(r.AgeGroup)).Select(r => r.Id).ToHashSet();
         var present = presence.Children
             .Where(c => c.Value.Status == ChildStatus.Present && children.ContainsKey(c.Key))
             .ToList();

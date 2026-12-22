@@ -8,12 +8,13 @@ namespace Alaga.Ratios;
 /// </summary>
 /// <param name="Staff">The staff side of the ratio: the 1 in 1:5.</param>
 /// <param name="Children">The children side: the 5 in 1:5.</param>
+/// <param name="MaxGroupSize">The most children in one group, or null where the rules set no maximum (Alberta's preschool care).</param>
 /// <param name="ReducedStaff">The staff side of the lowest reduced ratio, or null when the group is never reduced.</param>
 /// <param name="ReducedChildren">The children side of the lowest reduced ratio.</param>
 /// <param name="MixedAgePercent">The share of younger children a group may hold with the Ministry director's approval, or null for none.</param>
 public sealed record GuardRule(
     AgeGroup AgeGroup, int MinAgeMonths, int MaxAgeMonths,
-    int Staff, int Children, int MaxGroupSize,
+    int Staff, int Children, int? MaxGroupSize,
     int QualifiedStaff, int QualifiedStaffOf,
     int? ReducedStaff = null, int? ReducedChildren = null, int? MixedAgePercent = null)
 {
@@ -40,11 +41,14 @@ public sealed record FamilyGroupRule(
 /// the family age group rule (R9), all from the rule pack.
 /// </summary>
 /// <param name="TwoAdultsFromChildren">Two adults on the premises from this many children who aren't infants: 6.</param>
-/// <param name="TwoAdultsFromInfants">Two adults on the premises from this many infants: 4.</param>
+/// <param name="TwoAdultsFromInfants">
+/// Two adults on the premises from this many infants: 4. Null where the rules count every child
+/// together, infants too (Alberta: from 7 children of any age).
+/// </param>
 public sealed record GuardRules(
     IReadOnlyList<GuardRule> Rules,
     int TwoAdultsFromChildren,
-    int TwoAdultsFromInfants,
+    int? TwoAdultsFromInfants,
     FamilyGroupRule? Family = null)
 {
     public GuardRule For(AgeGroup ageGroup) =>
@@ -121,9 +125,10 @@ public sealed record Finding(string Rule, string Message, string Source, bool Is
 /// The guard's answer for one room (ratio-spec section 3).
 /// </summary>
 /// <param name="RuleApplied">The age group whose rule set the ratio: the room's own, or the youngest child's past the mixed-age limit (R8).</param>
+/// <param name="MaxGroupSize">The most children in the group, or null where the rules set no maximum.</param>
 /// <param name="ReducedUntil">When the reduced-ratio window ends, while one applies.</param>
 public sealed record RoomVerdict(
-    RoomState State, AgeGroup RuleApplied, int Children, int CountingStaff, int StaffRequired, int MaxGroupSize,
+    RoomState State, AgeGroup RuleApplied, int Children, int CountingStaff, int StaffRequired, int? MaxGroupSize,
     bool IsReduced, TimeOnly? ReducedUntil, IReadOnlyList<Finding> Findings, int QualifiedPresent);
 
 

@@ -71,6 +71,7 @@ public class GetStartedScreenTests(AspireAppFixture fixture) : IAsyncLifetime
 
         // Hours that end before they start are refused, and no centre is made.
         await page.GetByLabel("Centre name").FillAsync("Maple Grove");
+        await page.GetByLabel("Province").SelectOptionAsync(new SelectOptionValue { Label = "Ontario" });
         await page.GetByLabel("Closes").FillAsync("06:00");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save the centre" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("get-started-error")).ToHaveTextAsync("The closing time must be later the same day than the opening time.");

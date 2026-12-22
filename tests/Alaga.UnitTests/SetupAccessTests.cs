@@ -105,8 +105,9 @@ public class SetupAccessTests
         var setup = Service(WithRoles((Role.Director, CentreA)));
 
         await Assert.ThrowsAsync<SetupRefusedException>(() => setup.RenameOrganisationAsync("Taken over"));
-        await Assert.ThrowsAsync<SetupRefusedException>(() => setup.AddCentreAsync("Somewhere new"));
+        await Assert.ThrowsAsync<SetupRefusedException>(() => setup.AddCentreAsync("Somewhere new", Provinces.Ontario));
         await Assert.ThrowsAsync<SetupRefusedException>(() => setup.RenameCentreAsync(CentreA, "Renamed"));
+        await Assert.ThrowsAsync<SetupRefusedException>(() => setup.SetCentreProvinceAsync(CentreA, Provinces.Alberta));
     }
 
     [Fact]
@@ -151,11 +152,11 @@ public class SetupAccessTests
     {
         var setup = Service(WithRoles((Role.Owner, null)));
 
-        await Assert.ThrowsAsync<SetupRefusedException>(() => setup.AddCentreAsync(new string('x', SetupService.MaxNameLength + 1)));
+        await Assert.ThrowsAsync<SetupRefusedException>(() => setup.AddCentreAsync(new string('x', SetupService.MaxNameLength + 1), Provinces.Ontario));
     }
 
     private static SetupService Service(ClaimsPrincipal user) =>
-        new(new NoDatabase(), new CurrentUser { User = user }, TimeProvider.System);
+        new(new NoDatabase(), new CurrentUser { User = user }, TimeProvider.System, OfferedProvinces.Default);
 
     /// <summary>Fails the test if the service opens the database.</summary>
     private sealed class NoDatabase : IDbContextFactory<AlagaDbContext>

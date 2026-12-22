@@ -2156,7 +2156,7 @@ public class AlagaDbContext(
             entity.ToTable("RulePacks", t =>
             {
                 t.HasCheckConstraint("CK_RulePacks_EffectiveDates", "[EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom]");
-                t.HasCheckConstraint("CK_RulePacks_TwoAdults", "[TwoAdultsFromChildren] > 1 AND [TwoAdultsFromInfants] > 1");
+                t.HasCheckConstraint("CK_RulePacks_TwoAdults", "[TwoAdultsFromChildren] > 1 AND ([TwoAdultsFromInfants] IS NULL OR [TwoAdultsFromInfants] > 1)");
                 // A family age group rule is all there or not there at all. Each value is tested
                 // IS NOT NULL as well: in SQL a comparison with NULL is unknown, and a CHECK
                 // constraint lets unknown through.
@@ -2173,7 +2173,7 @@ public class AlagaDbContext(
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Source).HasMaxLength(500);
             entity.HasIndex(e => new { e.Province, e.EffectiveFrom }).IsUnique();
-            entity.HasData(OntarioRules.Pack2015);
+            entity.HasData(OntarioRules.Pack2015, AlbertaRules.Pack2021);
         });
 
         modelBuilder.Entity<RatioRule>(entity =>
@@ -2181,7 +2181,7 @@ public class AlagaDbContext(
             entity.ToTable("RatioRules", t =>
             {
                 t.HasCheckConstraint("CK_RatioRules_Ratio", "[Staff] > 0 AND [Children] > 0");
-                t.HasCheckConstraint("CK_RatioRules_MaxGroupSize", "[MaxGroupSize] > 0");
+                t.HasCheckConstraint("CK_RatioRules_MaxGroupSize", "[MaxGroupSize] IS NULL OR [MaxGroupSize] > 0");
                 t.HasCheckConstraint("CK_RatioRules_Ages", "[MaxAgeMonths] > [MinAgeMonths]");
                 // A reduced ratio is both numbers or neither, and lets each staff member take more
                 // children, not fewer. IS NOT NULL for the same reason as CK_RulePacks_Family.
@@ -2201,6 +2201,7 @@ public class AlagaDbContext(
             // One rule per age group in a pack.
             entity.HasIndex(e => new { e.RulePackId, e.AgeGroup }).IsUnique();
             entity.HasData(OntarioRules.Ratios2015);
+            entity.HasData(AlbertaRules.Ratios2021);
         });
 
         modelBuilder.Entity<Inquiry>(entity =>

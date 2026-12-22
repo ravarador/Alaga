@@ -25,7 +25,7 @@ public class GetStartedDatabaseTests(AspireAppFixture fixture) : IAsyncLifetime
 
     private GetStartedService Wizard(ClaimsPrincipal user) => new(new SignedInDatabase(fixture, user), new CurrentUser { User = user });
 
-    private SetupService Setup(ClaimsPrincipal user) => new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System);
+    private SetupService Setup(ClaimsPrincipal user) => new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System, OfferedProvinces.Default);
 
     [Fact]
     public async Task ANewOrganisation_GoesThroughTheSteps_InOrder()
@@ -45,7 +45,7 @@ public class GetStartedDatabaseTests(AspireAppFixture fixture) : IAsyncLifetime
         Assert.Equal("0 of 5 steps done", start.DoneText);
 
         // A centre with no hours isn't done yet.
-        var centreId = await Setup(owner).AddCentreAsync("Maple Grove");
+        var centreId = await Setup(owner).AddCentreAsync("Maple Grove", Provinces.Ontario);
         var named = (await wizard.ProgressAsync())!;
         Assert.Equal((centreId, "Maple Grove", false, 0), (named.CentreId!.Value, named.CentreName, named.HoursSet, named.Done));
 

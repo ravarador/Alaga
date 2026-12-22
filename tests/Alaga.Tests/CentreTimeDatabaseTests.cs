@@ -103,7 +103,7 @@ public class CentreTimeDatabaseTests(AspireAppFixture fixture)
     {
         var place = await TwoCentresAsync("Zones");
         var owner = Owner(place);
-        var setup = new SetupService(new SignedInDatabase(fixture, owner), new CurrentUser { User = owner }, TimeProvider.System);
+        var setup = new SetupService(new SignedInDatabase(fixture, owner), new CurrentUser { User = owner }, TimeProvider.System, OfferedProvinces.Default);
         Task SetAsync(Centre centre, string zone) => setup.SetCentreHoursAsync(centre.Id, zone, new TimeOnly(7, 0), new TimeOnly(18, 0), isOpen24Hours: false);
 
         foreach (var (centre, zone) in new[] { (place.Toronto, "America/Edmonton"), (place.Calgary, "America/Toronto"), (place.Calgary, "America/Vancouver") })

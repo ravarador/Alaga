@@ -1,7 +1,8 @@
 .setup-form ::deep form,
 .room-form ::deep form {
     display: grid;
-    grid-template-columns: max-content minmax(12rem, 24rem);
+    /* Long labels wrap, so the fields stay wide enough for their choices and on the page. */
+    grid-template-columns: fit-content(18rem) minmax(12rem, 24rem);
     gap: 0.5rem 1rem;
     align-items: center;
     margin-bottom: 2rem;
