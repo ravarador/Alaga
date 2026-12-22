@@ -245,6 +245,43 @@ public class FamilyTodayScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task NoAnswerForTooLong_ThePageSaysThatItHasNoConnection_AndCatchesUp()
+    {
+        var place = await SavedPlaceAsync("LiveSilent");
+        var phone = await OpenChildAsync(place);
+
+        // A signal so weak that the question leaves and nothing comes back.
+        await phone.Clock.InstallAsync();
+        await phone.RouteAsync("**/today?*", _ => Task.CompletedTask);
+        await phone.RunAndWaitForRequestAsync(
+            () => phone.EvaluateAsync("() => window.dispatchEvent(new Event('online'))"), request => request.Url.Contains("/today?"));
+        await Assertions.Expect(phone.GetByTestId("family-today-following")).ToBeVisibleAsync();
+        await phone.Clock.FastForwardAsync(45_000);
+        await Assertions.Expect(phone.GetByTestId("family-today-offline")).ToBeVisibleAsync();
+
+        await phone.UnrouteAllAsync();
+        await phone.Clock.FastForwardAsync(5_000);
+        await Assertions.Expect(phone.GetByTestId("family-today-following")).ToBeVisibleAsync();
+        await Assertions.Expect(phone.GetByTestId("family-today-offline")).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task SignedOutInAnotherTab_ThePageStops_AndReloadingAsksToSignIn()
+    {
+        var place = await SavedPlaceAsync("LiveSignedOut");
+        var phone = await OpenChildAsync(place);
+
+        var otherTab = await phone.Context.NewPageAsync();
+        await otherTab.GotoAsync(WebUrl("/app/family"));
+        await otherTab.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
+        await otherTab.WaitForURLAsync(url => !url.Contains("/app"));
+
+        await phone.EvaluateAsync("() => window.dispatchEvent(new Event('online'))");
+        await phone.GetByTestId("family-today-stopped").GetByRole(AriaRole.Link, new() { Name = "Reload the page" }).ClickAsync();
+        await phone.WaitForURLAsync(url => url.Contains("/signin"));
+    }
+
+    [Fact]
     public async Task InFrench_TheDayFitsAPhone()
     {
         var place = await SavedPlaceAsync("LiveFrench");

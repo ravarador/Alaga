@@ -86,7 +86,8 @@ customElements.define("family-today", class extends HTMLElement {
             } catch {
                 if (goesOn()) {
                     // One failure is common when a phone wakes up; it's worth a word if the next try fails too.
-                    if (failures > 0) {
+                    // No answer at all, until the timer in ask() stopped waiting for one, is worth it at once.
+                    if (failures > 0 || this.request.signal.aborted) {
                         this.say("offline");
                     }
                     // Asked without a version, the server answers at once: the page then knows that it's back.
