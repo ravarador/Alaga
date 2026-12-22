@@ -1,0 +1,109 @@
+/* Alberta plan, task 12: a centre's price list. */
+.controls,
+fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.controls {
+    margin-bottom: 0.75rem;
+}
+
+fieldset {
+    margin: 0.75rem 0;
+}
+
+/* A label stays beside its field when the line is too short for the next one. */
+.pair {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+    max-width: 100%;
+}
+
+.pair input,
+.pair select {
+    min-width: 0;
+}
+
+fieldset ul {
+    flex-basis: 100%;
+}
+
+fieldset input[type=number],
+.controls input[type=number] {
+    width: 7rem;
+}
+
+fieldset select,
+fieldset input[type=text] {
+    max-width: 100%;
+}
+
+/* A wide table scrolls by itself, so the page doesn't on a phone. Positioned, to keep in what is only read aloud. */
+.scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+    margin-bottom: 0.75rem;
+}
+
+th,
+td {
+    border: 1px solid #d0d7de;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+th.number,
+td.number {
+    text-align: right;
+}
+
+td.number {
+    white-space: nowrap;
+}
+
+td.total {
+    font-weight: 600;
+}
+
+.muted {
+    color: #59636e;
+    font-weight: 400;
+}
+
+.band {
+    display: block;
+    white-space: normal;
+}
+
+tr.ended th,
+tr.ended td {
+    color: #59636e;
+}
+
+tr.open > td {
+    background: #f6f8fa;
+}
+
+/* On a phone the table around it is wider than the screen, so this stays in view at the screen's own width. */
+.price-form {
+    position: sticky;
+    left: 0.6rem;
+    max-width: calc(100vw - 3.75rem);
+}
+
+.price-form h4 {
+    margin: 0.5rem 0 0;
+}
+
+.price-form ul {
+    margin: 0;
+}

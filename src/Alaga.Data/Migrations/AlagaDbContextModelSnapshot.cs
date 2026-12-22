@@ -17,13 +17,13 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222102450_MonthlyClaims";
+    public override string LastMigrationId => "20261222154151_ParentFees";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -370,6 +370,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAtUtc")
                     .HasColumnType("datetimeoffset");
 
+                b.Property<bool>("HasNoGrant")
+                    .HasColumnType("bit");
+
                 b.Property<bool>("IsOpen24Hours")
                     .HasColumnType("bit");
 
@@ -480,6 +483,64 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.CentreFee", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<bool>("IsEachTime")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<DateOnly?>("LastMonth")
+                    .HasColumnType("date");
+
+                b.Property<string>("Name")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "Kind")
+                    .IsUnique()
+                    .HasFilter("[Name] IS NULL");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("CentreFees", t =>
+                    {
+                        t.HasTrigger("TR_CentreFees_OnlyEnds");
+
+                        t.HasCheckConstraint("CK_CentreFees_IsEachTime", "[IsEachTime] = 0 OR [Kind] NOT IN ('FullTime', 'PartTime', 'UnderFiftyHours', 'OutOfSchool', 'Preschool')");
+
+                        t.HasCheckConstraint("CK_CentreFees_LastMonth", "[LastMonth] IS NULL OR DAY([LastMonth]) = 1");
+
+                        t.HasCheckConstraint("CK_CentreFees_Name", "([Kind] IN ('FullTime', 'PartTime', 'UnderFiftyHours') AND [Name] IS NULL) OR ([Kind] NOT IN ('FullTime', 'PartTime', 'UnderFiftyHours') AND [Name] IS NOT NULL AND LEN([Name]) > 0)");
+
+                        t.HasCheckConstraint("CK_CentreFees_RecordedByName", "LEN([RecordedByName]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.Child", b =>
             {
                 b.Property<Guid>("Id")
@@ -530,6 +591,79 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CentreId", "LastName", "FirstName");
 
                 b.ToTable("Children");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ChildBilling", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("FeeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly?>("LastDay")
+                    .HasColumnType("date");
+
+                b.Property<bool>("NoInvoice")
+                    .HasColumnType("bit");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal?>("OwnAmount")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<Guid?>("PayerContactId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("StartsOn")
+                    .HasColumnType("date");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChildId", "StartsOn");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.HasIndex("OrganisationId", "FeeId");
+
+                b.HasIndex("OrganisationId", "PayerContactId");
+
+                b.ToTable("ChildBillings", t =>
+                    {
+                        t.HasTrigger("TR_ChildBillings_Stays");
+
+                        t.HasCheckConstraint("CK_ChildBillings_OwnAmount", "[OwnAmount] IS NULL OR [OwnAmount] BETWEEN 0 AND 5000");
+
+                        t.HasCheckConstraint("CK_ChildBillings_Reason", "([OwnAmount] IS NULL AND [NoInvoice] = 0) OR ([Reason] IS NOT NULL AND LEN([Reason]) > 0)");
+
+                        t.HasCheckConstraint("CK_ChildBillings_RecordedByName", "LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_ChildBillings_StartsOn", "DAY([StartsOn]) = 1");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.ChildContact", b =>
@@ -744,6 +878,68 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_ChildSchedules_Tuesday", "([TuesdayArrives] IS NULL AND [TuesdayLeaves] IS NULL) OR ([TuesdayArrives] IS NOT NULL AND [TuesdayLeaves] IS NOT NULL AND [TuesdayArrives] < [TuesdayLeaves])");
 
                         t.HasCheckConstraint("CK_ChildSchedules_Wednesday", "([WednesdayArrives] IS NULL AND [WednesdayLeaves] IS NULL) OR ([WednesdayArrives] IS NOT NULL AND [WednesdayLeaves] IS NOT NULL AND [WednesdayArrives] < [WednesdayLeaves])");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ChildSubsidy", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("FirstMonth")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly>("LastMonth")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTimeOffset?>("TakenBackAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("TakenBackByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChildId");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.ToTable("ChildSubsidies", t =>
+                    {
+                        t.HasTrigger("TR_ChildSubsidies_TakenBackOnce");
+
+                        t.HasCheckConstraint("CK_ChildSubsidies_Amount", "[Amount] > 0 AND [Amount] <= 5000");
+
+                        t.HasCheckConstraint("CK_ChildSubsidies_Months", "DAY([FirstMonth]) = 1 AND DAY([LastMonth]) = 1 AND [LastMonth] >= [FirstMonth]");
+
+                        t.HasCheckConstraint("CK_ChildSubsidies_RecordedByName", "LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_ChildSubsidies_TakenBack", "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND LEN([TakenBackByName]) > 0)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -1208,6 +1404,52 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_EnrollmentForms_Child", "LEN([ChildFirstName]) > 0 AND LEN([ChildLastName]) > 0");
 
                         t.HasCheckConstraint("CK_EnrollmentForms_Signed", "([SignedAtUtc] IS NULL AND [SignedByName] IS NULL AND [SignedPdf] IS NULL) OR ([SignedAtUtc] IS NOT NULL AND LEN([SignedByName]) > 0 AND [SignedPdf] IS NOT NULL)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.FeePrice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<Guid>("FeeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("StartsOn")
+                    .HasColumnType("date");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FeeId", "StartsOn");
+
+                b.HasIndex("OrganisationId", "FeeId");
+
+                b.ToTable("FeePrices", t =>
+                    {
+                        t.HasTrigger("TR_FeePrices_Stays");
+
+                        t.HasCheckConstraint("CK_FeePrices_Amount", "[Amount] BETWEEN 0 AND 5000");
+
+                        t.HasCheckConstraint("CK_FeePrices_RecordedByName", "LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_FeePrices_StartsOn", "DAY([StartsOn]) = 1");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -2158,6 +2400,67 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Organisations");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ParentFeeRule", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("EffectiveFrom")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("EffectiveTo")
+                    .HasColumnType("date");
+
+                b.Property<decimal>("FullTimeLimit")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<decimal>("PartTimeLimit")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<decimal>("PreschoolReduction")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<string>("Province")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("nchar(2)")
+                    .IsFixedLength();
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Province", "EffectiveFrom")
+                    .IsUnique();
+
+                b.ToTable("ParentFeeRules", t =>
+                    {
+                        t.HasCheckConstraint("CK_ParentFeeRules_Amounts", "[PartTimeLimit] > 0 AND [FullTimeLimit] >= [PartTimeLimit] AND [PreschoolReduction] >= 0");
+
+                        t.HasCheckConstraint("CK_ParentFeeRules_EffectiveDates", "DAY([EffectiveFrom]) = 1 AND ([EffectiveTo] IS NULL OR [EffectiveTo] >= [EffectiveFrom])");
+                    });
+
+                b.HasData(
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202604010000"),
+                        EffectiveFrom = new DateOnly(2026, 4, 1),
+                        EffectiveTo = new DateOnly(2027, 3, 31),
+                        FullTimeLimit = 326.25m,
+                        PartTimeLimit = 230m,
+                        PreschoolReduction = 100m,
+                        Province = "AB",
+                        Source = "https://open.alberta.ca/publications/alberta-child-care-affordability-grant-funding-guide"
+                    });
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Photo", b =>
@@ -3721,6 +4024,73 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.ServiceChoice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("AgreedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly>("AgreedOn")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("FeeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("FirstMonth")
+                    .HasColumnType("date");
+
+                b.Property<DateOnly?>("LastMonth")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset?>("StoppedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("StoppedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChildId", "FeeId")
+                    .IsUnique()
+                    .HasFilter("[StoppedAtUtc] IS NULL");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.HasIndex("OrganisationId", "FeeId");
+
+                b.ToTable("ServiceChoices", t =>
+                    {
+                        t.HasTrigger("TR_ServiceChoices_StoppedOnce");
+
+                        t.HasCheckConstraint("CK_ServiceChoices_Months", "DAY([FirstMonth]) = 1 AND ([LastMonth] IS NULL OR DAY([LastMonth]) = 1)");
+
+                        t.HasCheckConstraint("CK_ServiceChoices_Names", "LEN([AgreedByName]) > 0 AND LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_ServiceChoices_Stopped", "([StoppedAtUtc] IS NULL AND [StoppedByName] IS NULL AND [LastMonth] IS NULL) OR ([StoppedAtUtc] IS NOT NULL AND [LastMonth] IS NOT NULL AND LEN([StoppedByName]) > 0)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.SignUpRequest", b =>
             {
                 b.Property<Guid>("Id")
@@ -4601,6 +4971,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.CentreFee", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.Child", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
@@ -4625,6 +5011,41 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Centre");
 
                 b.Navigation("Room");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ChildBilling", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.CentreFee", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "FeeId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Alaga.Data.Entities.Contact", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "PayerContactId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.ChildContact", b =>
@@ -4694,6 +5115,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.ChildSchedule", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.ChildSubsidy", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
                     .WithMany()
@@ -4865,6 +5302,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Centre");
 
                 b.Navigation("PlaceOffer");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.FeePrice", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.CentreFee", null)
+                    .WithMany("Prices")
+                    .HasForeignKey("OrganisationId", "FeeId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Hazard", b =>
@@ -5625,6 +6078,29 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.ServiceChoice", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.CentreFee", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "FeeId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.StaffCredential", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
@@ -5917,6 +6393,11 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Alaga.Data.Entities.Centre", b =>
             {
                 b.Navigation("Rooms");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.CentreFee", b =>
+            {
+                b.Navigation("Prices");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Child", b =>

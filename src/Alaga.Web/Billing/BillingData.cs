@@ -1,0 +1,178 @@
+using Alaga.Data;
+using Alaga.Data.Entities;
+using Alaga.Ratios;
+using Alaga.Ratios.Localization;
+using Alaga.Web.Children;
+using Alaga.Web.Claims;
+using Alaga.Web.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alaga.Web.Billing;
+
+/// <summary>A centre as the billing pages need it.</summary>
+internal sealed record BillingCentreRow(Guid Id, Guid OrganisationId, string Name, string Province, string TimeZoneId, bool HasNoGrant);
+
+/// <summary>
+/// What the billing services read (Alberta plan, tasks 12 and 13): the centres a person may open, a
+/// centre's price list, and what each child's bill is worked out from. Rows go through the tenant-scoped
+/// context, so they stay in the organisation.
+/// </summary>
+internal static class BillingData
+{
+    /// <summary>The centres in Alberta whose fees and invoices the person may open, by name.</summary>
+    public static async Task<IReadOnlyList<BillingCentreRow>> CentresAsync(AlagaDbContext db, CurrentUser currentUser, CancellationToken cancellationToken) =>
+        [.. (await Rows(db.Centres.OrderBy(c => c.Name)).ToListAsync(cancellationToken)).Where(c => CanOpen(c, currentUser))];
+
+    /// <summary>A centre, when it is in Alberta and its billing is the person's to open.</summary>
+    public static async Task<BillingCentreRow?> CentreAsync(AlagaDbContext db, CurrentUser currentUser, Guid centreId, CancellationToken cancellationToken) =>
+        await Rows(db.Centres.Where(c => c.Id == centreId)).SingleOrDefaultAsync(cancellationToken) is { } centre && CanOpen(centre, currentUser) ? centre : null;
+
+    /// <summary>A centre's price list, with the province's limits in a month when they bind it.</summary>
+    public static async Task<PriceList> PricesAsync(AlagaDbContext db, BillingCentreRow centre, DateOnly month, CancellationToken cancellationToken)
+    {
+        var fees = await db.CentreFees.AsNoTracking().Include(f => f.Prices).Where(f => f.CentreId == centre.Id).ToListAsync(cancellationToken);
+        return new PriceList(
+            [.. fees.Select(f => new FeeRow(f.Id, f.Kind, f.Name, f.IsEachTime, f.LastMonth,
+                    [.. f.Prices.Select(p => new PriceRow(p.StartsOn, p.Amount, p.RecordedAtUtc, p.RecordedByName))]))
+                .OrderBy(f => f.Kind).ThenBy(f => f.Title, StringComparer.CurrentCultureIgnoreCase)],
+            centre.HasNoGrant ? null : await RuleAsync(db, centre.Province, month, cancellationToken));
+    }
+
+    /// <summary>
+    /// The province's limits in a month: the latest that have started. Past the last day they were set for
+    /// they are still the best known, and <see cref="PriceList.IsKnown"/> tells.
+    /// </summary>
+    public static async Task<ParentFeeRule?> RuleAsync(AlagaDbContext db, string province, DateOnly month, CancellationToken cancellationToken) =>
+        await db.ParentFeeRules.AsNoTracking()
+            .Where(r => r.Province == province && r.EffectiveFrom <= month)
+            .OrderByDescending(r => r.EffectiveFrom)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// The children a centre bills in a month, by name: those with a room there, and those who come to it
+    /// or leave it that month. A child taken out of their room is still billed up to the last day recorded
+    /// for them.
+    /// </summary>
+    /// <param name="childId">One child only, whether or not they are at the centre that month.</param>
+    public static async Task<IReadOnlyList<BilledChild>> ChildrenAsync(
+        AlagaDbContext db, Guid centreId, DateOnly month, Guid? childId, CancellationToken cancellationToken)
+    {
+        var last = ClaimCalendar.LastDayOf(month);
+        // A move still to come counts too: next month's bill is made before it.
+        var moves = await db.ChildMoves.AsNoTracking()
+            .Where(m => m.CancelledAtUtc == null && (m.FromCentreId == centreId || m.ToCentreId == centreId) && (childId == null || m.ChildId == childId))
+            .Select(m => new { m.ChildId, m.FromCentreId, m.MovesOn, m.MovedAtUtc, m.ToRoomId })
+            .ToListAsync(cancellationToken);
+        var moving = moves.Select(m => m.ChildId).Distinct().ToList();
+        var children = await db.Children.AsNoTracking()
+            .Where(c => (c.CentreId == centreId || moving.Contains(c.Id)) && (childId == null || c.Id == childId))
+            .Select(c => new { c.Id, c.CentreId, c.FirstName, c.LastName, c.StartDate, c.RoomId })
+            .ToListAsync(cancellationToken);
+        var ids = children.Select(c => c.Id).ToList();
+        var weeks = await ChildScheduleService.AllAsync(db, ids, cancellationToken);
+        var programs = (await db.Rooms.AsNoTracking().Select(r => new { r.Id, r.AgeGroup }).ToListAsync(cancellationToken))
+            .ToDictionary(r => r.Id, r => AgeGroups.ProgramOf(r.AgeGroup));
+        var lastRooms = await LastRoomsAsync(db, centreId, [.. children.Where(c => c.RoomId is null).Select(c => c.Id)], cancellationToken);
+        var billings = (await db.ChildBillings.AsNoTracking().Where(b => b.CentreId == centreId && ids.Contains(b.ChildId)).ToListAsync(cancellationToken))
+            .ToLookup(b => b.ChildId, RowOf);
+        var contacts = await ContactsAsync(db, ids, cancellationToken);
+        var services = (await db.ServiceChoices.AsNoTracking().Where(s => ids.Contains(s.ChildId)).OrderBy(s => s.FirstMonth).ToListAsync(cancellationToken))
+            .ToLookup(s => s.ChildId, RowOf);
+        var subsidies = (await db.ChildSubsidies.AsNoTracking()
+                .Where(s => ids.Contains(s.ChildId) && s.TakenBackAtUtc == null)
+                .OrderByDescending(s => s.RecordedAtUtc)
+                .ToListAsync(cancellationToken))
+            .ToLookup(s => s.ChildId, RowOf);
+
+        var billed = new List<BilledChild>();
+        foreach (var child in children)
+        {
+            var theirs = moves.Where(m => m.ChildId == child.Id).OrderBy(m => m.MovesOn).ToList();
+            var movedIn = theirs.LastOrDefault(m => m.FromCentreId != centreId && m.MovesOn <= last);
+            DateOnly? movedOut = theirs.Where(m => m.FromCentreId == centreId && (movedIn is null || m.MovesOn > movedIn.MovesOn)).Select(m => (DateOnly?)m.MovesOn).Min();
+            // Whoever first comes to this centre by a move after the month isn't here in it.
+            var comesLater = movedIn is null && theirs.Count > 0 && theirs[0].FromCentreId != centreId;
+            // Until a move is made, the child's room is still the old centre's.
+            var roomId = movedIn is { MovedAtUtc: null } ? movedIn.ToRoomId : child.RoomId;
+            var billing = ChildBills.InForce(billings[child.Id], month);
+            var lastDay = Earlier(movedOut?.AddDays(-1), billing?.LastDay);
+            var firstDay = movedIn?.MovesOn ?? child.StartDate;
+            var isHere = !comesLater && (firstDay is null || firstDay <= last)
+                && (lastDay is { } until ? until >= month : roomId is not null)
+                && (child.CentreId == centreId || movedIn is not null || movedOut is not null);
+            if (!isHere && childId is null)
+            {
+                continue;
+            }
+            var people = contacts.GetValueOrDefault(child.Id) ?? [];
+            billed.Add(new BilledChild(
+                child.Id, $"{child.FirstName} {child.LastName}",
+                (roomId ?? lastRooms.GetValueOrDefault(child.Id)) is { } room ? programs.GetValueOrDefault(room) : null, firstDay, lastDay,
+                weeks.GetValueOrDefault(child.Id) ?? [], billing,
+                billing?.PayerContactId is { } payer ? people.FirstOrDefault(p => p.ContactId == payer) : ChildBills.DefaultPayer(people),
+                [.. services[child.Id]], [.. subsidies[child.Id]], isHere));
+        }
+        return [.. billed.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    /// <summary>
+    /// The room each child was last checked in to at a centre. It tells the kind of care of a child who left
+    /// and was taken out of their room since.
+    /// </summary>
+    private static async Task<Dictionary<Guid, Guid?>> LastRoomsAsync(AlagaDbContext db, Guid centreId, IReadOnlyCollection<Guid> childIds, CancellationToken cancellationToken) =>
+        childIds.Count == 0
+            ? []
+            : await db.AttendanceEvents.AsNoTracking()
+                .Where(e => e.CentreId == centreId && e.Kind == AttendanceKind.ChildCheckedIn && e.RoomId != null && e.ChildId != null && childIds.Contains(e.ChildId.Value))
+                .GroupBy(e => e.ChildId!.Value)
+                .Select(g => new { ChildId = g.Key, g.OrderByDescending(e => e.OccurredAtUtc).First().RoomId })
+                .ToDictionaryAsync(g => g.ChildId, g => g.RoomId, cancellationToken);
+
+    /// <summary>The last day recorded for the children leaving a centre, as it stood in a month.</summary>
+    public static async Task<Dictionary<Guid, DateOnly>> LastDaysAsync(AlagaDbContext db, Guid centreId, DateOnly month, CancellationToken cancellationToken) =>
+        (await db.ChildBillings.AsNoTracking().Where(b => b.CentreId == centreId && b.StartsOn <= month).ToListAsync(cancellationToken))
+        .GroupBy(b => b.ChildId)
+        .Select(g => (ChildId: g.Key, ChildBills.InForce(g.Select(RowOf), month)?.LastDay))
+        .Where(l => l.LastDay is not null)
+        .ToDictionary(l => l.ChildId, l => l.LastDay!.Value);
+
+    /// <summary>The earlier of two days, or the one there is.</summary>
+    public static DateOnly? Earlier(DateOnly? one, DateOnly? other) => one is null || other < one ? other : one;
+
+    /// <summary>The people on each child's record, as someone an invoice can go to: guardians first.</summary>
+    public static async Task<Dictionary<Guid, List<PayerRow>>> ContactsAsync(AlagaDbContext db, IReadOnlyCollection<Guid> childIds, CancellationToken cancellationToken) =>
+        (await db.ChildContacts.AsNoTracking()
+            .Where(l => childIds.Contains(l.ChildId))
+            .Select(l => new
+            {
+                l.ChildId, l.ContactId, l.Contact.FullName, l.Contact.Email, AccountEmail = l.Contact.User!.Email, l.Contact.UserId, l.IsGuardian, l.Pickup, l.Contact.CreatedAtUtc,
+            })
+            .ToListAsync(cancellationToken))
+        .GroupBy(l => l.ChildId)
+        .ToDictionary(g => g.Key, g => g
+            .Select(l => new PayerRow(l.ContactId, l.FullName, l.AccountEmail ?? l.Email, l.UserId is not null, l.IsGuardian, l.Pickup == PickupPermission.MayNotPickUp, l.CreatedAtUtc))
+            .OrderByDescending(p => p.IsGuardian).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList());
+
+    public static BillingRow RowOf(ChildBilling b) =>
+        new(b.Id, b.StartsOn, b.PayerContactId, b.FeeId, b.OwnAmount, b.NoInvoice, b.Reason, b.LastDay, b.RecordedAtUtc, b.RecordedByName);
+
+    public static ServiceRow RowOf(ServiceChoice s) =>
+        new(s.Id, s.FeeId, s.FirstMonth, s.LastMonth, s.AgreedByName, s.AgreedOn, s.RecordedAtUtc, s.RecordedByName);
+
+    public static SubsidyRow RowOf(ChildSubsidy s) => new(s.Id, s.FirstMonth, s.LastMonth, s.Amount, s.Reference, s.RecordedAtUtc, s.RecordedByName);
+
+    /// <summary>The name a change is recorded under.</summary>
+    public static string NameOf(CurrentUser currentUser, int maxLength)
+    {
+        var name = AlagaClaims.DisplayNameOf(currentUser.User);
+        name = string.IsNullOrWhiteSpace(name) ? "A staff member" : name.Trim();
+        return name.Length <= maxLength ? name : name[..maxLength];
+    }
+
+    private static IQueryable<BillingCentreRow> Rows(IQueryable<Centre> centres) =>
+        centres.AsNoTracking().Select(c => new BillingCentreRow(c.Id, c.OrganisationId, c.Name, c.Province, c.TimeZoneId, c.HasNoGrant));
+
+    private static bool CanOpen(BillingCentreRow centre, CurrentUser currentUser) =>
+        BillingAccess.AppliesIn(centre.Province) && BillingAccess.CanOpen(currentUser.User, centre.Id);
+}

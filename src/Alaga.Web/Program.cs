@@ -158,6 +158,8 @@ builder.Services.AddScoped<Alaga.Web.Safety.HazardService>();
 builder.Services.AddScoped<Alaga.Web.Safety.EmergencyRecordService>();
 builder.Services.AddScoped<Alaga.Web.Safety.ReportableIncidentService>();
 builder.Services.AddScoped<Alaga.Web.Claims.ClaimService>();
+builder.Services.AddScoped<Alaga.Web.Billing.FeeService>();
+builder.Services.AddScoped<Alaga.Web.Billing.ChildBillingService>();
 builder.Services.AddScoped<Alaga.Web.Inspection.InspectionService>();
 builder.Services.AddScoped<Alaga.Web.Inspection.RoomPackService>();
 builder.Services.AddScoped<Alaga.Web.Safety.OccurrenceAnalysisService>();

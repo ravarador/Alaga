@@ -89,5 +89,10 @@ public static class RowLevelSecurity
         ("StaffWages", "OrganisationId"),
         ("ClaimHours", "OrganisationId"),
         ("MonthlyClaims", "OrganisationId"),
+        ("CentreFees", "OrganisationId"),
+        ("FeePrices", "OrganisationId"),
+        ("ChildBillings", "OrganisationId"),
+        ("ServiceChoices", "OrganisationId"),
+        ("ChildSubsidies", "OrganisationId"),
     ];
 }

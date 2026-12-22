@@ -61,9 +61,9 @@ public static class AuditWords
         "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes", "WaitlistPolicy", "TurnsEighteenOn",
     };
 
-    // Yes-or-no settings that only some centres' staff have (Alberta): a "no" on an added row says
-    // nothing about it.
-    private static readonly HashSet<string> QuietWhenNo = new(StringComparer.Ordinal) { "StandsInForSupervisor" };
+    // Yes-or-no settings that only some centres, or some centres' staff, have (Alberta): a "no" on an
+    // added row says nothing about it.
+    private static readonly HashSet<string> QuietWhenNo = new(StringComparer.Ordinal) { "StandsInForSupervisor", "HasNoGrant" };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
     {
@@ -111,6 +111,7 @@ public static class AuditWords
         ["PhotoEmailsOff"] = "Photo emails",
         ["WaitlistPolicy"] = "Waitlist policy",
         ["ClaimRemindersOff"] = "Monthly claim reminders",
+        ["HasNoGrant"] = "No agreement for the province's grant",
     };
 
     // A guardian's email settings (Milestone 1.5, task 3) and a centre's reminders of its monthly
@@ -784,6 +785,14 @@ public static class AuditWords
             }
             return (Words.Of("Monthly claim marked as sent: {0}", claimMonth), claimDetails);
         }
+        if (entityType is "CentreFee" or "FeePrice")
+        {
+            return DescribeFee(entityType, action, changes, currentName);
+        }
+        if (entityType is "ChildBilling" or "ServiceChoice" or "ChildSubsidy")
+        {
+            return DescribeBilling(entityType, action, changes, currentName);
+        }
         if (entityType == "PhotoEmailSend")
         {
             // Milestone 1.5, task 3: "Photo update for the family: Maya Santos", with how many and who was emailed.
@@ -1199,6 +1208,98 @@ public static class AuditWords
         return (offline ? Words.Of("Tablet: {0} with no connection (sent later)", what) : Words.Of("Tablet: {0}", what), []);
     }
 
+    /// <summary>
+    /// A change to a centre's price list (Alberta plan, task 12): "Added to the price list: Hot lunch",
+    /// "Price recorded: Hot lunch" with how much from when, and a line ended or offered again.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeFee(
+        string entityType, AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? currentName)
+    {
+        var fee = Value(changes, "Name", "new") ?? currentName ?? Words.Of("a fee");
+        if (entityType == "FeePrice")
+        {
+            var price = decimal.TryParse(Value(changes, "Amount", "new"), System.Globalization.CultureInfo.InvariantCulture, out var amount) && ClaimDay(changes, "StartsOn") is { } startsOn
+                ? Words.Of("{0} from {1}", Alaga.Web.Billing.Money.Format(amount), Alaga.Web.Claims.ClaimCalendar.Name(startsOn))
+                : null;
+            return (Words.Of("Price recorded: {0}", fee), price is null ? [] : [price]);
+        }
+        if (action != AuditAction.Added)
+        {
+            return ClaimDay(changes, "LastMonth") is { } last
+                ? (Words.Of("Ended on the price list: {0}", fee), [Words.Of("Last month: {0}", Alaga.Web.Claims.ClaimCalendar.Name(last))])
+                : (Words.Of("Back on the price list: {0}", fee), []);
+        }
+        // Daycare's three fees have no name but their kind.
+        var details = new List<string>();
+        if (Value(changes, "Name", "new") is not null && Enum.TryParse<FeeKind>(Value(changes, "Kind", "new"), out var kind))
+        {
+            details.Add(Words.Of("Kind: {0}", Alaga.Web.Billing.FeeKinds.Describe(kind)));
+        }
+        if (Value(changes, "IsEachTime", "new") == "true")
+        {
+            details.Add(Words.Of("Charged each time"));
+        }
+        return (Words.Of("Added to the price list: {0}", fee), details);
+    }
+
+    /// <summary>
+    /// A change to how a child is billed (Alberta plan, task 13). <paramref name="currentName"/> is the
+    /// child, then who pays or the service, then the fee, with a bar between: "Maya Santos|Ana Santos|".
+    /// What the family pays instead, and how much subsidy it gets, are left out, like a wage: only those who
+    /// open Billing see them, and regional managers read this too.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeBilling(
+        string entityType, AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? currentName)
+    {
+        var names = currentName?.Split('|') ?? [];
+        string? NameAt(int index) => names.ElementAtOrDefault(index) is { Length: > 0 } name ? name : null;
+        var child = NameAt(0) ?? Words.Of("a child");
+        var details = new List<string>();
+        void Add(string? detail)
+        {
+            if (detail is not null)
+            {
+                details.Add(detail);
+            }
+        }
+        static string Month(DateOnly month) => Alaga.Web.Claims.ClaimCalendar.Name(month);
+
+        switch (entityType)
+        {
+            case "ServiceChoice":
+                Add(NameAt(1));
+                if (action != AuditAction.Added)
+                {
+                    Add(ClaimDay(changes, "LastMonth") is { } last ? Words.Of("Last month: {0}", Month(last)) : null);
+                    return (Words.Of("Optional service stopped: {0}", child), details);
+                }
+                Add(ClaimDay(changes, "FirstMonth") is { } first ? Words.Of("[month] From: {0}", Month(first)) : null);
+                Add(Value(changes, "AgreedByName", "new") is { } agreedBy && ClaimDay(changes, "AgreedOn") is { } agreedOn
+                    ? Words.Of("Agreed to by {0} on {1}", agreedBy, Alaga.Web.Claims.ClaimCalendar.Day(agreedOn))
+                    : null);
+                return (Words.Of("Optional service chosen: {0}", child), details);
+
+            case "ChildSubsidy":
+                if (action != AuditAction.Added)
+                {
+                    return (Words.Of("Subsidy taken back: {0}", child), []);
+                }
+                Add(ClaimDay(changes, "FirstMonth") is { } from && ClaimDay(changes, "LastMonth") is { } to ? Words.Of("For: {0} to {1}", Month(from), Month(to)) : null);
+                Add(Value(changes, "Reference", "new") is { } reference ? Words.Of("Number: {0}", reference) : null);
+                return (Words.Of("Subsidy recorded: {0}", child), details);
+
+            default:
+                Add(ClaimDay(changes, "StartsOn") is { } startsOn ? Words.Of("[month] From: {0}", Month(startsOn)) : null);
+                Add(Value(changes, "NoInvoice", "new") == "true" ? Words.Of("No invoice") : null);
+                Add(NameAt(1) is { } payer ? Words.Of("Paid by: {0}", payer) : null);
+                Add(NameAt(2) is { } fee ? Words.Of("Fee: {0}", fee) : null);
+                Add(Value(changes, "OwnAmount", "new") is not null ? Words.Of("Pays another amount than the price list's") : null);
+                Add(Value(changes, "Reason", "new") is { } reason ? Words.Of("Reason: {0}", reason) : null);
+                Add(ClaimDay(changes, "LastDay") is { } lastDay ? Words.Of("Last day: {0}", Alaga.Web.Claims.ClaimCalendar.Day(lastDay)) : null);
+                return (Words.Of("Billing recorded: {0}", child), details);
+        }
+    }
+
     /// <summary>The centre id a change records, old or new, if it records one.</summary>
     public static Guid? CentreIn(string changesJson) => IdIn(changesJson, "CentreId");
 
@@ -1437,6 +1538,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("MonthlyClaim", c.Id.ToString())] = Alaga.Web.Claims.ClaimCalendar.Name(c.Month);
         }
+        await NameBillingAsync(db, batch, names, cancellationToken);
         // A credential (Milestone 3.3, task 1), a shift (3.4, task 2), a time clock punch (3.4, task 4)
         // and a wage (Alberta plan, task 11) are named by their staff member.
         var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift" or "TimePunch" or "TimePunchCorrection" or "StaffWage")
@@ -1608,6 +1710,68 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         return names;
     }
 
+    /// <summary>
+    /// The fee a price list's change is about, and the child of how one is billed with who pays, the
+    /// service or the fee (Alberta plan, tasks 12 and 13), as <see cref="AuditWords"/> reads them. The rows
+    /// are never deleted, so each is looked up as it is.
+    /// </summary>
+    private static async Task NameBillingAsync(
+        AlagaDbContext db, IReadOnlyList<AuditEntry> batch, Dictionary<(string, string), string> names, CancellationToken cancellationToken)
+    {
+        List<Guid> Rows(string entityType) =>
+            [.. batch.Where(e => e.EntityType == entityType).Select(e => Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null).OfType<Guid>().Distinct()];
+
+        var (prices, billings, services, subsidies) = (Rows("FeePrice"), Rows("ChildBilling"), Rows("ServiceChoice"), Rows("ChildSubsidy"));
+        var feeOf = prices.Count == 0
+            ? []
+            : await db.FeePrices.Where(p => prices.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.FeeId, cancellationToken);
+        var billed = billings.Count == 0
+            ? []
+            : await db.ChildBillings.Where(b => billings.Contains(b.Id)).Select(b => new { b.Id, b.ChildId, b.PayerContactId, b.FeeId }).ToListAsync(cancellationToken);
+        var chosen = services.Count == 0
+            ? []
+            : await db.ServiceChoices.Where(s => services.Contains(s.Id)).Select(s => new { s.Id, s.ChildId, s.FeeId }).ToListAsync(cancellationToken);
+        var subsidised = subsidies.Count == 0
+            ? []
+            : await db.ChildSubsidies.Where(s => subsidies.Contains(s.Id)).Select(s => new { s.Id, s.ChildId }).ToListAsync(cancellationToken);
+
+        List<Guid> feeIds = [.. Rows("CentreFee"), .. feeOf.Values, .. billed.Select(b => b.FeeId).OfType<Guid>(), .. chosen.Select(s => s.FeeId)];
+        List<Guid> childIds = [.. billed.Select(b => b.ChildId), .. chosen.Select(s => s.ChildId), .. subsidised.Select(s => s.ChildId)];
+        var payerIds = billed.Select(b => b.PayerContactId).OfType<Guid>().ToList();
+        var fees = feeIds.Count == 0
+            ? []
+            : (await db.CentreFees.Where(f => feeIds.Contains(f.Id)).Select(f => new { f.Id, f.Kind, f.Name }).ToListAsync(cancellationToken))
+                .ToDictionary(f => f.Id, f => f.Name ?? Alaga.Web.Billing.FeeKinds.Describe(f.Kind));
+        var children = childIds.Count == 0
+            ? []
+            : await db.Children.Where(c => childIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.FirstName + " " + c.LastName, cancellationToken);
+        var payers = payerIds.Count == 0
+            ? []
+            : await db.Contacts.Where(c => payerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.FullName, cancellationToken);
+
+        foreach (var (id, title) in fees)
+        {
+            names[("CentreFee", id.ToString())] = title;
+        }
+        foreach (var (id, fee) in feeOf)
+        {
+            names[("FeePrice", id.ToString())] = fees.GetValueOrDefault(fee, "");
+        }
+        foreach (var b in billed)
+        {
+            names[("ChildBilling", b.Id.ToString())] =
+                $"{children.GetValueOrDefault(b.ChildId)}|{(b.PayerContactId is { } payer ? payers.GetValueOrDefault(payer) : null)}|{(b.FeeId is { } fee ? fees.GetValueOrDefault(fee) : null)}";
+        }
+        foreach (var s in chosen)
+        {
+            names[("ServiceChoice", s.Id.ToString())] = $"{children.GetValueOrDefault(s.ChildId)}|{fees.GetValueOrDefault(s.FeeId)}";
+        }
+        foreach (var s in subsidised)
+        {
+            names[("ChildSubsidy", s.Id.ToString())] = children.GetValueOrDefault(s.ChildId, "");
+        }
+    }
+
     /// <summary>The centre an entry is about, if any: from the change itself, or from the row as it is now.</summary>
     private static async Task<Guid?> CentreOfAsync(
         AlagaDbContext db, AuditEntry entry, IReadOnlySet<Guid> centres, CancellationToken cancellationToken)
@@ -1673,6 +1837,14 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.ClaimHours.Where(h => h.Id == id).Select(h => (Guid?)h.CentreId).SingleOrDefaultAsync(cancellationToken),
             "MonthlyClaim" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.MonthlyClaims.Where(c => c.Id == id).Select(c => (Guid?)c.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "CentreFee" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.CentreFees.Where(f => f.Id == id).Select(f => (Guid?)f.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "FeePrice" => await db.CentreFees.Where(f => f.Id == AuditWords.IdIn(entry.Changes, "FeeId")).Select(f => (Guid?)f.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "ChildBilling" => AuditWords.CentreIn(entry.Changes),
+            "ServiceChoice" => await db.ServiceChoices.Where(s => s.Id == id)
+                .Join(db.CentreFees, s => s.FeeId, f => f.Id, (s, f) => (Guid?)f.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "ChildSubsidy" => await CentreOfChildAsync(db, await db.ChildSubsidies.Where(s => s.Id == id)
+                .Select(s => (Guid?)s.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
             "StaffCredential" or "StaffWage" => await db.Staff.Where(m => m.Id == AuditWords.IdIn(entry.Changes, "StaffMemberId"))
                 .Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")

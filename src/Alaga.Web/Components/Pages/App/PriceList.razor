@@ -1,0 +1,445 @@
+@page "/app/billing/fees"
+@attribute [Authorize(Policy = AppAreas.BillingPolicy)]
+@using Alaga.Data.Entities
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject FeeService Fees
+
+@* Alberta plan, task 12: what a centre charges. Daycare's three fees go by the hours of the month, within
+   the province's limits; out-of-school care and preschool have fees of the centre's own; and optional
+   services are charged only to a family that chose them. A price starts with a month, so the months
+   before it keep theirs. *@
+
+<PageTitle>@L["Price list"] · @Product.Name</PageTitle>
+<h1>@L["Price list"]</h1>
+<p><a href="/app/billing">@L["← Billing"]</a></p>
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="fees-no-centres">@L["There is no Alberta centre whose fees you set."]</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="controls">
+            <label for="fees-centre">@L["Centre"]</label>
+            <select id="fees-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        </div>
+    }
+    @if (prices is { } shown)
+    {
+        <h2 data-testid="fees-heading">@shown.CentreName</h2>
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="fees-status">@status</p>
+        }
+        <p>
+            <label class="check">
+                <input id="fees-grant" type="checkbox" checked="@shown.HasGrant" @onchange="SetGrantAsync" disabled="@Busy" />
+                @L["This centre has Alberta's Affordability Grant, so the province's limits apply"]
+            </label>
+        </p>
+
+        <section aria-labelledby="fees-daycare-heading" data-testid="fees-daycare">
+            <h3 id="fees-daycare-heading">@L["Daycare, by the hours a month"]</h3>
+            <p class="optional" data-testid="fees-limits">
+                @if (shown is { HasGrant: true, ProvinceRule: { } rule })
+                {
+                    @(rule.EffectiveTo is { } until
+                        ? L["The province sets the most a family can pay until {0}. Alaga chooses each child's fee from their usual week.", ClaimCalendar.Day(until)]
+                        : L["The province sets the most a family can pay. Alaga chooses each child's fee from their usual week."])
+                    @(" ")
+                    <a href="@rule.Source" target="_blank" rel="noopener">@L["Funding guide"]</a>
+                }
+                else
+                {
+                    @L["Alaga chooses each child's fee from their usual week."]
+                }
+            </p>
+            <div class="scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["Fee"]</th>
+                            @if (shown.HasGrant)
+                            {
+                                <th scope="col" class="number">@L["The most allowed"]</th>
+                            }
+                            <th scope="col" class="number">@L["Price a month"]</th>
+                            <th scope="col"><span class="visually-hidden">@L["Change"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var kind in FeeKinds.ByHours)
+                        {
+                            var fee = shown.List.Fees.FirstOrDefault(f => f.Kind == kind);
+                            var title = FeeKinds.Describe(kind);
+                            <tr @key="kind" data-testid="fee">
+                                <th scope="row" data-testid="fee-title">@title</th>
+                                @if (shown.HasGrant)
+                                {
+                                    <td class="number" data-testid="fee-limit">@(shown.List.LimitOf(kind) is { } limit ? Money.Format(limit) : L["Your own"])</td>
+                                }
+                                <td class="number total">
+                                    <span data-testid="fee-price">@PriceText(fee)</span>
+                                    <span class="muted band" data-testid="fee-next">@NextText(fee)</span>
+                                </td>
+                                <td>@OpenButton(kind.ToString(), fee, fee is { Prices.Count: > 0 } ? L["Change"] : L["Set"], L["Change the price: {0}", title])</td>
+                            </tr>
+                            @if (openId == kind.ToString())
+                            {
+                                <tr @key="@($"open-{kind}")" class="open">
+                                    <td colspan="@(shown.HasGrant ? 4 : 3)">@PriceForm(kind, fee, title)</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section aria-labelledby="fees-other-heading" data-testid="fees-other">
+            <h3 id="fees-other-heading">@L["Out-of-school care and preschool, by the month"]</h3>
+            <p class="optional">
+                @L["These are your own fees. A family's Child Care Subsidy comes off out-of-school care."]
+                @if (shown is { HasGrant: true, ProvinceRule: { } reduction })
+                {
+                    @(" ")
+                    @L["The grant pays up to {0} a month of a preschool fee, so families pay that much less. The province wants a preschool fee with every extra in it: don't list those as services.", Money.Format(reduction.PreschoolReduction)]
+                }
+            </p>
+            @FeeTable(shown.List.Fees.Where(f => f.Kind is FeeKind.OutOfSchool or FeeKind.Preschool), L["No fee yet."])
+        </section>
+
+        <section aria-labelledby="fees-services-heading" data-testid="fees-services">
+            <h3 id="fees-services-heading">@L["Optional services"]</h3>
+            <p class="optional">
+                @L["Charged only to a family that chose it, on its own line of the invoice."]
+                @if (shown.HasGrant)
+                {
+                    @(" ")
+                    @L["With the grant, email the province at {0} at least 30 days before you add, change or stop one.", FeeRules.GrantEmail]
+                }
+            </p>
+            @FeeTable(shown.List.Fees.Where(f => FeeKinds.IsService(f.Kind)), L["No service yet."])
+            @if (shown.HasGrant)
+            {
+                <details data-testid="fees-not-allowed">
+                    <summary>@L["What can't be charged on its own"]</summary>
+                    <p>@L["Contract, nap, supply, technology, toy and “value-add” fees, equipment, curriculum and day-to-day programming, and yearly registration or membership: the province counts them as part of the monthly fee."]</p>
+                </details>
+            }
+        </section>
+
+        <fieldset data-testid="fee-form">
+            <legend>@L["Add to the price list"]</legend>
+            <span class="pair">
+                <label for="fee-kind">@L["For"]</label>
+                <select id="fee-kind" value="@newKind" @onchange="ChooseKind" disabled="@Busy">
+                    <option value="">@L["Choose"]</option>
+                    <optgroup label="@L["Care by the month"]">
+                        <option value="@FeeKind.OutOfSchool">@FeeKinds.Describe(FeeKind.OutOfSchool)</option>
+                        <option value="@FeeKind.Preschool">@FeeKinds.Describe(FeeKind.Preschool)</option>
+                    </optgroup>
+                    <optgroup label="@L["Optional services"]">
+                        @foreach (var kind in FeeKinds.Services)
+                        {
+                            <option value="@kind">@FeeKinds.Describe(kind)</option>
+                        }
+                    </optgroup>
+                </select>
+            </span>
+            <span class="pair">
+                <label for="fee-name">@L["Name on the invoice"]</label>
+                <input id="fee-name" type="text" maxlength="@CentreFee.MaxNameLength" value="@newName" @onchange="e => newName = e.Value?.ToString()" disabled="@Busy" />
+            </span>
+            @if (newKind is { } chosen && FeeKinds.IsService(chosen))
+            {
+                <span class="pair">
+                    <label for="fee-each-time">@L["Charged"]</label>
+                    <select id="fee-each-time" value="@(newIsEachTime ? "time" : "month")" @onchange="@(e => newIsEachTime = e.Value?.ToString() == "time")" disabled="@Busy">
+                        <option value="month">@L["Each month"]</option>
+                        <option value="time">@L["Each time"]</option>
+                    </select>
+                </span>
+            }
+            <span class="pair">
+                <label for="fee-amount">@L["Dollars"]</label>
+                <input id="fee-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(newAmount)" @onchange="e => newAmount = Money.Parse(e.Value)" disabled="@Busy" />
+            </span>
+            <span class="pair">
+                <label for="fee-from">@Words.Of("[month] From")</label>
+                @MonthSelect("fee-from", newFrom, m => newFrom = m)
+            </span>
+            <button type="button" @onclick="AddAsync" disabled="@Busy">@L["Add"]</button>
+            @Problems(newProblems, "fee-form-problems")
+        </fieldset>
+    }
+}
+
+@code {
+    private IReadOnlyList<BillingCentre>? centres;
+    private Guid? centreId;
+    private CentrePrices? prices;
+    private string? status;
+
+    // The line whose price is open: its id, or its kind for one of daycare's three.
+    private string? openId;
+    private decimal? amount;
+    private DateOnly? from;
+    private DateOnly? lastMonth;
+    private IReadOnlyList<string> problems = [];
+
+    private FeeKind? newKind;
+    private string? newName;
+    private bool newIsEachTime;
+    private decimal? newAmount;
+    private DateOnly? newFrom;
+    private IReadOnlyList<string> newProblems = [];
+
+    private readonly NewestLoad loads = new();
+    private int working;
+
+    private bool Busy => working > 0;
+
+    [SupplyParameterFromQuery] private Guid? Centre { get; set; }
+
+    private DateOnly ThisMonth => ClaimCalendar.MonthOf(prices!.Today);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await Fees.CentresAsync();
+        centreId = open.FirstOrDefault(c => c.Id == Centre)?.Id ?? open.FirstOrDefault()?.Id;
+        await LoadAsync();
+        centres = open;
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var loaded = centreId is { } id ? await Fees.PricesAsync(id) : null;
+        if (isNewest())
+        {
+            prices = loaded;
+            newFrom ??= loaded is null ? null : ThisMonth;
+        }
+    }
+
+    private Task ChooseCentreAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            centreId = id;
+            (openId, status, problems, newProblems) = (null, null, [], []);
+            await LoadAsync();
+        }
+    });
+
+    private Task SetGrantAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        await Fees.SetGrantAsync(prices!.CentreId, e.Value is true);
+        await LoadAsync();
+    });
+
+    private void ChooseKind(ChangeEventArgs e)
+    {
+        newKind = Enum.TryParse<FeeKind>(e.Value?.ToString(), out var kind) ? kind : null;
+        // Trips are by the day; most other services are by the month.
+        newIsEachTime = newKind == FeeKind.FieldTrips;
+    }
+
+    private void Toggle(string id, FeeRow? fee)
+    {
+        (openId, status, problems, amount) = (openId == id ? null : id, null, [], null);
+        from = fee is { Prices.Count: > 0 } ? ThisMonth.AddMonths(1) : ThisMonth;
+        lastMonth = ThisMonth;
+    }
+
+    private Task RecordAsync(FeeKind kind, FeeRow? fee, string title) => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
+    {
+        var input = new PriceInput(amount, from);
+        problems = FeeKinds.IsByHours(kind)
+            ? await Fees.RecordHourlyFeeAsync(prices!.CentreId, kind, input)
+            : await Fees.RecordPriceAsync(prices!.CentreId, fee!.Id, input);
+        if (problems.Count == 0)
+        {
+            status = Words.Of("{0}: {1} from {2}.", title, Money.Format(amount!.Value), ClaimCalendar.Name(from!.Value));
+            openId = null;
+            await LoadAsync();
+        }
+    });
+
+    private Task EndAsync(FeeRow fee, DateOnly? last) => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
+    {
+        problems = await Fees.SetLastMonthAsync(prices!.CentreId, fee.Id, last);
+        if (problems.Count == 0)
+        {
+            status = last is { } until
+                ? Words.Of("{0} ends with {1}.", fee.Title, ClaimCalendar.Name(until))
+                : Words.Of("{0} is offered again.", fee.Title);
+            openId = null;
+            await LoadAsync();
+        }
+    });
+
+    private Task AddAsync() => Busy ? Task.CompletedTask : WhileBusyAsync(async () =>
+    {
+        newProblems = await Fees.AddAsync(prices!.CentreId, new FeeInput(newKind, newName, newIsEachTime, new PriceInput(newAmount, newFrom)));
+        if (newProblems.Count == 0)
+        {
+            status = Words.Of("Added: {0}, {1}.", newName!.Trim(), Money.Format(newAmount!.Value));
+            (newKind, newName, newIsEachTime, newAmount, openId) = (null, null, false, null, null);
+            await LoadAsync();
+        }
+    });
+
+    private async Task WhileBusyAsync(Func<Task> work)
+    {
+        working++;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            working--;
+        }
+    }
+
+    /// <summary>"$326.25", or "Not set".</summary>
+    private string PriceText(FeeRow? fee) =>
+        fee?.PriceIn(ThisMonth) is { } price ? Money.Format(price.Amount) : Words.Of("[price] Not set");
+
+    /// <summary>"$330.00 from April 2027", or "Ends with January 2027".</summary>
+    private string NextText(FeeRow? fee) => fee switch
+    {
+        { LastMonth: { } last } => last < ThisMonth ? Words.Of("Ended with {0}", ClaimCalendar.Name(last)) : Words.Of("Ends with {0}", ClaimCalendar.Name(last)),
+        _ when fee?.PriceAfter(ThisMonth) is { } next => Words.Of("{0} from {1}", Money.Format(next.Amount), ClaimCalendar.Name(next.StartsOn)),
+        _ => "",
+    };
+
+    private RenderFragment FeeTable(IEnumerable<FeeRow> fees, string none) => @<text>
+        @{
+            var rows = fees.OrderBy(f => !f.IsOfferedIn(ThisMonth)).ToList();
+        }
+        @if (rows.Count == 0)
+        {
+            <p class="muted" data-testid="fees-none">@none</p>
+        }
+        else
+        {
+            <div class="scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["Fee"]</th>
+                            <th scope="col">@L["For"]</th>
+                            <th scope="col" class="number">@L["Price"]</th>
+                            <th scope="col"><span class="visually-hidden">@L["Change"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var fee in rows)
+                        {
+                            <tr @key="fee.Id" data-testid="fee" class="@(fee.IsOfferedIn(ThisMonth) ? null : "ended")">
+                                <th scope="row" data-testid="fee-title">@fee.Title</th>
+                                <td>@FeeKinds.Describe(fee.Kind)</td>
+                                <td class="number total">
+                                    <span data-testid="fee-price">
+                                        @(PriceText(fee) + " ")
+                                        <span class="muted band">@(fee.IsEachTime ? Words.Of("[price] each time") : Words.Of("[price] a month"))</span>
+                                    </span>
+                                    <span class="muted band" data-testid="fee-next">@NextText(fee)</span>
+                                </td>
+                                <td>@OpenButton(fee.Id.ToString(), fee, L["Change"], L["Change {0}", fee.Title])</td>
+                            </tr>
+                            @if (openId == fee.Id.ToString())
+                            {
+                                <tr @key="@($"open-{fee.Id}")" class="open">
+                                    <td colspan="4">@PriceForm(fee.Kind, fee, fee.Title)</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </text>;
+
+    private RenderFragment PriceForm(FeeKind kind, FeeRow? fee, string title) => @<div class="price-form" data-testid="price-form">
+        <div class="controls">
+            <span class="pair">
+                <label for="price-amount">@L["Dollars"]</label>
+                <input id="price-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@Busy" />
+            </span>
+            <span class="pair">
+                <label for="price-from">@Words.Of("[month] From")</label>
+                @MonthSelect("price-from", from, m => from = m)
+            </span>
+            <button type="button" @onclick="() => RecordAsync(kind, fee, title)" disabled="@Busy">@L["Record the price"]</button>
+        </div>
+        @if (fee is not null && !FeeKinds.IsByHours(kind))
+        {
+            <div class="controls">
+                @if (fee.LastMonth is null)
+                {
+                    <span class="pair">
+                        <label for="price-last">@L["Stop offering it after"]</label>
+                        @MonthSelect("price-last", lastMonth, m => lastMonth = m)
+                    </span>
+                    <button type="button" class="secondary" @onclick="() => EndAsync(fee, lastMonth)" disabled="@Busy">@L["Stop offering it"]</button>
+                }
+                else
+                {
+                    <button type="button" class="secondary" @onclick="() => EndAsync(fee, null)" disabled="@Busy">@L["Offer it again"]</button>
+                }
+            </div>
+        }
+        @Problems(problems, "price-problems")
+        @if (fee is { Prices.Count: > 0 })
+        {
+            <h4>@L["Prices recorded"]</h4>
+            <ul data-testid="price-history">
+                @foreach (var price in fee.Prices.OrderByDescending(p => p.StartsOn).ThenByDescending(p => p.RecordedAtUtc))
+                {
+                    <li>
+                        @L["{0} from {1}", Money.Format(price.Amount), ClaimCalendar.Name(price.StartsOn)]
+                        <span class="muted">@L["Recorded by {0}.", price.RecordedByName]</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>;
+
+    private RenderFragment MonthSelect(string id, DateOnly? value, Action<DateOnly?> choose) => @<select id="@id" value="@(value is { } month ? BillingCalendar.Text(month) : "")" @onchange="e => choose(BillingCalendar.Parse(e.Value?.ToString()))" disabled="@Busy">
+        @foreach (var option in BillingCalendar.MonthsToStart(prices!.Today))
+        {
+            <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
+        }
+    </select>;
+
+    private RenderFragment OpenButton(string id, FeeRow? fee, string text, string label) =>
+        @<button type="button" class="secondary" @onclick="() => Toggle(id, fee)" aria-expanded="@(openId == id ? "true" : "false")" aria-label="@label" disabled="@Busy">@text</button>;
+
+    private RenderFragment Problems(IReadOnlyList<string> found, string testId) => @<text>
+        @if (found.Count > 0)
+        {
+            <ul class="error" role="alert" data-testid="@testId">
+                @foreach (var problem in found)
+                {
+                    <li>@problem</li>
+                }
+            </ul>
+        }
+    </text>;
+}

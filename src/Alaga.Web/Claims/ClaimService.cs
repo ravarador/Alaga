@@ -3,6 +3,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
+using Alaga.Web.Billing;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Schedule;
@@ -319,8 +320,9 @@ public sealed class ClaimService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             .Where(m => m.MovedAtUtc != null && (m.FromCentreId == centreId || m.ToCentreId == centreId))
             .Select(m => new { m.ChildId, m.FromCentreId, m.MovesOn })
             .ToListAsync(cancellationToken);
+        var leaving = await BillingData.LastDaysAsync(db, centreId, first, cancellationToken);
         var known = stays.Select(s => s.Key).Concat(moves.Where(m => m.FromCentreId == centreId && m.MovesOn > first).Select(m => m.ChildId))
-            .Concat(byHand.Select(h => h.Key)).Distinct().ToList();
+            .Concat(byHand.Select(h => h.Key)).Concat(leaving.Where(l => l.Value >= first).Select(l => l.Key)).Distinct().ToList();
         var children = await db.Children.AsNoTracking()
             .Where(c => (c.CentreId == centreId && c.RoomId != null) || known.Contains(c.Id))
             .Select(c => new { c.Id, c.CentreId, c.FirstName, c.PreferredName, c.LastName, c.DateOfBirth, c.StartDate, c.RoomId })
@@ -344,7 +346,8 @@ public sealed class ClaimService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
                 string.IsNullOrEmpty(goesBy) || string.Equals(goesBy, child.FirstName, StringComparison.CurrentCultureIgnoreCase) ? null : goesBy, child.DateOfBirth,
                 // The room they were checked in to that month, as a child may have moved up since.
                 ProgramOf(attendance.MainRooms.TryGetValue(child.Id, out var room) ? room : null) ?? ProgramOf(child.RoomId),
-                movedIn ?? child.StartDate, movedOut?.AddDays(-1), weeks.GetValueOrDefault(child.Id) ?? []);
+                movedIn ?? child.StartDate, BillingData.Earlier(movedOut?.AddDays(-1), leaving.TryGetValue(child.Id, out var leaves) ? leaves : null),
+                weeks.GetValueOrDefault(child.Id) ?? []);
             var isHere = !cameLater && (facts.FirstDay is null || facts.FirstDay <= last) && (facts.LastDay is null || facts.LastDay >= first)
                 && (child.CentreId == centreId || movedOut is not null);
             if (isHere || stays[child.Id].Any() || byHand[child.Id].Any())

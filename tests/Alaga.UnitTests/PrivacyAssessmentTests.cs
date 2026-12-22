@@ -15,7 +15,7 @@ public class PrivacyAssessmentTests
     /// <summary>Tables with nothing about a person: what an organisation is made of, the rules, and the site's own running.</summary>
     private static readonly string[] NothingPersonal =
     [
-        "Organisations", "Centres", "Rooms", "RulePacks", "RatioRules", "MenuItems",
+        "Organisations", "Centres", "Rooms", "RulePacks", "RatioRules", "ParentFeeRules", "MenuItems",
         "PlatformStarts", "UptimeBeats", "DemoClock",
     ];
 

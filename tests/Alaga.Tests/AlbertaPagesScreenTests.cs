@@ -103,7 +103,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     private sealed record Visit(string Route, Visitor Who, string? Path = null, string? Shows = null, params Press[] Presses);
 
     private sealed record Calgary(
-        TestOrganisation Organisation, Guid ChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, string SignUpToken, string WaitlistToken, string OfferToken,
+        TestOrganisation Organisation, Guid ChildId, Guid SchoolChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, string SignUpToken, string WaitlistToken, string OfferToken,
         IReadOnlyDictionary<string, string> Owners, IReadOnlyDictionary<string, string> Parents, IReadOnlyDictionary<string, Guid> Forms);
 
     private static List<Visit> VisitsTo(Calgary calgary, string language) =>
@@ -152,6 +152,10 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Presses: [new("[data-testid=offer-form]", "Offer a place…"), new("[id^=reason-]", "Take off the waitlist…")]),
         new("/app/documents", Visitor.Owner, Shows: "Family handbook"),
         new("/app/billing", Visitor.Owner),
+        new("/app/billing/fees", Visitor.Owner, Shows: "Zoo trip", Presses: new Press("[data-testid=price-form]", "Change {0}", "Hot lunch")),
+        new("/app/billing/children", Visitor.Owner, Shows: "Ava Lind"),
+        new("/app/billing/children/{ChildId:guid}", Visitor.Owner, $"/app/billing/children/{calgary.ChildId}", "Second child"),
+        new("/app/billing/children/{ChildId:guid}", Visitor.Owner, $"/app/billing/children/{calgary.SchoolChildId}", "CC-204"),
         // The month she was here yesterday, rather than the one to claim now, so there are days to read.
         new("/app/billing/claim", Visitor.Owner, $"/app/billing/claim?month={Today.AddDays(-1):yyyy-MM}", "Ava Lind",
             new("[data-testid=claim-days]", "Days for {0}", "Ava Lind"), new("[data-testid=claim-wage-form]", "Days and wage for {0}", "Ben Low")),
@@ -417,7 +421,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         var ava = AddChild("Ava", "Lind", bears, today.AddMonths(-42));
         var bearCubs = Enumerable.Range(1, 9).Select(i => AddChild($"Bear{i}", "Lind", bears, today.AddMonths(-40))).Append(ava).ToList();
         AddChild("Leo", "Lind", cubs, today.AddMonths(-14));
-        AddChild("Mia", "Lind", club, today.AddYears(-8));
+        var mia = AddChild("Mia", "Lind", club, today.AddYears(-8));
 
         // Ten in Bears with one educator, at Level 1: too few, and not certified as they need to be.
         void Attend(AttendanceKind kind, DateTimeOffset at, Child? child = null, StaffMember? member = null, Room? room = null) => Add(new AttendanceEvent
@@ -535,6 +539,26 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Kind = DocumentKind.ParentHandbook, Version = 1, Title = "Family handbook", FileName = "handbook.pdf", Content = handbook, Sha256 = SHA256.HashData(handbook), PublishedAtUtc = now.AddDays(-20), PublishedByName = "Dana Fox",
         });
 
+        // The price list, with Ava's lunch and lower fee, and Mia's subsidy. Leo and Mia have nobody to send an invoice to.
+        CentreFee Price(FeeKind kind, string? name, decimal amount, bool eachTime = false)
+        {
+            var fee = Add(new CentreFee { Kind = kind, Name = name, IsEachTime = eachTime, RecordedAtUtc = now, RecordedByName = "Olga Prairie" });
+            Add(new FeePrice { FeeId = fee.Id, StartsOn = firstOfMonth, Amount = amount, RecordedAtUtc = now, RecordedByName = "Olga Prairie" });
+            return fee;
+        }
+        Price(FeeKind.FullTime, null, 326.25m);
+        Price(FeeKind.OutOfSchool, "After school", 410);
+        Price(FeeKind.FieldTrips, "Zoo trip", 22.50m, eachTime: true);
+        Add(new ServiceChoice
+        {
+            ChildId = ava.Id, FeeId = Price(FeeKind.Meals, "Hot lunch", 45).Id, FirstMonth = firstOfMonth, AgreedByName = "Kim Lind", AgreedOn = today, RecordedAtUtc = now, RecordedByName = "Olga Prairie",
+        });
+        Add(new ChildBilling { ChildId = ava.Id, StartsOn = firstOfMonth, OwnAmount = 300, Reason = "Second child", RecordedAtUtc = now, RecordedByName = "Olga Prairie" });
+        Add(new ChildSubsidy
+        {
+            ChildId = mia.Id, FirstMonth = firstOfMonth, LastMonth = firstOfMonth.AddMonths(11), Amount = 366, Reference = "CC-204", RecordedAtUtc = now, RecordedByName = "Olga Prairie",
+        });
+
         // The waitlist: Theo, waiting; June, with an offer to answer; and Ava's place, accepted, with the forms to fill in.
         Inquiry Ask(string first, string last, byte[]? hash = null) => Add(new Inquiry
         {
@@ -569,6 +593,6 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Id = Guid.NewGuid(), OrganisationName = "Prairie Child Care", OwnerName = "Olga Prairie", Email = $"olga-{Guid.NewGuid():N}@test.alaga.test", LinkHash = signUp.Hash, RequestedAtUtc = now, ExpiresAtUtc = now.AddDays(1),
         });
         await db.SaveChangesAsync();
-        return new(organisation, ava.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms);
+        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms);
     }
 }
