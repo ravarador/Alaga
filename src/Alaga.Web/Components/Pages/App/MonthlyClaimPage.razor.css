@@ -1,0 +1,107 @@
+/* Alberta plan, task 11: the monthly claim. */
+.claim-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.standing {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    font-weight: 600;
+    max-width: 48rem;
+}
+
+.standing.due {
+    border-color: #bf8700;
+    background: #fff8c5;
+}
+
+.standing.pressing {
+    border-color: #cf222e;
+    background: #fff1f0;
+}
+
+.standing.sent {
+    border-color: #1a7f37;
+    background: #dafbe1;
+}
+
+.changed,
+p.to-check {
+    border-left: 4px solid #bf8700;
+    padding-left: 0.9rem;
+}
+
+.checks {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.checks .people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+
+.checks .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #0f5e5a;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* A wide table scrolls by itself, so the page doesn't on a phone. Positioned, to keep in what is only read aloud. */
+.scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+
+th,
+td {
+    border: 1px solid #d0d7de;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+th.number,
+td.number {
+    text-align: right;
+}
+
+td.number {
+    white-space: nowrap;
+}
+
+td.total {
+    font-weight: 600;
+}
+
+td.none,
+.muted {
+    color: #59636e;
+}
+
+.band {
+    display: block;
+}
+
+tr.open > td {
+    background: #f6f8fa;
+}
+
+.not-on-claim li {
+    margin-bottom: 0.5rem;
+}

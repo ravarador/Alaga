@@ -51,6 +51,12 @@ public class Centre : ITenantOwned
     /// </summary>
     public TimeOnly? ReportSendTime { get; set; }
 
+    /// <summary>
+    /// The centre sends the province no monthly claim, so nobody is reminded of one (Alberta plan,
+    /// task 11). Used only where there is a claim to send.
+    /// </summary>
+    public bool ClaimRemindersOff { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public List<Room> Rooms { get; } = [];

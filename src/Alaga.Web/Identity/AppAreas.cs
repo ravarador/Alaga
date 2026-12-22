@@ -78,6 +78,12 @@ public static class AppAreas
 
     public const string BillingPolicy = "Area.Billing";
 
+    /// <summary>
+    /// The monthly claim, a page of Billing: it names children, so only the roles that may see both open
+    /// it (Alberta plan, task 11).
+    /// </summary>
+    public const string ClaimPolicy = "Area.Claim";
+
     public const string PeoplePolicy = "Area.People";
 
     public const string OrganisationPolicy = "Area.Organisation";
@@ -203,6 +209,10 @@ public static class AppAreas
             .RequireAuthenticatedUser()
             .RequireAssertion(context => !TabletClaims.IsTablet(context.User))
             .Build());
+        builder.AddPolicy(ClaimPolicy, policy => policy
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => !TabletClaims.IsTablet(context.User)
+                && AlagaClaims.RolesOf(context.User).Any(r => Claims.ClaimAccess.Roles.Contains(r.Role))));
         foreach (var area in All)
         {
             builder.AddPolicy(area.Policy, policy => policy

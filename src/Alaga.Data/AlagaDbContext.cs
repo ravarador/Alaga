@@ -145,6 +145,12 @@ public class AlagaDbContext(
 
     public DbSet<ReportableIncidentStep> ReportableIncidentSteps => Set<ReportableIncidentStep>();
 
+    public DbSet<StaffWage> StaffWages => Set<StaffWage>();
+
+    public DbSet<ClaimHours> ClaimHours => Set<ClaimHours>();
+
+    public DbSet<MonthlyClaim> MonthlyClaims => Set<MonthlyClaim>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1382,6 +1388,116 @@ public class AlagaDbContext(
             entity.HasIndex(e => new { e.ReportableIncidentId, e.Kind, e.NotNeeded })
                 .IsUnique()
                 .HasFilter("[Kind] <> 'Update'");
+        });
+
+        modelBuilder.Entity<StaffWage>(entity =>
+        {
+            // Append-only: a raise is a new row, so an older claim keeps its wage (Alberta plan, task 11).
+            entity.ToTable("StaffWages", t =>
+            {
+                t.HasTrigger("TR_StaffWages_Stays");
+                t.HasCheckConstraint("CK_StaffWages_HourlyRate", "[HourlyRate] > 0 AND [HourlyRate] <= 200");
+                t.HasCheckConstraint("CK_StaffWages_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.HourlyRate).HasPrecision(6, 2);
+            entity.Property(e => e.RecordedByName).HasMaxLength(StaffWage.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The staff member must belong to the row's organisation.
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A staff member's wages, by the day they start.
+            entity.HasIndex(e => new { e.StaffMemberId, e.StartsOn });
+        });
+
+        modelBuilder.Entity<ClaimHours>(entity =>
+        {
+            // Never changed or deleted, only taken back once (Alberta plan, task 11).
+            entity.ToTable("ClaimHours", t =>
+            {
+                t.HasTrigger("TR_ClaimHours_TakenBackOnce");
+                t.HasCheckConstraint("CK_ClaimHours_Month", "DAY([Month]) = 1");
+                // A child's attendance, or an educator's hours: never both.
+                t.HasCheckConstraint("CK_ClaimHours_Whose",
+                    "([Kind] = 'Attendance' AND [ChildId] IS NOT NULL AND [StaffMemberId] IS NULL) OR "
+                    + "([Kind] IN ('Childcare', 'Administrative', 'Vacation') AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL)");
+                t.HasCheckConstraint("CK_ClaimHours_Minutes", "[Minutes] <> 0 AND [Minutes] BETWEEN -44640 AND 44640");
+                t.HasCheckConstraint("CK_ClaimHours_Reason", "LEN([Reason]) > 0");
+                t.HasCheckConstraint("CK_ClaimHours_RecordedByName", "LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_ClaimHours_TakenBack",
+                    "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND LEN([TakenBackByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Reason).HasMaxLength(Entities.ClaimHours.MaxReasonLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(Entities.ClaimHours.MaxNameLength);
+            entity.Property(e => e.TakenBackByName).HasMaxLength(Entities.ClaimHours.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre, and the child or staff member, must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A centre's month, and an educator's vacation hours in a year.
+            entity.HasIndex(e => new { e.CentreId, e.Month });
+            entity.HasIndex(e => new { e.StaffMemberId, e.Month });
+        });
+
+        modelBuilder.Entity<MonthlyClaim>(entity =>
+        {
+            // Never changed or deleted, only taken back once (Alberta plan, task 11).
+            entity.ToTable("MonthlyClaims", t =>
+            {
+                t.HasTrigger("TR_MonthlyClaims_TakenBackOnce");
+                t.HasCheckConstraint("CK_MonthlyClaims_Month", "DAY([Month]) = 1");
+                t.HasCheckConstraint("CK_MonthlyClaims_RecordedByName", "LEN([RecordedByName]) > 0");
+                // The portal takes a claim once its month is over.
+                t.HasCheckConstraint("CK_MonthlyClaims_SentOn", "[SentOn] > EOMONTH([Month])");
+                t.HasCheckConstraint("CK_MonthlyClaims_TakenBack",
+                    "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND LEN([TakenBackByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Reference).HasMaxLength(MonthlyClaim.MaxReferenceLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(MonthlyClaim.MaxNameLength);
+            entity.Property(e => e.TakenBackByName).HasMaxLength(MonthlyClaim.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A centre's claims by month.
+            entity.HasIndex(e => new { e.CentreId, e.Month });
         });
 
         modelBuilder.Entity<EmergencyRollCall>(entity =>

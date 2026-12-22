@@ -89,6 +89,12 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         var reports = OpenDays(FirstOfLastMonth(made), made).Count(d => Demo.ReportOn(d, made).Any());
         Assert.InRange(reports, 15, 45);
         Assert.Equal(reports, await db.ReportSends.CountAsync(s => s.ChildId == Demo.Poppy.Id && s.IsScheduled && s.Date >= FirstOfLastMonth(made) && s.Date < made));
+
+        // For last month's claim: the staff's wages, and a meeting its director added by hand.
+        var wages = Demo.Wages.Select(w => w.Id).ToList();
+        Assert.Equal(Demo.Wages.Count, await db.StaffWages.CountAsync(w => wages.Contains(w.Id)));
+        var meeting = await db.ClaimHours.SingleAsync(h => h.Id == Demo.TalaMeetingId);
+        Assert.Equal((FirstOfLastMonth(made), Demo.Tala.Id, Demo.TalaMeetingMinutes), (meeting.Month, meeting.StaffMemberId, meeting.Minutes));
     }
 
     [Fact]

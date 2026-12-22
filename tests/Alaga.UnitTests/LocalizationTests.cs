@@ -121,13 +121,18 @@ public class LocalizationTests
                 Alaga.Web.Support.SupportRules.ReasonTooShort,
                 Alaga.Web.Support.SupportRules.ReasonTooLong,
                 Alaga.Web.Support.SupportRules.SessionLengthText,
+                // Alberta plan, task 11: the monthly claim's messages.
+                Alaga.Web.Claims.ClaimService.CentreNotFound,
+                Alaga.Web.Claims.ClaimService.PersonNotFound,
+                Alaga.Web.Claims.ClaimService.EntryNotFound,
             ])
             .Concat(Alaga.Data.Rules.OpeningHours.TimeZones.Select(z => z.Name))
             // Task 5c: the audit log's words chosen by value.
             .Concat(Alaga.Web.Auditing.AuditWords.TextsChosenAtRunTime)
             // Milestone 4.4, task 4: kept in English in the database, translated as shown.
             .Concat(Alaga.Web.Safety.SeriousOccurrenceRules.Categories.SelectMany(Alaga.Web.Safety.SeriousOccurrenceRules.Subcategories))
-            .Concat(Enumerable.Range(2026, 10).SelectMany(year => Alaga.Web.Safety.OntarioBusinessDays.Holidays(year).Values).Distinct());
+            .Concat(Enumerable.Range(2026, 10).SelectMany(year => Alaga.Web.Safety.OntarioBusinessDays.Holidays(year).Values).Distinct())
+            .Concat(Enumerable.Range(2026, 10).SelectMany(year => Alaga.Web.Safety.AlbertaWorkingDays.Holidays(year).Values).Distinct());
         var missing = keys.Where(k => !French.ContainsKey(k)).ToList();
         Assert.True(missing.Count == 0, "No French for:\n" + string.Join("\n", missing));
     }

@@ -1,6 +1,6 @@
 <!--title: Alberta rules · Alaga-->
 <style>
-/* Layout: a Calgary centre's records screen opens the page, then the annotated copy of Alberta's regulation, with what the app does in a note beside each section. The dark band holds the ratios and a tool for groups of mixed ages. */
+/* Layout: a Calgary centre's records screen opens the page, then the annotated copy of Alberta's regulation, with what the app does in a note beside each section. The dark band holds the ratios and a tool for groups of mixed ages. The monthly claim's worksheet follows it. */
 .binder ul{list-style:none;margin:0;padding:6px 0}
 .binder li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 18px;border-bottom:1px solid #eef1f5;align-items:center}
 .binder li:last-child{border-bottom:0}
@@ -50,17 +50,32 @@ mark{background:linear-gradient(transparent 10%,var(--hl) 10%,var(--hl) 90%,tran
 .legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--dk-sub)}
 .legend i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border-radius:50%}
 
+/* the monthly claim */
+.claim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 56px;align-items:center}
+.claim h2{font-size:clamp(32px,3.8vw,50px);line-height:1.05;font-weight:900}
+.claim p{margin:16px 0 0;color:var(--sub);max-width:34em}
+.claim ul{margin:16px 0 0;padding-left:20px;display:grid;gap:8px}
+.claim .aw table{width:100%;border-collapse:collapse;font-size:15px}
+.claim .aw th,.claim .aw td{padding:11px 16px;border-bottom:1px solid #eef1f5;text-align:left;font-weight:400}
+.claim .aw thead th{font-size:13px;color:var(--sub);padding-block:8px}
+.claim .aw tbody th{font-weight:700}
+.claim .aw .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.claim .aw small{display:block;color:var(--sub);font-weight:400;font-size:13px}
+.claim .aw thead .num{font-family:var(--sans)}
+.claim .aw tbody:last-child tr:last-child>*{border-bottom:0}
+
 /* what is still to come */
-.next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.next{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
 .next li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;font-size:16px;color:var(--sub)}
 .next b{display:block;color:var(--ink);font:700 19px var(--disp);margin-bottom:4px}
 
 @media (max-width:960px){
 .sec{grid-template-columns:minmax(0,1fr);gap:10px;padding:22px 18px}
-.next{grid-template-columns:minmax(0,1fr)}
+.claim,.next{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:560px){
 .cfg th,.cfg td{padding:10px 8px}.cfg table{font-size:14px}
+.claim .aw th,.claim .aw td{padding-inline:12px}.claim .aw table{font-size:14px}
 .filters .cnt{margin-left:0;width:100%}
 .team{gap:5px;padding:9px 10px}.team i{width:13px;height:13px}
 }
@@ -149,12 +164,44 @@ mark{background:linear-gradient(transparent 10%,var(--hl) 10%,var(--hl) 90%,tran
   </div>
 </section>
 
+<section id="claim" style="padding-bottom:0">
+  <div class="wrap claim">
+    <div>
+      <h2>The monthly claim, from your own records.</h2>
+      <p>For the Affordability Grant and the wage top-up, the province asks for the hours of every child and every certified educator, each month. Alaga works them out from the check-ins and the time clock.</p>
+      <ul>
+        <li>It lists what to look at first, such as a child nobody checked out.</li>
+        <li>It separates a supervisor's hours with children from administrative ones.</li>
+        <li>It reminds you before the 20th, and tells you if something changes after you've sent the claim.</li>
+      </ul>
+      <p>You type the hours into the province's portal yourself: Alaga doesn't send the claim.</p>
+    </div>
+    <div>
+      <div class="aw" aria-label="Sample monthly claim for a Calgary centre">
+        <div class="ab"><span class="mk" aria-hidden="true"></span><b>Prairie Sky Calgary</b><span class="cr">Claim for November</span><span class="end"><span class="pill w">2 to look at</span></span></div>
+        <table>
+          <thead><tr><th scope="col">Child</th><th scope="col" class="num">Hours attended</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Mila R.<small>19 days, usual week 100 hours or more</small></th><td class="num">152.25 h</td></tr>
+            <tr><th scope="row">Kofi A.<small>Never checked out on Nov 17</small></th><td class="num"><span class="pill w">To check</span> 143.50 h</td></tr>
+          </tbody>
+          <thead><tr><th scope="col">Educator</th><th scope="col" class="num">Hours and wage</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Tala S.<small>Level 2, childcare</small></th><td class="num">151.50 h · $23.75</td></tr>
+            <tr><th scope="row">Joy M.<small>Level 1, childcare</small></th><td class="num"><span class="pill w">No wage yet</span> 148.00 h</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sample">Sample screen with an example centre and records.</p>
+    </div>
+  </div>
+</section>
+
 <section aria-labelledby="nextH" style="padding-bottom:clamp(32px,4vw,56px)">
   <div class="wrap">
     <h2 id="nextH" style="font-size:clamp(26px,3vw,36px);font-weight:900;margin-bottom:18px">What isn't ready yet.</h2>
     <ul class="next">
       <li class="rv"><b>A director's check</b>Before the first Alberta centre goes live, an Alberta director goes through every rule on this page with us.</li>
-      <li class="rv"><b>The monthly claim</b>A worksheet of each child's and educator's hours, in the order the province's claim portal asks for them, is being built.</li>
       <li class="rv"><b>Invoices and payments</b>Billing families from Alaga comes later, for every province.</li>
     </ul>
     <p style="margin:22px 0 0;color:var(--sub)"><a class="more" href="rules.html">Centre in Ontario? Read Ontario's rules</a> &nbsp; <a class="more" href="day.html">Follow a room through a day</a></p>

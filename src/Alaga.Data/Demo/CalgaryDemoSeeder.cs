@@ -132,7 +132,10 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         }), cancellationToken);
     }
 
-    /// <summary>The staff with their credentials. A PIN is set where there is none, so one removed on Tablets comes back at the next start.</summary>
+    /// <summary>
+    /// The staff with their credentials, and what the monthly claim asks about them. A PIN is set where
+    /// there is none, so one removed on Tablets comes back at the next start.
+    /// </summary>
     private async Task SeedStaffAsync(DateOnly madeOn, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await AddMissingAsync(CalgaryDemoData.Staff.Select(s => new StaffMember
@@ -152,6 +155,20 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
             Id = c.Id, OrganisationId = Organisation, StaffMemberId = c.Staff.Id, Kind = c.Kind, IssuedOn = madeOn.AddDays(-c.IssuedDaysAgo),
             ExpiresOn = c.ExpiresInDays is { } days ? madeOn.AddDays(days) : null, Reference = c.Reference, RecordedAtUtc = now, RecordedByName = RecordedBy,
         }), cancellationToken);
+        await AddMissingAsync(CalgaryDemoData.Wages.Select(w => new StaffWage
+        {
+            Id = w.Id, OrganisationId = Organisation, StaffMemberId = w.Staff.Id, StartsOn = w.StartsOn(madeOn), HourlyRate = w.HourlyRate,
+            IsSalaried = w.IsSalaried, RecordedAtUtc = now, RecordedByName = RecordedBy,
+        }), cancellationToken);
+        await AddMissingAsync(
+        [
+            new ClaimHours
+            {
+                Id = CalgaryDemoData.TalaMeetingId, OrganisationId = Organisation, CentreId = Centre, Month = CalgaryDemoData.LastMonth(madeOn),
+                Kind = ClaimHoursKind.Childcare, StaffMemberId = CalgaryDemoData.Tala.Id, Minutes = CalgaryDemoData.TalaMeetingMinutes,
+                Reason = "Paid staff meeting after closing, 6:00 to 7:30 PM", RecordedAtUtc = now, RecordedByName = Director,
+            },
+        ], cancellationToken);
     }
 
     /// <summary>Observations, two rooms' plans for the week after, and the waitlist.</summary>

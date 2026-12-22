@@ -152,6 +152,9 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Presses: [new("[data-testid=offer-form]", "Offer a place…"), new("[id^=reason-]", "Take off the waitlist…")]),
         new("/app/documents", Visitor.Owner, Shows: "Family handbook"),
         new("/app/billing", Visitor.Owner),
+        // The month she was here yesterday, rather than the one to claim now, so there are days to read.
+        new("/app/billing/claim", Visitor.Owner, $"/app/billing/claim?month={Today.AddDays(-1):yyyy-MM}", "Ava Lind",
+            new("[data-testid=claim-days]", "Days for {0}", "Ava Lind"), new("[data-testid=claim-wage-form]", "Days and wage for {0}", "Ben Low")),
         new("/app/audit", Visitor.Owner),
         new("/app/demo-clock", Visitor.Owner),
 

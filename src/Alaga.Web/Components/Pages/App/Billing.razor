@@ -1,6 +1,19 @@
 @page "/app/billing"
 @attribute [Authorize(Policy = AppAreas.BillingPolicy)]
+@using Alaga.Web.Claims
+@inject ClaimService Claims
 
 <PageTitle>@L["Billing"] · @Product.Name</PageTitle>
 <h1>@L["Billing"]</h1>
+@if (hasClaim)
+{
+    @* Alberta plan, task 11: only an owner or director with a centre in Alberta has one. *@
+    <p><a href="/app/billing/claim" data-testid="billing-claim">@L["Monthly claim for Alberta"]</a></p>
+}
 <ComingLater What="@L["Invoices and payments"]" Milestone="2.2" />
+
+@code {
+    private bool hasClaim;
+
+    protected override async Task OnInitializedAsync() => hasClaim = (await Claims.CentresAsync()).Count > 0;
+}

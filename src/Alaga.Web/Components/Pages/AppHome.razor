@@ -9,7 +9,9 @@
 @inject IDbContextFactory<AlagaDbContext> DbFactory
 @inject StaffCredentialService CredentialData
 @inject Alaga.Web.Setup.GetStartedService GetStarted
+@inject ClaimService Claims
 @inject CurrentUser CurrentUser
+@using Alaga.Web.Claims
 @using Alaga.Web.Setup
 
 <PageTitle>@L["Today"] · @Product.Name</PageTitle>
@@ -48,6 +50,24 @@
     </section>
 }
 
+@if (claimReminders.Count > 0)
+{
+    @* Alberta plan, task 11: the monthly claims an owner or director still has to send. *@
+    <section class="home-alert" aria-labelledby="claim-reminders-heading" data-testid="home-claim-reminders">
+        <h2 id="claim-reminders-heading">@L["Monthly claims to send"]</h2>
+        <ul>
+            @foreach (var reminder in claimReminders)
+            {
+                <li data-testid="home-claim-reminder">
+                    <a href="@($"/app/billing/claim?centre={reminder.CentreId}&month={reminder.Month:yyyy-MM}")">@ClaimCalendar.Name(reminder.Month)</a>
+                    <span class="muted">(@reminder.CentreName)</span>:
+                    @reminder.Text
+                </li>
+            }
+        </ul>
+    </section>
+}
+
 @if (centres is { Count: > 0 })
 {
     <h2>@L["Centres"]</h2>
@@ -62,6 +82,7 @@
 @code {
     private List<string>? centres;
     private IReadOnlyList<StaffCredentialAlert> credentialAlerts = [];
+    private IReadOnlyList<ClaimReminder> claimReminders = [];
     private GetStartedProgress? setup;
 
     protected override async Task OnInitializedAsync()
@@ -76,5 +97,6 @@
         centres = await db.Centres.AsNoTracking().Where(c => everyCentre || own.Contains(c.Id)).OrderBy(c => c.Name).Select(c => c.Name).ToListAsync();
         setup = await GetStarted.ProgressAsync();
         credentialAlerts = await CredentialData.AlertsAsync();
+        claimReminders = await Claims.RemindersAsync();
     }
 }
