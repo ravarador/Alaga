@@ -51,7 +51,7 @@
             }
         </select>
 
-        <label for="payment-reference">@L["Reference"] <span class="optional">@L["(optional, such as a cheque's number)"]</span></label>
+        <label for="payment-reference">@L["Reference"] <span class="optional">@L["(optional, such as a cheque's number; the family sees it)"]</span></label>
         <input id="payment-reference" type="text" maxlength="@FamilyPayment.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@busy" />
     </div>
     <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Record it"]</button>

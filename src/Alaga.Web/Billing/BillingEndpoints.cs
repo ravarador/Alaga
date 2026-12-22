@@ -6,8 +6,8 @@ using Microsoft.Net.Http.Headers;
 namespace Alaga.Web.Billing;
 
 /// <summary>
-/// The billing pages' files (Alberta plan, tasks 14 and 15): an invoice as a PDF, a month's invoices to
-/// print, and the record of fees charged and collected as CSV.
+/// The billing pages' files (Alberta plan, tasks 14 to 16): an invoice as a PDF, for the centre and for the
+/// parent it is made out to, a month's invoices to print, and the record of fees charged and collected as CSV.
 /// </summary>
 public static class BillingEndpoints
 {
@@ -23,8 +23,9 @@ public static class BillingEndpoints
 
     /// <summary>
     /// GET <see cref="InvoiceUrl"/>, <see cref="ToPrintUrl"/> and <see cref="FeeRecordUrl"/>, for whoever bills
-    /// the centre's families; the last for those who may open its claims too. Anything else is "not found". No
-    /// shared cache may keep the file. The CSV starts with a byte order mark, so Excel shows accented names correctly.
+    /// the centre's families; the last for those who may open its claims too. GET <see cref="FamilyInvoiceService.PdfUrl"/>
+    /// for whoever the invoice is made out to. Anything else is "not found". No shared cache may keep the file.
+    /// The CSV starts with a byte order mark, so Excel shows accented names correctly.
     /// </summary>
     public static IEndpointRouteBuilder MapBillingFiles(this IEndpointRouteBuilder endpoints)
     {
@@ -48,6 +49,10 @@ public static class BillingEndpoints
                 return Results.File([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(record.Csv)], "text/csv; charset=utf-8", record.FileName);
             })
             .RequireAuthorization(AppAreas.BillingPolicy);
+        endpoints.MapGet(FamilyInvoiceService.Path + "/{invoiceId:guid}.pdf",
+            async (Guid invoiceId, HttpContext context, [FromServices] FamilyInvoiceService invoices) =>
+                Pdf(await invoices.PdfAsync(invoiceId, context.RequestAborted), context))
+            .RequireAuthorization(AppAreas.ChildrenPolicy);
         return endpoints;
     }
 

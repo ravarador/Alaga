@@ -8,8 +8,10 @@ using Alaga.Web.Children;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Alaga.Web.Photos;
+using Alaga.Web.Reports;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using UglyToad.PdfPig;
 
@@ -22,6 +24,10 @@ namespace Alaga.Tests;
 /// </summary>
 public partial class BillingDatabaseTests
 {
+    /// <summary>Where the app is, for the links in its emails.</summary>
+    private static readonly IConfiguration Address = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { [ScheduledReportSender.PublicBaseUrlSetting] = "https://alaga.test/" }).Build();
+
     /// <summary>An email sender that refuses one address, as a mail server can, or every one, as a server with no email set up does.</summary>
     private sealed class RefusingSender(string? refused) : IEmailSender
     {
@@ -43,7 +49,7 @@ public partial class BillingDatabaseTests
     }
 
     private InvoiceService Invoices(ClaimsPrincipal user, IEmailSender? email = null, DateOnly? today = null) =>
-        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, email ?? new DevelopmentOutbox(), new SteppingTime(today), NullLogger<InvoiceService>.Instance);
+        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, email ?? new DevelopmentOutbox(), Address, new SteppingTime(today), NullLogger<InvoiceService>.Instance);
 
     private ChargeService Charges(ClaimsPrincipal user) => new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, new SteppingTime());
 

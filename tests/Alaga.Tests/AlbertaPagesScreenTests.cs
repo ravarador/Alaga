@@ -104,8 +104,9 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     private sealed record Visit(string Route, Visitor Who, string? Path = null, string? Shows = null, params Press[] Presses);
 
     private sealed record Calgary(
-        TestOrganisation Organisation, Guid ChildId, Guid SchoolChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, Guid InvoiceId, Guid PayerId, string SignUpToken, string WaitlistToken, string OfferToken,
-        IReadOnlyDictionary<string, string> Owners, IReadOnlyDictionary<string, string> Parents, IReadOnlyDictionary<string, Guid> Forms);
+        TestOrganisation Organisation, Guid ChildId, Guid SchoolChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, Guid PayerId, string SignUpToken, string WaitlistToken, string OfferToken,
+        IReadOnlyDictionary<string, string> Owners, IReadOnlyDictionary<string, string> Parents, IReadOnlyDictionary<string, Guid> Forms,
+        IReadOnlyDictionary<string, Guid> Invoices);
 
     private static List<Visit> VisitsTo(Calgary calgary, string language) =>
     [
@@ -155,7 +156,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/billing", Visitor.Owner),
         new("/app/billing/fees", Visitor.Owner, Shows: "Zoo trip", Presses: new Press("[data-testid=price-form]", "Change {0}", "Hot lunch")),
         new("/app/billing/invoices", Visitor.Owner, Shows: "Ava Lind", Presses: new Press("[data-testid=send-question]", "Send {0}'s invoice", "Camille Lind")),
-        new("/app/billing/invoices/{InvoiceId:guid}", Visitor.Owner, $"/app/billing/invoices/{calgary.InvoiceId}", "Zoo trip"),
+        new("/app/billing/invoices/{InvoiceId:guid}", Visitor.Owner, $"/app/billing/invoices/{calgary.Invoices[Languages.English]}", "Zoo trip"),
         new("/app/billing/charges", Visitor.Owner, Shows: "Ava Lind"),
         new("/app/billing/payments", Visitor.Owner, Shows: "Kim Lind"),
         new("/app/billing/payments/{ContactId:guid}", Visitor.Owner, $"/app/billing/payments/{calgary.PayerId}", "Ava Lind"),
@@ -172,6 +173,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/family/documents", Visitor.Parent, Shows: "Family handbook"),
         new("/app/family/email", Visitor.Parent),
         new("/app/family/menu", Visitor.Parent, Shows: "Lentil soup"),
+        new("/app/family/invoices", Visitor.Parent, Shows: "Bow Valley"),
+        new("/app/family/invoices/{InvoiceId:guid}", Visitor.Parent, $"/app/family/invoices/{calgary.Invoices[language]}", "Ava Lind"),
         new("/app/family/enrollment/{FormId:guid}", Visitor.Parent, $"/app/family/enrollment/{calgary.Forms[language]}", "Ava"),
         new("/app/family/{ChildId:guid}", Visitor.Parent, $"/app/family/{calgary.ChildId}", "Ava Lind"),
         new("/app/family/{ChildId:guid}/incidents/{IncidentId:guid}", Visitor.Parent, $"/app/family/{calgary.ChildId}/incidents/{calgary.IncidentId}", "sandbox"),
@@ -248,7 +251,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                     {
                         ("the room's records", $"/app/inspection/rooms/{calgary.RoomId}/pack.pdf?from={Today.AddDays(-7):yyyy-MM-dd}&to={Today:yyyy-MM-dd}"),
                         ("the emergency sheets", $"/app/safety/emergency-records/{calgary.Organisation.CentreId}.pdf"),
-                        ("the invoice", $"/app/billing/invoices/{calgary.InvoiceId}.pdf"),
+                        ("the invoice", $"/app/billing/invoices/{calgary.Invoices[Languages.English]}.pdf"),
                     })
                     {
                         var response = await page.Context.APIRequest.GetAsync(WebUrl(path));
@@ -460,7 +463,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         Add(new HealthAlert { ChildId = ava.Id, Kind = HealthAlertKind.Allergy, Name = "Peanuts", IsSevere = true, Instructions = "Give the auto-injector, then call 911.", CreatedAtUtc = now });
         Add(new PhotoConsent { ChildId = ava.Id, IsGiven = true, GivenBy = "Kim Lind", RecordedAtUtc = now });
         Add(new ImmunizationRecord { ChildId = ava.Id, Status = ImmunizationStatus.Record, ReceivedOn = today.AddMonths(-2), Note = "From the family", RecordedAtUtc = now, RecordedByName = "Olga Prairie" });
-        Contact? kim = null;
+        var payers = new Dictionary<string, Contact>();
         foreach (var (language, email) in parents)
         {
             var contact = Add(new Contact
@@ -469,12 +472,13 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                 UserId = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync(), CreatedAtUtc = now,
             });
             Add(new ChildContact { ChildId = ava.Id, ContactId = contact.Id, Relationship = "Parent", IsGuardian = true, IsEmergencyContact = true, Pickup = PickupPermission.MayPickUp, CreatedAtUtc = now });
-            kim ??= contact;
+            payers[language] = contact;
         }
+        var kim = payers[Languages.English];
         var medication = Add(new MedicationAuthorization
         {
             ChildId = ava.Id, Medication = "Amoxicillin", Amount = "5 mL", Times = "13:30", Instructions = "With food", StartsOn = today.AddDays(-2), EndsOn = today.AddDays(5),
-            AuthorizedAtUtc = now.AddDays(-2), AuthorizedByName = "Kim Lind", AuthorizedByRelationship = "Parent", AuthorizedByContactId = kim!.Id,
+            AuthorizedAtUtc = now.AddDays(-2), AuthorizedByName = "Kim Lind", AuthorizedByRelationship = "Parent", AuthorizedByContactId = kim.Id,
         });
         Add(new MedicationDose { ChildId = ava.Id, AuthorizationId = medication.Id, GivenAtUtc = At(yesterday, 13, 30), RecordedAtUtc = At(yesterday, 13, 31), RecordedByName = "Ann Low" });
         var incident = Add(new Incident
@@ -573,7 +577,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         });
         var invoice = Add(new Invoice
         {
-            Number = 1, Month = BillingCalendar.DefaultMonth(today), PayerContactId = kim!.Id, PayerName = "Kim Lind", CentreName = "Bow Valley", HowToPay = "E-transfer to pay@bowvalley.test", IssuedOn = today,
+            Number = 1, Month = BillingCalendar.DefaultMonth(today), PayerContactId = kim.Id, PayerName = "Kim Lind", CentreName = "Bow Valley", HowToPay = "E-transfer to pay@bowvalley.test", IssuedOn = today,
             DueOn = today.AddDays(7), Total = 22.50m, IssuedAtUtc = now, IssuedByName = "Olga Prairie", EmailedAtUtc = now, EmailedTo = "kim.lind@test.alaga.test",
         });
         Add(new InvoiceLine
@@ -581,7 +585,20 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             InvoiceId = invoice.Id, Position = 1, ChildId = ava.Id, ChildName = "Ava Lind", Kind = BillLineKind.Charge, Charge = ChargeKind.Service, Name = "Zoo trip", ChargedOn = today, Amount = 22.50m,
             ChargeId = trip.Id, BilledFor = $"charge:{trip.Id:N}",
         });
-        // Paid with more than it asked for.
+        // Her other parent pays for her care, and reads it in French.
+        var care = new BillLine(BillLineKind.Care, 300, FeeKind.FullTime);
+        var camilles = Add(new Invoice
+        {
+            Number = 2, Month = invoice.Month, PayerContactId = payers[Languages.French].Id, PayerName = "Camille Lind", CentreName = "Bow Valley", IssuedOn = today, DueOn = today.AddDays(7), Total = 300,
+            IssuedAtUtc = now, IssuedByName = "Olga Prairie",
+        });
+        Add(new InvoiceLine
+        {
+            InvoiceId = camilles.Id, Position = 1, ChildId = ava.Id, ChildName = "Ava Lind", Kind = care.Kind, Fee = care.Fee, Amount = care.Amount,
+            BilledFor = InvoiceLineRow.KeyOf(care, centreId, ava.Id, invoice.Month),
+        });
+        var invoices = new Dictionary<string, Guid> { [Languages.English] = invoice.Id, [Languages.French] = camilles.Id };
+        // Kim paid more than hers asks for.
         Add(new FamilyPayment
         {
             PayerContactId = kim.Id, PaidOn = today, Method = PaymentMethod.ETransfer, Amount = 50, Reference = "CA3x7", RecordedAtUtc = now, RecordedByName = "Olga Prairie",
@@ -621,6 +638,6 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Id = Guid.NewGuid(), OrganisationName = "Prairie Child Care", OwnerName = "Olga Prairie", Email = $"olga-{Guid.NewGuid():N}@test.alaga.test", LinkHash = signUp.Hash, RequestedAtUtc = now, ExpiresAtUtc = now.AddDays(1),
         });
         await db.SaveChangesAsync();
-        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, invoice.Id, kim.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms);
+        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, kim.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms, invoices);
     }
 }
