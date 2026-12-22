@@ -84,11 +84,11 @@ else
             <section aria-labelledby="changed-heading" class="to-check" data-testid="changed">
                 <h3 id="changed-heading">@L["Changed since they were sent"]</h3>
                 <ul>
-                    @foreach (var (invoice, _, now, _) in changed)
+                    @foreach (var sent in changed)
                     {
-                        <li @key="invoice.Id">
-                            <a href="@Link(invoice)">@L["Invoice {0}", invoice.Number]</a>:
-                            @L["{0} was billed {1}, and it would be {2} now. If that is right, cancel the invoice and send a new one.", invoice.PayerName, Money.Format(invoice.Total), Money.Format(now!.Value)]
+                        <li @key="sent.Invoice.Id">
+                            <a href="@Link(sent.Invoice)">@L["Invoice {0}", sent.Invoice.Number]</a>:
+                            @L["{0} was billed {1}, and it would be {2} now. If that is right, cancel the invoice and send a new one.", sent.Invoice.PayerName, Money.Format(sent.Invoice.Total), Money.Format(sent.TotalNow!.Value)]
                         </li>
                     }
                 </ul>
@@ -141,6 +141,11 @@ else
                 <h3 id="sent-heading">@Words.Of("[invoices] Sent")</h3>
                 <p data-testid="sent-summary">
                     @(standing.Count == 1 ? L["1 invoice, {0}.", Money.Format(standing[0].Invoice.Total)] : L["{0} invoices, {1} in all.", standing.Count, Money.Format(standing.Sum(s => s.Invoice.Total))])
+                    @if (standing.Sum(s => Math.Max(0, s.Standing?.Owed ?? 0)) is var owed && owed < standing.Sum(s => Math.Max(0, s.Invoice.Total)))
+                    {
+                        @(" ")
+                        @(owed > 0 ? L["Still owed: {0}.", Money.Format(owed)] : L["All of it is paid."])
+                    }
                     @if (standing.Any(s => s.Invoice.EmailedAtUtc is null))
                     {
                         @(" ")
@@ -158,19 +163,20 @@ else
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var (invoice, zone, _, _) in month.Sent.OrderByDescending(s => s.Invoice.Number))
+                            @foreach (var sent in month.Sent.OrderByDescending(s => s.Invoice.Number))
                             {
+                                var invoice = sent.Invoice;
                                 <tr @key="invoice.Id" class="@(invoice.IsCancelled ? "cancelled" : null)" data-testid="sent-invoice">
                                     <th scope="row"><a href="@Link(invoice)">@L["Invoice {0}", invoice.Number]</a></th>
                                     <td>@invoice.PayerName</td>
                                     <td class="number">
                                         <span class="amount">@Money.Format(invoice.Total)</span>
-                                        @if (invoice is { Total: > 0, IsCancelled: false })
+                                        @if (sent.Standing is { } stands)
                                         {
-                                            <span class="muted band">@L["Pay by {0}", ClaimCalendar.Day(invoice.DueOn)]</span>
+                                            <span class="band @(stands.IsOverdue ? "late" : "muted")">@stands.Text</span>
                                         }
                                     </td>
-                                    <td>@SentText(invoice, zone)</td>
+                                    <td>@SentText(invoice, sent.TimeZoneId)</td>
                                 </tr>
                             }
                         </tbody>

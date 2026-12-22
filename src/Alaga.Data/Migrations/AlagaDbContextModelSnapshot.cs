@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222165027_Invoices";
+    public override string LastMigrationId => "20261222173044_FamilyPayments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1491,6 +1491,78 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_EnrollmentForms_Child", "LEN([ChildFirstName]) > 0 AND LEN([ChildLastName]) > 0");
 
                         t.HasCheckConstraint("CK_EnrollmentForms_Signed", "([SignedAtUtc] IS NULL AND [SignedByName] IS NULL AND [SignedPdf] IS NULL) OR ([SignedAtUtc] IS NOT NULL AND LEN([SignedByName]) > 0 AND [SignedPdf] IS NOT NULL)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.FamilyPayment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(8, 2)
+                    .HasColumnType("decimal(8,2)");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Method")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("PaidOn")
+                    .HasColumnType("date");
+
+                b.Property<Guid>("PayerContactId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Reference")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTimeOffset?>("TakenBackAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("TakenBackByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "PayerContactId");
+
+                b.HasIndex("CentreId", "PayerContactId", "PaidOn", "Method", "Amount", "Reference")
+                    .IsUnique()
+                    .HasDatabaseName("IX_FamilyPayments_Once")
+                    .HasFilter("[TakenBackAtUtc] IS NULL");
+
+                b.ToTable("FamilyPayments", t =>
+                    {
+                        t.HasTrigger("TR_FamilyPayments_TakenBackOnce");
+
+                        t.HasCheckConstraint("CK_FamilyPayments_Amount", "[Amount] <> 0 AND [Amount] BETWEEN -50000 AND 50000");
+
+                        t.HasCheckConstraint("CK_FamilyPayments_RecordedByName", "LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_FamilyPayments_Reference", "[Reference] IS NULL OR LEN([Reference]) > 0");
+
+                        t.HasCheckConstraint("CK_FamilyPayments_TakenBack", "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND [TakenBackByName] IS NOT NULL AND LEN([TakenBackByName]) > 0)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -5606,6 +5678,29 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Centre");
 
                 b.Navigation("PlaceOffer");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.FamilyPayment", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Contact", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "PayerContactId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.FeePrice", b =>

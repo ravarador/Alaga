@@ -1,0 +1,69 @@
+/* Alberta plan, task 15: one person's account. */
+dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    margin: 1rem 0;
+}
+
+dt {
+    color: #59636e;
+}
+
+dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A wide table scrolls by itself, so the page doesn't on a phone. */
+.scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+
+th,
+td {
+    border: 1px solid #d0d7de;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+th.number,
+td.number {
+    text-align: right;
+}
+
+.muted,
+.optional {
+    color: #59636e;
+}
+
+.late {
+    color: #a40e26;
+}
+
+.band {
+    display: block;
+}
+
+.notice {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    max-width: 44rem;
+}
+
+.error {
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+    max-width: 44rem;
+    box-sizing: border-box;
+}

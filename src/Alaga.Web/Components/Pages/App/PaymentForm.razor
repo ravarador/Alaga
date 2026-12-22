@@ -1,0 +1,163 @@
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject PaymentService Payments
+
+@* Alberta plan, task 15: a payment to record, as the bank's list or the cash box has it, or money given
+   back. The day and the way it was paid stay for the next one, since they are often recorded in a row. *@
+
+<fieldset data-testid="payment-form">
+    <legend>@(Chosen?.Credit > 0 ? L["Record a payment, or money given back"] : L["Record a payment"])</legend>
+    <div class="fields">
+        @if (!IsForOne)
+        {
+            <label for="payment-from">@L["Who paid"]</label>
+            <select id="payment-from" value="@payer" @onchange="ChoosePayer" disabled="@busy">
+                <option value="">@L["Choose"]</option>
+                @foreach (var account in Accounts.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    <option value="@account.ContactId">@account.Label</option>
+                }
+            </select>
+            @if (Chosen is { } chosen)
+            {
+                <span></span>
+                <span class="muted" data-testid="payment-owes">@chosen.Text</span>
+            }
+        }
+
+        @if (Chosen?.Credit > 0)
+        {
+            <label for="payment-what">@L["What it is"]</label>
+            <select id="payment-what" value="@(isGivenBack ? "back" : "paid")" @onchange="ChooseWhat" disabled="@busy">
+                <option value="paid">@L["A payment"]</option>
+                <option value="back">@L["Money given back"]</option>
+            </select>
+        }
+
+        <label for="payment-amount">@L["Dollars"]</label>
+        <input id="payment-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@busy" />
+
+        <label for="payment-on">@L["Day"]</label>
+        <input id="payment-on" type="date" max="@DayText(Today)" value="@DayText(on)" @onchange="e => on = ParseDay(e.Value)" disabled="@busy" />
+
+        <label for="payment-method">@L["How"]</label>
+        <select id="payment-method" value="@method" @onchange="ChooseMethod" disabled="@busy">
+            <option value="">@L["Choose"]</option>
+            @foreach (var option in PaymentMethods.All)
+            {
+                <option value="@option">@PaymentMethods.Describe(option)</option>
+            }
+        </select>
+
+        <label for="payment-reference">@L["Reference"] <span class="optional">@L["(optional, such as a cheque's number)"]</span></label>
+        <input id="payment-reference" type="text" maxlength="@FamilyPayment.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@busy" />
+    </div>
+    <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Record it"]</button>
+    @if (problems.Count > 0)
+    {
+        <ul class="error" role="alert" data-testid="payment-problems">
+            @foreach (var problem in problems)
+            {
+                <li>@problem</li>
+            }
+        </ul>
+    }
+</fieldset>
+
+@code {
+    /// <summary>What was recorded, and whose account it is on.</summary>
+    public sealed record Recorded(Guid ContactId, string Text);
+
+    [Parameter, EditorRequired] public Guid CentreId { get; set; }
+
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<FamilyAccount> Accounts { get; set; } = [];
+
+    /// <summary>On one person's own page, where there is nobody to choose.</summary>
+    [Parameter] public bool IsForOne { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback<Recorded> OnRecorded { get; set; }
+
+    private Guid? payer;
+    private bool isGivenBack;
+    private decimal? amount;
+    private decimal? suggested;
+    private DateOnly? on;
+    private PaymentMethod? method;
+    private string? reference;
+    private IReadOnlyList<string> problems = [];
+    private bool busy;
+
+    private FamilyAccount? Chosen => Accounts.FirstOrDefault(a => a.ContactId == payer);
+
+    protected override void OnInitialized()
+    {
+        on = Today;
+        if (IsForOne)
+        {
+            Choose(Accounts[0].ContactId);
+        }
+    }
+
+    private void ChoosePayer(ChangeEventArgs e) => Choose(Guid.TryParse(e.Value?.ToString(), out var id) ? id : null);
+
+    /// <summary>What they owe is what they most often pay. An amount that somebody typed stays.</summary>
+    private void Choose(Guid? contactId)
+    {
+        (payer, isGivenBack, problems) = (contactId, false, []);
+        if (amount == suggested)
+        {
+            amount = suggested = Chosen is { Balance: > 0 and var owed } ? owed : null;
+        }
+    }
+
+    private void ChooseWhat(ChangeEventArgs e)
+    {
+        isGivenBack = e.Value?.ToString() == "back";
+        if (amount == suggested)
+        {
+            amount = suggested = isGivenBack ? Chosen?.Credit : null;
+        }
+    }
+
+    private void ChooseMethod(ChangeEventArgs e) => method = Enum.TryParse<PaymentMethod>(e.Value?.ToString(), out var chosen) ? chosen : null;
+
+    // A second click can arrive before the browser hears that the button is off: it does nothing.
+    private async Task RecordAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var name = Chosen?.Name ?? "";
+            problems = await Payments.AddAsync(CentreId, new PaymentInput(payer, isGivenBack, amount, on, method, reference));
+            if (problems.Count > 0)
+            {
+                return;
+            }
+            var recorded = new Recorded(payer!.Value,
+                new PaymentRow(Guid.Empty, payer.Value, on!.Value, method!.Value, isGivenBack ? -amount!.Value : amount!.Value, reference, default, "").Text(name));
+            (amount, suggested, reference, isGivenBack) = (null, null, null, false);
+            if (!IsForOne)
+            {
+                payer = null;
+            }
+            await OnRecorded.InvokeAsync(recorded);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}

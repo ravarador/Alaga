@@ -1,0 +1,146 @@
+@page "/app/billing/payments/{ContactId:guid}"
+@attribute [Authorize(Policy = AppAreas.BillingPolicy)]
+@using Alaga.Data.Entities
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+@inject PaymentService Payments
+
+@* Alberta plan, task 15: one person's account at a centre, to answer "why do I owe this?": every invoice
+   with how it stands, and every payment. *@
+
+<PageTitle>@(sheet?.Account.Name ?? L["Payments"]) · @Product.Name</PageTitle>
+<h1 data-testid="account-name">@(sheet?.Account.Name ?? L["Payments"])</h1>
+<p><a href="@($"/app/billing/payments{(sheet is null ? "" : $"?centre={sheet.CentreId}")}")">@L["← Payments"]</a></p>
+
+@if (!loaded)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (sheet is not { } shown)
+{
+    <p data-testid="account-none">@L["This isn't somebody a centre of yours bills."]</p>
+}
+else
+{
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="account-status">@status</p>
+    }
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="account-problem">@problem</p>
+    }
+    <p data-testid="account-balance">@shown.Account.Text</p>
+    <dl>
+        <dt>@L["Centre"]</dt>
+        <dd>@shown.CentreName</dd>
+        <dt>@L["Pays for"]</dt>
+        <dd data-testid="account-children">@(shown.Account.Children.Count == 0 ? L["No child now"] : string.Join(", ", shown.Account.Children))</dd>
+        <dt>@L["Email"]</dt>
+        <dd>@(shown.Email ?? L["None on file"])</dd>
+    </dl>
+
+    <PaymentForm CentreId="@shown.CentreId" Today="@shown.Today" Accounts="@([shown.Account])" IsForOne OnRecorded="RecordedAsync" />
+
+    <section aria-labelledby="account-invoices-heading">
+        <h2 id="account-invoices-heading">@L["Invoices"]</h2>
+        @if (shown.Invoices.Count == 0)
+        {
+            <p class="muted" data-testid="account-no-invoices">@L["No invoice was sent yet."]</p>
+        }
+        else
+        {
+            <div class="scroll">
+                <table data-testid="account-invoices">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["Invoice"]</th>
+                            <th scope="col">@L["Month"]</th>
+                            <th scope="col" class="number">@L["Total"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var invoice in shown.Invoices)
+                        {
+                            <tr @key="invoice.Id" data-testid="account-invoice">
+                                <th scope="row"><a href="/app/billing/invoices/@invoice.Id">@L["Invoice {0}", invoice.Number]</a></th>
+                                <td>@ClaimCalendar.Name(invoice.Month)</td>
+                                <td class="number">
+                                    @Money.Format(invoice.Standing.Total)
+                                    <span class="band @(invoice.Standing.IsOverdue ? "late" : "muted")">@invoice.Standing.Text</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="optional">@L["A payment goes to the oldest invoice first."]</p>
+        }
+    </section>
+
+    <section aria-labelledby="account-payments-heading">
+        <h2 id="account-payments-heading">@L["Payments"]</h2>
+        @if (shown.Payments.Count == 0)
+        {
+            <p class="muted" data-testid="account-no-payments">@L["No payment was recorded yet."]</p>
+        }
+        else
+        {
+            <PaymentList Payments="@shown.Payments" CentreId="@shown.CentreId" Name="@shown.Account.Name" OnTakeBack="TakeBackAsync" />
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public Guid ContactId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
+    private bool loaded;
+    private AccountSheet? sheet;
+    private string? status;
+    private string? problem;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Without a centre in the address, the first one that bills them.
+        foreach (var centre in (await Payments.CentresAsync()).OrderByDescending(c => c.Id == AskedCentre))
+        {
+            sheet = await Payments.AccountAsync(centre.Id, ContactId);
+            if (sheet is not null || centre.Id == AskedCentre)
+            {
+                break;
+            }
+        }
+        loaded = true;
+    }
+
+    private async Task RecordedAsync(PaymentForm.Recorded recorded)
+    {
+        problem = null;
+        sheet = await Payments.AccountAsync(sheet!.CentreId, ContactId);
+        status = Words.Of("Recorded: {0}.", recorded.Text);
+    }
+
+    // A second click can arrive before the browser hears that the first is being worked on: it does nothing.
+    private async Task TakeBackAsync(PaymentRow payment)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            var text = payment.Text(sheet!.Account.Name);
+            problem = await Payments.TakeBackAsync(sheet.CentreId, payment.Id);
+            status = problem is null ? Words.Of("Removed: {0}", text) : null;
+            sheet = await Payments.AccountAsync(sheet.CentreId, ContactId);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

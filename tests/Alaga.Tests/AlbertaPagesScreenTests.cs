@@ -104,7 +104,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     private sealed record Visit(string Route, Visitor Who, string? Path = null, string? Shows = null, params Press[] Presses);
 
     private sealed record Calgary(
-        TestOrganisation Organisation, Guid ChildId, Guid SchoolChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, Guid InvoiceId, string SignUpToken, string WaitlistToken, string OfferToken,
+        TestOrganisation Organisation, Guid ChildId, Guid SchoolChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, Guid InvoiceId, Guid PayerId, string SignUpToken, string WaitlistToken, string OfferToken,
         IReadOnlyDictionary<string, string> Owners, IReadOnlyDictionary<string, string> Parents, IReadOnlyDictionary<string, Guid> Forms);
 
     private static List<Visit> VisitsTo(Calgary calgary, string language) =>
@@ -157,6 +157,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/billing/invoices", Visitor.Owner, Shows: "Ava Lind", Presses: new Press("[data-testid=send-question]", "Send {0}'s invoice", "Camille Lind")),
         new("/app/billing/invoices/{InvoiceId:guid}", Visitor.Owner, $"/app/billing/invoices/{calgary.InvoiceId}", "Zoo trip"),
         new("/app/billing/charges", Visitor.Owner, Shows: "Ava Lind"),
+        new("/app/billing/payments", Visitor.Owner, Shows: "Kim Lind"),
+        new("/app/billing/payments/{ContactId:guid}", Visitor.Owner, $"/app/billing/payments/{calgary.PayerId}", "Ava Lind"),
         new("/app/billing/children", Visitor.Owner, Shows: "Ava Lind"),
         new("/app/billing/children/{ChildId:guid}", Visitor.Owner, $"/app/billing/children/{calgary.ChildId}", "Second child"),
         new("/app/billing/children/{ChildId:guid}", Visitor.Owner, $"/app/billing/children/{calgary.SchoolChildId}", "CC-204"),
@@ -579,6 +581,11 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             InvoiceId = invoice.Id, Position = 1, ChildId = ava.Id, ChildName = "Ava Lind", Kind = BillLineKind.Charge, Charge = ChargeKind.Service, Name = "Zoo trip", ChargedOn = today, Amount = 22.50m,
             ChargeId = trip.Id, BilledFor = $"charge:{trip.Id:N}",
         });
+        // Paid with more than it asked for.
+        Add(new FamilyPayment
+        {
+            PayerContactId = kim.Id, PaidOn = today, Method = PaymentMethod.ETransfer, Amount = 50, Reference = "CA3x7", RecordedAtUtc = now, RecordedByName = "Olga Prairie",
+        });
 
         // The waitlist: Theo, waiting; June, with an offer to answer; and Ava's place, accepted, with the forms to fill in.
         Inquiry Ask(string first, string last, byte[]? hash = null) => Add(new Inquiry
@@ -614,6 +621,6 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Id = Guid.NewGuid(), OrganisationName = "Prairie Child Care", OwnerName = "Olga Prairie", Email = $"olga-{Guid.NewGuid():N}@test.alaga.test", LinkHash = signUp.Hash, RequestedAtUtc = now, ExpiresAtUtc = now.AddDays(1),
         });
         await db.SaveChangesAsync();
-        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, invoice.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms);
+        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, invoice.Id, kim.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms);
     }
 }

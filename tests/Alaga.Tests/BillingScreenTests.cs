@@ -11,7 +11,7 @@ using Microsoft.Playwright;
 namespace Alaga.Tests;
 
 /// <summary>
-/// Alberta plan, tasks 12 to 14, in a real browser: a Calgary owner sets the centre's prices within the
+/// Alberta plan, tasks 12 to 15, in a real browser: a Calgary owner sets the centre's prices within the
 /// province's limits, sees what each family pays in the month being prepared and what can't be billed yet,
 /// and records who pays, another amount, an optional service, a subsidy and a last day. A billing admin
 /// sees fees and not the child's page. An owner in Ontario has none of it, and an educator can't open it.
@@ -245,9 +245,13 @@ public partial class BillingScreenTests(AspireAppFixture fixture) : IAsyncLifeti
         await Assertions.Expect(page.GetByTestId("invoices-no-centres")).ToHaveTextAsync("There is no Alberta centre whose families you bill.");
         await OpenAsync(page, "/app/billing/charges");
         await Assertions.Expect(page.GetByTestId("charges-no-centres")).ToHaveTextAsync("There is no Alberta centre whose families you bill.");
+        await OpenAsync(page, "/app/billing/payments");
+        await Assertions.Expect(page.GetByTestId("payments-no-centres")).ToHaveTextAsync("There is no Alberta centre whose families you bill.");
+        await OpenAsync(page, $"/app/billing/payments/{Guid.NewGuid()}");
+        await Assertions.Expect(page.GetByTestId("account-none")).ToHaveTextAsync("This isn't somebody a centre of yours bills.");
 
         var educator = await SignedInAsync(await TestAccounts.CreateAccountAsync(fixture, "fees-educator", Role.Educator, ontario.Id, ontario.CentreId));
-        foreach (var path in new[] { "/app/billing/fees", "/app/billing/children", "/app/billing/invoices", "/app/billing/charges" })
+        foreach (var path in new[] { "/app/billing/fees", "/app/billing/children", "/app/billing/invoices", "/app/billing/charges", "/app/billing/payments" })
         {
             await educator.GotoAsync(WebUrl(path));
             Assert.StartsWith(WebUrl("/app/not-allowed"), educator.Url, StringComparison.Ordinal);

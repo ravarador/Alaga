@@ -1,0 +1,58 @@
+@using Alaga.Web.Billing
+@using Alaga.Web.Claims
+
+@* Payments as recorded, each with a button to take it back (Alberta plan, task 15). *@
+
+<div class="scroll">
+    <table data-testid="payments">
+        <thead>
+            <tr>
+                <th scope="col">@L["Day"]</th>
+                <th scope="col" class="number">@L["Amount"]</th>
+                <th scope="col">@(NameOf is null ? L["How"] : L["Who paid"])</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var payment in Payments)
+            {
+                <tr @key="payment.Id" data-testid="payment">
+                    <td>@ClaimCalendar.Day(payment.PaidOn)</td>
+                    <td class="number">
+                        @Money.Format(payment.Amount)
+                        @if (payment.Amount < 0)
+                        {
+                            <span class="muted band">@L["given back"]</span>
+                        }
+                    </td>
+                    <td>
+                        <div class="details">
+                            <div>
+                                @if (NameOf is not null)
+                                {
+                                    <a href="/app/billing/payments/@payment.PayerContactId?centre=@CentreId">@NameOf(payment)</a>
+                                }
+                                <span class="@(NameOf is null ? null : "muted band")">@payment.How</span>
+                                <span class="muted band">@L["Recorded by {0}.", payment.RecordedByName]</span>
+                            </div>
+                            <ConfirmRemove What="@payment.Text(NameOf?.Invoke(payment) ?? Name)" OnConfirmed="() => OnTakeBack.InvokeAsync(payment)" />
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PaymentRow> Payments { get; set; } = [];
+
+    [Parameter, EditorRequired] public Guid CentreId { get; set; }
+
+    /// <summary>Who paid each, where they are from several people.</summary>
+    [Parameter] public Func<PaymentRow, string>? NameOf { get; set; }
+
+    /// <summary>Who paid them all, on one person's own page.</summary>
+    [Parameter] public string Name { get; set; } = "";
+
+    [Parameter, EditorRequired] public EventCallback<PaymentRow> OnTakeBack { get; set; }
+}

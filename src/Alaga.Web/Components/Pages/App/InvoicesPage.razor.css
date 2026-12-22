@@ -113,6 +113,10 @@ td.number {
     color: #59636e;
 }
 
+.late {
+    color: #a40e26;
+}
+
 .band {
     display: block;
 }

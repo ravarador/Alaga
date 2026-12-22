@@ -42,8 +42,8 @@ public partial class BillingDatabaseTests
         }
     }
 
-    private InvoiceService Invoices(ClaimsPrincipal user, IEmailSender? email = null) =>
-        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, email ?? new DevelopmentOutbox(), new SteppingTime(), NullLogger<InvoiceService>.Instance);
+    private InvoiceService Invoices(ClaimsPrincipal user, IEmailSender? email = null, DateOnly? today = null) =>
+        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, email ?? new DevelopmentOutbox(), new SteppingTime(today), NullLogger<InvoiceService>.Instance);
 
     private ChargeService Charges(ClaimsPrincipal user) => new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, new SteppingTime());
 

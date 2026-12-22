@@ -798,6 +798,10 @@ public static class AuditWords
         {
             return DescribeInvoice(action, changes, currentName);
         }
+        if (entityType == "FamilyPayment")
+        {
+            return DescribePayment(action, changes, currentName);
+        }
         if (entityType == "PhotoEmailSend")
         {
             // Milestone 1.5, task 3: "Photo update for the family: Maya Santos", with how many and who was emailed.
@@ -1340,6 +1344,35 @@ public static class AuditWords
         return (Words.Of("Invoice emailed: {0}", invoice), Value(changes, "EmailedTo", "new") is { } to ? [Words.Of("To: {0}", to)] : []);
     }
 
+    /// <summary>
+    /// A payment recorded, money given back, or either taken back (Alberta plan, task 15), with who paid as
+    /// <paramref name="currentName"/>. The amount is left out, as in <see cref="DescribeBilling"/>.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribePayment(
+        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? currentName)
+    {
+        var name = currentName ?? "";
+        if (action != AuditAction.Added)
+        {
+            return (Words.Of("Payment removed: {0}", name), []);
+        }
+        var details = new List<string>();
+        if (ClaimDay(changes, "PaidOn") is { } day)
+        {
+            details.Add(Words.Of("Day: {0}", Alaga.Web.Claims.ClaimCalendar.Day(day)));
+        }
+        if (Enum.TryParse<PaymentMethod>(Value(changes, "Method", "new"), out var method))
+        {
+            details.Add(Words.Of("How: {0}", Alaga.Web.Billing.PaymentMethods.Describe(method)));
+        }
+        if (Value(changes, "Reference", "new") is { } reference)
+        {
+            details.Add(Words.Of("Reference: {0}", reference));
+        }
+        var isGivenBack = Value(changes, "Amount", "new")?.StartsWith('-') == true;
+        return (isGivenBack ? Words.Of("Money given back: {0}", name) : Words.Of("Payment recorded: {0}", name), details);
+    }
+
     /// <summary>The centre id a change records, old or new, if it records one.</summary>
     public static Guid? CentreIn(string changesJson) => IdIn(changesJson, "CentreId");
 
@@ -1753,7 +1786,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
 
     /// <summary>
     /// The fee a price list's change is about, the child of how one is billed with who pays, the service or
-    /// the fee, and an invoice's number with who pays (Alberta plan, tasks 12 to 14), as
+    /// the fee, an invoice's number with who pays, and who made a payment (Alberta plan, tasks 12 to 15), as
     /// <see cref="AuditWords"/> reads them. The rows are never deleted, so each is looked up as it is.
     /// </summary>
     private static async Task NameBillingAsync(
@@ -1826,6 +1859,14 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             foreach (var i in await db.Invoices.Where(i => invoices.Contains(i.Id)).Select(i => new { i.Id, i.Number, i.PayerName }).ToListAsync(cancellationToken))
             {
                 names[("Invoice", i.Id.ToString())] = $"{i.Number}|{i.PayerName}";
+            }
+        }
+        if (Rows("FamilyPayment") is { Count: > 0 } payments)
+        {
+            foreach (var p in await db.FamilyPayments.Where(p => payments.Contains(p.Id))
+                .Join(db.Contacts, p => p.PayerContactId, c => c.Id, (p, c) => new { p.Id, c.FullName }).ToListAsync(cancellationToken))
+            {
+                names[("FamilyPayment", p.Id.ToString())] = p.FullName;
             }
         }
     }
@@ -1901,6 +1942,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ChildBilling" => AuditWords.CentreIn(entry.Changes),
             "ChildCharge" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ChildCharges.Where(c => c.Id == id).Select(c => (Guid?)c.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "FamilyPayment" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.FamilyPayments.Where(p => p.Id == id).Select(p => (Guid?)p.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Invoice" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Invoices.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ServiceChoice" => await db.ServiceChoices.Where(s => s.Id == id)
