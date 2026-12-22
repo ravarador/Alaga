@@ -103,7 +103,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     private sealed record Visit(string Route, Visitor Who, string? Path = null, string? Shows = null, params Press[] Presses);
 
     private sealed record Calgary(
-        TestOrganisation Organisation, Guid ChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, string SignUpToken, string WaitlistToken, string OfferToken,
+        TestOrganisation Organisation, Guid ChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, string SignUpToken, string WaitlistToken, string OfferToken,
         IReadOnlyDictionary<string, string> Owners, IReadOnlyDictionary<string, string> Parents, IReadOnlyDictionary<string, Guid> Forms);
 
     private static List<Visit> VisitsTo(Calgary calgary, string language) =>
@@ -142,6 +142,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/schedule/timesheets", Visitor.Owner, Shows: "Ben Low"),
         new("/app/safety", Visitor.Owner),
         new("/app/safety/roll-calls/{RollCallId:guid}", Visitor.Owner, $"/app/safety/roll-calls/{calgary.RollCallId}", "Ava Lind"),
+        new("/app/safety/incidents/{IncidentId:guid}", Visitor.Owner, $"/app/safety/incidents/{calgary.AllegationId}", "grabbed their child's arm", new Press("[data-testid=incident-update-form]", "Add an update")),
         new("/app/inspection", Visitor.Owner, Shows: "Bears"),
         new("/app/tablets", Visitor.Owner, Shows: "Bow Valley"),
         new("/app/menus", Visitor.Owner, Shows: "Lentil soup"),
@@ -215,7 +216,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                         }
                         foreach (var link in (await page.EvaluateAsync<string[]>(EveryLink))
                             .Where(link => link.StartsWith("/app/safety/", StringComparison.Ordinal)
-                                && !link.StartsWith("/app/safety/roll-calls/", StringComparison.Ordinal) && !link.StartsWith("/app/safety/emergency-records/", StringComparison.Ordinal)))
+                                && !link.StartsWith("/app/safety/roll-calls/", StringComparison.Ordinal) && !link.StartsWith("/app/safety/emergency-records/", StringComparison.Ordinal)
+                                && !link.StartsWith("/app/safety/incidents/", StringComparison.Ordinal)))
                         {
                             problems.Add($"{name}: links to {link}, which an Alberta centre doesn't have");
                         }
@@ -508,6 +510,22 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         {
             RollCallId = rollCall.Id, Kind = RollCallPersonKind.Child, PersonId = ava.Id, Name = "Ava Lind", RoomId = bears.Id, RoomName = "Bears", AccountedAtUtc = At(yesterday, 10, 4), AccountedByName = "Dana Fox",
         });
+        // Two incidents to report: an allegation, with a safety plan to approve, and a closure nobody has reported.
+        ReportableIncident StartReport(ReportableIncidentKind kind, string what) => Add(new ReportableIncident
+        {
+            Kind = kind, PoliceInvolved = kind is ReportableIncidentKind.AbuseOrNeglect, OccurredAtUtc = At(yesterday, 9), AwareAtUtc = At(yesterday, 9, 5), WhatHappened = what,
+            ActionTaken = "Phoned the families.", StartedAtUtc = At(yesterday, 9, 30), StartedByName = "Dana Fox",
+        });
+        var allegation = StartReport(ReportableIncidentKind.AbuseOrNeglect, "A parent said a staff member grabbed their child's arm.");
+        StartReport(ReportableIncidentKind.Closure, "The furnace failed.");
+        foreach (var kind in new[] { ReportableIncidentStepKind.Reported, ReportableIncidentStepKind.SafetyPlanAskedFor, ReportableIncidentStepKind.Update })
+        {
+            Add(new ReportableIncidentStep
+            {
+                ReportableIncidentId = allegation.Id, Kind = kind, DoneAtUtc = At(yesterday, 10), Note = kind is ReportableIncidentStepKind.Update ? "The officer visits tomorrow." : null,
+                RecordedAtUtc = At(yesterday, 10, 5), RecordedByName = "Dana Fox",
+            });
+        }
         var handbook = "%PDF-1.4 handbook"u8.ToArray();
         Add(new CentreDocument
         {
@@ -548,6 +566,6 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Id = Guid.NewGuid(), OrganisationName = "Prairie Child Care", OwnerName = "Olga Prairie", Email = $"olga-{Guid.NewGuid():N}@test.alaga.test", LinkHash = signUp.Hash, RequestedAtUtc = now, ExpiresAtUtc = now.AddDays(1),
         });
         await db.SaveChangesAsync();
-        return new(organisation, ava.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms);
+        return new(organisation, ava.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms);
     }
 }

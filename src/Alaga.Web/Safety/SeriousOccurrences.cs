@@ -280,7 +280,7 @@ public static class SeriousOccurrenceRules
         {
             var days = minutes / (24 * 60);
             var hours = minutes % (24 * 60) / 60;
-            return hours == 0 ? $"{days} days" : $"{days} days {hours} h";
+            return hours == 0 ? Words.Of("{0} days", days) : Words.Of("{0} days {1} h", days, hours);
         }
         if (minutes >= 60)
         {

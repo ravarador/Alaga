@@ -1,0 +1,298 @@
+@page "/app/safety/incidents/{IncidentId:guid}"
+@attribute [Authorize(Policy = AppAreas.SafetyPolicy)]
+@implements IDisposable
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Safety
+@inject ReportableIncidentService Incidents
+
+@* Alberta plan, task 9: one incident to report. It says how long the report has waited, and the
+   checklist keeps each step the province asks for, with where it comes from
+   (ReportableIncidentRules). Nothing is changed once recorded. *@
+
+<PageTitle>@L["Incident to report"] · @Product.Name</PageTitle>
+<p><a href="/app/safety">@L["← Safety"]</a></p>
+
+@if (loaded && detail is null)
+{
+    <h1>@L["Incident to report"]</h1>
+    <p data-testid="incident-not-found">@Words.Of(ReportableIncidentService.NotFound)</p>
+}
+else if (detail is not null)
+{
+    var zone = CentreTime.Zone(detail.TimeZoneId);
+    <h1 data-testid="incident-heading">@ReportableIncidentRules.Describe(detail.Facts.Kind)</h1>
+    <p data-testid="incident-summary">
+        @L["At {0}. Happened {1}; you became aware {2}. Started by {3}, {4}.", detail.CentreName, Alaga.Shared.DisplayTime.Format(detail.Facts.OccurredAtUtc, zone), Alaga.Shared.DisplayTime.Format(detail.Facts.AwareAtUtc, zone), detail.StartedByName, Alaga.Shared.DisplayTime.Format(detail.StartedAtUtc, zone)]
+    </p>
+
+    <p class="standing @StandingClass(detail.Standing.Urgency)" role="@(detail.Standing.Urgency is IncidentUrgency.WrittenReportDue or IncidentUrgency.Reported ? "status" : "alert")" data-testid="incident-standing">
+        @detail.Standing.Text
+    </p>
+    @if (detail.IsCritical)
+    {
+        <p data-testid="incident-critical">@ReportableIncidentRules.CriticalText(detail.HasNewRules)</p>
+    }
+
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="incident-status">@status</p>
+    }
+
+    <section aria-labelledby="what-heading">
+        <h2 id="what-heading">@L["What happened"]</h2>
+        <p class="multiline" data-testid="incident-what">@detail.WhatHappened</p>
+        <h3>@L["What was done straight away"]</h3>
+        <p class="multiline" data-testid="incident-action">@detail.ActionTaken</p>
+    </section>
+
+    <section aria-labelledby="checklist-heading" data-testid="incident-checklist">
+        <h2 id="checklist-heading">@L["What the province asks for"]</h2>
+        <p class="optional">
+            @L["The province's page has the links to the licensing portal and the safety plan form:"]
+            <a href="@ReportableIncidentRules.ProvincePage" target="_blank" rel="noopener">@L["Reporting an incident (alberta.ca)"]</a>
+        </p>
+        <ol class="checklist">
+            @foreach (var item in detail.Checklist)
+            {
+                <li class="@(item.Recorded is not null ? "done" : item.IsLate ? "late" : "to-do")" data-testid="incident-item" aria-label="@item.Label">
+                    <strong data-testid="incident-item-label">@item.Label</strong>
+                    <span class="muted">@item.Source</span>
+                    @if (item.Due is { } due)
+                    {
+                        <span data-testid="incident-item-due">@due</span>
+                    }
+                    @if (item.Recorded is { } recorded)
+                    {
+                        <span data-testid="incident-item-recorded">
+                            @(recorded.NotNeeded ? $"{ReportableIncidentRules.StepText(item.Kind, notNeeded: true)}." : $"{L["Done {0}", Alaga.Shared.DisplayTime.Format(recorded.DoneAtUtc, zone)]}{Extra(recorded)}.") @L["Recorded by {0}.", recorded.RecordedByName]
+                        </span>
+                    }
+                    @if (open == item.Kind)
+                    {
+                        @StepForm(item.Kind, item.ReferenceLabel)
+                    }
+                    else if (item.Recorded is null or { NotNeeded: true })
+                    {
+                        <span class="actions">
+                            <button type="button" class="secondary" @onclick="() => Open(item.Kind)" disabled="@busy" aria-label="@Words.Of("{0}: {1}", item.DoneLabel, item.Label)">@item.DoneLabel</button>
+                            @if (item.Recorded is null && item.NotNeededLabel is { } notNeeded)
+                            {
+                                <button type="button" class="secondary" @onclick="() => RecordNotNeededAsync(item.Kind)" disabled="@busy" aria-label="@Words.Of("{0}: {1}", notNeeded, item.Label)">@notNeeded</button>
+                            }
+                        </span>
+                    }
+                    @if (item.Recorded is null && item.Kind is ReportableIncidentStepKind.EveryParentTold or ReportableIncidentStepKind.EveryParentToldOfPosting)
+                    {
+                        <span><a href="/app/announcements">@L["Write to every family (Announcements)"]</a></span>
+                    }
+                </li>
+            }
+        </ol>
+        @if (detail.CanStillHappen.Count > 0)
+        {
+            <h3>@L["If something changes"]</h3>
+            @foreach (var kind in detail.CanStillHappen)
+            {
+                @if (open == kind)
+                {
+                    <div class="change">
+                        <strong>@ReportableIncidentRules.StepText(kind)</strong>
+                        @StepForm(kind, null)
+                    </div>
+                }
+                else
+                {
+                    <button type="button" class="secondary" @onclick="() => Open(kind)" disabled="@busy">@ReportableIncidentRules.StepText(kind)</button>@(" ")
+                }
+            }
+        }
+    </section>
+
+    <section aria-labelledby="updates-heading" data-testid="incident-updates">
+        <h2 id="updates-heading">@L["Updates"]</h2>
+        @if (detail.Updates.Count == 0)
+        {
+            <p class="muted" data-testid="incident-no-updates">@L["No updates yet."]</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var update in detail.Updates)
+                {
+                    <li data-testid="incident-update">
+                        @Alaga.Shared.DisplayTime.Format(update.DoneAtUtc, zone): @(update.Kind == ReportableIncidentStepKind.Update ? update.Note : $"{ReportableIncidentRules.StepText(update.Kind)}{(update.Note is { } said ? $" · {said}" : "")}")@(update.Reference is { } about ? $" ({about})" : "").
+                        <span class="muted">@L["Recorded by {0}.", update.RecordedByName]</span>
+                    </li>
+                }
+            </ul>
+        }
+        @if (open == ReportableIncidentStepKind.Update)
+        {
+            <div class="step-form" data-testid="incident-update-form">
+                <label for="update-day">@L["Day of the update"]</label>
+                <input id="update-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
+                <label for="update-at">@L["Time of the update"]</label>
+                <input id="update-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+                <label for="update-note">@L["What's new"]</label>
+                <textarea id="update-note" rows="3" maxlength="@ReportableIncidentStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
+                <label for="update-reference">@L["Reference"] <span class="optional">@L["(optional)"]</span></label>
+                <input id="update-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@ReportableIncidentStep.MaxReferenceLength" disabled="@busy" />
+                @Problems
+                <div class="actions">
+                    <button type="button" @onclick="() => RecordAsync(ReportableIncidentStepKind.Update)" disabled="@busy">@L["Add the update"]</button>
+                    <button type="button" class="secondary" @onclick="Close" disabled="@busy">@L["Cancel"]</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="secondary" @onclick="() => Open(ReportableIncidentStepKind.Update)" disabled="@busy">@L["Add an update"]</button>
+        }
+    </section>
+}
+else
+{
+    <p>@L["Loading…"]</p>
+}
+
+@code {
+    [Parameter] public Guid IncidentId { get; set; }
+
+    private IncidentDetail? detail;
+    private bool loaded;
+    private bool busy;
+    private string? status;
+    private Timer? ticker;
+
+    private ReportableIncidentStepKind? open;
+    private DateOnly? doneDay;
+    private TimeOnly? doneAt;
+    private string? reference;
+    private string? note;
+    private IReadOnlyList<string> problems = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        detail = await Incidents.DetailAsync(IncidentId);
+        loaded = true;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // How long the report has waited moves on its own: read it again each minute while the page is open.
+        if (firstRender && RendererInfo.IsInteractive)
+        {
+            ticker = new Timer(_ => InvokeAsync(TickAsync), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        }
+    }
+
+    private async Task TickAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+        detail = await Incidents.DetailAsync(IncidentId);
+        StateHasChanged();
+    }
+
+    private RenderFragment StepForm(ReportableIncidentStepKind kind, string? referenceLabel) =>
+        @<div class="step-form" data-testid="incident-step-form">
+            <label for="step-day">@L["Day it was done"]</label>
+            <input id="step-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
+            <label for="step-at">@L["Time it was done"]</label>
+            <input id="step-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+            @if (referenceLabel is not null)
+            {
+                <label for="step-reference">@referenceLabel <span class="optional">@L["(optional)"]</span></label>
+                <input id="step-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@ReportableIncidentStep.MaxReferenceLength" disabled="@busy" />
+            }
+            <label for="step-note">@L["Step note"] <span class="optional">@L["(optional)"]</span></label>
+            <input id="step-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@ReportableIncidentStep.MaxNoteLength" disabled="@busy" />
+            @Problems
+            <div class="actions">
+                <button type="button" @onclick="() => RecordAsync(kind)" disabled="@busy">@L["Record it"]</button>
+                <button type="button" class="secondary" @onclick="Close" disabled="@busy">@L["Cancel"]</button>
+            </div>
+        </div>;
+
+    private RenderFragment Problems =>
+        @<text>
+            @if (problems.Count > 0)
+            {
+                <ul class="error" role="alert" data-testid="incident-step-problems">
+                    @foreach (var problem in problems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            }
+        </text>;
+
+    private static string Extra(IncidentStepRow step) =>
+        (step.Reference is { } reference ? $" · {reference}" : "") + (step.Note is { } note ? $" · {note}" : "");
+
+    private void Open(ReportableIncidentStepKind kind)
+    {
+        open = kind;
+        problems = [];
+        status = null;
+        reference = null;
+        note = null;
+        doneDay = detail?.Today;
+        doneAt = detail?.Now;
+    }
+
+    private void Close()
+    {
+        open = null;
+        problems = [];
+    }
+
+    private Task RecordAsync(ReportableIncidentStepKind kind) => SaveAsync(
+        () => Incidents.RecordStepAsync(IncidentId, new IncidentStepInput(kind, doneDay, doneAt, reference, note)),
+        kind == ReportableIncidentStepKind.Update ? Words.Of("Added the update.") : Words.Of("Recorded: {0}.", ReportableIncidentRules.StepText(kind)));
+
+    private Task RecordNotNeededAsync(ReportableIncidentStepKind kind) => SaveAsync(
+        () => Incidents.RecordNotNeededAsync(IncidentId, kind),
+        Words.Of("Recorded: {0}.", ReportableIncidentRules.StepText(kind, notNeeded: true)));
+
+    private async Task SaveAsync(Func<Task<IReadOnlyList<string>>> save, string saved)
+    {
+        busy = true;
+        try
+        {
+            problems = await save();
+            if (problems.Count == 0)
+            {
+                status = saved;
+                open = null;
+            }
+            detail = await Incidents.DetailAsync(IncidentId);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string StandingClass(IncidentUrgency urgency) => urgency switch
+    {
+        IncidentUrgency.WrittenReportDue => "due",
+        IncidentUrgency.Reported => "reported",
+        _ => "pressing",
+    };
+
+    public void Dispose() => ticker?.Dispose();
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static string TimeText(TimeOnly? value) => value?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "";
+
+    private static TimeOnly? ParseTime(object? value) =>
+        TimeOnly.TryParseExact(value?.ToString(), ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : null;
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}

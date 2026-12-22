@@ -84,5 +84,7 @@ public static class RowLevelSecurity
         ("PlannedActivities", "OrganisationId"),
         ("ChildMoves", "OrganisationId"),
         ("SupportSessions", "OrganisationId"),
+        ("ReportableIncidents", "OrganisationId"),
+        ("ReportableIncidentSteps", "OrganisationId"),
     ];
 }

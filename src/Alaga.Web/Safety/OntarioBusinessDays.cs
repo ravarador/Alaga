@@ -113,14 +113,16 @@ public static class OntarioBusinessDays
         return new DateOnly(year, month, dayOfMonth);
     }
 
-    private static DateOnly NthMonday(int year, int month, int n)
+    /// <summary>The month's <paramref name="n"/>th Monday. Alberta's holidays use it too (<see cref="AlbertaWorkingDays"/>).</summary>
+    internal static DateOnly NthMonday(int year, int month, int n)
     {
         var first = new DateOnly(year, month, 1);
         var offset = ((int)DayOfWeek.Monday - (int)first.DayOfWeek + 7) % 7;
         return first.AddDays(offset + (7 * (n - 1)));
     }
 
-    private static DateOnly MondayBefore(DateOnly day)
+    /// <summary>The last Monday before <paramref name="day"/>.</summary>
+    internal static DateOnly MondayBefore(DateOnly day)
     {
         var back = ((int)day.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
         return day.AddDays(back == 0 ? -7 : -back);

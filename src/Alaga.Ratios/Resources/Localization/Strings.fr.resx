@@ -667,6 +667,9 @@
   <data name="Absent today" xml:space="preserve">
     <value>Absent aujourd'hui</value>
   </data>
+  <data name="Abuse or neglect of a child, or an allegation of it" xml:space="preserve">
+    <value>Maltraitance ou négligence envers un enfant, ou allégation en ce sens</value>
+  </data>
   <data name="Accept the place" xml:space="preserve">
     <value>Accepter la place</value>
   </data>
@@ -678,6 +681,9 @@
   </data>
   <data name="accident" xml:space="preserve">
     <value>accident</value>
+  </data>
+  <data name="Accident or injury that needed emergency care or a night in hospital" xml:space="preserve">
+    <value>Accident ou blessure ayant nécessité des soins d'urgence ou une nuit à l'hôpital</value>
   </data>
   <data name="Account set up; not started" xml:space="preserve">
     <value>Compte créé; pas encore commencé</value>
@@ -1108,6 +1114,9 @@
   <data name="At {0}. Happened {1}; the licensee or supervisor became aware {2}. Started by {3}, {4}." xml:space="preserve">
     <value>À {0}. Survenu {1}; le titulaire de permis ou la personne superviseure en a pris connaissance {2}. Commencé par {3}, {4}.</value>
   </data>
+  <data name="At {0}. Happened {1}; you became aware {2}. Started by {3}, {4}." xml:space="preserve">
+    <value>À {0}. Survenu {1}; vous en avez pris connaissance {2}. Commencé par {3}, {4}.</value>
+  </data>
   <data name="At {0}. Started by {1}, {2}." xml:space="preserve">
     <value>À {0}. Commencé par {1}, {2}.</value>
   </data>
@@ -1468,11 +1477,17 @@
   <data name="Child care is for children under {0}. Check the date of birth." xml:space="preserve">
     <value>La garde d'enfants est pour les enfants de moins de {0} ans. Vérifiez la date de naissance.</value>
   </data>
+  <data name="Child left at the centre outside its hours" xml:space="preserve">
+    <value>Enfant laissé au centre en dehors des heures d'ouverture</value>
+  </data>
   <data name="Child not found" xml:space="preserve">
     <value>Enfant introuvable</value>
   </data>
   <data name="Child started at the centre: {0}" xml:space="preserve">
     <value>Enfant arrivé au centre : {0}</value>
+  </data>
+  <data name="Child taken by a parent or guardian without custody" xml:space="preserve">
+    <value>Enfant emmené par un parent ou tuteur qui n'en a pas la garde</value>
   </data>
   <data name="Children" xml:space="preserve">
     <value>Enfants</value>
@@ -1653,6 +1668,9 @@
   </data>
   <data name="Choose what kind of disruption it was." xml:space="preserve">
     <value>Choisissez le type d'interruption.</value>
+  </data>
+  <data name="Choose what kind of incident it is." xml:space="preserve">
+    <value>Choisissez le type d'incident.</value>
   </data>
   <data name="Choose what kind of injury or illness it was." xml:space="preserve">
     <value>Choisissez le type de blessure ou de maladie.</value>
@@ -1915,6 +1933,9 @@
   <data name="Days can be written as Monday to Sunday or as dates, such as {0}." xml:space="preserve">
     <value>Les jours peuvent être écrits de Monday à Sunday (en anglais) ou sous forme de dates, comme {0}.</value>
   </data>
+  <data name="Death of a child" xml:space="preserve">
+    <value>Décès d'un enfant</value>
+  </data>
   <data name="Decline" xml:space="preserve">
     <value>Refuser</value>
   </data>
@@ -2065,14 +2086,8 @@
   <data name="Drill recorded: {0}" xml:space="preserve">
     <value>Exercice enregistré : {0}</value>
   </data>
-  <data name="Drills ({0})" xml:space="preserve">
-    <value>Exercices ({0})</value>
-  </data>
   <data name="Drills and tests" xml:space="preserve">
     <value>Exercices et essais</value>
-  </data>
-  <data name="Drills missed in the period's months." xml:space="preserve">
-    <value>Exercices manqués pendant les mois de la période.</value>
   </data>
   <data name="Drink" xml:space="preserve">
     <value>Boisson</value>
@@ -2214,6 +2229,9 @@
   </data>
   <data name="Emergency contacts" xml:space="preserve">
     <value>Contacts d'urgence</value>
+  </data>
+  <data name="Emergency evacuation, not a drill or a false alarm" xml:space="preserve">
+    <value>Évacuation d'urgence, autre qu'un exercice ou une fausse alarme</value>
   </data>
   <data name="Emergency records" xml:space="preserve">
     <value>Dossiers d'urgence</value>
@@ -2476,6 +2494,12 @@
   <data name="Every child's emergency record has a parent and an emergency contact, each with a phone number." xml:space="preserve">
     <value>Le dossier d'urgence de chaque enfant a un parent ou tuteur et un contact d'urgence, chacun avec un numéro de téléphone.</value>
   </data>
+  <data name="Every child's parents told that the safety plan or measure is posted" xml:space="preserve">
+    <value>Parents ou tuteurs de tous les enfants informés que le plan de sécurité ou la mesure est affiché</value>
+  </data>
+  <data name="Every child's parents told what type of incident it was" xml:space="preserve">
+    <value>Parents ou tuteurs de tous les enfants informés du type d'incident</value>
+  </data>
   <data name="every family" xml:space="preserve">
     <value>toutes les familles</value>
   </data>
@@ -2487,6 +2511,9 @@
   </data>
   <data name="Every incident report in the period is signed by the family." xml:space="preserve">
     <value>Chaque rapport d'incident de la période est signé par la famille.</value>
+  </data>
+  <data name="Every incident to report has its checklist done, and no required drill was missed." xml:space="preserve">
+    <value>La liste de chaque incident à signaler est terminée, et aucun exercice obligatoire n'a été manqué.</value>
   </data>
   <data name="Every room's sheet (PDF)" xml:space="preserve">
     <value>La fiche de chaque salle (PDF)</value>
@@ -2637,6 +2664,9 @@
   </data>
   <data name="First day: {0}" xml:space="preserve">
     <value>Premier jour : {0}</value>
+  </data>
+  <data name="First get help for anyone who is hurt or in danger. Then start the incident here: Alaga lists what the province asks for, step by step, and keeps when each was done. The report itself is made in the Child Care Licensing Portal. If you aren't sure whether to report something, ask your licensing officer." xml:space="preserve">
+    <value>Obtenez d'abord de l'aide pour toute personne blessée ou en danger. Commencez ensuite l'incident ici : Alaga énumère ce que la province demande, étape par étape, et garde la date et l'heure de chacune. Le signalement lui-même se fait dans le Child Care Licensing Portal. En cas de doute, demandez à votre agent des permis s'il faut signaler l'événement.</value>
   </data>
   <data name="First name" xml:space="preserve">
     <value>Prénom</value>
@@ -2926,6 +2956,15 @@
   <data name="If posted today, {0}, keep it up until the end of {1}: {2}" xml:space="preserve">
     <value>S'il est affiché aujourd'hui, le {0}, le laisser affiché jusqu'à la fin du {1} : {2}</value>
   </data>
+  <data name="If something changes" xml:space="preserve">
+    <value>Si quelque chose change</value>
+  </data>
+  <data name="If there are reasonable grounds to believe a criminal offence may be involved, report it to a police officer right away. In a corporation, the person designated for this does it" xml:space="preserve">
+    <value>S'il y a des motifs raisonnables de croire qu'une infraction criminelle peut être en cause, le signaler immédiatement à un policier. Dans une société, la personne désignée pour cela s'en charge</value>
+  </data>
+  <data name="If you believe a child is at risk, report it right away to the Child Abuse Hotline, 1-800-387-5437 (day or night), or to the police" xml:space="preserve">
+    <value>Si vous croyez qu'un enfant est en danger, le signaler immédiatement à la ligne Child Abuse Hotline, au 1-800-387-5437 (jour et nuit), ou à la police</value>
+  </data>
   <data name="If you didn't expect this session, contact {0} support." xml:space="preserve">
     <value>Si vous n'attendiez pas cette session, communiquez avec le soutien {0}.</value>
   </data>
@@ -3055,8 +3094,26 @@
   <data name="Incident reports not signed ({0})" xml:space="preserve">
     <value>Rapports d'incident non signés ({0})</value>
   </data>
+  <data name="Incident to report" xml:space="preserve">
+    <value>Incident à signaler</value>
+  </data>
+  <data name="Incident to report started: {0}" xml:space="preserve">
+    <value>Incident à signaler commencé : {0}</value>
+  </data>
+  <data name="Incident to report: {0}" xml:space="preserve">
+    <value>Incident à signaler : {0}</value>
+  </data>
   <data name="Incidents" xml:space="preserve">
     <value>Incidents</value>
+  </data>
+  <data name="Incidents as they stand today; drills missed in the period's months." xml:space="preserve">
+    <value>Incidents tels qu'ils sont aujourd'hui; exercices manqués pendant les mois de la période.</value>
+  </data>
+  <data name="Incidents to report and drills ({0})" xml:space="preserve">
+    <value>Incidents à signaler et exercices ({0})</value>
+  </data>
+  <data name="Incidents to report at {0}" xml:space="preserve">
+    <value>Incidents à signaler à {0}</value>
   </data>
   <data name="Incorrect password." xml:space="preserve">
     <value>Mot de passe incorrect.</value>
@@ -3103,6 +3160,9 @@
   <data name="Instructions: {0}" xml:space="preserve">
     <value>Instructions : {0}</value>
   </data>
+  <data name="Intruder at the centre" xml:space="preserve">
+    <value>Intrusion au centre</value>
+  </data>
   <data name="Invitation sent to {0}." xml:space="preserve">
     <value>Invitation envoyée à {0}.</value>
   </data>
@@ -3123,6 +3183,9 @@
   </data>
   <data name="It can't have been held in the future." xml:space="preserve">
     <value>Cela ne peut pas avoir eu lieu dans le futur.</value>
+  </data>
+  <data name="It closed or disrupted the program while children were there, or put them at risk" xml:space="preserve">
+    <value>L'incident a fermé ou perturbé le programme en présence d'enfants, ou les a mis en danger</value>
   </data>
   <data name="It goes to the families of every child enrolled at {0} as an announcement, by email and on their page. Change it as you need." xml:space="preserve">
     <value>Il est envoyé aux familles de chaque enfant inscrit à {0} sous forme d'annonce, par courriel et sur leur page. Modifiez-le au besoin.</value>
@@ -3300,6 +3363,12 @@
   </data>
   <data name="Licensed capacity" xml:space="preserve">
     <value>Capacité autorisée</value>
+  </data>
+  <data name="Licensing asked for a safety plan or another measure" xml:space="preserve">
+    <value>Les services des permis ont demandé un plan de sécurité ou une autre mesure</value>
+  </data>
+  <data name="Licensing asked for no safety plan or other measure" xml:space="preserve">
+    <value>Les services des permis n'ont demandé ni plan de sécurité ni autre mesure</value>
   </data>
   <data name="Licensing practice (not found in O. Reg. 137/15: UNVERIFIED as a duty)" xml:space="preserve">
     <value>Pratique de délivrance de permis (absente du Règl. de l'Ont. 137/15 : obligation NON VÉRIFIÉE)</value>
@@ -3499,6 +3568,9 @@
   <data name="Medication authorized: {0}" xml:space="preserve">
     <value>Médicament autorisé : {0}</value>
   </data>
+  <data name="Medication error that left a child seriously hurt or ill" xml:space="preserve">
+    <value>Erreur de médicament ayant gravement blessé un enfant ou l'ayant rendu gravement malade</value>
+  </data>
   <data name="Medication for {0}" xml:space="preserve">
     <value>Médicaments de {0}</value>
   </data>
@@ -3570,6 +3642,9 @@
   </data>
   <data name="Minutes taken" xml:space="preserve">
     <value>Minutes</value>
+  </data>
+  <data name="Missing child" xml:space="preserve">
+    <value>Enfant manquant</value>
   </data>
   <data name="Missing child drill" xml:space="preserve">
     <value>Exercice d'enfant disparu</value>
@@ -3709,6 +3784,9 @@
   <data name="New PIN" xml:space="preserve">
     <value>Nouveau NIP</value>
   </data>
+  <data name="New rules start on {0}. From that day the checklist also covers telling the police about a possible crime, posting a safety plan and telling every family." xml:space="preserve">
+    <value>De nouvelles règles entrent en vigueur le {0}. À partir de ce jour, la liste prévoit aussi de signaler à la police un crime possible, d'afficher un plan de sécurité et d'informer toutes les familles.</value>
+  </data>
   <data name="New to {0}?" xml:space="preserve">
     <value>Nouveau sur {0}?</value>
   </data>
@@ -3760,8 +3838,14 @@
   <data name="no check since {0} ({1} minutes), and the nap hasn't been ended" xml:space="preserve">
     <value>aucune vérification depuis {0} ({1} minutes), et la sieste n'a pas été terminée</value>
   </data>
+  <data name="No child is believed to be at risk" xml:space="preserve">
+    <value>Rien ne porte à croire qu'un enfant est en danger</value>
+  </data>
   <data name="No child is checked in today, so there are no reports yet." xml:space="preserve">
     <value>Aucun enfant n'est arrivé aujourd'hui, alors il n'y a pas encore de rapports.</value>
+  </data>
+  <data name="No child was involved" xml:space="preserve">
+    <value>Aucun enfant n'était concerné</value>
   </data>
   <data name="No child's immunization record is missing or overdue today." xml:space="preserve">
     <value>Aucun dossier d'immunisation d'enfant n'est manquant ou en retard aujourd'hui.</value>
@@ -3795,6 +3879,12 @@
   </data>
   <data name="No days" xml:space="preserve">
     <value>Aucun jour</value>
+  </data>
+  <data name="No grounds to believe a criminal offence is involved" xml:space="preserve">
+    <value>Aucun motif de croire qu'une infraction criminelle est en cause</value>
+  </data>
+  <data name="No grounds to believe that" xml:space="preserve">
+    <value>Aucun motif de le croire</value>
   </data>
   <data name="No group runs at a reduced ratio outdoors." xml:space="preserve">
     <value>Aucun groupe n'a de ratio réduit à l'extérieur.</value>
@@ -3918,9 +4008,6 @@
   </data>
   <data name="No reports sent." xml:space="preserve">
     <value>Aucun rapport envoyé.</value>
-  </data>
-  <data name="No required drill was missed." xml:space="preserve">
-    <value>Aucun exercice requis n'a été manqué.</value>
   </data>
   <data name="No room" xml:space="preserve">
     <value>Aucune salle</value>
@@ -4132,6 +4219,12 @@
   <data name="Not recorded yet, so the centre doesn't share photos of {0}. Tell the director if you agree to photos." xml:space="preserve">
     <value>Pas encore inscrit, alors le centre ne partage pas de photos de {0}. Dites à la direction si vous acceptez les photos.</value>
   </data>
+  <data name="Not reported yet, {0} after you became aware of it. Report it now. The handbook allows up to 24 hours only when something outside your control stops you." xml:space="preserve">
+    <value>Pas encore signalé, {0} après que vous en avez pris connaissance. Signalez-le maintenant. Le guide n'accorde jusqu'à 24 heures que si une situation indépendante de votre volonté vous en empêche.</value>
+  </data>
+  <data name="Not reported yet. Report it now: the province asks for the report right away. You became aware of it {0}." xml:space="preserve">
+    <value>Pas encore signalé. Signalez-le maintenant : la province demande de le faire immédiatement. Vous en avez pris connaissance {0}.</value>
+  </data>
   <data name="Not saved yet." xml:space="preserve">
     <value>Pas encore enregistré.</value>
   </data>
@@ -4314,6 +4407,9 @@
   </data>
   <data name="Offered {0} from {1}, answer by {2}:" xml:space="preserve">
     <value>Offert : {0} à partir du {1}, réponse au plus tard le {2} :</value>
+  </data>
+  <data name="Officer's name or file number" xml:space="preserve">
+    <value>Nom du policier ou numéro du dossier</value>
   </data>
   <data name="On a break since {0}" xml:space="preserve">
     <value>En pause depuis {0}</value>
@@ -4500,6 +4596,9 @@
   </data>
   <data name="Parents" xml:space="preserve">
     <value>Parents ou tuteurs</value>
+  </data>
+  <data name="Parents told" xml:space="preserve">
+    <value>Parents ou tuteurs informés</value>
   </data>
   <data name='Passkey added. Next time, choose "Sign in with a passkey".' xml:space="preserve">
     <value>Clé d'accès ajoutée. La prochaine fois, choisissez « Se connecter avec une clé d'accès ».</value>
@@ -4723,6 +4822,9 @@
   <data name="Poison control centre" xml:space="preserve">
     <value>Centre antipoison</value>
   </data>
+  <data name="Police involvement with a child or the program" xml:space="preserve">
+    <value>Intervention de la police auprès d'un enfant ou du programme</value>
+  </data>
   <data name="Policy" xml:space="preserve">
     <value>Politique</value>
   </data>
@@ -4851,6 +4953,9 @@
   </data>
   <data name="Put it in their reports" xml:space="preserve">
     <value>L'ajouter à leurs rapports</value>
+  </data>
+  <data name="Put the approved plan or measure in place, and post it in a clearly visible and prominent place at the centre" xml:space="preserve">
+    <value>Mettre en œuvre le plan ou la mesure approuvés, et les afficher dans un endroit bien visible et en évidence au centre</value>
   </data>
   <data name="Qualification" xml:space="preserve">
     <value>Qualification</value>
@@ -5128,6 +5233,9 @@
   <data name="Report for {0}" xml:space="preserve">
     <value>Rapport de {0}</value>
   </data>
+  <data name="Report it right away in the Child Care Licensing Portal, under Notes &amp; Activities. If you can't, phone Childcare Connect at 1-844-644-5165" xml:space="preserve">
+    <value>Le signaler immédiatement dans le Child Care Licensing Portal, sous « Notes &amp; Activities ». Si c'est impossible, appeler Childcare Connect au 1-844-644-5165</value>
+  </data>
   <data name="Report it to the children's aid society. Each person who suspects abuse or neglect reports it themselves, and doesn't rely on anyone else to" xml:space="preserve">
     <value>Le signaler à la société d'aide à l'enfance. Chaque personne qui soupçonne de la maltraitance ou de la négligence le signale elle-même, sans compter sur quelqu'un d'autre</value>
   </data>
@@ -5137,6 +5245,9 @@
   <data name="Report not found" xml:space="preserve">
     <value>Rapport introuvable</value>
   </data>
+  <data name="Report number, or who you spoke to" xml:space="preserve">
+    <value>Numéro du rapport, ou personne à qui vous avez parlé</value>
+  </data>
   <data name="Report to the ministry overdue by {0}: it was due by {1}." xml:space="preserve">
     <value>Déclaration au ministère en retard de {0} : elle était due au plus tard {1}.</value>
   </data>
@@ -5145,6 +5256,12 @@
   </data>
   <data name="Reported after the 24 hours" xml:space="preserve">
     <value>Déclaré après les 24 heures</value>
+  </data>
+  <data name="Reported to Child Care Licensing" xml:space="preserve">
+    <value>Signalé aux services des permis (Child Care Licensing)</value>
+  </data>
+  <data name="Reported to the Child Abuse Hotline or the police" xml:space="preserve">
+    <value>Signalé à la ligne Child Abuse Hotline ou à la police</value>
   </data>
   <data name="Reported to the children's aid society" xml:space="preserve">
     <value>Signalé à la société d'aide à l'enfance</value>
@@ -5161,8 +5278,20 @@
   <data name="Reported to the ministry {0}, {1} after the 24 hours." xml:space="preserve">
     <value>Déclaré au ministère {0}, {1} après les 24 heures.</value>
   </data>
+  <data name="Reported to the police" xml:space="preserve">
+    <value>Signalé à la police</value>
+  </data>
   <data name="Reported within the 24 hours" xml:space="preserve">
     <value>Déclaré dans les 24 heures</value>
+  </data>
+  <data name="Reported {0}, as soon as you became aware of it." xml:space="preserve">
+    <value>Signalé {0}, dès que vous en avez pris connaissance.</value>
+  </data>
+  <data name="Reported {0}, {1} after you became aware of it." xml:space="preserve">
+    <value>Signalé {0}, {1} après que vous en avez pris connaissance.</value>
+  </data>
+  <data name="Reporting an incident (alberta.ca)" xml:space="preserve">
+    <value>Signaler un incident (alberta.ca, en anglais)</value>
   </data>
   <data name="Reports go to families at {0} each day, {1}." xml:space="preserve">
     <value>Les rapports partent aux familles à {0} chaque jour, {1}.</value>
@@ -5238,6 +5367,12 @@
   </data>
   <data name="Safety" xml:space="preserve">
     <value>Sécurité</value>
+  </data>
+  <data name="Safety plan or measure approved" xml:space="preserve">
+    <value>Plan de sécurité ou mesure approuvés</value>
+  </data>
+  <data name="Safety plan or measure posted" xml:space="preserve">
+    <value>Plan de sécurité ou mesure affichés</value>
   </data>
   <data name="Saskatchewan" xml:space="preserve">
     <value>Saskatchewan</value>
@@ -5506,6 +5641,9 @@
   <data name="Send the comment" xml:space="preserve">
     <value>Envoyer le commentaire</value>
   </data>
+  <data name="Send the full written incident report within two working days. If the portal already has it, give that day and time" xml:space="preserve">
+    <value>Envoyer le rapport d'incident écrit complet dans les deux jours ouvrables. S'il est déjà dans le portail, indiquer ce jour et cette heure</value>
+  </data>
   <data name="Send the inquiry" xml:space="preserve">
     <value>Envoyer la demande</value>
   </data>
@@ -5515,8 +5653,14 @@
   <data name="Send the offer" xml:space="preserve">
     <value>Envoyer l'offre</value>
   </data>
+  <data name="Send the plan or measure to your licensing officer by the day they gave you, and record when they approve it" xml:space="preserve">
+    <value>Envoyer le plan ou la mesure à votre agent des permis avant la date fixée, et indiquer quand il l'approuve</value>
+  </data>
   <data name="Send the reply" xml:space="preserve">
     <value>Envoyer la réponse</value>
+  </data>
+  <data name="Send the safety plan to your licensing officer by the day they gave you, and record when they approve it" xml:space="preserve">
+    <value>Envoyer le plan de sécurité à votre agent des permis avant la date fixée, et indiquer quand il est approuvé</value>
   </data>
   <data name="Send time" xml:space="preserve">
     <value>Heure d'envoi</value>
@@ -5559,6 +5703,9 @@
   </data>
   <data name="Sent, with {0} emails." xml:space="preserve">
     <value>Envoyée, avec {0} courriels.</value>
+  </data>
+  <data name="Serious illness that needed emergency care or a night in hospital" xml:space="preserve">
+    <value>Maladie grave ayant nécessité des soins d'urgence ou une nuit à l'hôpital</value>
   </data>
   <data name="Serious occurrence" xml:space="preserve">
     <value>Incident grave</value>
@@ -5785,8 +5932,14 @@
   <data name="Someone, probably you, asked to create an organisation on {0} with this email address." xml:space="preserve">
     <value>Quelqu'un, probablement vous, a demandé de créer une organisation sur {0} avec cette adresse courriel.</value>
   </data>
+  <data name="Something a child did that would be a criminal offence" xml:space="preserve">
+    <value>Acte d'un enfant qui serait une infraction criminelle</value>
+  </data>
   <data name="something else" xml:space="preserve">
     <value>autre chose</value>
+  </data>
+  <data name="Something else that may seriously affect a child's health or safety" xml:space="preserve">
+    <value>Autre événement pouvant gravement nuire à la santé ou à la sécurité d'un enfant</value>
   </data>
   <data name="Something wrong or missing? Tell the centre's director, who can change it." xml:space="preserve">
     <value>Quelque chose d'inexact ou de manquant? Avisez la direction du centre, qui peut le changer.</value>
@@ -5845,14 +5998,26 @@
   <data name="Start a roll call" xml:space="preserve">
     <value>Commencer un appel</value>
   </data>
+  <data name="Start a safety plan right away, and record whether your licensing officer asks for it" xml:space="preserve">
+    <value>Commencer immédiatement un plan de sécurité, et indiquer si votre agent des permis le demande</value>
+  </data>
+  <data name="Start a safety plan right away, and record whether your licensing officer asks for it or for another measure" xml:space="preserve">
+    <value>Commencer immédiatement un plan de sécurité, et indiquer si votre agent des permis demande ce plan ou une autre mesure</value>
+  </data>
   <data name="Start a serious occurrence" xml:space="preserve">
     <value>Commencer un incident grave</value>
+  </data>
+  <data name="Start an incident" xml:space="preserve">
+    <value>Commencer un incident</value>
   </data>
   <data name="Start date" xml:space="preserve">
     <value>Date de début</value>
   </data>
   <data name="Start date setup" xml:space="preserve">
     <value>Préparation du premier jour</value>
+  </data>
+  <data name="Start the incident" xml:space="preserve">
+    <value>Commencer l'incident</value>
   </data>
   <data name="Start the serious occurrence" xml:space="preserve">
     <value>Commencer l'incident grave</value>
@@ -6037,6 +6202,18 @@
   <data name="Tell the families of the children involved, as soon as possible" xml:space="preserve">
     <value>Informer les familles des enfants concernés, dès que possible</value>
   </data>
+  <data name="Tell the parents of each child directly affected, as soon as you can" xml:space="preserve">
+    <value>Informer dès que possible les parents ou tuteurs de chaque enfant directement touché</value>
+  </data>
+  <data name="Tell the parents of each child involved, right away" xml:space="preserve">
+    <value>Informer immédiatement les parents ou tuteurs de chaque enfant concerné</value>
+  </data>
+  <data name="Tell the parents of every child at the centre what type of critical incident happened, as soon as you can. Don't name anyone" xml:space="preserve">
+    <value>Informer dès que possible les parents ou tuteurs de tous les enfants du centre du type d'incident critique survenu, sans nommer personne</value>
+  </data>
+  <data name="Tell the parents of every child that the plan or measure is posted" xml:space="preserve">
+    <value>Informer les parents ou tuteurs de tous les enfants que le plan ou la mesure est affiché</value>
+  </data>
   <data name="Telling the families" xml:space="preserve">
     <value>Informer les familles</value>
   </data>
@@ -6210,6 +6387,9 @@
   </data>
   <data name="That's already recorded." xml:space="preserve">
     <value>C'est déjà enregistré.</value>
+  </data>
+  <data name="That's before the incident happened." xml:space="preserve">
+    <value>C'est avant que l'incident ne survienne.</value>
   </data>
   <data name="That's before the occurrence happened." xml:space="preserve">
     <value>C'est avant que l'incident survienne.</value>
@@ -6595,6 +6775,12 @@
   <data name="the pickup note" xml:space="preserve">
     <value>la note sur le départ</value>
   </data>
+  <data name="The police are involved" xml:space="preserve">
+    <value>La police intervient</value>
+  </data>
+  <data name="The police became involved" xml:space="preserve">
+    <value>La police est intervenue</value>
+  </data>
   <data name="The policy can be at most {0} characters." xml:space="preserve">
     <value>La politique peut compter au plus {0} caractères.</value>
   </data>
@@ -6609,6 +6795,12 @@
   </data>
   <data name="The province sets the centre's rules, such as its age groups and ratios. Add its rooms from the Rooms page." xml:space="preserve">
     <value>La province détermine les règles du centre, comme ses groupes d'âge et ses ratios. Ajoutez ses salles à partir de la page Salles.</value>
+  </data>
+  <data name="The province treats this as a critical incident. Start a safety plan right away. A licensing officer visits within one business day where possible, and approves the plan." xml:space="preserve">
+    <value>La province considère qu'il s'agit d'un incident critique. Commencez immédiatement un plan de sécurité. Un agent des permis vient au centre dans un délai d'un jour ouvrable si possible, et approuve le plan.</value>
+  </data>
+  <data name="The province's page has the links to the licensing portal and the safety plan form:" xml:space="preserve">
+    <value>La page de la province donne les liens vers le portail des permis et le formulaire de plan de sécurité :</value>
   </data>
   <data name="The reason can be at most {0} characters." xml:space="preserve">
     <value>La raison peut compter au plus {0} caractères.</value>
@@ -6712,6 +6904,15 @@
   <data name="the whole centre" xml:space="preserve">
     <value>le centre entier</value>
   </data>
+  <data name="The written report is due by the end of {0}." xml:space="preserve">
+    <value>Le rapport écrit doit être envoyé avant la fin du {0}.</value>
+  </data>
+  <data name="The written report was due by the end of {0}." xml:space="preserve">
+    <value>Le rapport écrit devait être envoyé avant la fin du {0}.</value>
+  </data>
+  <data name="The written report was sent {0}." xml:space="preserve">
+    <value>Le rapport écrit a été envoyé {0}.</value>
+  </data>
   <data name="The year in numbers" xml:space="preserve">
     <value>L'année en chiffres</value>
   </data>
@@ -6808,6 +7009,15 @@
   <data name="These forms aren't on your account." xml:space="preserve">
     <value>Ces formulaires ne sont pas dans votre compte.</value>
   </data>
+  <data name="They asked for neither" xml:space="preserve">
+    <value>Il n'a demandé ni l'un ni l'autre</value>
+  </data>
+  <data name="They asked for one" xml:space="preserve">
+    <value>Il l'a demandé</value>
+  </data>
+  <data name="They don't need it" xml:space="preserve">
+    <value>Il n'en a pas besoin</value>
+  </data>
   <data name="They get an email with a link to choose a password. The link works for {0}." xml:space="preserve">
     <value>La personne reçoit un courriel avec un lien pour choisir un mot de passe. Le lien est valide pendant {0}.</value>
   </data>
@@ -6837,6 +7047,9 @@
   </data>
   <data name="This invitation has expired or has already been used. Ask the person who invited you to send a new one." xml:space="preserve">
     <value>Cette invitation est expirée ou a déjà été utilisée. Demandez à la personne qui vous a invité d'en envoyer une nouvelle.</value>
+  </data>
+  <data name="This is a critical incident ({0}). Start a safety plan right away. A licensing officer visits within one business day where possible, and approves the plan." xml:space="preserve">
+    <value>C'est un incident critique ({0}). Commencez immédiatement un plan de sécurité. Un agent des permis vient au centre dans un délai d'un jour ouvrable si possible, et approuve le plan.</value>
   </data>
   <data name="This link has expired or has already been used. Ask for a new one from the sign-in page." xml:space="preserve">
     <value>Ce lien est expiré ou a déjà été utilisé. Demandez-en un nouveau à partir de la page de connexion.</value>
@@ -7063,6 +7276,9 @@
   <data name="Under 18 until {0}, so never alone with children (Alta. Reg. 143/2008, Schedule 1, s. 25(1)(a) and (1.1)). They need a check by that day." xml:space="preserve">
     <value>Moins de 18 ans jusqu'au {0}, donc jamais seul avec des enfants (Alta. Reg. 143/2008, Schedule 1, s. 25(1)(a) and (1.1)). Il faut une vérification au plus tard ce jour-là.</value>
   </data>
+  <data name="Unexpected closure of the program" xml:space="preserve">
+    <value>Fermeture imprévue du programme</value>
+  </data>
   <data name="Unknown" xml:space="preserve">
     <value>Inconnu</value>
   </data>
@@ -7246,6 +7462,9 @@
   <data name="What happened" xml:space="preserve">
     <value>Ce qui s'est passé</value>
   </data>
+  <data name="What happened can be at most {0:N0} characters." xml:space="preserve">
+    <value>Le récit de ce qui s'est passé peut compter au plus {0:N0} caractères.</value>
+  </data>
   <data name="What happened next" xml:space="preserve">
     <value>Suite des événements</value>
   </data>
@@ -7263,6 +7482,9 @@
   </data>
   <data name="What it is: {0}" xml:space="preserve">
     <value>Ce que c'est : {0}</value>
+  </data>
+  <data name="What kind of incident it is" xml:space="preserve">
+    <value>Type d'incident</value>
   </data>
   <data name="What repeats" xml:space="preserve">
     <value>Ce qui se répète</value>
@@ -7303,6 +7525,9 @@
   <data name="What the hazard is" xml:space="preserve">
     <value>Nature du danger</value>
   </data>
+  <data name="What the province asks for" xml:space="preserve">
+    <value>Ce que la province demande</value>
+  </data>
   <data name="What they did" xml:space="preserve">
     <value>Ce que l'enfant a fait</value>
   </data>
@@ -7317,6 +7542,9 @@
   </data>
   <data name="What was done straight away" xml:space="preserve">
     <value>Ce qui a été fait immédiatement</value>
+  </data>
+  <data name="What was done straight away can be at most {0:N0} characters." xml:space="preserve">
+    <value>Ce qui a été fait immédiatement peut compter au plus {0:N0} caractères.</value>
   </data>
   <data name="What was done straight away: {0}" xml:space="preserve">
     <value>Ce qui a été fait immédiatement : {0}</value>
@@ -7417,6 +7645,9 @@
   <data name="Who was told is longer than {0} characters." xml:space="preserve">
     <value>La personne avisée dépasse {0} caractères.</value>
   </data>
+  <data name="Who you spoke to, or the file number" xml:space="preserve">
+    <value>Personne à qui vous avez parlé, ou numéro du dossier</value>
+  </data>
   <data name="Whole centre, {0}: {1} children, {2} adults scheduled, {3} needed." xml:space="preserve">
     <value>Centre entier, {0} : {1} enfants, {2} adultes prévus, {3} requis.</value>
   </data>
@@ -7495,6 +7726,9 @@
   <data name="Write the summary of the report." xml:space="preserve">
     <value>Écrivez le résumé du rapport.</value>
   </data>
+  <data name="Write to every family (Announcements)" xml:space="preserve">
+    <value>Écrire à toutes les familles (Annonces)</value>
+  </data>
   <data name="Write to {0}" xml:space="preserve">
     <value>Écrire à {0}</value>
   </data>
@@ -7506,6 +7740,9 @@
   </data>
   <data name="Write why you're opening the session, so the centre knows: at least {0} characters." xml:space="preserve">
     <value>Écrivez pourquoi vous ouvrez la session, pour que le centre le sache : au moins {0} caractères.</value>
+  </data>
+  <data name="Written report sent" xml:space="preserve">
+    <value>Rapport écrit envoyé</value>
   </data>
   <data name="wrong PIN for {0} on {1}" xml:space="preserve">
     <value>mauvais NIP pour {0} sur {1}</value>
@@ -7899,6 +8136,9 @@
   </data>
   <data name="{0} days" xml:space="preserve">
     <value>{0} jours</value>
+  </data>
+  <data name="{0} days {1} h" xml:space="preserve">
+    <value>{0} jours {1} h</value>
   </data>
   <data name="{0} doesn't work here on {1}." xml:space="preserve">
     <value>{0} ne travaille pas ici le {1}.</value>

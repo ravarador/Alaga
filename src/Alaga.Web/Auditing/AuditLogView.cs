@@ -614,6 +614,40 @@ public static class AuditWords
                 : Words.Of("a serious occurrence");
             return (Words.Of("Serious occurrence started: {0}", occurrenceKind), occurrenceDetails);
         }
+        if (entityType == "ReportableIncident")
+        {
+            // Alberta plan, task 9: "Incident to report started: Missing child". Never changed or removed.
+            var incidentDetails = new List<string>();
+            if (Value(changes, "WhatHappened", "new") is { } incidentText)
+            {
+                incidentDetails.Add(Words.Of("What happened: {0}", incidentText));
+            }
+            if (Value(changes, "ActionTaken", "new") is { } incidentAction)
+            {
+                incidentDetails.Add(Words.Of("Done straight away: {0}", incidentAction));
+            }
+            var incidentKind = Value(changes, "Kind", "new");
+            return (Words.Of("Incident to report started: {0}", Enum.TryParse<ReportableIncidentKind>(incidentKind, out var parsedIncident)
+                ? Alaga.Web.Safety.ReportableIncidentRules.Describe(parsedIncident)
+                : incidentKind ?? ""), incidentDetails);
+        }
+        if (entityType == "ReportableIncidentStep")
+        {
+            // Alberta plan, task 9: "Incident to report: Reported to Child Care Licensing", with the reference and note.
+            var incidentStepDetails = new List<string>();
+            if (Value(changes, "Reference", "new") is { } incidentReference)
+            {
+                incidentStepDetails.Add(Words.Of("Reference: {0}", incidentReference));
+            }
+            if (Value(changes, "Note", "new") is { } incidentNote)
+            {
+                incidentStepDetails.Add(Words.Of("Note: {0}", incidentNote));
+            }
+            var incidentStep = Enum.TryParse<ReportableIncidentStepKind>(Value(changes, "Kind", "new"), out var parsedIncidentStep)
+                ? Alaga.Web.Safety.ReportableIncidentRules.StepText(parsedIncidentStep, bool.TryParse(Value(changes, "NotNeeded", "new"), out var notNeeded) && notNeeded)
+                : Words.Of("Step recorded");
+            return (Words.Of("Incident to report: {0}", incidentStep), incidentStepDetails);
+        }
         if (entityType == "SeriousOccurrenceNotice")
         {
             // Milestone 3.5, task 2: "Posting notice prepared", with what it says.
@@ -1542,6 +1576,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffShift" or "TimePunch" or "TimePunchCorrection" => AuditWords.CentreIn(entry.Changes),
             "SeriousOccurrence" or "SeriousOccurrenceStep" or "SeriousOccurrenceNotice" => AuditWords.CentreIn(entry.Changes),
+            "ReportableIncident" or "ReportableIncidentStep" => AuditWords.CentreIn(entry.Changes),
             "EmergencyRollCall" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.EmergencyRollCalls.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "EmergencyRollCallEntry" => AuditWords.CentreIn(entry.Changes)
