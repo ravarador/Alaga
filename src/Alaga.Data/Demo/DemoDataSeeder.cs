@@ -1,4 +1,5 @@
 ﻿using Alaga.Data.Entities;
+using Alaga.Data.Rules;
 using Alaga.Ratios;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,9 @@ public class DemoDataSeeder(
         added += await SeedOrganisationAsync(
             DemoData.SecondOrganisationId, DemoData.SecondOrganisationName, DemoData.SecondCentreId, DemoData.SecondCentreName,
             DemoData.SecondOrganisationLogins, cancellationToken);
+        added += await SeedOrganisationAsync(
+            CalgaryDemoData.OrganisationId, CalgaryDemoData.OrganisationName, CalgaryDemoData.CentreId, CalgaryDemoData.CentreName,
+            CalgaryDemoData.Logins, cancellationToken, Provinces.Alberta, CalgaryDemoData.TimeZoneId);
         await SeedRoomsAndChildrenAsync(cancellationToken);
         added += await SeedFrenchParentAsync(cancellationToken);
         added += await SeedSupportStaffAsync(cancellationToken);
@@ -35,6 +39,7 @@ public class DemoDataSeeder(
         await SeedSafetyAsync(cancellationToken);
         await SeedInspectionAsync(cancellationToken);
         await SeedWaitlistAsync(cancellationToken);
+        await new CalgaryDemoSeeder(db, timeProvider).SeedAsync(cancellationToken);
 
         logger.LogInformation("Demo data is in place; added {Count} test logins", added);
     }
@@ -45,7 +50,9 @@ public class DemoDataSeeder(
         Guid centreId,
         string centreName,
         IReadOnlyList<DemoData.Login> logins,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string province = Provinces.Ontario,
+        string timeZoneId = OpeningHours.DefaultTimeZoneId)
     {
         var now = timeProvider.GetUtcNow();
 
@@ -62,6 +69,8 @@ public class DemoDataSeeder(
                 Id = centreId,
                 OrganisationId = organisationId,
                 Name = centreName,
+                Province = province,
+                TimeZoneId = timeZoneId,
                 CreatedAtUtc = now,
             };
             db.Centres.Add(centre);

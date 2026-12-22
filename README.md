@@ -17,10 +17,10 @@ The product name shown in the apps is kept in one place, `src/Alaga.Shared/Produ
 | `src/Alaga.Api` | ASP.NET Core backend. Every app talks to this. |
 | `src/Alaga.Data` | EF Core database model (`AlagaDbContext`) and migrations. |
 | `src/Alaga.MigrationService` | Runs at each start: brings the database up to date, records the start, then exits. The API waits for it. |
-| `src/Alaga.Web` | Blazor Web App for owners, directors and billing. It also serves the public website (`wwwroot/site`) at `/`, `/day`, `/rules`, `/billing` and `/start`. |
+| `src/Alaga.Web` | Blazor Web App for owners, directors and billing. It also serves the public website (`wwwroot/site`) at `/`, `/day`, `/rules`, `/alberta`, `/billing` and `/start`. |
 | `src/Alaga.Shared` | Razor class library of pages and components shared by Web and Mobile. |
 | `src/Alaga.Mobile` | .NET MAUI Blazor Hybrid app: the classroom tablet for Android (Milestone 1.7). iOS comes with the TestFlight build. |
-| `site` | Source of the public website: five pages, their shared look (`site.css`) and script (`site.js`), and `build.py`, which writes them into the web app. |
+| `site` | Source of the public website: six pages, their shared look (`site.css`) and script (`site.js`), and `build.py`, which writes them into the web app. |
 | `tests/Alaga.UnitTests` | Fast tests with no Docker: formatting rules, the status page component (bUnit), the website's pages and links, and the API contract. |
 | `tests/Alaga.Tests` | Integration and browser tests. Starts the whole Aspire app with a real SQL Server container and clicks through it in Chromium (Playwright). |
 
@@ -83,8 +83,14 @@ A development database starts with a demo organisation, **Sunrise Childcare (dem
 | `parent@demo.alaga.test` | Parent | Sunrise Main Street |
 | `regional@demo.alaga.test` | Regional manager | Sunrise Main Street and Sunrise Lakeshore (the demo organisation also has Sunrise Hillside, which they don't see) |
 | `owner@maple.alaga.test` | Owner | A second organisation, **Maple Grove Child Care (demo)**, with its centre **Maple Grove West**. Sign in with it to check that one organisation never sees another's data. |
+| `owner@calgary.alaga.test` | Owner | **Prairie Sky Childcare (demo)**, an organisation in Alberta, with its centre **Prairie Sky Calgary** |
+| `director@calgary.alaga.test` | Director | Prairie Sky Calgary |
+| `educator@calgary.alaga.test` | Educator | Prairie Sky Calgary |
+| `parent@calgary.alaga.test` | Parent | Prairie Sky Calgary: Poppy's mother |
 
-The migration service adds whichever of these are missing each time it starts, and never changes or removes them. The list lives in `src/Alaga.Data/Demo/DemoData.cs`. They're added when `DemoData:Enabled` is true, which is the default in Development; Production never gets them, whatever the setting says.
+Prairie Sky Calgary follows Alberta's rules and starts with sample children, staff, shifts, and attendance since the first of last month. A few things are left to follow up, so each Alberta page has something to show. On its classroom tablet, Caleb Ross unlocks with PIN 1357.
+
+The migration service adds whichever of these are missing each time it starts, and never changes or removes them. For Prairie Sky Calgary it also fills in the open days since the last start, leaving alone any day someone has used. The lists live in `src/Alaga.Data/Demo/DemoData.cs` and `CalgaryDemoData.cs`. They're added when `DemoData:Enabled` is true, which is the default in Development; Production never gets them, whatever the setting says.
 
 ## Change the website
 
