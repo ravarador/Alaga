@@ -7,11 +7,12 @@ namespace Alaga.Data.Tenancy;
 /// <summary>One customer centre, as the support console lists it: names only, no records.</summary>
 public sealed record SupportCentre(Guid OrganisationId, string OrganisationName, Guid CentreId, string CentreName);
 
-/// <summary>One support session, as the support console lists it.</summary>
+/// <summary>One support session, as the support console lists it, with the centre's time zone.</summary>
 public sealed record SupportSessionSummary(
     Guid Id,
     string OrganisationName,
     string CentreName,
+    string TimeZoneId,
     Guid SupportUserId,
     string SupportName,
     string Reason,
@@ -73,7 +74,7 @@ public sealed class SupportReader(DbContextOptions<AlagaDbContext> options)
             .OrderByDescending(s => s.OpenedAtUtc)
             .Take(count)
             .Select(s => new SupportSessionSummary(
-                s.Id, s.Centre.Organisation.Name, s.Centre.Name, s.SupportUserId, s.SupportName, s.Reason,
+                s.Id, s.Centre.Organisation.Name, s.Centre.Name, s.Centre.TimeZoneId, s.SupportUserId, s.SupportName, s.Reason,
                 s.OpenedAtUtc, s.EndsAtUtc, s.EndedAtUtc, s.EndedByName))
             .ToListAsync(cancellationToken);
     }

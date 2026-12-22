@@ -13,25 +13,27 @@ public class OpeningHoursTests
     [Fact]
     public void OrdinaryHours_AndA24HourCentre_AreFine()
     {
-        Assert.Null(OpeningHours.CheckHours(Seven, Six, isOpen24Hours: false, "America/Toronto"));
-        Assert.Null(OpeningHours.CheckHours(null, null, isOpen24Hours: true, "America/Winnipeg"));
+        Assert.Null(OpeningHours.CheckHours(Seven, Six, isOpen24Hours: false, "America/Toronto", Provinces.Ontario));
+        Assert.Null(OpeningHours.CheckHours(null, null, isOpen24Hours: true, "America/Winnipeg", Provinces.Ontario));
+        Assert.Null(OpeningHours.CheckHours(Seven, Six, isOpen24Hours: false, "America/Edmonton", Provinces.Alberta));
     }
 
     [Theory]
     [InlineData(7, 18, false, "Europe/London", "Choose the centre's time zone.")]
+    [InlineData(7, 18, false, "America/Edmonton", "Choose the centre's time zone.")]
     [InlineData(7, 18, false, null, "Choose the centre's time zone.")]
     [InlineData(18, 7, false, "America/Toronto", "The closing time must be later the same day than the opening time.")]
     [InlineData(7, 7, false, "America/Toronto", "The closing time must be later the same day than the opening time.")]
     [InlineData(7, 18, true, "America/Toronto", "A 24-hour centre has no opening or closing time.")]
     public void HoursThatCantWork_SayWhy(int opens, int closes, bool isOpen24Hours, string? timeZone, string expected)
     {
-        Assert.Equal(expected, OpeningHours.CheckHours(new TimeOnly(opens, 0), new TimeOnly(closes, 0), isOpen24Hours, timeZone));
+        Assert.Equal(expected, OpeningHours.CheckHours(new TimeOnly(opens, 0), new TimeOnly(closes, 0), isOpen24Hours, timeZone, Provinces.Ontario));
     }
 
     [Fact]
     public void BothTimesAreNeeded()
     {
-        Assert.Equal("Enter both the opening and the closing time.", OpeningHours.CheckHours(Seven, null, false, "America/Toronto"));
+        Assert.Equal("Enter both the opening and the closing time.", OpeningHours.CheckHours(Seven, null, false, "America/Toronto", Provinces.Ontario));
     }
 
     [Theory]
@@ -94,7 +96,10 @@ public class OpeningHoursTests
     public void HoursAndRestPeriods_ReadAsWords()
     {
         Assert.Equal("7:00 AM to 6:00 PM, Eastern time", SetupService.HoursText(Seven, Six, false, "America/Toronto"));
-        Assert.Equal("Open 24 hours, Central time", SetupService.HoursText(null, null, true, "America/Winnipeg"));
+        Assert.Equal("Open 24 hours, Central daylight time", SetupService.HoursText(null, null, true, "America/Winnipeg"));
+        // One zone can have a name in each province.
+        Assert.Equal("Open 24 hours, Manitoba time", SetupService.HoursText(null, null, true, "America/Winnipeg", Provinces.Manitoba));
+        Assert.Equal("7:00 AM to 6:00 PM, Alberta time", SetupService.HoursText(Seven, Six, false, "America/Edmonton", Provinces.Alberta));
         Assert.Equal("Not set", SetupService.HoursText(null, null, false, "America/Toronto"));
         var room = new RoomRow(Guid.NewGuid(), "Busy Bees", AgeGroup.Toddler, 15, null, [], new TimeOnly(13, 0), 120);
         Assert.Equal("1:00 PM to 3:00 PM", room.RestPeriodText);
@@ -108,17 +113,16 @@ public class OpeningHoursTests
             SetupService.HoursText(null, null, true, "America/Winnipeg"),
             SetupService.HoursText(null, null, false, "America/Toronto")));
         Assert.Equal("7 h 00 à 18 h 00, heure de l'Est", hours);
-        Assert.Equal("Ouvert 24 heures sur 24, heure du Centre", allDay);
+        Assert.Equal("Ouvert 24 heures sur 24, heure avancée du Centre", allDay);
         Assert.Equal("Non précisé", none);
     }
 
     [Fact]
-    public void BothOntarioTimeZones_AreKnownToThisMachine()
+    public void ACentre_IsOfferedItsOwnProvincesTimeZones_TheUsualFirst()
     {
-        // The guard turns local times into moments with these; an unknown id would fail at check-in.
-        foreach (var (id, _) in OpeningHours.TimeZones)
-        {
-            Assert.NotNull(TimeZoneInfo.FindSystemTimeZoneById(id));
-        }
+        Assert.Equal(["America/Toronto", "America/Winnipeg", "America/Atikokan"], OpeningHours.TimeZonesIn(Provinces.Ontario).Select(z => z.Id));
+        Assert.Equal(["America/Edmonton"], OpeningHours.TimeZonesIn(Provinces.Alberta).Select(z => z.Id));
+        Assert.Equal("Alberta time", OpeningHours.ZoneName("America/Edmonton"));
+        Assert.Equal("America/Nowhere", OpeningHours.ZoneName("America/Nowhere"));
     }
 }

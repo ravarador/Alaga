@@ -47,7 +47,7 @@
     private string? message;
     private bool busy;
 
-    private TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(clock!.TimeZoneId);
+    private TimeZoneInfo Zone => CentreTime.Zone(clock!.TimeZoneId);
 
     private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Time.GetUtcNow(), Zone).DateTime);
 

@@ -54,12 +54,13 @@ public sealed class StaffService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             .Where(c => StaffAccess.CanManage(user, c.Id))
             .ToList();
         var ids = centres.Select(c => c.Id).ToList();
-        var today = children.Today();
+        // Who is on staff today, by each centre's own date.
+        var todays = centres.ToDictionary(c => c.Id, c => children.TodayAt(c.TimeZoneId));
         var staff = (await db.Staff.AsNoTracking().Where(s => ids.Contains(s.CentreId)).ToListAsync(cancellationToken))
             .OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
             .Select(s => new StaffRow(
                 s.Id, s.CentreId, s.FullName, s.Phone, s.Email, s.Kind, s.Qualification, s.QualificationReference,
-                s.StartDate, s.EndDate, s.IsCurrent(today), s.PinHash != null))
+                s.StartDate, s.EndDate, s.IsCurrent(todays[s.CentreId]), s.PinHash != null))
             .ToList();
 
         return centres

@@ -784,6 +784,12 @@
   <data name="Alaga support" xml:space="preserve">
     <value>Soutien Alaga</value>
   </data>
+  <data name="Alberta time" xml:space="preserve">
+    <value>Heure de l'Alberta</value>
+  </data>
+  <data name="Alberta time (East Kootenay and Golden)" xml:space="preserve">
+    <value>Heure de l'Alberta (East Kootenay et Golden)</value>
+  </data>
   <data name="all" xml:space="preserve">
     <value>tout</value>
   </data>
@@ -991,8 +997,20 @@
   <data name="At {0}: {1}" xml:space="preserve">
     <value>À {0} : {1}</value>
   </data>
-  <data name="At: {0} UTC" xml:space="preserve">
-    <value>À : {0} UTC</value>
+  <data name="At: {0}" xml:space="preserve">
+    <value>À : {0}</value>
+  </data>
+  <data name="Atlantic standard time (Lower North Shore, all year)" xml:space="preserve">
+    <value>Heure normale de l'Atlantique (Basse-Côte-Nord, toute l'année)</value>
+  </data>
+  <data name="Atlantic time" xml:space="preserve">
+    <value>Heure de l'Atlantique</value>
+  </data>
+  <data name="Atlantic time (most of Labrador)" xml:space="preserve">
+    <value>Heure de l'Atlantique (la majeure partie du Labrador)</value>
+  </data>
+  <data name="Atlantic time (Îles-de-la-Madeleine and Listuguj)" xml:space="preserve">
+    <value>Heure de l'Atlantique (Îles-de-la-Madeleine et Listuguj)</value>
   </data>
   <data name="Attendance" xml:space="preserve">
     <value>Présences</value>
@@ -1189,8 +1207,11 @@
   <data name="CCLS report number" xml:space="preserve">
     <value>Numéro du rapport dans le CCLS</value>
   </data>
-  <data name="Central time (part of northwestern Ontario)" xml:space="preserve">
-    <value>Heure du Centre (une partie du nord-ouest de l'Ontario)</value>
+  <data name="Central daylight time (northwestern Ontario west of 90° longitude, all year)" xml:space="preserve">
+    <value>Heure avancée du Centre (nord-ouest de l'Ontario, à l'ouest du 90e degré de longitude, toute l'année)</value>
+  </data>
+  <data name="Central time (Kivalliq and Resolute)" xml:space="preserve">
+    <value>Heure du Centre (Kivalliq et Resolute)</value>
   </data>
   <data name="Centre" xml:space="preserve">
     <value>Centre</value>
@@ -1927,8 +1948,20 @@
   <data name="Easter Monday" xml:space="preserve">
     <value>Lundi de Pâques</value>
   </data>
+  <data name="Eastern standard time (Atikokan and Pickle Lake, all year)" xml:space="preserve">
+    <value>Heure normale de l'Est (Atikokan et Pickle Lake, toute l'année)</value>
+  </data>
+  <data name="Eastern standard time (Coral Harbour, all year)" xml:space="preserve">
+    <value>Heure normale de l'Est (Coral Harbour, toute l'année)</value>
+  </data>
+  <data name="Eastern time (Baffin Island)" xml:space="preserve">
+    <value>Heure de l'Est (île de Baffin)</value>
+  </data>
   <data name="Eastern time (most of Ontario)" xml:space="preserve">
     <value>Heure de l'Est (la majeure partie de l'Ontario)</value>
+  </data>
+  <data name="Eastern time (most of Quebec)" xml:space="preserve">
+    <value>Heure de l'Est (la majeure partie du Québec)</value>
   </data>
   <data name="Educator" xml:space="preserve">
     <value>Éducateur</value>
@@ -2209,8 +2242,8 @@
   <data name="Even" xml:space="preserve">
     <value>Égal</value>
   </data>
-  <data name="Every change to your organisation's records, with who made it and when. Times are Ontario time." xml:space="preserve">
-    <value>Chaque modification des dossiers de votre organisation, avec qui l'a faite et quand. Les heures sont à l'heure de l'Ontario.</value>
+  <data name="Every change to your organisation's records, with who made it and when. Times are in the time zone of the centre each change is about." xml:space="preserve">
+    <value>Chaque modification des dossiers de votre organisation, avec qui l'a faite et quand. Les heures sont dans le fuseau horaire du centre concerné par chaque modification.</value>
   </data>
   <data name="Every child checked in during the period was checked out." xml:space="preserve">
     <value>Chaque enfant arrivé pendant la période est reparti.</value>
@@ -3067,6 +3100,12 @@
   <data name="Main menu" xml:space="preserve">
     <value>Menu principal</value>
   </data>
+  <data name="Manitoba time" xml:space="preserve">
+    <value>Heure du Manitoba</value>
+  </data>
+  <data name="Manitoba time (Creighton and Denare Beach)" xml:space="preserve">
+    <value>Heure du Manitoba (Creighton et Denare Beach)</value>
+  </data>
   <data name="Mark done" xml:space="preserve">
     <value>Marquer comme faite</value>
   </data>
@@ -3244,6 +3283,12 @@
   <data name="most" xml:space="preserve">
     <value>presque tout</value>
   </data>
+  <data name="Mountain standard time (Peace River, Fort Nelson and Creston, all year)" xml:space="preserve">
+    <value>Heure normale des Rocheuses (Peace River, Fort Nelson et Creston, toute l'année)</value>
+  </data>
+  <data name="Mountain time (Kitikmeot)" xml:space="preserve">
+    <value>Heure des Rocheuses (Kitikmeot)</value>
+  </data>
   <data name="Move from {0} to {1} on {2} cancelled by {3}" xml:space="preserve">
     <value>Transfert de {0} à {1} le {2} annulé par {3}</value>
   </data>
@@ -3342,6 +3387,9 @@
   </data>
   <data name="New Year's Day (observed)" xml:space="preserve">
     <value>Jour de l'An (observé)</value>
+  </data>
+  <data name="Newfoundland time (Newfoundland and southeastern Labrador)" xml:space="preserve">
+    <value>Heure de Terre-Neuve (Terre-Neuve et sud-est du Labrador)</value>
   </data>
   <data name="Next month →" xml:space="preserve">
     <value>Mois suivant →</value>
@@ -3630,6 +3678,9 @@
   </data>
   <data name="Noon to 3 PM" xml:space="preserve">
     <value>De midi à 15 h</value>
+  </data>
+  <data name="Northwest Territories time" xml:space="preserve">
+    <value>Heure des Territoires du Nord-Ouest</value>
   </data>
   <data name="Not a classroom tablet" xml:space="preserve">
     <value>Pas une tablette de salle</value>
@@ -4020,6 +4071,9 @@
   </data>
   <data name="Owner" xml:space="preserve">
     <value>Propriétaire</value>
+  </data>
+  <data name="Pacific time (most of British Columbia)" xml:space="preserve">
+    <value>Heure du Pacifique (la majeure partie de la Colombie-Britannique)</value>
   </data>
   <data name="Parent" xml:space="preserve">
     <value>Parent</value>
@@ -4725,6 +4779,9 @@
   </data>
   <data name="Safety" xml:space="preserve">
     <value>Sécurité</value>
+  </data>
+  <data name="Saskatchewan time" xml:space="preserve">
+    <value>Heure de la Saskatchewan</value>
   </data>
   <data name="Save" xml:space="preserve">
     <value>Enregistrer</value>
@@ -7107,6 +7164,9 @@
   </data>
   <data name="Your team's sign-in" xml:space="preserve">
     <value>La connexion de votre équipe</value>
+  </data>
+  <data name="Yukon time" xml:space="preserve">
+    <value>Heure du Yukon</value>
   </data>
   <data name="{0} (Alaga support)" xml:space="preserve">
     <value>{0} (soutien Alaga)</value>

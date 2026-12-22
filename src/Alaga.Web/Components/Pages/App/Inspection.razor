@@ -48,7 +48,7 @@ else
 
     @if (dashboard is not null)
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(dashboard.TimeZoneId);
+        var zone = CentreTime.Zone(dashboard.TimeZoneId);
         <p class="@(dashboard.Count == 0 ? "notice" : "inspection-summary")" data-testid="inspection-summary">
             @L["{0}, {1}: {2}", dashboard.CentreName, InspectionRules.Period(dashboard.From, dashboard.To), InspectionRules.Summary(dashboard.Count)]
         </p>

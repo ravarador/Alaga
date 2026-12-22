@@ -468,6 +468,6 @@ public sealed class ClassroomState
     {
         children = Day.Children.ToDictionary(c => c.Id);
         staff = Day.Staff.ToDictionary(s => s.Id);
-        TimeZone = TimeZoneInfo.TryFindSystemTimeZoneById(Day.TimeZoneId, out var zone) ? zone : DisplayTime.DefaultTimeZone;
+        TimeZone = CentreTime.ZoneOrNull(Day.TimeZoneId) ?? DisplayTime.DefaultTimeZone;
     }
 }

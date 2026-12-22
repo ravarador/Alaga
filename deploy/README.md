@@ -24,7 +24,8 @@ Tested in the pull requests that added these (#17 for deploys, #19 for backups),
   database permissions from step 3 (SQL logins standing in for the Windows accounts): the migrator
   created the schema and the test logins, the API and status page reported the database as
   connected, and a test login signed in, added a centre and saw it in the audit log.
-
+- The time in every Canadian time zone on a Windows runner, where .NET reads Windows's own time
+  zones (the CI workflow's "time-zones-on-windows" job, from the first Alberta task on).
 - The backup script (`Backup-Alaga.ps1`) against SQL Server 2022, as a login with only db_owner
   on the database and dbcreator on the server: it backs up, restores to a copy that opens, drops
   the copy, overwrites the same file on the next run, and fails when the database is missing or
@@ -51,6 +52,24 @@ Do these once, as an administrator on the server.
    start them: the deploy then stops at the database step and the previous build keeps running.
    Install it *after* IIS, then restart IIS with `net stop was /y` and `net start w3svc`. You don't
    need the .NET SDK on the server.
+3. **Windows's new time zones**, in the security update of October 13, 2026 and every monthly update
+   since. On November 1, 2026, Alberta, British Columbia, Manitoba, the Northwest Territories and
+   northwestern Ontario stopped changing their clocks, and an older Windows is an hour out there from
+   November to March. Run Windows Update until nothing is left to install, then restart the server.
+   The first updates with the change, from
+   [Microsoft's post about Alberta](https://techcommunity.microsoft.com/blog/dstblog/alberta-2026-time-zone-update-available-now/4564506):
+
+   | Windows | Update |
+   | --- | --- |
+   | Server 2025 | KB5126646 |
+   | Server 2022 | KB5126655 |
+   | Server 2019 | KB5126651 |
+   | Server 2016 | KB5126868 |
+   | 11, versions 24H2 and 25H2 | KB5124010 (September 22 preview) |
+   | 11, version 23H2 | KB5126653 |
+
+   Alaga shows centres the right time without it, because it carries its own copy of Canada's time
+   zones. SQL Server, Windows's logs and anything else on the server don't.
 
 ### 2. SQL Server
 
@@ -277,7 +296,8 @@ merge that passes CI deploys on its own. To pause deploys, set `STAGING_DEPLOY` 
 
 On the server, `http://localhost/status` should now say the API is running in Staging and the
 database is connected, and `http://localhost/signin` should accept `owner@demo.alaga.test` with
-the demo password.
+the demo password. "Time zones" there should say "Up to date"; if it says "Out of date", do step 1's
+Windows updates.
 
 ## Nightly backups
 

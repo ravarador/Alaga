@@ -3,6 +3,7 @@ using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Alaga.Web.Setup;
@@ -163,7 +164,7 @@ public sealed class OfferService(
         {
             return [];
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var zone = CentreTime.Zone(zoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
         var offers = await db.PlaceOffers.AsNoTracking()
             .Where(o => o.CentreId == centreId)
@@ -394,7 +395,7 @@ public sealed class OfferService(
     }
 
     private DateOnly Today(string timeZoneId) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 
     private AlagaDbContext SystemContext() =>
         new(options, new FixedTenantContext(TenantScope.System), FixedAuditActor.System, time);

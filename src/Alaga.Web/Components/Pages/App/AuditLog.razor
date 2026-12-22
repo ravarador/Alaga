@@ -9,7 +9,7 @@
 
 <PageTitle>@L["Audit log"] · @Product.Name</PageTitle>
 <h1>@L["Audit log"]</h1>
-<p class="hint">@L["Every change to your organisation's records, with who made it and when. Times are Ontario time."]</p>
+<p class="hint">@L["Every change to your organisation's records, with who made it and when. Times are in the time zone of the centre each change is about."]</p>
 
 @if (lines is null)
 {
@@ -27,7 +27,7 @@ else
             @foreach (var line in lines)
             {
                 <tr data-testid="audit-line">
-                    <td class="when"><time datetime="@line.OccurredAtUtc.ToString("O")">@DisplayTime.Format(line.OccurredAtUtc)</time></td>
+                    <td class="when"><time datetime="@line.OccurredAtUtc.ToString("O")">@DisplayTime.Format(line.OccurredAtUtc, line.Zone)</time></td>
                     <td>@line.Who</td>
                     <td>
                         <span class="summary">@line.Summary</span>

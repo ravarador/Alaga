@@ -38,13 +38,13 @@ else
 
     <dl class="demo-clock-now">
         <dt>The site's time</dt>
-        <dd data-testid="demo-clock-shows">@Alaga.Shared.DisplayTime.Format(clock.GetUtcNow())</dd>
+        <dd data-testid="demo-clock-shows">@Alaga.Shared.DisplayTime.Format(clock.GetUtcNow(), DemoClock.Zone)</dd>
         <dt>Real time</dt>
-        <dd data-testid="demo-clock-real">@Alaga.Shared.DisplayTime.Format(clock.RealUtcNow)</dd>
+        <dd data-testid="demo-clock-real">@Alaga.Shared.DisplayTime.Format(clock.RealUtcNow, DemoClock.Zone)</dd>
         @if (setting is not null && clock.IsMoved)
         {
             <dt>Moved</dt>
-            <dd data-testid="demo-clock-moved">@DemoClock.DescribeOffset(clock.Offset), by @setting.SetBy on @Alaga.Shared.DisplayTime.Format(setting.SetAtUtc)</dd>
+            <dd data-testid="demo-clock-moved">@DemoClock.DescribeOffset(clock.Offset), by @setting.SetBy on @Alaga.Shared.DisplayTime.Format(setting.SetAtUtc, DemoClock.Zone)</dd>
         }
     </dl>
 

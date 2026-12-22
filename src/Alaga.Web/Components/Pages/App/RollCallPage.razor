@@ -20,7 +20,7 @@
 }
 else if (view is not null)
 {
-    var zone = TimeZoneInfo.FindSystemTimeZoneById(view.TimeZoneId);
+    var zone = CentreTime.Zone(view.TimeZoneId);
     <h1 data-testid="roll-call-heading">@L["Emergency roll call: {0}", view.Reason]</h1>
     <p data-testid="roll-call-summary">
         @L["At {0}. Started by {1}, {2}.", view.CentreName, view.StartedByName, Alaga.Shared.DisplayTime.Format(view.StartedAtUtc, zone)]

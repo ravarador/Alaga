@@ -6,6 +6,7 @@ using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Safety;
 
@@ -206,7 +207,7 @@ public sealed class DrillService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var now = time.GetUtcNow();
         var local = TimeZoneInfo.ConvertTime(now, zone).DateTime;
         var today = DateOnly.FromDateTime(local);
@@ -230,7 +231,7 @@ public sealed class DrillService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         {
             return [Words.Of(CentreNotFound)];
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var problems = DrillRules.Check(input, zone, time.GetUtcNow());
         if (problems.Count > 0)
         {

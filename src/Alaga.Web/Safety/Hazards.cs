@@ -7,6 +7,7 @@ using Alaga.Web.Staff;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Safety;
 
@@ -157,7 +158,7 @@ public sealed class HazardService(
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
         var hazards = await db.Hazards.AsNoTracking()
             .Where(h => h.CentreId == centreId)
@@ -193,7 +194,7 @@ public sealed class HazardService(
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
         var history = await db.HazardSteps.AsNoTracking()
             .Where(s => s.HazardId == id)
@@ -219,7 +220,7 @@ public sealed class HazardService(
         {
             return (null, [Words.Of(CentreNotFound)]);
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone).DateTime);
         var problems = HazardRules.Check(input, today);
         if (problems.Count > 0)

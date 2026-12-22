@@ -1,5 +1,6 @@
 using Alaga.Data;
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Shared.Classroom;
 using Alaga.Web.Attendance;
 using Alaga.Web.Children;
@@ -191,7 +192,7 @@ public sealed class ClassroomPhotoService(
         }
 
         // A photo is of a day at the centre: only children checked in that day can be in it.
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(upload.TakenAtUtc, zone).DateTime);
         var (from, until) = AttendanceService.DayInUtc(day, zone);
         var checkedIn = await ReportService.CheckedInAsync(db, centreId, from, until, childId: null, cancellationToken);

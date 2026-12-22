@@ -7,6 +7,7 @@ using Alaga.Web.Planner;
 using Alaga.Web.Staff;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Schedule;
 
@@ -248,7 +249,7 @@ public static class TimesheetRules
     public static string Csv(Timesheet sheet)
     {
         ArgumentNullException.ThrowIfNull(sheet);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(sheet.TimeZoneId);
+        var zone = CentreTime.Zone(sheet.TimeZoneId);
         var text = new StringBuilder();
         text.Append("Staff member,Day,Scheduled hours,Hours worked,First clock in,Last clock out,Unpaid break (minutes),Corrected,Notes\r\n");
         foreach (var member in sheet.Staff)
@@ -363,7 +364,7 @@ public sealed class TimesheetService(IDbContextFactory<AlagaDbContext> dbFactory
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         return await CentreAsync(db, centreId, cancellationToken) is { } centre
-            ? TimesheetRules.DefaultPeriod(TimesheetRules.LocalDay(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId)))
+            ? TimesheetRules.DefaultPeriod(TimesheetRules.LocalDay(time.GetUtcNow(), CentreTime.Zone(centre.TimeZoneId)))
             : null;
     }
 
@@ -380,7 +381,7 @@ public sealed class TimesheetService(IDbContextFactory<AlagaDbContext> dbFactory
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var now = time.GetUtcNow();
         // A day either side, so a stretch that began the day before or ends the day after is whole.
         var fromUtc = TimesheetRules.UtcOf(from.AddDays(-1), TimeOnly.MinValue, zone);
@@ -432,7 +433,7 @@ public sealed class TimesheetService(IDbContextFactory<AlagaDbContext> dbFactory
         {
             return [Words.Of(StaffNotFound)];
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var problems = TimesheetRules.CheckAdd(input, zone, time.GetUtcNow());
         if (problems.Count > 0)
         {

@@ -48,7 +48,7 @@ public static class ReportSending
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(centre);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var (from, until) = AttendanceService.DayInUtc(date, zone);
 
         var childIds = (await ReportService.CheckedInAsync(db, centre.Id, from, until, childId: null, cancellationToken))

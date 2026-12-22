@@ -5,6 +5,7 @@ using Alaga.Web.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Setup;
 
@@ -16,7 +17,7 @@ public sealed record CentreSetup(
     string TimeZoneId = OpeningHours.DefaultTimeZoneId, TimeOnly? OpensAt = null, TimeOnly? ClosesAt = null, bool IsOpen24Hours = false)
 {
     /// <summary>The hours in words: "7:00 AM to 6:00 PM, Eastern time", "Open 24 hours", or "Not set".</summary>
-    public string HoursText => SetupService.HoursText(OpensAt, ClosesAt, IsOpen24Hours, TimeZoneId);
+    public string HoursText => SetupService.HoursText(OpensAt, ClosesAt, IsOpen24Hours, TimeZoneId, Province);
 }
 
 public sealed record OrganisationSetup(string Name, IReadOnlyList<CentreSetup> Centres);
@@ -51,11 +52,6 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
 
     /// <summary>A sanity limit on input, not a licensing rule: no Ontario room is licensed for this many.</summary>
     public const int MaxLicensedCapacity = 500;
-
-    // Rule packs take effect on dates in Ontario. Centres don't store a time zone yet (it arrives
-    // with opening hours); Eastern time covers most of Ontario. Northwestern Ontario uses Central
-    // time, which only matters on the night a pack changes.
-    private static readonly TimeZoneInfo Ontario = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
 
     public async Task<OrganisationSetup> LoadOrganisationAsync(CancellationToken cancellationToken = default)
     {
@@ -132,13 +128,17 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             opensAt = null;
             closesAt = null;
         }
-        if (OpeningHours.CheckHours(opensAt, closesAt, isOpen24Hours, timeZoneId) is { } problem)
+        if (OpeningHours.CheckTimes(opensAt, closesAt, isOpen24Hours) is { } badTimes)
         {
-            throw new SetupRefusedException(problem);
+            throw new SetupRefusedException(badTimes);
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.Include(c => c.Rooms).SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
             ?? throw new SetupRefusedException(Words.Of("That centre wasn't found."));
+        if (OpeningHours.CheckTimeZone(timeZoneId, centre.Province) is { } badZone)
+        {
+            throw new SetupRefusedException(badZone);
+        }
         foreach (var room in centre.Rooms.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             if (OpeningHours.CheckRestPeriod(room.AgeGroup, room.RestPeriodStartsAt, room.RestPeriodMinutes, opensAt, closesAt, isOpen24Hours) is not null)
@@ -153,11 +153,10 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    public static string HoursText(TimeOnly? opensAt, TimeOnly? closesAt, bool isOpen24Hours, string timeZoneId)
+    public static string HoursText(TimeOnly? opensAt, TimeOnly? closesAt, bool isOpen24Hours, string timeZoneId, string? province = null)
     {
-        var zone = OpeningHours.TimeZones.FirstOrDefault(z => z.Id == timeZoneId).Name ?? timeZoneId;
         // "Eastern time", or in French "heure de l'Est", in the middle of a sentence.
-        var shortZone = Words.Of(zone).Split(" (")[0];
+        var shortZone = OpeningHours.ZoneName(timeZoneId, province);
         if (Dates.IsFrench && shortZone.Length > 0)
         {
             shortZone = char.ToLowerInvariant(shortZone[0]) + shortZone[1..];
@@ -180,10 +179,10 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             .ToList();
 
         var rules = new RatioRuleBook(db);
-        var today = Today();
         var result = new List<CentreRooms>();
         foreach (var centre in centres)
         {
+            var today = TodayAt(centre.TimeZoneId);
             var rows = new List<RoomRow>();
             foreach (var room in centre.Rooms.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase))
             {
@@ -207,8 +206,8 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     public async Task<RatioRule?> RuleForAsync(Guid centreId, AgeGroup ageGroup, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
-        var province = await db.Centres.Where(c => c.Id == centreId).Select(c => c.Province).SingleOrDefaultAsync(cancellationToken);
-        return province is null ? null : await new RatioRuleBook(db).FindAsync(province, ageGroup, Today(), cancellationToken);
+        var centre = await db.Centres.Where(c => c.Id == centreId).Select(c => new { c.Province, c.TimeZoneId }).SingleOrDefaultAsync(cancellationToken);
+        return centre is null ? null : await new RatioRuleBook(db).FindAsync(centre.Province, ageGroup, TodayAt(centre.TimeZoneId), cancellationToken);
     }
 
     /// <summary>
@@ -285,7 +284,8 @@ public sealed class SetupService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         }
     }
 
-    private static DateOnly Today() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Ontario).DateTime);
+    // Rule packs take effect on a date, which each centre reaches at its own midnight.
+    private DateOnly TodayAt(string timeZoneId) => CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 
     private void RequireOwner()
     {

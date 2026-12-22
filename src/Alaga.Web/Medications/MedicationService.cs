@@ -50,7 +50,7 @@ public sealed class MedicationService(
             return null;
         }
         var child = link.Child;
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(child.Centre.TimeZoneId);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var rows = await db.MedicationAuthorizations.AsNoTracking()
             .Where(m => m.ChildId == childId)
@@ -75,7 +75,7 @@ public sealed class MedicationService(
             return Words.Of("That child's medication isn't yours to authorize.");
         }
         var child = link.Child;
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(child.Centre.TimeZoneId);
         var tidy = MedicationRules.Tidy(input);
         if (MedicationRules.Check(tidy, TodayIn(zone)) is { } problem)
         {
@@ -134,7 +134,7 @@ public sealed class MedicationService(
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.TimeZoneId);
+        var zone = CentreTime.Zone(child.TimeZoneId);
         var rows = await db.MedicationAuthorizations.AsNoTracking()
             .Where(m => m.ChildId == childId)
             .ToListAsync(cancellationToken);
@@ -287,7 +287,7 @@ public sealed class MedicationService(
         {
             return "That child isn't at this centre.";
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.TimeZoneId);
+        var zone = CentreTime.Zone(child.TimeZoneId);
         var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(dose.GivenAtUtc, zone).DateTime);
         var authorization = await db.MedicationAuthorizations.AsNoTracking()
             .SingleOrDefaultAsync(m => m.Id == dose.AuthorizationId && m.ChildId == dose.ChildId, cancellationToken);

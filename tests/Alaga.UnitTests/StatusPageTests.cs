@@ -131,7 +131,7 @@ public class StatusPageTests : BunitContext
         var uptime = page.Find("[data-testid=uptime]");
         Assert.Equal("99.93% in the last 24 hours, 99.5% in the last 30 days", uptime.TextContent);
         Assert.Contains("state-ok", uptime.ClassName);
-        Assert.Equal($"Measured each minute since {DisplayTime.Format(since)}; last up {DisplayTime.Format(last)}.", page.Find("[data-testid=uptime-measured]").TextContent);
+        Assert.Equal("Measured each minute since November 3, 2026 at 2:04 PM EST; last up December 7, 2026 at 2:30 PM EST.", page.Find("[data-testid=uptime-measured]").TextContent);
     }
 
     [Theory]
@@ -153,6 +153,44 @@ public class StatusPageTests : BunitContext
         var page = Render<StatusPage>();
 
         Assert.Empty(page.FindAll("[data-testid=uptime]"));
+    }
+
+    [Fact]
+    public void AServerWithOldTimeData_SaysSo_AndWhatToDo()
+    {
+        // Alberta plan, task 1: Ravni's Windows server learns of clock changes from Windows Update.
+        Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(1) with { OldTimeZones = ["America/Edmonton", "America/Vancouver"] }));
+
+        var page = Render<StatusPage>();
+
+        var zones = page.Find("[data-testid=time-zones]");
+        Assert.Equal("Out of date", zones.TextContent);
+        Assert.Contains("state-bad", zones.ClassName);
+        Assert.Equal(
+            "The server's own data is wrong or missing for America/Edmonton, America/Vancouver. Alaga corrects the times it shows. Install the latest Windows updates on the server, then restart it.",
+            page.Find("[data-testid=time-zones-detail]").TextContent);
+    }
+
+    [Fact]
+    public void ACurrentServer_SaysItsTimeZonesAreUpToDate()
+    {
+        Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(1) with { OldTimeZones = [] }));
+
+        var page = Render<StatusPage>();
+
+        var zones = page.Find("[data-testid=time-zones]");
+        Assert.Equal("Up to date", zones.TextContent);
+        Assert.Contains("state-ok", zones.ClassName);
+    }
+
+    [Fact]
+    public void AnApiThatDoesntSay_ShowsNoTimeZones()
+    {
+        Services.AddSingleton<IPlatformStatusClient>(new FakeStatusClient(ConnectedStatus(1)));
+
+        var page = Render<StatusPage>();
+
+        Assert.Empty(page.FindAll("[data-testid=time-zones]"));
     }
 
     private static PlatformStatus ConnectedStatus(int starts) => new(

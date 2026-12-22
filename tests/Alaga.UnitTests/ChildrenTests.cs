@@ -174,13 +174,14 @@ public class ChildrenAccessTests
     }
 
     [Fact]
-    public void Today_IsTheDateInOntario_NotInUtc()
+    public void Today_IsTheDateAtTheCentre_NotInUtc()
     {
         // 2:00 UTC on December 5 is still 9 pm on December 4 in Toronto (UTC-5 in winter).
         var time = new FixedTime(new DateTimeOffset(2026, 12, 5, 2, 0, 0, TimeSpan.Zero));
         var children = new ChildrenService(new NoDatabase(), new CurrentUser(), time, TestPhotos.Links(time), new TestPhotos.MemoryStore());
 
-        Assert.Equal(new DateOnly(2026, 12, 4), children.Today());
+        Assert.Equal(new DateOnly(2026, 12, 4), children.TodayAt("America/Toronto"));
+        Assert.Equal(new DateOnly(2026, 12, 5), children.TodayAt("Europe/London"));
     }
 
     private static ChildrenService Service(ClaimsPrincipal user) =>

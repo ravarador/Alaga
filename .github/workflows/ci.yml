@@ -33,6 +33,20 @@ jobs:
       - name: Test
         run: dotnet test Alaga.Server.slnf --no-build
 
+  # The staging server is Windows, where .NET reads Windows's own time zones: every Canadian centre's
+  # time must be right there too (src/Alaga.Ratios/CentreTime.cs). No database or browser needed.
+  time-zones-on-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Test the time in every Canadian time zone
+        run: dotnet test tests/Alaga.UnitTests/Alaga.UnitTests.csproj --filter "FullyQualifiedName~CentreTimeTests|FullyQualifiedName~DisplayTimeTests"
+
   # The staging deploy script (deploy/Deploy-Alaga.ps1), tested with stand-ins for IIS and the
   # migrator: in PowerShell 7 on Linux, and in Windows PowerShell 5.1, which the server runs it in.
   deploy-script:

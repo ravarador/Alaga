@@ -3,14 +3,18 @@ using System.Text.Json;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
+using Alaga.Ratios;
 using Alaga.Ratios.Localization;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.Web.Auditing;
 
-/// <summary>One line of the audit log screen: when, who, and what changed, in words.</summary>
-public sealed record AuditLine(long Id, DateTimeOffset OccurredAtUtc, string Who, string Summary, IReadOnlyList<string> Details);
+/// <summary>
+/// One line of the audit log screen: when, who, and what changed, in words. Its times are in
+/// <paramref name="Zone"/>, the time zone of the centre it is about.
+/// </summary>
+public sealed record AuditLine(long Id, DateTimeOffset OccurredAtUtc, string Who, string Summary, IReadOnlyList<string> Details, TimeZoneInfo Zone);
 
 /// <summary>Turns stored audit entries into words people read (Milestone 0.3, task 6).</summary>
 public static class AuditWords
@@ -143,15 +147,17 @@ public static class AuditWords
 
     /// <summary>
     /// The summary and details for one entry. <paramref name="currentName"/> names the row when the
-    /// change itself doesn't, for example a room whose capacity changed.
+    /// change itself doesn't, for example a room whose capacity changed. Times in the details are in
+    /// <paramref name="zone"/>, the centre's; Eastern time when none is given.
     /// </summary>
     public static (string Summary, IReadOnlyList<string> Details) Describe(
-        string entityType, AuditAction action, string changesJson, string? currentName)
+        string entityType, AuditAction action, string changesJson, string? currentName, TimeZoneInfo? zone = null)
     {
+        zone ??= Alaga.Shared.DisplayTime.DefaultTimeZone;
         var changes = Parse(changesJson);
         if (entityType == "AttendanceEvent")
         {
-            return DescribeAttendance(changes, currentName);
+            return DescribeAttendance(changes, currentName, zone);
         }
         if (entityType == "TabletUnlock")
         {
@@ -159,11 +165,11 @@ public static class AuditWords
         }
         if (entityType == "ReportEntry")
         {
-            return DescribeReportEntry(changes, currentName);
+            return DescribeReportEntry(changes, currentName, zone);
         }
         if (entityType == "Incident")
         {
-            return DescribeIncident(action, changes, currentName);
+            return DescribeIncident(action, changes, currentName, zone);
         }
         if (entityType == "MedicationAuthorization")
         {
@@ -171,7 +177,7 @@ public static class AuditWords
         }
         if (entityType == "MedicationDose")
         {
-            return DescribeDose(changes, currentName);
+            return DescribeDose(changes, currentName, zone);
         }
         if (entityType == "IncidentPdf")
         {
@@ -193,7 +199,7 @@ public static class AuditWords
             if (DateTimeOffset.TryParse(Value(changes, "TakenAtUtc", action == AuditAction.Deleted ? "old" : "new"),
                 System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var taken))
             {
-                photoDetails.Add(Words.Of("Taken: {0}", Alaga.Shared.DisplayTime.Format(taken)));
+                photoDetails.Add(Words.Of("Taken: {0}", Alaga.Shared.DisplayTime.Format(taken, zone)));
             }
             return (action == AuditAction.Deleted ? Words.Of("Photo removed") : Words.Of("Photo added"), photoDetails);
         }
@@ -633,7 +639,7 @@ public static class AuditWords
             }
             if (DateTimeOffset.TryParse(Value(changes, "AtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var addedAt))
             {
-                correctionDetails.Add(Words.Of("At: {0} UTC", addedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)));
+                correctionDetails.Add(Words.Of("At: {0}", Alaga.Shared.DisplayTime.Format(addedAt, zone)));
             }
             if (Value(changes, "Reason", "new") is { } correctionReason)
             {
@@ -768,7 +774,7 @@ public static class AuditWords
     /// a tablet was offline. <paramref name="person"/> is the child's or staff member's name.
     /// </summary>
     private static (string Summary, IReadOnlyList<string> Details) DescribeAttendance(
-        Dictionary<string, Dictionary<string, string?>> changes, string? person)
+        Dictionary<string, Dictionary<string, string?>> changes, string? person, TimeZoneInfo zone)
     {
         var kind = Enum.TryParse<Alaga.Ratios.AttendanceKind>(Value(changes, "Kind", "new"), out var k) ? k : (Alaga.Ratios.AttendanceKind?)null;
         var what = kind switch
@@ -793,7 +799,7 @@ public static class AuditWords
         }
         if (DateTimeOffset.TryParse(Value(changes, "OccurredAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var occurred))
         {
-            details.Add(Words.Of("Happened: {0}", Alaga.Shared.DisplayTime.Format(occurred)));
+            details.Add(Words.Of("Happened: {0}", Alaga.Shared.DisplayTime.Format(occurred, zone)));
         }
         if (Value(changes, "Note", "new") is { } note)
         {
@@ -807,7 +813,7 @@ public static class AuditWords
     /// entry in words. <paramref name="child"/> is the child's name.
     /// </summary>
     private static (string Summary, IReadOnlyList<string> Details) DescribeReportEntry(
-        Dictionary<string, Dictionary<string, string?>> changes, string? child)
+        Dictionary<string, Dictionary<string, string?>> changes, string? child, TimeZoneInfo zone)
     {
         var kind = Enum.TryParse<Alaga.Ratios.ReportEntryKind>(Value(changes, "Kind", "new"), out var k) ? k : (Alaga.Ratios.ReportEntryKind?)null;
         var who = child ?? Words.Of("a child");
@@ -822,11 +828,11 @@ public static class AuditWords
         var details = new List<string>();
         if (kind is { } known and not Alaga.Ratios.ReportEntryKind.Removed && ReportEntryFrom(changes, known) is { } entry)
         {
-            details.Add(Words.Of("Entry: {0}", Alaga.Shared.Reports.ReportWords.Describe(entry, Alaga.Shared.DisplayTime.DefaultTimeZone)));
+            details.Add(Words.Of("Entry: {0}", Alaga.Shared.Reports.ReportWords.Describe(entry, zone)));
         }
         if (DateTimeOffset.TryParse(Value(changes, "OccurredAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var occurred))
         {
-            details.Add(Words.Of("Recorded: {0}", Alaga.Shared.DisplayTime.Format(occurred)));
+            details.Add(Words.Of("Recorded: {0}", Alaga.Shared.DisplayTime.Format(occurred, zone)));
         }
         // QA BUG-008: why a sleep check was corrected or taken out.
         if (kind is Alaga.Ratios.ReportEntryKind.Removed or Alaga.Ratios.ReportEntryKind.SleepCheck && Value(changes, "Text", "new") is { } reason)
@@ -853,12 +859,12 @@ public static class AuditWords
     /// after. <paramref name="child"/> is the child's name.
     /// </summary>
     private static (string Summary, IReadOnlyList<string> Details) DescribeIncident(
-        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? child)
+        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? child, TimeZoneInfo zone)
     {
         string Part(string field, string? value) =>
             value is null ? Words.Of("[audit value] none")
             : field == "OccurredAtUtc" && DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at)
-                ? Alaga.Shared.DisplayTime.Format(at)
+                ? Alaga.Shared.DisplayTime.Format(at, zone)
                 : value;
         var who = child ?? Words.Of("a child");
         var details = new List<string>();
@@ -986,7 +992,7 @@ public static class AuditWords
     }
 
     private static (string Summary, IReadOnlyList<string> Details) DescribeDose(
-        Dictionary<string, Dictionary<string, string?>> changes, string? current)
+        Dictionary<string, Dictionary<string, string?>> changes, string? current, TimeZoneInfo zone)
     {
         var parts = current?.Split('|', 2);
         var child = parts is { Length: > 0 } && parts[0].Length > 0 ? parts[0] : Words.Of("a child");
@@ -994,7 +1000,7 @@ public static class AuditWords
         var details = new List<string>();
         if (DateTimeOffset.TryParse(Value(changes, "GivenAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var given))
         {
-            details.Add(Words.Of("Given: {0}", Alaga.Shared.DisplayTime.Format(given)));
+            details.Add(Words.Of("Given: {0}", Alaga.Shared.DisplayTime.Format(given, zone)));
         }
         if (Value(changes, "Note", "new") is { } note)
         {
@@ -1102,7 +1108,7 @@ public static class AuditWords
         null => Words.Of("[audit value] none"),
         // The id names a file only staff can open; the log says a photo was set, not which.
         _ when field == "ProfilePhotoId" => Words.Of("[audit value] a photo"),
-        _ when field == "TimeZoneId" => OpeningHours.TimeZones.FirstOrDefault(z => z.Id == value).Name is { } zoneName ? Words.Of(zoneName) : value,
+        _ when field == "TimeZoneId" => OpeningHours.TimeZones.FirstOrDefault(z => z.Id == value) is { } choice ? Words.Of(choice.Name) : value,
         _ when field is "OpensAt" or "ClosesAt" or "RestPeriodStartsAt" or "ReportSendTime" && TimeOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var time) => Dates.Format(time, "h:mm tt"),
         _ when field == "AgeGroup" && Enum.TryParse<AgeGroup>(value, out var ageGroup) => AgeGroupNames.Describe(ageGroup),
         _ when field == "Role" && Enum.TryParse<Role>(value, out var role) => RoleNames.Of(role),
@@ -1182,6 +1188,18 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         var centres = AuditLogAccess.CentresFor(currentUser.User);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
 
+        // Each line's times are in the time zone of the centre it is about. A line about none, such
+        // as the organisation's name, uses the oldest centre's. Most organisations have one zone,
+        // and then no line's centre needs looking up for it.
+        var zones = await db.Centres.AsNoTracking()
+            .OrderBy(c => c.CreatedAtUtc).ThenBy(c => c.Name)
+            .Select(c => new { c.Id, c.TimeZoneId })
+            .ToListAsync(cancellationToken);
+        var usualZone = zones.Count > 0 ? CentreTime.Zone(zones[0].TimeZoneId) : Alaga.Shared.DisplayTime.DefaultTimeZone;
+        var zoneIds = zones.ToDictionary(c => c.Id, c => c.TimeZoneId);
+        var everyCentre = zoneIds.Keys.ToHashSet();
+        var severalZones = zoneIds.Values.Distinct().Count() > 1;
+
         var lines = new List<AuditLine>();
         var cursor = beforeId;
         while (true)
@@ -1199,7 +1217,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             var names = await NamesAsync(db, batch, cancellationToken);
             foreach (var entry in batch)
             {
-                if (centres is not null && !(await CentreOfAsync(db, entry, centres, cancellationToken) is { } centre && centres.Contains(centre)))
+                var centre = centres is null ? null : await CentreOfAsync(db, entry, centres, cancellationToken);
+                if (centres is not null && !(centre is { } theirs && centres.Contains(theirs)))
                 {
                     continue;
                 }
@@ -1207,8 +1226,13 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 {
                     return (lines, true);
                 }
-                var (summary, details) = AuditWords.Describe(entry.EntityType, entry.Action, entry.Changes, names.GetValueOrDefault((entry.EntityType, entry.EntityId)));
-                lines.Add(new AuditLine(entry.Id, entry.OccurredAtUtc, AuditWords.Who(entry.ActorName), summary, details));
+                if (centres is null && severalZones)
+                {
+                    centre = await CentreOfAsync(db, entry, everyCentre, cancellationToken);
+                }
+                var zone = centre is { } about && zoneIds.TryGetValue(about, out var zoneId) ? CentreTime.Zone(zoneId) : usualZone;
+                var (summary, details) = AuditWords.Describe(entry.EntityType, entry.Action, entry.Changes, names.GetValueOrDefault((entry.EntityType, entry.EntityId)), zone);
+                lines.Add(new AuditLine(entry.Id, entry.OccurredAtUtc, AuditWords.Who(entry.ActorName), summary, details, zone));
             }
             cursor = batch[^1].Id;
         }

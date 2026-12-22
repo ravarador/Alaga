@@ -339,7 +339,7 @@ public sealed class PlannerService(
 
     private static Task<HashSet<Guid>> CheckedInTodayAsync(AlagaDbContext db, ActivityRow activity, CancellationToken cancellationToken)
     {
-        var (from, until) = AttendanceService.DayInUtc(activity.Day, TimeZoneInfo.FindSystemTimeZoneById(activity.TimeZoneId));
+        var (from, until) = AttendanceService.DayInUtc(activity.Day, CentreTime.Zone(activity.TimeZoneId));
         return ReportService.CheckedInAsync(db, activity.CentreId, from, until, childId: null, cancellationToken);
     }
 
@@ -355,7 +355,7 @@ public sealed class PlannerService(
     }
 
     private DateOnly TodayAt(string timeZoneId) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 
     private string NameOf()
     {

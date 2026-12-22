@@ -20,7 +20,7 @@
 }
 else if (detail is not null)
 {
-    var zone = TimeZoneInfo.FindSystemTimeZoneById(detail.TimeZoneId);
+    var zone = CentreTime.Zone(detail.TimeZoneId);
     <h1 data-testid="occurrence-heading">@SeriousOccurrenceRules.Describe(detail.Category, detail.Subcategory)</h1>
     <p data-testid="occurrence-summary">
         @L["At {0}. Happened {1}; the licensee or supervisor became aware {2}. Started by {3}, {4}.", detail.CentreName, Alaga.Shared.DisplayTime.Format(detail.OccurredAtUtc, zone), Alaga.Shared.DisplayTime.Format(detail.AwareAtUtc, zone), detail.StartedByName, Alaga.Shared.DisplayTime.Format(detail.StartedAtUtc, zone)]

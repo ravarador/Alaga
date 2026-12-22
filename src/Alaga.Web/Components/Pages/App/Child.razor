@@ -178,7 +178,7 @@ else
                 {
                     <li>
                         @(answer.IsGiven ? L["Given by {0}", answer.GivenBy] : L["Declined by {0}", answer.GivenBy]),
-                        @(answer.RecordedBy is { } by ? Words.Of("[after a comma] recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc), by) : Words.Of("[after a comma] recorded {0}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc)))
+                        @(answer.RecordedBy is { } by ? Words.Of("[after a comma] recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc, child.Zone), by) : Words.Of("[after a comma] recorded {0}", Alaga.Shared.DisplayTime.Format(answer.RecordedAtUtc, child.Zone)))
                     </li>
                 }
             </ul>
@@ -221,7 +221,7 @@ else
                 {
                     <li>
                         @L["{0}, received {1}", ImmunizationRules.Describe(record.Status), Dates.Format(record.ReceivedOn, "MMM d, yyyy")]@(record.NextDueOn is { } due ? L[", update due {0}", Dates.Format(due, "MMM d, yyyy")] : "")@(record.Note is { } note ? L[": {0}", note] : "").
-                        @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(record.RecordedAtUtc), record.RecordedByName]
+                        @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(record.RecordedAtUtc, child.Zone), record.RecordedByName]
                     </li>
                 }
             </ul>
@@ -243,7 +243,7 @@ else
                 {
                     <label for="immunization-due">@L["Updated record due"] <span class="optional">@L["(the child's next vaccines; empty if none before school)"]</span></label>
                     <input id="immunization-due" type="date" value="@DateText(immunizationDue)" @onchange="e => immunizationDue = ParseDate(e.Value)" disabled="@busy" />
-                    @if (ImmunizationRules.SuggestedNextDue(child.DateOfBirth, immunizationReceived ?? ChildrenData.Today()) is { } suggested && suggested != immunizationDue)
+                    @if (ImmunizationRules.SuggestedNextDue(child.DateOfBirth, immunizationReceived ?? child.Today) is { } suggested && suggested != immunizationDue)
                     {
                         <p class="optional">
                             <button type="button" class="link" @onclick="() => immunizationDue = suggested" disabled="@busy" data-testid="immunization-suggest">@L["Use {0}", Dates.Format(suggested, "MMMM d, yyyy")]</button>@L[", the next visit on Ontario's routine schedule for {0}'s age. Check it against the record.", child.DisplayName]
@@ -356,7 +356,7 @@ else
                             <input type="radio" name="observation-photo" checked="@(observationPhotoId == photo.Id)" @onchange="() => observationPhotoId = photo.Id" disabled="@busy" data-testid="observation-photo-choice" />
                             @if (photo.Url is { } url)
                             {
-                                <img src="@url" alt="@(photo.Caption ?? L["Photo taken {0}", Alaga.Shared.DisplayTime.Format(photo.TakenAt)])" />
+                                <img src="@url" alt="@(photo.Caption ?? L["Photo taken {0}", Alaga.Shared.DisplayTime.Format(photo.TakenAt, child.Zone)])" />
                             }
                         </label>
                     }
@@ -386,7 +386,7 @@ else
             <h2 id="enrollment-heading">@L["Enrollment forms"]</h2>
             <dl class="details">
                 <dt>@Words.Of("[form status] Signed")</dt>
-                <dd>@L["By {0}, {1}", enrollment.SignedByName, Alaga.Shared.DisplayTime.Format(enrollment.SignedAtUtc)]</dd>
+                <dd>@L["By {0}, {1}", enrollment.SignedByName, Alaga.Shared.DisplayTime.Format(enrollment.SignedAtUtc, child.Zone)]</dd>
                 <dt>@L["Care days"]</dt>
                 <dd>@Alaga.Web.Enrollment.InquiryService.Describe(enrollment.Days)</dd>
                 <dt>@L["Sunscreen and other skin products"]</dt>
@@ -519,7 +519,7 @@ else
 
     <ChildMedications ChildId="child.Id" />
 
-    <ChildMessages ChildId="child.Id" ChildName="@child.FirstName" />
+    <ChildMessages ChildId="child.Id" ChildName="@child.FirstName" Zone="child.Zone" />
 }
 
 @code {

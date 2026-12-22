@@ -2,6 +2,7 @@ using System.Globalization;
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 using Alaga.Web.Identity;
 using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
@@ -428,7 +429,7 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var now = time.GetUtcNow();
         var occurrences = await db.SeriousOccurrences.AsNoTracking()
             .Where(o => o.CentreId == centreId)
@@ -462,7 +463,7 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var steps = (await StepsAsync(db, s => s.SeriousOccurrenceId == id, cancellationToken)).Select(s => s.Row).ToList();
         var reported = steps.FirstOrDefault(s => s.Kind == SeriousOccurrenceStepKind.MinistryReported)?.DoneAtUtc;
         var now = time.GetUtcNow();
@@ -498,7 +499,7 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         {
             return (null, [Words.Of(CentreNotFound)]);
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var now = time.GetUtcNow();
         var problems = SeriousOccurrenceRules.CheckStart(input, zone, now);
         if (problems.Count > 0)
@@ -549,7 +550,7 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         {
             return [Words.Of(NoticeFirst)];
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var now = time.GetUtcNow();
         var problems = SeriousOccurrenceRules.CheckStep(input, occurrence.OccurredAtUtc, zone, now);
         if (problems.Count > 0)
@@ -623,7 +624,7 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(detail.TimeZoneId);
+        var zone = CentreTime.Zone(detail.TimeZoneId);
         var reported = detail.Checklist.FirstOrDefault(i => i.Kind == SeriousOccurrenceStepKind.MinistryReported)?.Done;
         var parts = SeriousOccurrenceRules.NoticeParts(
             detail.CentreName, detail.Category, detail.Subcategory, TimesheetRules.LocalDay(detail.OccurredAtUtc, zone),

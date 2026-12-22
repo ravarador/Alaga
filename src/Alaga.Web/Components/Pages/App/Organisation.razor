@@ -79,7 +79,7 @@ else
                                         <legend>@L["Opening hours for {0}", centre.Name]</legend>
                                         <label for="hours-zone">@L["Time zone"]</label>
                                         <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
-                                            @foreach (var zone in OpeningHours.TimeZones)
+                                            @foreach (var zone in OpeningHours.TimeZonesIn(centre.Province))
                                             {
                                                 <option value="@zone.Id">@Words.Of(zone.Name)</option>
                                             }

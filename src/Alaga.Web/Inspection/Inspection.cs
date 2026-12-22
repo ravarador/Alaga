@@ -287,7 +287,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
         {
             return null;
         }
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var now = time.GetUtcNow();
         var today = TimesheetRules.LocalDay(now, zone);
         if (InspectionRules.CheckPeriod(from, to, today) is { } problem)
@@ -485,7 +485,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
         AlagaDbContext db, Guid centreId, List<Guid> childIds, DateTimeOffset fromUtc, DateTimeOffset untilUtc, CancellationToken cancellationToken)
     {
         var zoneId = await db.Centres.AsNoTracking().Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var zone = CentreTime.Zone(zoneId);
         var events = await db.AttendanceEvents.AsNoTracking()
             .Where(e => e.CentreId == centreId && e.ChildId != null && childIds.Contains(e.ChildId.Value)
                 && e.OccurredAtUtc >= fromUtc.AddDays(-1) && e.OccurredAtUtc < untilUtc.AddDays(1))
@@ -508,6 +508,6 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
     private async Task<TimeZoneInfo?> ZoneAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
     {
         var zoneId = await db.Centres.AsNoTracking().Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleOrDefaultAsync(cancellationToken);
-        return zoneId is null || !StaffAccess.CanManage(currentUser.User, centreId) ? null : TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        return zoneId is null || !StaffAccess.CanManage(currentUser.User, centreId) ? null : CentreTime.Zone(zoneId);
     }
 }

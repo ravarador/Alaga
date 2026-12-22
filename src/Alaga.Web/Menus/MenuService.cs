@@ -39,7 +39,7 @@ public sealed class MenuService(
             .Where(c => SetupAccess.CanManageMenus(currentUser.User, c.Id))
             .Select(c => new MenuCentre(
                 c.Id, c.Name,
-                DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(c.TimeZoneId)).DateTime)))
+                CentreTime.DayAt(now, c.TimeZoneId)))
             .ToList();
     }
 

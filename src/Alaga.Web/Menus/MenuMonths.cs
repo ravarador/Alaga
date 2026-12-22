@@ -69,7 +69,7 @@ public sealed class MenuMonths(IDbContextFactory<AlagaDbContext> dbFactory, Curr
             .Where(p => p.CentreId == centreId && p.Month == month)
             .Select(p => new { p.PublishedAtUtc, p.PublishedByName })
             .SingleOrDefaultAsync(cancellationToken);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         return new MenuMonthView(centre.Id, centre.Name, month, meals, conflicts,
             published is null ? null : new MenuPublished(TimeZoneInfo.ConvertTime(published.PublishedAtUtc, zone), published.PublishedByName));
     }
@@ -130,7 +130,7 @@ public sealed class MenuMonths(IDbContextFactory<AlagaDbContext> dbFactory, Curr
         var result = new List<FamilyMenuMonth>();
         foreach (var centre in links.Select(l => l.Child.Centre).DistinctBy(c => c.Id).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId)).DateTime);
+            var today = CentreTime.DayAt(time.GetUtcNow(), centre.TimeZoneId);
             var mine = links.Where(l => l.Child.CentreId == centre.Id).Select(l => l.ChildId).ToList();
             foreach (var month in new[] { MonthOf(today), MonthOf(today).AddMonths(1) })
             {

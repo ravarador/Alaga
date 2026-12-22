@@ -107,10 +107,10 @@ else
 
     private ReportCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
 
-    private TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(Current!.TimeZoneId);
+    private TimeZoneInfo Zone => CentreTime.Zone(Current!.TimeZoneId);
 
     private string SendTimeText => Current?.SendTime is { } at
-        ? L["Reports go to families at {0} each day, {1}.", Dates.Format(at, "h:mm tt"), Alaga.Data.Rules.OpeningHours.TimeZones.FirstOrDefault(z => z.Id == Current.TimeZoneId).Name is { } zone ? Words.Of(zone) : Current.TimeZoneId]
+        ? L["Reports go to families at {0} each day, {1}.", Dates.Format(at, "h:mm tt"), Alaga.Data.Rules.OpeningHours.ZoneName(Current.TimeZoneId)]
         : L["No send time is set: reports go only when someone sends them here."];
 
     protected override async Task OnInitializedAsync()

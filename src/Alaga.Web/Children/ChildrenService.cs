@@ -6,6 +6,7 @@ using Alaga.Web.Identity;
 using Alaga.Web.Photos;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 
 namespace Alaga.Web.Children;
 
@@ -39,14 +40,19 @@ public sealed record AlertRow(Guid Id, HealthAlertKind Kind, string Name, bool I
 public sealed record ChildEnrollment(
     Guid FormId, string SignedByName, DateTimeOffset SignedAtUtc, CareDays Days, bool? SkinProductsAllowed, bool CanDownload);
 
+/// <param name="TimeZoneId">The centre's time zone, which the page's times are shown in.</param>
+/// <param name="Today">The date at the centre now.</param>
 public sealed record ChildDetails(
-    Guid Id, Guid CentreId, string CentreName, Guid? RoomId, string? RoomName,
+    Guid Id, Guid CentreId, string CentreName, string TimeZoneId, DateOnly Today, Guid? RoomId, string? RoomName,
     string FirstName, string LastName, string? PreferredName, DateOnly DateOfBirth, DateOnly? StartDate,
     string DisplayName, string AgeText, bool CanManage,
     IReadOnlyList<RoomChoice> RoomChoices, IReadOnlyList<ContactRow> Contacts, IReadOnlyList<AlertRow> Alerts,
     string? PhotoUrl = null, IReadOnlyList<PhotoConsentRow>? PhotoConsentHistory = null, ChildEnrollment? Enrollment = null,
     IReadOnlyList<ImmunizationRow>? ImmunizationHistory = null, ImmunizationState? Immunization = null)
 {
+    /// <summary>The centre's time zone.</summary>
+    public TimeZoneInfo Zone => CentreTime.Zone(TimeZoneId);
+
     /// <summary>The immunization records and exemptions, latest first (Milestone 2.6, task 3).</summary>
     public IReadOnlyList<ImmunizationRow> Immunizations => ImmunizationHistory ?? [];
 
@@ -85,11 +91,8 @@ public sealed class ChildrenService(
     IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time,
     PhotoLinks photoLinks, IPhotoStore photoStore)
 {
-    // Ages are counted on today's date in Ontario. Centres don't store a time zone yet (it arrives
-    // with opening hours); Eastern time covers most of Ontario.
-    private static readonly TimeZoneInfo Ontario = TimeZoneInfo.FindSystemTimeZoneById("America/Toronto");
-
-    public DateOnly Today() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Ontario).DateTime);
+    /// <summary>The date now at a centre in this time zone: ages and due days are counted on it.</summary>
+    public DateOnly TodayAt(string timeZoneId) => CentreTime.DayAt(time.GetUtcNow(), timeZoneId);
 
     /// <summary>The centres this person may see children at, each with its children by room.</summary>
     public async Task<IReadOnlyList<CentreChildren>> LoadListAsync(CancellationToken cancellationToken = default)
@@ -113,10 +116,10 @@ public sealed class ChildrenService(
 
         var withConsent = await PhotoConsents.GivenAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
         var immunizations = await ImmunizationRules.LatestAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
-        var today = Today();
         var result = new List<CentreChildren>();
         foreach (var centre in centres)
         {
+            var today = TodayAt(centre.TimeZoneId);
             var rooms = centre.Rooms
                 .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(r => new RoomChoice(r.Id, r.Name))
@@ -189,10 +192,11 @@ public sealed class ChildrenService(
             ? []
             : await db.Users.AsNoTracking().Where(u => recorderIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
 
+        var today = TodayAt(child.Centre.TimeZoneId);
         return new ChildDetails(
-            child.Id, child.CentreId, child.Centre.Name, child.RoomId, child.Room?.Name,
+            child.Id, child.CentreId, child.Centre.Name, child.Centre.TimeZoneId, today, child.RoomId, child.Room?.Name,
             child.FirstName, child.LastName, child.PreferredName, child.DateOfBirth, child.StartDate,
-            child.DisplayName, ChildRules.AgeText(child.DateOfBirth, Today()),
+            child.DisplayName, ChildRules.AgeText(child.DateOfBirth, today),
             ChildrenAccess.CanManage(user, child.CentreId), rooms, contacts, alerts,
             photoLinks.For(user, child.OrganisationId, child.ProfilePhotoId),
             answers.Select(a => new PhotoConsentRow(
@@ -203,7 +207,7 @@ public sealed class ChildrenService(
                     enrollment.Id, enrollment.SignedByName!, enrollment.SignedAtUtc!.Value, enrollment.Days, enrollment.SkinProductsAllowed,
                     Setup.SetupAccess.CanManageEnrollment(user, child.CentreId)),
             immunizations,
-            ImmunizationRules.StateOf(immunizations.FirstOrDefault(), child.StartDate, Today()));
+            ImmunizationRules.StateOf(immunizations.FirstOrDefault(), child.StartDate, today));
     }
 
     /// <summary>
@@ -216,7 +220,8 @@ public sealed class ChildrenService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var child = await FindChildAsync(db, childId, cancellationToken);
-        var problems = ImmunizationRules.Check(status, receivedOn, nextDueOn, note, Today());
+        var timeZoneId = await db.Centres.Where(c => c.Id == child.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
+        var problems = ImmunizationRules.Check(status, receivedOn, nextDueOn, note, TodayAt(timeZoneId));
         if (problems.Count > 0)
         {
             return problems;
@@ -520,7 +525,8 @@ public sealed class ChildrenService(
         {
             throw new ChildrenRefusedException(Words.Of("Enter the child's date of birth."));
         }
-        ChildRules.CheckDateOfBirth(dateOfBirth, Today());
+        var timeZoneId = await db.Centres.Where(c => c.Id == child.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
+        ChildRules.CheckDateOfBirth(dateOfBirth, TodayAt(timeZoneId));
         child.DateOfBirth = dateOfBirth;
         if (input.StartDate is { } start && start < dateOfBirth)
         {

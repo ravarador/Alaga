@@ -76,7 +76,7 @@
                 @foreach (var session in sessions)
                 {
                     <tr data-testid="support-session">
-                        <td>@DisplayTime.Format(session.OpenedAtUtc)</td>
+                        <td>@DisplayTime.Format(session.OpenedAtUtc, CentreTime.Zone(session.TimeZoneId))</td>
                         <td>@session.OrganisationName, @session.CentreName</td>
                         <td>@session.SupportName</td>
                         <td>@session.Reason</td>
@@ -142,9 +142,9 @@
     }
 
     private string State(SupportSessionSummary session) =>
-        session.EndedAtUtc is { } ended ? Words.Of("Ended {0}", DisplayTime.Format(ended))
-        : session.EndsAtUtc <= Time.GetUtcNow() ? Words.Of("Ran out {0}", DisplayTime.Format(session.EndsAtUtc))
-        : Words.Of("Open until {0}", DisplayTime.Format(session.EndsAtUtc));
+        session.EndedAtUtc is { } ended ? Words.Of("Ended {0}", DisplayTime.Format(ended, CentreTime.Zone(session.TimeZoneId)))
+        : session.EndsAtUtc <= Time.GetUtcNow() ? Words.Of("Ran out {0}", DisplayTime.Format(session.EndsAtUtc, CentreTime.Zone(session.TimeZoneId)))
+        : Words.Of("Open until {0}", DisplayTime.Format(session.EndsAtUtc, CentreTime.Zone(session.TimeZoneId)));
 
     private sealed class OpenForm
     {

@@ -140,7 +140,7 @@ public sealed class ReportService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
             ?? throw new AttendanceRefusedException(Words.Of("Centre not found."));
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId);
+        var zone = CentreTime.Zone(centre.TimeZoneId);
         var (from, until) = AttendanceService.DayInUtc(date, zone);
 
         var checkedIn = await CheckedInAsync(db, centreId, from, until, childId: null, cancellationToken);
@@ -172,7 +172,7 @@ public sealed class ReportService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
             ?? throw new AttendanceRefusedException(Words.Of("Centre not found."));
-        var (from, until) = AttendanceService.DayInUtc(date, TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId));
+        var (from, until) = AttendanceService.DayInUtc(date, CentreTime.Zone(centre.TimeZoneId));
         return await EntriesInAsync(db, centreId, from, until, cancellationToken);
     }
 
@@ -286,7 +286,7 @@ public sealed class ReportService(
         }
 
         // The report opens at check-in: only a child checked in on the entry's day has one.
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(child.Centre);
+        var zone = CentreTime.Zone(child.Centre);
         var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(entry.OccurredAtUtc, zone).DateTime);
         var (from, until) = AttendanceService.DayInUtc(day, zone);
         if ((await CheckedInAsync(db, centreId, from, until, entry.ChildId, cancellationToken)).Count == 0)

@@ -56,7 +56,7 @@ else if (member is not null)
                     {
                         <li>
                             @L["{0}: {1} {2}", CredentialRules.Describe(row.Kind), CredentialRules.IssuedLabel(row.Kind).ToLowerInvariant(), CredentialRules.Day(row.IssuedOn)]@(row.ExpiresOn is { } expires ? $", {CredentialRules.ExpiresLabel(row.Kind).ToLowerInvariant()} {CredentialRules.Day(expires)}" : "")@(row.Reference is { } reference ? $", {reference}" : "").
-                            @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc), row.RecordedByName]
+                            @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc, CentreTime.Zone(member.TimeZoneId)), row.RecordedByName]
                         </li>
                     }
                 </ul>

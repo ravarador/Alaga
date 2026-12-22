@@ -196,6 +196,13 @@ public class SetupScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await OpenAsync(owner, "/app/organisation");
         await Assertions.Expect(owner.GetByTestId("centre-hours")).ToHaveTextAsync("Not set");
         await owner.GetByRole(AriaRole.Button, new() { Name = $"Change hours for {organisation.CentreName}" }).ClickAsync();
+        // An Ontario centre is offered Ontario's time zones only (Alberta plan, task 1).
+        await Assertions.Expect(owner.GetByLabel("Time zone").Locator("option")).ToHaveTextAsync(
+        [
+            "Eastern time (most of Ontario)",
+            "Central daylight time (northwestern Ontario west of 90° longitude, all year)",
+            "Eastern standard time (Atikokan and Pickle Lake, all year)",
+        ]);
         await owner.GetByLabel("Opens").FillAsync("07:00");
         await owner.GetByLabel("Closes").FillAsync("18:00");
         await owner.GetByRole(AriaRole.Button, new() { Name = "Save hours" }).ClickAsync();

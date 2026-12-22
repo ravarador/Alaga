@@ -127,7 +127,7 @@ else
 
     private AnnouncementCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
 
-    private string ZoneName => Alaga.Data.Rules.OpeningHours.TimeZones.FirstOrDefault(z => z.Id == Current!.TimeZoneId).Name is { } zone ? Words.Of(zone) : Current!.TimeZoneId;
+    private string ZoneName => Alaga.Data.Rules.OpeningHours.ZoneName(Current!.TimeZoneId);
 
     protected override async Task OnInitializedAsync()
     {

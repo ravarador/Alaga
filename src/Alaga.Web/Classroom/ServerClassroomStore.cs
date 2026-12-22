@@ -86,7 +86,7 @@ public sealed class ServerClassroomStore(
         var day = await attendance.DayAsync(centreId, today, cancellationToken);
         var reportEntries = reports is null ? [] : await reports.EntriesAsync(centreId, today, cancellationToken);
         var menu = await MenuService.DayAsync(db, centreId, today, cancellationToken);
-        var (dayFrom, dayUntil) = AttendanceService.DayInUtc(today, TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId));
+        var (dayFrom, dayUntil) = AttendanceService.DayInUtc(today, CentreTime.Zone(centre.TimeZoneId));
         var dayPhotos = (await ClassroomPhotoService.PhotosInAsync(db, centreId, dayFrom, dayUntil, cancellationToken))
             .Select(p => new ClassroomPhoto(
                 p.Id, p.TakenAtUtc, p.Caption, p.Tags.Select(t => t.ChildId).ToList(), PhotoFor(p.OrganisationId, p.Id),

@@ -54,7 +54,7 @@ else
 
     @if (sheet is not null)
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(sheet.TimeZoneId);
+        var zone = CentreTime.Zone(sheet.TimeZoneId);
         <section aria-labelledby="timesheets-heading" data-testid="timesheets">
             <h2 id="timesheets-heading" data-testid="timesheets-heading">@sheet.CentreName: @TimeOffRules.Days(sheet.From, sheet.To)</h2>
             <p>

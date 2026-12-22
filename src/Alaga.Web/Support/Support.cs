@@ -4,6 +4,7 @@ using Alaga.Data.Auditing;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Ratios.Localization;
+using Alaga.Ratios;
 using Alaga.Shared;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
@@ -164,7 +165,7 @@ public sealed class SupportService(
         }
         logger.LogInformation("Support session {SessionId} opened into centre {CentreId}", session.Id, centre.CentreId);
 
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var zone = CentreTime.Zone(zoneId);
         var link = linkBase is null ? null : linkBase.TrimEnd('/') + AppAreas.AuditLog.Path;
         foreach (var (to, language) in managers.DistinctBy(m => m.Item1, StringComparer.OrdinalIgnoreCase))
         {

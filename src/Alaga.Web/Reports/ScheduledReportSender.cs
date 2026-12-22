@@ -1,6 +1,7 @@
 using Alaga.Data;
 using Alaga.Data.Auditing;
 using Alaga.Data.Tenancy;
+using Alaga.Ratios;
 using Alaga.Web.Email;
 using Microsoft.EntityFrameworkCore;
 
@@ -72,7 +73,7 @@ public static class ScheduledReportSending
         var sent = 0;
         foreach (var centre in centres)
         {
-            var local = TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(centre.TimeZoneId)).DateTime;
+            var local = TimeZoneInfo.ConvertTime(now, CentreTime.Zone(centre.TimeZoneId)).DateTime;
             if (TimeOnly.FromDateTime(local) < centre.SendTime)
             {
                 continue;

@@ -34,7 +34,7 @@
                     {
                         <li>
                             @L["From {0}: {1}.", UsualWeekRules.Day(row.StartsOn), UsualWeekRules.Describe(row.Days)]
-                            @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc), row.RecordedByName]
+                            @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc, CentreTime.Zone(week.TimeZoneId)), row.RecordedByName]
                         </li>
                     }
                 </ul>
