@@ -141,6 +141,10 @@ public class AlagaDbContext(
 
     public DbSet<SeriousOccurrenceAnalysis> SeriousOccurrenceAnalyses => Set<SeriousOccurrenceAnalysis>();
 
+    public DbSet<ReportableIncident> ReportableIncidents => Set<ReportableIncident>();
+
+    public DbSet<ReportableIncidentStep> ReportableIncidentSteps => Set<ReportableIncidentStep>();
+
     public DbSet<Photo> Photos => Set<Photo>();
 
     public DbSet<PhotoTag> PhotoTags => Set<PhotoTag>();
@@ -1309,6 +1313,75 @@ public class AlagaDbContext(
                 .HasForeignKey(e => new { e.CentreId, e.SeriousOccurrenceId })
                 .HasPrincipalKey(o => new { o.CentreId, o.Id })
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ReportableIncident>(entity =>
+        {
+            // Never changed or deleted: what follows is kept as steps beside it (Alberta plan, task 9).
+            entity.ToTable("ReportableIncidents", t =>
+            {
+                t.HasTrigger("TR_ReportableIncidents_Stays");
+                t.HasCheckConstraint("CK_ReportableIncidents_Aware", "[AwareAtUtc] >= [OccurredAtUtc]");
+                t.HasCheckConstraint("CK_ReportableIncidents_WhatHappened", "LEN([WhatHappened]) > 0");
+                t.HasCheckConstraint("CK_ReportableIncidents_ActionTaken", "LEN([ActionTaken]) > 0");
+                t.HasCheckConstraint("CK_ReportableIncidents_StartedByName", "LEN([StartedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(40);
+            entity.Property(e => e.WhatHappened).HasMaxLength(ReportableIncident.MaxWhatHappenedLength);
+            entity.Property(e => e.ActionTaken).HasMaxLength(ReportableIncident.MaxActionTakenLength);
+            entity.Property(e => e.StartedByName).HasMaxLength(ReportableIncident.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The steps point at the incident with its centre, so they stay at the same centre.
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+            // A centre's incidents, newest first.
+            entity.HasIndex(e => new { e.CentreId, e.AwareAtUtc });
+        });
+
+        modelBuilder.Entity<ReportableIncidentStep>(entity =>
+        {
+            // Never changed or deleted (Alberta plan, task 9).
+            entity.ToTable("ReportableIncidentSteps", t =>
+            {
+                t.HasTrigger("TR_ReportableIncidentSteps_Stays");
+                t.HasCheckConstraint("CK_ReportableIncidentSteps_RecordedByName", "LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(40);
+            entity.Property(e => e.Reference).HasMaxLength(ReportableIncidentStep.MaxReferenceLength);
+            entity.Property(e => e.Note).HasMaxLength(ReportableIncidentStep.MaxNoteLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(ReportableIncident.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ReportableIncident>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.ReportableIncidentId })
+                .HasPrincipalKey(i => new { i.CentreId, i.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // Once each, but updates; a step first recorded as not needed can still be recorded as done.
+            entity.HasIndex(e => new { e.ReportableIncidentId, e.Kind, e.NotNeeded })
+                .IsUnique()
+                .HasFilter("[Kind] <> 'Update'");
         });
 
         modelBuilder.Entity<EmergencyRollCall>(entity =>

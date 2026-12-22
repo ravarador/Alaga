@@ -219,13 +219,16 @@ public class ProvinceWordingTests
         Assert.False(SeriousOccurrenceRules.AppliesIn(Provinces.Alberta));
         Assert.False(HazardRules.AppliesIn(Provinces.Alberta));
         Assert.False(WaitlistRules.NeedsPolicy(Provinces.Alberta));
-        Assert.Equal("Drills (2)", InspectionRules.SafetyHeading(Provinces.Alberta, 2));
+        Assert.Equal("Incidents to report and drills (2)", InspectionRules.SafetyHeading(Provinces.Alberta, 2));
+        Assert.True(ReportableIncidentRules.AppliesIn(Provinces.Alberta));
 
         Assert.Equal([DocumentKind.ParentHandbook, DocumentKind.ProgramStatement], DocumentService.KindsIn(Provinces.Ontario));
         Assert.True(InspectionRules.LooksAtDocuments(Provinces.Ontario));
         Assert.True(SeriousOccurrenceRules.AppliesIn(Provinces.Ontario));
         Assert.True(HazardRules.AppliesIn(Provinces.Ontario));
         Assert.True(WaitlistRules.NeedsPolicy(Provinces.Ontario));
+        Assert.Equal("Serious occurrences, drills and hazards (2)", InspectionRules.SafetyHeading(Provinces.Ontario, 2));
+        Assert.False(ReportableIncidentRules.AppliesIn(Provinces.Ontario));
     }
 
     /// <summary>In Ontario the documents pages name the program statement beside the handbook, as before.</summary>

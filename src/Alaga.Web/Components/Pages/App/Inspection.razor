@@ -233,8 +233,8 @@ else
         }
 
         <section aria-labelledby="inspection-safety-heading" data-testid="inspection-safety">
-            <h2 id="inspection-safety-heading">@InspectionRules.SafetyHeading(dashboard.Province, dashboard.Occurrences.Count + dashboard.Drills.Count + dashboard.Hazards.Count)</h2>
-            @if (dashboard.Occurrences.Count + dashboard.Drills.Count + dashboard.Hazards.Count == 0)
+            <h2 id="inspection-safety-heading">@InspectionRules.SafetyHeading(dashboard.Province, dashboard.SafetyCount)</h2>
+            @if (dashboard.SafetyCount == 0)
             {
                 <p data-testid="inspection-safety-none">@InspectionRules.SafetyNoneText(dashboard.Province)</p>
             }
@@ -245,6 +245,12 @@ else
                     {
                         <li data-testid="inspection-occurrence">
                             <a href="/app/safety/occurrences/@gap.OccurrenceId">@gap.What</a>, @Alaga.Shared.DisplayTime.Format(gap.OccurredAtUtc, zone): @InspectionRules.OccurrenceGapText(gap)
+                        </li>
+                    }
+                    @foreach (var gap in dashboard.ReportableIncidents)
+                    {
+                        <li data-testid="inspection-incident">
+                            <a href="/app/safety/incidents/@gap.IncidentId">@gap.What</a>, @Alaga.Shared.DisplayTime.Format(gap.OccurredAtUtc, zone): @InspectionRules.IncidentGapText(gap)
                         </li>
                     }
                     @foreach (var gap in dashboard.Drills)

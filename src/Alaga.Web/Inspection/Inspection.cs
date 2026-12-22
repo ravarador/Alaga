@@ -36,6 +36,9 @@ public sealed record DocumentGap(DocumentKind Kind, int Version, Guid ChildId, s
 /// <summary>A serious occurrence with filing checklist items left, or its ministry report overdue.</summary>
 public sealed record OccurrenceGap(Guid OccurrenceId, string What, DateTimeOffset OccurredAtUtc, int ItemsLeft, OccurrenceCountdown Countdown);
 
+/// <summary>An Alberta centre's reportable incident with steps left (Alberta plan, task 9).</summary>
+public sealed record ReportableIncidentGap(Guid IncidentId, string What, DateTimeOffset OccurredAtUtc, int ItemsLeft, IncidentStanding Standing);
+
 /// <summary>A required drill missed in a month, or overdue now.</summary>
 public sealed record DrillGap(SafetyDrillKind Kind, string Text);
 
@@ -66,6 +69,8 @@ public sealed record InspectionDashboard(
 
     public IReadOnlyList<OccurrenceGap> Occurrences { get; init; } = [];
 
+    public IReadOnlyList<ReportableIncidentGap> ReportableIncidents { get; init; } = [];
+
     public IReadOnlyList<DrillGap> Drills { get; init; } = [];
 
     public IReadOnlyList<HazardGap> Hazards { get; init; } = [];
@@ -80,8 +85,11 @@ public sealed record InspectionDashboard(
 
     /// <summary>Everything found: each line the page lists, and each flag of a staff member.</summary>
     public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + Staffing.Count + RoomsWithoutInterval.Count + SleepGaps.Count
-        + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + Occurrences.Count + Drills.Count + Hazards.Count + NotCheckedOut.Count
+        + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + SafetyCount + NotCheckedOut.Count
         + (EmergencyRecords?.Count ?? 0);
+
+    /// <summary>The safety records' part of <see cref="Count"/>.</summary>
+    public int SafetyCount => Occurrences.Count + ReportableIncidents.Count + Drills.Count + Hazards.Count;
 }
 
 /// <summary>
@@ -237,18 +245,26 @@ public static class InspectionRules
             .Select(c => (c.Key, c.Value))
             .ToList();
 
-    /// <summary>The heading of the safety records: Ontario's serious occurrences and hazards, and the drills every province's rules have.</summary>
+    /// <summary>The heading of the safety records: Ontario's serious occurrences and hazards, Alberta's incidents to report, and the drills of both.</summary>
     public static string SafetyHeading(string province, int count) => SeriousOccurrenceRules.AppliesIn(province)
         ? Words.Of("Serious occurrences, drills and hazards ({0})", count)
-        : Words.Of("Drills ({0})", count);
+        : Words.Of("Incidents to report and drills ({0})", count);
 
     public static string SafetyNoneText(string province) => SeriousOccurrenceRules.AppliesIn(province)
         ? Words.Of("No serious occurrence is open, no required drill was missed, and the families were told of every hazard.")
-        : Words.Of("No required drill was missed.");
+        : Words.Of("Every incident to report has its checklist done, and no required drill was missed.");
 
     public static string SafetyNote(string province) => SeriousOccurrenceRules.AppliesIn(province)
         ? Words.Of("Serious occurrences and hazards as they stand today; drills missed in the period's months.")
-        : Words.Of("Drills missed in the period's months.");
+        : Words.Of("Incidents as they stand today; drills missed in the period's months.");
+
+    /// <summary>"2 checklist items left.", with where its reports to the province stand while one is still to be made.</summary>
+    public static string IncidentGapText(ReportableIncidentGap gap)
+    {
+        ArgumentNullException.ThrowIfNull(gap);
+        var left = gap.ItemsLeft == 1 ? Words.Of("1 checklist item left.") : Words.Of("{0} checklist items left.", gap.ItemsLeft);
+        return gap.Standing.Urgency == IncidentUrgency.Reported ? left : $"{left} {gap.Standing.Text}";
+    }
 
     /// <summary>"Parent handbook" or "Program statement", to start a line.</summary>
     public static string DocumentName(DocumentKind kind) => kind == DocumentKind.ParentHandbook ? Words.Of("Parent handbook") : Words.Of("Program statement");
@@ -443,6 +459,10 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             .Where(o => o.ItemsLeft > 0 || o.Countdown.State == CountdownState.Overdue)
             .Select(o => new OccurrenceGap(o.Id, SeriousOccurrenceRules.Describe(o.Category, o.Subcategory), o.OccurredAtUtc, o.ItemsLeft, o.Countdown))
             .ToList();
+        var reportableIncidents = ((await new ReportableIncidentService(dbFactory, currentUser, time).ListAsync(centreId, cancellationToken))?.Incidents ?? [])
+            .Where(i => i.ItemsLeft > 0)
+            .Select(i => new ReportableIncidentGap(i.Id, ReportableIncidentRules.Describe(i.Kind), i.OccurredAtUtc, i.ItemsLeft, i.Standing))
+            .ToList();
         var drillLog = await new DrillService(dbFactory, currentUser, time).LogAsync(centreId, cancellationToken);
         var drills = drillLog is null ? [] : InspectionRules.DrillGaps(drillLog.Statuses, from, to);
         var hazards = HazardRules.AppliesIn(centre.Province) ? await HazardGapsAsync(db, centreId, today, cancellationToken) : [];
@@ -459,6 +479,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             DocumentsMissing = documentsMissing,
             DocumentsUnsigned = documentsUnsigned,
             Occurrences = occurrences,
+            ReportableIncidents = reportableIncidents,
             Drills = drills,
             Hazards = hazards,
             NotCheckedOut = notCheckedOut,

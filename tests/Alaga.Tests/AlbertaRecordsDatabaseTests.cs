@@ -23,7 +23,7 @@ namespace Alaga.Tests;
 /// beside a Toronto centre of the same organisation that keeps Ontario's. Observations and plans are
 /// tagged with Flight's goals or nothing; a missing immunization record is no gap; fire drills follow
 /// the fire code; there is no program statement, serious occurrence or hazard register; and the
-/// inspection page looks only for what the province asks.
+/// inspection page looks only for what the province asks, with the incidents to report (task 9).
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class AlbertaRecordsDatabaseTests(AspireAppFixture fixture)
@@ -274,5 +274,23 @@ public class AlbertaRecordsDatabaseTests(AspireAppFixture fixture)
         var analysis = new OccurrenceAnalysisService(database, currentUser, new FixedTime(Now));
         Assert.Null(await analysis.YearsAsync(place.Calgary.Centre.Id));
         Assert.NotNull(await analysis.YearsAsync(place.Toronto.Centre.Id));
+
+        // Calgary's incidents to report are looked for in their place, until each step is recorded.
+        var incidents = new ReportableIncidentService(database, currentUser, new FixedTime(Now));
+        var id = (await incidents.StartAsync(place.Calgary.Centre.Id, new(ReportableIncidentKind.Closure, PoliceInvolved: false, DisruptedCare: false,
+            Today, new TimeOnly(9, 0), Today, new TimeOnly(9, 0), "The furnace failed.", "Phoned every family."))).Id!.Value;
+        Assert.Empty(await incidents.RecordStepAsync(id, new(ReportableIncidentStepKind.Reported, Today, new TimeOnly(9, 30))));
+        calgary = (await Inspections(place).DashboardAsync(place.Calgary.Centre.Id, Today.AddDays(-7), Today))!;
+        var gap = Assert.Single(calgary.ReportableIncidents);
+        Assert.Equal((id, "Unexpected closure of the program", 2, 1, 3), (gap.IncidentId, gap.What, gap.ItemsLeft, calgary.SafetyCount, calgary.Count));
+        Assert.Equal(
+            "2 checklist items left. Reported December 14, 2026 at 9:30 AM ABT, 30 min after you became aware of it. The written report is due by the end of Wednesday, December 16, 2026.",
+            InspectionRules.IncidentGapText(gap));
+        foreach (var kind in new[] { ReportableIncidentStepKind.ParentsTold, ReportableIncidentStepKind.WrittenReport })
+        {
+            Assert.Empty(await incidents.RecordStepAsync(id, new(kind, Today, new TimeOnly(10, 0))));
+        }
+        calgary = (await Inspections(place).DashboardAsync(place.Calgary.Centre.Id, Today.AddDays(-7), Today))!;
+        Assert.Equal((0, 2), (calgary.SafetyCount, calgary.Count));
     }
 }

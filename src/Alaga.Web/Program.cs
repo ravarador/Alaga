@@ -156,6 +156,7 @@ builder.Services.AddScoped<Alaga.Web.Safety.RollCallService>();
 builder.Services.AddScoped<Alaga.Web.Safety.DrillService>();
 builder.Services.AddScoped<Alaga.Web.Safety.HazardService>();
 builder.Services.AddScoped<Alaga.Web.Safety.EmergencyRecordService>();
+builder.Services.AddScoped<Alaga.Web.Safety.ReportableIncidentService>();
 builder.Services.AddScoped<Alaga.Web.Inspection.InspectionService>();
 builder.Services.AddScoped<Alaga.Web.Inspection.RoomPackService>();
 builder.Services.AddScoped<Alaga.Web.Safety.OccurrenceAnalysisService>();
