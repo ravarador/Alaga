@@ -1,7 +1,8 @@
 # Alaga privacy impact assessment (draft)
 
 Status: **draft by Claude, Dec 6, 2026, for Ravni and a privacy lawyer to review** (audit H8, decision
-2026-12-04: the assessment comes before Gate 2). This is not legal advice.
+2026-12-04: the assessment comes before Gate 2). This is not legal advice. Brought up to date on
+Dec 22, 2026, with what Alaga stores for Alberta centres and what milestones 3.1 to 4.5 added.
 
 The draft describes what the code at this commit stores, where the data goes and who sees it. It
 also lists the risks Claude found and what would reduce them. Each statement about the code was
@@ -11,12 +12,14 @@ section 8.
 
 ## 1. What Alaga is and who is involved
 
-Alaga runs licensed child care centres in Ontario. It holds children's records, families' contact
-and pickup details, daily reports, photos, incidents, medications, enrollment and staff records.
+Alaga runs licensed child care centres in Ontario and, since December 22, 2026, in Alberta. It holds
+children's records, families' contact and pickup details, daily reports, photos, incidents,
+medications, enrollment and staff records, and for Alberta centres the monthly claim with each
+educator's wage.
 
 | Party | Role (lawyer to confirm) |
 | --- | --- |
-| The child care operator (an "organisation" in Alaga: owner, regional managers, directors, educators) | Collects the information about its children, families and staff, and decides how it is used. Bound by O. Reg. 137/15 for what it must record. |
+| The child care operator (an "organisation" in Alaga: owner, regional managers, directors, educators) | Collects the information about its children, families and staff, and decides how it is used. Bound by O. Reg. 137/15 in Ontario, and by Alta. Reg. 143/2008 in Alberta, for what it must record. |
 | Alaga (Ravni's business) | Stores and processes the information for the operator, under a data processing agreement still to be written (product plan: before the first pilot). |
 | Families (guardians with an account) | See and add to their own children's information: messages, signatures, medication authorizations, photo likes and comments, enrollment forms. |
 | Subprocessors | See section 5. |
@@ -28,6 +31,17 @@ This draft follows PIPEDA's ten fair information principles, as the Office of th
 Commissioner lists them (priv.gc.ca, page modified May 29, 2025): accountability, identifying
 purposes, consent, limiting collection, limiting use, disclosure and retention, accuracy,
 safeguards, openness, individual access, and challenging compliance.
+
+Alberta has its own private-sector law, the Personal Information Protection Act (PIPA). The Office of
+the Privacy Commissioner says such a law applies instead of PIPEDA to what an organisation does
+within the province, and that PIPEDA may apply when information crosses a provincial border
+([its page](https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/r_o_p/prov-pipeda/),
+reviewed May 2020). As planned today, an Alberta centre's records would be kept in Ontario **(lawyer
+to confirm which law applies to them)**. Alberta's
+[guidance for organisations](https://www.alberta.ca/organization-responsibilities-for-protecting-personal-information.aspx)
+also asks them to protect employees' information, to keep information only as long as is reasonable,
+to name in their policies the countries where a provider outside Canada handles it, and to tell the
+Commissioner of a breach with a real risk of significant harm.
 
 ## 2. The information Alaga stores
 
@@ -51,6 +65,18 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 | Photo consent history | `PhotoConsents` | Consent before sharing | Staff; guardians |
 | Messages between a family and the centre | `MessageThreads`, `Messages` | Communication | Staff; the child's guardians |
 | Enrollment forms: the child's details and health, up to four people, consents, signed PDF | `EnrollmentForms` | Enrollment (s. 72, not fully verified) | The centre's managers; the family who filled them in |
+| The usual week: when the child arrives and leaves each day, from a given date | `ChildSchedules` | Planning staff (3.4); in Alberta also the hours a child is registered for | Staff |
+| Observations: what a child did or said, the learning goals it shows, a photo. One can be about several children | `Observations`, `ObservationChildren` | Portfolios (3.1) | Staff; once shared, the family of each child it is about, who read the text as written |
+| Serious occurrences (Ontario): what happened, what was done, each step with its note, the posted summary and the yearly analysis. The text can name children, parents or staff | `SeriousOccurrences`, `SeriousOccurrenceSteps`, `SeriousOccurrenceNotices`, `SeriousOccurrenceAnalyses` | Reporting to the ministry (s. 38) | The centre's managers |
+| Incidents to report (Alberta): the kind, such as an injury or an allegation of abuse, when it happened and when the centre knew, what happened, what was done, and each step with its reference number and note, such as who was told or that the police were. The text can name children, parents or staff | `ReportableIncidents`, `ReportableIncidentSteps` | Reporting to the province's licensing staff (Alta. Reg. 143/2008, Schedule 1, s. 7) and, from March 1, 2027, telling the police and families | The centre's managers |
+| Roll calls in an emergency: each person's name and room, and who accounted for them and when | `EmergencyRollCalls`, `EmergencyRollCallEntries` | Knowing that everyone is out (3.5) | The centre's staff |
+| The monthly claim (Alberta): hours added by hand for a child or an educator with the reason, and each claim as it was sent, with every child's and educator's name and hours and every educator's hourly wage | `ClaimHours`, `MonthlyClaims` | The affordability grant and the wage top-up (Alberta plan, task 11) | The centre's owner and directors |
+| Notices sent: which child's report, photos, supply alert or announcement went out, when, and to how many addresses | `ReportSends`, `PhotoEmailSends`, `SupplyAlertSends`, `Announcements`, `AnnouncementRecipients` | Not sending twice; showing that it went | Staff |
+
+An Alberta centre's **emergency records** (Alta. Reg. 143/2008, ss. 4(2), 22 and 24) have no table of
+their own. Each sheet is made when someone opens it, from the child's date of birth, contacts with
+their phone numbers, health alerts, immunization note and who must never be given the child. The
+printed sheet leaves the building, so the centre has to keep it safe.
 
 ### Families and other contacts
 
@@ -58,7 +84,7 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 | --- | --- | --- |
 | Full name, phone, email, relationship, guardian flag, emergency contact flag, pickup permission and note (including custody notes such as a court order), profile photo | `Contacts`, `ChildContacts` | Pickup safety, contact in an emergency |
 | Email choices | `Contacts` | Which emails a family gets |
-| Inquiries: child's name, date of birth, wanted start, days, parent's name, email and phone, notes, waitlist priority and reason for removal, the language of the form (English or French, 4.4) | `Inquiries` | The waitlist (s. 75.1); the language of the centre's emails to the family before they have an account |
+| Inquiries: child's name, date of birth, wanted start, days, parent's name, email and phone, notes, waitlist priority and reason for removal, the language of the form (English or French, 4.4), and in Alberta the kind of care | `Inquiries` | The waitlist (s. 75.1); the language of the centre's emails to the family before they have an account |
 | Offers of a place and the family's answer | `PlaceOffers` | Enrollment |
 | Signatures on the parent handbook and program statement: typed name, time, account | `DocumentAcknowledgements` | The centre's record that the family had it (s. 45) |
 
@@ -66,11 +92,19 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 
 | Information | Table | Purpose |
 | --- | --- | --- |
-| Staff: full name, phone, email, kind, qualification and its reference number (for example an RECE number), start and end dates, PIN hash | `Staff` | Ratios (qualified staff), tablet sign-in |
+| Staff: full name, phone, email, kind, qualification and its reference number (for example an RECE number), start and end dates, PIN hash. In Alberta also the certificate level, whether they take the supervisor's place and, for someone under 18, the day they turn 18 | `Staff` | Ratios (qualified staff), tablet sign-in |
+| Credentials: registration or certificate, first aid, record check and offence declaration, each with its dates, reference number and a note. No copy of the document is kept | `StaffCredentials` | What the regulation asks of each person (3.3; Alberta plan, task 7) |
+| Shifts, clock punches, their corrections with the reason, and requests for time off with a note, which may say why | `StaffShifts`, `TimePunches`, `TimePunchCorrections`, `TimeOffRequests` | Scheduling and hours worked (3.4) |
+| Hourly wage before the top-up, from a given day, and whether the person is on a salary (Alberta) | `StaffWages` | The province's monthly claim asks for it. Only the centre's owner and directors see it, on the claim |
+| Alaga's own support staff, and each session one opened in a customer's centre: who, which centre, why, from when until when | `SupportStaff`, `SupportSessions` | Support access the centre can see (4.5) |
 | Tablet unlocks, including wrong PINs | `TabletUnlocks` | Security |
 | Accounts: email, display name, password hash, passkeys, lockout state, roles, chosen language (English or French, 4.4) | ASP.NET Core Identity tables, `RoleAssignments` | Sign-in; the language of the app and of the emails sent to the person |
 | Sign-up requests: the organisation's name, the person's name and email, the link's hash, when it was asked and used. Belong to no organisation; deleted a week after they were made | `SignUpRequests` | Public sign-up (4.1), until the emailed link is opened |
 | Classroom tablets: name, secret hash, push ID | `ClassroomTablets` | Device registration, push notifications |
+
+Most tables also keep the name of the person who made the entry. In `PlannedActivities`,
+`MenuPublications`, `CentreDocuments`, `SafetyDrills`, `Hazards` and `HazardSteps` that is the only
+information about a person, unless someone types more into a note.
 
 ### The audit log
 
@@ -78,7 +112,8 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 and the values before and after. Files are recorded as their SHA-256 hash and size, not their
 content. The log is append-only: a database trigger refuses updates and deletes. Every personal
 value written anywhere above is therefore also kept in the log, and is never removed. **This is
-the main tension with retention and correction (section 6, risk R1).**
+the main tension with retention and correction (section 6, risk R1).** An educator's wage is in the
+log too; the Audit log page names the entry and leaves out the amount.
 
 ## 3. Where it is stored
 
@@ -88,7 +123,7 @@ the main tension with retention and correction (section 6, risk R1).**
 | Photos and profile photos | Files in `C:\ProgramData\Alaga\photos` on the same server, readable only by the site's app pool account, SYSTEM and administrators (`deploy/README.md`) | Same choice as the database |
 | Signed PDFs (incident reports, enrollment forms) and published documents | Inside the database | Same |
 | Database backups | Nightly, on the same server, seven kept; each is restored once to prove it works (`deploy/Backup-Alaga.ps1`). Photos aren't in the backup | Product plan: backups in Canada East |
-| The Android app on a classroom tablet | The day's room data, unsent check-ins and entries, and the centre's PIN hashes, encrypted with a key in the device's secure storage; Android backup is off for the app | Same |
+| The Android app on a classroom tablet | The day's room data, unsent check-ins and entries, and the centre's PIN hashes, encrypted with a key in the device's secure storage; Android backup is off for the app. In an Alberta centre the day's data includes the children's emergency records: date of birth, contacts with phone numbers, health needs, and who must never be given the child. The app uses its copy for at most 24 hours without a connection | Same |
 
 **The staging server's physical location and who can reach it should be written here (Ravni).**
 The product plan promises Canadian residency, so production hosting must keep every store and
@@ -102,11 +137,11 @@ backup in Canada.
 - **Links sent by email:** waitlist, offer and enrollment links carry a secret, and only its SHA-256 is stored. Photo links last 15 minutes and work only for the account they were made for.
 - **Files:** PDFs are served with `Cache-Control: private, no-store`, and only to the centre's staff or the child's family. Anyone else gets "not found".
 - **Push notifications:** they say only that a family wrote. No name or text goes through Google's servers.
-- **Append-only records:** incidents once signed, medication authorizations and doses, attendance, photo consents, published documents, signatures and immunization records can't be changed or deleted, even in the database.
+- **Append-only records:** incidents once signed, medication authorizations and doses, attendance, photo consents, published documents, signatures and immunization records can't be changed or deleted, even in the database. Nor can an Alberta centre's incidents and their steps, wages, hours added by hand and sent claims; the last two can only be marked as taken back.
+- **Support access:** Alaga's support staff see a centre's data only in a session they open with a reason, for an hour at most. The centre's owners, regional managers and directors are emailed at once and see a banner while it is open, and the audit log keeps the session and every change made in it (4.5).
 
 Not in place yet, from the product plan or the audit:
 
-- per-session support access with a reason the centre can see;
 - encryption at rest of the database and backups (SQL Server Express has no transparent data encryption; Azure SQL encrypts by default, **to confirm**);
 - the external security test (audit H8, before Milestone 1.8);
 - a breach response plan, terms of service, a privacy policy, a data processing agreement and cyber insurance (product plan: before the first pilot).
@@ -128,7 +163,7 @@ knowledge or a transfer assessment under the coming law, is for the lawyer (sect
 | # | Risk | Likelihood and impact | What would reduce it | Owner |
 | --- | --- | --- | --- | --- |
 | R1 | The audit log keeps every personal value forever, even after the record it describes has been corrected. A family asking for correction or deletion can't get it fully, and retention limits can't be met. | Certain; medium | Decide a retention period for each record type with the lawyer. Then either cap the log's age with a purge process outside the app that is itself logged, or keep IDs rather than values for personal fields. This needs a decision, because the log is append-only by design | Ravni, lawyer, then Claude |
-| R2 | No retention or deletion: children who leave, closed inquiries and staff who leave are kept indefinitely. Nothing in the app deletes a child. | Certain; medium | Retention rules per record type, based on the operator's obligations under O. Reg. 137/15 (the retention period wasn't checked here) and PIPEDA Principle 5. Then a scheduled archive or delete | Ravni, lawyer, then Claude |
+| R2 | No retention or deletion: children who leave, closed inquiries and staff who leave are kept indefinitely. Nothing in the app deletes a child. | Certain; medium | Retention rules per record type, based on the operator's obligations under O. Reg. 137/15 (the retention period wasn't checked here) and PIPEDA Principle 5. In Alberta, attendance is kept for two years (Alta. Reg. 143/2008), and a centre on the affordability grant keeps its claim records, attendance included, for six years after the grant agreement ends ([funding guide](https://open.alberta.ca/publications/alberta-child-care-affordability-grant-funding-guide), June 2026). Then a scheduled archive or delete | Ravni, lawyer, then Claude |
 | R3 | Health, custody and immunization information is sensitive, and children can't consent for themselves. | Certain; high impact if breached | Keep access by role as now. Add support-access logging. Consider showing families what the centre holds about their child (Principle 9) | Claude |
 | R4 | Staging holds demo data only, but if real data reaches it, it sits on one server with backups on the same disk, unencrypted, and photos aren't backed up. | Low while demo-only; high if real | Keep real data off staging. Production hosting with encryption at rest and off-site backups in Canada | Ravni |
 | R5 | Email carries children's information to an email provider and to inboxes outside the centre's control. | Certain; medium | Choose a provider that stores data in Canada, or say where in the privacy policy. Keep emails short and link back to the app for details. Families can already turn most emails off | Ravni |
@@ -136,6 +171,7 @@ knowledge or a transfer assessment under the coming law, is for the lawyer (sect
 | R7 | Photos of several children: one family's consent doesn't cover the others. | Medium; high | Already: a photo is shared only when every pictured child has consent. Face recognition is deliberately not built | — |
 | R8 | The temporary Firebase key was shared in chat. | Happened; medium | Revoke it and make a new one kept only on the server (Waiting on Ravni) | Ravni |
 | R9 | No breach plan, privacy policy or data processing agreement yet. | Certain; high before a pilot | Write them before Milestone 1.8 (product plan) | Ravni, lawyer |
+| R10 | An Alberta centre's emergency records leave the building on paper, and stay on the tablet for use without a connection. A lost sheet or tablet would show families' phone numbers and custody notes. | Low; high | Already: the tablet's copy is encrypted, needs a staff PIN and is used for 24 hours at most, and a lost tablet can be revoked. The centre has to look after the printed sheets | Ravni to tell pilot centres |
 
 ## 7. Families' and staff's rights
 
@@ -152,9 +188,11 @@ knowledge or a transfer assessment under the coming law, is for the lawyer (sect
 4. Are cross-border transfers involved (email provider, Firebase, GitHub-hosted CI that uses only test data)? What notice or assessment do they need under PIPEDA and Bill C-36?
 5. What consents should the enrollment forms collect beyond photos and skin products (for example, email delivery of reports)? Who may consent for a child with two guardians under a custody order?
 6. What must the data processing agreement with operators and the privacy policy for families say about the items above?
+7. For an Alberta centre whose records are kept in Ontario: does Alberta's PIPA apply, PIPEDA, or both, to the centre and to Alaga? Does it cover educators' wages and record checks? What must the centre's privacy policy say about tablet notifications that pass through Google?
 
 ## 9. Keeping this up to date
 
-Each new table that holds personal information adds a row to section 2 in the same pull request.
+Each new table that holds personal information adds a row to section 2 in the same pull request;
+`PrivacyAssessmentTests` fails when a table is neither named here nor listed there as holding none.
 A new subprocessor adds a row to section 5. Risks are closed by changing their row, not by
 deleting it.

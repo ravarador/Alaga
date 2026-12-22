@@ -100,6 +100,8 @@ public class CalgaryDemoDataTests
         // One more than one educator may have (s. 27(1): 1 to 6), so the walk-through can see the tablet warn.
         Assert.Equal(7, Demo.Children.Count(c => c.Room == Demo.Foxes));
         Assert.Equal(["Fatima"], Demo.Children.Where(c => c.Emergency is null).Select(c => c.FirstName));
+        // Someone to call when no parent can be reached (EmergencyRecordRules), so never a parent.
+        Assert.Empty(Demo.Children.Where(c => c.Emergency?.Is is "Mother" or "Father").Select(c => c.FirstName));
     }
 
     [Theory]
