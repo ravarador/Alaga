@@ -1,5 +1,7 @@
 body {
     margin: 0;
+    /* A long email address breaks rather than making the page wider than a phone. */
+    overflow-wrap: break-word;
 }
 
 h1:focus {

@@ -39,6 +39,11 @@ td.number {
     text-align: right;
 }
 
+/* An amount stays on one line, in French with its dollar sign after it. */
+td.number {
+    white-space: nowrap;
+}
+
 .muted,
 .optional {
     color: #59636e;
@@ -50,6 +55,7 @@ td.number {
 
 .band {
     display: block;
+    white-space: normal;
 }
 
 .notice {

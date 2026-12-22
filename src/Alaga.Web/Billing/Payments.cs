@@ -101,6 +101,26 @@ public sealed record FamilyAccount(Guid ContactId, string Name, IReadOnlyList<st
     }
 }
 
+/// <summary>What the families of a centre owe it in all. One family's credit isn't set against what another owes.</summary>
+/// <param name="Overdue">How much of it should have been paid by now.</param>
+public sealed record CentreBalance(decimal Owed, decimal Overdue)
+{
+    public static CentreBalance Of(IEnumerable<FamilyAccount> accounts)
+    {
+        List<FamilyAccount> owing = [.. accounts.Where(a => a.Balance > 0)];
+        return new CentreBalance(owing.Sum(a => a.Balance), owing.Sum(a => a.Overdue));
+    }
+
+    /// <summary>"$842.50 owed, $516.25 of it overdue".</summary>
+    public string Text => this switch
+    {
+        { Owed: 0 } => Words.Of("Nothing owed"),
+        { Overdue: 0 } => Words.Of("{0} owed", Money.Format(Owed)),
+        _ when Overdue >= Owed => Words.Of("{0} overdue", Money.Format(Owed)),
+        _ => Words.Of("{0} owed, {1} of it overdue", Money.Format(Owed), Money.Format(Overdue)),
+    };
+}
+
 /// <summary>
 /// Sets what a person paid against their invoices at a centre (Alberta plan, task 15). The oldest invoice is
 /// paid first, by the day to pay it by, and credit invoices are used up before money is. What is left over

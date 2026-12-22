@@ -4,7 +4,9 @@ using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Web.Billing;
 using Alaga.Web.Children;
+using Alaga.Web.Dashboard;
 using Alaga.Web.Identity;
+using Alaga.Web.Inspection;
 using Alaga.Web.Photos;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -120,6 +122,33 @@ public partial class BillingDatabaseTests
         Assert.DoesNotContain(lines, l => l.Contains("300", StringComparison.Ordinal) || l.Contains("23.75", StringComparison.Ordinal) || l.Contains("FamilyPayment", StringComparison.Ordinal));
         Assert.Contains($"{maya.FirstName} {maya.LastName}", (await payments.SheetAsync(place.Main.Id))!.Accounts.Single(a => a.ContactId == ana).Label, StringComparison.Ordinal);
         Assert.Equal("Ravi Patel owes $652.50, $326.25 of it overdue since January 1, 2027.", (await payments.AccountAsync(place.Main.Id, ravi))!.Account.Text);
+    }
+
+    /// <summary>The page that compares the centres of an organisation (Milestone 4.3, task 2) has what each one's families owe.</summary>
+    [Fact]
+    public async Task TheCentresSideBySide_SayWhatTheirFamiliesOwe()
+    {
+        var (place, _, _, ana, ravi) = await SavedFamiliesAsync("Payments compared");
+        async Task<List<(string Name, string? Balance, bool CanOpenPayments)>> SeenByAsync(ClaimsPrincipal user)
+        {
+            var (database, person) = (new SignedInDatabase(fixture, user), new CurrentUser { User = user });
+            var clock = new SteppingTime(Jan4);
+            return [.. (await new OrganisationDashboardService(database, person, clock, new InspectionService(database, person, clock)).CentresAsync())
+                .Select(c => (c.Name, c.Balance?.Text, c.CanOpenPayments))];
+        }
+        var (main, toronto, west) = (place.Main.Name, place.Toronto.Name, place.West.Name);
+        Assert.Equal([(main, "$652.50 overdue", true), (toronto, null, true), (west, "Nothing owed", true)], await SeenByAsync(Owner(place)));
+
+        // Ana pays too much, which isn't set against what Ravi owes. Then February's invoices are sent.
+        Assert.Empty(await Payments(Director(place)).AddAsync(place.Main.Id, Paid(ana, 400)));
+        Assert.Empty(await Payments(Director(place)).AddAsync(place.Main.Id, Paid(ravi, 100)));
+        Assert.Equal("$226.25 overdue", (await SeenByAsync(Owner(place)))[0].Balance);
+        var invoices = Invoices(Director(place), today: Jan4);
+        Assert.Equal(2, (await invoices.SendAsync(place.Main.Id, February, February, All((await invoices.MonthAsync(place.Main.Id, February))!))).Sent);
+
+        // A regional manager compares the centres they look after, but has no billing.
+        var regional = SignedInDatabase.Person(place.Organisation.Id, Role.RegionalManager, place.Main.Id);
+        Assert.Equal([(main, "$805.00 owed, $226.25 of it overdue", false)], await SeenByAsync(regional));
     }
 
     [Fact]

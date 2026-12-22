@@ -8,6 +8,7 @@ using Alaga.Web.Classroom;
 using Alaga.Web.Dashboard;
 using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
+using Billing = Alaga.Data.Demo.CalgaryDemoBilling;
 using Demo = Alaga.Data.Demo.CalgaryDemoData;
 
 namespace Alaga.UnitTests;
@@ -59,6 +60,7 @@ public class CalgaryDemoDataTests
     {
         var made = new DateOnly(2026, 12, 22);
         var days = Filled(made);
+        DateOnly[] months = [new(2026, 11, 1), new(2026, 12, 1), new(2027, 1, 1)];
         var ids = Demo.Rooms.Select(r => r.Id)
             .Concat(Demo.Children.SelectMany(c => new[]
             {
@@ -75,6 +77,10 @@ public class CalgaryDemoDataTests
             .Concat(days.SelectMany(d => Demo.PlannedOn(d, made).Select(p => p.Id)))
             .Concat(days.SelectMany(d => Demo.ReportOn(d, made).Select(e => e.Id).Append(Demo.ReportSentId(d, Demo.Poppy))))
             .Concat(days.Select(Demo.DrillId))
+            .Concat(Billing.Fees.SelectMany(f => new[] { f.Id, f.PriceId })).Concat(Billing.Billings.Select(b => b.Id)).Concat(Billing.HotLunches.Select(Billing.HotLunchId))
+            .Append(Billing.ZainabSubsidyId).Concat(Billing.Trips(made).Select(t => t.Id))
+            .Concat(months.SelectMany(m => Demo.Children.SelectMany(c =>
+                Billing.BillOf(c, m, made).Select((_, i) => Billing.InvoiceLineId(c, m, i + 1)).Append(Billing.InvoiceId(c, m)).Concat(Billing.PaymentOf(c, m, made) is { } paid ? [paid.Id] : []))))
             .ToList();
 
         Assert.True(ids.Count > 3000, $"Only {ids.Count} ids were compared.");

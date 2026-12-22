@@ -19,7 +19,7 @@ DESCRIPTION = ('Alaga is childcare management software for licensed Ontario cent
                'daily reports, family messaging, CWELCC billing and licensing records, in one app.')
 # A page about something else has its own.
 DESCRIPTIONS = {'alberta.html': ('Alaga checks an Alberta centre by Alta. Reg. 143/2008: ratios for daycare, out-of-school care and '
-                                 'preschool care, who must be on duty, emergency records, incident reports and the monthly claim.')}
+                                 'preschool care, who must be on duty, emergency records, incident reports, the monthly claim and each family\'s invoice.')}
 NAV = [('index.html', 'Product'), ('day.html', 'A day in the app'), ('rules.html', 'Ontario rules'), ('alberta.html', 'Alberta rules'), ('billing.html', 'Billing'), ('start.html', 'Getting started')]
 # The web app serves each page at a clean address.
 WEB_PATHS = {'index.html': '/', 'day.html': '/day', 'rules.html': '/rules', 'alberta.html': '/alberta', 'billing.html': '/billing', 'start.html': '/start'}

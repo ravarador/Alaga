@@ -60,6 +60,7 @@
 
 .drafts p {
     margin: 0;
+    overflow-wrap: anywhere;
 }
 
 .draft-head {
@@ -104,9 +105,22 @@ td {
     vertical-align: top;
 }
 
+/* So that four columns fit on a phone. */
+@media (max-width: 30rem) {
+    th,
+    td {
+        padding: 0.4rem 0.35rem;
+    }
+}
+
 th.number,
 td.number {
     text-align: right;
+}
+
+/* An amount stays on one line, in French with its dollar sign after it. */
+td.number {
+    white-space: nowrap;
 }
 
 .muted {
@@ -119,6 +133,7 @@ td.number {
 
 .band {
     display: block;
+    white-space: normal;
 }
 
 tr.cancelled td {

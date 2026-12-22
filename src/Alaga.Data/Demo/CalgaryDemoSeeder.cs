@@ -10,14 +10,17 @@ namespace Alaga.Data.Demo;
 /// Adds <see cref="CalgaryDemoData"/> to a centre <see cref="DemoDataSeeder"/> has made. Like the rest
 /// of the demo data it only adds what is missing, by id, and never changes or removes anything. Each
 /// start also fills the open days since the first of last month that have no attendance and no punches
-/// at all, and the weeks from then to next week that have no shift, so the demo has a full month to
-/// show whenever it is opened. A day someone used the centre on is left as they left it.
+/// at all, the weeks from then to next week that have no shift, and the invoices of last month and this
+/// one when there are none, so the demo has a full month to show whenever it is opened. A day or a month
+/// someone used the centre in is left as they left it.
 /// </summary>
 internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProvider)
 {
     private const string RecordedBy = "Demo data";
 
     private const string Director = "Calgary Director";
+
+    private const string Owner = "Calgary Owner";
 
     private static readonly Guid Organisation = CalgaryDemoData.OrganisationId;
 
@@ -45,6 +48,7 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         await SeedSafetyAsync(madeOn, today, At, cancellationToken);
         await SeedScheduleAsync(madeOn, today, now, cancellationToken);
         await SeedDaysAsync(madeOn, today, At, cancellationToken);
+        await SeedBillingAsync(centre, today, now, At, cancellationToken);
     }
 
     /// <summary>The rooms, the children in them, the people on each child's file, and what the centre knows about each child.</summary>
@@ -320,6 +324,116 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
                 SentAtUtc = at(day, DemoData.ClosesAt), IsScheduled = true, EntryCount = r.Count(), EmailCount = 1,
             }));
         }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The price list, what each family is billed, and the invoices of last month and this one with what was
+    /// paid. A centre whose price list somebody made by hand is left as it is, and so is a month that has an
+    /// invoice.
+    /// </summary>
+    private async Task SeedBillingAsync(Centre centre, DateOnly today, DateTimeOffset now, Func<DateOnly, TimeOnly, DateTimeOffset> at, CancellationToken cancellationToken)
+    {
+        var fees = await db.CentreFees.Where(f => f.CentreId == Centre).ToDictionaryAsync(f => f.Id, f => f.RecordedAtUtc, cancellationToken);
+        var isThere = fees.TryGetValue(CalgaryDemoBilling.FullTime.Id, out var recordedAt);
+        if (!isThere && fees.Count > 0)
+        {
+            return;
+        }
+        // Not from the day the centre was made: one from before Alaga had invoices would have the first month's too late.
+        var madeOn = isThere ? CentreTime.DayAt(recordedAt, centre.TimeZoneId) : today;
+        var lastMonth = CalgaryDemoData.LastMonth(madeOn);
+        if (string.IsNullOrWhiteSpace(centre.HowToPay))
+        {
+            centre.HowToPay = CalgaryDemoBilling.HowToPay;
+        }
+        await AddMissingAsync(CalgaryDemoBilling.Fees.Select(f =>
+        {
+            var fee = new CentreFee
+            {
+                Id = f.Id, OrganisationId = Organisation, CentreId = Centre, Kind = f.Kind, Name = f.Name, IsEachTime = f.IsEachTime, RecordedAtUtc = now, RecordedByName = RecordedBy,
+            };
+            fee.Prices.Add(new FeePrice
+            {
+                Id = f.PriceId, OrganisationId = Organisation, FeeId = f.Id, StartsOn = lastMonth, Amount = f.Price, RecordedAtUtc = now, RecordedByName = RecordedBy,
+            });
+            return fee;
+        }), cancellationToken);
+        await AddMissingAsync(CalgaryDemoBilling.Billings.Select(b => new ChildBilling
+        {
+            Id = b.Id, OrganisationId = Organisation, CentreId = Centre, ChildId = b.Child.Id, StartsOn = lastMonth, FeeId = b.Fee?.Id, OwnAmount = b.OwnAmount,
+            Reason = b.Reason, RecordedAtUtc = now, RecordedByName = RecordedBy,
+        }), cancellationToken);
+        await AddMissingAsync(CalgaryDemoBilling.HotLunches.Select(c => new ServiceChoice
+        {
+            Id = CalgaryDemoBilling.HotLunchId(c), OrganisationId = Organisation, ChildId = c.Id, FeeId = CalgaryDemoBilling.HotLunch.Id, FirstMonth = lastMonth,
+            AgreedByName = c.Guardian.Name, AgreedOn = lastMonth.AddDays(-12), RecordedAtUtc = now, RecordedByName = RecordedBy,
+        }), cancellationToken);
+        await AddMissingAsync(
+        [
+            new ChildSubsidy
+            {
+                Id = CalgaryDemoBilling.ZainabSubsidyId, OrganisationId = Organisation, ChildId = CalgaryDemoData.Zainab.Id, FirstMonth = lastMonth,
+                LastMonth = lastMonth.AddMonths(CalgaryDemoBilling.ZainabSubsidyMonths - 1), Amount = CalgaryDemoBilling.ZainabSubsidy,
+                Reference = CalgaryDemoBilling.ZainabSubsidyReference, RecordedAtUtc = now, RecordedByName = RecordedBy,
+            },
+        ], cancellationToken);
+        await AddMissingAsync(CalgaryDemoBilling.Trips(madeOn).Select(t => new ChildCharge
+        {
+            Id = t.Id, OrganisationId = Organisation, CentreId = Centre, ChildId = t.Child.Id, Kind = ChargeKind.Service, FeeId = CalgaryDemoBilling.FieldTrip.Id,
+            Note = t.Note, ChargedOn = t.On, Amount = CalgaryDemoBilling.FieldTrip.Price, AgreedByName = t.Child.Guardian.Name, AgreedOn = t.AgreedOn,
+            RecordedAtUtc = now, RecordedByName = RecordedBy,
+        }), cancellationToken);
+        await SeedInvoicesAsync(centre, madeOn, today, at, cancellationToken);
+    }
+
+    /// <summary>
+    /// The invoices of last month and this one, when there are none for the month, numbered on from the
+    /// centre's last by who pays. The demo parent's went out by email; nobody else has an address.
+    /// </summary>
+    private async Task SeedInvoicesAsync(Centre centre, DateOnly madeOn, DateOnly today, Func<DateOnly, TimeOnly, DateTimeOffset> at, CancellationToken cancellationToken)
+    {
+        var last = CalgaryDemoData.LastMonth(today);
+        var billed = await db.Invoices.Where(i => i.CentreId == Centre && i.Month >= last).Select(i => i.Month).Distinct().ToListAsync(cancellationToken);
+        var number = await db.Invoices.Where(i => i.CentreId == Centre).MaxAsync(i => (int?)i.Number, cancellationToken) ?? 0;
+        var parentEmail = CalgaryDemoData.Logins.Single(l => l.Role == Role.Parent).Email;
+        foreach (var month in new[] { last, last.AddMonths(1) }.Except(billed))
+        {
+            var issuedOn = CalgaryDemoBilling.IssuedOn(month);
+            foreach (var child in CalgaryDemoData.Children.OrderBy(c => c.Guardian.Name, StringComparer.Ordinal))
+            {
+                var lines = CalgaryDemoBilling.BillOf(child, month, madeOn);
+                if (lines.Count == 0)
+                {
+                    continue;
+                }
+                var isEmailed = child == CalgaryDemoData.Poppy;
+                var invoice = new Invoice
+                {
+                    Id = CalgaryDemoBilling.InvoiceId(child, month), OrganisationId = Organisation, CentreId = Centre, Number = ++number, Month = month,
+                    PayerContactId = child.GuardianId, PayerName = child.Guardian.Name, CentreName = centre.Name, HowToPay = centre.HowToPay, IssuedOn = issuedOn,
+                    DueOn = month, Total = lines.Sum(l => l.Amount), IssuedAtUtc = at(issuedOn, new(16, 10)), IssuedByName = Owner,
+                    EmailedAtUtc = isEmailed ? at(issuedOn, new(16, 11)) : null, EmailedTo = isEmailed ? parentEmail : null,
+                };
+                invoice.Lines.AddRange(lines.Select((line, i) => new InvoiceLine
+                {
+                    Id = CalgaryDemoBilling.InvoiceLineId(child, month, i + 1), OrganisationId = Organisation, InvoiceId = invoice.Id, Position = i + 1,
+                    ChildId = child.Id, ChildName = $"{child.FirstName} {child.LastName}", Kind = line.Kind, Fee = line.Fee?.Kind, Name = line.Fee?.Name,
+                    Charge = line.Trip is null ? null : ChargeKind.Service, Note = line.Trip?.Note, ChargedOn = line.Trip?.On, ChargeId = line.Trip?.Id,
+                    Amount = line.Amount, BilledFor = InvoiceLine.KeyOf(line.Kind, Centre, child.Id, month, line.ChoiceId, line.Trip?.Id),
+                }));
+                db.Invoices.Add(invoice);
+                if (CalgaryDemoBilling.PaymentOf(child, month, madeOn) is { } payment)
+                {
+                    db.FamilyPayments.Add(new FamilyPayment
+                    {
+                        Id = payment.Id, OrganisationId = Organisation, CentreId = Centre, PayerContactId = child.GuardianId, PaidOn = payment.PaidOn, Method = payment.Method,
+                        Amount = payment.Amount, Reference = payment.Reference, RecordedAtUtc = at(payment.PaidOn, new(17, 20)), RecordedByName = Owner,
+                    });
+                }
+            }
+        }
+        // Together, so that no month is left with invoices and without what was paid.
         await db.SaveChangesAsync(cancellationToken);
     }
 

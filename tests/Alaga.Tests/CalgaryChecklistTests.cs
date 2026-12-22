@@ -1,22 +1,26 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Alaga.Data.Demo;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Ratios;
+using Alaga.Web.Billing;
 using Alaga.Web.Planner;
 using Alaga.Web.Safety;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 using UglyToad.PdfPig;
+using Billing = Alaga.Data.Demo.CalgaryDemoBilling;
 using Demo = Alaga.Data.Demo.CalgaryDemoData;
 
 namespace Alaga.Tests;
 
 /// <summary>
-/// Alberta plan, task 10: the Alberta checklist in a real browser, on the demo centre in Calgary as it
-/// starts, with nothing set up first. The office finds the things left to follow up, next week's schedule
-/// has its one gap, a tablet warns at the seventh child in Foxes, the demo parent reads Poppy's day, and the
-/// Ontario demo's owner sees none of it.
+/// Alberta plan, tasks 10 and 17: the Alberta checklist in a real browser, on the demo centre in Calgary as
+/// it starts, with nothing set up first. The office finds the things left to follow up, next week's schedule
+/// has its one gap, a tablet warns at the seventh child in Foxes, the owner sees who owes and sends next
+/// month's invoice, the demo parent reads Poppy's day and that invoice, and the Ontario demo's owner sees
+/// none of it.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class CalgaryChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -186,6 +190,68 @@ public class CalgaryChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
                 await Assertions.Expect(again.GetByTestId("demo-clock-status")).ToHaveTextAsync("The clock shows the real time again.");
             }
         }
+    }
+
+    [Fact]
+    public async Task TheOwner_SeesWhoOwes_AndSendsNextMonthsInvoice_WhichTheParentReads()
+    {
+        var made = await MadeOnAsync();
+        var month = new DateOnly(made.Year, made.Month, 1);
+        var next = month.AddMonths(1);
+        static string Text(DateOnly month) => month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        string TotalOf(DateOnly month) => Money.Format(Demo.Children.Sum(c => Billing.BillOf(c, month, made).Sum(l => l.Amount)));
+        var page = await SignedInAsync("owner@calgary.alaga.test");
+
+        // Daycare's fees are at the province's limits, and the centre's own are beside them.
+        await OpenAsync(page, "/app/billing/fees");
+        await Assertions.Expect(page.GetByTestId("fees-daycare").GetByTestId("fee-price")).ToHaveTextAsync(["$326.25", "$230.00", "$150.00"]);
+        await Assertions.Expect(page.GetByTestId("fees-services").GetByTestId("fee-title")).ToHaveTextAsync(["Field trip", "Hot lunch"]);
+
+        // This month's invoices went out, but for a child whose fee nobody has chosen.
+        await OpenAsync(page, $"/app/billing/invoices?month={Text(month)}");
+        await Assertions.Expect(page.GetByTestId("unbilled").GetByRole(AriaRole.Listitem)).ToHaveTextAsync(
+            ["Dylan Price: The price list has several fees for: Out-of-school care. Choose theirs."]);
+        await Assertions.Expect(page.GetByTestId("nothing-to-send")).ToHaveTextAsync("Every invoice for this month was sent.");
+        await Assertions.Expect(page.GetByTestId("sent-summary")).ToContainTextAsync($"24 invoices, {TotalOf(month)} in all. Still owed: $516.25.");
+        await Assertions.Expect(page.GetByTestId("changed")).ToHaveCountAsync(0);
+
+        // Two families owe, as the page of the owner's centres says, and one has a credit.
+        await OpenAsync(page, "/app/overview");
+        await Assertions.Expect(page.GetByTestId("overview-balance")).ToHaveTextAsync(new Regex(@"^\s*\$516\.25 (owed|overdue)\s*$"));
+        await page.GetByTestId("overview-balance").GetByRole(AriaRole.Link).ClickAsync();
+        await Assertions.Expect(page.GetByTestId("payments-heading")).ToHaveTextAsync("Prairie Sky Calgary");
+        await Assertions.Expect(page.GetByTestId("owed-summary")).ToContainTextAsync("2 people owe $516.25 in all");
+        await Assertions.Expect(page.GetByTestId("owing").Nth(0)).ToContainTextAsync("Elisa Conti");
+        await Assertions.Expect(page.GetByTestId("owing").Nth(0)).ToContainTextAsync("$345.00");
+        await Assertions.Expect(page.GetByTestId("owing").Nth(1)).ToContainTextAsync("Kate Fletcher");
+        await Assertions.Expect(page.GetByTestId("owing").Nth(1)).ToContainTextAsync("$171.25");
+        await Assertions.Expect(page.GetByTestId("owe-nothing").GetByRole(AriaRole.Listitem, new() { IncludeHidden = true }).First).ToHaveTextAsync("Hodan Osman (Zainab Osman), credit of $10.00");
+
+        // Next month's are still to send, two with a trip on them. The demo parent's goes by email.
+        await OpenAsync(page, $"/app/billing/invoices?month={Text(next)}");
+        await Assertions.Expect(page.GetByTestId("to-send-summary")).ToHaveTextAsync($"24 invoices, {TotalOf(next)} in all. 23 go to people with no email on file, so you print them.");
+        await Assertions.Expect(page.GetByTestId("draft").Filter(new() { HasText = "Kate Fletcher" }).GetByTestId("invoice-line")).ToHaveTextAsync(
+            ["Full time: 100 hours a month or more $326.25", "Hot lunch $45.00", $"Field trip: Puppet theatre, {Long(Billing.Trips(made).Single(t => t.Child == Demo.Rowan).On)} $18.50"], new() { UseInnerText = true });
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send Calgary Parent's invoice" }).ClickAsync();
+        await Assertions.Expect(page.GetByTestId("send-question")).ToHaveTextAsync($"Email Calgary Parent an invoice of $371.25, to pay by {Long(next)}?");
+        await page.GetByTestId("confirm-send").ClickAsync();
+        await Assertions.Expect(page.GetByTestId("invoices-status")).ToHaveTextAsync("Sent 1 invoice, by email.");
+
+        var parent = await SignedInAsync("parent@calgary.alaga.test");
+        await parent.GotoAsync(WebUrl("/app/family"));
+        await Assertions.Expect(parent.GetByTestId("family-invoices")).ToHaveTextAsync($"Invoices: You owe $371.25, to pay by {Long(next)}.");
+        await parent.GetByTestId("family-invoices").GetByRole(AriaRole.Link).ClickAsync();
+        await Assertions.Expect(parent.GetByTestId("family-how-to-pay")).ToContainTextAsync("pay@prairiesky.example");
+        await Assertions.Expect(parent.GetByTestId("family-invoice")).ToHaveCountAsync(3);
+        await Assertions.Expect(parent.GetByTestId("family-invoice").First).ToContainTextAsync($"Pay by {Long(next)}");
+        await Assertions.Expect(parent.GetByTestId("family-invoice").Filter(new() { HasText = "Paid" })).ToHaveCountAsync(2);
+        await Assertions.Expect(parent.GetByTestId("family-payment")).ToHaveCountAsync(2);
+        await parent.GetByTestId("family-invoice").First.GetByRole(AriaRole.Link).ClickAsync();
+        var pdf = await PdfTextAsync(parent, "/" + await parent.GetByTestId("family-invoice-pdf").GetAttributeAsync("href"));
+        Assert.Contains("Poppy Lindgren", pdf);
+        Assert.Contains("Hot lunch $45.00", pdf);
+        Assert.Contains("To pay $371.25", pdf);
+        Assert.Contains("403-555-0190", pdf);
     }
 
     [Fact]

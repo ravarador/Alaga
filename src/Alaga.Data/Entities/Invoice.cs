@@ -1,3 +1,4 @@
+using System.Globalization;
 using Alaga.Data.Tenancy;
 
 namespace Alaga.Data.Entities;
@@ -115,6 +116,23 @@ public class InvoiceLine : ITenantOwned
     /// unique, and cleared when the invoice is cancelled so that a new one can bill it.
     /// </summary>
     public string? BilledFor { get; set; }
+
+    /// <summary>
+    /// What a line bills, for <see cref="BilledFor"/>: a service by the month, a one-time charge, or a child's
+    /// care, grant or subsidy at a centre. A child who moves in the middle of a month has care at two.
+    /// </summary>
+    /// <param name="choiceId">For a service, the family's choice of it.</param>
+    /// <param name="chargeId">For a one-time charge, which it is.</param>
+    public static string KeyOf(BillLineKind kind, Guid centreId, Guid childId, DateOnly month, Guid? choiceId = null, Guid? chargeId = null)
+    {
+        var of = month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        return kind switch
+        {
+            BillLineKind.Service => $"service:{choiceId:N}:{of}",
+            BillLineKind.Charge => $"charge:{chargeId:N}",
+            _ => $"{kind.ToString().ToLowerInvariant()}:{centreId:N}:{childId:N}:{of}",
+        };
+    }
 }
 
 /// <summary>What a line of a bill is.</summary>

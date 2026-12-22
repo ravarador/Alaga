@@ -1,6 +1,7 @@
 using Alaga.Data;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
+using Alaga.Web.Billing;
 using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
 using Alaga.Web.Inspection;
@@ -10,10 +11,13 @@ using Microsoft.EntityFrameworkCore;
 namespace Alaga.Web.Dashboard;
 
 /// <summary>One centre's line on the organisation dashboard.</summary>
+/// <param name="Balance">What its families owe, or null in a province where Alaga makes no invoices yet.</param>
+/// <param name="CanOpenPayments">Whether the person may see who owes it: a regional manager has no billing.</param>
 public sealed record CentreOverview(
     Guid CentreId, string Name, DateOnly Today, DateOnly MonthStart,
     int Enrolled, int StartingLater, int LicensedPlaces,
-    RatioCompliance Ratio, int StaffChecks, int InspectionGaps)
+    RatioCompliance Ratio, int StaffChecks, int InspectionGaps,
+    CentreBalance? Balance, bool CanOpenPayments)
 {
     /// <summary>"12 of 15 places", or "No rooms yet".</summary>
     public string PlacesText => LicensedPlaces == 0
@@ -26,7 +30,8 @@ public sealed record CentreOverview(
 /// side. Enrollment: children who have started, against the rooms' licensed places, and those
 /// still to start. Ratios: this month to now, from the attendance kept (<see cref="RatioHistory"/>).
 /// Staff checks missing or expired today, and everything the inspection dashboard finds in the 30
-/// days to today. Balances come with invoicing (Milestone 2.2). Nothing is stored.
+/// days to today. Balances: what the families of an Alberta centre owe today; Ontario's come with its
+/// invoicing (Milestone 2.2). Nothing is stored.
 /// </summary>
 public sealed class OrganisationDashboardService(
     IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, InspectionService inspection)
@@ -58,7 +63,9 @@ public sealed class OrganisationDashboardService(
             lines.Add(new CentreOverview(
                 centre.Id, centre.Name, today, monthStart,
                 enrolled, children.Count - enrolled, rooms.Sum(r => r.LicensedCapacity),
-                ratio, gaps is null ? 0 : gaps.Credentials.Sum(c => c.Flagged.Count) + gaps.Staffing.Count, gaps?.Count ?? 0));
+                ratio, gaps is null ? 0 : gaps.Credentials.Sum(c => c.Flagged.Count) + gaps.Staffing.Count, gaps?.Count ?? 0,
+                BillingAccess.AppliesIn(centre.Province) ? await BillingData.BalanceAsync(db, centre.Id, today, cancellationToken) : null,
+                BillingAccess.CanOpen(currentUser.User, centre.Id)));
         }
         return lines;
     }

@@ -73,9 +73,11 @@ ul.error {
     padding-left: 1.75rem;
 }
 
+/* One of them has an email address in it, which can be long. */
 button {
     font: inherit;
     font-weight: 600;
+    overflow-wrap: anywhere;
     padding: 0.35rem 0.8rem;
     border: 1px solid #0f5e5a;
     border-radius: 6px;

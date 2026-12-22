@@ -53,9 +53,9 @@ public partial class BillingScreenTests
         await Assertions.Expect(page.GetByTestId("family-invoice")).ToHaveTextAsync([$"Invoice 1, {month} $326.25 Paid"], new() { UseInnerText = true });
         await Assertions.Expect(page.GetByTestId("family-payment")).ToHaveTextAsync([$"{ClaimCalendar.Day(today)} $376.25 E-transfer, CA3x7"], new() { UseInnerText = true });
 
-        // On a phone nothing is wider than the page.
+        // On a phone nothing is wider than the screen, the app's header included.
         await page.SetViewportSizeAsync(390, 844);
-        Assert.True(await page.EvaluateAsync<bool>("() => { const main = document.querySelector('main'); return main.scrollWidth <= main.clientWidth; }"));
+        Assert.True(await page.EvaluateAsync<bool>("() => document.documentElement.scrollWidth <= innerWidth"));
 
         // Her invoice, and its PDF, which no shared cache may keep.
         await page.GetByTestId("family-invoice").GetByRole(AriaRole.Link).ClickAsync();

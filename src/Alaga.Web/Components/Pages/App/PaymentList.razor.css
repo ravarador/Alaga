@@ -24,12 +24,18 @@ td.number {
     text-align: right;
 }
 
+/* An amount stays on one line, in French with its dollar sign after it. */
+td.number {
+    white-space: nowrap;
+}
+
 .muted {
     color: #59636e;
 }
 
 .band {
     display: block;
+    white-space: normal;
 }
 
 /* The button beside the rest, and under it on a phone. */

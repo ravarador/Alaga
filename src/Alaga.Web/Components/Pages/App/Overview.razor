@@ -55,7 +55,20 @@ else
                             <a href="@($"/app/inspection?centre={centre.CentreId}")" class="warn">@centre.InspectionGaps</a>
                         }
                     </td>
-                    <td class="muted" data-testid="overview-balance">@L["With invoicing"]</td>
+                    <td data-testid="overview-balance">
+                        @if (centre.Balance is not { } balance)
+                        {
+                            <span class="muted">@L["With invoicing"]</span>
+                        }
+                        else if (balance.Owed > 0 && centre.CanOpenPayments)
+                        {
+                            <a href="@($"/app/billing/payments?centre={centre.CentreId}")" class="@(balance.Overdue > 0 ? "warn" : "")">@balance.Text</a>
+                        }
+                        else
+                        {
+                            <span class="@(balance.Overdue > 0 ? "warn" : "")">@balance.Text</span>
+                        }
+                    </td>
                 </tr>
             }
         </tbody>

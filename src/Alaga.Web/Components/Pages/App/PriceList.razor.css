@@ -61,6 +61,14 @@ td {
     vertical-align: top;
 }
 
+/* So that four columns fit on a phone. */
+@media (max-width: 30rem) {
+    th,
+    td {
+        padding: 0.4rem 0.35rem;
+    }
+}
+
 th.number,
 td.number {
     text-align: right;
@@ -152,4 +160,10 @@ button.secondary {
 button:disabled {
     opacity: 0.6;
     cursor: default;
+}
+
+@media (max-width: 30rem) {
+    td button {
+        padding: 0.35rem 0.6rem;
+    }
 }

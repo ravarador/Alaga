@@ -4,16 +4,23 @@ using Alaga.Data.Demo;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Ratios;
+using Alaga.Web.Billing;
+using Alaga.Web.Claims;
+using Alaga.Web.Email;
+using Alaga.Web.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Billing = Alaga.Data.Demo.CalgaryDemoBilling;
 using Demo = Alaga.Data.Demo.CalgaryDemoData;
 
 namespace Alaga.Tests;
 
 /// <summary>
-/// Alberta plan, task 10: a fresh development database has the demo centre in Calgary with a month of
-/// attendance behind it. Starting again adds nothing, and starting weeks later adds the days since,
-/// without touching a day someone used.
+/// Alberta plan, tasks 10 and 17: a fresh development database has the demo centre in Calgary with a month
+/// of attendance behind it, and two months of invoices. Starting again adds nothing, and starting later adds
+/// the days and the invoices since, without touching a day or a price list someone made.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
@@ -148,6 +155,114 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         Assert.All(OpenDays(made.AddDays(1), lastFriday.AddDays(1)), d => Assert.Equal(Demo.Shifts.Count, planned.GetValueOrDefault(d)));
         Assert.False(await db.StaffShifts.AnyAsync(s => s.CentreId == Demo.CentreId && s.Day > lastFriday));
         await transaction.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task FreshStart_HasTwoMonthsOfInvoices_AsTheAppMakesThem_AndNextMonthsToSend()
+    {
+        // Once more first, in case a month has begun in Calgary since the app started.
+        await using var services = await CreateServicesAsync(TimeProvider.System);
+        await SeedAsync(services);
+        var owner = SignedInDatabase.Person(Demo.OrganisationId, Role.Owner, null, "Calgary Owner");
+        var (database, user) = (new SignedInDatabase(fixture, owner), new CurrentUser { User = owner });
+        var invoices = new InvoiceService(database, user, new DevelopmentOutbox(), new ConfigurationBuilder().Build(), TimeProvider.System, NullLogger<InvoiceService>.Instance);
+        var month = ClaimCalendar.MonthOf((await invoices.TodayAsync(Demo.CentreId))!.Value);
+        var families = Demo.Children.Count - 1;
+
+        foreach (var gone in new[] { month.AddMonths(-1), month })
+        {
+            var sheet = (await invoices.MonthAsync(Demo.CentreId, gone))!;
+            // The app would make each the same, and finds nothing else to send.
+            Assert.Equal((0, families), (sheet.Drafts.Count, sheet.Sent.Count));
+            Assert.All(sheet.Sent, s => Assert.Null(s.TotalNow));
+            Assert.Equal(["Dylan Price"], sheet.Unbilled.Select(c => c.Name));
+            Assert.All(sheet.Sent, s => Assert.Equal((Billing.HowToPay, gone, s.Invoice.PayerName == "Calgary Parent"), (s.Invoice.HowToPay, s.Invoice.DueOn, s.Invoice.EmailedAtUtc is not null)));
+        }
+        // Another test may have sent one of next month's.
+        var next = (await invoices.MonthAsync(Demo.CentreId, month.AddMonths(1)))!;
+        Assert.Equal(families, next.Drafts.Count + next.Sent.Count);
+        Assert.Equal(2, next.Drafts.Count(d => d.Lines.Any(l => l.Line.Charge is { Note: "Puppet theatre" })));
+
+        var accounts = (await new PaymentService(database, user, TimeProvider.System).SheetAsync(Demo.CentreId))!.Accounts;
+        Assert.Equal(
+            ["Elisa Conti: 345.00", "Hodan Osman: -10.00", "Kate Fletcher: 171.25"],
+            accounts.Where(a => a.Balance != 0 && a.Name != "Calgary Parent").OrderBy(a => a.Name, StringComparer.Ordinal).Select(a => $"{a.Name}: {Money.Field(a.Balance)}"));
+    }
+
+    [Fact]
+    public async Task StartingMonthsLater_AddsTheInvoicesOfTheTwoMonthsUntilThen()
+    {
+        // Past the month whose invoices another test sends, and rolled back like the days above.
+        var now = DateTimeOffset.UtcNow.AddDays(100);
+        await using var services = await CreateServicesAsync(new FixedTime(now));
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var months = new[] { FirstOfLastMonth(CentreTime.DayAt(now, Demo.TimeZoneId)), FirstOfLastMonth(CentreTime.DayAt(now, Demo.TimeZoneId)).AddMonths(1) };
+        var before = await db.Invoices.Where(i => i.CentreId == Demo.CentreId).ToListAsync();
+        Assert.DoesNotContain(before, i => months.Contains(i.Month));
+        var lastNumber = before.Max(i => i.Number);
+
+        await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+
+        var families = Demo.Children.Count - 1;
+        var added = await db.Invoices.Where(i => i.CentreId == Demo.CentreId && i.Number > lastNumber).OrderBy(i => i.Number).ToListAsync();
+        Assert.Equal(Enumerable.Range(lastNumber + 1, 2 * families), added.Select(i => i.Number));
+        Assert.Equal(months.SelectMany(m => Enumerable.Repeat(m, families)), added.Select(i => i.Month));
+        // Everybody paid for those two months in full.
+        var from = months[0].AddDays(-5);
+        var paid = await db.FamilyPayments.Where(p => p.CentreId == Demo.CentreId && p.PaidOn >= from).ToListAsync();
+        Assert.Equal(2 * families, paid.Count);
+        Assert.Equal(added.Sum(i => i.Total), paid.Sum(p => p.Amount));
+        await transaction.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task ACentreFromBeforeInvoices_GetsThem_UnlessItHasAPriceListOfItsOwn()
+    {
+        await using var services = await CreateServicesAsync(TimeProvider.System);
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        Task<int> InvoicesAsync() => db.Invoices.CountAsync(i => i.CentreId == Demo.CentreId);
+        async Task SeedAgainAsync()
+        {
+            db.ChangeTracker.Clear();
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+
+        await RemoveBillingAsync(db);
+        Assert.Equal(0, await InvoicesAsync());
+        await SeedAgainAsync();
+        Assert.Equal(2 * (Demo.Children.Count - 1), await InvoicesAsync());
+        Assert.Equal(Billing.Fees.Count, await db.CentreFees.CountAsync(f => f.CentreId == Demo.CentreId));
+        Assert.Equal(Billing.HowToPay, await db.Centres.Where(c => c.Id == Demo.CentreId).Select(c => c.HowToPay).SingleAsync());
+
+        // Somebody has tried the price list already: theirs stays as it is, and nothing is billed from another.
+        await RemoveBillingAsync(db);
+        var own = new CentreFee
+        {
+            Id = Guid.NewGuid(), OrganisationId = Demo.OrganisationId, CentreId = Demo.CentreId, Kind = FeeKind.FullTime, RecordedAtUtc = DateTimeOffset.UtcNow, RecordedByName = "Calgary Owner",
+        };
+        db.CentreFees.Add(own);
+        await db.SaveChangesAsync();
+        await SeedAgainAsync();
+        Assert.Equal([own.Id], await db.CentreFees.Where(f => f.CentreId == Demo.CentreId).Select(f => f.Id).ToListAsync());
+        Assert.Equal(0, await InvoicesAsync());
+        Assert.Null(await db.Centres.Where(c => c.Id == Demo.CentreId).Select(c => c.HowToPay).SingleAsync());
+        await transaction.RollbackAsync();
+    }
+
+    /// <summary>Takes the demo centre's prices, invoices and payments out, which its tables allow nobody to do. Only in a transaction that is rolled back.</summary>
+    private static async Task RemoveBillingAsync(AlagaDbContext db)
+    {
+        string[] tables = ["InvoiceLines", "Invoices", "FamilyPayments", "ChildCharges", "ChildSubsidies", "ServiceChoices", "ChildBillings", "FeePrices", "CentreFees"];
+        foreach (var table in tables)
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                $"ALTER TABLE [{table}] DISABLE TRIGGER ALL; DELETE FROM [{table}] WHERE [OrganisationId] = {{0}}; ALTER TABLE [{table}] ENABLE TRIGGER ALL;", Demo.OrganisationId);
+        }
+        await db.Centres.Where(c => c.Id == Demo.CentreId).ExecuteUpdateAsync(s => s.SetProperty(c => c.HowToPay, (string?)null));
     }
 
     private static DateOnly MadeOn(Centre centre) => CentreTime.DayAt(centre.CreatedAtUtc, centre.TimeZoneId);

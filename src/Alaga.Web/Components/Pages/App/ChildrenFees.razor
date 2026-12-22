@@ -105,7 +105,7 @@ else
                                         <ul>
                                             @foreach (var line in bill.Lines)
                                             {
-                                                <li>@line.Text: @Money.Format(line.Amount)</li>
+                                                <li>@L["{0}: {1}", line.Text, Money.Format(line.Amount)]</li>
                                             }
                                         </ul>
                                     }
