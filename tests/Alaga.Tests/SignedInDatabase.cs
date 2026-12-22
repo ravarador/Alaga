@@ -4,6 +4,7 @@ using Alaga.Data.Auditing;
 using Alaga.Data.Tenancy;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Alaga.Tests;
 
@@ -12,14 +13,14 @@ namespace Alaga.Tests;
 /// organisation and audited as them, as SignedInTenantContext and SignedInAuditActor do. Lets a
 /// test call a web service against the real database without a browser.
 /// </summary>
-public sealed class SignedInDatabase(AspireAppFixture fixture, ClaimsPrincipal user) : IDbContextFactory<AlagaDbContext>
+public sealed class SignedInDatabase(AspireAppFixture fixture, ClaimsPrincipal user, IInterceptor? interceptor = null) : IDbContextFactory<AlagaDbContext>
 {
     public AlagaDbContext CreateDbContext() => CreateDbContextAsync().GetAwaiter().GetResult();
 
     public Task<AlagaDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
     {
         var scope = AlagaClaims.OrganisationIdOf(user) is { } id ? TenantScope.ForOrganisation(id) : TenantScope.None;
-        return fixture.OpenDatabaseAsync(scope, new SignedInAuditActor(new CurrentUser { User = user }));
+        return fixture.OpenDatabaseAsync(scope, new SignedInAuditActor(new CurrentUser { User = user }), interceptor: interceptor);
     }
 
     /// <summary>A signed-in person with one role in an organisation.</summary>

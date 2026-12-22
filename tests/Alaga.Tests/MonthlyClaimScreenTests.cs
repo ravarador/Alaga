@@ -151,6 +151,59 @@ public class MonthlyClaimScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TwoQuickChoices_ShowTheLastMonth_AndASecondClickSavesNothing()
+    {
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Claimquick");
+        var today = TimesheetRules.LocalDay(DateTimeOffset.UtcNow, Calgary);
+        var (last, current) = (ClaimCalendar.DefaultMonth(today), ClaimCalendar.MonthOf(today));
+        await AddLastMonthAsync(organisation, last);
+        var page = await SignedInAsync(organisation.OwnerEmail);
+        await OpenAsync(page, "/app/billing/claim");
+
+        // Two months in one tick, as two quick choices on a slow connection arrive: the last one is shown.
+        var months = page.GetByLabel("Month", new() { Exact = true });
+        var heading = page.GetByTestId("claim-heading");
+        for (var round = 0; round < 6; round++)
+        {
+            foreach (var (first, second) in new[] { (last, current), (current, last) })
+            {
+                await months.EvaluateAsync(
+                    "(list, months) => { for (const month of months) { list.value = month; list.dispatchEvent(new Event('change', { bubbles: true })); } }",
+                    new[] { first.ToString("yyyy-MM"), second.ToString("yyyy-MM") });
+                await page.WaitForTimeoutAsync(300);
+                await Assertions.Expect(months).ToBeEnabledAsync();
+                await Assertions.Expect(months).ToHaveValueAsync(second.ToString("yyyy-MM"));
+                await Assertions.Expect(heading).ToHaveTextAsync($"Claimquick Main: {ClaimCalendar.Name(second)}");
+            }
+        }
+
+        // A second click while the first is being saved saves nothing more. A click from a script doesn't
+        // take the focus, which is when a field hands over what was typed, so the field is left first.
+        async Task ClickTwiceAsync(string button)
+        {
+            await page.EvaluateAsync("() => document.activeElement.blur()");
+            await page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).EvaluateAsync("button => { button.click(); button.click(); }");
+        }
+        await page.GetByRole(AriaRole.Button, new() { Name = "Days for Mayumi Ito" }).ClickAsync();
+        await page.GetByLabel("Hours", new() { Exact = true }).FillAsync("7.75");
+        await page.GetByLabel("Why").FillAsync("Left at 3:45 PM");
+        await ClickTwiceAsync("Record the hours");
+        await Assertions.Expect(page.GetByTestId("claim-person-status")).ToHaveTextAsync("Added 7.75 h.");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Days and wage for Grace Mensah" }).ClickAsync();
+        await page.GetByLabel("Dollars an hour").FillAsync("21.50");
+        await ClickTwiceAsync("Record the wage");
+        await Assertions.Expect(page.GetByTestId("claim-educator-wage")).ToHaveTextAsync("$21.50");
+        await ClickTwiceAsync("Mark as sent");
+        await Assertions.Expect(page.GetByTestId("claim-unchanged")).ToBeVisibleAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Button, new() { Name = "Mark the adjustment as sent" })).ToBeEnabledAsync();
+
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
+        Assert.Single(await db.ClaimHours.Where(h => h.OrganisationId == organisation.Id).ToListAsync());
+        Assert.Single(await db.StaffWages.Where(w => w.OrganisationId == organisation.Id).ToListAsync());
+        Assert.Single(await db.MonthlyClaims.Where(s => s.OrganisationId == organisation.Id).ToListAsync());
+    }
+
+    [Fact]
     public async Task AnOntarioOwner_HasNoClaim_AndAnEducatorCantOpenOne()
     {
         var ontario = await TestAccounts.CreateOrganisationAsync(fixture, "Claimontario");

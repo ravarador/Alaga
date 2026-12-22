@@ -83,6 +83,10 @@
 
     private async Task AskAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         message = null;
         try

@@ -762,7 +762,7 @@ else
         return Words.Of("Removed {0} from this child.", contact.FullName);
     });
 
-    private Task SetChildPhotoAsync(byte[] upload) => RunAsync(async () =>
+    private Task SetChildPhotoAsync(byte[] upload) => ChangeAsync(async () =>
     {
         await ChildrenData.SetChildPhotoAsync(ChildId, upload);
         return Words.Of("Saved the photo of {0}.", child!.DisplayName);
@@ -774,7 +774,7 @@ else
         return Words.Of("Removed the photo of {0}.", child!.DisplayName);
     });
 
-    private Task SetContactPhotoAsync(ContactRow contact, byte[] upload) => RunAsync(async () =>
+    private Task SetContactPhotoAsync(ContactRow contact, byte[] upload) => ChangeAsync(async () =>
     {
         await ChildrenData.SetContactPhotoAsync(contact.LinkId, upload);
         return Words.Of("Saved the photo of {0}.", contact.FullName);
@@ -792,7 +792,10 @@ else
         error = message;
     }
 
-    private async Task RunAsync(Func<Task<string?>> change)
+    /// <summary>Runs what a button does. A second click while the first is still saving does nothing.</summary>
+    private Task RunAsync(Func<Task<string?>> change) => busy ? Task.CompletedTask : ChangeAsync(change);
+
+    private async Task ChangeAsync(Func<Task<string?>> change)
     {
         status = null;
         error = null;

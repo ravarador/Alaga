@@ -97,6 +97,10 @@
 
     private async Task EndAsync(Guid authorizationId)
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

@@ -249,8 +249,13 @@
         }
     }
 
+    // A second click can arrive before the browser hears that the buttons are off: it does nothing.
     private async Task AddHoursAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {
@@ -271,6 +276,10 @@
 
     private async Task TakeBackAsync(ClaimAdjustment entry)
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {
@@ -288,6 +297,10 @@
 
     private async Task RecordWageAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

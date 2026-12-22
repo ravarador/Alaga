@@ -145,6 +145,10 @@ else
 
     private async Task TellAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {
@@ -167,6 +171,10 @@ else
 
     private async Task AddAsync(HazardStepKind kind)
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

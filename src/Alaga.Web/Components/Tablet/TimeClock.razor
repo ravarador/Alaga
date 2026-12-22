@@ -55,6 +55,10 @@
 
     private async Task PunchAsync(TimePunchKind kind)
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

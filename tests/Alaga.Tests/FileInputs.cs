@@ -15,9 +15,21 @@ internal static class FileInputs
     /// </summary>
     public static async Task ChooseAsync(ILocator input, string path)
     {
+        await ReadyAsync(input);
+        await input.SetInputFilesAsync(path);
+    }
+
+    /// <summary>Chooses a file the test has made, once Blazor listens to the input.</summary>
+    public static async Task ChooseAsync(ILocator input, FilePayload file)
+    {
+        await ReadyAsync(input);
+        await input.SetInputFilesAsync(file);
+    }
+
+    private static async Task ReadyAsync(ILocator input)
+    {
         await input.WaitForAsync(new() { State = WaitForSelectorState.Attached });
         var handle = await input.ElementHandleAsync();
         await input.Page.WaitForFunctionAsync("el => el._blazorInputFileNextFileId !== undefined", handle);
-        await input.SetInputFilesAsync(path);
     }
 }

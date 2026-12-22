@@ -306,6 +306,7 @@ else
     private string? error;
     private bool busy;
     private bool policySaved;
+    private readonly NewestLoad loads = new();
 
     private InquiryCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
 
@@ -323,11 +324,17 @@ else
 
     private async Task LoadAsync()
     {
-        waitlist = await WaitlistData.LoadAsync(centreId);
-        policy = waitlist.Policy;
-        rooms = await OfferData.RoomsAsync(centreId);
-        offers = await OfferData.OffersAsync(centreId);
-        forms = await FormData.ForCentreAsync(centreId);
+        var isNewest = loads.Start();
+        var id = centreId;
+        var loadedWaitlist = await WaitlistData.LoadAsync(id);
+        var loadedRooms = await OfferData.RoomsAsync(id);
+        var loadedOffers = await OfferData.OffersAsync(id);
+        var loadedForms = await FormData.ForCentreAsync(id);
+        if (isNewest())
+        {
+            (waitlist, rooms, offers, forms) = (loadedWaitlist, loadedRooms, loadedOffers, loadedForms);
+            policy = loadedWaitlist.Policy;
+        }
     }
 
     private OfferRow? LatestOffer(Guid inquiryId) => offers.FirstOrDefault(o => o.InquiryId == inquiryId);
@@ -348,6 +355,10 @@ else
 
     private async Task OfferAsync(Guid inquiryId)
     {
+        if (busy)
+        {
+            return;
+        }
         await RunAsync(() => OfferData.OfferAsync(new OfferInput(inquiryId, offerRoomId, offerStart, offerDays, offerAnswerBy), Navigation.BaseUri));
         if (error is null)
         {
@@ -355,7 +366,7 @@ else
         }
     }
 
-    private Task WithdrawAsync(Guid offerId) => RunAsync(() => OfferData.WithdrawAsync(offerId));
+    private Task WithdrawAsync(Guid offerId) => busy ? Task.CompletedTask : RunAsync(() => OfferData.WithdrawAsync(offerId));
 
     private async Task ChangeCentreAsync(ChangeEventArgs e)
     {
@@ -366,7 +377,9 @@ else
             offering = null;
             error = null;
             policySaved = false;
+            // Until this centre's are here, nothing of the one before is left to save under it.
             waitlist = null;
+            policy = null;
             await LoadAsync();
         }
     }
@@ -390,6 +403,10 @@ else
 
     private async Task CloseAsync(Guid id)
     {
+        if (busy)
+        {
+            return;
+        }
         await RunAsync(() => WaitlistData.CloseAsync(id, reason));
         if (error is null)
         {
@@ -397,15 +414,21 @@ else
         }
     }
 
-    private Task ReopenAsync(Guid id) => RunAsync(() => WaitlistData.ReopenAsync(id));
+    private Task ReopenAsync(Guid id) => busy ? Task.CompletedTask : RunAsync(() => WaitlistData.ReopenAsync(id));
 
     private async Task SavePolicyAsync()
     {
+        if (busy || waitlist is null)
+        {
+            return;
+        }
         policySaved = false;
         await RunAsync(() => WaitlistData.SavePolicyAsync(centreId, policy));
         policySaved = error is null;
     }
 
+    // The lists come here even while something is being saved: the browser already shows what was
+    // chosen, so it must be saved too.
     private async Task RunAsync(Func<Task<string?>> action)
     {
         busy = true;

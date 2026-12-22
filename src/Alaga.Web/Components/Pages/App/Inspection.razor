@@ -312,6 +312,8 @@ else
     private Guid? packRoomId;
     private string? packMonth;
     private DateOnly? centreToday;
+    private readonly NewestLoad periodLoads = new();
+    private readonly NewestLoad loads = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -334,14 +336,20 @@ else
 
     private async Task DefaultPeriodAsync()
     {
-        if (centreId is { } id && await Inspections.TodayAsync(id) is { } today)
+        var isNewest = periodLoads.Start();
+        if (centreId is not { } id || await Inspections.TodayAsync(id) is not { } today)
+        {
+            return;
+        }
+        var loadedRooms = await Packs.RoomsAsync(id);
+        if (isNewest())
         {
             from = InspectionRules.DefaultFrom(today);
             to = today;
             centreToday = today;
             // The pack opens on last month, the one most often asked for.
             packMonth = today.AddMonths(-1).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
-            rooms = await Packs.RoomsAsync(id);
+            rooms = loadedRooms;
             packRoomId = rooms.FirstOrDefault()?.Id;
         }
     }
@@ -365,25 +373,29 @@ else
         {
             return;
         }
+        var isNewest = loads.Start();
         busy = true;
         try
         {
             var today = await Inspections.TodayAsync(id);
-            if (today is null)
+            var refused = today is { } day ? InspectionRules.CheckPeriod(from, to, day) : Words.Of("That centre wasn't found.");
+            var loaded = refused is null ? await Inspections.DashboardAsync(id, from!.Value, to!.Value) : null;
+            if (isNewest())
             {
-                dashboard = null;
-                problem = Words.Of("That centre wasn't found.");
-                return;
-            }
-            problem = InspectionRules.CheckPeriod(from, to, today.Value);
-            if (problem is null)
-            {
-                dashboard = await Inspections.DashboardAsync(id, from!.Value, to!.Value);
+                problem = refused;
+                // Dates that can't be used leave the last ones' records on the page, with what is wrong above them.
+                if (refused is null || today is null)
+                {
+                    dashboard = loaded;
+                }
             }
         }
         finally
         {
-            busy = false;
+            if (isNewest())
+            {
+                busy = false;
+            }
         }
     }
 

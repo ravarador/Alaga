@@ -140,6 +140,10 @@
 
     private async Task SaveAsync(Guid incidentId)
     {
+        if (busy)
+        {
+            return;
+        }
         problem = null;
         if (Correction.When is not { } when)
         {

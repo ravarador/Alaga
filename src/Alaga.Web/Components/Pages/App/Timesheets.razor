@@ -226,6 +226,7 @@ else
     private IReadOnlyList<string> correctionProblems = [];
     private string? status;
     private bool busy;
+    private readonly NewestLoad loads = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -258,8 +259,13 @@ else
 
     private async Task LoadAsync()
     {
+        var isNewest = loads.Start();
         periodProblems = TimesheetRules.CheckPeriod(from, to);
-        sheet = periodProblems.Count == 0 && centreId is { } id ? await Sheets.SheetAsync(id, from!.Value, to!.Value) : null;
+        var loaded = periodProblems.Count == 0 && centreId is { } id ? await Sheets.SheetAsync(id, from!.Value, to!.Value) : null;
+        if (isNewest())
+        {
+            sheet = loaded;
+        }
     }
 
     private void Open(Guid staffId)
@@ -272,7 +278,7 @@ else
 
     private async Task AddAsync()
     {
-        if (sheet is null || openStaffId is not { } staffId)
+        if (busy || sheet is null || openStaffId is not { } staffId)
         {
             return;
         }
@@ -297,7 +303,7 @@ else
 
     private async Task VoidAsync(SheetPunch punch)
     {
-        if (sheet is null || openStaffId is not { } staffId)
+        if (busy || sheet is null || openStaffId is not { } staffId)
         {
             return;
         }

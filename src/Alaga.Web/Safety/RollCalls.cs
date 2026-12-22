@@ -266,6 +266,13 @@ public sealed class RollCallService(IDbContextFactory<AlagaDbContext> dbFactory,
             // Someone else marked them, or ended the roll call, a moment before.
             return [];
         }
+        // The last two people marked at the same moment each still see the other missing. So look
+        // once more now that this mark is saved: whichever was saved last ends the roll call.
+        if (rollCall.EndedAtUtc is null
+            && !await db.EmergencyRollCallEntries.AnyAsync(e => e.RollCallId == rollCallId && e.AccountedAtUtc == null, cancellationToken))
+        {
+            await EndAsync(rollCallId, cancellationToken);
+        }
         return [];
     }
 

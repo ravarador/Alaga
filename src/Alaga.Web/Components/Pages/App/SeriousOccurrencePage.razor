@@ -276,6 +276,10 @@ else
 
     private async Task RecordAsync(SeriousOccurrenceStepKind kind)
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {
@@ -305,6 +309,10 @@ else
 
     private async Task PrepareNoticeAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         busy = true;
         try
         {

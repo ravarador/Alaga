@@ -159,6 +159,10 @@
 
     private async Task InviteAsync()
     {
+        if (busy)
+        {
+            return;
+        }
         result = null;
         error = null;
         busy = true;

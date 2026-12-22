@@ -421,24 +421,48 @@ else
     private IReadOnlyList<string> problems = [];
     private DateOnly? checkDay;
 
+    // A day in the week asked for; null until one is, for the centre's current week.
+    private DateOnly? dayInWeek;
+    private readonly NewestLoad weekLoads = new();
+
     private CentreClock? onTheClock;
+    private readonly NewestLoad clockLoads = new();
 
     protected override async Task OnInitializedAsync()
     {
         centres = await ScheduleData.CentresAsync();
         centreId = centres.FirstOrDefault()?.Id;
-        if (centreId is { } id)
+        await LoadWeekAsync();
+        await RefreshClockAsync();
+    }
+
+    private async Task LoadWeekAsync()
+    {
+        if (centreId is not { } id)
         {
-            week = await ScheduleData.WeekAsync(id, day: null);
-            onTheClock = await ClockData.OnTheClockAsync(id);
+            return;
+        }
+        var isNewest = weekLoads.Start();
+        var loaded = await ScheduleData.WeekAsync(id, dayInWeek);
+        if (isNewest())
+        {
+            week = loaded;
+            // Another centre, or a change to the shifts, stays on this week.
+            dayInWeek = loaded?.Monday;
         }
     }
 
     private async Task RefreshClockAsync()
     {
-        if (centreId is { } id)
+        if (centreId is not { } id)
         {
-            onTheClock = await ClockData.OnTheClockAsync(id);
+            return;
+        }
+        var isNewest = clockLoads.Start();
+        var loaded = await ClockData.OnTheClockAsync(id);
+        if (isNewest())
+        {
+            onTheClock = loaded;
         }
     }
 
@@ -447,25 +471,23 @@ else
         if (Guid.TryParse(value, out var id))
         {
             centreId = id;
-            week = await ScheduleData.WeekAsync(id, week?.Monday);
-            onTheClock = await ClockData.OnTheClockAsync(id);
             roomId = null;
             Clear();
+            await LoadWeekAsync();
+            await RefreshClockAsync();
         }
     }
 
-    private async Task ChooseWeekAsync(DateOnly anyDay)
+    private Task ChooseWeekAsync(DateOnly anyDay)
     {
-        if (centreId is { } id)
-        {
-            week = await ScheduleData.WeekAsync(id, anyDay);
-            Clear();
-        }
+        dayInWeek = anyDay;
+        Clear();
+        return LoadWeekAsync();
     }
 
     private async Task AddAsync()
     {
-        if (centreId is not { } id || week is null)
+        if (busy || centreId is not { } id || week is null)
         {
             return;
         }
@@ -478,7 +500,7 @@ else
             {
                 var name = week.Staff.FirstOrDefault(s => s.Id == staffId)?.FullName;
                 status = Words.Of("Added {0}'s shift on {1}.", name, PlannerRules.Day(day!.Value));
-                week = await ScheduleData.WeekAsync(id, week.Monday);
+                await LoadWeekAsync();
                 // Keep the room and times for the next shift, which is often the same.
                 staffId = null;
             }
@@ -495,7 +517,7 @@ else
 
     private async Task RemoveAsync(Guid shiftId)
     {
-        if (centreId is not { } id || week is null)
+        if (busy || week is null)
         {
             return;
         }
@@ -503,7 +525,7 @@ else
         try
         {
             status = await ScheduleData.RemoveAsync(shiftId) ?? Words.Of("Removed the shift.");
-            week = await ScheduleData.WeekAsync(id, week.Monday);
+            await LoadWeekAsync();
         }
         finally
         {
@@ -513,7 +535,7 @@ else
 
     private async Task CopyAsync()
     {
-        if (centreId is not { } id || week is null)
+        if (busy || centreId is not { } id || week is null)
         {
             return;
         }
@@ -528,7 +550,7 @@ else
                 1 => Words.Of("Copied 1 shift from the week before."),
                 _ => Words.Of("Copied {0} shifts from the week before.", copied),
             };
-            week = await ScheduleData.WeekAsync(id, week.Monday);
+            await LoadWeekAsync();
         }
         finally
         {
@@ -538,7 +560,7 @@ else
 
     private async Task DecideAsync(TimeOffRow request, bool approve)
     {
-        if (centreId is not { } id || week is null)
+        if (busy || week is null)
         {
             return;
         }
@@ -549,7 +571,7 @@ else
                 ?? (approve
                     ? Words.Of("Approved {0}'s time off: {1}.", request.StaffName, request.Days)
                     : Words.Of("Declined {0}'s time off: {1}.", request.StaffName, request.Days));
-            week = await ScheduleData.WeekAsync(id, week.Monday);
+            await LoadWeekAsync();
         }
         finally
         {
