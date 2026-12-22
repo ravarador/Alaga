@@ -103,6 +103,46 @@ public class ScheduleScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(educator.GetByTestId("schedule-week")).ToHaveCountAsync(0);
     }
 
+    [Fact]
+    public async Task AShiftAfterAStaffMembersLastDay_IsFlaggedOnTheSchedule()
+    {
+        // QA BUG-005 (SUS-011): Rosa's shifts stay planned after her last day, next Monday.
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "SchedulingLastDay");
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Ontario).DateTime);
+        var monday = PlannerRules.MondayOf(today).AddDays(7);
+        await using (var services = await TestAccounts.ServicesAsync(fixture))
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+            var now = DateTimeOffset.UtcNow;
+            var rosa = new StaffMember
+            {
+                Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = organisation.CentreId, FullName = "Rosa Bianchi", Kind = StaffKind.Employee,
+                StartDate = new DateOnly(2024, 1, 8), EndDate = monday, CreatedAtUtc = now,
+            };
+            db.Staff.Add(rosa);
+            foreach (var day in new[] { monday, monday.AddDays(1) })
+            {
+                db.StaffShifts.Add(new StaffShift
+                {
+                    Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = organisation.CentreId, StaffMemberId = rosa.Id,
+                    Day = day, StartsAt = new TimeOnly(9, 0), EndsAt = new TimeOnly(14, 0), PlannedAtUtc = now, PlannedByName = "Test",
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+        var directorEmail = await TestAccounts.CreateAccountAsync(fixture, "scheduling-lastday", Role.Director, organisation.Id, organisation.CentreId);
+
+        var page = await SignedInAsync(directorEmail);
+        await page.GotoAsync(WebUrl("/app/schedule"));
+        await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+        ILocator Cell(DateOnly day) => page.GetByRole(AriaRole.Cell, new() { Name = $"Rosa Bianchi, {PlannerRules.Day(day)}", Exact = true });
+        await Assertions.Expect(Cell(monday).GetByTestId("schedule-gap")).ToHaveCountAsync(0);
+        await Assertions.Expect(Cell(monday.AddDays(1)).GetByTestId("schedule-gap")).ToHaveTextAsync("Gap: after their last day");
+        await Assertions.Expect(page.GetByTestId("schedule-away")).ToContainTextAsync("1 shift falls on a day its staff member doesn't work here");
+        await Assertions.Expect(page.GetByTestId("schedule-away")).ToContainTextAsync($"Rosa Bianchi, {PlannerRules.Day(monday.AddDays(1))}");
+    }
+
     private static async Task AddAsync(IPage page, string name, DateOnly day, string? room, string starts, string ends, string breakMinutes = "30")
     {
         var form = page.GetByTestId("schedule-form");

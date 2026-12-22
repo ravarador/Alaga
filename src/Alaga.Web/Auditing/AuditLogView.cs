@@ -828,6 +828,11 @@ public static class AuditWords
         {
             details.Add(Words.Of("Recorded: {0}", Alaga.Shared.DisplayTime.Format(occurred)));
         }
+        // QA BUG-008: why a sleep check was corrected or taken out.
+        if (kind is Alaga.Ratios.ReportEntryKind.Removed or Alaga.Ratios.ReportEntryKind.SleepCheck && Value(changes, "Text", "new") is { } reason)
+        {
+            details.Add(Words.Of("Reason: {0}", reason));
+        }
         return (summary, details);
     }
 

@@ -95,3 +95,23 @@ button {
     color: #82071e;
     font-weight: 600;
 }
+
+.sleep-correction {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    flex-basis: 100%;
+}
+
+.sleep-correction input {
+    flex: 1 1 16rem;
+    min-height: 2.75rem;
+    font-size: 1rem;
+    padding: 0.4rem 0.6rem;
+}
+
+.error {
+    color: #cf222e;
+    flex-basis: 100%;
+}

@@ -226,6 +226,9 @@
   <data name="1 serious occurrence." xml:space="preserve">
     <value>1 incident grave.</value>
   </data>
+  <data name="1 shift falls on a day its staff member doesn&#x27;t work here (after their last day or before their first), so the ratio check leaves it out: {0}. Plan someone else, then remove it." xml:space="preserve">
+    <value>1 quart tombe un jour où ce membre du personnel ne travaille pas ici (après son dernier jour ou avant son premier), la vérification des ratios ne le compte donc pas : {0}. Prévoyez quelqu'un d'autre, puis retirez-le.</value>
+  </data>
   <data name="1 shift falls on approved time off, so the ratio check leaves it out: {0}. Plan someone else, then remove it." xml:space="preserve">
     <value>1 quart tombe pendant un congé approuvé, la vérification des ratios ne le compte donc pas : {0}. Prévoyez quelqu'un d'autre, puis retirez-le.</value>
   </data>
@@ -261,6 +264,48 @@
   </data>
   <data name=": {0}, licensed for {1}" xml:space="preserve">
     <value> : {0}, permis pour {1}</value>
+  </data>
+  <data name="A sleep check can be corrected only on the day it was made." xml:space="preserve">
+    <value>Une vérification du sommeil ne peut être corrigée que le jour où elle a été faite.</value>
+  </data>
+  <data name="Correct" xml:space="preserve">
+    <value>Corriger</value>
+  </data>
+  <data name="Correct the sleep check at {0}" xml:space="preserve">
+    <value>Corriger la vérification du sommeil de {0}</value>
+  </data>
+  <data name="Corrected: {0}" xml:space="preserve">
+    <value>Corrigée : {0}</value>
+  </data>
+  <data name="Gap: after their last day" xml:space="preserve">
+    <value>Trou : après son dernier jour</value>
+  </data>
+  <data name="Gap: before their first day" xml:space="preserve">
+    <value>Trou : avant son premier jour</value>
+  </data>
+  <data name="Lying {0}" xml:space="preserve">
+    <value>Couché {0}</value>
+  </data>
+  <data name="No check was made: logged by mistake" xml:space="preserve">
+    <value>Aucune vérification faite : notée par erreur</value>
+  </data>
+  <data name="No, keep it" xml:space="preserve">
+    <value>Non, la garder</value>
+  </data>
+  <data name="Revoke {0}?" xml:space="preserve">
+    <value>Révoquer {0} ?</value>
+  </data>
+  <data name="Revoke {0}? Staff can&#x27;t unlock it any more, and only a director at the tablet can register it again." xml:space="preserve">
+    <value>Révoquer {0} ? Le personnel ne pourra plus la déverrouiller, et seule une direction à la tablette pourra l'enregistrer de nouveau.</value>
+  </data>
+  <data name="Say why the sleep check is corrected." xml:space="preserve">
+    <value>Dites pourquoi la vérification du sommeil est corrigée.</value>
+  </data>
+  <data name="Why it is corrected" xml:space="preserve">
+    <value>Pourquoi elle est corrigée</value>
+  </data>
+  <data name="Yes, revoke it" xml:space="preserve">
+    <value>Oui, la révoquer</value>
   </data>
   <data name="[after a comma] recorded {0}" xml:space="preserve">
     <value>enregistré le {0}</value>
@@ -7512,6 +7557,9 @@
   </data>
   <data name="{0} shifts fall on approved time off, so the ratio check leaves them out: {1}. Plan someone else, then remove them." xml:space="preserve">
     <value>{0} quarts tombent pendant un congé approuvé, la vérification des ratios ne les compte donc pas : {1}. Prévoyez quelqu'un d'autre, puis retirez-les.</value>
+  </data>
+  <data name="{0} shifts fall on days their staff member doesn&#x27;t work here (after their last day or before their first), so the ratio check leaves them out: {1}. Plan someone else, then remove them." xml:space="preserve">
+    <value>{0} quarts tombent des jours où leur membre du personnel ne travaille pas ici (après son dernier jour ou avant son premier), la vérification des ratios ne les compte donc pas : {1}. Prévoyez quelqu'un d'autre, puis retirez-les.</value>
   </data>
   <data name="{0} signed in to {1}" xml:space="preserve">
     <value>{0} est entré dans {1}</value>

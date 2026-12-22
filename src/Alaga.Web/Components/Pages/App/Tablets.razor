@@ -74,10 +74,22 @@
                             <td>@Alaga.Shared.DisplayTime.Format(tablet.RegisteredAtUtc)</td>
                             <td data-testid="tablet-status">@(tablet.RevokedAtUtc is { } revoked ? L["Revoked {0}", Alaga.Shared.DisplayTime.Format(revoked)] : L["In use"])</td>
                             <td>
-                                @if (tablet.RevokedAtUtc is null)
+                                @if (tablet.RevokedAtUtc is null && RevokeId == tablet.Id)
                                 {
-                                    <form method="post" @formname="@($"revoke-{tablet.Id}")" @onsubmit="() => RevokeAsync(tablet)">
-                                        <AntiforgeryToken />
+                                    @* QA BUG-007: revoking asks once first, as only a director at the tablet can undo it. *@
+                                    <div class="confirm" role="group" aria-label="@L["Revoke {0}?", tablet.Name]" data-testid="revoke-confirm">
+                                        <p>@L["Revoke {0}? Staff can't unlock it any more, and only a director at the tablet can register it again.", tablet.Name]</p>
+                                        <form method="post" @formname="@($"revoke-{tablet.Id}")" @onsubmit="() => RevokeAsync(tablet)">
+                                            <AntiforgeryToken />
+                                            <button type="submit" class="danger">@L["Yes, revoke it"]</button>
+                                        </form>
+                                        <a href="/app/tablets">@L["No, keep it"]</a>
+                                    </div>
+                                }
+                                else if (tablet.RevokedAtUtc is null)
+                                {
+                                    <form method="get" action="/app/tablets">
+                                        <input type="hidden" name="revoke" value="@tablet.Id" />
                                         <button type="submit" class="secondary" aria-label="@L["Revoke {0}", tablet.Name]">@L["Revoke"]</button>
                                     </form>
                                 }
@@ -170,6 +182,10 @@
 
     [SupplyParameterFromQuery(Name = "done")]
     private string? Done { get; set; }
+
+    /// <summary>The tablet whose revoking waits for the director to confirm it (QA BUG-007).</summary>
+    [SupplyParameterFromQuery(Name = "revoke")]
+    private Guid? RevokeId { get; set; }
 
     private IReadOnlyList<CentreTablets> centres = [];
     private IReadOnlyList<PinStaff> pinStaff = [];

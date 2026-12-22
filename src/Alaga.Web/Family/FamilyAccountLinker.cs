@@ -15,10 +15,10 @@ namespace Alaga.Web.Family;
 /// The rule: in one organisation, a contact that is a guardian of at least one child and has no
 /// sign-in yet is linked to the account with the same email (letter case aside), when that account
 /// has confirmed its email (it accepted an invitation, or already had an account) and holds a
-/// Parent role in the organisation. An account is one contact per organisation (the unique index
-/// on <c>Contacts</c>), so an account that already has a contact here keeps it, and when several
-/// guardians share the email the oldest is linked. Staff accounts with the same email aren't
-/// linked: the family pages are for the Parent role only.
+/// Parent role in the organisation. Every such guardian is linked, so a parent a director added by
+/// hand to two siblings (two contacts with one email) sees both children (QA BUG-004), and an
+/// account that already has a contact here is linked to the new one too. Staff accounts with the
+/// same email aren't linked: the family pages are for the Parent role only.
 /// </para>
 /// <para>
 /// It runs when the link can first be made: when a parent accepts an invitation, when a parent
@@ -78,8 +78,7 @@ public static class FamilyAccountLinker
         // The context's tenant scope limits roles and contacts to its organisation.
         var parents = db.RoleAssignments.Where(r => r.Role == Role.Parent).Select(r => r.UserId);
         var accountsQuery = db.Users.AsNoTracking()
-            .Where(u => u.EmailConfirmed && u.NormalizedEmail != null && parents.Contains(u.Id))
-            .Where(u => !db.Contacts.Any(c => c.UserId == u.Id));
+            .Where(u => u.EmailConfirmed && u.NormalizedEmail != null && parents.Contains(u.Id));
         if (wanted is not null)
         {
             accountsQuery = accountsQuery.Where(u => wanted.Contains(u.NormalizedEmail!));
@@ -99,8 +98,7 @@ public static class FamilyAccountLinker
         var linked = 0;
         foreach (var account in accounts)
         {
-            var contact = contacts.FirstOrDefault(c => string.Equals(c.Email!.Trim(), account.Email, StringComparison.OrdinalIgnoreCase));
-            if (contact is not null)
+            foreach (var contact in contacts.Where(c => string.Equals(c.Email!.Trim(), account.Email, StringComparison.OrdinalIgnoreCase)))
             {
                 contact.UserId = account.Id;
                 linked++;

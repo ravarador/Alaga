@@ -31,10 +31,19 @@ public sealed record ShiftRow(Guid Id, Guid StaffId, Guid? RoomId, string? RoomN
             : Words.Of("{0}, {1} to {2}", RoomName ?? Words.Of("No room"), ScheduleRules.Time(StartsAt), ScheduleRules.Time(EndsAt)));
 }
 
-/// <summary>A staff member's week: their shifts and paid hours.</summary>
-public sealed record ScheduleStaff(Guid Id, string FullName, StaffKind Kind, IReadOnlyList<ShiftRow> Shifts)
+/// <summary>
+/// A staff member's week: their shifts and paid hours, and their first and last day at the centre
+/// (null when not set).
+/// </summary>
+public sealed record ScheduleStaff(Guid Id, string FullName, StaffKind Kind, IReadOnlyList<ShiftRow> Shifts, DateOnly? StartDate = null, DateOnly? EndDate = null)
 {
     public int Minutes => Shifts.Sum(s => s.Minutes);
+
+    /// <summary>Whether the day is after their last day at the centre (QA BUG-005).</summary>
+    public bool HasLeftBy(DateOnly day) => EndDate is { } last && day > last;
+
+    /// <summary>Whether the day is before their first day at the centre.</summary>
+    public bool HasNotStartedBy(DateOnly day) => StartDate is { } first && day < first;
 }
 
 /// <summary>
@@ -54,7 +63,17 @@ public sealed record ScheduleWeek(
     public bool IsOff(Guid staffId, DateOnly day) => TimeOff.Any(t => t.StaffId == staffId && t.Covers(day));
 
     /// <summary>The shifts on approved time off: gaps to fill.</summary>
-    public IEnumerable<ShiftRow> Gaps => Shifts.Where(s => IsOff(s.StaffId, s.Day));
+    public IEnumerable<ShiftRow> Gaps => Shifts.Where(s => IsOff(s.StaffId, s.Day) && !IsAway(s.StaffId, s.Day));
+
+    /// <summary>
+    /// Whether the staff member doesn't work at the centre that day: it is after their last day, or
+    /// before their first (QA BUG-005). A shift then is a gap the ratio check leaves out.
+    /// </summary>
+    public bool IsAway(Guid staffId, DateOnly day) =>
+        Staff.FirstOrDefault(s => s.Id == staffId) is { } member && (member.HasLeftBy(day) || member.HasNotStartedBy(day));
+
+    /// <summary>The shifts on days the staff member doesn't work at the centre: to remove.</summary>
+    public IEnumerable<ShiftRow> Away => Shifts.Where(s => IsAway(s.StaffId, s.Day));
 }
 
 /// <summary>A shift to plan. A null room is a shift in no room.</summary>
@@ -177,23 +196,28 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .OrderBy(r => r.FirstDay).ThenBy(r => r.StaffName, StringComparer.CurrentCultureIgnoreCase).ToList();
         var staff = await db.Staff.AsNoTracking()
             .Where(s => s.CentreId == centreId && (s.StartDate == null || s.StartDate <= friday) && (s.EndDate == null || s.EndDate >= monday))
-            .Select(s => new { s.Id, s.FullName, s.Kind })
+            .Select(s => new { s.Id, s.FullName, s.Kind, s.StartDate, s.EndDate })
             .ToListAsync(cancellationToken);
         // Anyone with a shift that week is listed, even if their dates changed since.
         var listed = staff.Select(s => s.Id).ToHashSet();
         var others = shifts.Where(s => !listed.Contains(s.StaffId)).Select(s => s.StaffId).Distinct().ToList();
         if (others.Count > 0)
         {
-            staff.AddRange(await db.Staff.AsNoTracking().Where(s => others.Contains(s.Id)).Select(s => new { s.Id, s.FullName, s.Kind }).ToListAsync(cancellationToken));
+            staff.AddRange(await db.Staff.AsNoTracking().Where(s => others.Contains(s.Id)).Select(s => new { s.Id, s.FullName, s.Kind, s.StartDate, s.EndDate }).ToListAsync(cancellationToken));
         }
         var days = Enumerable.Range(0, PlannerRules.DaysShown).Select(monday.AddDays).ToList();
         // A shift on approved time off is a gap: nobody works it, so the ratio check doesn't count it.
-        var worked = shifts.Where(s => !timeOff.Any(t => t.StaffId == s.StaffId && t.Covers(s.Day))).ToList();
+        // Nor does it count a shift after the staff member's last day, or before their first (QA BUG-005).
+        var dates = staff.ToDictionary(s => s.Id, s => (s.StartDate, s.EndDate));
+        var worked = shifts
+            .Where(s => !timeOff.Any(t => t.StaffId == s.StaffId && t.Covers(s.Day)))
+            .Where(s => !dates.TryGetValue(s.StaffId, out var d) || !(d.StartDate > s.Day || d.EndDate < s.Day))
+            .ToList();
         var (checks, uncounted) = await CheckAsync(db, centre, days, worked, cancellationToken);
         return new ScheduleWeek(centreId, centre.Name, monday, today, days,
             rooms,
             staff.OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
-                .Select(s => new ScheduleStaff(s.Id, s.FullName, s.Kind, shifts.Where(x => x.StaffId == s.Id).OrderBy(x => x.Day).ThenBy(x => x.StartsAt).ToList()))
+                .Select(s => new ScheduleStaff(s.Id, s.FullName, s.Kind, shifts.Where(x => x.StaffId == s.Id).OrderBy(x => x.Day).ThenBy(x => x.StartsAt).ToList(), s.StartDate, s.EndDate))
                 .ToList(),
             checks, uncounted, waiting, timeOff);
     }

@@ -15,7 +15,9 @@ namespace Alaga.Tests;
 /// Milestone 1.6, task 3: sleep checks against SQL Server. A room's interval comes from the
 /// centre's own sleep policy and is saved, shown, refused outside 5 to 120 minutes by the service
 /// and the database, and kept to the room's organisation. A sleep check is a daily report entry:
-/// an infant's says how they lay, a toddler's may; neither goes to the family.
+/// an infant's says how they lay, a toddler's may; neither goes to the family. QA BUG-008: a check
+/// is never simply removed; it is corrected, or taken out as logged by mistake, on its own day and
+/// with a reason, which the audit log shows.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class SleepCheckDatabaseTests(AspireAppFixture fixture)
@@ -61,12 +63,12 @@ public class SleepCheckDatabaseTests(AspireAppFixture fixture)
     private ReportService ReportsFor(ClaimsPrincipal user) =>
         new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System);
 
-    private async Task CheckInAsync(Place place, Child child, Room room)
+    private async Task CheckInAsync(Place place, Child child, Room room, DateTimeOffset? at = null)
     {
         var user = Person(place, Role.Educator);
         var attendance = new AttendanceService(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System);
         Assert.Equal(AttendanceOutcome.Stored, (await attendance.RecordAsync(new AttendanceInput(
-            Guid.NewGuid(), place.Centre.Id, AttendanceKind.ChildCheckedIn, At(8), ChildId: child.Id, RoomId: room.Id))).Outcome);
+            Guid.NewGuid(), place.Centre.Id, AttendanceKind.ChildCheckedIn, at ?? At(8), ChildId: child.Id, RoomId: room.Id))).Outcome);
     }
 
     private static ReportEntryInput Check(Place place, Child child, DateTimeOffset at, SleepPosition? position) =>
@@ -189,5 +191,80 @@ public class SleepCheckDatabaseTests(AspireAppFixture fixture)
         Assert.Equal(2, checks.Count);
         Assert.Contains("Entry: Sleep check: on their side.", checks[0].Details);
         Assert.All(checks, c => Assert.Equal("Dana Director", c.Who));
+    }
+    [Fact]
+    public async Task ASleepCheck_IsCorrectedOnlyTheSameDay_WithAReason_AndTheAuditLogShowsIt()
+    {
+        var place = await SavedPlaceAsync("Sleep checks corrected");
+        await CheckInAsync(place, place.Maya, place.Infants);
+        await CheckInAsync(place, place.Leo, place.Toddlers);
+        var director = Person(place, Role.Director, "Dana Director");
+        var reports = ReportsFor(director);
+        await reports.RecordAsync(new ReportEntryInput(Guid.NewGuid(), place.Centre.Id, place.Maya.Id, ReportEntryKind.Nap, At(13), StartedAtUtc: At(13)));
+        var mayaCheck = Check(place, place.Maya, At(13, 15), SleepPosition.Back);
+        var leoCheck = Check(place, place.Leo, At(13, 20), position: null);
+        var meal = new ReportEntryInput(Guid.NewGuid(), place.Centre.Id, place.Leo.Id, ReportEntryKind.Meal, At(12), Meal: MealKind.Lunch, Eaten: AmountEaten.All);
+        foreach (var entry in new[] { mayaCheck, leoCheck, meal })
+        {
+            Assert.Equal(AttendanceOutcome.Stored, (await reports.RecordAsync(entry)).Outcome);
+        }
+
+        ReportEntryInput Correction(ReportEntryInput of, DateTimeOffset at, SleepPosition? position, string? reason) =>
+            new(Guid.NewGuid(), place.Centre.Id, of.ChildId, ReportEntryKind.SleepCheck, at, of.EntryId, Text: reason, Position: position);
+        ReportEntryInput Removal(ReportEntryInput of, DateTimeOffset at, string? reason) =>
+            new(Guid.NewGuid(), place.Centre.Id, of.ChildId, ReportEntryKind.Removed, at, of.EntryId, Text: reason);
+
+        // No reason, no correction; and a plain removal, as the tablet's old "Remove" sent, is refused.
+        Assert.Equal(AttendanceResult.Refuse("Say why the sleep check is corrected."),
+            await reports.RecordAsync(Correction(mayaCheck, At(13, 40), SleepPosition.Side, reason: null)));
+        Assert.Equal(AttendanceResult.Refuse("Say why the sleep check is corrected."),
+            await reports.RecordAsync(Removal(mayaCheck, At(13, 40), reason: null)));
+        Assert.Equal(AttendanceResult.Refuse("The text is empty."),
+            await reports.RecordAsync(Removal(leoCheck, At(13, 40), reason: "   ")));
+        // An infant's correction still says how they lay.
+        Assert.Equal(AttendanceResult.Refuse("Say how Maya was lying: on their back, side or front."),
+            await reports.RecordAsync(Correction(mayaCheck, At(13, 40), position: null, "Wrong position")));
+        // Other entries' removals carry no reason, as before.
+        Assert.Equal(AttendanceResult.Refuse("A removal entry carries something it doesn't use."),
+            await reports.RecordAsync(Removal(meal, At(13, 40), "Typo")));
+
+        var corrected = Correction(mayaCheck, At(13, 40), SleepPosition.Side, "She was on her side; I pressed Back by mistake");
+        Assert.Equal(AttendanceOutcome.Stored, (await reports.RecordAsync(corrected)).Outcome);
+        Assert.Equal(AttendanceOutcome.Stored, (await reports.RecordAsync(Removal(leoCheck, At(13, 45), "Logged for Leo by mistake: it was Ava"))).Outcome);
+
+        var day = await reports.DayAsync(place.Centre.Id, Day);
+        var maya = day.Reports.Single(r => r.ChildId == place.Maya.Id).Entries.Where(e => e.Kind == ReportEntryKind.SleepCheck).ToList();
+        var standing = Assert.Single(maya);
+        Assert.Equal((corrected.EntryId, SleepPosition.Side, At(13, 15)), (standing.Id, standing.Position, standing.OccurredAtUtc));
+        Assert.Equal("She was on her side; I pressed Back by mistake", standing.Text);
+        Assert.DoesNotContain(day.Reports.Single(r => r.ChildId == place.Leo.Id).Entries, e => e.Kind == ReportEntryKind.SleepCheck);
+
+        // The next day, the check (or its correction) stays as it is.
+        var nextDay = At(8).AddDays(1);
+        await CheckInAsync(place, place.Maya, place.Infants, nextDay);
+        Assert.Equal(AttendanceResult.Refuse("A sleep check can be corrected only on the day it was made."),
+            await reports.RecordAsync(Correction(corrected, nextDay.AddHours(1), SleepPosition.Back, "Changed my mind")));
+        Assert.Equal(AttendanceResult.Refuse("A sleep check can be corrected only on the day it was made."),
+            await reports.RecordAsync(Removal(corrected, nextDay.AddHours(1), "Changed my mind")));
+
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id)))
+        {
+            // A first check with text, written past the service: the database's own check refuses it.
+            db.ReportEntries.Add(new ReportEntry
+            {
+                Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, CentreId = place.Centre.Id, ChildId = place.Leo.Id,
+                Kind = ReportEntryKind.SleepCheck, Text = "Snoring", OccurredAtUtc = At(14), ReceivedAtUtc = At(14),
+            });
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            Assert.Contains("CK_ReportEntries_Shape", error.InnerException!.Message);
+        }
+
+        var (lines, _) = await new AuditLogReader(new SignedInDatabase(fixture, director), new CurrentUser { User = director }).PageAsync(null);
+        var correctedLine = Assert.Single(lines, l => l.Summary == "Daily report: Maya Santos, sleep check corrected");
+        Assert.Contains("Entry: Sleep check: on their side.", correctedLine.Details);
+        Assert.Contains("Reason: She was on her side; I pressed Back by mistake", correctedLine.Details);
+        var removedLine = Assert.Single(lines, l => l.Summary == "Daily report: an entry for Leo Okafor removed");
+        Assert.Contains("Reason: Logged for Leo by mistake: it was Ava", removedLine.Details);
+        Assert.All([correctedLine, removedLine], l => Assert.Equal("Dana Director", l.Who));
     }
 }

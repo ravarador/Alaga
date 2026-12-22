@@ -223,4 +223,37 @@ public class ScheduleDatabaseTests(AspireAppFixture fixture)
         // Tuesday has no shifts at all: every hour with children breaks.
         Assert.Equal(["10 AM", "11 AM", "12 PM", "1 PM"], week.Checks[1].Rooms.Single(r => r.RoomName == "Busy Bees").Hours.Where(h => h.Breaks).Select(h => h.Label));
     }
+    [Fact]
+    public async Task AShiftAfterTheLastDay_IsFlagged_AndNotCountedAsAnAdultOnThePremises()
+    {
+        // QA BUG-005 (SUS-011): Sam's shifts were planned, then his last day was set to next Monday.
+        var place = await SavedPlaceAsync("Schedule last day");
+        var director = Schedule(Director(place));
+        Assert.Empty(await director.AddAsync(place.Centre.Id, Shift(place.Grace, NextMonday.AddDays(2), place.Bees, "09:00", "14:00", 0)));
+        foreach (var day in new[] { NextMonday, NextMonday.AddDays(2) })
+        {
+            Assert.Empty(await director.AddAsync(place.Centre.Id, Shift(place.Sam, day, null, "09:00", "14:00", 0)));
+        }
+        var before = await director.WeekAsync(place.Centre.Id, null);
+        Assert.Empty(before!.Away);
+        Assert.Equal(2, before.Checks[2].Premises.Single(h => h.Label == "10 AM").CountingStaff);
+
+        await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+        {
+            (await db.Staff.SingleAsync(s => s.Id == place.Sam.Id)).EndDate = NextMonday;
+            await db.SaveChangesAsync();
+        }
+
+        var week = await director.WeekAsync(place.Centre.Id, null);
+        // Still listed with both shifts; only Wednesday's, after the last day, is flagged.
+        var sam = week!.Staff.Single(s => s.Id == place.Sam.Id);
+        Assert.Equal(2, sam.Shifts.Count);
+        Assert.Equal([(place.Sam.Id, NextMonday.AddDays(2))], week.Away.Select(s => (s.StaffId, s.Day)));
+        Assert.True(sam.HasLeftBy(NextMonday.AddDays(2)));
+        Assert.False(sam.HasLeftBy(NextMonday));
+        Assert.Empty(week.Gaps);
+        // Monday still counts Sam; Wednesday counts Grace alone.
+        Assert.Equal(1, week.Checks[0].Premises.Single(h => h.Label == "10 AM").CountingStaff);
+        Assert.Equal(1, week.Checks[2].Premises.Single(h => h.Label == "10 AM").CountingStaff);
+    }
 }

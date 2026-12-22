@@ -172,7 +172,7 @@ public class ChildrenDatabaseTests(AspireAppFixture fixture)
     }
 
     [Fact]
-    public async Task AContactIsLinkedToAChildOnce_AndAnAccountIsOneContactPerOrganisation()
+    public async Task AContactIsLinkedToAChildOnce_AndAnAccountMayBeSeveralContacts()
     {
         var family = NewFamily("Uniqueness organisation");
         await SaveAsync(family);
@@ -202,8 +202,11 @@ public class ChildrenDatabaseTests(AspireAppFixture fixture)
 
         await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
         {
+            // QA BUG-004 (Ravni, 2026-12-21): the same parent added by hand to two siblings is two
+            // contacts with one account, and sees both children.
             db.Contacts.Add(new Contact { Id = Guid.NewGuid(), OrganisationId = family.Organisation.Id, FullName = "Parent again", UserId = user.Id, CreatedAtUtc = DateTimeOffset.UtcNow });
-            await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            await db.SaveChangesAsync();
+            Assert.Equal(2, await db.Contacts.CountAsync(c => c.UserId == user.Id));
         }
     }
 

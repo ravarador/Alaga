@@ -297,7 +297,7 @@ else
                         }
                         @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
                         {
-                            <ReportPanel State="state" Child="child" Now="now" SleepCheckMinutes="RoomFor(child, room).SleepCheckMinutes" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
+                            <ReportPanel State="state" Child="child" Now="now" SleepCheckMinutes="RoomFor(child, room).SleepCheckMinutes" AsksPosition="RoomFor(child, room).AgeGroup == AgeGroup.Infant" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
                                          OnRemovePhoto="RemovePhotoAsync" />
                         }
                     </li>

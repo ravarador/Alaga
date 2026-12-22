@@ -228,8 +228,12 @@ public static class ReportEntryRules
                 Supply.Other when entry.Text is null => Words.Of("Say what to bring."),
                 _ => null,
             },
-            ReportEntryKind.Removed => has.Only(Field.None) ?? (entry.ReplacesEntryId is null ? Words.Of("Say which entry to take out.") : null),
-            ReportEntryKind.SleepCheck => has.Only(Field.Position),
+            // A removal may say why: a sleep check's must (QA BUG-008, checked by the server, which knows what it takes out).
+            ReportEntryKind.Removed => has.Only(Field.Text) ?? (entry.ReplacesEntryId is null ? Words.Of("Say which entry to take out.") : null),
+            // A sleep check carries no text; its correction carries why it was corrected (QA BUG-008).
+            ReportEntryKind.SleepCheck => entry.ReplacesEntryId is null
+                ? has.Only(Field.Position)
+                : has.Only(Field.Position | Field.Text) ?? (entry.Text is null ? Words.Of("Say why the sleep check is corrected.") : null),
             _ => Words.Of("Unknown kind of entry."),
         };
     }

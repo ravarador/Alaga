@@ -213,6 +213,8 @@ public class ChildrenScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await OpenAsync(page, $"/app/children/{childId}");
         await Assertions.Expect(page.GetByTestId("photo-consent")).ToHaveTextAsync("Not asked yet: photos of this child aren't shared.");
         await Assertions.Expect(page.GetByTestId("child-alerts").GetByTestId("no-photos")).ToBeVisibleAsync();
+        // Not asked yet: the form starts on the private answer.
+        await Assertions.Expect(page.GetByLabel("Not shared")).ToBeCheckedAsync();
 
         await page.GetByLabel("May be shared with the families of the children in them").CheckAsync();
         await page.GetByLabel("Who in the family answered, and how").FillAsync("Ana Lindqvist, on the enrolment form");
@@ -224,8 +226,12 @@ public class ChildrenScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await OpenAsync(page, "/app/children");
         await Assertions.Expect(ava.GetByTestId("no-photos")).ToHaveCountAsync(0);
 
-        // The family changes their mind: the flag is back, and both answers are kept.
+        // QA BUG-006: opened again, the form starts on the family's answer, not on "Not shared".
         await OpenAsync(page, $"/app/children/{childId}");
+        await Assertions.Expect(page.GetByLabel("May be shared with the families of the children in them")).ToBeCheckedAsync();
+        await Assertions.Expect(page.GetByLabel("Not shared")).Not.ToBeCheckedAsync();
+
+        // The family changes their mind: the flag is back, and both answers are kept.
         await page.GetByLabel("Not shared").CheckAsync();
         await page.GetByLabel("Who in the family answered, and how").FillAsync("Ana Lindqvist, by phone");
         await page.GetByRole(AriaRole.Button, new() { Name = "Record the answer" }).ClickAsync();
@@ -233,6 +239,9 @@ public class ChildrenScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("child-alerts").GetByTestId("no-photos")).ToBeVisibleAsync();
         await Assertions.Expect(page.GetByTestId("photo-consent-history").Locator("li")).ToHaveCountAsync(2);
         await Assertions.Expect(page.GetByTestId("photo-consent-history").Locator("li").First).ToContainTextAsync("Declined by Ana Lindqvist, by phone");
+        await Assertions.Expect(page.GetByLabel("Not shared")).ToBeCheckedAsync();
+        await OpenAsync(page, $"/app/children/{childId}");
+        await Assertions.Expect(page.GetByLabel("Not shared")).ToBeCheckedAsync();
         Assert.Equal(2, (await AuditLogAsync(organisation.Id, "PhotoConsent")).Count);
     }
 
