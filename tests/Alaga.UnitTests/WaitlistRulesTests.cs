@@ -84,6 +84,59 @@ public sealed class WaitlistRulesTests
     public void BeforeAnyPack_NoGroupFits() =>
         Assert.Null(WaitlistRules.AgeGroupFor(Ontario(), new DateOnly(2014, 1, 1), new DateOnly(2015, 8, 30)));
 
+    // Alberta plan, task 3: Alberta's rules go by program, so a child waits in a group of a program the centre runs.
+    private static List<RatioRule> AlbertaAt(params AgeGroup[] rooms) =>
+        WaitlistRules.RulesAt(AlbertaRules.Ratios2021.Select(r => Copy(r, AlbertaRules.Pack2021)), rooms);
+
+    [Theory]
+    [InlineData(0, AgeGroup.InfantUnder12Months)]
+    [InlineData(11, AgeGroup.InfantUnder12Months)]
+    [InlineData(12, AgeGroup.Infant12To18Months)]
+    [InlineData(18, AgeGroup.Infant12To18Months)]
+    [InlineData(19, AgeGroup.DayCare19MonthsTo2Years)]
+    [InlineData(35, AgeGroup.DayCare19MonthsTo2Years)]
+    [InlineData(36, AgeGroup.DayCare3Years)]
+    [InlineData(48, AgeGroup.DayCare4YearsAndOlder)]
+    [InlineData(83, AgeGroup.DayCare4YearsAndOlder)]
+    [InlineData(84, null)] // Too old for daycare, and this centre has no out-of-school care.
+    public void AtACalgaryDaycare_AChildWaitsInADaycareGroup(int months, AgeGroup? expected)
+    {
+        Assert.Equal(expected, WaitlistRules.AgeGroupFor(AlbertaAt(AgeGroup.DayCare3Years), Start.AddMonths(-months), Start));
+        // A centre with no rooms yet counts as a daycare.
+        Assert.Equal(expected, WaitlistRules.AgeGroupFor(AlbertaAt(), Start.AddMonths(-months), Start));
+    }
+
+    [Theory]
+    [InlineData(47, null)]
+    [InlineData(48, AgeGroup.OutOfSchoolCare)]
+    [InlineData(155, AgeGroup.OutOfSchoolCare)]
+    [InlineData(156, null)]
+    public void AtAnOutOfSchoolCareCentre_AChildWaitsForOutOfSchoolCare(int months, AgeGroup? expected) =>
+        Assert.Equal(expected, WaitlistRules.AgeGroupFor(AlbertaAt(AgeGroup.OutOfSchoolCare), Start.AddMonths(-months), Start));
+
+    [Theory]
+    [InlineData(18, null)]
+    [InlineData(19, AgeGroup.PreschoolCareUnder3Years)]
+    [InlineData(36, AgeGroup.PreschoolCare3YearsAndOlder)]
+    public void AtAPreschool_AChildWaitsInAPreschoolGroup(int months, AgeGroup? expected) =>
+        Assert.Equal(expected, WaitlistRules.AgeGroupFor(AlbertaAt(AgeGroup.PreschoolCareUnder3Years), Start.AddMonths(-months), Start));
+
+    [Fact]
+    public void ACentreWithTwoPrograms_UsesBoth_DaycareFirst()
+    {
+        var rules = AlbertaAt(AgeGroup.OutOfSchoolCare, AgeGroup.InfantUnder12Months);
+
+        Assert.Equal(AgeGroup.DayCare4YearsAndOlder, WaitlistRules.AgeGroupFor(rules, Start.AddMonths(-60), Start));
+        Assert.Equal(AgeGroup.OutOfSchoolCare, WaitlistRules.AgeGroupFor(rules, Start.AddMonths(-96), Start));
+    }
+
+    [Fact]
+    public void OntariosRules_HaveNoPrograms_SoEveryGroupStays()
+    {
+        Assert.Equal(6, WaitlistRules.RulesAt(Ontario(), [AgeGroup.Infant]).Count);
+        Assert.Equal(6, WaitlistRules.RulesAt(Ontario(), []).Count);
+    }
+
     [Fact]
     public void TheOrder_IsPriorityFirst_ThenWhenTheyAsked()
     {

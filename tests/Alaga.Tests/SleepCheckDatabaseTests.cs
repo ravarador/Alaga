@@ -58,7 +58,7 @@ public class SleepCheckDatabaseTests(AspireAppFixture fixture)
         SignedInDatabase.Person(place.Organisation.Id, role, role == Role.Owner ? null : place.Centre.Id, name);
 
     private SetupService SetupFor(ClaimsPrincipal user) =>
-        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System);
+        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System, OfferedProvinces.Default);
 
     private ReportService ReportsFor(ClaimsPrincipal user) =>
         new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System);

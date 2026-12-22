@@ -104,7 +104,7 @@ public static class ScheduleCheck
         }
 
         var premises = new List<HourCheck>();
-        var infantRooms = rooms.Where(r => r.AgeGroup == AgeGroup.Infant).Select(r => r.Id).ToHashSet();
+        var infantRooms = rooms.Where(r => AgeGroups.IsInfant(r.AgeGroup)).Select(r => r.Id).ToHashSet();
         foreach (var (from, to) in Windows(opens, closes))
         {
             string? problem = null;

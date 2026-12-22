@@ -297,7 +297,7 @@ else
                         }
                         @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
                         {
-                            <ReportPanel State="state" Child="child" Now="now" SleepCheckMinutes="RoomFor(child, room).SleepCheckMinutes" AsksPosition="RoomFor(child, room).AgeGroup == AgeGroup.Infant" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
+                            <ReportPanel State="state" Child="child" Now="now" SleepCheckMinutes="RoomFor(child, room).SleepCheckMinutes" AsksPosition="AgeGroups.IsInfant(RoomFor(child, room).AgeGroup)" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
                                          OnRemovePhoto="RemovePhotoAsync" />
                         }
                     </li>
@@ -710,7 +710,7 @@ else
         }
         var room = RoomFor(child, shown);
         return SleepChecks.Due(state.ReportFor(child.Id), Time.GetUtcNow(), room.SleepCheckMinutes) is { } due
-            ? (due, room.AgeGroup == AgeGroup.Infant)
+            ? (due, AgeGroups.IsInfant(room.AgeGroup))
             : null;
     }
 
@@ -1119,12 +1119,19 @@ else
     {
         var rule = state!.Day.Rules.For(verdict.RuleApplied);
         var group = AgeGroupNames.Describe(verdict.RuleApplied);
+        // "Toddler ratio 1:5", but "3 to under 4 years: ratio 1:8": see GoesBeforeANoun.
+        var beforeRatio = AgeGroupNames.GoesBeforeANoun(verdict.RuleApplied);
         if (verdict.IsReduced && verdict.ReducedUntil is { } until)
         {
-            return Words.Of("Reduced {0} ratio {1}:{2} until {3}, groups of up to {4}", group, rule.ReducedStaff, rule.ReducedChildren, Dates.Format(until, "h:mm tt"), verdict.MaxGroupSize);
+            return Capitalised(beforeRatio
+                ? Words.Of("Reduced {0} ratio {1}:{2} until {3}, groups of up to {4}", group, rule.ReducedStaff, rule.ReducedChildren, Dates.Format(until, "h:mm tt"), verdict.MaxGroupSize)
+                : Words.Of("{0}: reduced ratio {1}:{2} until {3}, groups of up to {4}", group, rule.ReducedStaff, rule.ReducedChildren, Dates.Format(until, "h:mm tt"), verdict.MaxGroupSize));
         }
-        var text = Words.Of("{0} ratio {1}:{2}, groups of up to {3}", group, rule.Staff, rule.Children, verdict.MaxGroupSize);
-        return char.ToUpperInvariant(text[0]) + text[1..];
+        return Capitalised(verdict.MaxGroupSize is null
+            ? Words.Of("{0}: ratio {1}:{2}", group, rule.Staff, rule.Children)
+            : beforeRatio
+                ? Words.Of("{0} ratio {1}:{2}, groups of up to {3}", group, rule.Staff, rule.Children, verdict.MaxGroupSize)
+                : Words.Of("{0}: ratio {1}:{2}, groups of up to {3}", group, rule.Staff, rule.Children, verdict.MaxGroupSize));
     }
 
     private string Describe(PendingEntry item) =>
@@ -1149,6 +1156,8 @@ else
             _ => Words.Of("An entry"),
         };
     }
+
+    private static string Capitalised(string words) => char.ToUpperInvariant(words[0]) + words[1..];
 
     private static string StateClass(RoomState state) => state switch
     {

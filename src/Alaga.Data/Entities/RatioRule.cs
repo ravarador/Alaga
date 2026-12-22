@@ -26,8 +26,11 @@ public class RatioRule
     /// <summary>The children side of the ratio: the 10 in 3:10.</summary>
     public int Children { get; set; }
 
-    /// <summary>The most children allowed in one group.</summary>
-    public int MaxGroupSize { get; set; }
+    /// <summary>
+    /// The most children allowed in one group, or null where the rules set no maximum (Alberta's
+    /// preschool care, Alta. Reg. 143/2008, s. 27.2).
+    /// </summary>
+    public int? MaxGroupSize { get; set; }
 
     /// <summary>
     /// How many staff must be qualified (section 54 of O. Reg. 137/15) out of every

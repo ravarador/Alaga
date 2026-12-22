@@ -33,8 +33,12 @@ public class RulePack
     /// </summary>
     public required int TwoAdultsFromChildren { get; set; }
 
-    /// <summary>Two adults on the premises once this many infants are present, otherwise one. Ontario: 4 (same source).</summary>
-    public required int TwoAdultsFromInfants { get; set; }
+    /// <summary>
+    /// Two adults on the premises once this many infants are present, otherwise one. Ontario: 4
+    /// (same source). Null where the rules count every child together, infants too: Alberta has two
+    /// adults from 7 children of any age (<see cref="Rules.AlbertaRules"/>).
+    /// </summary>
+    public required int? TwoAdultsFromInfants { get; set; }
 
     // Family age groups (O. Reg. 137/15, s. 8.1 and Schedule 4; ratio-spec R9), from the manual,
     // Part 3, which doesn't reproduce Schedule 4's table: UNVERIFIED. Null when a pack has none.

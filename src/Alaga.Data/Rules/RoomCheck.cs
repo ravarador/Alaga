@@ -14,11 +14,14 @@ public static class RoomCheck
         ArgumentNullException.ThrowIfNull(rule);
         var warnings = new List<string>();
 
+        // No warning where the rules set no maximum group.
         if (licensedCapacity > rule.MaxGroupSize)
         {
-            warnings.Add(
-                Words.Of("The capacity of {0} is more than the maximum group of {1} for {2} rooms.",
-                    licensedCapacity, rule.MaxGroupSize, AgeGroupNames.Describe(rule.AgeGroup)));
+            warnings.Add(AgeGroupNames.GoesBeforeANoun(rule.AgeGroup)
+                ? Words.Of("The capacity of {0} is more than the maximum group of {1} for {2} rooms.",
+                    licensedCapacity, rule.MaxGroupSize, AgeGroupNames.Describe(rule.AgeGroup))
+                : Words.Of("The capacity of {0} is more than the maximum of {1} for {2}.",
+                    licensedCapacity, rule.MaxGroupSize, AgeGroupNames.Group(rule.AgeGroup)));
         }
 
         return warnings;

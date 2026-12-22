@@ -59,6 +59,7 @@ public class OnboardingChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
 
         await page.GetByLabel("Centre name").FillAsync("Maple Grove");
+        await page.GetByLabel("Province").SelectOptionAsync(new SelectOptionValue { Label = "Ontario" });
         await page.GetByLabel("Opens").FillAsync("07:30");
         await page.GetByLabel("Closes").FillAsync("17:30");
         await page.GetByRole(AriaRole.Button, new() { Name = "Save the centre" }).ClickAsync();

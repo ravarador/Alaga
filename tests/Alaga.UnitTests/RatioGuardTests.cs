@@ -431,7 +431,7 @@ public class RatioGuardTests
     public void ReducedRatio_GoesNoLowerThanThePacksFloor(AgeGroup ageGroup, int children, int staff, int oneTooMany)
     {
         var rule = Ontario.For(ageGroup);
-        RoomNow Room(int count) => new("Room", ageGroup, rule.MaxGroupSize, Children(count, rule.MinAgeMonths), Educators(staff), new TimeOnly(7, 10), LongDay);
+        RoomNow Room(int count) => new("Room", ageGroup, rule.MaxGroupSize!.Value, Children(count, rule.MinAgeMonths), Educators(staff), new TimeOnly(7, 10), LongDay);
 
         Assert.Equal(RoomState.AtTheLimit, Check(Room(children)).State);
         var over = Check(Room(oneTooMany));

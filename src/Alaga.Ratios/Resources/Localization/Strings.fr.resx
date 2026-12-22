@@ -241,6 +241,9 @@
   <data name="1 was reported to the ministry after the 24 hours." xml:space="preserve">
     <value>1 a été déclaré au ministère après les 24 heures.</value>
   </data>
+  <data name="19 months to under 3 years" xml:space="preserve">
+    <value>19 mois à moins de 3 ans</value>
+  </data>
   <data name="24 hours" xml:space="preserve">
     <value>24 heures</value>
   </data>
@@ -249,6 +252,12 @@
   </data>
   <data name="3 PM and later" xml:space="preserve">
     <value>15 h et plus tard</value>
+  </data>
+  <data name="3 to under 4 years" xml:space="preserve">
+    <value>3 à moins de 4 ans</value>
+  </data>
+  <data name="4 years and older" xml:space="preserve">
+    <value>4 ans et plus</value>
   </data>
   <data name="7 days" xml:space="preserve">
     <value>7 jours</value>
@@ -481,6 +490,21 @@
   <data name="A drink needs how much, in millilitres." xml:space="preserve">
     <value>Une boisson doit indiquer la quantité, en millilitres.</value>
   </data>
+  <data name="a group aged 19 months to under 3 years" xml:space="preserve">
+    <value>un groupe de 19 mois à moins de 3 ans</value>
+  </data>
+  <data name="a group aged 3 to under 4 years" xml:space="preserve">
+    <value>un groupe de 3 à moins de 4 ans</value>
+  </data>
+  <data name="a group aged 4 years and older" xml:space="preserve">
+    <value>un groupe de 4 ans et plus</value>
+  </data>
+  <data name="a group of infants 12 to under 19 months" xml:space="preserve">
+    <value>un groupe de nourrissons de 12 à moins de 19 mois</value>
+  </data>
+  <data name="a group of infants under 12 months" xml:space="preserve">
+    <value>un groupe de nourrissons de moins de 12 mois</value>
+  </data>
   <data name="a hazard" xml:space="preserve">
     <value>un danger</value>
   </data>
@@ -540,6 +564,12 @@
   </data>
   <data name="A place for {0} at {1}" xml:space="preserve">
     <value>Une place pour {0} à {1}</value>
+  </data>
+  <data name="a preschool care group aged 3 years and older" xml:space="preserve">
+    <value>un groupe de garde préscolaire de 3 ans et plus</value>
+  </data>
+  <data name="a preschool care group under 3 years" xml:space="preserve">
+    <value>un groupe de garde préscolaire de moins de 3 ans</value>
   </data>
   <data name="a preschool group" xml:space="preserve">
     <value>un groupe d'âge préscolaire</value>
@@ -784,6 +814,9 @@
   <data name="Alaga support" xml:space="preserve">
     <value>Soutien Alaga</value>
   </data>
+  <data name="Alberta" xml:space="preserve">
+    <value>Alberta</value>
+  </data>
   <data name="Alberta time" xml:space="preserve">
     <value>Heure de l'Alberta</value>
   </data>
@@ -840,6 +873,9 @@
   </data>
   <data name="an infant group" xml:space="preserve">
     <value>un groupe de nourrissons</value>
+  </data>
+  <data name="an out-of-school care group" xml:space="preserve">
+    <value>un groupe de garde parascolaire</value>
   </data>
   <data name="An unhandled error has occurred." xml:space="preserve">
     <value>Une erreur inattendue s'est produite.</value>
@@ -1120,6 +1156,9 @@
   <data name="Bring the medication to the centre in its original container, labelled by the pharmacy. To change the amount, the times or the dates, authorize it again; to stop it, ask the centre's director." xml:space="preserve">
     <value>Apportez le médicament au centre dans son contenant d'origine, étiqueté par la pharmacie. Pour changer la quantité, les heures ou les dates, autorisez-le de nouveau; pour l'arrêter, demandez à la direction du centre.</value>
   </data>
+  <data name="British Columbia" xml:space="preserve">
+    <value>Colombie-Britannique</value>
+  </data>
   <data name="Busy Bees tablet" xml:space="preserve">
     <value>Tablette Busy Bees</value>
   </data>
@@ -1248,6 +1287,12 @@
   </data>
   <data name="Change photo" xml:space="preserve">
     <value>Changer la photo</value>
+  </data>
+  <data name="Change province" xml:space="preserve">
+    <value>Changer la province</value>
+  </data>
+  <data name="Change the province of {0}" xml:space="preserve">
+    <value>Changer la province de {0}</value>
   </data>
   <data name="Change the {0} at {1}" xml:space="preserve">
     <value>Modifier « {0} » à {1}</value>
@@ -1399,6 +1444,9 @@
   <data name="Choose a weekday." xml:space="preserve">
     <value>Choisissez un jour de semaine.</value>
   </data>
+  <data name="Choose an age group from the list for {0}." xml:space="preserve">
+    <value>Choisissez un groupe d'âge de la liste de cette province : {0}.</value>
+  </data>
   <data name="Choose at least one day of the week." xml:space="preserve">
     <value>Choisissez au moins un jour de la semaine.</value>
   </data>
@@ -1425,6 +1473,9 @@
   </data>
   <data name="Choose the centre to open a session into." xml:space="preserve">
     <value>Choisissez le centre où ouvrir une session.</value>
+  </data>
+  <data name="Choose the centre's province." xml:space="preserve">
+    <value>Choisissez la province du centre.</value>
   </data>
   <data name="Choose the centre." xml:space="preserve">
     <value>Choisissez le centre.</value>
@@ -1734,6 +1785,9 @@
   </data>
   <data name="Day: {0}" xml:space="preserve">
     <value>Jour : {0}</value>
+  </data>
+  <data name="Daycare" xml:space="preserve">
+    <value>Garderie</value>
   </data>
   <data name="Days" xml:space="preserve">
     <value>Jours</value>
@@ -2794,6 +2848,12 @@
   <data name="infant" xml:space="preserve">
     <value>nourrissons</value>
   </data>
+  <data name="infants 12 to under 19 months" xml:space="preserve">
+    <value>nourrissons de 12 à moins de 19 mois</value>
+  </data>
+  <data name="infants under 12 months" xml:space="preserve">
+    <value>nourrissons de moins de 12 mois</value>
+  </data>
   <data name="Injury" xml:space="preserve">
     <value>Blessure</value>
   </data>
@@ -3100,6 +3160,9 @@
   <data name="Main menu" xml:space="preserve">
     <value>Menu principal</value>
   </data>
+  <data name="Manitoba" xml:space="preserve">
+    <value>Manitoba</value>
+  </data>
   <data name="Manitoba time" xml:space="preserve">
     <value>Heure du Manitoba</value>
   </data>
@@ -3361,6 +3424,9 @@
   <data name="Never release {0} to {1}" xml:space="preserve">
     <value>Ne jamais confier {0} à {1}</value>
   </data>
+  <data name="New Brunswick" xml:space="preserve">
+    <value>Nouveau-Brunswick</value>
+  </data>
   <data name="New centre" xml:space="preserve">
     <value>Nouveau centre</value>
   </data>
@@ -3387,6 +3453,9 @@
   </data>
   <data name="New Year's Day (observed)" xml:space="preserve">
     <value>Jour de l'An (observé)</value>
+  </data>
+  <data name="Newfoundland and Labrador" xml:space="preserve">
+    <value>Terre-Neuve-et-Labrador</value>
   </data>
   <data name="Newfoundland time (Newfoundland and southeastern Labrador)" xml:space="preserve">
     <value>Heure de Terre-Neuve (Terre-Neuve et sud-est du Labrador)</value>
@@ -3492,6 +3561,9 @@
   </data>
   <data name="No incident reports. Educators log them on the classroom tablet." xml:space="preserve">
     <value>Aucun rapport d'incident. Les éducateurs les notent sur la tablette de salle.</value>
+  </data>
+  <data name="No maximum" xml:space="preserve">
+    <value>Aucun maximum</value>
   </data>
   <data name="No meal in {0} matches a child's allergy or dietary need." xml:space="preserve">
     <value>Aucun repas de {0} ne correspond à une allergie ou à un besoin alimentaire d'un enfant.</value>
@@ -3679,6 +3751,9 @@
   <data name="Noon to 3 PM" xml:space="preserve">
     <value>De midi à 15 h</value>
   </data>
+  <data name="Northwest Territories" xml:space="preserve">
+    <value>Territoires du Nord-Ouest</value>
+  </data>
   <data name="Northwest Territories time" xml:space="preserve">
     <value>Heure des Territoires du Nord-Ouest</value>
   </data>
@@ -3850,8 +3925,14 @@
   <data name="Nothing yet." xml:space="preserve">
     <value>Rien pour l'instant.</value>
   </data>
+  <data name="Nova Scotia" xml:space="preserve">
+    <value>Nouvelle-Écosse</value>
+  </data>
   <data name="Now" xml:space="preserve">
     <value>Maintenant</value>
+  </data>
+  <data name="Nunavut" xml:space="preserve">
+    <value>Nunavut</value>
   </data>
   <data name="O. Reg. 137/15, s. 58(2) asks the supervisor and staff counted toward the ratios for it; s. 58(4) allows a new employee up to three months." xml:space="preserve">
     <value>Le par. 58(2) du Règl. de l'Ont. 137/15 l'exige de la personne superviseure et du personnel compté dans les ratios; le par. 58(4) accorde jusqu'à trois mois à un nouvel employé.</value>
@@ -3988,6 +4069,9 @@
   <data name="Only the organisation's owner can change this." xml:space="preserve">
     <value>Seul le propriétaire de l'organisation peut changer ceci.</value>
   </data>
+  <data name="Ontario" xml:space="preserve">
+    <value>Ontario</value>
+  </data>
   <data name="Ontario certified teacher (school age groups)" xml:space="preserve">
     <value>Enseignant agréé de l'Ontario (groupes d'âge scolaire)</value>
   </data>
@@ -4059,6 +4143,9 @@
   </data>
   <data name="Out" xml:space="preserve">
     <value>Sortie</value>
+  </data>
+  <data name="out-of-school care" xml:space="preserve">
+    <value>garde parascolaire</value>
   </data>
   <data name="Outbreak" xml:space="preserve">
     <value>Éclosion</value>
@@ -4351,8 +4438,20 @@
   <data name="preschool" xml:space="preserve">
     <value>âge préscolaire</value>
   </data>
+  <data name="Preschool care" xml:space="preserve">
+    <value>Garde préscolaire</value>
+  </data>
+  <data name="preschool care, 3 years and older" xml:space="preserve">
+    <value>garde préscolaire, 3 ans et plus</value>
+  </data>
+  <data name="preschool care, under 3 years" xml:space="preserve">
+    <value>garde préscolaire, moins de 3 ans</value>
+  </data>
   <data name="primary/junior school age" xml:space="preserve">
     <value>âge scolaire primaire/moyen</value>
+  </data>
+  <data name="Prince Edward Island" xml:space="preserve">
+    <value>Île-du-Prince-Édouard</value>
   </data>
   <data name="Priority" xml:space="preserve">
     <value>Priorité</value>
@@ -4416,6 +4515,9 @@
   </data>
   <data name="Qualified staff" xml:space="preserve">
     <value>Personnel qualifié</value>
+  </data>
+  <data name="Quebec" xml:space="preserve">
+    <value>Québec</value>
   </data>
   <data name="Ran out {0}" xml:space="preserve">
     <value>Expirée le {0}</value>
@@ -4780,6 +4882,9 @@
   <data name="Safety" xml:space="preserve">
     <value>Sécurité</value>
   </data>
+  <data name="Saskatchewan" xml:space="preserve">
+    <value>Saskatchewan</value>
+  </data>
   <data name="Saskatchewan time" xml:space="preserve">
     <value>Heure de la Saskatchewan</value>
   </data>
@@ -4809,6 +4914,9 @@
   </data>
   <data name="Save name" xml:space="preserve">
     <value>Enregistrer le nom</value>
+  </data>
+  <data name="Save province" xml:space="preserve">
+    <value>Enregistrer la province</value>
   </data>
   <data name="Save the analysis" xml:space="preserve">
     <value>Enregistrer l'analyse</value>
@@ -4863,6 +4971,9 @@
   </data>
   <data name="Saved the posting notice." xml:space="preserve">
     <value>Avis à afficher enregistré.</value>
+  </data>
+  <data name="Saved the province." xml:space="preserve">
+    <value>Province enregistrée.</value>
   </data>
   <data name="Saved the usual week from {0}." xml:space="preserve">
     <value>Semaine habituelle à partir du {0} enregistrée.</value>
@@ -5740,17 +5851,14 @@
   <data name="The capacity of {0} is more than the maximum group of {1} for {2} rooms." xml:space="preserve">
     <value>La capacité de {0} dépasse le groupe maximal de {1} pour les salles « {2} ».</value>
   </data>
+  <data name="The capacity of {0} is more than the maximum of {1} for {2}." xml:space="preserve">
+    <value>La capacité de {0} dépasse le maximum de {1} pour {2}.</value>
+  </data>
   <data name="the centre" xml:space="preserve">
     <value>le centre</value>
   </data>
   <data name="The centre couldn't reach the family" xml:space="preserve">
     <value>Le centre n'a pas pu joindre la famille</value>
-  </data>
-  <data name="The centre follows Ontario's rules." xml:space="preserve">
-    <value>Le centre suit les règles de l'Ontario.</value>
-  </data>
-  <data name="The centre follows Ontario's rules. Add its rooms from the Rooms page." xml:space="preserve">
-    <value>Le centre suit les règles de l'Ontario. Ajoutez ses salles à partir de la page Salles.</value>
   </data>
   <data name="The centre has no allergies, medical conditions or dietary needs on file." xml:space="preserve">
     <value>Le centre n'a aucune allergie, aucun problème de santé ni aucun besoin alimentaire au dossier.</value>
@@ -6084,6 +6192,12 @@
   </data>
   <data name="the preferred name" xml:space="preserve">
     <value>le prénom usuel</value>
+  </data>
+  <data name="The province sets the centre's rules, such as its age groups and ratios." xml:space="preserve">
+    <value>La province détermine les règles du centre, comme ses groupes d'âge et ses ratios.</value>
+  </data>
+  <data name="The province sets the centre's rules, such as its age groups and ratios. Add its rooms from the Rooms page." xml:space="preserve">
+    <value>La province détermine les règles du centre, comme ses groupes d'âge et ses ratios. Ajoutez ses salles à partir de la page Salles.</value>
   </data>
   <data name="The reason can be at most {0} characters." xml:space="preserve">
     <value>La raison peut compter au plus {0} caractères.</value>
@@ -6988,6 +7102,9 @@
   <data name="You can also see it in Alaga:" xml:space="preserve">
     <value>Vous pouvez aussi le voir dans Alaga :</value>
   </data>
+  <data name="You can change it until the centre has a room: a room's age group follows the province's rules." xml:space="preserve">
+    <value>Vous pouvez la changer tant que le centre n'a pas de salle : le groupe d'âge d'une salle suit les règles de la province.</value>
+  </data>
   <data name="You can only invite people to a centre you look after." xml:space="preserve">
     <value>Vous ne pouvez inviter des personnes que dans un centre dont vous vous occupez.</value>
   </data>
@@ -7164,6 +7281,9 @@
   </data>
   <data name="Your team's sign-in" xml:space="preserve">
     <value>La connexion de votre équipe</value>
+  </data>
+  <data name="Yukon" xml:space="preserve">
+    <value>Yukon</value>
   </data>
   <data name="Yukon time" xml:space="preserve">
     <value>Heure du Yukon</value>
@@ -7371,6 +7491,9 @@
   </data>
   <data name="{0} has passed. Choose a later time, or send it now." xml:space="preserve">
     <value>Le {0} est passé. Choisissez un moment plus tard, ou envoyez-la maintenant.</value>
+  </data>
+  <data name="{0} has rooms, whose age groups follow its province's rules, so its province can't change." xml:space="preserve">
+    <value>{0} a des salles, dont les groupes d'âge suivent les règles de sa province : sa province ne peut donc plus changer.</value>
   </data>
   <data name="{0} has the signed forms." xml:space="preserve">
     <value>{0} a les formulaires signés.</value>
@@ -7825,8 +7948,17 @@
   <data name="{0}: overdue; it was due by {1} ({2})." xml:space="preserve">
     <value>{0} : en retard; il était dû au plus tard le {1} ({2}).</value>
   </data>
+  <data name="{0}: ratio {1}:{2}" xml:space="preserve">
+    <value>{0} : ratio {1}:{2}</value>
+  </data>
+  <data name="{0}: ratio {1}:{2}, groups of up to {3}" xml:space="preserve">
+    <value>{0} : ratio {1}:{2}, groupes d'au plus {3}</value>
+  </data>
   <data name="{0}: records, {1}" xml:space="preserve">
     <value>{0} : dossiers, {1}</value>
+  </data>
+  <data name="{0}: reduced ratio {1}:{2} until {3}, groups of up to {4}" xml:space="preserve">
+    <value>{0} : ratio réduit {1}:{2} jusqu'à {3}, groupes d'au plus {4}</value>
   </data>
   <data name="{0}: {1}" xml:space="preserve">
     <value>{0} : {1}</value>

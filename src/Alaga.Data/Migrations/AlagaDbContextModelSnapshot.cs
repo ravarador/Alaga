@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222025638_ParentContactsAndSleepCheckCorrections";
+    public override string LastMigrationId => "20261222061251_AlbertaAgeGroupsAndRatios";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2446,7 +2446,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("MaxAgeMonths")
                     .HasColumnType("int");
 
-                b.Property<int>("MaxGroupSize")
+                b.Property<int?>("MaxGroupSize")
                     .HasColumnType("int");
 
                 b.Property<int>("MinAgeMonths")
@@ -2482,7 +2482,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_RatioRules_Ages", "[MaxAgeMonths] > [MinAgeMonths]");
 
-                        t.HasCheckConstraint("CK_RatioRules_MaxGroupSize", "[MaxGroupSize] > 0");
+                        t.HasCheckConstraint("CK_RatioRules_MaxGroupSize", "[MaxGroupSize] IS NULL OR [MaxGroupSize] > 0");
 
                         t.HasCheckConstraint("CK_RatioRules_MixedAge", "[MixedAgePercent] IS NULL OR [MixedAgePercent] BETWEEN 1 AND 100");
 
@@ -2581,6 +2581,118 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         QualifiedStaff = 1,
                         QualifiedStaffOf = 1,
                         RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-201508310000"),
+                        Staff = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000201"),
+                        AgeGroup = "InfantUnder12Months",
+                        Children = 3,
+                        MaxAgeMonths = 12,
+                        MaxGroupSize = 6,
+                        MinAgeMonths = 0,
+                        QualifiedStaff = 1,
+                        QualifiedStaffOf = 3,
+                        ReducedChildren = 6,
+                        ReducedStaff = 1,
+                        RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
+                        Staff = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000202"),
+                        AgeGroup = "Infant12To18Months",
+                        Children = 4,
+                        MaxAgeMonths = 19,
+                        MaxGroupSize = 8,
+                        MinAgeMonths = 12,
+                        QualifiedStaff = 1,
+                        QualifiedStaffOf = 3,
+                        ReducedChildren = 8,
+                        ReducedStaff = 1,
+                        RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
+                        Staff = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000203"),
+                        AgeGroup = "DayCare19MonthsTo2Years",
+                        Children = 6,
+                        MaxAgeMonths = 36,
+                        MaxGroupSize = 12,
+                        MinAgeMonths = 19,
+                        QualifiedStaff = 1,
+                        QualifiedStaffOf = 3,
+                        ReducedChildren = 12,
+                        ReducedStaff = 1,
+                        RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
+                        Staff = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000204"),
+                        AgeGroup = "DayCare3Years",
+                        Children = 8,
+                        MaxAgeMonths = 48,
+                        MaxGroupSize = 16,
+                        MinAgeMonths = 36,
+                        QualifiedStaff = 1,
+                        QualifiedStaffOf = 3,
+                        ReducedChildren = 16,
+                        ReducedStaff = 1,
+                        RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
+                        Staff = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000205"),
+                        AgeGroup = "DayCare4YearsAndOlder",
+                        Children = 10,
+                        MaxAgeMonths = 84,
+                        MaxGroupSize = 20,
+                        MinAgeMonths = 48,
+                        QualifiedStaff = 1,
+                        QualifiedStaffOf = 3,
+                        ReducedChildren = 20,
+                        ReducedStaff = 1,
+                        RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
+                        Staff = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000206"),
+                        AgeGroup = "OutOfSchoolCare",
+                        Children = 15,
+                        MaxAgeMonths = 156,
+                        MaxGroupSize = 30,
+                        MinAgeMonths = 48,
+                        QualifiedStaff = 1,
+                        QualifiedStaffOf = 4,
+                        RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
+                        Staff = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000207"),
+                        AgeGroup = "PreschoolCareUnder3Years",
+                        Children = 6,
+                        MaxAgeMonths = 36,
+                        MinAgeMonths = 19,
+                        QualifiedStaff = 1,
+                        QualifiedStaffOf = 4,
+                        RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
+                        Staff = 1
+                    },
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-000000000208"),
+                        AgeGroup = "PreschoolCare3YearsAndOlder",
+                        Children = 12,
+                        MaxAgeMonths = 84,
+                        MinAgeMonths = 36,
+                        QualifiedStaff = 1,
+                        QualifiedStaffOf = 4,
+                        RulePackId = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
                         Staff = 1
                     });
             });
@@ -2886,7 +2998,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("TwoAdultsFromChildren")
                     .HasColumnType("int");
 
-                b.Property<int>("TwoAdultsFromInfants")
+                b.Property<int?>("TwoAdultsFromInfants")
                     .HasColumnType("int");
 
                 b.HasKey("Id");
@@ -2900,7 +3012,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_RulePacks_Family", "([FamilyMaxChildren] IS NULL AND [FamilyMaxUnder24Months] IS NULL AND [FamilyOneStaffMaxChildren] IS NULL AND [FamilyOneStaffMaxUnder24Months] IS NULL AND [FamilyThreeStaffAboveChildren] IS NULL AND [FamilyThreeStaffUnderMonths] IS NULL) OR ([FamilyMaxChildren] IS NOT NULL AND [FamilyMaxUnder24Months] IS NOT NULL AND [FamilyOneStaffMaxChildren] IS NOT NULL AND [FamilyOneStaffMaxUnder24Months] IS NOT NULL AND [FamilyThreeStaffAboveChildren] IS NOT NULL AND [FamilyThreeStaffUnderMonths] IS NOT NULL AND [FamilyMaxChildren] > 0 AND [FamilyMaxUnder24Months] > 0 AND [FamilyOneStaffMaxChildren] > 0 AND [FamilyOneStaffMaxUnder24Months] > 0 AND [FamilyThreeStaffAboveChildren] > 0 AND [FamilyThreeStaffUnderMonths] > 0)");
 
-                        t.HasCheckConstraint("CK_RulePacks_TwoAdults", "[TwoAdultsFromChildren] > 1 AND [TwoAdultsFromInfants] > 1");
+                        t.HasCheckConstraint("CK_RulePacks_TwoAdults", "[TwoAdultsFromChildren] > 1 AND ([TwoAdultsFromInfants] IS NULL OR [TwoAdultsFromInfants] > 1)");
                     });
 
                 b.HasData(
@@ -2919,6 +3031,15 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         Source = "https://www.ontario.ca/laws/regulation/150137",
                         TwoAdultsFromChildren = 6,
                         TwoAdultsFromInfants = 4
+                    },
+                    new
+                    {
+                        Id = new Guid("7a1c3f0e-5b2d-4e61-9f0a-202102010000"),
+                        EffectiveFrom = new DateOnly(2021, 2, 1),
+                        Name = "Alberta Early Learning and Child Care Regulation, ss. 27 to 28",
+                        Province = "AB",
+                        Source = "https://kings-printer.alberta.ca/documents/Regs/2008_143.pdf",
+                        TwoAdultsFromChildren = 7
                     });
             });
 

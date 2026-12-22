@@ -1,0 +1,29 @@
+@using Alaga.Data.Entities
+@using Alaga.Data.Rules
+
+@* The age groups a room can have, as a select's options (Alberta plan, task 3): in a province with
+   several programs, each program's groups under its name. *@
+
+@foreach (var program in Groups.GroupBy(AgeGroups.ProgramOf))
+{
+    @if (program.Key is { } name)
+    {
+        <optgroup label="@AgeGroupNames.Program(name)">
+            @foreach (var ageGroup in program)
+            {
+                <option value="@ageGroup">@AgeGroupNames.Title(ageGroup)</option>
+            }
+        </optgroup>
+    }
+    else
+    {
+        @foreach (var ageGroup in program)
+        {
+            <option value="@ageGroup">@AgeGroupNames.Title(ageGroup)</option>
+        }
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<AgeGroup> Groups { get; set; } = [];
+}

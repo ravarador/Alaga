@@ -44,9 +44,11 @@ public sealed record WaitlistPosition(
 /// requires the centre's written policy to explain how it decides the order of offers; these are
 /// the rules the screens apply, and the centre's policy should say the same:
 /// <list type="number">
-/// <item>Each child waits in one age group: the first Schedule 1 group, in the regulation's order,
-/// that covers their age in whole months on the day they'd start, from the ratio rules in force for
-/// the centre's province that day. A child not born yet counts as 0 months.</item>
+/// <item>Each child waits in one age group: the first group, in the regulation's order, that covers
+/// their age in whole months on the day they'd start, from the ratio rules in force for the
+/// centre's province that day (in Ontario, Schedule 1). A child not born yet counts as 0 months.
+/// Where a province's rules go by program, as Alberta's do, only the programs the centre's rooms
+/// run count (<see cref="RulesAt"/>).</item>
 /// <item>Within a group, children the centre gave a priority (a sibling, a staff member's child, or
 /// another reason its policy names) go first, then everyone by when they asked.</item>
 /// </list>
@@ -69,6 +71,24 @@ public static class WaitlistRules
             .FirstOrDefault();
     }
 
+    /// <summary>
+    /// The rules that place children at a centre: its province's, without those of programs none of
+    /// its rooms run, so a daycare's waitlist has no out-of-school care group. A centre with no
+    /// rooms yet counts as a daycare. Ontario's rules have no programs, so all of them apply.
+    /// </summary>
+    /// <param name="rooms">The age groups of the centre's rooms.</param>
+    public static List<RatioRule> RulesAt(IEnumerable<RatioRule> provinceRules, IEnumerable<AgeGroup> rooms)
+    {
+        ArgumentNullException.ThrowIfNull(provinceRules);
+        ArgumentNullException.ThrowIfNull(rooms);
+        var programs = rooms.Select(AgeGroups.ProgramOf).OfType<CareProgram>().ToHashSet();
+        if (programs.Count == 0)
+        {
+            programs.Add(CareProgram.DayCare);
+        }
+        return [.. provinceRules.Where(r => AgeGroups.ProgramOf(r.AgeGroup) is not { } program || programs.Contains(program))];
+    }
+
     /// <summary>Children in waitlist order: a priority first, then by when they asked.</summary>
     public static IEnumerable<Inquiry> InOrder(IEnumerable<Inquiry> waiting) =>
         waiting
@@ -83,8 +103,7 @@ public static class WaitlistRules
         {
             return Words.Of("No age group");
         }
-        var words = AgeGroupNames.Describe(group);
-        return char.ToUpperInvariant(words[0]) + words[1..];
+        return AgeGroupNames.Title(group);
     }
 
     /// <summary>The priority as the centre reads it.</summary>
@@ -171,7 +190,7 @@ public sealed class WaitlistService(
         }
         var zone = CentreTime.Zone(centre.TimeZoneId);
         var inquiries = await db.Inquiries.AsNoTracking().Where(i => i.CentreId == centreId).ToListAsync(cancellationToken);
-        var rules = await RulesAsync(db, centre.Province, cancellationToken);
+        var rules = await RulesAsync(db, centre, cancellationToken);
 
         var groups = Grouped(inquiries.Where(i => i.ClosedAtUtc is null), rules)
             .Select(g => new WaitlistGroup(g.AgeGroup, WaitlistRules.Title(g.AgeGroup), g.Children.Select((i, n) => new WaitlistEntry(
@@ -298,7 +317,7 @@ public sealed class WaitlistService(
         {
             return null;
         }
-        var rules = await RulesAsync(db, inquiry.Centre.Province, cancellationToken);
+        var rules = await RulesAsync(db, inquiry.Centre, cancellationToken);
         var ageGroup = WaitlistRules.AgeGroupFor(rules, inquiry.ChildDateOfBirth, inquiry.WantedStartDate);
         var waiting = await db.Inquiries.AsNoTracking()
             .Where(i => i.CentreId == inquiry.CentreId && i.ClosedAtUtc == null)
@@ -338,10 +357,17 @@ public sealed class WaitlistService(
         }
     }
 
-    private static Task<List<RatioRule>> RulesAsync(AlagaDbContext db, string province, CancellationToken cancellationToken) =>
-        db.RatioRules.AsNoTracking().Include(r => r.RulePack)
-            .Where(r => r.RulePack.Province == province)
+    private static async Task<List<RatioRule>> RulesAsync(AlagaDbContext db, Centre centre, CancellationToken cancellationToken)
+    {
+        var rules = await db.RatioRules.AsNoTracking().Include(r => r.RulePack)
+            .Where(r => r.RulePack.Province == centre.Province)
             .ToListAsync(cancellationToken);
+        var rooms = await db.Rooms.AsNoTracking()
+            .Where(r => r.CentreId == centre.Id)
+            .Select(r => r.AgeGroup).Distinct()
+            .ToListAsync(cancellationToken);
+        return WaitlistRules.RulesAt(rules, rooms);
+    }
 
     /// <summary>Waiting children by age group, in age-group order (none fits last), each group in waitlist order.</summary>
     private static List<(AgeGroup? AgeGroup, List<Inquiry> Children)> Grouped(IEnumerable<Inquiry> waiting, IReadOnlyList<RatioRule> rules) =>

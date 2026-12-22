@@ -2,13 +2,16 @@
 
 @* A centre's time zone and opening hours, inside a form (Milestone 4.1, task 2's setup wizard). *@
 
-<label for="hours-zone">@L["Time zone"]</label>
-<InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
-    @foreach (var zone in OpeningHours.TimeZonesIn(Province))
-    {
-        <option value="@zone.Id">@Words.Of(zone.Name)</option>
-    }
-</InputSelect>
+@if (OpeningHours.TimeZonesIn(Province) is { Count: > 0 } zones)
+{
+    <label for="hours-zone">@L["Time zone"]</label>
+    <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
+        @foreach (var zone in zones)
+        {
+            <option value="@zone.Id">@Words.Of(zone.Name)</option>
+        }
+    </InputSelect>
+}
 <label class="check"><InputCheckbox id="hours-24" @bind-Value="Hours.IsOpen24Hours" /> @L["Open 24 hours"]</label>
 @if (!Hours.IsOpen24Hours)
 {
@@ -22,7 +25,7 @@
 @code {
     [Parameter, EditorRequired] public IHours Hours { get; set; } = default!;
 
-    /// <summary>The centre's province, whose time zones are offered.</summary>
+    /// <summary>The centre's province, whose time zones are offered. Empty until it is chosen: then no zone is asked.</summary>
     [Parameter, EditorRequired] public string Province { get; set; } = "";
 
     /// <summary>What the fields change.</summary>

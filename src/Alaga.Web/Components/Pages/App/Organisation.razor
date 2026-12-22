@@ -6,8 +6,8 @@
 @using Alaga.Web.Setup
 @inject SetupService Setup
 
-@* Milestone 0.3, task 5: the owner names the organisation and its centres. Centres are in
-   Ontario for now: its rule pack is the only one loaded. *@
+@* Milestone 0.3, task 5: the owner names the organisation and its centres. Each centre follows its
+   own province's rules, so one organisation can have centres in several (Alberta plan, task 2). *@
 
 <PageTitle>@L["Organisation"] · @Product.Name</PageTitle>
 <h1>@L["Organisation"]</h1>
@@ -62,14 +62,32 @@ else
                         else
                         {
                             <td>@centre.Name</td>
-                            <td>@(centre.Province == Provinces.Ontario ? "Ontario" : centre.Province)</td>
+                            <td data-testid="centre-province">@Provinces.Name(centre.Province)</td>
                             <td data-testid="centre-hours">@centre.HoursText</td>
                             <td class="row-actions">
                                 <button type="button" class="secondary" @onclick="() => StartRenaming(centre)" aria-label="@L["Rename {0}", centre.Name]">@L["Rename"]</button>
                                 <button type="button" class="secondary" @onclick="() => StartChangingHours(centre)" aria-label="@L["Change hours for {0}", centre.Name]">@L["Change hours"]</button>
+                                @if (!centre.HasRooms && provinces.Any(p => p != centre.Province))
+                                {
+                                    @* A wrong choice can be put right until the centre has a room. *@
+                                    <button type="button" class="secondary" @onclick="() => StartChangingProvince(centre)" aria-label="@L["Change the province of {0}", centre.Name]">@L["Change province"]</button>
+                                }
                             </td>
                         }
                     </tr>
+                    @if (provinceCentreId == centre.Id)
+                    {
+                        <tr data-testid="centre-province-form">
+                            <td colspan="4">
+                                <EditForm Model="ProvinceChange" OnValidSubmit="ChangeProvinceAsync" FormName="centre-province" novalidate class="inline">
+                                    <ProvinceField Id="centre-province-input" Choices="provinces" @bind-Province="ProvinceChange.Province" />
+                                    <button type="submit" disabled="@busy">@L["Save province"]</button>
+                                    <button type="button" class="secondary" @onclick="() => provinceCentreId = null">@L["Cancel"]</button>
+                                </EditForm>
+                                <p class="hint">@L["You can change it until the centre has a room: a room's age group follows the province's rules."]</p>
+                            </td>
+                        </tr>
+                    }
                     @if (hoursCentreId == centre.Id)
                     {
                         <tr data-testid="centre-hours-form">
@@ -115,7 +133,8 @@ else
             <label for="centre-name-input">@L["Centre name"]</label>
             <InputText id="centre-name-input" @bind-Value="NewCentre.Name" autocomplete="off" />
             <ValidationMessage For="() => NewCentre.Name" />
-            <p class="hint">@L["The centre follows Ontario's rules. Add its rooms from the Rooms page."]</p>
+            <ProvinceField Id="centre-province-new" Choices="provinces" @bind-Province="NewCentre.Province" />
+            <p class="hint">@L["The province sets the centre's rules, such as its age groups and ratios. Add its rooms from the Rooms page."]</p>
             <div class="actions"><button type="submit" disabled="@busy">@L["Add centre"]</button></div>
         </EditForm>
     </section>
@@ -123,24 +142,41 @@ else
 
 @code {
     private OrganisationSetup? organisation;
+    private IReadOnlyList<string> provinces = [];
     private Guid? renamingCentreId;
     private Guid? hoursCentreId;
+    private Guid? provinceCentreId;
     private string? status;
     private string? error;
     private bool busy;
 
     private NameForm NameInput { get; set; } = new();
     private NameForm CentreRename { get; set; } = new();
-    private NameForm NewCentre { get; set; } = new();
+    private CentreForm NewCentre { get; set; } = new();
     private HoursForm Hours { get; set; } = new();
+    private ProvinceForm ProvinceChange { get; set; } = new();
 
     protected override async Task OnInitializedAsync()
     {
+        provinces = await Setup.ProvincesAsync();
         await LoadAsync();
         NameInput.Name = organisation!.Name;
+        NewCentre.Province = UsualProvince();
     }
 
     private async Task LoadAsync() => organisation = await Setup.LoadOrganisationAsync();
+
+    /// <summary>
+    /// The province a new centre's form starts on: the one all the organisation's centres are in, or
+    /// the only one there is. Otherwise empty, for the owner to choose.
+    /// </summary>
+    private string UsualProvince()
+    {
+        var used = organisation!.Centres.Select(c => c.Province).Distinct().ToList();
+        return used.Count == 1 && provinces.Contains(used[0]) ? used[0]
+            : provinces.Count == 1 ? provinces[0]
+            : "";
+    }
 
     private void StartRenaming(CentreSetup centre)
     {
@@ -159,6 +195,19 @@ else
             IsOpen24Hours = centre.IsOpen24Hours,
         };
     }
+
+    private void StartChangingProvince(CentreSetup centre)
+    {
+        provinceCentreId = centre.Id;
+        ProvinceChange = new() { Province = centre.Province };
+    }
+
+    private Task ChangeProvinceAsync() => RunAsync(async () =>
+    {
+        await Setup.SetCentreProvinceAsync(provinceCentreId!.Value, ProvinceChange.Province);
+        provinceCentreId = null;
+        return L["Saved the province."];
+    });
 
     private Task SaveHoursAsync() => RunAsync(async () =>
     {
@@ -184,9 +233,10 @@ else
 
     private Task AddCentreAsync() => RunAsync(async () =>
     {
-        await Setup.AddCentreAsync(NewCentre.Name);
+        await Setup.AddCentreAsync(NewCentre.Name, NewCentre.Province);
         var name = NewCentre.Name.Trim();
-        NewCentre = new();
+        // The next one is usually in the same province.
+        NewCentre = new() { Province = NewCentre.Province };
         return L["Added {0}.", name];
     });
 
@@ -221,10 +271,20 @@ else
         public bool IsOpen24Hours { get; set; }
     }
 
-    private sealed class NameForm
+    private sealed class ProvinceForm
+    {
+        public string Province { get; set; } = "";
+    }
+
+    private class NameForm
     {
         [Required(ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.EnterAName))]
         [StringLength(SetupService.MaxNameLength, ErrorMessageResourceType = typeof(CheckWords), ErrorMessageResourceName = nameof(CheckWords.KeepTheNameUnder200Characters))]
         public string Name { get; set; } = "";
+    }
+
+    private sealed class CentreForm : NameForm
+    {
+        public string Province { get; set; } = "";
     }
 }

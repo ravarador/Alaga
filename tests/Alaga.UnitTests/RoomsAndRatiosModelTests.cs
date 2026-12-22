@@ -76,7 +76,10 @@ public class RoomsAndRatiosModelTests
     [Fact]
     public void OntarioPack_HasOneRulePerAgeGroup_WithDistinctIds()
     {
-        Assert.Equal(Enum.GetValues<AgeGroup>().Order(), OntarioRules.Ratios2015.Select(r => r.AgeGroup).Order());
+        // Schedule 1's six. Alaga's list of age groups also has other provinces' (AlbertaRulesTests).
+        Assert.Equal(
+            [AgeGroup.Infant, AgeGroup.Toddler, AgeGroup.Preschool, AgeGroup.Kindergarten, AgeGroup.PrimaryJuniorSchoolAge, AgeGroup.JuniorSchoolAge],
+            OntarioRules.Ratios2015.Select(r => r.AgeGroup).Order());
         Assert.Equal(OntarioRules.Ratios2015.Count, OntarioRules.Ratios2015.Select(r => r.Id).Append(OntarioRules.Pack2015Id).Distinct().Count() - 1);
         Assert.Equal(Provinces.Ontario, OntarioRules.Pack2015.Province);
         Assert.Null(OntarioRules.Pack2015.EffectiveTo);

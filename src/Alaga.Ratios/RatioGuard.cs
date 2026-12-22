@@ -145,7 +145,8 @@ public static class RatioGuard
     /// ratios too. Two adults from 6 children who aren't in an infant group, or from 4 infants;
     /// otherwise one while any child is there. The centre needs the larger of the two (an
     /// interpretation for the advisor, ratio-spec R6). The adults may be staff who don't count
-    /// toward a ratio, such as a cook.
+    /// toward a ratio, such as a cook. Where the pack has no number for infants, every child
+    /// counts together (Alberta: two adults from 7 children, Alta. Reg. 143/2008, s. 28(1)).
     /// </summary>
     /// <param name="infants">Children present in infant groups.</param>
     /// <param name="otherChildren">Every other child present.</param>
@@ -153,7 +154,9 @@ public static class RatioGuard
     {
         ArgumentNullException.ThrowIfNull(rules);
         static int Needed(int count, int twoFrom) => count <= 0 ? 0 : count >= twoFrom ? 2 : 1;
-        var required = Math.Max(Needed(otherChildren, rules.TwoAdultsFromChildren), Needed(infants, rules.TwoAdultsFromInfants));
+        var required = rules.TwoAdultsFromInfants is { } twoFromInfants
+            ? Math.Max(Needed(otherChildren, rules.TwoAdultsFromChildren), Needed(infants, twoFromInfants))
+            : Needed(infants + otherChildren, rules.TwoAdultsFromChildren);
         if (adultsPresent >= required)
         {
             return new PremisesVerdict(RoomState.Ok, required, adultsPresent, null);
