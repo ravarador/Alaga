@@ -253,7 +253,7 @@ public sealed class IncidentService(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (Exception e) when (SqlErrorOf(e) is 2601 or 2627 or 51000 or 1205)
+        catch (Exception e) when (SqlErrors.NumberOf(e) is 2601 or 2627 or 51000 or 1205)
         {
             // Another guardian signed it at the same moment: theirs stands. 2601 and 2627 are the
             // second PDF for the report; 51000 is the trigger keeping a signed report as it is;
@@ -313,17 +313,6 @@ public sealed class IncidentService(
     private static FamilyIncident ToFamily(Incident i, Child child, TimeZoneInfo zone, bool hasPdf) => new(
         i.Id, child.Id, ShortName(child), TimeZoneInfo.ConvertTime(i.OccurredAtUtc, zone), i.Location, i.WhatHappened, i.Injury, i.FirstAid,
         i.WhoWasTold, i.RecordedByName, i.SignedByName, i.SignedAtUtc is { } signed ? TimeZoneInfo.ConvertTime(signed, zone) : null, hasPdf);
-
-    /// <summary>
-    /// The SQL Server error number behind a failed save, or null. A deadlock comes wrapped once
-    /// more, by the execution strategy, as a transient failure.
-    /// </summary>
-    private static int? SqlErrorOf(Exception e) => e switch
-    {
-        DbUpdateException { InnerException: SqlException sql } => sql.Number,
-        InvalidOperationException { InnerException: DbUpdateException { InnerException: SqlException sql } } => sql.Number,
-        _ => null,
-    };
 
     private static string AlreadySigned(string? name, DateTimeOffset signedAtUtc, TimeZoneInfo zone) =>
         Words.Of("This report is already signed, by {0} on {1}.", name, Dates.Format(TimeZoneInfo.ConvertTime(signedAtUtc, zone), "MMMM d 'at' h:mm tt"));

@@ -1,0 +1,48 @@
+@using Alaga.Web.Billing
+
+@* The way from one billing page to the others, at the same centre and in the same month. *@
+
+<p>
+    <a href="/app/billing">@L["← Billing"]</a>
+    @foreach (var (page, title) in Pages.Where(p => p.Page != Here))
+    {
+        @(" · ")
+        <a @key="page" href="@Link(page)">@title</a>
+    }
+</p>
+
+@code {
+    public const string Invoices = "invoices";
+
+    public const string Children = "children";
+
+    public const string Charges = "charges";
+
+    public const string Fees = "fees";
+
+    /// <summary>The page it is on, to leave out.</summary>
+    [Parameter] public string? Here { get; set; }
+
+    [Parameter] public Guid? Centre { get; set; }
+
+    [Parameter] public DateOnly? Month { get; set; }
+
+    private static (string Page, string Title)[] Pages =>
+    [
+        (Invoices, Words.Of("Invoices")),
+        (Children, Words.Of("Children's fees")),
+        (Charges, Words.Of("One-time charges")),
+        (Fees, Words.Of("Price list")),
+    ];
+
+    private string Link(string page)
+    {
+        var address = $"/app/billing/{page}";
+        if (Centre is not { } centre)
+        {
+            return address;
+        }
+        address += $"?centre={centre}";
+        return Month is { } month && page is Invoices or Children ? $"{address}&month={BillingCalendar.Text(month)}" : address;
+    }
+}

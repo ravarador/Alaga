@@ -1462,7 +1462,7 @@ public class RoomScreenTests : BunitContext
             top);
         Assert.Equal(
             [
-                "Toddler 2 Santos", "Né(e) le 1 avril 2025", "⛔ Ne jamais confier à Daniel Santos (Father)", "Parents ou tuteurs", "Ana Santos (Mother) 403-555-0101",
+                "Toddler 2 Santos", "Né(e) le 1er avril 2025", "⛔ Ne jamais confier à Daniel Santos (Father)", "Parents ou tuteurs", "Ana Santos (Mother) 403-555-0101",
                 "Contacts d'urgence", "Ben Okafor (Neighbour) Aucun numéro de téléphone au dossier", "Allergies et santé", "Allergy : Peanuts (grave)", "EpiPen in the red bag",
             ],
             second);

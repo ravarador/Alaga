@@ -72,6 +72,7 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 | Roll calls in an emergency: each person's name and room, and who accounted for them and when | `EmergencyRollCalls`, `EmergencyRollCallEntries` | Knowing that everyone is out (3.5) | The centre's staff |
 | The monthly claim (Alberta): hours added by hand for a child or an educator with the reason, and each claim as it was sent, with every child's and educator's name and hours and every educator's hourly wage | `ClaimHours`, `MonthlyClaims` | The affordability grant and the wage top-up (Alberta plan, task 11) | The centre's owner and directors |
 | How a child is billed (Alberta): who pays, the fee, an amount of their own or no invoice with the reason, which can say that they are in foster care or that a parent works here, and their last day. The optional services the family chose, with who agreed and when. The months and amount of their Child Care Subsidy, which tells that the family's income is under the province's limit | `ChildBillings`, `ServiceChoices`, `ChildSubsidies` | Monthly invoices (Alberta plan, task 13) | The centre's owner, directors and billing admins, who see no other part of the child's record |
+| One-time charges and credits (Alberta): what for, the day, the amount, a note, and the parent who agreed to a service. Invoices as they were sent: who pays, the address it was emailed to, each child's name with what was charged for them, how to pay, and the reason when one was cancelled. A subsidy on one tells that the family's income is under the province's limit | `ChildCharges`, `Invoices`, `InvoiceLines` | Monthly invoices (Alberta plan, task 14) | The centre's owner, directors and billing admins; whoever pays gets their own by email, without the reason it was cancelled |
 | Notices sent: which child's report, photos, supply alert or announcement went out, when, and to how many addresses | `ReportSends`, `PhotoEmailSends`, `SupplyAlertSends`, `Announcements`, `AnnouncementRecipients` | Not sending twice; showing that it went | Staff |
 
 An Alberta centre's **emergency records** (Alta. Reg. 143/2008, ss. 4(2), 22 and 24) have no table of
@@ -151,7 +152,7 @@ Not in place yet, from the product plan or the audit:
 
 | Service | What it receives | Status |
 | --- | --- | --- |
-| Email provider (SMTP) | Recipients' addresses and the email text: daily reports, incident notices, messages, announcements, offers, enrollment links, photo updates. Some of these name the child and describe their day | Not chosen yet (waiting on Ravni). Where it stores mail must be listed |
+| Email provider (SMTP) | Recipients' addresses and the email text: daily reports, incident notices, messages, announcements, offers, enrollment links, photo updates and, in Alberta, invoices. Some of these name the child and describe their day, or say what the family pays and whether it has a subsidy | Not chosen yet (waiting on Ravni). Where it stores mail must be listed |
 | Firebase Cloud Messaging (Google) | A tablet's push ID and a notice with no name or text | Configured with a temporary service account key; the key should be revoked and replaced (Ravni) |
 | Stripe | Families' payment and PAD details | Not built (Milestone 2.3) |
 | GitHub | Source code only; no customer data | In use |

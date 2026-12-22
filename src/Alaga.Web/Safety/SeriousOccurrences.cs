@@ -268,7 +268,7 @@ public static class SeriousOccurrenceRules
                 : new(CountdownState.ReportedLate, due, Words.Of("Reported to the ministry {0}, {1} after the 24 hours.", Alaga.Shared.DisplayTime.Format(reported, zone), Span(reported - due)));
         }
         return now < due
-            ? new(CountdownState.Running, due, $"{Span(due - now)} left to report to the ministry: due by {dueText}.")
+            ? new(CountdownState.Running, due, Words.Of("{0} left to report to the ministry: due by {1}.", Span(due - now), dueText))
             : new(CountdownState.Overdue, due, Words.Of("Report to the ministry overdue by {0}: it was due by {1}.", Span(now - due), dueText));
     }
 

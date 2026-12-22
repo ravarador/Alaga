@@ -1,0 +1,37 @@
+@using Alaga.Web.Billing
+
+@* The lines of an invoice, a child at a time, with the amounts under one another. *@
+
+<table class="invoice-lines" data-testid="invoice-lines">
+    @foreach (var child in Lines.GroupBy(l => (l.ChildId, l.ChildName)))
+    {
+        <tbody @key="child.Key.ChildId">
+            <tr>
+                <th scope="rowgroup" colspan="2" data-testid="invoice-child">@child.Key.ChildName</th>
+            </tr>
+            @foreach (var row in child)
+            {
+                <tr data-testid="invoice-line">
+                    <td>@row.Line.Text</td>
+                    <td class="number">@Money.Format(row.Line.Amount)</td>
+                </tr>
+            }
+        </tbody>
+    }
+    @if (Total is { } total)
+    {
+        <tfoot>
+            <tr>
+                <th scope="row">@(total < 0 ? L["Credit"] : L["To pay"])</th>
+                <td class="number" data-testid="invoice-total">@Money.Format(Math.Abs(total))</td>
+            </tr>
+        </tfoot>
+    }
+</table>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<InvoiceLineRow> Lines { get; set; } = [];
+
+    /// <summary>The total to show below them, if any.</summary>
+    [Parameter] public decimal? Total { get; set; }
+}

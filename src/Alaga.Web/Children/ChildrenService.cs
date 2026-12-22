@@ -430,8 +430,8 @@ public sealed class ChildrenService(
     }
 
     /// <summary>
-    /// Takes a contact off this child. A contact linked to no other child, with no sign-in and who was never
-    /// chosen to pay for one, is removed too, so their details aren't kept for nothing.
+    /// Takes a contact off this child. A contact linked to no other child, with no sign-in, who was never
+    /// chosen to pay for one nor sent an invoice, is removed too, so their details aren't kept for nothing.
     /// </summary>
     public async Task RemoveContactAsync(Guid linkId, CancellationToken cancellationToken = default)
     {
@@ -439,7 +439,9 @@ public sealed class ChildrenService(
         var link = await FindLinkAsync(db, linkId, cancellationToken);
         db.ChildContacts.Remove(link);
         var otherLinks = await db.ChildContacts.AnyAsync(l => l.ContactId == link.ContactId && l.Id != link.Id, cancellationToken);
-        if (!otherLinks && link.Contact.UserId is null && !await db.ChildBillings.AnyAsync(b => b.PayerContactId == link.ContactId, cancellationToken))
+        if (!otherLinks && link.Contact.UserId is null
+            && !await db.ChildBillings.AnyAsync(b => b.PayerContactId == link.ContactId, cancellationToken)
+            && !await db.Invoices.AnyAsync(i => i.PayerContactId == link.ContactId, cancellationToken))
         {
             db.Contacts.Remove(link.Contact);
         }

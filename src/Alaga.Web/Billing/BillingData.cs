@@ -10,12 +10,12 @@ using Microsoft.EntityFrameworkCore;
 namespace Alaga.Web.Billing;
 
 /// <summary>A centre as the billing pages need it.</summary>
-internal sealed record BillingCentreRow(Guid Id, Guid OrganisationId, string Name, string Province, string TimeZoneId, bool HasNoGrant);
+internal sealed record BillingCentreRow(Guid Id, Guid OrganisationId, string Name, string Province, string TimeZoneId, bool HasNoGrant, string? HowToPay);
 
 /// <summary>
-/// What the billing services read (Alberta plan, tasks 12 and 13): the centres a person may open, a
-/// centre's price list, and what each child's bill is worked out from. Rows go through the tenant-scoped
-/// context, so they stay in the organisation.
+/// What the billing services read (Alberta plan, tasks 12 to 14): the centres a person may open, a
+/// centre's price list, what each child's bill is worked out from, one-time charges and invoices. Rows go
+/// through the tenant-scoped context, so they stay in the organisation.
 /// </summary>
 internal static class BillingData
 {
@@ -54,9 +54,11 @@ internal static class BillingData
     /// for them.
     /// </summary>
     /// <param name="childId">One child only, whether or not they are at the centre that month.</param>
+    /// <param name="alsoIds">Children to add though they aren't at the centre that month, such as one who left with a charge to pay.</param>
     public static async Task<IReadOnlyList<BilledChild>> ChildrenAsync(
-        AlagaDbContext db, Guid centreId, DateOnly month, Guid? childId, CancellationToken cancellationToken)
+        AlagaDbContext db, Guid centreId, DateOnly month, Guid? childId, CancellationToken cancellationToken, IReadOnlyCollection<Guid>? alsoIds = null)
     {
+        alsoIds ??= [];
         var last = ClaimCalendar.LastDayOf(month);
         // A move still to come counts too: next month's bill is made before it.
         var moves = await db.ChildMoves.AsNoTracking()
@@ -65,7 +67,7 @@ internal static class BillingData
             .ToListAsync(cancellationToken);
         var moving = moves.Select(m => m.ChildId).Distinct().ToList();
         var children = await db.Children.AsNoTracking()
-            .Where(c => (c.CentreId == centreId || moving.Contains(c.Id)) && (childId == null || c.Id == childId))
+            .Where(c => (c.CentreId == centreId || moving.Contains(c.Id) || alsoIds.Contains(c.Id)) && (childId == null || c.Id == childId))
             .Select(c => new { c.Id, c.CentreId, c.FirstName, c.LastName, c.StartDate, c.RoomId })
             .ToListAsync(cancellationToken);
         var ids = children.Select(c => c.Id).ToList();
@@ -100,7 +102,7 @@ internal static class BillingData
             var isHere = !comesLater && (firstDay is null || firstDay <= last)
                 && (lastDay is { } until ? until >= month : roomId is not null)
                 && (child.CentreId == centreId || movedIn is not null || movedOut is not null);
-            if (!isHere && childId is null)
+            if (!isHere && childId is null && !alsoIds.Contains(child.Id))
             {
                 continue;
             }
@@ -146,13 +148,50 @@ internal static class BillingData
             .Select(l => new
             {
                 l.ChildId, l.ContactId, l.Contact.FullName, l.Contact.Email, AccountEmail = l.Contact.User!.Email, l.Contact.UserId, l.IsGuardian, l.Pickup, l.Contact.CreatedAtUtc,
+                l.Contact.User!.Language,
             })
             .ToListAsync(cancellationToken))
         .GroupBy(l => l.ChildId)
         .ToDictionary(g => g.Key, g => g
-            .Select(l => new PayerRow(l.ContactId, l.FullName, l.AccountEmail ?? l.Email, l.UserId is not null, l.IsGuardian, l.Pickup == PickupPermission.MayNotPickUp, l.CreatedAtUtc))
+            .Select(l => new PayerRow(l.ContactId, l.FullName, l.AccountEmail ?? l.Email, l.UserId is not null, l.IsGuardian, l.Pickup == PickupPermission.MayNotPickUp, l.CreatedAtUtc, l.Language))
             .OrderByDescending(p => p.IsGuardian).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList());
+
+    /// <summary>
+    /// Those of a child's people who can be chosen to pay, or to have agreed to a service. Somebody who must
+    /// never be given the child can pay for them, but it is for the people who see the child's record to
+    /// choose them: a billing admin doesn't learn of them here.
+    /// </summary>
+    public static IReadOnlyList<PayerRow> ToChooseFrom(IEnumerable<PayerRow>? people, PayerRow? payer, CurrentUser currentUser, Guid centreId) =>
+        [.. (people ?? []).Where(p => !p.MayNotPickUp || p.ContactId == payer?.ContactId || ChildrenAccess.CanSee(currentUser.User, centreId))];
+
+    /// <summary>A centre's one-time charges that weren't taken back, by day, each with the invoice it is on, if any.</summary>
+    /// <param name="from">The first day to go back to for those on an invoice. Those on none yet are always there.</param>
+    /// <param name="childId">One child's only.</param>
+    public static async Task<IReadOnlyList<ChargeRow>> ChargesAsync(AlagaDbContext db, Guid centreId, DateOnly? from, Guid? childId, CancellationToken cancellationToken) =>
+        [.. (await db.ChildCharges.AsNoTracking()
+                .Where(c => c.CentreId == centreId && c.TakenBackAtUtc == null && (childId == null || c.ChildId == childId))
+                .Select(c => new
+                {
+                    Charge = c,
+                    Invoice = db.InvoiceLines.Where(l => l.ChargeId == c.Id && l.BilledFor != null)
+                        .Join(db.Invoices, l => l.InvoiceId, i => i.Id, (l, i) => new { i.Id, i.Number }).FirstOrDefault(),
+                })
+                .Where(c => c.Invoice == null || (from != null && c.Charge.ChargedOn >= from))
+                .ToListAsync(cancellationToken))
+            .Select(c => new ChargeRow(c.Charge.Id, c.Charge.ChildId, c.Charge.Kind, c.Charge.FeeId, c.Charge.Note, c.Charge.ChargedOn, c.Charge.Amount,
+                c.Charge.AgreedByName, c.Charge.AgreedOn, c.Charge.RecordedAtUtc, c.Charge.RecordedByName, c.Invoice?.Id, c.Invoice?.Number))
+            .OrderBy(c => c.ChargedOn).ThenBy(c => c.RecordedAtUtc)];
+
+    /// <summary>The invoices a query picks, with their lines, by number.</summary>
+    public static async Task<IReadOnlyList<InvoiceRow>> InvoicesAsync(IQueryable<Invoice> invoices, CancellationToken cancellationToken) =>
+        [.. (await invoices.AsNoTracking().Include(i => i.Lines).OrderBy(i => i.Number).ToListAsync(cancellationToken)).Select(RowOf)];
+
+    public static InvoiceRow RowOf(Invoice i) => new(
+        i.Id, i.CentreId, i.CentreName, i.Number, i.Month, i.PayerContactId, i.PayerName, i.HowToPay, i.IssuedOn, i.DueOn, i.Total, i.IssuedAtUtc, i.IssuedByName,
+        i.EmailedAtUtc, i.EmailedTo, i.CancelledAtUtc, i.CancelledByName, i.CancelReason,
+        [.. i.Lines.OrderBy(l => l.Position).Select(l => new InvoiceLineRow(l.ChildId, l.ChildName, new BillLine(
+            l.Kind, l.Amount, l.Fee, l.Name, Charge: l.Charge is { } charge ? new OneTimeCharge(l.ChargeId!.Value, charge, l.Note, l.ChargedOn!.Value) : null), l.BilledFor))]);
 
     public static BillingRow RowOf(ChildBilling b) =>
         new(b.Id, b.StartsOn, b.PayerContactId, b.FeeId, b.OwnAmount, b.NoInvoice, b.Reason, b.LastDay, b.RecordedAtUtc, b.RecordedByName);
@@ -171,7 +210,7 @@ internal static class BillingData
     }
 
     private static IQueryable<BillingCentreRow> Rows(IQueryable<Centre> centres) =>
-        centres.AsNoTracking().Select(c => new BillingCentreRow(c.Id, c.OrganisationId, c.Name, c.Province, c.TimeZoneId, c.HasNoGrant));
+        centres.AsNoTracking().Select(c => new BillingCentreRow(c.Id, c.OrganisationId, c.Name, c.Province, c.TimeZoneId, c.HasNoGrant, c.HowToPay));
 
     private static bool CanOpen(BillingCentreRow centre, CurrentUser currentUser) =>
         BillingAccess.AppliesIn(centre.Province) && BillingAccess.CanOpen(currentUser.User, centre.Id);

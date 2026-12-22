@@ -58,7 +58,7 @@ public static class AuditWords
     private static readonly HashSet<string> QuietWhenEmpty = new(StringComparer.Ordinal)
     {
         "ProfilePhotoId", "RestPeriodStartsAt", "RestPeriodMinutes", "OpensAt", "ClosesAt",
-        "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes", "WaitlistPolicy", "TurnsEighteenOn",
+        "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes", "WaitlistPolicy", "TurnsEighteenOn", "HowToPay",
     };
 
     // Yes-or-no settings that only some centres, or some centres' staff, have (Alberta): a "no" on an
@@ -112,6 +112,7 @@ public static class AuditWords
         ["WaitlistPolicy"] = "Waitlist policy",
         ["ClaimRemindersOff"] = "Monthly claim reminders",
         ["HasNoGrant"] = "No agreement for the province's grant",
+        ["HowToPay"] = "How families pay",
     };
 
     // A guardian's email settings (Milestone 1.5, task 3) and a centre's reminders of its monthly
@@ -789,9 +790,13 @@ public static class AuditWords
         {
             return DescribeFee(entityType, action, changes, currentName);
         }
-        if (entityType is "ChildBilling" or "ServiceChoice" or "ChildSubsidy")
+        if (entityType is "ChildBilling" or "ServiceChoice" or "ChildSubsidy" or "ChildCharge")
         {
             return DescribeBilling(entityType, action, changes, currentName);
+        }
+        if (entityType == "Invoice")
+        {
+            return DescribeInvoice(action, changes, currentName);
         }
         if (entityType == "PhotoEmailSend")
         {
@@ -1243,10 +1248,10 @@ public static class AuditWords
     }
 
     /// <summary>
-    /// A change to how a child is billed (Alberta plan, task 13). <paramref name="currentName"/> is the
+    /// A change to how a child is billed (Alberta plan, tasks 13 and 14). <paramref name="currentName"/> is the
     /// child, then who pays or the service, then the fee, with a bar between: "Maya Santos|Ana Santos|".
-    /// What the family pays instead, and how much subsidy it gets, are left out, like a wage: only those who
-    /// open Billing see them, and regional managers read this too.
+    /// What the family pays instead, how much subsidy it gets, and the amount of a one-time charge are left
+    /// out, like a wage: only those who open Billing see them, and regional managers read this too.
     /// </summary>
     private static (string Summary, IReadOnlyList<string> Details) DescribeBilling(
         string entityType, AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? currentName)
@@ -1288,6 +1293,20 @@ public static class AuditWords
                 Add(Value(changes, "Reference", "new") is { } reference ? Words.Of("Number: {0}", reference) : null);
                 return (Words.Of("Subsidy recorded: {0}", child), details);
 
+            case "ChildCharge":
+                var kind = Enum.TryParse<ChargeKind>(Value(changes, "Kind", "new"), out var charged) ? charged : (ChargeKind?)null;
+                Add(NameAt(1));
+                if (action != AuditAction.Added)
+                {
+                    return (Words.Of("One-time charge taken back: {0}", child), details);
+                }
+                Add(ClaimDay(changes, "ChargedOn") is { } chargedOn ? Words.Of("For: {0}", Alaga.Web.Claims.ClaimCalendar.Day(chargedOn)) : null);
+                Add(Value(changes, "Note", "new") is { } note ? Words.Of("Note: {0}", note) : null);
+                Add(Value(changes, "AgreedByName", "new") is { } parent && ClaimDay(changes, "AgreedOn") is { } parentAgreedOn
+                    ? Words.Of("Agreed to by {0} on {1}", parent, Alaga.Web.Claims.ClaimCalendar.Day(parentAgreedOn))
+                    : null);
+                return (kind == ChargeKind.Credit ? Words.Of("Credit recorded: {0}", child) : Words.Of("One-time charge recorded: {0}", child), details);
+
             default:
                 Add(ClaimDay(changes, "StartsOn") is { } startsOn ? Words.Of("[month] From: {0}", Month(startsOn)) : null);
                 Add(Value(changes, "NoInvoice", "new") == "true" ? Words.Of("No invoice") : null);
@@ -1298,6 +1317,27 @@ public static class AuditWords
                 Add(ClaimDay(changes, "LastDay") is { } lastDay ? Words.Of("Last day: {0}", Alaga.Web.Claims.ClaimCalendar.Day(lastDay)) : null);
                 return (Words.Of("Billing recorded: {0}", child), details);
         }
+    }
+
+    /// <summary>
+    /// An invoice made, emailed or cancelled (Alberta plan, task 14). <paramref name="currentName"/> is its
+    /// number and who pays: "12|Ana Santos". Its total is left out, as in <see cref="DescribeBilling"/>.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeInvoice(
+        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? currentName)
+    {
+        var names = currentName?.Split('|', 2) ?? [];
+        var invoice = names.Length == 2 ? Words.Of("{0}, {1}", names[0], names[1]) : "";
+        if (action == AuditAction.Added)
+        {
+            return (Words.Of("Invoice made: {0}", invoice),
+                ClaimDay(changes, "Month") is { } month ? [Words.Of("For: {0}", Alaga.Web.Claims.ClaimCalendar.Name(month))] : []);
+        }
+        if (Value(changes, "CancelledAtUtc", "new") is not null)
+        {
+            return (Words.Of("Invoice cancelled: {0}", invoice), Value(changes, "CancelReason", "new") is { } reason ? [Words.Of("Reason: {0}", reason)] : []);
+        }
+        return (Words.Of("Invoice emailed: {0}", invoice), Value(changes, "EmailedTo", "new") is { } to ? [Words.Of("To: {0}", to)] : []);
     }
 
     /// <summary>The centre id a change records, old or new, if it records one.</summary>
@@ -1423,8 +1463,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         var cursor = beforeId;
         while (true)
         {
+            // An invoice's lines are in the log for the record; here the invoice says it for all of them.
             var batch = await db.AuditLog.AsNoTracking()
-                .Where(e => cursor == null || e.Id < cursor)
+                .Where(e => (cursor == null || e.Id < cursor) && e.EntityType != "InvoiceLine")
                 .OrderByDescending(e => e.Id)
                 .Take(PageSize * 2)
                 .ToListAsync(cancellationToken);
@@ -1711,9 +1752,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
     }
 
     /// <summary>
-    /// The fee a price list's change is about, and the child of how one is billed with who pays, the
-    /// service or the fee (Alberta plan, tasks 12 and 13), as <see cref="AuditWords"/> reads them. The rows
-    /// are never deleted, so each is looked up as it is.
+    /// The fee a price list's change is about, the child of how one is billed with who pays, the service or
+    /// the fee, and an invoice's number with who pays (Alberta plan, tasks 12 to 14), as
+    /// <see cref="AuditWords"/> reads them. The rows are never deleted, so each is looked up as it is.
     /// </summary>
     private static async Task NameBillingAsync(
         AlagaDbContext db, IReadOnlyList<AuditEntry> batch, Dictionary<(string, string), string> names, CancellationToken cancellationToken)
@@ -1721,7 +1762,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         List<Guid> Rows(string entityType) =>
             [.. batch.Where(e => e.EntityType == entityType).Select(e => Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null).OfType<Guid>().Distinct()];
 
-        var (prices, billings, services, subsidies) = (Rows("FeePrice"), Rows("ChildBilling"), Rows("ServiceChoice"), Rows("ChildSubsidy"));
+        var (prices, billings, services, subsidies, charges, invoices) =
+            (Rows("FeePrice"), Rows("ChildBilling"), Rows("ServiceChoice"), Rows("ChildSubsidy"), Rows("ChildCharge"), Rows("Invoice"));
         var feeOf = prices.Count == 0
             ? []
             : await db.FeePrices.Where(p => prices.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.FeeId, cancellationToken);
@@ -1734,9 +1776,13 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         var subsidised = subsidies.Count == 0
             ? []
             : await db.ChildSubsidies.Where(s => subsidies.Contains(s.Id)).Select(s => new { s.Id, s.ChildId }).ToListAsync(cancellationToken);
+        var charged = charges.Count == 0
+            ? []
+            : await db.ChildCharges.Where(c => charges.Contains(c.Id)).Select(c => new { c.Id, c.ChildId, c.FeeId, c.Kind }).ToListAsync(cancellationToken);
 
-        List<Guid> feeIds = [.. Rows("CentreFee"), .. feeOf.Values, .. billed.Select(b => b.FeeId).OfType<Guid>(), .. chosen.Select(s => s.FeeId)];
-        List<Guid> childIds = [.. billed.Select(b => b.ChildId), .. chosen.Select(s => s.ChildId), .. subsidised.Select(s => s.ChildId)];
+        List<Guid> feeIds =
+            [.. Rows("CentreFee"), .. feeOf.Values, .. billed.Select(b => b.FeeId).OfType<Guid>(), .. chosen.Select(s => s.FeeId), .. charged.Select(c => c.FeeId).OfType<Guid>()];
+        List<Guid> childIds = [.. billed.Select(b => b.ChildId), .. chosen.Select(s => s.ChildId), .. subsidised.Select(s => s.ChildId), .. charged.Select(c => c.ChildId)];
         var payerIds = billed.Select(b => b.PayerContactId).OfType<Guid>().ToList();
         var fees = feeIds.Count == 0
             ? []
@@ -1769,6 +1815,18 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         foreach (var s in subsidised)
         {
             names[("ChildSubsidy", s.Id.ToString())] = children.GetValueOrDefault(s.ChildId, "");
+        }
+        foreach (var c in charged)
+        {
+            names[("ChildCharge", c.Id.ToString())] =
+                $"{children.GetValueOrDefault(c.ChildId)}|{(c.FeeId is { } fee ? fees.GetValueOrDefault(fee) : Alaga.Web.Billing.ChargeKinds.Describe(c.Kind))}";
+        }
+        if (invoices.Count > 0)
+        {
+            foreach (var i in await db.Invoices.Where(i => invoices.Contains(i.Id)).Select(i => new { i.Id, i.Number, i.PayerName }).ToListAsync(cancellationToken))
+            {
+                names[("Invoice", i.Id.ToString())] = $"{i.Number}|{i.PayerName}";
+            }
         }
     }
 
@@ -1841,6 +1899,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.CentreFees.Where(f => f.Id == id).Select(f => (Guid?)f.CentreId).SingleOrDefaultAsync(cancellationToken),
             "FeePrice" => await db.CentreFees.Where(f => f.Id == AuditWords.IdIn(entry.Changes, "FeeId")).Select(f => (Guid?)f.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildBilling" => AuditWords.CentreIn(entry.Changes),
+            "ChildCharge" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.ChildCharges.Where(c => c.Id == id).Select(c => (Guid?)c.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "Invoice" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.Invoices.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ServiceChoice" => await db.ServiceChoices.Where(s => s.Id == id)
                 .Join(db.CentreFees, s => s.FeeId, f => f.Id, (s, f) => (Guid?)f.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildSubsidy" => await CentreOfChildAsync(db, await db.ChildSubsidies.Where(s => s.Id == id)

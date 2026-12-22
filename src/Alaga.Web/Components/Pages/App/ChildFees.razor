@@ -133,7 +133,7 @@ else
                         <option value="">@(DefaultPayer is { } usually ? L["{0} (Alaga's choice)", usually.Name] : L["Nobody yet"])</option>
                         @foreach (var person in sheet.People)
                         {
-                            <option value="@person.ContactId">@PersonText(person)</option>
+                            <option value="@person.ContactId">@person.Label</option>
                         }
                     </select>
 
@@ -251,6 +251,21 @@ else
         }
     </section>
 
+    <section aria-labelledby="charges-heading" data-testid="billing-charges">
+        <h2 id="charges-heading">@L["One-time charges"]</h2>
+        @if (sheet.Charges.Count > 0)
+        {
+            <ul data-testid="child-charges">
+                @foreach (var charge in sheet.Charges)
+                {
+                    <li @key="charge.Id">@($"{charge.Line(sheet.Prices).Text}, {Money.Format(charge.Amount)}")</li>
+                }
+            </ul>
+            <p class="optional">@L["They go on the next invoice."]</p>
+        }
+        <p><a href="/app/billing/charges?centre=@sheet.CentreId&child=@ChildId" data-testid="child-add-charge">@L["Add a charge or a credit"]</a></p>
+    </section>
+
     @if (sheet.Subsidies.Count > 0 || bill.Program is CareProgram.OutOfSchoolCare or null)
     {
         <section aria-labelledby="subsidy-heading" data-testid="billing-subsidy">
@@ -287,6 +302,21 @@ else
                 <button type="button" @onclick="AddSubsidyAsync" disabled="@busy">@L["Add the approval"]</button>
                 @Problems(subsidyProblems, "subsidy-problems")
             </fieldset>
+        </section>
+    }
+
+    @if (sheet.Invoices.Count > 0)
+    {
+        <section aria-labelledby="invoices-heading" data-testid="billing-invoices">
+            <h2 id="invoices-heading">@L["Invoices in the last year"]</h2>
+            <ul>
+                @foreach (var invoice in sheet.Invoices)
+                {
+                    <li @key="invoice.Id" data-testid="child-invoice">
+                        <a href="/app/billing/invoices/@invoice.Id">@L["Invoice {0}", invoice.Number]</a>: @InvoiceText(invoice)
+                    </li>
+                }
+            </ul>
         </section>
     }
 }
@@ -509,9 +539,6 @@ else
         return stopWith.GetValueOrDefault(service.Id) ?? BillingCalendar.Text(months.Contains(thisMonth) ? thisMonth : months[0]);
     }
 
-    /// <summary>"Ana Santos", or "Ravi Patel (may not pick up)" for somebody who must not be given the child.</summary>
-    private static string PersonText(PayerRow person) => person.MayNotPickUp ? Words.Of("{0} (may not pick up)", person.Name) : person.Name;
-
     /// <summary>"Hot lunch, $45.00".</summary>
     private string FeeText(FeeRow fee) => fee.PriceIn(sheet!.Month) is { } price ? $"{fee.Title}, {Money.Format(price.Amount)}" : fee.Title;
 
@@ -530,6 +557,13 @@ else
 
     private string RecordedText(string name, DateTimeOffset atUtc) =>
         Words.Of("Recorded by {0} on {1}.", name, ClaimCalendar.Day(CentreTime.DayAt(atUtc, sheet!.TimeZoneId)));
+
+    /// <summary>"January 2027, Ana Santos, $371.25", with "cancelled" when it is.</summary>
+    private static string InvoiceText(InvoiceRow invoice)
+    {
+        var text = $"{ClaimCalendar.Name(invoice.Month)}, {invoice.PayerName}, {Money.Format(invoice.Total)}";
+        return invoice.IsCancelled ? Words.Of("{0}, cancelled", text) : text;
+    }
 
     /// <summary>"From January 2027: Ana Santos pays; $200.00 a month (staff discount); last day June 30, 2027."</summary>
     private string HistoryText(BillingRow row)

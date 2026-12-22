@@ -1,0 +1,180 @@
+/* Alberta plan, task 14: a month's invoices. */
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+/* A label stays beside its field when the line is too short for the next one. */
+.pair {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+    max-width: 100%;
+}
+
+.pair input,
+.pair select {
+    min-width: 0;
+}
+
+.pressing,
+.to-check {
+    border-left: 4px solid #bf8700;
+    padding-left: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.pressing {
+    border-left-color: #cf222e;
+}
+
+.pressing h3,
+.to-check h3 {
+    margin: 0;
+}
+
+.pressing ul,
+.to-check ul {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0.25rem 0 0;
+}
+
+.drafts {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+    max-width: 44rem;
+}
+
+.drafts > li {
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.75rem 0.9rem;
+}
+
+.drafts p {
+    margin: 0;
+}
+
+.draft-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.draft-head h4 {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.total {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.confirm {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+/* A wide table scrolls by itself, so the page doesn't on a phone. */
+.scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+
+th,
+td {
+    border: 1px solid #d0d7de;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+th.number,
+td.number {
+    text-align: right;
+}
+
+.muted {
+    color: #59636e;
+}
+
+.band {
+    display: block;
+}
+
+tr.cancelled td {
+    color: #59636e;
+}
+
+tr.cancelled .amount {
+    text-decoration: line-through;
+}
+
+textarea {
+    display: block;
+    width: min(100%, 36rem);
+    box-sizing: border-box;
+    font: inherit;
+    margin-bottom: 0.5rem;
+}
+
+.optional {
+    color: #59636e;
+    font-weight: normal;
+}
+
+.notice {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    max-width: 44rem;
+}
+
+.error {
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+    max-width: 44rem;
+    box-sizing: border-box;
+}
+
+ul.error {
+    padding-left: 1.75rem;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: transparent;
+    color: #0f5e5a;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}

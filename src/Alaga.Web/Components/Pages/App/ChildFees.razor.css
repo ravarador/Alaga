@@ -81,6 +81,52 @@ fieldset {
     margin: 0.25rem 0 0.75rem;
 }
 
+.optional {
+    color: #59636e;
+    font-weight: normal;
+}
+
+.notice {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    max-width: 44rem;
+}
+
+.error {
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+    max-width: 44rem;
+    box-sizing: border-box;
+}
+
+ul.error {
+    padding-left: 1.75rem;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: transparent;
+    color: #0f5e5a;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
 @media (max-width: 34rem) {
     .fields {
         grid-template-columns: minmax(0, 1fr);

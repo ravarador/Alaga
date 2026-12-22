@@ -94,5 +94,8 @@ public static class RowLevelSecurity
         ("ChildBillings", "OrganisationId"),
         ("ServiceChoices", "OrganisationId"),
         ("ChildSubsidies", "OrganisationId"),
+        ("ChildCharges", "OrganisationId"),
+        ("Invoices", "OrganisationId"),
+        ("InvoiceLines", "OrganisationId"),
     ];
 }

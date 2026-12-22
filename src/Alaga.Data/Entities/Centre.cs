@@ -63,6 +63,14 @@ public class Centre : ITenantOwned
     /// </summary>
     public bool HasNoGrant { get; set; }
 
+    public const int MaxHowToPayLength = 500;
+
+    /// <summary>
+    /// What every invoice says below the total: how families pay, and the centre's address (Alberta plan,
+    /// task 14). Used only where Alaga makes invoices.
+    /// </summary>
+    public string? HowToPay { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public List<Room> Rooms { get; } = [];

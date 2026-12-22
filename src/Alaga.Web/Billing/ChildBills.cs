@@ -8,7 +8,13 @@ namespace Alaga.Web.Billing;
 
 /// <summary>Someone a child's invoice can go to: one of the contacts on their record.</summary>
 /// <param name="MayNotPickUp">Marked "must never be given the child", for example under a court order.</param>
-public sealed record PayerRow(Guid ContactId, string Name, string? Email, bool HasAccount, bool IsGuardian, bool MayNotPickUp, DateTimeOffset AddedAtUtc);
+/// <param name="Language">The language they chose on their account, if they have one.</param>
+public sealed record PayerRow(
+    Guid ContactId, string Name, string? Email, bool HasAccount, bool IsGuardian, bool MayNotPickUp, DateTimeOffset AddedAtUtc, string? Language = null)
+{
+    /// <summary>"Ana Santos", or "Ravi Patel (may not pick up)" for somebody who must not be given the child.</summary>
+    public string Label => MayNotPickUp ? Words.Of("{0} (may not pick up)", Name) : Name;
+}
 
 /// <summary>How a child is billed from a month, as recorded.</summary>
 public sealed record BillingRow(
@@ -38,33 +44,34 @@ public sealed record BilledChild(
     Guid Id, string Name, CareProgram? Program, DateOnly? FirstDay, DateOnly? LastDay, IReadOnlyList<UsualWeekRow> Weeks,
     BillingRow? Billing, PayerRow? Payer, IReadOnlyList<ServiceRow> Services, IReadOnlyList<SubsidyRow> Subsidies, bool IsHere = true);
 
-/// <summary>What a line of a bill is.</summary>
-public enum BillLineKind
-{
-    /// <summary>The month's care.</summary>
-    Care,
-
-    /// <summary>What the province's grant takes off a preschool fee.</summary>
-    Grant,
-
-    /// <summary>What the province's subsidy pays the centre.</summary>
-    Subsidy,
-
-    /// <summary>An optional service the family chose.</summary>
-    Service,
-}
-
 /// <summary>A line of a child's bill. An amount below zero comes off it.</summary>
 /// <param name="Fee">The kind of fee, for care or a service.</param>
 /// <param name="Name">The centre's name for it, where it has one.</param>
-public sealed record BillLine(BillLineKind Kind, decimal Amount, FeeKind? Fee = null, string? Name = null)
+/// <param name="ChoiceId">For a service by the month, the family's choice of it.</param>
+/// <param name="Charge">For a one-time charge, which it is.</param>
+public sealed record BillLine(BillLineKind Kind, decimal Amount, FeeKind? Fee = null, string? Name = null, Guid? ChoiceId = null, OneTimeCharge? Charge = null)
 {
     public string Text => Kind switch
     {
         BillLineKind.Grant => Words.Of("Paid by the province: Affordability Grant"),
         BillLineKind.Subsidy => Words.Of("Paid by the province: Child Care Subsidy"),
+        BillLineKind.Charge when Charge is { } charge => charge.Text(Name),
         _ => Name ?? (Fee is { } kind ? FeeKinds.Describe(kind) : ""),
     };
+}
+
+/// <summary>What a one-time charge on a bill is for.</summary>
+/// <param name="Id">The charge as recorded.</param>
+/// <param name="On">The day it is for.</param>
+public sealed record OneTimeCharge(Guid Id, ChargeKind Kind, string? Note, DateOnly On)
+{
+    /// <summary>"Field trip: Calgary Zoo, January 14, 2027".</summary>
+    /// <param name="service">The service's name, for one from the price list.</param>
+    public string Text(string? service)
+    {
+        var what = service ?? ChargeKinds.Describe(Kind);
+        return $"{(Note is null ? what : Words.Of("{0}: {1}", what, Note))}, {ClaimCalendar.Day(On)}";
+    }
 }
 
 /// <summary>A child's bill for a month, as Alaga works it out now.</summary>
@@ -72,9 +79,10 @@ public sealed record BillLine(BillLineKind Kind, decimal Amount, FeeKind? Fee = 
 /// <param name="Fee">The care fee that applies, if it could be told.</param>
 /// <param name="Problems">What has to be settled before there can be an invoice.</param>
 /// <param name="Notes">What to look at, though the bill stands without it.</param>
+/// <param name="IsHere">Whether they are at the centre at all that month.</param>
 public sealed record ChildBill(
     Guid ChildId, string Name, CareProgram? Program, int? UsualMinutes, FeeRow? Fee, IReadOnlyList<BillLine> Lines, PayerRow? Payer,
-    string? WhyNoInvoice, IReadOnlyList<string> Problems, IReadOnlyList<string> Notes)
+    string? WhyNoInvoice, IReadOnlyList<string> Problems, IReadOnlyList<string> Notes, bool IsHere = true)
 {
     /// <summary>What the family pays.</summary>
     public decimal Total => Lines.Sum(l => l.Amount);
@@ -116,7 +124,7 @@ public static class ChildBills
         var bill = new ChildBill(child.Id, child.Name, child.Program, usual, null, [], child.Payer, null, [], []);
         if (!child.IsHere)
         {
-            return bill with { WhyNoInvoice = Words.Of("Not at this centre in {0}.", ClaimCalendar.Name(month)) };
+            return bill with { WhyNoInvoice = Words.Of("Not at this centre in {0}.", ClaimCalendar.Name(month)), IsHere = false };
         }
         if (child.Billing is { NoInvoice: true } none)
         {
@@ -148,7 +156,7 @@ public static class ChildBills
             }
             if (offered.PriceIn(month) is { } price)
             {
-                lines.Add(new BillLine(BillLineKind.Service, price.Amount, offered.Kind, offered.Title));
+                lines.Add(new BillLine(BillLineKind.Service, price.Amount, offered.Kind, offered.Title, service.Id));
             }
             else
             {
