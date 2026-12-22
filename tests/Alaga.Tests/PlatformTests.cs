@@ -62,7 +62,7 @@ public class PlatformTests(AspireAppFixture fixture)
     }
 
     [Theory]
-    [InlineData("/", "<h1>Childcare management software, built for Ontario centres.</h1>")]
+    [InlineData("/", "<h1>Childcare management software, built for Ontario and Alberta.</h1>")]
     [InlineData("/day", "<h1>Seven to six, in one app.</h1>")]
     [InlineData("/rules", "<h1>Built from Ontario's regulation, section by section.</h1>")]
     [InlineData("/alberta", "<h1>Alberta's rules, section by section.</h1>")]

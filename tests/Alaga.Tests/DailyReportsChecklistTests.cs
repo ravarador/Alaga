@@ -168,6 +168,8 @@ public class DailyReportsChecklistTests(AspireAppFixture fixture) : IAsyncLifeti
         finally
         {
             await office.GotoAsync(WebUrl("/app/reports"));
+            // A click before the page is live does nothing, so wait for that as step 6 does.
+            await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
             var byHand = office.GetByRole(AriaRole.Button, new() { Name = "Send only by hand" });
             if (await byHand.CountAsync() > 0)
             {

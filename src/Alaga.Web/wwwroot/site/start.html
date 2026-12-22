@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Getting started · Alaga</title>
-<meta name="description" content="Alaga is childcare management software for licensed Ontario centres: attendance and live ratios, daily reports, family messaging, CWELCC billing and licensing records, in one app.">
+<meta name="description" content="Alaga is childcare management software for licensed centres in Ontario and Alberta: attendance and live ratios, daily reports, family messaging, billing and licensing records, in one app.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="/site/site.css">
 <style>
@@ -160,12 +160,13 @@
 </section>
 
 <section id="pilot" style="padding-top:0"><div class="wrap"><div class="pilot">
-  <div><h2>Pick the room that goes first.</h2><p>We're choosing a few licensed Ontario centres to pilot it free from May 2027. Tell us where to reach you and we'll set up a call.</p>
+  <div><h2>Pick the room that goes first.</h2><p>We're choosing a few licensed centres in Ontario and Alberta to pilot it free from May 2027. Tell us where to reach you and we'll set up a call.</p>
     <ul><li>Free through the pilot, then a founding-centre discount</li><li>We set it up and import your children and families</li><li>Start with one room, and add the rest when it's saving time</li></ul></div>
   <form data-preview data-note="Pilot applications aren't open yet, so nothing was sent. Please check back soon.">
     <label for="cn">Centre name</label><input id="cn" type="text" autocomplete="organization" placeholder="Your centre">
+    <label for="pv">Province</label><select id="pv" required><option value="">Choose one</option><option>Ontario</option><option>Alberta</option><option>Another province or territory</option></select>
     <label for="em">Work email</label><input id="em" type="email" placeholder="director@yourcentre.ca" autocomplete="email" required>
-    <label for="rm">Which room would go first?</label><select id="rm"><option>Not sure yet</option><option>Infant</option><option>Toddler</option><option>Preschool</option><option>Kindergarten</option><option>School age</option></select>
+    <label for="rm">Which room would go first?</label><select id="rm"><option>Not sure yet</option><option>Babies</option><option>Toddlers</option><option>Preschool age</option><option>Kindergarten</option><option>Before and after school</option></select>
     <label for="now">What do you use today?</label><select id="now"><option>Paper</option><option>Spreadsheets</option><option>Another childcare app</option><option>A mix</option></select>
     <button class="btn" type="submit">Apply to pilot</button>
   </form>
