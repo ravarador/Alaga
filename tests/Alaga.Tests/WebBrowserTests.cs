@@ -78,21 +78,24 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(inAlberta).ToBeHiddenAsync();
         await Assertions.Expect(chosen).ToHaveTextAsync(["Ontario", "Ontario", "Ontario"]);
         await Assertions.Expect(warning).ToContainTextAsync(GuardSays(OntarioRules.Pack2015, OntarioRules.Ratios2015, "Toddler 2", AgeGroup.Toddler, children: 11, staff: 2));
-        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Within ratio · 9 children, 2 educators (1:5)");
+        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Toddler 2: within ratio, room for 1 more");
 
         await page.Locator("#ontario").GetByRole(AriaRole.Button, new() { Name = "Alberta" }).ClickAsync();
         await Assertions.Expect(inAlberta).ToBeVisibleAsync();
         await Assertions.Expect(inOntario).ToBeHiddenAsync();
         await Assertions.Expect(chosen).ToHaveTextAsync(["Alberta", "Alberta", "Alberta"]);
         await Assertions.Expect(warning).ToContainTextAsync(GuardSays(AlbertaRules.Pack2021, AlbertaRules.Ratios2021, "Foxes", AgeGroup.DayCare19MonthsTo2Years, children: 7, staff: 1));
-        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Within ratio · 7 children, 2 educators (1:6)");
+        await Assertions.Expect(page.Locator("#ratio")).ToHaveTextAsync("Foxes: within ratio, room for 6 more");
         await Assertions.Expect(page.Locator("#ontario").GetByText("from Alta. Reg. 143/2008")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#ontario").GetByText("from O. Reg. 137/15")).ToBeHiddenAsync();
         await Assertions.Expect(page.GetByLabel("Province", new() { Exact = true })).ToHaveValueAsync("Alberta");
 
         // Five more fill the room once a second educator is in it, and the next is too many for the group.
-        await page.GetByRole(AriaRole.Button, new() { Name = "Add the float educator" }).ClickAsync();
-        await Assertions.Expect(warning).ToHaveTextAsync("Foxes is within ratio again.Room for 5 more children.");
+        var foxes = page.Locator("#rooms .room").Filter(new() { HasText = "Foxes" }).Locator(".pill");
+        await Assertions.Expect(foxes).ToHaveTextAsync("Over ratio");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign Hannah in" }).ClickAsync();
+        await Assertions.Expect(warning).ToBeHiddenAsync();
+        await Assertions.Expect(foxes).ToHaveTextAsync("Within ratio, room for 5 more");
         await page.GetByRole(AriaRole.Button, new() { Name = "Check a child in" }).ClickAsync(new() { ClickCount = 6 });
         await Assertions.Expect(warning).ToContainTextAsync(GuardSays(AlbertaRules.Pack2021, AlbertaRules.Ratios2021, "Foxes", AgeGroup.DayCare19MonthsTo2Years, children: 13, staff: 3));
 
@@ -100,6 +103,39 @@ public class WebBrowserTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(inOntario).ToBeVisibleAsync();
         await Assertions.Expect(chosen).ToHaveTextAsync(["Ontario", "Ontario", "Ontario"]);
         Assert.Empty(scriptErrors);
+    }
+
+    /// <summary>
+    /// The three-screen demo does what the app does: an entry on the tablet is counted for the director at
+    /// once and waits for the evening's report on the family's phone. A photo is there at once, unless the
+    /// family hasn't agreed to photos.
+    /// </summary>
+    [Fact]
+    public async Task HomePageDemo_SendsAPhotoAtOnce_AndTheDayInOneReport()
+    {
+        var page = await NewPageAsync(new() { TimezoneId = "America/Toronto", ReducedMotion = ReducedMotion.Reduce });
+        var (entries, family, note) = (page.Locator("#vEntries"), page.Locator("#tl"), page.Locator("#tnote"));
+        ILocator Button(string name) => page.Locator("#apps").GetByRole(AriaRole.Button, new() { Name = name });
+
+        await page.GotoAsync(WebUrl("/"));
+        var before = int.Parse(await entries.InnerTextAsync(), System.Globalization.CultureInfo.InvariantCulture);
+        await Button("Diaper: wet").ClickAsync();
+        await Assertions.Expect(entries).ToHaveTextAsync($"{before + 1}");
+        await Assertions.Expect(note).ToHaveTextAsync("Saved. It's in Leo's report, which goes home at 5:30 pm.");
+        await Assertions.Expect(family).Not.ToContainTextAsync("Diaper");
+
+        await Button("Share a photo").ClickAsync();
+        await Assertions.Expect(note).ToHaveTextAsync("Shared. Leo's family can see it now.");
+        await Assertions.Expect(family).ToContainTextAsync("Photo");
+        await Button("Ivy").ClickAsync();
+        await Button("Share a photo").ClickAsync();
+        await Assertions.Expect(note).ToHaveTextAsync("Photo saved. It isn't shared with families: Ivy has no photo consent.");
+        await Assertions.Expect(family).Not.ToContainTextAsync("Photo");
+
+        await Button("Leo").ClickAsync();
+        await Button("Skip to 5:30 pm, when reports go").ClickAsync();
+        await Assertions.Expect(page.Locator("#phd")).ToHaveTextAsync("Leo's day");
+        await Assertions.Expect(family).ToContainTextAsync("Diaper: wet.");
     }
 
     /// <summary>Alberta comes first only for a visitor whose device keeps Alberta's time.</summary>

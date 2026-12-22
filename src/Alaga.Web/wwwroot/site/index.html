@@ -45,11 +45,6 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .ov .ac .sub{font-size:13px;color:var(--sub);line-height:1.4}
 .ov .ac .mbar{height:6px;border-radius:3px;background:var(--chip);overflow:hidden}
 .ov .ac .mbar i{display:block;height:100%;width:var(--f);background:var(--ok);border-radius:3px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
-.ov .ac ul{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:13px}
-.ov .ac ul li{display:flex;justify-content:space-between;gap:8px;min-width:0}
-.ov .ac ul li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ov .ac ul li time{font:500 12px var(--mono);color:var(--sub);flex:none}
-.ov .ac ul li.new{animation:slide .4s cubic-bezier(.2,.8,.2,1)}
 .ov .ac .rms{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:2px}
 .ov .ac .rms span{display:flex;flex-direction:column;gap:4px;font:500 11.5px var(--sans);color:var(--sub);text-align:center}
 .ov .ac .rms span::before{content:"";height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ok) var(--f),var(--chip) var(--f))}
@@ -86,24 +81,22 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .room.over{border-color:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}.room.over .meter i{background:var(--bad)}.room.over .pill{background:var(--bad-bg);color:var(--bad)}
 .room.bump{animation:bump .5s ease}
 @keyframes bump{30%{transform:scale(1.025)}}
-.staff{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--sub);padding-top:4px}
+.staff{grid-column:1/-1;display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:14px;color:var(--sub);padding-top:4px;min-height:27px}
 .staff b{color:var(--ink)}
 .feed{border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 .feed h4{margin:0;font:700 13px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--sub)}
 .feed ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .feed li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;font-size:14px;line-height:1.4;animation:slide .4s cubic-bezier(.2,.8,.2,1)}
 .feed li time{font:500 12px var(--mono);color:var(--sub);padding-top:1px}
-.feed li.w span{color:var(--bad);font-weight:700}
-.feed li.g span{color:var(--ok);font-weight:700}
 @keyframes slide{from{transform:translateY(-10px);opacity:0}}
 /* The message keeps its place while there is none, so the buttons under it don't move away from the pointer. */
 .toast{position:relative;margin:0 16px 16px;display:flex;visibility:hidden;min-height:74px;gap:2px 12px;align-items:center;background:var(--bad-bg);color:#7f1d1d;border:1px solid #f5b5b5;border-radius:12px;padding:12px 14px;font-size:15px}
 .toast.on{visibility:visible;animation:slide .35s ease}
-.toast.good{background:var(--ok-bg);border-color:#a7dbb7;color:#14532d}
 .toast b{font-family:var(--disp);flex:none}
 .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line);background:var(--soft);font-size:14px;color:var(--sub)}
 .ctl button{font:700 14px var(--sans);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:9px 12px;cursor:pointer;min-height:40px}
 .ctl button:hover{border-color:var(--ink)}
+.ctl button:disabled,.ctlrow button:disabled{opacity:.5;cursor:default;border-color:var(--line)}
 .ctl .mode{margin-left:auto}
 
 /* six tools */
@@ -127,7 +120,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .rules3 b{display:block;color:#fff;font:700 17px var(--disp);margin-bottom:4px}
 .ont-more{margin:22px 0 0;display:flex;gap:8px 28px;flex-wrap:wrap}
 
-/* three apps, one tap */
+/* three apps, one record */
 .stage{display:grid;grid-template-columns:minmax(0,370px) 56px minmax(0,430px) 56px minmax(0,236px);justify-content:center;align-items:center;margin:8px auto 0}
 .dev{position:relative;background:var(--ink);padding:10px;box-shadow:0 30px 50px -30px rgba(16,24,40,.55)}
 .dev .scr{background:var(--soft);border-radius:8px;overflow:hidden;height:100%;display:flex;flex-direction:column;font-size:14px}
@@ -151,7 +144,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .wire.go.l i{animation:goL .7s ease-in forwards}.wire.go.r i{animation:goR .7s ease-in forwards}
 @keyframes goL{0%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(-44px)}}
 @keyframes goR{0%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(44px)}}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 12px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 12px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
 .kpi b{display:block;font:800 22px/1.1 var(--disp);font-variant-numeric:tabular-nums}
 .kpi small{color:var(--sub);font-size:11px}
@@ -181,6 +174,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .dev .ttl{font-size:17px}.dev .ttl small{font-size:12.5px}
 .tl{margin:10px 14px 0 26px;font-size:13px}
 .tl li{font-size:13.5px}
+.tl .aphoto{height:58px}
 .tl li.new{animation:slide .45s ease}
 .tl li.new::before{box-shadow:0 0 0 3px var(--soft),0 0 0 6px rgba(245,158,11,.35)}
 .notif{margin:8px 10px 0;display:none}
@@ -259,7 +253,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .cfg .src{display:none}.cfg th,.cfg td{padding:10px 8px}.cfg table{font-size:14px}
 .seg button{min-height:44px}
 .stage{grid-template-columns:minmax(0,1fr);gap:50px}
-.laptop{height:250px}.laptop::after{left:-12px;right:-12px}.phone{height:380px;max-width:250px;justify-self:center;width:100%}
+.laptop{height:264px}.laptop::after{left:-12px;right:-12px}.phone{height:426px;max-width:250px;justify-self:center;width:100%}
 .kids{gap:6px}.kid{font-size:12px}
 .go{grid-template-columns:minmax(0,1fr)}
 }
@@ -310,7 +304,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
               <div class="rms x" role="img" aria-label="Infant 7 of 10, Toddler 1 9 of 10, Toddler 2 9 of 10, Preschool 19 of 24, Kindergarten 21 of 26"><span style="--f:70%" title="Infant · 7 of 10">Inf</span><span style="--f:90%" title="Toddler 1 · 9 of 10">T1</span><span style="--f:90%" title="Toddler 2 · 9 of 10">T2</span><span data-k="room" style="--f:79%" title="Preschool · 19 of 24">Pre</span><span style="--f:81%" title="Kindergarten · 21 of 26">KG</span></div></div>
             <div class="ac" data-c="rep"><div class="ak"><span>Daily reports</span></div>
               <div class="afig"><span data-k="rep">126</span><small>entries today</small></div>
-              <ul class="x"><li><span>Nap · Infant · 3 children</span><time>9:20</time></li><li><span>Diaper · Toddler 1</span><time>9:12</time></li></ul></div>
+              <div class="sub x">Families get the day's report at 5:30 pm.</div></div>
             <div class="ac" data-c="msg"><div class="ak"><span>Messages</span></div>
               <div class="afig"><span data-k="msg">2</span><small>unread</small></div>
               <div class="x"><div class="msg">Running 10 minutes late, sorry!<small>Ruth · Sam's grandma</small></div></div></div>
@@ -332,7 +326,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
               <div class="rms x" role="img" aria-label="Cubs 3 of 8, Foxes 6 of 12, Bears 5 of 8, Owls 5 of 10, Homework Club from 3:15 pm"><span style="--f:38%" title="Cubs · 3 of 8">Cubs</span><span data-k="room" style="--f:50%" title="Foxes · 6 of 12">Foxes</span><span style="--f:63%" title="Bears · 5 of 8">Bears</span><span style="--f:50%" title="Owls · 5 of 10">Owls</span><span style="--f:0%" title="Homework Club · from 3:15 pm">Club</span></div></div>
             <div class="ac" data-c="rep"><div class="ak"><span>Daily reports</span></div>
               <div class="afig"><span data-k="rep">38</span><small>entries today</small></div>
-              <ul class="x"><li><span>Nap · Cubs · 2 children</span><time>9:20</time></li><li><span>Diaper · Foxes</span><time>9:12</time></li></ul></div>
+              <div class="sub x">Families get the day's report at 5:30 pm.</div></div>
             <div class="ac" data-c="msg"><div class="ak"><span>Messages</span></div>
               <div class="afig"><span data-k="msg">2</span><small>unread</small></div>
               <div class="x"><div class="msg">Traffic on Deerfoot, sorry!<small>Hana · Elsie's mom</small></div></div></div>
@@ -349,23 +343,21 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
     </div>
     <div class="fphone dvp" aria-label="Sample family app on a parent's phone" role="group">
       <div class="scr p-on">
-        <div class="nt anote" aria-hidden="true"><b>Toddler 2</b>Snack logged for Leo</div>
+        <div class="nt anote" aria-hidden="true"><b>Toddler 2</b>New photo of Leo</div>
         <div class="sbar"><span class="atag app-fam">Family app</span><span class="tm">9:42 am</span></div>
-        <div class="ttl">Leo's day<small>Toddler 2 · Tuesday</small></div>
+        <div class="ttl">Leo<small>Toddler 2 · Tuesday</small></div>
         <ol class="tline">
-          <li><small>9:05 · Activity</small>Painting at the easel.<div class="pic aphoto" aria-hidden="true"><i style="left:22%;--c:#e4572e"></i><i style="left:58%;--c:#2a8a6a"></i></div></li>
-          <li style="--c:#94a3b8"><small>8:55 · Diaper</small>Changed by Ana.</li>
-          <li style="--c:var(--ok)"><small>7:32 · Checked in</small>By Dad.</li>
+          <li><small>8:50 · Message</small>Rubber boots tomorrow, please. It's puddle day.</li>
+          <li style="--c:var(--ok)"><small>Monday's report</small>Lunch: pasta. Ate most.<br>Napped 12:40 to 2:15.<br>Mood: happy.<div class="pic aphoto" aria-hidden="true"><i style="left:22%;--c:#e4572e"></i><i style="left:58%;--c:#2a8a6a"></i></div></li>
         </ol>
       </div>
       <div class="scr p-ab">
-        <div class="nt anote" aria-hidden="true"><b>Foxes</b>Snack logged for Poppy</div>
+        <div class="nt anote" aria-hidden="true"><b>Foxes</b>New photo of Poppy</div>
         <div class="sbar"><span class="atag app-fam">Family app</span><span class="tm">9:42 am</span></div>
-        <div class="ttl">Poppy's day<small>Foxes · Tuesday</small></div>
+        <div class="ttl">Poppy<small>Foxes · Tuesday</small></div>
         <ol class="tline">
-          <li><small>9:05 · Activity</small>Ice in the water table.<div class="pic aphoto" aria-hidden="true"><i style="left:22%;--c:#7a5cd6"></i><i style="left:58%;--c:#e4572e"></i></div></li>
-          <li style="--c:#94a3b8"><small>8:55 · Diaper</small>Changed by Caleb.</li>
-          <li style="--c:var(--ok)"><small>8:02 · Checked in</small>By Mom.</li>
+          <li><small>8:50 · Message</small>Snow pants tomorrow, please. We're off to the hill.</li>
+          <li style="--c:var(--ok)"><small>Monday's report</small>Lunch: chili. Ate all.<br>Napped 12:30 to 2:05.<br>Mood: calm.<div class="pic aphoto" aria-hidden="true"><i style="left:22%;--c:#7a5cd6"></i><i style="left:58%;--c:#e4572e"></i></div></li>
         </ol>
       </div>
     </div>
@@ -409,9 +401,9 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
         <div class="rooms" id="rooms"></div>
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
       </div>
-      <div class="feed"><h4>Activity</h4><ol id="feed"></ol></div>
+      <div class="feed"><h4>Latest activity</h4><ol id="feed"></ol></div>
     </div>
-    <div class="ctl"><span>Try it on <span class="p-on">Toddler 2</span><span class="p-ab">Foxes</span>:</span><button type="button" id="cin">Check a child in</button><button type="button" id="cout">Check a child out</button><button type="button" id="ed">Add the float educator</button><span class="mode"><span id="mode">Plays when you scroll here</span> · <button type="button" id="replay">Replay demo</button></span></div>
+    <div class="ctl"><span>Try it on <span class="p-on">Toddler 2</span><span class="p-ab">Foxes</span>:</span><button type="button" id="cin">Check a child in</button><button type="button" id="cout">Check a child out</button><button type="button" id="ed">Sign <span class="p-on">Jordan</span><span class="p-ab">Hannah</span> in</button><span class="mode"><span id="mode">Plays when you scroll here</span> · <button type="button" id="replay">Replay demo</button></span></div>
   </div>
   <p class="sample">Sample screen with example children and staff.</p>
   </div>
@@ -471,37 +463,37 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 
 <section id="apps">
   <div class="wrap">
-    <div class="sh"><h2>Three apps, one record.</h2><p>An educator logs a nap on the classroom tablet. The family sees it on their phone and the director sees it on the dashboard, in the same second. Tap the tablet to try it.</p></div>
+    <div class="sh"><h2>Three apps, one record.</h2><p>Every check-in and every entry on the classroom tablet is counted on the director's screen at once. Families see photos just as soon, and get the rest of the day in one report, sent when you choose. Tap the tablet to try it.</p></div>
     <div class="stage" id="stage">
       <div class="dev laptop" aria-label="Director's laptop, sample screen"><div class="scr">
-        <div class="ab"><span class="mk" aria-hidden="true"></span><b class="p-on">Toddler 2</b><b class="p-ab">Foxes</b><span class="end"><span class="atag app-dir">Director web app</span></span></div>
-        <div class="kpis"><div class="kpi" id="kChildren"><b id="vChildren">9</b><small>children in</small></div><div class="kpi" id="kEntries"><b id="vEntries">46</b><small>report entries today</small></div><div class="kpi" id="kHeld"><b id="vHeld">0</b><small>photos kept private</small></div></div>
-        <p class="status" id="ratio">Within ratio</p>
+        <div class="ab"><span class="mk" aria-hidden="true"></span><b class="p-on">Maple Street</b><b class="p-ab">Prairie Sky</b><span class="end"><span class="atag app-dir">Director web app</span></span></div>
+        <div class="kpis"><div class="kpi" id="kChildren"><b id="vChildren">59</b><small>children in</small></div><div class="kpi" id="kEntries"><b id="vEntries">288</b><small>report entries today</small></div></div>
+        <p class="status" id="ratio">Toddler 2: within ratio, room for 1 more</p>
         <ol class="dlog" id="dlog"></ol>
         <span class="lbl">Director</span>
       </div></div>
       <div class="wire l" id="wl" aria-hidden="true"><i></i></div>
       <div class="dev tablet dvt" aria-label="Educator's tablet, sample screen"><div class="scr">
-        <div class="dtop"><div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm" id="tclock">12:08 pm</span></div><div class="ttl"><span class="p-on">Toddler 2</span><span class="p-ab">Foxes</span></div></div>
+        <div class="dtop"><div class="sbar"><span class="atag app-edu">Educator app</span><span class="tm" id="tclock">3:58 pm</span></div><div class="ttl"><span class="p-on">Toddler 2</span><span class="p-ab">Foxes</span></div></div>
         <div class="kids" id="kids" role="group" aria-label="Choose a child"></div>
-        <div class="acts"><button class="act" type="button" data-a="nap">Nap started</button><button class="act" type="button" data-a="lunch">Lunch: all eaten</button><button class="act alt" type="button" data-a="photo">Share a photo</button><button class="act alt" type="button" data-a="out" id="outBtn">Check out</button></div>
+        <div class="acts"><button class="act" type="button" data-a="diaper">Diaper: wet</button><button class="act" type="button" data-a="mood">Mood: happy</button><button class="act alt" type="button" data-a="photo">Share a photo</button><button class="act alt" type="button" data-a="out" id="outBtn">Check out</button></div>
         <p class="tnote" id="tnote" role="status" aria-live="polite">Pick a child, then tap what happened.</p>
         <span class="lbl">Educator</span>
       </div></div>
       <div class="wire r" id="wr" aria-hidden="true"><i></i></div>
       <div class="dev phone dvp" aria-label="Family's phone, sample screen"><div class="scr">
-        <div class="dtop"><div class="sbar"><span class="atag app-fam">Family app</span><span class="tm" id="pclk">12:08 pm</span></div><div class="ttl"><span id="phd">Leo's day</span><small><span class="p-on">Toddler 2</span><span class="p-ab">Foxes</span> · Tuesday</small></div></div>
+        <div class="dtop"><div class="sbar"><span class="atag app-fam">Family app</span><span class="tm" id="pclk">3:58 pm</span></div><div class="ttl"><span id="phd">Leo</span><small><span class="p-on">Toddler 2</span><span class="p-ab">Foxes</span> · Tuesday</small></div></div>
         <div class="notif anote" id="notif"></div>
         <ol class="tline tl" id="tl"></ol>
         <span class="lbl">Family</span>
       </div></div>
     </div>
-    <div class="ctlrow"><span id="smode">The demo plays when you scroll here.</span><button type="button" id="sreplay">Replay</button></div>
+    <div class="ctlrow"><span id="smode">The demo plays when you scroll here.</span><button type="button" id="sevening">Skip to 5:30 pm, when reports go</button><button type="button" id="sreplay">Replay</button></div>
     <p class="sample" style="text-align:center">Sample screens with example children.</p>
     <div class="apps">
       <article class="app"><span class="who">Web app</span><h3>Owners and directors</h3><p>Enrolment, rooms, staff, billing and licensing records, with every room live on one screen.</p></article>
       <article class="app"><span class="who">Tablet and phone</span><h3>Educators</h3><p>Attendance and daily reports in the room, on a shared tablet unlocked by a staff PIN.</p></article>
-      <article class="app"><span class="who">Family app</span><h3>Families</h3><p>Their own child's day, photos, messages, invoices and payments, in an app that stays signed in.</p></article>
+      <article class="app"><span class="who">Family app</span><h3>Families</h3><p>Their own child's daily report, photos, messages, invoices and payments, in an app that stays signed in.</p></article>
     </div>
   </div>
 </section>
@@ -557,70 +549,72 @@ var Province=(function(){
   return {now:now,changed:function(f){told.push(f);}};
 })();
 
-// Director dashboard: a scripted morning that visitors can take over. As on the classroom tablet, a full room says so,
-// and one child more turns it red until another educator signs in. The app warns; it doesn't stop a check-in.
+// Director dashboard: a scripted morning that visitors can take over, in the words of the app's attendance page. A full
+// room says so, and one child more turns it red until another educator signs in. The app warns; it doesn't stop a check-in.
 (function(){
   var P={
-    on:{room:'t2',start:580,float:'Jordan',law:'O. Reg. 137/15, s.&nbsp;8(1) and Schedule&nbsp;1.',group:'a toddler group',rooms:[
+    on:{room:'t2',start:580,helper:'Jordan',helperIn:0,law:'O. Reg. 137/15, s.&nbsp;8(1) and Schedule&nbsp;1.',group:'a toddler group',rooms:[
         {id:'inf',name:'Infant',ages:'0–18 months',rs:'3:10',per:10/3,max:10,k:7,e:3},
         {id:'t1',name:'Toddler 1',ages:'18–30 months',rs:'1:5',per:5,max:15,k:9,e:2},
         {id:'t2',name:'Toddler 2',ages:'18–30 months',rs:'1:5',per:5,max:15,k:8,e:2},
         {id:'pre',name:'Preschool',ages:'30 months – 6 years',rs:'1:8',per:8,max:24,k:19,e:3},
         {id:'kg',name:'Kindergarten',ages:'44 months – 7 years',rs:'1:13',per:13,max:26,k:21,e:2}],
-      names:['Leo M.','Maya R.','Noah B.','Aanya S.','Eli W.','Zara K.','Omar H.','Ivy L.','Sam T.','Ruby P.'],
-      morning:[['in','t2'],['in','pre'],['in','t2'],['in','kg'],['in','t2'],['add','t2'],['in','t2'],['in','inf'],['out','t1']]},
-    // Prairie Sky Calgary's own morning: Hannah starts at nine, and the seventh toddler comes before her.
-    ab:{room:'foxes',start:508,float:'Hannah',law:'Alta. Reg. 143/2008, Schedule&nbsp;1, s.&nbsp;27(1).',group:'a group aged 19 months to under 3 years',rooms:[
+      names:['Felix M.','Priya R.','Owen B.','Aanya S.','Eli W.','Zara K.','Omar H.','Lucy L.','Tara T.','Ruby P.'],
+      before:[[566,'Jordan signed out'],[569,'Nadia F. checked in to Toddler 1'],[572,'Max P. checked in to Kindergarten'],[577,'Chloe D. checked in to Preschool']],
+      morning:[['in','t2'],['in','pre'],['in','t2'],['in','kg'],['in','t2'],['add','t2'],['in','t2'],['in','inf'],['out','t1','Nadia F.']]},
+    // Prairie Sky Calgary's own morning: Hannah starts at nine, and the seventh toddler comes just before she does.
+    ab:{room:'foxes',start:508,helper:'Hannah',helperIn:532,law:'Alta. Reg. 143/2008, Schedule&nbsp;1, s.&nbsp;27(1).',group:'a group aged 19 months to under 3 years',rooms:[
         {id:'cubs',name:'Cubs',ages:'12 to under 19 months',rs:'1:4',per:4,max:8,k:2,e:1},
         {id:'foxes',name:'Foxes',ages:'19 months to under 3 years',rs:'1:6',per:6,max:12,k:5,e:1},
         {id:'bears',name:'Bears',ages:'3 to under 4 years',rs:'1:8',per:8,max:16,k:3,e:1},
         {id:'owls',name:'Owls',ages:'4 years and older',rs:'1:10',per:10,max:20,k:1,e:1},
         {id:'club',name:'Homework Club',ages:'Out-of-school care',rs:'1:15',per:15,max:30,k:2,e:1}],
       names:['Nora F.','Emmett D.','Ravi G.','Clara B.','Tomas J.','Isla P.','Quinn A.','Amir S.'],
+      before:[[482,'Poppy L. checked in to Foxes'],[485,'Nina V. checked in to Bears'],[490,'Rowan F. checked in to Bears'],[494,'Theo B. checked in to Foxes']],
       morning:[['in','foxes','Kofi A.',510],['out','club','Aiden M.',511],['in','owls','Mei T.',520],['in','cubs','Juniper C.',525],['in','foxes','Elsie N.',532],['add','foxes','',534],['in','owls','Hugo B.',535],['in','bears','Diego R.',536],['in','owls','Ruby M.',545]]}};
   var $=function(id){return document.getElementById(id);};
   var host=$('rooms'),feed=$('feed'),toast=$('toast'),clock=$('clock'),mode=$('mode');
-  var D,R,float,mins,ni,step=0,timer=null,seen=null,mine=false,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var D,R,free,mins,ni,came,step=0,timer=null,seen=null,mine=false,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function cap(r){return Math.min(r.max,Math.floor(r.e*r.per+1e-9));}
   function needs(r){return Math.ceil(r.k/r.per-1e-9);}
-  function many(n,one,more){return n+' '+(n===1?one:more);}
-  function t(){var h=Math.floor(mins/60),m=mins%60;return (h>12?h-12:h)+':'+('0'+m).slice(-2);}
+  function t(at){var h=Math.floor(at/60),m=at%60;return (h>12?h-12:h)+':'+('0'+m).slice(-2);}
   function draw(bump){
     host.innerHTML='';
     R.forEach(function(r){
       var c=cap(r),st=r.k>c?'over':r.k===c?'limit':'ok',el=document.createElement('article');
       el.className='room'+(st==='ok'?'':' '+st)+(bump===r.id?' bump':'');
-      var pill=st==='over'?(r.k>r.max?'Group too big':'Needs '+(needs(r)-r.e)+' more educator'+(needs(r)-r.e===1?'':'s')):st==='limit'?'At the limit':'Within ratio · room for '+(c-r.k);
-      el.innerHTML='<div class="top"><h3>'+r.name+'</h3><span class="rt">'+r.rs+'</span></div><p class="ag">'+r.ages+'</p><div class="cnt"><div><b>'+r.k+'</b><small>'+(r.k===1?'child':'children')+'</small></div><div><b>'+r.e+'</b><small>'+(r.e===1?'educator':'educators')+'</small></div></div><div class="meter"><i style="--f:'+Math.min(100,r.k/c*100)+'%"></i></div><span class="pill">'+pill+'</span>';
+      var pill=st==='over'?'Over ratio':st==='limit'?'At the limit':'Within ratio, room for '+(c-r.k)+' more';
+      el.innerHTML='<div class="top"><h3>'+r.name+'</h3><span class="rt">'+r.rs+'</span></div><p class="ag">'+r.ages+'</p><div class="cnt"><div><b>'+r.k+'</b><small>'+(r.k===1?'child':'children')+'</small></div><div><b>'+r.e+'</b><small>staff</small></div></div><div class="meter"><i style="--f:'+Math.min(100,r.k/c*100)+'%"></i></div><span class="pill">'+pill+'</span>';
       host.appendChild(el);
     });
-    var s=document.createElement('div');s.className='staff';s.innerHTML='Float educators available: <b class="num">'+float+'</b>';host.appendChild(s);
-    clock.textContent=t()+(mins<720?' am':' pm');
+    var s=document.createElement('div');s.className='staff';if(free&&mins>=D.helperIn)s.innerHTML='On the clock, not in a room: <b>'+D.helper+'</b>';host.appendChild(s);
+    clock.textContent=t(mins)+(mins<720?' am':' pm');
   }
-  function log(txt,cls){var li=document.createElement('li');if(cls)li.className=cls;li.innerHTML='<time>'+t()+'</time><span>'+txt+'</span>';feed.insertBefore(li,feed.firstChild);while(feed.children.length>8)feed.removeChild(feed.lastChild);}
-  function say(html,good){toast.innerHTML=html;toast.className='toast on'+(good?' good':'');}
+  function log(txt,at){var li=document.createElement('li');li.innerHTML='<time>'+t(at||mins)+'</time><span>'+txt+'</span>';feed.insertBefore(li,feed.firstChild);while(feed.children.length>8)feed.removeChild(feed.lastChild);}
   function room(id){return R.filter(function(r){return r.id===id;})[0];}
   function next(at){mins=at||mins+1;}
   // The words of the app's own warning (RatioGuard).
   function warn(r){
     if(r.k<=cap(r)){toast.className='toast';return;}
-    say('<b>Over ratio.</b><span>'+(r.k>r.max?r.name+' has '+r.k+' children; '+D.group+' may have at most '+r.max+'.':r.name+' needs '+needs(r)+' staff for '+r.k+' children; '+r.e+' signed in.')+' '+D.law+'</span>');
+    toast.className='toast on';
+    toast.innerHTML='<b>Over ratio.</b><span>'+(r.k>r.max?r.name+' has '+r.k+' children; '+D.group+' may have at most '+r.max+'.':r.name+' needs '+needs(r)+' staff for '+r.k+' children; '+r.e+' signed in.')+' '+D.law+'</span>';
   }
   function checkin(id,name,at){
-    var r=room(id),was=r.k>cap(r);next(at);r.k++;draw(id);log((name||D.names[ni++%D.names.length])+' checked in · '+r.name);
-    if(!was&&r.k>cap(r))log(r.name+' is over ratio','w');
+    var r=room(id),who=name||D.names[ni++%D.names.length];next(at);r.k++;draw(id);log(who+' checked in to '+r.name);
+    if(id===D.room){came.push(who);warn(r);}
+  }
+  function checkout(id,name,at){
+    var r=room(id);if(r.k<1)return;
+    next(at);r.k--;draw(id);log((name||id===D.room&&came.pop()||D.names[ni++%D.names.length])+' checked out');
     if(id===D.room)warn(r);
   }
-  function checkout(id,name,at){var r=room(id),was=r.k>cap(r);if(r.k<1)return;next(at);r.k--;draw(id);log((name||D.names[ni++%D.names.length])+' checked out · '+r.name);if(was&&r.k<=cap(r))log(r.name+' is within ratio again','g');if(id===D.room)warn(r);}
-  function addEd(id,name,at){
-    var r=room(id),was=r.k>cap(r);
-    if(!float){say('<b>No float educator left.</b><span>Move someone from a room that stays within ratio.</span>');return;}
-    next(at);float--;r.e++;draw(id);log(D.float+' signed in to '+r.name,'g');
-    if(r.k>cap(r))warn(r);else say('<b>'+r.name+' is within ratio'+(was?' again':'')+'.</b><span>Room for '+many(cap(r)-r.k,'more child','more children')+'.</span>',true);
+  function signIn(id,name,at){
+    var r=room(id);if(!free)return;
+    next(at);free=false;$('ed').disabled=true;r.e++;draw(id);log(D.helper+' signed in to '+r.name);warn(r);
   }
-  function play(m){({'in':checkin,out:checkout,add:addEd})[m[0]](m[1],m[2],m[3]);}
+  function play(m){({'in':checkin,out:checkout,add:signIn})[m[0]](m[1],m[2],m[3]);}
   function stop(){clearInterval(timer);timer=null;}
-  function reset(){D=P[Province.now()];R=JSON.parse(JSON.stringify(D.rooms));float=1;mins=D.start;ni=0;feed.innerHTML='';toast.className='toast';draw();log('Morning check-ins open','g');}
+  function reset(){D=P[Province.now()];R=JSON.parse(JSON.stringify(D.rooms));free=true;came=[];mins=D.start;ni=0;feed.innerHTML='';toast.className='toast';$('ed').disabled=false;draw();D.before.forEach(function(b){log(b[1],b[0]);});}
   function run(){stop();step=0;mine=false;mode.textContent='Demo running';timer=setInterval(function(){if(step<D.morning.length){play(D.morning[step++]);}else{stop();mode.textContent='Demo finished';}},1900);}
   function takeOver(){stop();mine=true;mode.textContent='You have the controls';}
   // The demo starts once it can be seen. Without motion it shows the moment the room is over.
@@ -634,7 +628,7 @@ var Province=(function(){
   }
   $('cin').addEventListener('click',function(){takeOver();checkin(D.room);});
   $('cout').addEventListener('click',function(){takeOver();checkout(D.room);});
-  $('ed').addEventListener('click',function(){takeOver();addEd(D.room);});
+  $('ed').addEventListener('click',function(){takeOver();signIn(D.room);});
   $('replay').addEventListener('click',function(){reset();run();});
   Province.changed(ready);
   ready();
@@ -647,7 +641,7 @@ var Province=(function(){
   var E=[
     {at:'9:43 am',card:'att',on:{att:'66',attBar:'97.1%',attSub:'2 absent · everyone else is in',room:['83%','Preschool','19 of 24','20 of 24']},
       ab:{att:'20',attBar:'100%',attSub:'All in · 5 more after school',room:['58%','Foxes','6 of 12','7 of 12']}},
-    {at:'9:44 am',card:'rep',on:{rep:'135',entry:'Snack · Toddler 2'},ab:{rep:'45',entry:'Snack · Foxes'},snack:'<small>9:44 · Snack</small>Apple slices. <b>Ate it all.</b>'},
+    {at:'9:44 am',card:'rep',on:{rep:'135'},ab:{rep:'45'},photo:{on:['Painting at the easel.','#e4572e'],ab:['Ice in the water table.','#7a5cd6']}},
     {at:'9:45 am',card:'msg',on:{msg:'3',bubble:'Can Maya bring her blanket tomorrow?<small>Maya\'s dad · just now</small>'},ab:{msg:'3',bubble:'Can Theo bring his blanket tomorrow?<small>Theo\'s mom · just now</small>'}},
     {at:'9:46 am',card:'bil',on:{bil:'$47,370',bilBar:'96.8%',bilSub:'60 of 62 families paid · 1 clearing · 1 needs a call'},ab:{bil:'$7,507',bilBar:'93.6%',bilSub:'22 of 24 families paid · 2 still owe'}}];
   function update(e,p){
@@ -656,60 +650,80 @@ var Province=(function(){
     Object.keys(set).forEach(function(k){
       var v=set[k],li,all;
       if(k==='room'){part(k).style.setProperty('--f',v[0]);part(k).title=v[1]+' · '+v[3];all=part(k).parentNode;all.setAttribute('aria-label',all.getAttribute('aria-label').replace(v[1]+' '+v[2],v[1]+' '+v[3]));}
-      else if(k==='entry'){li=document.createElement('li');li.className='new';li.innerHTML='<span>'+v+'</span><time>'+e.at.replace(' am','')+'</time>';all=card.querySelector('ul');all.insertBefore(li,all.firstChild);all.removeChild(all.lastElementChild);}
       else if(k==='bubble'){li=card.querySelector('.msg');li.className='msg new';li.innerHTML=v;}
       else if(/Bar$/.test(k))part(k).style.setProperty('--f',v);
       else part(k).textContent=v;
     });
     card.classList.add('ping');setTimeout(function(){card.classList.remove('ping');},1600);
-    if(e.snack)setTimeout(function(){
-      var li=document.createElement('li'),line=phone.querySelector('.tline'),note=phone.querySelector('.nt');li.className='new';li.innerHTML=e.snack;line.insertBefore(li,line.firstChild);
+    // A photo is on the family's page at once; the rest of the day waits for the report.
+    if(e.photo)setTimeout(function(){
+      var li=document.createElement('li'),line=phone.querySelector('.tline'),note=phone.querySelector('.nt');li.className='new';
+      li.innerHTML='<small>9:44 · Photo</small>'+e.photo[p][0]+'<div class="pic aphoto" aria-hidden="true"><i style="left:40%;--c:'+e.photo[p][1]+'"></i></div>';line.insertBefore(li,line.firstChild);
       note.classList.add('on');setTimeout(function(){note.classList.remove('on');},2600);},500);
   }
   function go(){E.forEach(function(e,i){setTimeout(function(){clocks.forEach(function(c){c.textContent=e.at;});update(e,'on');update(e,'ab');},1800+i*2600);});}
   if(document.readyState==='complete')go();else addEventListener('load',go);
 })();
 
-// Three apps: one tap on the tablet reaches the family's phone and the director's laptop.
+// Three apps, late on the same day. What is tapped on the tablet is counted on the director's laptop at once. A photo is
+// on the family's phone at once too; the rest of the day waits for the report, which goes at 5:30 pm.
 (function(){
   var P={
-    on:{room:'Toddler 2',ratio:'1:5',children:9,kids:[
-      {n:'Leo',c:'#e4572e',fam:'Dad',consent:true,in:true,tl:[['8:05 am','Checked in by Dad'],['9:30 am','Snack: apple slices, all eaten']]},
-      {n:'Maya',c:'#7a5cd6',fam:'Mom',consent:true,in:true,tl:[['7:55 am','Checked in by Mom'],['10:15 am','Outdoor play: sandbox']]},
-      {n:'Noah',c:'#2a8a6a',fam:'Grandma',consent:true,in:true,tl:[['8:20 am','Checked in by Grandma'],['11:00 am','Diaper: wet']]},
-      {n:'Ivy',c:'#c27c0e',fam:'Dad',consent:false,in:true,tl:[['8:40 am','Checked in by Dad'],['9:45 am','Mood: happy']]}]},
-    ab:{room:'Foxes',ratio:'1:6',children:7,kids:[
-      {n:'Poppy',c:'#7a5cd6',fam:'Mom',consent:true,in:true,tl:[['8:02 am','Checked in by Mom'],['9:44 am','Snack: apple slices, all eaten']]},
-      {n:'Theo',c:'#e4572e',fam:'Mom',consent:true,in:true,tl:[['8:14 am','Checked in by Mom'],['10:15 am','Outdoor play: the snow hill']]},
-      {n:'Anika',c:'#2a8a6a',fam:'Grandpa',consent:true,in:true,tl:[['7:41 am','Checked in by Grandpa'],['11:00 am','Diaper: wet']]},
-      {n:'Kofi',c:'#c27c0e',fam:'Mom',consent:false,in:true,tl:[['8:30 am','Checked in by Mom'],['9:45 am','Mood: happy']]}]}};
-  var D,K,sel=0,mins=728,children,entries,held,step=0,timer=null,touched=false,seen=null,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    on:{room:'Toddler 2',monday:'Monday, November 2',per:5,max:15,staff:2,here:9,children:59,late:14,entries:288,
+      log:[['3:52','Chloe D. checked out'],['3:55','Max P. checked out']],kids:[
+      {n:'Leo',goes:'4:48',l:'M.',c:'#e4572e',fam:'Dad',consent:true,day:[['11:45','Lunch: pasta. Ate most.'],['12:40','Napped 12:40 PM to 2:15 PM.']]},
+      {n:'Maya',goes:'5:05',l:'R.',c:'#7a5cd6',fam:'Mom',consent:true,day:[['11:45','Lunch: pasta. Ate all.'],['12:50','Napped 12:50 PM to 2:30 PM.']]},
+      {n:'Noah',goes:'4:20',l:'B.',c:'#2a8a6a',fam:'Grandma',consent:true,day:[['11:45','Lunch: pasta. Ate a little.'],['12:45','Napped 12:45 PM to 1:50 PM.']]},
+      {n:'Ivy',goes:'5:17',l:'L.',c:'#c27c0e',fam:'Dad',consent:false,day:[['11:45','Lunch: pasta. Ate all.'],['12:40','Napped 12:40 PM to 2:20 PM.']]}]},
+    ab:{room:'Foxes',monday:'Monday, December 7',per:6,max:12,staff:2,here:6,children:23,late:2,entries:112,
+      log:[['3:25','Dylan P. checked in to Homework Club'],['3:31','Diego R. checked out']],kids:[
+      {n:'Poppy',goes:'4:31',l:'L.',c:'#7a5cd6',fam:'Mom',consent:true,day:[['11:45','Lunch: vegetable soup. Ate most.'],['12:30','Napped 12:30 PM to 2:05 PM.']]},
+      {n:'Theo',goes:'5:02',l:'B.',c:'#e4572e',fam:'Mom',consent:true,day:[['11:45','Lunch: vegetable soup. Ate all.'],['12:40','Napped 12:40 PM to 2:10 PM.']]},
+      {n:'Anika',goes:'4:26',l:'B.',c:'#2a8a6a',fam:'Grandpa',consent:true,day:[['11:45','Lunch: vegetable soup. Ate all.'],['12:35','Napped 12:35 PM to 1:55 PM.']]},
+      {n:'Kofi',goes:'5:21',l:'A.',c:'#c27c0e',fam:'Mom',consent:false,day:[['11:45','Lunch: vegetable soup. Ate most.'],['12:30','Napped 12:30 PM to 2:15 PM.']]}]}};
+  var D,K,sel=0,mins,children,here,entries,sent=false,step=0,timer=null,touched=false,seen=null,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var $=function(id){return document.getElementById(id);};
-  var kids=$('kids'),tl=$('tl'),tnote=$('tnote'),dlog=$('dlog'),notif=$('notif'),mode=$('smode');
-  function clock(){var h=Math.floor(mins/60),m=mins%60;return (h>12?h-12:h)+':'+('0'+m).slice(-2)+' pm';}
-  function drawKids(){kids.innerHTML='';K.forEach(function(k,i){var b=document.createElement('button');b.type='button';b.className='kid'+(k.in?'':' out');b.setAttribute('aria-pressed',i===sel);b.innerHTML='<i style="--c:'+k.c+'">'+k.n[0]+'</i>'+k.n+'<small>'+(k.in?(k.consent?'In':'In · no photos'):'Gone home')+'</small>';b.addEventListener('click',function(){takeOver();pick(i);});kids.appendChild(b);});$('outBtn').textContent=K[sel].in?'Check out':'Check in';}
-  function drawPhone(flash){var k=K[sel];$('phd').textContent=k.n+"'s day";tl.innerHTML='';k.tl.slice().reverse().forEach(function(e,i){var li=document.createElement('li');if(flash&&i===0)li.className='new';li.innerHTML='<small>'+e[0].replace(/ (am|pm)$/,'')+'</small>'+e[1]+(e[2]?'<span class="aphoto" aria-hidden="true"></span>':'');tl.appendChild(li);});}
-  function pick(i){sel=i;drawKids();drawPhone(false);notif.className='notif';tnote.className='tnote';tnote.textContent='Logging for '+K[i].n+'. Tap what happened.';}
+  var kids=$('kids'),tl=$('tl'),tnote=$('tnote'),dlog=$('dlog'),notif=$('notif'),mode=$('smode'),evening=$('sevening');
+  function time(){return Math.floor(mins/60)-12+':'+('0'+mins%60).slice(-2);}
+  function clocks(){$('tclock').textContent=$('pclk').textContent=time()+' pm';}
+  function note(txt,cls){tnote.className='tnote'+(cls?' '+cls:'');tnote.textContent=txt;}
+  function drawKids(){kids.innerHTML='';K.forEach(function(k,i){var b=document.createElement('button');b.type='button';b.className='kid'+(k.gone?' out':'');b.setAttribute('aria-pressed',i===sel);b.innerHTML='<i style="--c:'+k.c+'">'+k.n[0]+'</i>'+k.n+'<small>'+(k.gone?'Gone home':k.consent?'In':'In · no photos')+'</small>';b.addEventListener('click',function(){takeOver();pick(i);});kids.appendChild(b);});$('outBtn').textContent=K[sel].gone?'Check in':'Check out';}
+  // The family's page: today's photos and the last report, until today's is sent.
+  function drawPhone(flash){
+    var k=K[sel],rows=k.photos.map(function(at){return [at+' · Photo','','p'];});
+    if(sent)rows=k.day.map(function(e){return [e[0],e[1]];}).concat(rows);
+    else rows.push(["Today's report",'The centre sends it in the evening.'],["Yesterday's report",D.monday]);
+    $('phd').textContent=sent?k.n+"'s day":k.n;tl.innerHTML='';
+    rows.forEach(function(r,i){var li=document.createElement('li');if(flash&&(sent||i===0))li.className='new';li.innerHTML='<small>'+r[0]+'</small>'+r[1]+(r[2]?'<span class="aphoto" aria-hidden="true"></span>':'');tl.appendChild(li);});
+  }
+  function pick(i){sel=i;drawKids();drawPhone(false);notif.className='notif';note('Logging for '+K[i].n+'. Tap what happened.');}
   function kpi(id,v){$('v'+id).textContent=v;var e=$('k'+id);e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');}
-  function dl(t){var li=document.createElement('li');li.innerHTML='<time>'+clock().replace(' pm','')+'</time>'+t;dlog.insertBefore(li,dlog.firstChild);while(dlog.children.length>4)dlog.removeChild(dlog.lastChild);}
-  function send(both){['wl','wr'].forEach(function(id,j){if(!both&&j===1)return;var w=$(id);w.classList.remove('go');void w.offsetWidth;w.classList.add('go');});}
-  function ratio(){$('ratio').textContent='Within ratio · '+children+' children, 2 educators ('+D.ratio+')';}
+  function dl(txt,at){var li=document.createElement('li');li.innerHTML='<time>'+(at||time())+'</time>'+txt;dlog.insertBefore(li,dlog.firstChild);while(dlog.children.length>3)dlog.removeChild(dlog.lastChild);}
+  function send(id){var w=$(id);w.classList.remove('go');void w.offsetWidth;w.classList.add('go');}
+  function ratio(){$('ratio').textContent=D.room+(here?': within ratio, room for '+(Math.min(D.max,D.staff*D.per)-here)+' more':': nobody here now');}
+  function tell(k,txt){send('wr');setTimeout(function(){if(K[sel]!==k)return;drawPhone(true);notif.innerHTML='<b>'+D.room+'</b>'+txt;notif.className='notif anote on';},650);}
   function act(a){
-    var k=K[sel],room=D.room;mins+=3;$('tclock').textContent=$('pclk').textContent=clock();
-    if(!k.in&&a!=='out'){tnote.className='tnote warn';tnote.textContent=k.n+' has gone home. Check them in first.';return;}
-    if(a==='photo'&&!k.consent){held++;kpi('Held',held);dl('Photo of '+k.n+' kept private: no photo consent');send(false);tnote.className='tnote warn';tnote.textContent=k.n+"'s family hasn't given photo consent, so the photo stays private. The director can see it was held back.";return;}
-    var txt={nap:'Nap started',lunch:'Lunch: pasta, all eaten',photo:'New photo from '+room,out:k.in?'Picked up by '+k.fam:'Checked in by '+k.fam}[a];
-    if(a==='out'){k.in=!k.in;children+=k.in?1:-1;kpi('Children',children);ratio();drawKids();}else{entries++;kpi('Entries',entries);}
-    k.tl.push([clock(),txt,a==='photo']);dl(k.n+': '+txt.toLowerCase());send(true);
-    setTimeout(function(){if(K[sel]!==k)return;drawPhone(true);notif.innerHTML='<b>'+room+'</b>'+k.n+': '+txt;notif.className='notif anote on';},650);
-    tnote.className='tnote ok';tnote.textContent='Sent. '+k.n+"'s family and the director already see it.";
+    var k=K[sel],txt={diaper:'Diaper: wet.',mood:'Mood: happy.'}[a];mins+=3;clocks();
+    if(k.gone&&a!=='out'){note(k.n+' has gone home. Check them in first.','warn');return;}
+    if(a==='out'){send('wl');k.gone=!k.gone;here+=k.gone?-1:1;children+=k.gone?-1:1;kpi('Children',children);ratio();dl(k.n+' '+k.l+(k.gone?' checked out':' checked in to '+D.room));drawKids();note(k.gone?k.n+' went home with '+k.fam+". The director's screen has it already.":k.n+' is back in.','ok');return;}
+    if(txt){send('wl');entries++;kpi('Entries',entries);k.day.push([time(),txt]);note("Saved. It's in "+k.n+"'s report, which goes home at 5:30 pm.",'ok');return;}
+    if(!k.consent){note("Photo saved. It isn't shared with families: "+k.n+' has no photo consent.','warn');return;}
+    k.photos.push(time());note('Shared. '+k.n+"'s family can see it now.",'ok');tell(k,'New photo of '+k.n);
+  }
+  // Half past five: this room's children have gone home, and the day's reports go.
+  function skip(){
+    var k=K[sel];mins=1050;sent=true;here=0;children=D.late;clocks();
+    K.filter(function(c){return !c.gone;}).sort(function(a,b){return a.goes<b.goes?-1:1;}).forEach(function(c){c.gone=true;dl(c.n+' '+c.l+' checked out',c.goes);});
+    kpi('Children',children);ratio();drawKids();evening.disabled=true;
+    note("5:30 pm. Today's reports went to the families.",'ok');tell(k,k.n+"'s daily report");
   }
   document.querySelectorAll('.act').forEach(function(b){b.addEventListener('click',function(){takeOver();act(b.getAttribute('data-a'));});});
-  var S=[[0,'nap'],[1,'lunch'],[3,'photo'],[0,'photo'],[2,'out']];
+  var S=[[0,'diaper'],[1,'mood'],[3,'photo'],[0,'photo'],[2,'out'],[0,'evening']];
   function stop(){clearInterval(timer);timer=null;}
-  function reset(){D=P[Province.now()];K=JSON.parse(JSON.stringify(D.kids));sel=0;mins=728;children=D.children;entries=46;held=0;dlog.innerHTML='';$('tclock').textContent=$('pclk').textContent=clock();$('vChildren').textContent=children;$('vEntries').textContent=entries;$('vHeld').textContent=held;ratio();pick(0);}
-  function run(){stop();step=0;touched=false;mode.textContent='Playing a short demo.';timer=setInterval(function(){if(step>=S.length){stop();mode.textContent='Demo finished. Tap the tablet to try it.';return;}pick(S[step][0]);act(S[step][1]);step++;},2600);}
-  function takeOver(){touched=true;stop();mode.textContent='You have the tablet.';}
+  function reset(){D=P[Province.now()];K=JSON.parse(JSON.stringify(D.kids));K.forEach(function(k){k.photos=[];});sel=0;mins=958;sent=false;children=D.children;here=D.here;entries=D.entries;dlog.innerHTML='';evening.disabled=false;clocks();$('vChildren').textContent=children;$('vEntries').textContent=entries;ratio();D.log.forEach(function(e){dl(e[1],e[0]);});pick(0);}
+  function run(){stop();step=0;touched=false;mode.textContent='Playing a short demo.';timer=setInterval(function(){if(step>=S.length){stop();mode.textContent='Demo finished. Tap the tablet to try it.';return;}pick(S[step][0]);if(S[step][1]==='evening')skip();else act(S[step][1]);step++;},2600);}
+  // After the reports have gone, the first tap on the tablet starts the afternoon again.
+  function takeOver(){var i=sel;touched=true;stop();if(sent){reset();pick(i);}mode.textContent='You have the tablet.';}
   // The demo starts when the stage comes into view, so nobody misses it.
   function ready(){
     stop();reset();touched=false;
@@ -719,6 +733,7 @@ var Province=(function(){
     mode.textContent='The demo plays when you scroll here.';
     seen=new IntersectionObserver(function(en){if(en[0].isIntersecting){seen.disconnect();if(!touched)run();}},{threshold:.45});seen.observe($('stage'));
   }
+  evening.addEventListener('click',function(){takeOver();skip();});
   $('sreplay').addEventListener('click',function(){reset();run();});
   Province.changed(ready);
   ready();
