@@ -2,7 +2,13 @@
 <Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:Alaga.Mobile"
-             x:Class="Alaga.Mobile.App">
+             xmlns:android="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific;assembly=Microsoft.Maui.Controls"
+             x:Class="Alaga.Mobile.App"
+             android:Application.WindowSoftInputModeAdjust="Resize">
+    <!-- Resize: the page gets shorter while Android's keyboard is open, so a form's Save button can be
+         scrolled to. .NET MAUI's own default slides the whole window up instead, with the rest of the
+         form under the keyboard. It needs SafeAreaEdges="All" on the page (MainPage.xaml):
+         https://learn.microsoft.com/dotnet/maui/android/platform-specifics/soft-keyboard-input-mode -->
     <Application.Resources>
         <ResourceDictionary>
 

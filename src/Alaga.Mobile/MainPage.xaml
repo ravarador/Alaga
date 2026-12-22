@@ -4,9 +4,15 @@
              xmlns:local="clr-namespace:Alaga.Mobile"
              xmlns:classroom="clr-namespace:Alaga.Shared.Classroom;assembly=Alaga.Shared"
              x:Class="Alaga.Mobile.MainPage"
-             BackgroundColor="{DynamicResource PageBackgroundColor}">
+             BackgroundColor="#0f5e5a"
+             SafeAreaEdges="All">
 
     <!-- The app is the classroom tablet (Milestone 1.7, task 3): setup, lock screen and room screen. -->
+    <!-- SafeAreaEdges="All" keeps those screens clear of Android's status bar and navigation bar and,
+         with Resize in App.xaml, of its keyboard. A page's default since .NET 10 is to fill the whole
+         screen, which put the name and the Lock button half under the status bar and the last child
+         under the navigation bar (https://learn.microsoft.com/dotnet/maui/user-interface/safe-area).
+         The bars lie on the page's own background, the app's teal. -->
     <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html">
         <BlazorWebView.RootComponents>
             <RootComponent Selector="#app" ComponentType="{x:Type classroom:AppShell}" />

@@ -63,7 +63,7 @@ public static class CalgaryDemoData
     /// <summary>A demo child, with their usual day and the two people on their file.</summary>
     /// <param name="AgeInMonths">On the day the demo data is first made.</param>
     /// <param name="Guardian">Their parent, and what they are to the child. The parent may pick the child up.</param>
-    /// <param name="Emergency">Whom to call when no parent can be reached.</param>
+    /// <param name="Emergency">Whom to call when no parent can be reached, so not a parent.</param>
     /// <param name="Days">The days they come; null for every weekday.</param>
     /// <param name="BeforeSchool">They also come from 7:15 to 8:30, before school.</param>
     public sealed record CalgaryChild(
@@ -96,23 +96,23 @@ public static class CalgaryDemoData
     public static readonly CalgaryChild Kofi = new(9, "Kofi", "Asante", 31, Foxes, new(8, 30), new(17, 20), ("Efua Asante", "Mother"), ("Kwame Asante", "Uncle"));
 
     /// <summary>Comes on Tuesdays and Thursdays only.</summary>
-    public static readonly CalgaryChild Diego = new(13, "Diego", "Ramos", 42, Bears, new(8, 30), new(15, 30), ("Lucia Ramos", "Mother"), ("Pablo Ramos", "Father"),
+    public static readonly CalgaryChild Diego = new(13, "Diego", "Ramos", 42, Bears, new(8, 30), new(15, 30), ("Lucia Ramos", "Mother"), ("Pablo Ramos", "Grandfather"),
         [DayOfWeek.Tuesday, DayOfWeek.Thursday]);
 
-    public static readonly CalgaryChild Rowan = new(11, "Rowan", "Fletcher", 38, Bears, new(8, 10), new(16, 15), ("Kate Fletcher", "Mother"), ("Tom Fletcher", "Father"));
+    public static readonly CalgaryChild Rowan = new(11, "Rowan", "Fletcher", 38, Bears, new(8, 10), new(16, 15), ("Kate Fletcher", "Mother"), ("Tom Fletcher", "Uncle"));
 
     public static readonly CalgaryChild Nina = new(14, "Nina", "Volkov", 44, Bears, new(8, 5), new(16, 20), ("Irina Volkov", "Mother"), ("Anton Volkov", "Grandfather"));
 
-    public static readonly CalgaryChild Mei = new(16, "Mei", "Tanaka", 50, Owls, new(8, 40), new(16, 45), ("Yuki Tanaka", "Mother"), ("Kenta Tanaka", "Father"));
+    public static readonly CalgaryChild Mei = new(16, "Mei", "Tanaka", 50, Owls, new(8, 40), new(16, 45), ("Yuki Tanaka", "Mother"), ("Kenta Tanaka", "Grandfather"));
 
     /// <summary>Was away for the whole of last month.</summary>
-    public static readonly CalgaryChild Jasper = new(15, "Jasper", "Lavoie", 45, Bears, new(8, 40), new(16, 0), ("Renee Lavoie", "Mother"), ("Marc Lavoie", "Father"));
+    public static readonly CalgaryChild Jasper = new(15, "Jasper", "Lavoie", 45, Bears, new(8, 40), new(16, 0), ("Renee Lavoie", "Mother"), ("Marc Lavoie", "Uncle"));
 
     /// <summary>Has nobody on file to call when her parent can't be reached.</summary>
     public static readonly CalgaryChild Fatima = new(18, "Fatima", "Siddiqui", 55, Owls, new(9, 0), new(16, 40), ("Sana Siddiqui", "Mother"), null);
 
     /// <summary>Has asthma.</summary>
-    public static readonly CalgaryChild Oscar = new(17, "Oscar", "Grant", 53, Owls, new(8, 40), new(16, 50), ("Leah Grant", "Mother"), ("Peter Grant", "Father"));
+    public static readonly CalgaryChild Oscar = new(17, "Oscar", "Grant", 53, Owls, new(8, 40), new(16, 50), ("Leah Grant", "Mother"), ("Peter Grant", "Grandfather"));
 
     /// <summary>
     /// 25 children. Each room's come once its first educator is there and leave before the last one
@@ -124,27 +124,27 @@ public static class CalgaryDemoData
         new(2, "Idris", "Farah", 15, Cubs, new(8, 15), new(16, 0), ("Amina Farah", "Mother"), ("Yusuf Farah", "Uncle")),
         new(3, "Juniper", "Cole", 17, Cubs, new(8, 45), new(16, 15), ("Dana Cole", "Mother"), ("Megan Cole", "Aunt")),
         Poppy,
-        new(5, "Mateus", "Oliveira", 24, Foxes, new(7, 10), new(15, 20), ("Paula Oliveira", "Mother"), ("Rui Oliveira", "Father")),
+        new(5, "Mateus", "Oliveira", 24, Foxes, new(7, 10), new(15, 20), ("Paula Oliveira", "Mother"), ("Rui Oliveira", "Uncle")),
         Anika,
         Theo,
-        new(8, "Saoirse", "Quinn", 29, Foxes, new(7, 25), new(16, 0), ("Maeve Quinn", "Mother"), ("Declan Quinn", "Father")),
+        new(8, "Saoirse", "Quinn", 29, Foxes, new(7, 25), new(16, 0), ("Maeve Quinn", "Mother"), ("Declan Quinn", "Grandfather")),
         Kofi,
         new(10, "Elsie", "Novak", 33, Foxes, new(9, 10), new(17, 10), ("Hana Novak", "Mother"), ("Jan Novak", "Grandfather")),
         Rowan,
-        new(12, "Layla", "Hassan", 40, Bears, new(8, 20), new(16, 10), ("Mona Hassan", "Mother"), ("Karim Hassan", "Father")),
+        new(12, "Layla", "Hassan", 40, Bears, new(8, 20), new(16, 10), ("Mona Hassan", "Mother"), ("Karim Hassan", "Uncle")),
         Diego,
         Nina,
         Jasper,
         Mei,
         Oscar,
         Fatima,
-        new(19, "Hugo", "Bergeron", 57, Owls, new(8, 50), new(16, 30), ("Claire Bergeron", "Mother"), ("Luc Bergeron", "Father")),
+        new(19, "Hugo", "Bergeron", 57, Owls, new(8, 50), new(16, 30), ("Claire Bergeron", "Mother"), ("Luc Bergeron", "Grandfather")),
         new(20, "Ruby", "McAllister", 60, Owls, new(9, 5), new(16, 50), ("Jean McAllister", "Mother"), ("Iris McAllister", "Grandmother")),
-        new(21, "Aiden", "Murray", 75, HomeworkClub, new(15, 15), new(17, 20), ("Beth Murray", "Mother"), ("Colin Murray", "Father"), BeforeSchool: true),
-        new(22, "Zainab", "Osman", 84, HomeworkClub, new(15, 20), new(17, 30), ("Hodan Osman", "Mother"), ("Ali Osman", "Father"), BeforeSchool: true),
-        new(23, "Lukas", "Weber", 92, HomeworkClub, new(15, 20), new(17, 0), ("Anna Weber", "Mother"), ("Jonas Weber", "Father")),
-        new(24, "Chiara", "Conti", 101, HomeworkClub, new(15, 25), new(17, 40), ("Elisa Conti", "Mother"), ("Marco Conti", "Father")),
-        new(25, "Dylan", "Price", 112, HomeworkClub, new(15, 25), new(17, 45), ("Carys Price", "Mother"), ("Gareth Price", "Father")),
+        new(21, "Aiden", "Murray", 75, HomeworkClub, new(15, 15), new(17, 20), ("Beth Murray", "Mother"), ("Colin Murray", "Uncle"), BeforeSchool: true),
+        new(22, "Zainab", "Osman", 84, HomeworkClub, new(15, 20), new(17, 30), ("Hodan Osman", "Mother"), ("Ali Osman", "Uncle"), BeforeSchool: true),
+        new(23, "Lukas", "Weber", 92, HomeworkClub, new(15, 20), new(17, 0), ("Anna Weber", "Mother"), ("Jonas Weber", "Uncle")),
+        new(24, "Chiara", "Conti", 101, HomeworkClub, new(15, 25), new(17, 40), ("Elisa Conti", "Mother"), ("Marco Conti", "Grandfather")),
+        new(25, "Dylan", "Price", 112, HomeworkClub, new(15, 25), new(17, 45), ("Carys Price", "Mother"), ("Gareth Price", "Uncle")),
     ];
 
     /// <summary>The demo parent's phone and everyone else's: 403-555-0101 to 0125 for parents, 0151 to 0175 for the others.</summary>
