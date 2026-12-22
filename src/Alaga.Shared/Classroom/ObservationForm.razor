@@ -3,8 +3,8 @@
 @using Microsoft.AspNetCore.Components.Forms
 
 @* Milestone 3.1, task 2: an observation of the selected children, logged from the room screen,
-   with what the educator saw, the foundations of "How does learning happen?" it shows, a new photo
-   from the tablet's camera if they want one, and whether the families see it. Observations need a
+   with what the educator saw, the foundations or goals of the province's learning framework it
+   shows, a new photo from the tablet's camera if they want one, and whether the families see it. Observations need a
    connection, like photos, so the screen waits for the server's answer. A photo can only be of
    children checked in today (Milestone 1.4, task 2), so it is offered only when all of them are. *@
 
@@ -15,8 +15,8 @@
     <textarea id="@($"{IdPrefix}-text")" rows="4" maxlength="@ObservationRules.MaxTextLength" @bind="text" disabled="@Busy"></textarea>
 
     <fieldset>
-        <legend>@Words.Of("Foundations it shows")</legend>
-        @foreach (var foundation in ObservationRules.Foundations)
+        <legend>@ObservationRules.ShowsLabel(Province)@(ObservationRules.NeedsOne(Province) ? "" : " " + Words.Of("(optional)"))</legend>
+        @foreach (var foundation in ObservationRules.For(Province))
         {
             <label class="check">
                 <input type="checkbox" checked="@foundations.HasFlag(foundation)" disabled="@Busy"
@@ -81,6 +81,9 @@
     /// <summary>Those of <see cref="Children"/> not checked in today: with any, no photo is offered.</summary>
     [Parameter] public IReadOnlyList<ClassroomChild> NotCheckedIn { get; set; } = [];
 
+    /// <summary>The centre's province, for the foundations or goals to choose from.</summary>
+    [Parameter, EditorRequired] public string Province { get; set; } = "";
+
     [Parameter] public bool Busy { get; set; }
 
     [Parameter, EditorRequired] public EventCallback<ObservationDraft> OnSave { get; set; }
@@ -125,7 +128,7 @@
     {
         // The day is today on the tablet, so only the text and the foundations can be wrong here.
         var today = DateOnly.MinValue;
-        problems = ObservationRules.Check(today, text, foundations, today).ToList();
+        problems = ObservationRules.Check(today, text, foundations, today, Province).ToList();
         if (problems.Count > 0)
         {
             return;

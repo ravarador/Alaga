@@ -46,14 +46,18 @@ public sealed record HazardGap(Guid HazardId, string Location, DateOnly FoundOn)
 public sealed record CheckOutGap(Guid ChildId, string ChildName, DateOnly Day, string? RoomName, DateTimeOffset SinceUtc);
 
 /// <summary>What the inspection dashboard found for a centre and a period (Milestone 3.6, tasks 1 and 2).</summary>
+/// <param name="Province">The centre's province, which decides the records looked at.</param>
 public sealed record InspectionDashboard(
-    Guid CentreId, string CentreName, string TimeZoneId, DateOnly From, DateOnly To, DateOnly Today, DateTimeOffset NowUtc,
+    Guid CentreId, string CentreName, string Province, string TimeZoneId, DateOnly From, DateOnly To, DateOnly Today, DateTimeOffset NowUtc,
     IReadOnlyList<UnsignedIncident> UnsignedIncidents,
     IReadOnlyList<StaffCredentialAlert> Credentials,
     IReadOnlyList<RoomWithoutInterval> RoomsWithoutInterval,
     IReadOnlyList<SleepGapRow> SleepGaps)
 {
     public IReadOnlyList<ImmunizationGap> Immunizations { get; init; } = [];
+
+    /// <summary>Rules about the staff as a whole that aren't met today (Alberta: first aid and a Level 3 supervisor).</summary>
+    public IReadOnlyList<StaffingLine> Staffing { get; init; } = [];
 
     /// <summary>The handbook or program statement not published in Alaga at all.</summary>
     public IReadOnlyList<DocumentKind> DocumentsMissing { get; init; } = [];
@@ -69,7 +73,7 @@ public sealed record InspectionDashboard(
     public IReadOnlyList<CheckOutGap> NotCheckedOut { get; init; } = [];
 
     /// <summary>Everything found: each line the page lists, and each flag of a staff member.</summary>
-    public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + RoomsWithoutInterval.Count + SleepGaps.Count
+    public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + Staffing.Count + RoomsWithoutInterval.Count + SleepGaps.Count
         + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + Occurrences.Count + Drills.Count + Hazards.Count + NotCheckedOut.Count;
 }
 
@@ -81,7 +85,8 @@ public sealed record InspectionDashboard(
 /// <item>An incident report is unsigned while no guardian has signed it (Milestone 1.6, task 2).
 /// One from today isn't listed: the family usually signs at pick-up.</item>
 /// <item>A check is expired when a staff credential is missing or overdue today, by
-/// <see cref="CredentialRules"/> (O. Reg. 137/15, s. 54, 58, 60 and 62); due soon isn't a gap yet.</item>
+/// <see cref="CredentialRules"/> (O. Reg. 137/15, s. 54, 58, 60 and 62), or <see cref="AlbertaStaffRules"/>,
+/// which also asks things of the staff as a whole; due soon isn't a gap yet.</item>
 /// <item>A gap in sleep checks is any stretch of a nap longer than the room's interval with no
 /// check (<see cref="SleepChecks.Gaps"/>). O. Reg. 137/15, s. 33.1(2)(a) and (c)(vi) (e-Laws, read
 /// Dec 5, 2026) ask for periodic direct visual checks of each sleeping child in a licensed infant
@@ -96,6 +101,11 @@ public sealed record InspectionDashboard(
 /// period or overdue (s. 68 and 68.2, <see cref="DrillRules"/>); open hazards whose families are
 /// still to be told (s. 24.3(2), from January 1, 2027); and children never checked out of a day
 /// before today.
+/// <para>
+/// The sections above are for Ontario. In another province the dashboard leaves out what only
+/// Ontario asks for: the documents (<see cref="LooksAtDocuments"/>), immunization records
+/// (<see cref="ImmunizationRules.IsRequired"/>), serious occurrences and hazards.
+/// </para>
 /// </summary>
 public static class InspectionRules
 {
@@ -125,7 +135,17 @@ public static class InspectionRules
         return last.DayNumber - first.DayNumber + 1 > MaxDays ? Words.Of("Choose a period of at most {0} days.", MaxDays) : null;
     }
 
-    /// <summary>The rooms whose sleeping children must be checked: infants and toddlers (s. 33.1(2)(a)).</summary>
+    /// <summary>
+    /// Whether a document not published, or not signed by a family, is a gap: Ontario has the
+    /// handbook and program statement given to families (O. Reg. 137/15, s. 45 and 46). Alberta's
+    /// Child Care Licensing Handbook (September 2025) names no document families must be given.
+    /// </summary>
+    public static bool LooksAtDocuments(string province) => province == Provinces.Ontario;
+
+    /// <summary>
+    /// The rooms whose sleeping children must be checked: Ontario's infants and toddlers
+    /// (s. 33.1(2)(a)). No such rule was found for Alberta, whose rooms have their own age groups.
+    /// </summary>
     public static bool NeedsSleepChecks(AgeGroup ageGroup) => ageGroup is AgeGroup.Infant or AgeGroup.Toddler;
 
     public static string Summary(int count) => count switch
@@ -138,6 +158,11 @@ public static class InspectionRules
     public static string Day(DateOnly day) => Alaga.Ratios.Localization.Dates.Format(day, "MMMM d, yyyy");
 
     public static string Period(DateOnly from, DateOnly to) => from == to ? Day(from) : Alaga.Ratios.Localization.Words.Of("{0} to {1}", Day(from), Day(to));
+
+    /// <summary>Where the intervals the sleep checks are judged by come from.</summary>
+    public static string SleepIntervalText(string province) => province == Provinces.Ontario
+        ? Words.Of("Each room's interval is the one set now in Rooms, from the centre's sleep policy (O. Reg. 137/15, s. 33.1).")
+        : Words.Of("Each room's interval is the one set now in Rooms, from the centre's sleep policy.");
 
     /// <summary>Where an unsigned report stands with the family.</summary>
     public static string FamilyText(UnsignedIncident incident, TimeZoneInfo zone)
@@ -202,6 +227,19 @@ public static class InspectionRules
             .Where(c => c.Value.Status == ChildStatus.Present)
             .Select(c => (c.Key, c.Value))
             .ToList();
+
+    /// <summary>The heading of the safety records: Ontario's serious occurrences and hazards, and the drills every province's rules have.</summary>
+    public static string SafetyHeading(string province, int count) => SeriousOccurrenceRules.AppliesIn(province)
+        ? Words.Of("Serious occurrences, drills and hazards ({0})", count)
+        : Words.Of("Drills ({0})", count);
+
+    public static string SafetyNoneText(string province) => SeriousOccurrenceRules.AppliesIn(province)
+        ? Words.Of("No serious occurrence is open, no required drill was missed, and the families were told of every hazard.")
+        : Words.Of("No required drill was missed.");
+
+    public static string SafetyNote(string province) => SeriousOccurrenceRules.AppliesIn(province)
+        ? Words.Of("Serious occurrences and hazards as they stand today; drills missed in the period's months.")
+        : Words.Of("Drills missed in the period's months.");
 
     /// <summary>"Parent handbook" or "Program statement", to start a line.</summary>
     public static string DocumentName(DocumentKind kind) => kind == DocumentKind.ParentHandbook ? Words.Of("Parent handbook") : Words.Of("Program statement");
@@ -281,7 +319,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await db.Centres.AsNoTracking()
             .Where(c => c.Id == centreId)
-            .Select(c => new { c.Id, c.Name, c.TimeZoneId })
+            .Select(c => new { c.Id, c.Name, c.Province, c.TimeZoneId })
             .SingleOrDefaultAsync(cancellationToken);
         if (centre is null || !StaffAccess.CanManage(currentUser.User, centre.Id))
         {
@@ -321,6 +359,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             .Where(a => a.Flagged.Count > 0)
             .OrderBy(a => a.FullName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+        var staffing = await StaffCredentialService.LinesAsync(db, [(centreId, centre.Province, today)], cancellationToken);
 
         var rooms = await db.Rooms.AsNoTracking()
             .Where(r => r.CentreId == centreId)
@@ -371,19 +410,24 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             .Select(c => new ImmunizationGap(
                 c.Id, $"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}",
                 c.RoomId is { } room ? roomNames.GetValueOrDefault(room) : null,
-                ImmunizationRules.StateOf(immunizationRecords.GetValueOrDefault(c.Id), c.StartDate, today)))
+                ImmunizationRules.StateOf(immunizationRecords.GetValueOrDefault(c.Id), c.StartDate, today, centre.Province)))
             .Where(g => g.State.Alert is ImmunizationAlert.Missing or ImmunizationAlert.Overdue)
             .OrderBy(g => g.ChildName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        var centreEntity = await db.Centres.AsNoTracking().SingleAsync(c => c.Id == centreId, cancellationToken);
-        var documents = await DocumentService.LoadAsync(db, centreEntity, now, cancellationToken);
-        var documentsMissing = Enum.GetValues<DocumentKind>().Where(k => documents.Current.All(d => d.Current.Kind != k)).ToList();
-        var documentsUnsigned = documents.Current
-            .SelectMany(d => d.Families.Where(f => f.SignedAt is null)
-                .Select(f => new DocumentGap(d.Current.Kind, d.Current.Version, f.ChildId, f.ChildName, f.StartsOn, f.Unsigned)))
-            .OrderBy(g => g.Kind).ThenBy(g => g.ChildName, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        List<DocumentKind> documentsMissing = [];
+        List<DocumentGap> documentsUnsigned = [];
+        if (InspectionRules.LooksAtDocuments(centre.Province))
+        {
+            var centreEntity = await db.Centres.AsNoTracking().SingleAsync(c => c.Id == centreId, cancellationToken);
+            var documents = await DocumentService.LoadAsync(db, centreEntity, now, cancellationToken);
+            documentsMissing = DocumentService.KindsIn(centre.Province).Where(k => documents.Current.All(d => d.Current.Kind != k)).ToList();
+            documentsUnsigned = documents.Current
+                .SelectMany(d => d.Families.Where(f => f.SignedAt is null)
+                    .Select(f => new DocumentGap(d.Current.Kind, d.Current.Version, f.ChildId, f.ChildName, f.StartsOn, f.Unsigned)))
+                .OrderBy(g => g.Kind).ThenBy(g => g.ChildName, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
 
         // Safety records: open now, or missed in the period.
         var occurrences = ((await new SeriousOccurrenceService(dbFactory, currentUser, time).ListAsync(centreId, cancellationToken))?.Occurrences ?? [])
@@ -392,15 +436,16 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             .ToList();
         var drillLog = await new DrillService(dbFactory, currentUser, time).LogAsync(centreId, cancellationToken);
         var drills = drillLog is null ? [] : InspectionRules.DrillGaps(drillLog.Statuses, from, to);
-        var hazards = await HazardGapsAsync(db, centreId, today, cancellationToken);
+        var hazards = HazardRules.AppliesIn(centre.Province) ? await HazardGapsAsync(db, centreId, today, cancellationToken) : [];
         var notCheckedOut = await CheckOutGapsAsync(db, centreId, zone, fromUtc, untilUtc < todayUtc ? untilUtc : todayUtc, roomNames, NameOf, cancellationToken);
 
         return new InspectionDashboard(
-            centre.Id, centre.Name, centre.TimeZoneId, from, to, today, now,
+            centre.Id, centre.Name, centre.Province, centre.TimeZoneId, from, to, today, now,
             incidents, credentials, withoutInterval,
             gaps.OrderByDescending(g => g.Gap.FromUtc).ThenBy(g => g.ChildName, StringComparer.CurrentCultureIgnoreCase).ToList())
         {
             Immunizations = immunizations,
+            Staffing = (staffing.GetValueOrDefault(centreId) ?? []).Where(l => l.IsProblem).ToList(),
             DocumentsMissing = documentsMissing,
             DocumentsUnsigned = documentsUnsigned,
             Occurrences = occurrences,

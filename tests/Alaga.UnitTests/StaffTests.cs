@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Alaga.Data;
 using Alaga.Data.Demo;
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Web.Auditing;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
@@ -58,18 +59,98 @@ public class StaffTests
         await Assert.ThrowsAsync<StaffRefusedException>(() => staff.AddAsync(Input(CentreA)));
     }
 
-    [Fact]
-    public void EveryKindAndQualification_HasItsOwnWords()
+    [Theory]
+    [InlineData(Provinces.Ontario)]
+    [InlineData(Provinces.Alberta)]
+    public void EveryKindAndQualification_HasItsOwnWords(string province)
     {
-        var kinds = Enum.GetValues<StaffKind>().Select(StaffService.KindText).ToList();
-        var qualifications = Enum.GetValues<StaffQualification>().Select(StaffService.QualificationText).ToList();
+        var kinds = Enum.GetValues<StaffKind>().Select(k => StaffService.KindText(k, province)).ToList();
+        var qualifications = Enum.GetValues<StaffQualification>().Select(q => StaffService.QualificationText(q, province)).ToList();
 
         Assert.Equal(kinds.Count, kinds.Distinct().Count());
         Assert.Equal(qualifications.Count, qualifications.Distinct().Count());
         // None falls through to the enum's own name, which reads as code ("StudentOrVolunteer").
         Assert.All(Enum.GetValues<StaffKind>().Where(k => k is not (StaffKind.Employee or StaffKind.Supervisor)),
-            k => Assert.NotEqual(k.ToString(), StaffService.KindText(k)));
-        Assert.All(Enum.GetValues<StaffQualification>(), q => Assert.NotEqual(q.ToString(), StaffService.QualificationText(q)));
+            k => Assert.NotEqual(k.ToString(), StaffService.KindText(k, province)));
+        Assert.All(Enum.GetValues<StaffQualification>(), q => Assert.NotEqual(q.ToString(), StaffService.QualificationText(q, province)));
+    }
+
+    [Fact]
+    public void EachProvince_OffersItsOwnKindsAndQualifications()
+    {
+        // Alberta plan, task 7. Between them the two provinces' lists hold every value, each once.
+        Assert.Equal(Enum.GetValues<StaffKind>(), StaffService.KindsIn(Provinces.Ontario));
+        Assert.Equal(
+            ["Employee", "Program supervisor", "Student or volunteer (not an employee)", "Parent volunteer (preschool care)", "Other staff, such as a cook"],
+            StaffService.KindsIn(Provinces.Alberta).Select(k => StaffService.KindText(k, Provinces.Alberta)));
+        Assert.Equal(
+            ["Not certified", "Level 1 early childhood educator", "Level 2 early childhood educator", "Level 3 early childhood educator"],
+            StaffService.QualificationsIn(Provinces.Alberta).Select(q => StaffService.QualificationText(q, Provinces.Alberta)));
+        Assert.Equal(
+            Enum.GetValues<StaffQualification>().Order(),
+            StaffService.QualificationsIn(Provinces.Ontario).Union(StaffService.QualificationsIn(Provinces.Alberta)).Order());
+        Assert.Equal([StaffQualification.None], StaffService.QualificationsIn(Provinces.Ontario).Intersect(StaffService.QualificationsIn(Provinces.Alberta)));
+    }
+
+    [Theory]
+    [InlineData(StaffQualification.None, false, null)]
+    [InlineData(StaffQualification.RegisteredEarlyChildhoodEducator, true, null)]
+    [InlineData(StaffQualification.OntarioCertifiedTeacher, true, null)]
+    [InlineData(StaffQualification.EarlyChildhoodEducatorLevel1, false, 1)]
+    [InlineData(StaffQualification.EarlyChildhoodEducatorLevel2, true, 2)]
+    [InlineData(StaffQualification.EarlyChildhoodEducatorLevel3, true, 3)]
+    public void QualifiedStaff_AreThoseTheRatiosCount(StaffQualification qualification, bool isQualified, int? level)
+    {
+        // In Alberta, "at least one in every 3 … Level 2" (s. 30(a)): Level 1 doesn't count toward it.
+        Assert.Equal(isQualified, StaffQualifications.IsQualified(qualification));
+        Assert.Equal(level, StaffQualifications.LevelOf(qualification));
+    }
+
+    [Fact]
+    public void TheNumberKept_IsNamedAfterTheQualification()
+    {
+        Assert.Equal("College registration number", StaffService.ReferenceText(StaffQualification.RegisteredEarlyChildhoodEducator));
+        Assert.Equal("Certificate number", StaffService.ReferenceText(StaffQualification.EarlyChildhoodEducatorLevel1));
+        Assert.Equal("Reference", StaffService.ReferenceText(StaffQualification.ChildAndYouthCare));
+    }
+
+    [Fact]
+    public void AParentVolunteer_CountsInAlbertasPreschoolCareAlone()
+    {
+        Assert.Equal("In preschool care only", StaffService.CountsText(StaffKind.DutyParent, Provinces.Alberta));
+        Assert.Equal("Yes", StaffService.CountsText(StaffKind.DutyParent, Provinces.Ontario));
+        Assert.Equal("Yes", StaffService.CountsText(StaffKind.Employee, Provinces.Alberta));
+        Assert.Equal("No", StaffService.CountsText(StaffKind.StudentOrVolunteer, Provinces.Alberta));
+    }
+
+    [Theory]
+    [InlineData(StaffKind.Employee, true)]
+    [InlineData(StaffKind.Other, true)]
+    [InlineData(StaffKind.Supervisor, false)]
+    [InlineData(StaffKind.StudentOrVolunteer, false)]
+    [InlineData(StaffKind.DutyParent, false)]
+    public void OnlyAnAlbertaStaffMember_CanTakeTheSupervisorsPlace(StaffKind kind, bool can)
+    {
+        // S. 26(2) and (4): the licence holder or supervisor designates "a staff member".
+        Assert.Equal(can, StaffService.CanStandIn(kind, Provinces.Alberta));
+        Assert.False(StaffService.CanStandIn(kind, Provinces.Ontario));
+    }
+
+    [Fact]
+    public void TheSummary_CountsTheQualified_OrInAlbertaEachLevel()
+    {
+        StaffRow Row(StaffQualification qualification) =>
+            new(Guid.NewGuid(), Guid.Empty, "Someone", null, null, StaffKind.Employee, qualification, null, null, null, true);
+        CentreStaff Centre(string province, params StaffQualification[] current) => new(Guid.Empty, "Centre", province, current.Select(Row).ToList(), [Row(StaffQualification.None)], []);
+
+        Assert.Equal("2 current staff, 1 qualified.",
+            StaffService.SummaryText(Centre(Provinces.Ontario, StaffQualification.None, StaffQualification.RegisteredEarlyChildhoodEducator)));
+        Assert.Equal("1 current staff member, 0 qualified.", StaffService.SummaryText(Centre(Provinces.Ontario, StaffQualification.None)));
+        Assert.Equal("4 current staff: 1 at Level 3, 0 at Level 2, 2 at Level 1.",
+            StaffService.SummaryText(Centre(Provinces.Alberta, StaffQualification.None, StaffQualification.EarlyChildhoodEducatorLevel1,
+                StaffQualification.EarlyChildhoodEducatorLevel1, StaffQualification.EarlyChildhoodEducatorLevel3)));
+        Assert.Equal("1 current staff member: 0 at Level 3, 1 at Level 2, 0 at Level 1.",
+            StaffService.SummaryText(Centre(Provinces.Alberta, StaffQualification.EarlyChildhoodEducatorLevel2)));
     }
 
     [Theory]

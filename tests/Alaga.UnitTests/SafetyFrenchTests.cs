@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Web.Inspection;
 using Alaga.Web.Localization;
 using Alaga.Web.Safety;
@@ -19,14 +20,14 @@ public class SafetyFrenchTests
         (SafetyDrillKind, DateOnly)[] held = [(SafetyDrillKind.FireDrill, new DateOnly(2026, 10, 10)), (SafetyDrillKind.FireDrill, new DateOnly(2026, 12, 2))];
         var (done, announced, missed, late) = Languages.In(Languages.French, () =>
         {
-            var statuses = DrillRules.Statuses(held, new DateOnly(2026, 12, 6));
-            return (statuses[0].Text, statuses[1].Text, statuses[0].Missed, DrillRules.Statuses(held.Take(1).ToList(), new DateOnly(2026, 12, 26))[0].Text);
+            var statuses = DrillRules.Statuses(held, new DateOnly(2026, 12, 6), Provinces.Ontario);
+            return (statuses[0].Text, statuses[1].Text, statuses[0].Missed, DrillRules.Statuses(held.Take(1).ToList(), new DateOnly(2026, 12, 26), Provinces.Ontario)[0].Text);
         });
         Assert.Equal("Exercice d'incendie : fait ce mois-ci, le 2 décembre.", done);
         Assert.Equal("Exercice d'enfant disparu : obligatoire à partir du 1 janvier 2027, au moins une fois tous les 3 mois.", announced);
         Assert.Equal(["novembre 2026"], missed);
         Assert.Equal("Exercice d'incendie : aucun encore en décembre 2026; dû au plus tard le 31 décembre.", late);
-        Assert.Equal("Fire drill: done this month, December 2.", Languages.In(Languages.English, () => DrillRules.Statuses(held, new DateOnly(2026, 12, 6))[0].Text));
+        Assert.Equal("Fire drill: done this month, December 2.", Languages.In(Languages.English, () => DrillRules.Statuses(held, new DateOnly(2026, 12, 6), Provinces.Ontario)[0].Text));
     }
 
     [Fact]
@@ -36,7 +37,7 @@ public class SafetyFrenchTests
         (SafetyDrillKind, DateOnly)[] held = [(SafetyDrillKind.FireDrill, new DateOnly(2026, 8, 10)), (SafetyDrillKind.FireDrill, new DateOnly(2026, 10, 10))];
         var today = new DateOnly(2026, 12, 6);
         var gaps = Languages.In(Languages.French, () =>
-            InspectionRules.DrillGaps(DrillRules.Statuses(held, today), new DateOnly(2026, 9, 15), today).Select(g => g.Text).ToList());
+            InspectionRules.DrillGaps(DrillRules.Statuses(held, today, Provinces.Ontario), new DateOnly(2026, 9, 15), today).Select(g => g.Text).ToList());
         Assert.Equal(
             ["Aucun exercice d'incendie enregistré en septembre 2026 (O. Reg. 137/15, s. 68(2)).", "Aucun exercice d'incendie enregistré en novembre 2026 (O. Reg. 137/15, s. 68(2))."],
             gaps);

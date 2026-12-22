@@ -3,7 +3,10 @@
 @attribute [ExcludeFromInteractiveRouting]
 @using System.Globalization
 @using Alaga.Web.Documents
+@using Alaga.Web.Family
+@using Alaga.Web.Setup
 @inject DocumentService Documents
+@inject FamilyService FamilyData
 @inject NavigationManager Navigation
 
 @* Milestone 2.6, task 2: the centre's parent handbook and program statement. The family reads the
@@ -21,7 +24,7 @@
 
 @if (documents.Count == 0)
 {
-    <p data-testid="family-no-documents">@L["The centre hasn't published a parent handbook or program statement here yet."]</p>
+    <p data-testid="family-no-documents">@ProvinceTexts.NoFamilyDocuments(children.Select(c => c.Province))</p>
 }
 <ul class="documents">
     @foreach (var document in documents)
@@ -74,12 +77,17 @@
     [SupplyParameterFromQuery(Name = "signed")] public bool Signed { get; set; }
 
     private IReadOnlyList<FamilyDocument> documents = [];
+    private IReadOnlyList<FamilyChild> children = [];
     private Guid? posted;
     private bool read;
     private string typedName = "";
     private IReadOnlyList<string> problems = [];
 
-    protected override async Task OnInitializedAsync() => documents = await Documents.MineAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        documents = await Documents.MineAsync();
+        children = await FamilyData.LoadMyChildrenAsync();
+    }
 
     private async Task SignAsync(Guid documentId)
     {

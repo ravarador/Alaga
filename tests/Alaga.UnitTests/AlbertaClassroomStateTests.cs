@@ -105,6 +105,7 @@ public class AlbertaClassroomStateTests
 
         var verdict = state.Verdict(bees, At(10, 30));
         Assert.Equal((RoomState.Over, false, 2), (verdict.State, verdict.IsReduced, verdict.StaffRequired));
+        Assert.Empty(state.Staffing(At(10, 30)));
     }
 
     [Fact]
@@ -143,6 +144,60 @@ public class AlbertaClassroomStateTests
 
         // Six children need one adult, whoever else is here.
         Assert.Null(NewState([SignIn(Grace, Poplar, At(9)), .. Twos.Take(6).Select(c => CheckIn(c, Poplar, At(9)))]).Premises().Finding);
+    }
+
+    // ---- Who is on duty (Alberta plan, task 7) ----
+
+    [Fact]
+    public void TheShareAtLevel2_IsWorkedOutFromEveryRoomOfTheProgram_AsPeopleSignInAndOut()
+    {
+        ClassroomStaff[] team =
+        [
+            Grace, // Level 2
+            new(Guid.NewGuid(), "Kai Olsen", AdultKind.Employee, false),
+            new(Guid.NewGuid(), "Noor Haddad", AdultKind.Employee, false),
+            new(Guid.NewGuid(), "Lena Voss", AdultKind.Employee, false),
+            new(Guid.NewGuid(), "Omar Diaz", AdultKind.Employee, false),
+        ];
+        var state = new ClassroomState(new ClassroomDay(
+            Guid.NewGuid(), "Prairie Sky Calgary", Today, "America/Edmonton", new ProgramDay(new TimeOnly(6, 30), new TimeOnly(17, 30)),
+            [Poplar, Spruce, AfterSchool], Twos, team, Alberta, Grace.Id,
+            [
+                SignIn(team[0], Poplar, At(8)), SignIn(team[1], Poplar, At(8)), SignIn(team[2], Spruce, At(8)), SignIn(team[3], Spruce, At(8)),
+                SignIn(team[4], AfterSchool, At(8)), CheckIn(Twos[0], Poplar, At(8)), CheckIn(Twos[1], Spruce, At(8)),
+            ]));
+
+        // Before 8:30 daycare's share doesn't apply; from then on one of its four isn't one in three.
+        // Nobody is in the out-of-school room but its educator, so it isn't checked.
+        Assert.Empty(state.Staffing(At(8, 29)));
+        Assert.Equal(
+            "Daycare has 1 of its 4 staff on duty at Level 2 or higher, and needs 2 (one in 3, from 8:30 AM to 4:30 PM). Alta. Reg. 143/2008, Schedule 1, s. 30(a).",
+            Assert.Single(state.Staffing(At(8, 30))).Text);
+        Assert.Empty(state.Staffing(At(16, 30)));
+
+        // One of the four goes home: one of three is enough.
+        state.Add(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedOut, At(9), StaffMemberId: team[3].Id), At(9));
+        Assert.Empty(state.Staffing(At(9)));
+
+        // A school-age child arrives, and nobody in that room is at Level 2.
+        state.Add(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, At(15), ChildId: Twos[2].Id, RoomId: AfterSchool.Id), At(15));
+        Assert.StartsWith("Out-of-school care has 0 of its 1 staff on duty", Assert.Single(state.Staffing(At(15))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnEducatorUnder18_CountsTowardTheRatio_ButIsntTheSecondAdult_NorAloneWithoutANote()
+    {
+        // A primary staff member is 16 or older (s. 1(i)); the two adults of s. 28(1) are 18.
+        var kai = new ClassroomStaff(Guid.NewGuid(), "Kai Olsen", AdultKind.Employee, false, IsAdult: false, MayBeAlone: false);
+        ClassroomState With(params ClassroomStaff[] adults) => new(new ClassroomDay(
+            Guid.NewGuid(), "Prairie Sky Calgary", Today, "America/Edmonton", new ProgramDay(new TimeOnly(6, 30), new TimeOnly(17, 30)),
+            [Poplar], Twos, [Grace, kai], Alberta, Grace.Id, [.. adults.Select(a => SignIn(a, Poplar, At(9))), .. Twos.Take(7).Select(c => CheckIn(c, Poplar, At(9)))]));
+
+        var both = With(Grace, kai);
+        Assert.Equal((RoomState.Ok, 2), (both.Verdict(Poplar, At(9)).State, both.Verdict(Poplar, At(9)).CountingStaff));
+        Assert.Equal((RoomState.Over, 1), (both.Premises().State, both.Premises().AdultsPresent));
+        Assert.DoesNotContain(both.Verdict(Poplar, At(9)).Findings, f => f.Rule == "R11");
+        Assert.Contains(With(kai).Verdict(Poplar, At(9)).Findings, f => f is { Rule: "R11", IsBreach: false });
     }
 
     [Fact]

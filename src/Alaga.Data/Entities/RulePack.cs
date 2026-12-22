@@ -79,6 +79,15 @@ public class RulePack
     /// <summary>When it ends: 4:30 PM.</summary>
     public TimeOnly? InfantsApartEndsAt { get; set; }
 
+    /// <summary>
+    /// Whether the rules say who has to be on duty while children are there, beyond the ratios.
+    /// Alberta: a share of the staff at Level 2 or higher, the program supervisor or someone in their
+    /// place, someone with first aid, and an adult to supervise anyone under 18 (Schedule 1, ss. 25,
+    /// 26 and 30 to 30.2; <see cref="StaffingGuard"/>). Ontario's share of qualified staff goes by who
+    /// is employed for the group (ratio-spec R7).
+    /// </summary>
+    public required bool OnDutyRules { get; set; }
+
     // Family age groups (O. Reg. 137/15, s. 8.1 and Schedule 4; ratio-spec R9), from the manual,
     // Part 3, which doesn't reproduce Schedule 4's table: UNVERIFIED. Null when a pack has none.
 

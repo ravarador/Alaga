@@ -54,12 +54,15 @@ public enum ReducedRatios
 /// <param name="MixedAges">Whose age group sets the rules when the room holds several.</param>
 /// <param name="SupervisorAlwaysCounts">Whether the supervisor counts in this group whatever the centre's size (Alberta's out-of-school care and preschool care).</param>
 /// <param name="ParentVolunteersCount">Whether a parent helping out counts: Ontario's duty parents, and parent volunteers in Alberta's preschool care.</param>
+/// <param name="QualifiedFrom">Where the share of qualified staff goes by who is on duty, when it starts to apply each day, or null for all day (<see cref="StaffingGuard"/>).</param>
+/// <param name="QualifiedUntil">...and when it stops.</param>
 public sealed record GuardRule(
     AgeGroup AgeGroup, int MinAgeMonths, int MaxAgeMonths,
     int Staff, int Children, int? MaxGroupSize,
     int QualifiedStaff, int QualifiedStaffOf,
     int? ReducedStaff = null, int? ReducedChildren = null, int? MixedAgePercent = null,
-    MixedAges MixedAges = MixedAges.OwnWithApproval, bool SupervisorAlwaysCounts = false, bool ParentVolunteersCount = true)
+    MixedAges MixedAges = MixedAges.OwnWithApproval, bool SupervisorAlwaysCounts = false, bool ParentVolunteersCount = true,
+    TimeOnly? QualifiedFrom = null, TimeOnly? QualifiedUntil = null)
 {
     public bool MayBeReduced => ReducedStaff is not null && ReducedChildren is not null;
 }
@@ -101,6 +104,7 @@ public sealed record InfantsApartRule(int FromInfants, TimeOnly From, TimeOnly U
 /// <param name="SupervisorAllDayBelow">The supervisor counts all day while the centre needs fewer full-time staff than this (R4): 5 in Ontario, 7 in Alberta.</param>
 /// <param name="SupervisorHalfDayBelow">...and up to half the day while it needs fewer than this: 7. In Alberta there is no such middle, so it is the same number.</param>
 /// <param name="InfantsApart">When infants stay out of mixed groups, or null where the rules don't say.</param>
+/// <param name="OnDutyRules">Whether the rules say who has to be on duty while children are there, beyond the ratios (Alberta, <see cref="StaffingGuard"/>).</param>
 public sealed record GuardRules(
     IReadOnlyList<GuardRule> Rules,
     int TwoAdultsFromChildren,
@@ -111,7 +115,8 @@ public sealed record GuardRules(
     int SupervisorAllDayBelow = 5,
     int SupervisorHalfDayBelow = 7,
     InfantsApartRule? InfantsApart = null,
-    bool AdultsMustBeStaff = false)
+    bool AdultsMustBeStaff = false,
+    bool OnDutyRules = false)
 {
     public GuardRule For(AgeGroup ageGroup) =>
         Rules.FirstOrDefault(r => r.AgeGroup == ageGroup)
@@ -143,7 +148,13 @@ public enum AdultKind
     ResourceConsultant,
 }
 
-public sealed record AdultInRoom(string Name, AdultKind Kind, bool IsQualified = false);
+/// <summary>A person signed in to a room.</summary>
+/// <param name="MayBeAlone">
+/// Whether they may be alone with the children. False in Alberta for someone under 18, and for
+/// someone new until their record check and first certificate are in (Alta. Reg. 143/2008,
+/// Schedule 1, ss. 25(1)(a) and (2), 29(2) and 30.2(2)).
+/// </param>
+public sealed record AdultInRoom(string Name, AdultKind Kind, bool IsQualified = false, bool MayBeAlone = true);
 
 /// <summary>A child in a room, by age in whole months on the day.</summary>
 /// <param name="IsResting">

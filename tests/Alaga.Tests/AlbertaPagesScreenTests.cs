@@ -1,0 +1,544 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using Alaga.Data;
+using Alaga.Data.Demo;
+using Alaga.Data.Entities;
+using Alaga.Data.Tenancy;
+using Alaga.Ratios;
+using Alaga.Ratios.Localization;
+using Alaga.Web.Enrollment;
+using Alaga.Web.Localization;
+using Alaga.Web.Planner;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Playwright;
+using UglyToad.PdfPig;
+
+namespace Alaga.Tests;
+
+/// <summary>
+/// Alberta plan, task 5: no page of a Calgary centre names Ontario's rules. An organisation whose only
+/// centre is in Calgary has some of every kind of record. Its owner, a parent, a family on its waitlist
+/// and its classroom tablet open every page there is, in English and in French, and every word on each,
+/// seen or read out, is looked through for Ontario's law, ministry, forms and names.
+/// </summary>
+/// <remarks>
+/// The pages come from the app itself (<see cref="RouteAttribute"/>), so a page added later fails this
+/// test until it is given a visit here, or a reason to leave it out.
+/// </remarks>
+[Collection(AspireAppCollection.Name)]
+public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
+{
+    private static readonly TimeZoneInfo Alberta = TimeZoneInfo.FindSystemTimeZoneById("America/Edmonton");
+
+    /// <summary>Words that belong to Ontario's rules, in English and French: ProvinceWordingTests' list.</summary>
+    private static readonly string[] OntarioWords =
+    [
+        "Ontario", "O. Reg.", "Règl. de l'Ont.", "137/15", "Ministry", "ministry", "Ministère", "ministère", "Child Care Licensing System", "CCLS",
+        "College", "l'Ordre", "RECE", "EPEI", "erious occurrence", "ncident grave", "ncidents graves", "rogram statement", "noncé de programme",
+        "How does learning happen", "Comment apprend-on", "CWELCC", "children's aid", "aide à l'enfance",
+    ];
+
+    /// <summary>Pages that aren't a Calgary centre's, and why. No page may link to one of the first three.</summary>
+    private static readonly Dictionary<string, string> LeftOut = new()
+    {
+        ["/app/safety/analysis/{CentreId:guid}/{Year:int}"] = "Ontario's yearly analysis: an Alberta centre has none.",
+        ["/app/safety/occurrences/{OccurrenceId:guid}"] = "Ontario's serious occurrences: an Alberta centre has none.",
+        ["/app/safety/hazards/{HazardId:guid}"] = "Ontario's notices of hazards: an Alberta centre has none.",
+        ["/app/support"] = "For Alaga's own support staff, who help centres in every province.",
+        ["/status"] = "The same for everyone, and it names the provinces whose clocks changed in 2026.",
+    };
+
+    /// <summary>
+    /// Every word on the page: its title, its text, open or folded away, what a screen reader is told, and what is in
+    /// its fields. Leaves out the choice of Ontario where an owner picks a province.
+    /// </summary>
+    private const string EveryWord = """
+        () => {
+          const texts = [document.title];
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            if (!walker.currentNode.parentElement.closest('script, style, option[value="ON"]')) texts.push(walker.currentNode.data);
+          }
+          for (const name of ['aria-label', 'title', 'alt', 'placeholder'])
+            for (const element of document.querySelectorAll(`[${name}]`)) texts.push(element.getAttribute(name));
+          for (const field of document.querySelectorAll('input:not([type=hidden]), textarea')) texts.push(field.value);
+          return texts.map(text => text.replace(/\s+/g, ' ').trim()).filter(text => text);
+        }
+        """;
+
+    private const string EveryLink = "() => [...document.querySelectorAll('a[href]')].map(link => new URL(link.href).pathname)";
+
+    private IPlaywright playwright = null!;
+    private IBrowser browser = null!;
+
+    public async Task InitializeAsync()
+    {
+        Assert.Equal(0, Microsoft.Playwright.Program.Main(["install", "chromium"]));
+        playwright = await Playwright.CreateAsync();
+        browser = await playwright.Chromium.LaunchAsync(new() { Args = ["--no-proxy-server"] });
+    }
+
+    public async Task DisposeAsync()
+    {
+        await browser.DisposeAsync();
+        playwright.Dispose();
+    }
+
+    private enum Visitor
+    {
+        Anyone,
+        Owner,
+        Parent,
+        Tablet,
+    }
+
+    /// <summary>A button to press on the page, by its name in English, and what then opens.</summary>
+    private sealed record Press(string Opens, string Button, params object[] Names);
+
+    /// <summary>One visit: the page's route, the address, words that show it opened with its record, and buttons that open more of it.</summary>
+    private sealed record Visit(string Route, Visitor Who, string? Path = null, string? Shows = null, params Press[] Presses);
+
+    private sealed record Calgary(
+        TestOrganisation Organisation, Guid ChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, string SignUpToken, string WaitlistToken, string OfferToken,
+        IReadOnlyDictionary<string, string> Owners, IReadOnlyDictionary<string, string> Parents, IReadOnlyDictionary<string, Guid> Forms);
+
+    private static List<Visit> VisitsTo(Calgary calgary, string language) =>
+    [
+        new("/signin", Visitor.Anyone),
+        new("/forgot-password", Visitor.Anyone),
+        new("/reset-password", Visitor.Anyone),
+        new("/accept-invitation", Visitor.Anyone),
+        new("/sign-up", Visitor.Anyone),
+        new("/sign-up/{Token}", Visitor.Anyone, $"/sign-up/{calgary.SignUpToken}", "Prairie Child Care"),
+        new("/inquire/{CentreId:guid}", Visitor.Anyone, $"/inquire/{calgary.Organisation.CentreId}", "Bow Valley"),
+        new("/waitlist/{Token}", Visitor.Anyone, $"/waitlist/{calgary.WaitlistToken}", "Bow Valley"),
+        new("/offer/{Token}", Visitor.Anyone, $"/offer/{calgary.OfferToken}", "Bow Valley"),
+        new("/tablet", Visitor.Anyone),
+        new("/not-found", Visitor.Anyone),
+        new("/Error", Visitor.Anyone),
+
+        new("/app", Visitor.Owner, Shows: "Bow Valley"),
+        new("/app/not-allowed", Visitor.Owner),
+        new("/app/account/passkeys", Visitor.Owner),
+        new("/app/get-started", Visitor.Owner),
+        new("/app/overview", Visitor.Owner, Shows: "Bow Valley"),
+        new("/app/organisation", Visitor.Owner, Shows: "Bow Valley", Presses: new Press("#hours-24", "Change hours for {0}", "Bow Valley")),
+        new("/app/people", Visitor.Owner),
+        new("/app/rooms", Visitor.Owner, Shows: "Homework club",
+            Presses: [new("#room-sleep-checks", "Change {0}", "Cubs"), new("#room-rest-start", "Change {0}", "Bears")]),
+        new("/app/children", Visitor.Owner, Shows: "Ava Lind"),
+        new("/app/children/import", Visitor.Owner),
+        new("/app/children/{ChildId:guid}", Visitor.Owner, $"/app/children/{calgary.ChildId}", "Ava Lind",
+            new("#details-start", "Change details"), new("#contact-guardian", "Change {0}", "Kim Lind")),
+        new("/app/observations", Visitor.Owner, Shows: "Ava"),
+        new("/app/planner", Visitor.Owner, Shows: "Ramps and cars"),
+        new("/app/staff", Visitor.Owner, Shows: "Dana Fox", Presses: new Press("#staff-eighteen", "Change {0}", "Ann Low")),
+        new("/app/staff/{StaffId:guid}", Visitor.Owner, $"/app/staff/{calgary.StaffId}", "Ben Low"),
+        new("/app/schedule", Visitor.Owner, Shows: "Ben Low"),
+        new("/app/schedule/timesheets", Visitor.Owner, Shows: "Ben Low"),
+        new("/app/safety", Visitor.Owner),
+        new("/app/safety/roll-calls/{RollCallId:guid}", Visitor.Owner, $"/app/safety/roll-calls/{calgary.RollCallId}", "Ava Lind"),
+        new("/app/inspection", Visitor.Owner, Shows: "Bears"),
+        new("/app/tablets", Visitor.Owner, Shows: "Bow Valley"),
+        new("/app/menus", Visitor.Owner, Shows: "Lentil soup"),
+        new("/app/reports", Visitor.Owner, Shows: "Ava Lind"),
+        new("/app/announcements", Visitor.Owner, Shows: "Skating on Friday"),
+        new("/app/enrollment", Visitor.Owner, Shows: "Theo Park",
+            Presses: [new("[data-testid=offer-form]", "Offer a place…"), new("[id^=reason-]", "Take off the waitlist…")]),
+        new("/app/documents", Visitor.Owner, Shows: "Family handbook"),
+        new("/app/billing", Visitor.Owner),
+        new("/app/audit", Visitor.Owner),
+        new("/app/demo-clock", Visitor.Owner),
+
+        new("/app/family", Visitor.Parent, Shows: "Ava Lind"),
+        new("/app/family/documents", Visitor.Parent, Shows: "Family handbook"),
+        new("/app/family/email", Visitor.Parent),
+        new("/app/family/menu", Visitor.Parent, Shows: "Lentil soup"),
+        new("/app/family/enrollment/{FormId:guid}", Visitor.Parent, $"/app/family/enrollment/{calgary.Forms[language]}", "Ava"),
+        new("/app/family/{ChildId:guid}", Visitor.Parent, $"/app/family/{calgary.ChildId}", "Ava Lind"),
+        new("/app/family/{ChildId:guid}/incidents/{IncidentId:guid}", Visitor.Parent, $"/app/family/{calgary.ChildId}/incidents/{calgary.IncidentId}", "sandbox"),
+        new("/app/family/{ChildId:guid}/medications", Visitor.Parent, $"/app/family/{calgary.ChildId}/medications", "Amoxicillin"),
+        new("/app/family/{ChildId:guid}/messages", Visitor.Parent, $"/app/family/{calgary.ChildId}/messages", "She slept well."),
+        new("/app/family/{ChildId:guid}/portfolio", Visitor.Parent, $"/app/family/{calgary.ChildId}/portfolio", "Built a ramp"),
+        new("/app/family/{ChildId:guid}/reports/{Date}", Visitor.Parent, $"/app/family/{calgary.ChildId}/reports/{Today.AddDays(-1):yyyy-MM-dd}", "Lentil soup"),
+
+        new("/tablet", Visitor.Tablet, Shows: "Ann Low"),
+        new("/tablet/home", Visitor.Tablet, Shows: "Ava Lind", Presses:
+        [
+            new("[data-testid=report]", "Report for {0}", "Ava Lind"), new("[data-testid=incident-form]", "Log an incident for {0}", "Ava Lind"),
+            new("[data-testid=medication-form]", "Medication for {0}", "Ava Lind"), new("[data-testid=check-out]", "Check out {0}", "Ava Lind"),
+        ]),
+    ];
+
+    private static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Alberta).DateTime);
+
+    /// <summary>The routes of every page, with whether each turns interactive or is made on the server alone.</summary>
+    private static Dictionary<string, bool> PagesOfTheApp() =>
+        new[] { typeof(Alaga.Web.Components.App).Assembly, typeof(Alaga.Shared.Pages.StatusPage).Assembly }
+            .SelectMany(assembly => assembly.GetTypes())
+            .SelectMany(type => type.GetCustomAttributes<RouteAttribute>().Select(route => (
+                route.Template, IsInteractive: type.GetCustomAttribute<ExcludeFromInteractiveRoutingAttribute>() is null)))
+            .ToDictionary(page => page.Template, page => page.IsInteractive);
+
+    [Fact]
+    public async Task NoPageOfACalgaryCentre_NamesOntariosRules_InEnglishOrFrench()
+    {
+        var calgary = await AddCalgaryAsync();
+        var pages = PagesOfTheApp();
+        var problems = new ConcurrentBag<string>();
+        foreach (var language in new[] { Languages.English, Languages.French })
+        {
+            var visits = VisitsTo(calgary, language);
+            Assert.Empty(pages.Keys.Except(visits.Select(v => v.Route)).Except(LeftOut.Keys));
+            Assert.Empty(visits.Select(v => v.Route).Concat(LeftOut.Keys).Except(pages.Keys));
+            await Task.WhenAll(Enum.GetValues<Visitor>().Select(async who =>
+            {
+                var page = await SignedInAsync(calgary, who, language);
+                foreach (var visit in visits.Where(v => v.Who == who))
+                {
+                    var name = $"{who}, {language}, {visit.Route}";
+                    try
+                    {
+                        await OpenAsync(page, visit, language, pages[visit.Route]);
+                        await ReadAsync(page, name);
+                        foreach (var press in visit.Presses)
+                        {
+                            var button = Languages.In(language, () => Words.Of(press.Button, press.Names));
+                            await page.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).First.ClickAsync(new() { Timeout = 5000 });
+                            await Assertions.Expect(page.Locator(press.Opens).First).ToBeVisibleAsync();
+                            await ReadAsync(page, $"{name}, after \"{button}\"");
+                        }
+                        foreach (var link in (await page.EvaluateAsync<string[]>(EveryLink))
+                            .Where(link => link.StartsWith("/app/safety/", StringComparison.Ordinal) && !link.StartsWith("/app/safety/roll-calls/", StringComparison.Ordinal)))
+                        {
+                            problems.Add($"{name}: links to {link}, which an Alberta centre doesn't have");
+                        }
+                    }
+                    catch (Exception e) when (e is PlaywrightException or TimeoutException)
+                    {
+                        // Go on, so one run says everything that is wrong.
+                        problems.Add($"{name}: {Shortened(e.Message)} The page says: {Shortened(await page.Locator("body").InnerTextAsync())}");
+                    }
+                }
+                if (who is Visitor.Owner)
+                {
+                    // The room's records for an inspector. The families' enrollment forms are read by ProvinceWordingTests.
+                    var response = await page.Context.APIRequest.GetAsync(WebUrl($"/app/inspection/rooms/{calgary.RoomId}/pack.pdf?from={Today.AddDays(-7):yyyy-MM-dd}&to={Today:yyyy-MM-dd}"));
+                    Assert.True(response.Ok, $"The room's records: {response.Status}");
+                    using var document = PdfDocument.Open(await response.BodyAsync());
+                    var text = string.Join(" ", document.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+                    Assert.Contains("Ava Lind", text);
+                    Look([text], $"{who}, {language}, the room's records");
+                }
+                await page.Context.CloseAsync();
+            }));
+        }
+        Assert.True(problems.IsEmpty, string.Join(Environment.NewLine, problems.Order()));
+
+        async Task ReadAsync(IPage page, string name) => Look(await page.EvaluateAsync<string[]>(EveryWord), name);
+
+        void Look(IEnumerable<string> texts, string name)
+        {
+            foreach (var text in texts)
+            {
+                foreach (var word in OntarioWords.Where(word => text.Contains(word, StringComparison.Ordinal)))
+                {
+                    problems.Add($"{name}: \"{word}\" in \"{Shortened(text, word)}\"");
+                }
+            }
+        }
+    }
+
+    private static string Shortened(string text, string word = "")
+    {
+        var from = Math.Max(0, text.IndexOf(word, StringComparison.Ordinal) - 80);
+        return text.Substring(from, Math.Min(200, text.Length - from)).ReplaceLineEndings(" ");
+    }
+
+    /// <summary>Opens the page, in its language, and waits until it shows what it is about.</summary>
+    private async Task OpenAsync(IPage page, Visit visit, string language, bool isInteractive)
+    {
+        await page.GotoAsync(WebUrl(visit.Path ?? visit.Route));
+        await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("lang", language);
+        if (isInteractive && visit.Who is not Visitor.Anyone)
+        {
+            await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+            await Assertions.Expect(page.Locator("main")).Not.ToContainTextAsync(new Regex("Loading|Chargement"));
+        }
+        if (visit.Shows is { } shows)
+        {
+            await page.WaitForFunctionAsync($"shows => ({EveryWord})().some(text => text.includes(shows))", shows, new() { Timeout = 5000 });
+        }
+    }
+
+    /// <summary>A browser of their own for each visitor, in the language asked for.</summary>
+    private async Task<IPage> SignedInAsync(Calgary calgary, Visitor who, string language)
+    {
+        var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
+        var page = await context.NewPageAsync();
+        await page.GotoAsync(WebUrl("/signin"));
+        if (language == Languages.French)
+        {
+            // Kept on this device, for the pages seen signed out.
+            await page.GetByTestId("language-choice").ClickAsync();
+            await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("lang", "fr");
+        }
+        if (who is Visitor.Anyone)
+        {
+            return page;
+        }
+        await page.Locator("input[type=email]").FillAsync((who is Visitor.Parent ? calgary.Parents : calgary.Owners)[language]);
+        await page.Locator("input[type=password]").FillAsync(DemoData.Password);
+        await page.GetByRole(AriaRole.Button, new() { Name = Languages.In(language, () => Words.Of("Sign in")), Exact = true }).ClickAsync();
+        await page.WaitForURLAsync(url => new Uri(url).AbsolutePath.StartsWith("/app", StringComparison.Ordinal));
+        if (who is Visitor.Tablet)
+        {
+            await page.GotoAsync(WebUrl("/app/tablets"));
+            await page.Locator("#register-name").FillAsync($"Tablet {language}");
+            await page.GetByRole(AriaRole.Button, new() { Name = Languages.In(language, () => Words.Of("Use this device as a tablet")) }).ClickAsync();
+            await page.WaitForURLAsync(url => url.EndsWith("/tablet?registered=true", StringComparison.Ordinal));
+            await page.GetByLabel("Ann Low").CheckAsync();
+            await page.Locator("#pin").FillAsync("2468");
+            await page.GetByRole(AriaRole.Button, new() { Name = Languages.In(language, () => Words.Of("Unlock")), Exact = true }).ClickAsync();
+            await page.WaitForURLAsync(url => url.EndsWith("/tablet/home", StringComparison.Ordinal));
+        }
+        return page;
+    }
+
+    private string WebUrl(string path) => new Uri(fixture.App.GetEndpoint("web", "https"), path).ToString();
+
+    /// <summary>
+    /// Bow Valley, in Calgary, with a room of each program and some of every kind of record a centre
+    /// keeps, several of them late, missing or against a rule, so the pages have those things to say.
+    /// </summary>
+    private async Task<Calgary> AddCalgaryAsync()
+    {
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Prairie");
+        var owners = new Dictionary<string, string> { [Languages.English] = organisation.OwnerEmail };
+        owners[Languages.French] = await TestAccounts.CreateAccountAsync(fixture, "prairie-owner-fr", Role.Owner, organisation.Id, null);
+        var parents = new Dictionary<string, string>();
+        foreach (var language in new[] { Languages.English, Languages.French })
+        {
+            parents[language] = await TestAccounts.CreateAccountAsync(fixture, $"prairie-parent-{language}", Role.Parent, organisation.Id, organisation.CentreId);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var today = Today;
+        var yesterday = today.AddDays(-1);
+        DateTimeOffset At(DateOnly day, int hour, int minute = 0) => new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, minute)), Alberta), TimeSpan.Zero);
+        // Today's attendance starts at midnight, so it has happened whatever time the test runs.
+        var thisMorning = At(today, 0);
+
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
+        var organisationId = organisation.Id;
+        var centreId = organisation.CentreId;
+        await db.Users.Where(u => u.Email == owners[Languages.French] || u.Email == parents[Languages.French])
+            .ExecuteUpdateAsync(users => users.SetProperty(u => u.Language, Languages.French));
+        var centre = await db.Centres.SingleAsync(c => c.Id == centreId);
+        centre.Name = "Bow Valley";
+        centre.Province = Provinces.Alberta;
+        centre.TimeZoneId = Alberta.Id;
+        centre.OpensAt = new TimeOnly(7, 0);
+        centre.ClosesAt = new TimeOnly(18, 0);
+        await db.SaveChangesAsync();
+
+        T Add<T>(T row) where T : class
+        {
+            foreach (var (name, value) in new (string, object)[] { ("Id", Guid.NewGuid()), ("OrganisationId", organisationId), ("CentreId", centreId) })
+            {
+                if (typeof(T).GetProperty(name) is { } property && property.GetValue(row) is Guid id && id == Guid.Empty)
+                {
+                    property.SetValue(row, value);
+                }
+            }
+            db.Add(row);
+            return row;
+        }
+
+        Room AddRoom(string name, AgeGroup ageGroup) => Add(new Room { Name = name, AgeGroup = ageGroup, LicensedCapacity = 12, CreatedAtUtc = now });
+        var cubs = AddRoom("Cubs", AgeGroup.Infant12To18Months);
+        cubs.SleepCheckMinutes = 15;
+        var bears = AddRoom("Bears", AgeGroup.DayCare3Years);
+        bears.RestPeriodStartsAt = new TimeOnly(12, 30);
+        bears.RestPeriodMinutes = 90;
+        AddRoom("Robins", AgeGroup.PreschoolCare3YearsAndOlder);
+        var club = AddRoom("Homework club", AgeGroup.OutOfSchoolCare);
+
+        StaffMember AddStaff(string name, StaffKind kind, StaffQualification qualification, DateOnly start) =>
+            Add(new StaffMember { FullName = name, Kind = kind, Qualification = qualification, StartDate = start, CreatedAtUtc = now });
+        var dana = AddStaff("Dana Fox", StaffKind.Supervisor, StaffQualification.EarlyChildhoodEducatorLevel3, new(2023, 9, 5));
+        var ann = AddStaff("Ann Low", StaffKind.Employee, StaffQualification.EarlyChildhoodEducatorLevel2, new(2024, 1, 8));
+        ann.StandsInForSupervisor = true;
+        ann.PinHash = new PasswordHasher<StaffMember>().HashPassword(ann, "2468");
+        var ben = AddStaff("Ben Low", StaffKind.Employee, StaffQualification.EarlyChildhoodEducatorLevel1, new(2024, 1, 8));
+        AddStaff("Eli Moss", StaffKind.Employee, StaffQualification.None, today.AddDays(-5));
+        AddStaff("Noor Ali", StaffKind.StudentOrVolunteer, StaffQualification.None, today.AddDays(-20)).TurnsEighteenOn = today.AddYears(1);
+        AddStaff("Olive Roy", StaffKind.Employee, StaffQualification.EarlyChildhoodEducatorLevel1, new(2023, 1, 9)).EndDate = today.AddMonths(-2);
+        void AddCredential(StaffMember member, StaffCredentialKind kind, DateOnly issued, DateOnly? expires = null) => Add(new StaffCredential
+        {
+            StaffMemberId = member.Id, Kind = kind, IssuedOn = issued, ExpiresOn = expires, RecordedAtUtc = now, RecordedByName = "Olga Prairie",
+        });
+        AddCredential(dana, StaffCredentialKind.EceCertificate, new(2023, 6, 1));
+        AddCredential(dana, StaffCredentialKind.FirstAid, today.AddYears(-1), today.AddYears(2));
+        AddCredential(dana, StaffCredentialKind.VulnerableSectorCheck, today.AddMonths(-8));
+        AddCredential(ben, StaffCredentialKind.EceCertificate, new(2022, 6, 1), today.AddMonths(-1));
+        AddCredential(ben, StaffCredentialKind.FirstAid, today.AddYears(-4), today.AddYears(-1));
+        AddCredential(ben, StaffCredentialKind.VulnerableSectorCheck, today.AddYears(-3).AddMonths(-1));
+
+        Child AddChild(string first, string last, Room room, DateOnly born)
+        {
+            var child = Add(new Child { FirstName = first, LastName = last, RoomId = room.Id, DateOfBirth = born, StartDate = today.AddMonths(-2), CreatedAtUtc = now });
+            var week = new ChildSchedule { ChildId = child.Id, StartsOn = today.AddMonths(-2), RecordedAtUtc = now, RecordedByName = "Olga Prairie" };
+            foreach (var day in Enumerable.Range(1, 5))
+            {
+                week.Set((DayOfWeek)day, (new TimeOnly(8, 0), new TimeOnly(17, 0)));
+            }
+            Add(week);
+            return child;
+        }
+        var ava = AddChild("Ava", "Lind", bears, today.AddMonths(-42));
+        var bearCubs = Enumerable.Range(1, 9).Select(i => AddChild($"Bear{i}", "Lind", bears, today.AddMonths(-40))).Append(ava).ToList();
+        AddChild("Leo", "Lind", cubs, today.AddMonths(-14));
+        AddChild("Mia", "Lind", club, today.AddYears(-8));
+
+        // Ten in Bears with one educator, at Level 1: too few, and not certified as they need to be.
+        void Attend(AttendanceKind kind, DateTimeOffset at, Child? child = null, StaffMember? member = null, Room? room = null) => Add(new AttendanceEvent
+        {
+            Kind = kind, ChildId = child?.Id, StaffMemberId = member?.Id, RoomId = room?.Id, OccurredAtUtc = at, ReceivedAtUtc = at,
+        });
+        foreach (var child in bearCubs)
+        {
+            Attend(AttendanceKind.ChildCheckedIn, At(yesterday, 8), child, room: bears);
+            Attend(AttendanceKind.ChildCheckedOut, At(yesterday, 16), child);
+            Attend(AttendanceKind.ChildCheckedIn, thisMorning, child, room: bears);
+        }
+        Attend(AttendanceKind.StaffSignedIn, At(yesterday, 8), member: ben, room: bears);
+        Attend(AttendanceKind.StaffSignedOut, At(yesterday, 16), member: ben);
+        Attend(AttendanceKind.StaffSignedIn, thisMorning, member: ben, room: bears);
+
+        void Report(ReportEntry entry)
+        {
+            entry.ChildId = ava.Id;
+            entry.ReceivedAtUtc = entry.OccurredAtUtc;
+            Add(entry);
+        }
+        Report(new() { Kind = ReportEntryKind.Meal, Meal = MealKind.Lunch, Text = "Lentil soup", Eaten = AmountEaten.Most, OccurredAtUtc = At(yesterday, 11, 50) });
+        Report(new() { Kind = ReportEntryKind.Nap, StartedAtUtc = At(yesterday, 12, 45), EndedAtUtc = At(yesterday, 14), OccurredAtUtc = At(yesterday, 14) });
+        Report(new() { Kind = ReportEntryKind.Activity, Text = "Ramps and cars", OccurredAtUtc = At(yesterday, 10) });
+        Add(new ReportSend { ChildId = ava.Id, Date = yesterday, SentAtUtc = At(yesterday, 17), IsScheduled = true, EntryCount = 3, EmailCount = 2 });
+
+        // Ava's record, and her family.
+        Add(new HealthAlert { ChildId = ava.Id, Kind = HealthAlertKind.Allergy, Name = "Peanuts", IsSevere = true, Instructions = "Give the auto-injector, then call 911.", CreatedAtUtc = now });
+        Add(new PhotoConsent { ChildId = ava.Id, IsGiven = true, GivenBy = "Kim Lind", RecordedAtUtc = now });
+        Add(new ImmunizationRecord { ChildId = ava.Id, Status = ImmunizationStatus.Record, ReceivedOn = today.AddMonths(-2), Note = "From the family", RecordedAtUtc = now, RecordedByName = "Olga Prairie" });
+        Contact? kim = null;
+        foreach (var (language, email) in parents)
+        {
+            var contact = Add(new Contact
+            {
+                FullName = language == Languages.English ? "Kim Lind" : "Camille Lind", Phone = "403 555 0100", Email = email,
+                UserId = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync(), CreatedAtUtc = now,
+            });
+            Add(new ChildContact { ChildId = ava.Id, ContactId = contact.Id, Relationship = "Parent", IsGuardian = true, IsEmergencyContact = true, Pickup = PickupPermission.MayPickUp, CreatedAtUtc = now });
+            kim ??= contact;
+        }
+        var medication = Add(new MedicationAuthorization
+        {
+            ChildId = ava.Id, Medication = "Amoxicillin", Amount = "5 mL", Times = "13:30", Instructions = "With food", StartsOn = today.AddDays(-2), EndsOn = today.AddDays(5),
+            AuthorizedAtUtc = now.AddDays(-2), AuthorizedByName = "Kim Lind", AuthorizedByRelationship = "Parent", AuthorizedByContactId = kim!.Id,
+        });
+        Add(new MedicationDose { ChildId = ava.Id, AuthorizationId = medication.Id, GivenAtUtc = At(yesterday, 13, 30), RecordedAtUtc = At(yesterday, 13, 31), RecordedByName = "Ann Low" });
+        var incident = Add(new Incident
+        {
+            ChildId = ava.Id, OccurredAtUtc = At(yesterday, 10, 30), Location = "Playground", WhatHappened = "Ava tripped on the edge of the sandbox.", Injury = "A small scrape on her knee.",
+            FirstAid = "Washed and covered.", WhoWasTold = "Dana Fox", RecordedAtUtc = At(yesterday, 10, 40), RecordedByName = "Ann Low", FamilyEmailedAtUtc = At(yesterday, 10, 41), FamilyEmailCount = 1,
+        });
+        var thread = Add(new MessageThread { ChildId = ava.Id, CreatedAtUtc = now.AddHours(-3) });
+        Add(new Message { ThreadId = thread.Id, SentAtUtc = now.AddHours(-3), FromFamily = true, SenderName = "Kim Lind", Text = "She slept well." });
+        var observation = Add(new Observation
+        {
+            ObservedOn = yesterday, Text = "Built a ramp from blocks and rolled cars down it.", Foundations = LearningFoundation.PlayAndPlayfulness | LearningFoundation.CommunicationAndLiteracies,
+            SharedWithFamily = true, RecordedAtUtc = now, RecordedByName = "Ann Low",
+        });
+        Add(new ObservationChild { ObservationId = observation.Id, ChildId = ava.Id });
+        foreach (var day in new[] { today, PlannerRules.MondayOf(today).AddDays(7) })
+        {
+            Add(new PlannedActivity { RoomId = bears.Id, Day = day, Title = "Ramps and cars", Description = "Blocks and ramps", Foundations = LearningFoundation.PlayAndPlayfulness, PlannedAtUtc = now, PlannedByName = "Ann Low" });
+        }
+
+        // The schedule, with a day too thin; the menu; the news; a drill overdue; a roll call; a document nobody has signed.
+        var monday = PlannerRules.MondayOf(today);
+        foreach (var day in new[] { monday, monday.AddDays(7) })
+        {
+            Add(new StaffShift { StaffMemberId = ben.Id, RoomId = bears.Id, Day = day, StartsAt = new(8, 0), EndsAt = new(16, 0), BreakMinutes = 30, PlannedAtUtc = now, PlannedByName = "Dana Fox" });
+        }
+        Add(new TimePunch { StaffMemberId = ben.Id, Kind = TimePunchKind.ClockIn, AtUtc = At(yesterday, 8), RecordedByName = "Ben Low" });
+        Add(new TimeOffRequest { StaffMemberId = ben.Id, FirstDay = today.AddDays(10), LastDay = today.AddDays(11), Note = "Family visit", RequestedAtUtc = now, RequestedByName = "Ben Low", State = TimeOffState.Requested });
+        var firstOfMonth = new DateOnly(today.Year, today.Month, 1);
+        foreach (var month in new[] { firstOfMonth, firstOfMonth.AddMonths(1) })
+        {
+            Add(new MenuPublication { Month = month, PublishedAtUtc = now, PublishedByName = "Dana Fox" });
+        }
+        foreach (var day in Enumerable.Range(0, 7).Select(monday.AddDays))
+        {
+            Add(new MenuItem { Date = day, Meal = MealKind.Lunch, Food = "Lentil soup", CreatedAtUtc = now });
+        }
+        var announcement = Add(new Announcement
+        {
+            Title = "Skating on Friday", Text = "Bring a helmet.", SendAtLocal = yesterday.ToDateTime(new TimeOnly(9, 0)), TimeZoneId = Alberta.Id, CreatedAtUtc = At(yesterday, 9), CreatedByName = "Dana Fox",
+            SentAtUtc = At(yesterday, 9), EmailCount = 2,
+        });
+        Add(new AnnouncementRecipient { AnnouncementId = announcement.Id, ChildId = ava.Id });
+        Add(new SafetyDrill { Kind = SafetyDrillKind.FireDrill, HeldAtUtc = At(today.AddDays(-65), 10), DurationSeconds = 150, ChildrenCount = 12, StaffCount = 4, RecordedAtUtc = now, RecordedByName = "Dana Fox" });
+        var rollCall = Add(new EmergencyRollCall { Reason = "Fire alarm", StartedAtUtc = At(yesterday, 10), StartedByName = "Dana Fox", EndedAtUtc = At(yesterday, 10, 9), EndedByName = "Dana Fox" });
+        Add(new EmergencyRollCallEntry
+        {
+            RollCallId = rollCall.Id, Kind = RollCallPersonKind.Child, PersonId = ava.Id, Name = "Ava Lind", RoomId = bears.Id, RoomName = "Bears", AccountedAtUtc = At(yesterday, 10, 4), AccountedByName = "Dana Fox",
+        });
+        var handbook = "%PDF-1.4 handbook"u8.ToArray();
+        Add(new CentreDocument
+        {
+            Kind = DocumentKind.ParentHandbook, Version = 1, Title = "Family handbook", FileName = "handbook.pdf", Content = handbook, Sha256 = SHA256.HashData(handbook), PublishedAtUtc = now.AddDays(-20), PublishedByName = "Dana Fox",
+        });
+
+        // The waitlist: Theo, waiting; June, with an offer to answer; and Ava's place, accepted, with the forms to fill in.
+        Inquiry Ask(string first, string last, byte[]? hash = null) => Add(new Inquiry
+        {
+            ChildFirstName = first, ChildLastName = last, ChildDateOfBirth = today.AddMonths(-30), WantedStartDate = today.AddMonths(1), Days = CareDays.Weekdays, ParentName = $"Kim {last}",
+            ParentEmail = $"kim.{last}@test.alaga.test", Notes = "Mornings are best.", ReceivedAtUtc = now.AddDays(-9), PositionLinkHash = hash,
+        });
+        PlaceOffer Offer(Inquiry inquiry, byte[] hash, OfferAnswer? answer = null) => Add(new PlaceOffer
+        {
+            InquiryId = inquiry.Id, RoomId = bears.Id, StartDate = today.AddMonths(1), Days = CareDays.Weekdays, AnswerBy = today.AddDays(7), OfferedAtUtc = now.AddDays(-1), OfferedByName = "Dana Fox", AnswerLinkHash = hash,
+            Answer = answer, AnsweredAtUtc = answer is null ? null : now,
+        });
+        var waitlist = WaitlistLinks.Create();
+        Ask("Theo", "Park", waitlist.Hash);
+        var offer = WaitlistLinks.Create();
+        Offer(Ask("June", "Reyes"), offer.Hash);
+        var forms = new Dictionary<string, Guid>();
+        foreach (var (language, email) in parents)
+        {
+            var asked = Ask("Ava", "Lind");
+            (asked.ClosedAtUtc, asked.ClosedReason, asked.ClosedByName) = (now, "Accepted a place", "Kim Lind");
+            forms[language] = Add(new EnrollmentForm
+            {
+                PlaceOfferId = Offer(asked, WaitlistLinks.Create().Hash, OfferAnswer.Accepted).Id, UserId = await db.Users.Where(u => u.Email == email).Select(u => u.Id).SingleAsync(),
+                ChildFirstName = "Ava", ChildLastName = "Lind", ChildDateOfBirth = ava.DateOfBirth, Allergies = "Peanuts", AllergyIsSevere = true,
+                PeopleJson = EnrollmentFormRules.Serialize([new EnrollmentPerson("Kim Lind", "Parent", "403 555 0100", null, true, true, true)]), CreatedAtUtc = now,
+            }).Id;
+        }
+
+        var signUp = WaitlistLinks.Create();
+        db.SignUpRequests.Add(new SignUpRequest
+        {
+            Id = Guid.NewGuid(), OrganisationName = "Prairie Child Care", OwnerName = "Olga Prairie", Email = $"olga-{Guid.NewGuid():N}@test.alaga.test", LinkHash = signUp.Hash, RequestedAtUtc = now, ExpiresAtUtc = now.AddDays(1),
+        });
+        await db.SaveChangesAsync();
+        return new(organisation, ava.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms);
+    }
+}

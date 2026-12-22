@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Web.Auditing;
 using Alaga.Shared.Observations;
 
@@ -11,22 +12,22 @@ public sealed class ObservationRulesTests
 
     [Fact]
     public void AnObservationWithADayTextAndAFoundation_IsFine() =>
-        Assert.Empty(ObservationRules.Check(Today, "Built a tower of six blocks and counted them.", LearningFoundation.Engagement, Today));
+        Assert.Empty(ObservationRules.Check(Today, "Built a tower of six blocks and counted them.", LearningFoundation.Engagement, Today, Provinces.Ontario));
 
     [Fact]
     public void EachProblem_IsNamed_InTheFormsOrder()
     {
         Assert.Equal(["Choose the day you saw it.", "Write what you saw.", "Choose at least one foundation it shows."],
-            ObservationRules.Check(null, " ", LearningFoundation.None, Today));
+            ObservationRules.Check(null, " ", LearningFoundation.None, Today, Provinces.Ontario));
         Assert.Equal(["The day can't be in the future.", $"What you saw can be at most {Observation.MaxTextLength} characters."],
-            ObservationRules.Check(Today.AddDays(1), new string('a', Observation.MaxTextLength + 1), LearningFoundation.Belonging, Today));
-        Assert.Equal(["Choose at least one foundation it shows."], ObservationRules.Check(Today, "Text", (LearningFoundation)16, Today));
+            ObservationRules.Check(Today.AddDays(1), new string('a', Observation.MaxTextLength + 1), LearningFoundation.Belonging, Today, Provinces.Ontario));
+        Assert.Equal(["Choose at least one foundation it shows."], ObservationRules.Check(Today, "Text", (LearningFoundation)16, Today, Provinces.Ontario));
     }
 
     [Fact]
     public void TheFoundations_AreWrittenInTheDocumentsOrder()
     {
-        Assert.Equal(["Belonging", "Well-being", "Engagement", "Expression"], ObservationRules.Foundations.Select(ObservationRules.Describe));
+        Assert.Equal(["Belonging", "Well-being", "Engagement", "Expression"], ObservationRules.OntarioFoundations.Select(ObservationRules.Describe));
         Assert.Equal("Belonging, Expression", ObservationRules.List(LearningFoundation.Expression | LearningFoundation.Belonging));
         Assert.Equal("Belonging, Well-being, Engagement, Expression", ObservationRules.List((LearningFoundation)15));
     }
@@ -36,9 +37,9 @@ public sealed class ObservationRulesTests
     {
         // Milestone 3.1, task 3: an observation counts once for each foundation it shows.
         Assert.Equal("3 observations: Belonging 2, Well-being 0, Engagement 1, Expression 1. 1 shared with the family.",
-            ObservationRules.Summary([LearningFoundation.Belonging, LearningFoundation.Belonging | LearningFoundation.Engagement, LearningFoundation.Expression], 1));
+            ObservationRules.Summary([LearningFoundation.Belonging, LearningFoundation.Belonging | LearningFoundation.Engagement, LearningFoundation.Expression], 1, Provinces.Ontario));
         Assert.Equal("1 observation: Belonging 0, Well-being 1, Engagement 0, Expression 0. 0 shared with the family.",
-            ObservationRules.Summary([LearningFoundation.WellBeing], 0));
+            ObservationRules.Summary([LearningFoundation.WellBeing], 0, Provinces.Ontario));
         Assert.Equal("December 2026", ObservationRules.Month(new DateOnly(2026, 12, 6)));
     }
 

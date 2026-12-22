@@ -3,6 +3,7 @@
 @using System.Globalization
 @using Alaga.Data.Entities
 @using Alaga.Web.Documents
+@using Alaga.Web.Setup
 @inject DocumentService DocumentData
 
 @* Milestone 2.6, task 2. A centre's managers publish the parent handbook and the program statement
@@ -44,11 +45,11 @@ else
         <h2 id="publish-heading">@L["Publish a document"]</h2>
         <p class="muted">
             @L["Families of children at {0} are asked to read it and sign that they did.", view?.CentreName ?? L["the centre"]]
-            @L["Publishing a changed handbook or program statement makes a new version, and families sign again."]
+            @ProvinceTexts.ChangedDocument(view?.Province ?? Provinces.Ontario)
         </p>
         <label for="document-kind">@L["Document"]</label>
         <select id="document-kind" value="@kind" @onchange="ChangeKind" disabled="@busy">
-            @foreach (var k in Enum.GetValues<DocumentKind>())
+            @foreach (var k in DocumentService.KindsIn(view?.Province ?? Provinces.Ontario))
             {
                 <option value="@k">@DocumentService.Describe(k)</option>
             }
@@ -79,7 +80,7 @@ else
     {
         @if (view.Current.Count == 0)
         {
-            <p data-testid="documents-none">@L["{0} hasn't published a parent handbook or program statement yet.", view.CentreName]</p>
+            <p data-testid="documents-none">@ProvinceTexts.NoDocuments(view.Province, view.CentreName)</p>
         }
         @foreach (var document in view.Current)
         {
@@ -181,15 +182,23 @@ else
             status = null;
             problems = [];
             view = await DocumentData.ForCentreAsync(centreId);
+            if (!DocumentService.KindsIn(view.Province).Contains(kind))
+            {
+                Choose(DocumentKind.ParentHandbook);
+            }
         }
     }
 
     private void ChangeKind(ChangeEventArgs e)
     {
-        if (!Enum.TryParse<DocumentKind>(e.Value?.ToString(), out var chosen))
+        if (Enum.TryParse<DocumentKind>(e.Value?.ToString(), out var chosen))
         {
-            return;
+            Choose(chosen);
         }
+    }
+
+    private void Choose(DocumentKind chosen)
+    {
         // The title follows the kind until someone types their own.
         if (string.IsNullOrWhiteSpace(title) || title == DocumentService.Describe(kind))
         {

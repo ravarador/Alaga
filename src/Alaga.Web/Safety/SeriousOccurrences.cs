@@ -92,6 +92,12 @@ public sealed record OccurrenceDetail(
 /// </summary>
 public static class SeriousOccurrenceRules
 {
+    /// <summary>
+    /// Serious occurrences, with their categories, the 24 hours and the posting, are Ontario's. A
+    /// centre elsewhere doesn't keep them: another province has its own list of incidents to report.
+    /// </summary>
+    public static bool AppliesIn(string province) => province == Provinces.Ontario;
+
     /// <summary>s. 38(1)(b): within 24 hours of the licensee or supervisor becoming aware.</summary>
     public static readonly TimeSpan ReportWithin = TimeSpan.FromHours(24);
 
@@ -420,7 +426,10 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
             .ToList();
     }
 
-    /// <summary>A centre's serious occurrences, newest first, or null when the centre isn't the person's to manage.</summary>
+    /// <summary>
+    /// A centre's serious occurrences, newest first, or null when the centre isn't the person's to
+    /// manage or its province has none (<see cref="SeriousOccurrenceRules.AppliesIn"/>).
+    /// </summary>
     public async Task<CentreOccurrences?> ListAsync(Guid centreId, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -634,7 +643,7 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         return new Alaga.Web.Incidents.IncidentPdfFile(content, $"serious-occurrence-notice-{posting.PostedOn:yyyy-MM-dd}.pdf");
     }
 
-    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId);
+    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId, string Province);
 
     private static (DateOnly Today, TimeOnly Now) LocalNow(TimeZoneInfo zone, DateTimeOffset now)
     {
@@ -642,13 +651,14 @@ public sealed class SeriousOccurrenceService(IDbContextFactory<AlagaDbContext> d
         return (DateOnly.FromDateTime(local), new TimeOnly(local.Hour, local.Minute));
     }
 
+    /// <summary>The centre, when it is the person's to manage and in a province with serious occurrences.</summary>
     private async Task<CentreRow?> CentreAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
     {
         var centre = await db.Centres.AsNoTracking()
             .Where(c => c.Id == centreId)
-            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId))
+            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId, c.Province))
             .SingleOrDefaultAsync(cancellationToken);
-        return centre is not null && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
+        return centre is not null && SeriousOccurrenceRules.AppliesIn(centre.Province) && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
     }
 
     private static async Task<IReadOnlyList<(Guid OccurrenceId, OccurrenceStepRow Row)>> StepsAsync(

@@ -58,7 +58,7 @@ public sealed class OrganisationDashboardService(
             lines.Add(new CentreOverview(
                 centre.Id, centre.Name, today, monthStart,
                 enrolled, children.Count - enrolled, rooms.Sum(r => r.LicensedCapacity),
-                ratio, gaps?.Credentials.Sum(c => c.Flagged.Count) ?? 0, gaps?.Count ?? 0));
+                ratio, gaps is null ? 0 : gaps.Credentials.Sum(c => c.Flagged.Count) + gaps.Staffing.Count, gaps?.Count ?? 0));
         }
         return lines;
     }
@@ -89,7 +89,7 @@ public sealed class OrganisationDashboardService(
         var staff = await db.Staff.AsNoTracking().Where(s => s.CentreId == centre.Id && s.Kind != Data.Entities.StaffKind.Other)
             .ToDictionaryAsync(
                 s => s.Id,
-                s => new HistoryAdult(s.FullName, ServerClassroomStore.AdultKindOf(s.Kind), s.Qualification != Data.Entities.StaffQualification.None),
+                s => new HistoryAdult(s.FullName, ServerClassroomStore.AdultKindOf(s.Kind), Data.Entities.StaffQualifications.IsQualified(s.Qualification)),
                 cancellationToken);
         var historyRooms = rooms
             .Select(r => new HistoryRoom(r.Id, r.Name, r.AgeGroup, r.LicensedCapacity,

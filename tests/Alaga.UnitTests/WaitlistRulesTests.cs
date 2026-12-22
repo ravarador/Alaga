@@ -63,13 +63,13 @@ public sealed class WaitlistRulesTests
         {
             Id = Guid.NewGuid(), Province = Provinces.Ontario, Name = "Older", Source = "test",
             EffectiveFrom = new DateOnly(2015, 8, 31), EffectiveTo = new DateOnly(2029, 12, 31),
-            TwoAdultsFromChildren = 6, TwoAdultsFromInfants = 4, AdultsMustBeStaff = false,
+            TwoAdultsFromChildren = 6, TwoAdultsFromInfants = 4, AdultsMustBeStaff = false, OnDutyRules = false,
             ReducedRatios = ReducedRatios.ArrivalDepartureAndRest, SupervisorAllDayBelow = 5, SupervisorHalfDayBelow = 7,
         };
         var newer = new RulePack
         {
             Id = Guid.NewGuid(), Province = Provinces.Ontario, Name = "Newer", Source = "test",
-            EffectiveFrom = new DateOnly(2030, 1, 1), TwoAdultsFromChildren = 6, TwoAdultsFromInfants = 4, AdultsMustBeStaff = false,
+            EffectiveFrom = new DateOnly(2030, 1, 1), TwoAdultsFromChildren = 6, TwoAdultsFromInfants = 4, AdultsMustBeStaff = false, OnDutyRules = false,
             ReducedRatios = ReducedRatios.ArrivalDepartureAndRest, SupervisorAllDayBelow = 5, SupervisorHalfDayBelow = 7,
         };
         var rules = OntarioRules.Ratios2015.Select(r => Copy(r, older)).ToList();

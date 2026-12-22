@@ -167,6 +167,7 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
             ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
             SupervisorAllDayBelow = 5,
             SupervisorHalfDayBelow = 7,
+            OnDutyRules = false,
             RatioRules =
             {
                 new RatioRule
@@ -216,6 +217,7 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
             ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
             SupervisorAllDayBelow = 5,
             SupervisorHalfDayBelow = 7,
+            OnDutyRules = false,
         });
 
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
@@ -277,6 +279,7 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
             ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
             SupervisorAllDayBelow = 5,
             SupervisorHalfDayBelow = 7,
+            OnDutyRules = false,
             RatioRules =
             {
                 new RatioRule
@@ -323,6 +326,7 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
             ReducedRatios = ReducedRatios.RestOnly,
             SupervisorAllDayBelow = allDay,
             SupervisorHalfDayBelow = halfDay,
+            OnDutyRules = false,
             InfantsApartFrom = infants,
             InfantsApartStartsAt = startsAt is { } from ? new TimeOnly(from, 0) : null,
             InfantsApartEndsAt = endsAt is { } until ? new TimeOnly(until, 0) : null,
@@ -357,6 +361,7 @@ public class RoomsAndRatiosDatabaseTests(AspireAppFixture fixture)
             ReducedRatios = ReducedRatios.ArrivalDepartureAndRest,
             SupervisorAllDayBelow = 5,
             SupervisorHalfDayBelow = 7,
+            OnDutyRules = false,
             FamilyMaxChildren = 15,
         });
 

@@ -5,9 +5,9 @@
 @inject ObservationService ObservationData
 
 @* Milestone 3.1, task 4: a room's evidence report. For the month chosen, how many observations of
-   the room's children show each foundation of "How does learning happen?", and the children with
-   none yet, so the room's educators see where its documentation is thin. Observations are logged
-   on the child's page and on the tablet. *@
+   the room's children show each foundation or goal of the province's learning framework, and the
+   children with none yet, so the room's educators see where its documentation is thin.
+   Observations are logged on the child's page and on the tablet. *@
 
 <PageTitle>@L["Observations"] · @Product.Name</PageTitle>
 <h1>@L["Observations"]</h1>
@@ -57,7 +57,7 @@ else
 
             <table class="evidence-foundations" data-testid="evidence-foundations">
                 <thead>
-                    <tr><th scope="col">@L["Foundation"]</th><th scope="col">@L["Observations"]</th></tr>
+                    <tr><th scope="col">@ObservationRules.One(report.Province)</th><th scope="col">@L["Observations"]</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var foundation in report.Foundations)

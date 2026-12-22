@@ -251,10 +251,8 @@ else
 
     <section aria-labelledby="policy-heading">
         <h2 id="policy-heading">@L["Waitlist policy"]</h2>
-        <p class="hint">
-            @L["Ontario requires a written policy that explains how you decide the order of offers from your waitlist, and lets families see their child's place while keeping everyone's details private (O. Reg. 137/15, s. 75.1(2)). Families see this text on the inquiry form and on their waitlist link. Say whether siblings or staff members' children go first, and that being on the waitlist costs nothing."]
-        </p>
-        @if (waitlist is not null && waitlist.Policy is null)
+        <p class="hint" data-testid="policy-hint">@WaitlistRules.PolicyHint(waitlist?.Province ?? "")</p>
+        @if (waitlist is not null && waitlist.Policy is null && WaitlistRules.NeedsPolicy(waitlist.Province))
         {
             <p class="warning" data-testid="no-policy">@L["{0} has no waitlist policy yet.", Current!.Name]</p>
         }

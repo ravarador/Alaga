@@ -6,8 +6,8 @@
 @inject ObservationService ObservationData
 
 @* Milestone 3.1, task 3: a child's portfolio as their family sees it: the observations the centre's
-   staff shared, month by month, newest first, with the foundations of "How does learning happen?"
-   each shows. The other children in an observation aren't named, and its photo shows only when
+   staff shared, month by month, newest first, with the foundations or goals of the province's
+   learning framework each shows. The other children in an observation aren't named, and its photo shows only when
    the family may see it (every child in it has photo consent). Server-rendered and read only. *@
 
 <PageTitle>@(portfolio is null ? L["Portfolio"] : L["{0}'s portfolio", portfolio.ChildName]) · @Product.Name</PageTitle>
@@ -21,7 +21,7 @@
 else
 {
     <h1 data-testid="family-portfolio-heading">@L["{0}'s portfolio", portfolio.FirstName]</h1>
-    <p class="muted">@L["What the centre's educators saw {0} do, and how it shows the four foundations of Ontario's \"How does learning happen?\": belonging, well-being, engagement and expression.", portfolio.FirstName]</p>
+    <p class="muted" data-testid="family-portfolio-about">@ObservationRules.About(portfolio.FirstName, portfolio.Province)</p>
     @if (portfolio.Observations.Count == 0)
     {
         <p data-testid="family-no-observations">@L["The centre hasn't shared any observations of {0} yet.", portfolio.FirstName]</p>

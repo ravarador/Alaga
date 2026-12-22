@@ -178,6 +178,7 @@ public static class RatioGuard
         }
 
         AddWhoCounts(room.Adults, supervisorCounts, own.ParentVolunteersCount, childCount, rules.Province, sources, findings);
+        AddNobodyMayBeAlone(room.Adults, childCount, sources, findings);
 
         var state = findings.Any(f => f.IsBreach) ? RoomState.Over
             : counting < StaffRequired(childCount + 1, ratioStaff, ratioChildren) || childCount + 1 > applied.MaxGroupSize ? RoomState.AtTheLimit
@@ -199,7 +200,7 @@ public static class RatioGuard
     /// </summary>
     /// <param name="infants">Children present in infant groups.</param>
     /// <param name="otherChildren">Every other child present.</param>
-    /// <param name="adultsPresent">The people for whom <see cref="CountsOnPremises"/> is true.</param>
+    /// <param name="adultsPresent">The adults who count, from <see cref="AdultsOnPremises"/>.</param>
     public static PremisesVerdict CheckPremises(int infants, int otherChildren, int adultsPresent, GuardRules rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
@@ -227,8 +228,7 @@ public static class RatioGuard
     /// R6: whether a person is one of the adults on the premises. Ontario: anyone signed in. Alberta:
     /// staff members, whether or not they count toward a ratio, but not volunteers, students who
     /// aren't employees or visiting consultants (Schedule 1, s. 28(1)). A parent volunteer is one in
-    /// preschool care (s. 28(2)). Alaga doesn't know anyone's age, so it can't leave out a staff
-    /// member of 16 or 17 (ratio-spec-alberta A6).
+    /// preschool care (s. 28(2)).
     /// </summary>
     /// <param name="kind">What they are for counting, or null for other staff, such as a cook.</param>
     /// <param name="parentVolunteersCount">Whether every child here is in a group whose parents count (<see cref="GuardRule.ParentVolunteersCount"/>).</param>
@@ -238,6 +238,23 @@ public static class RatioGuard
         return !rules.AdultsMustBeStaff
             || kind is null or AdultKind.Employee or AdultKind.Supervisor or AdultKind.EmployeeStudent
             || (kind == AdultKind.DutyParent && parentVolunteersCount);
+    }
+
+    /// <summary>
+    /// R6: how many adults on the premises the people here make. Ontario: everyone signed in. Alberta:
+    /// the staff members (<see cref="CountsOnPremises"/>) who are 18 or older. In preschool care the two
+    /// needed are staff members "at least one of whom is an adult" (Schedule 1, s. 28(1)(c)), so while
+    /// every child here is in preschool care, one adult lets the staff under 18 count too.
+    /// </summary>
+    /// <param name="people">Each person here: what they are for counting (null for other staff, such as a cook), and whether they are 18 or older.</param>
+    /// <param name="preschoolCareOnly">Whether every child here is in a group whose parents count (<see cref="GuardRule.ParentVolunteersCount"/>).</param>
+    public static int AdultsOnPremises(IEnumerable<(AdultKind? Kind, bool IsAdult)> people, bool preschoolCareOnly, GuardRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(people);
+        ArgumentNullException.ThrowIfNull(rules);
+        var counting = people.Where(p => CountsOnPremises(p.Kind, preschoolCareOnly, rules)).ToList();
+        var adults = counting.Count(p => p.IsAdult);
+        return !rules.AdultsMustBeStaff || (preschoolCareOnly && adults > 0) ? counting.Count : adults;
     }
 
     /// <summary>
@@ -532,6 +549,27 @@ public static class RatioGuard
                 "R3",
                 Words.Of("Children are left with only a volunteer or a student who isn't an employee."),
                 "O. Reg. 137/15, s. 11(1)."));
+        }
+    }
+
+    /// <summary>
+    /// A note when everyone signed in to a room with children is someone who may not be alone with
+    /// them (Alberta: <see cref="AdultInRoom.MayBeAlone"/>). A note and not a breach: the rule is about
+    /// care without "regular monitoring, support, and guidance" from someone on duty (the licensing
+    /// handbook, "Unsupervised access to children"), which a tablet can't see. It doesn't say why: the
+    /// tablet is in the room, and the reason is on the person's page in the office.
+    /// </summary>
+    private static void AddNobodyMayBeAlone(IReadOnlyList<AdultInRoom> adults, int childCount, RatioSources sources, List<Finding> findings)
+    {
+        if (childCount > 0 && adults.Count > 0 && adults.All(a => !a.MayBeAlone))
+        {
+            findings.Add(new Finding(
+                "R11",
+                adults.Count == 1
+                    ? Words.Of("{0} may not be alone with the children yet: another staff member has to supervise this room too.", adults[0].Name)
+                    : Words.Of("None of the {0} people signed in may be alone with the children yet: another staff member has to supervise this room too.", adults.Count),
+                sources.Alone,
+                IsBreach: false));
         }
     }
 

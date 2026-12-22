@@ -6,8 +6,8 @@
 @inject PlannerService PlannerData
 
 @* Milestone 3.2, task 1: the weekly planner. The room's educators plan its activities day by day,
-   Monday to Friday, with the foundations of "How does learning happen?" each means to support.
-   It opens on next week, as planning is done ahead. Task 2: on its day, an activity is marked
+   Monday to Friday, with the foundations or goals of the province's learning framework each means
+   to support. It opens on next week, as planning is done ahead. Task 2: on its day, an activity is marked
    done with the children who took part, and goes into each one's daily report. *@
 
 <PageTitle>@L["Planner"] · @Product.Name</PageTitle>
@@ -61,7 +61,7 @@ else
                             {
                                 <li data-testid="planned-activity">
                                     <strong data-testid="planned-activity-title">@activity.Title</strong>
-                                    @foreach (var foundation in ObservationRules.Foundations.Where(f => activity.Foundations.HasFlag(f)))
+                                    @foreach (var foundation in ObservationRules.In(activity.Foundations))
                                     {
                                         <span class="foundation" data-testid="planned-activity-foundation">@ObservationRules.Describe(foundation)</span>
                                     }
@@ -131,9 +131,9 @@ else
                 <input id="planner-title" maxlength="@PlannedActivity.MaxTitleLength" value="@title" @onchange="e => title = e.Value?.ToString()" disabled="@busy" />
                 <label for="planner-description">@L["Description"] <span class="optional">@L["(optional)"]</span></label>
                 <textarea id="planner-description" rows="2" maxlength="@PlannedActivity.MaxDescriptionLength" value="@description" @onchange="e => description = e.Value?.ToString()" disabled="@busy"></textarea>
-                <span class="label">@L["Foundations it supports"] <span class="optional">@L["(optional)"]</span></span>
+                <span class="label">@ObservationRules.SupportsLabel(week.Province) <span class="optional">@L["(optional)"]</span></span>
                 <div class="radios">
-                    @foreach (var foundation in ObservationRules.Foundations)
+                    @foreach (var foundation in ObservationRules.For(week.Province))
                     {
                         <label class="check"><input type="checkbox" checked="@foundations.HasFlag(foundation)" @onchange="e => Toggle(foundation, e.Value is true)" disabled="@busy" /> @ObservationRules.Describe(foundation)</label>
                     }

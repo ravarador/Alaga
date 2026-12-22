@@ -49,13 +49,13 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
     {
         // Alberta plan, task 4: a copy from before then has none of the rules that differ by province.
         var rules = JsonSerializer.SerializeToNode(FullDay().Rules, Json)!.AsObject();
-        foreach (var added in new[] { "province", "reducedRatios", "supervisorAllDayBelow", "supervisorHalfDayBelow", "infantsApart" })
+        foreach (var added in new[] { "province", "reducedRatios", "supervisorAllDayBelow", "supervisorHalfDayBelow", "infantsApart", "onDutyRules" })
         {
             Assert.True(rules.Remove(added), added);
         }
         foreach (var rule in rules["rules"]!.AsArray())
         {
-            foreach (var added in new[] { "mixedAges", "supervisorAlwaysCounts", "parentVolunteersCount" })
+            foreach (var added in new[] { "mixedAges", "supervisorAlwaysCounts", "parentVolunteersCount", "qualifiedFrom", "qualifiedUntil" })
             {
                 Assert.True(rule!.AsObject().Remove(added), added);
             }
@@ -65,6 +65,19 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
 
         Assert.Equal(JsonSerializer.Serialize(FullDay().Rules, Json), JsonSerializer.Serialize(read, Json));
         Assert.Equal((Provinces.Ontario, MixedAges.OwnWithApproval, true), (read.Province, read.For(AgeGroup.Toddler).MixedAges, read.For(AgeGroup.Toddler).ParentVolunteersCount));
+    }
+
+    [Fact]
+    public void StaffKeptByAnOlderVersionOfTheApp_AreAdultsWhoMayBeAlone()
+    {
+        // Alberta plan, task 7: the copy says nothing of either until the next day is fetched.
+        var staff = JsonSerializer.SerializeToNode(FullDay().Staff[0] with { IsAdult = false, MayBeAlone = false }, Json)!.AsObject();
+        Assert.True(staff.Remove("isAdult"));
+        Assert.True(staff.Remove("mayBeAlone"));
+
+        var read = staff.Deserialize<ClassroomStaff>(Json)!;
+
+        Assert.Equal((true, true, "Grace Mensah"), (read.IsAdult, read.MayBeAlone, read.Name));
     }
 
     [Fact]

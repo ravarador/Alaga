@@ -28,14 +28,14 @@ public sealed record ObservationRow(
 
 /// <summary>What the child's page needs to log an observation and list them.</summary>
 public sealed record ChildObservations(
-    Guid ChildId, string ChildName, DateOnly Today, IReadOnlyList<ObservationChildChoice> Classmates,
+    Guid ChildId, string ChildName, string Province, DateOnly Today, IReadOnlyList<ObservationChildChoice> Classmates,
     IReadOnlyList<ObservationPhotoChoice> Photos, IReadOnlyList<ObservationRow> Observations);
 
 /// <summary>A shared observation as the child's family sees it, with the foundations written out, and its photo when they may see it.</summary>
 public sealed record FamilyObservation(Guid Id, DateOnly ObservedOn, string Text, IReadOnlyList<string> Foundations, string? PhotoUrl);
 
-/// <summary>A child's portfolio on their family's pages: the observations staff shared, newest first.</summary>
-public sealed record FamilyPortfolio(Guid ChildId, string ChildName, string FirstName, IReadOnlyList<FamilyObservation> Observations);
+/// <summary>A child's portfolio on their family's pages: the observations staff shared, newest first, and the province of the child's centre.</summary>
+public sealed record FamilyPortfolio(Guid ChildId, string ChildName, string FirstName, string Province, IReadOnlyList<FamilyObservation> Observations);
 
 /// <summary>An observation to log.</summary>
 public sealed record ObservationInput(
@@ -43,8 +43,9 @@ public sealed record ObservationInput(
 
 /// <summary>
 /// Observations (Milestone 3.1, task 1). The centre's staff (educators, directors and above) log
-/// what they saw one or more children do, tagged to the foundations of "How does learning happen?",
-/// with an optional photo of those children; they choose whether the families see it.
+/// what they saw one or more children do, tagged to the foundations or goals of the province's
+/// learning framework (<see cref="ObservationRules.For"/>), with an optional photo of those
+/// children; they choose whether the families see it.
 /// </summary>
 public sealed class ObservationService(
     IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, PhotoLinks photoLinks,
@@ -52,16 +53,15 @@ public sealed class ObservationService(
 {
     public const string NotFound = "That child wasn't found.";
 
-    /// <summary>The day at the centre now, in its own time zone.</summary>
-    private async Task<DateOnly> TodayAtAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken) =>
-        DayAt(time.GetUtcNow(), await ZoneOfAsync(db, centreId, cancellationToken));
+    /// <summary>The day at the centre now, in its own time zone, and the centre's province.</summary>
+    private async Task<(DateOnly Today, string Province)> TodayAtAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
+    {
+        var centre = await db.Centres.AsNoTracking().Where(c => c.Id == centreId).Select(c => new { c.TimeZoneId, c.Province }).SingleAsync(cancellationToken);
+        return (DayAt(time.GetUtcNow(), CentreTime.Zone(centre.TimeZoneId)), centre.Province);
+    }
 
     private static DateOnly DayAt(DateTimeOffset instant, TimeZoneInfo zone) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime);
-
-    private static async Task<TimeZoneInfo> ZoneOfAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken) =>
-        CentreTime.Zone(
-            await db.Centres.AsNoTracking().Where(c => c.Id == centreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken));
 
     /// <summary>A child's observations and what is needed to log one, or null when the person can't see the child.</summary>
     public async Task<ChildObservations?> ForChildAsync(Guid childId, CancellationToken cancellationToken = default)
@@ -93,8 +93,9 @@ public sealed class ObservationService(
         var names = await db.Children.AsNoTracking().Where(c => otherIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => c.FirstName + " " + c.LastName, cancellationToken);
         var user = currentUser.User;
+        var (today, province) = await TodayAtAsync(db, child.CentreId, cancellationToken);
         return new ChildObservations(
-            child.Id, child.DisplayName, await TodayAtAsync(db, child.CentreId, cancellationToken), classmates,
+            child.Id, child.DisplayName, province, today, classmates,
             photos.Select(p => new ObservationPhotoChoice(p.Id, photoLinks.For(user, child.OrganisationId, p.Id), p.TakenAtUtc, p.Caption)).ToList(),
             observations.Select(o => new ObservationRow(
                 o.Id, o.ObservedOn, o.Text, o.Foundations,
@@ -119,7 +120,8 @@ public sealed class ObservationService(
         {
             return [Words.Of(NotFound)];
         }
-        var problems = ObservationRules.Check(input.ObservedOn, input.Text, input.Foundations, await TodayAtAsync(db, centreIds[0], cancellationToken)).ToList();
+        var (today, province) = await TodayAtAsync(db, centreIds[0], cancellationToken);
+        var problems = ObservationRules.Check(input.ObservedOn, input.Text, input.Foundations, today, province).ToList();
         if (input.PhotoId is { } photoId
             && !await db.PhotoTags.AnyAsync(t => t.PhotoId == photoId && childIds.Contains(t.ChildId) && t.Photo.CentreId == centreIds[0], cancellationToken))
         {
@@ -195,7 +197,7 @@ public sealed class ObservationService(
         }
         var zone = CentreTime.Zone(centre.TimeZoneId);
         var day = DayAt(record.ObservedAtUtc, zone);
-        var problems = ObservationRules.Check(day, record.Text, record.Foundations, DayAt(now + AttendanceService.MaxClockAhead, zone));
+        var problems = ObservationRules.Check(day, record.Text, record.Foundations, DayAt(now + AttendanceService.MaxClockAhead, zone), centre.Province);
         if (problems.Count > 0)
         {
             return string.Join(" ", problems);
@@ -304,11 +306,12 @@ public sealed class ObservationService(
         var tags = (await db.PhotoTags.AsNoTracking().Where(t => photoIds.Contains(t.PhotoId)).Select(t => new { t.PhotoId, t.ChildId }).ToListAsync(cancellationToken))
             .ToLookup(t => t.PhotoId, t => t.ChildId);
         var withConsent = await PhotoConsents.GivenAsync(db, tags.SelectMany(t => t).Distinct().ToList(), cancellationToken);
+        var province = await db.Centres.AsNoTracking().Where(c => c.Id == link.Child.CentreId).Select(c => c.Province).SingleAsync(cancellationToken);
         var user = currentUser.User;
         return new FamilyPortfolio(
-            childId, link.Child.DisplayName, string.IsNullOrWhiteSpace(link.Child.PreferredName) ? link.Child.FirstName : link.Child.PreferredName,
+            childId, link.Child.DisplayName, string.IsNullOrWhiteSpace(link.Child.PreferredName) ? link.Child.FirstName : link.Child.PreferredName, province,
             observations.Select(o => new FamilyObservation(
-                o.Id, o.ObservedOn, o.Text, ObservationRules.Foundations.Where(f => o.Foundations.HasFlag(f)).Select(ObservationRules.Describe).ToList(),
+                o.Id, o.ObservedOn, o.Text, ObservationRules.In(o.Foundations).Select(ObservationRules.Describe).ToList(),
                 o.PhotoId is { } photoId && PhotoSharing.IsSharedWithFamilyOf(childId, tags[photoId].ToList(), withConsent)
                     ? photoLinks.For(user, o.OrganisationId, photoId)
                     : null)).ToList());
@@ -343,7 +346,7 @@ public sealed class ObservationService(
         {
             return null;
         }
-        var today = await TodayAtAsync(db, room.CentreId, cancellationToken);
+        var (today, province) = await TodayAtAsync(db, room.CentreId, cancellationToken);
         var first = RoomEvidence.MonthOf(month ?? today);
         var next = first.AddMonths(1);
         var children = (await db.Children.AsNoTracking()
@@ -358,8 +361,8 @@ public sealed class ObservationService(
             .Select(o => new { o.ObservedOn, o.Foundations, ChildIds = o.Children.Select(l => l.ChildId).ToList() })
             .ToListAsync(cancellationToken);
         var (total, foundations, perChild) = RoomEvidence.Count(
-            first, children, observations.Select(o => new EvidenceObservation(o.ObservedOn, o.Foundations, o.ChildIds)));
-        return new RoomEvidenceReport(room.Id, room.Name, room.CentreName, first, today, total, foundations, perChild);
+            first, children, observations.Select(o => new EvidenceObservation(o.ObservedOn, o.Foundations, o.ChildIds)), province);
+        return new RoomEvidenceReport(room.Id, room.Name, room.CentreName, province, first, today, total, foundations, perChild);
     }
 
     /// <summary>The path of a child's portfolio on their family's pages.</summary>

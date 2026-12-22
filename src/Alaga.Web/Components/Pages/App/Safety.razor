@@ -182,7 +182,7 @@ else
 
     @if (drills is not null)
     {
-        @* Task 4: the drill log, and where the required drills stand (O. Reg. 137/15, s. 68). *@
+        @* Task 4: the drill log, and where the drills the province requires stand. *@
         <section aria-labelledby="drills-heading" data-testid="safety-drills">
             <h2 id="drills-heading">@L["Drills and tests"]</h2>
             <ul class="drill-statuses">
@@ -254,7 +254,7 @@ else
             </div>
 
             <h3>@L["The log"]</h3>
-            <p class="optional">@L["Records of fire drills and of fire alarm and equipment tests are to be kept at least 12 months (O. Reg. 137/15, s. 68(1)(e)). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record."]</p>
+            <p class="optional" data-testid="safety-drill-keeping">@drills.Keeping</p>
             @if (drills.Drills.Count == 0)
             {
                 <p class="muted" data-testid="safety-no-drills">@L["None recorded."]</p>

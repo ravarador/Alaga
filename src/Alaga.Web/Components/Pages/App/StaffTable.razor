@@ -16,16 +16,22 @@
         {
             <tr data-testid="staff-row">
                 <td><a href="@($"/app/staff/{row.Id}")" data-testid="staff-name">@row.FullName</a></td>
-                <td>@StaffService.KindText(row.Kind)</td>
-                <td>@(StaffService.CountsTowardRatios(row.Kind) ? L["Yes"] : Words.Of("[yes or no] No"))</td>
+                <td data-testid="staff-kind-text">
+                    @StaffService.KindText(row.Kind, Province)
+                    @if (row.StandsInForSupervisor)
+                    {
+                        <span class="muted"> · @L["Takes the supervisor's place"]</span>
+                    }
+                </td>
+                <td>@StaffService.CountsText(row.Kind, Province)</td>
                 <td data-testid="staff-qualification">
                     @if (row.Qualification == StaffQualification.None)
                     {
-                        <span class="muted">@L["Not qualified"]</span>
+                        <span class="muted">@StaffService.QualificationText(row.Qualification, Province)</span>
                     }
                     else
                     {
-                        <span class="qualified">✓ @StaffService.QualificationText(row.Qualification)</span>
+                        <span class="qualified">✓ @StaffService.QualificationText(row.Qualification, Province)</span>
                         @if (row.QualificationReference is not null)
                         {
                             <span class="muted"> · @row.QualificationReference</span>
@@ -69,6 +75,9 @@
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<StaffRow> Rows { get; set; } = [];
+
+    /// <summary>The centre's province, which names the kinds of staff and the qualifications.</summary>
+    [Parameter, EditorRequired] public string Province { get; set; } = "";
 
     [Parameter, EditorRequired] public EventCallback<StaffRow> OnChange { get; set; }
 

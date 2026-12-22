@@ -208,7 +208,7 @@ else
     </section>
 
     <section aria-labelledby="immunization-heading" data-testid="child-immunization">
-        @* Milestone 2.6, task 3: O. Reg. 137/15, s. 35. *@
+        @* Milestone 2.6, task 3: O. Reg. 137/15, s. 35 in Ontario; elsewhere a record only (ImmunizationRules). *@
         <h2 id="immunization-heading">@L["Immunization"]</h2>
         @if (child.Immunization is { } immunization)
         {
@@ -230,29 +230,35 @@ else
         {
             <h3>@L["Record what the centre received"]</h3>
             <div class="record-form" data-testid="immunization-form">
-                <label for="immunization-status">@L["What the centre received"]</label>
-                <select id="immunization-status" value="@immunizationStatus" @onchange="ChangeImmunizationStatus" disabled="@busy">
-                    @foreach (var option in Enum.GetValues<Alaga.Data.Entities.ImmunizationStatus>())
-                    {
-                        <option value="@option">@ImmunizationRules.Describe(option)</option>
-                    }
-                </select>
+                @if (ImmunizationRules.StatusesIn(child.Province) is { Count: > 1 } statuses)
+                {
+                    <label for="immunization-status">@L["What the centre received"]</label>
+                    <select id="immunization-status" value="@immunizationStatus" @onchange="ChangeImmunizationStatus" disabled="@busy">
+                        @foreach (var option in statuses)
+                        {
+                            <option value="@option">@ImmunizationRules.Describe(option)</option>
+                        }
+                    </select>
+                }
                 <label for="immunization-received">@L["Day received"]</label>
                 <input id="immunization-received" type="date" value="@DateText(immunizationReceived)" @onchange="e => immunizationReceived = ParseDate(e.Value)" disabled="@busy" />
-                @if (immunizationStatus == Alaga.Data.Entities.ImmunizationStatus.Record)
+                @if (ImmunizationRules.IsRequired(child.Province))
                 {
-                    <label for="immunization-due">@L["Updated record due"] <span class="optional">@L["(the child's next vaccines; empty if none before school)"]</span></label>
-                    <input id="immunization-due" type="date" value="@DateText(immunizationDue)" @onchange="e => immunizationDue = ParseDate(e.Value)" disabled="@busy" />
-                    @if (ImmunizationRules.SuggestedNextDue(child.DateOfBirth, immunizationReceived ?? child.Today) is { } suggested && suggested != immunizationDue)
+                    @if (immunizationStatus == Alaga.Data.Entities.ImmunizationStatus.Record)
                     {
-                        <p class="optional">
-                            <button type="button" class="link" @onclick="() => immunizationDue = suggested" disabled="@busy" data-testid="immunization-suggest">@L["Use {0}", Dates.Format(suggested, "MMMM d, yyyy")]</button>@L[", the next visit on Ontario's routine schedule for {0}'s age. Check it against the record.", child.DisplayName]
-                        </p>
+                        <label for="immunization-due">@L["Updated record due"] <span class="optional">@L["(the child's next vaccines; empty if none before school)"]</span></label>
+                        <input id="immunization-due" type="date" value="@DateText(immunizationDue)" @onchange="e => immunizationDue = ParseDate(e.Value)" disabled="@busy" />
+                        @if (ImmunizationRules.SuggestedNextDue(child.DateOfBirth, immunizationReceived ?? child.Today) is { } suggested && suggested != immunizationDue)
+                        {
+                            <p class="optional">
+                                <button type="button" class="link" @onclick="() => immunizationDue = suggested" disabled="@busy" data-testid="immunization-suggest">@L["Use {0}", Dates.Format(suggested, "MMMM d, yyyy")]</button>@L[", the next visit on Ontario's routine schedule for {0}'s age. Check it against the record.", child.DisplayName]
+                            </p>
+                        }
                     }
-                }
-                else if (immunizationStatus != Alaga.Data.Entities.ImmunizationStatus.AttendsSchool)
-                {
-                    <p class="optional">@L["Keep the signed form in the child's file."]</p>
+                    else if (immunizationStatus != Alaga.Data.Entities.ImmunizationStatus.AttendsSchool)
+                    {
+                        <p class="optional">@L["Keep the signed form in the child's file."]</p>
+                    }
                 }
                 <label for="immunization-note">@L["Immunization note"] <span class="optional">@L["(optional)"]</span></label>
                 <input id="immunization-note" value="@immunizationNote" @onchange="e => immunizationNote = e.Value?.ToString()" maxlength="@Alaga.Data.Entities.ImmunizationRecord.MaxNoteLength" disabled="@busy" />
@@ -279,9 +285,9 @@ else
     @if (observations is not null)
     {
         <section aria-labelledby="observations-heading" data-testid="child-observations">
-            @* Milestone 3.1, task 1: observations tagged to How Does Learning Happen?. Task 3: they
-               make the child's portfolio, month by month, with how many show each foundation; the
-               family sees the shared ones on their own page. *@
+            @* Milestone 3.1, task 1: observations tagged to the province's learning framework. Task 3:
+               they make the child's portfolio, month by month, with how many show each foundation or
+               goal; the family sees the shared ones on their own page. *@
             <h2 id="observations-heading">@L["Observations and portfolio"]</h2>
             @if (observations.Observations.Count == 0)
             {
@@ -289,7 +295,7 @@ else
             }
             else
             {
-                <p data-testid="portfolio-summary">@Alaga.Shared.Observations.ObservationRules.Summary(observations.Observations.Select(o => o.Foundations).ToList(), observations.Observations.Count(o => o.SharedWithFamily))</p>
+                <p data-testid="portfolio-summary">@Alaga.Shared.Observations.ObservationRules.Summary(observations.Observations.Select(o => o.Foundations).ToList(), observations.Observations.Count(o => o.SharedWithFamily), observations.Province)</p>
             }
             @foreach (var month in observations.Observations.GroupBy(o => new DateOnly(o.ObservedOn.Year, o.ObservedOn.Month, 1)))
             {
@@ -300,7 +306,7 @@ else
                         <li class="observation" data-testid="observation">
                             <p class="heading">
                                 <strong>@Alaga.Web.Observations.ObservationService.Day(row.ObservedOn)</strong>
-                                @foreach (var foundation in Alaga.Shared.Observations.ObservationRules.Foundations.Where(f => row.Foundations.HasFlag(f)))
+                                @foreach (var foundation in Alaga.Shared.Observations.ObservationRules.In(row.Foundations))
                                 {
                                     <span class="foundation" data-testid="observation-foundation">@Alaga.Shared.Observations.ObservationRules.Describe(foundation)</span>
                                 }
@@ -330,9 +336,15 @@ else
                 <input id="observation-day" type="date" value="@DateText(observationDay ?? observations.Today)" max="@DateText(observations.Today)" @onchange="e => observationDay = ParseDate(e.Value)" disabled="@busy" />
                 <label for="observation-text">@L["What you saw"]</label>
                 <textarea id="observation-text" rows="3" maxlength="@Observation.MaxTextLength" value="@observationText" @onchange="e => observationText = e.Value?.ToString()" disabled="@busy"></textarea>
-                <span class="label">@L["Foundations it shows"]</span>
+                <span class="label">
+                    @Alaga.Shared.Observations.ObservationRules.ShowsLabel(observations.Province)
+                    @if (!Alaga.Shared.Observations.ObservationRules.NeedsOne(observations.Province))
+                    {
+                        <span class="optional">@L["(optional)"]</span>
+                    }
+                </span>
                 <div class="radios">
-                    @foreach (var foundation in Alaga.Shared.Observations.ObservationRules.Foundations)
+                    @foreach (var foundation in Alaga.Shared.Observations.ObservationRules.For(observations.Province))
                     {
                         <label class="check"><input type="checkbox" checked="@observationFoundations.HasFlag(foundation)" @onchange="e => ToggleFoundation(foundation, e.Value is true)" disabled="@busy" /> @Alaga.Shared.Observations.ObservationRules.Describe(foundation)</label>
                     }

@@ -14,7 +14,8 @@ public static class GuardRuleBook
             rule.Staff, rule.Children, rule.MaxGroupSize,
             rule.QualifiedStaff, rule.QualifiedStaffOf,
             rule.ReducedStaff, rule.ReducedChildren, rule.MixedAgePercent,
-            rule.MixedAges, rule.SupervisorAlwaysCounts, rule.ParentVolunteersCount);
+            rule.MixedAges, rule.SupervisorAlwaysCounts, rule.ParentVolunteersCount,
+            rule.QualifiedStartsAt, rule.QualifiedEndsAt);
     }
 
     /// <summary>The guard's rules from a pack and its ratio rules.</summary>
@@ -35,6 +36,7 @@ public static class GuardRuleBook
             : null;
         return new GuardRules(
             ratioRules.Select(ToGuardRule).ToList(), pack.TwoAdultsFromChildren, pack.TwoAdultsFromInfants, family,
-            pack.Province, pack.ReducedRatios, pack.SupervisorAllDayBelow, pack.SupervisorHalfDayBelow, infantsApart, pack.AdultsMustBeStaff);
+            pack.Province, pack.ReducedRatios, pack.SupervisorAllDayBelow, pack.SupervisorHalfDayBelow, infantsApart, pack.AdultsMustBeStaff,
+            pack.OnDutyRules);
     }
 }

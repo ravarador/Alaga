@@ -180,6 +180,119 @@ public class ScheduleCheckTests
             ScheduleCheck.Check(Monday, SevenToSix, rooms, Twos(12), shifts, Alberta).Rooms[0].Hours;
     }
 
+    // ---- Who must be on duty, in Alberta (Alberta plan, task 7) ----
+
+    private static CheckShift Duty(string name, CheckRoom? room, string starts, string ends, StaffKind kind = StaffKind.Employee,
+        bool level2 = false, bool firstAid = false, bool supervises = false, bool adult = true) =>
+        Shift(name, room, starts, ends, kind) with { IsQualified = level2, HasFirstAid = firstAid, Supervises = supervises, IsAdult = adult };
+
+    [Fact]
+    public void InAlberta_ADayChecksWhoIsOnDuty_HourByHour()
+    {
+        // Twelve twos from 7:00 to 16:00. Priya supervises and has first aid, but comes at 9:00;
+        // Liam takes her place from 8:00. Grace, the only one at Level 2 in the room, leaves at 15:00.
+        CheckShift[] shifts =
+        [
+            Duty("Grace", Poplar, "07:00", "15:00", level2: true),
+            Duty("Liam", Poplar, "08:00", "16:00", supervises: true),
+            Duty("Kai", Poplar, "07:00", "16:00"),
+            Duty("Priya", null, "09:00", "16:00", StaffKind.Supervisor, level2: true, firstAid: true, supervises: true),
+        ];
+
+        var day = ScheduleCheck.Check(Monday, SevenToSix, [Poplar], Twos(12), shifts, Alberta);
+
+        Assert.Equal(["Daycare: Level 2 or higher", "Supervisor, or someone in their place", "First aid"], day.Staffing.Select(s => s.Name));
+        // From 7:00: "-" is an hour the rule doesn't apply to: Daycare's share runs from 8:30 to 4:30,
+        // and the children leave at 16:00. In the 8 AM hour it is 1 of 3 from 8:30.
+        Assert.Equal("- 1/1 1/1 1/1 1/1 1/1 1/1 1/1 0/1! - -", Hours(day.Staffing[0]));
+        Assert.Equal("0/1! 1/1 2/1 2/1 2/1 2/1 2/1 2/1 2/1 - -", Hours(day.Staffing[1]));
+        Assert.Equal("0/1! 0/1! 1/1 1/1 1/1 1/1 1/1 1/1 1/1 - -", Hours(day.Staffing[2]));
+
+        // Hours in a row with the same problem are one stretch.
+        Assert.Equal(
+            [
+                (new TimeOnly(7, 0), new TimeOnly(8, 0), "Neither the program supervisor nor anyone designated to take their place is on duty. Alta. Reg. 143/2008, Schedule 1, s. 26(1) to (4)."),
+                (new TimeOnly(7, 0), new TimeOnly(9, 0), "No staff member with a valid first aid certificate on file is on duty. Alta. Reg. 143/2008, Schedule 1, s. 25(3)."),
+                (new TimeOnly(15, 0), new TimeOnly(16, 0), "Daycare has 0 of its 2 staff on duty at Level 2 or higher, and needs 1 (one in 3, from 8:30 AM to 4:30 PM). Alta. Reg. 143/2008, Schedule 1, s. 30(a)."),
+            ],
+            day.StaffingGaps.Select(g => (g.From, g.To, g.Problem)));
+        Assert.True(day.Breaks);
+
+        // With no children expected nobody has to be there.
+        var empty = ScheduleCheck.Check(Monday, SevenToSix, [Poplar], [], shifts, Alberta);
+        Assert.All(empty.Staffing, s => Assert.All(s.Hours, Assert.Null));
+        Assert.Empty(empty.StaffingGaps);
+        // And Ontario's schedule has no such rows.
+        Assert.Empty(ScheduleCheck.Check(Monday, SevenToSix, [Bees], [Toddler("Maya", "08:00", "16:00")], [Shift("Grace", Bees, "08:00", "16:00")], Ontario).Staffing);
+
+        static string Hours(StaffingDayCheck check) => string.Join(' ', check.Hours.Select(h => h is null ? "-" : $"{h.Have}/{h.Needed}{(h.Breaks ? "!" : "")}"));
+    }
+
+    [Fact]
+    public void InAlberta_ThePeopleWhoCountTowardTheRatio_AreTheOnesInTheShare()
+    {
+        // A preschool-care room and an out-of-school room, each with its own share, one in four.
+        var foxes = new CheckRoom(Guid.NewGuid(), "Foxes", AgeGroup.PreschoolCare3YearsAndOlder, 24, null);
+        var afterSchool = new CheckRoom(Guid.NewGuid(), "After school", AgeGroup.OutOfSchoolCare, 30, null);
+        CheckChild[] children = [Child("Fox", foxes, Monday.AddMonths(-40), "09:00", "12:00"), Child("Big", afterSchool, Monday.AddMonths(-90), "15:00", "17:00")];
+        CheckShift[] shifts =
+        [
+            Duty("Grace", foxes, "09:00", "12:00"),
+            Duty("Pat", foxes, "09:00", "12:00", StaffKind.DutyParent),
+            Duty("Vera", foxes, "09:00", "12:00", StaffKind.StudentOrVolunteer, level2: true),
+            Duty("Priya", afterSchool, "15:00", "17:00", StaffKind.Supervisor, level2: true, supervises: true),
+        ];
+
+        var day = ScheduleCheck.Check(Monday, new ProgramDay(new TimeOnly(9, 0), new TimeOnly(17, 0)), [foxes, afterSchool], children, shifts, Alberta);
+
+        Assert.Equal(["Out-of-school care: Level 2 or higher", "Preschool care: Level 2 or higher", "Supervisor, or someone in their place", "First aid"], day.Staffing.Select(s => s.Name));
+        // The volunteer's level doesn't help, and the parent isn't one of the staff.
+        Assert.Equal((0, 1), day.Staffing[1].Hours[0] is { } nine ? (nine.Have, nine.Needed) : default);
+        // The supervisor counts toward the out-of-school ratio, so is one of its staff.
+        Assert.Equal((1, 1), day.Staffing[0].Hours[6] is { } three ? (three.Have, three.Needed) : default);
+        // Only the preschool-care child is there in the morning: no supervisor has to be.
+        Assert.Null(day.Staffing[2].Hours[0]);
+        Assert.False(day.Staffing[2].Hours[6]!.Breaks);
+    }
+
+    [Fact]
+    public void InAlberta_SomeoneUnder18_AddsARow_AndIsntOneOfTheTwoAdults()
+    {
+        CheckShift[] shifts =
+        [
+            Duty("Grace", Poplar, "07:00", "16:00", level2: true, firstAid: true, supervises: true),
+            Duty("Kai", Poplar, "07:00", "16:00", adult: false),
+            Duty("Noor", Poplar, "07:00", "08:00", adult: false),
+        ];
+
+        var day = ScheduleCheck.Check(Monday, SevenToSix, [Poplar], Twos(7), shifts, Alberta);
+
+        var row = day.Staffing.Single(s => s.Name == "An adult at Level 2 or higher for each person under 18");
+        Assert.Equal(["1/2", "1/1"], row.Hours.Take(2).Select(h => $"{h!.Have}/{h.Needed}"));
+        Assert.Equal((7, 1, 2, true), day.Premises[1] is { } hour ? (hour.Children, hour.CountingStaff, hour.StaffRequired, hour.Breaks) : default);
+        // The ratio itself is met: a primary staff member is 16 or older (s. 1).
+        Assert.DoesNotContain(day.Rooms.Single().Hours, h => h.Breaks);
+    }
+
+    [Fact]
+    public void InAlberta_WhoIsMissing_ReadsInFrench()
+    {
+        var (names, gaps) = Languages.In(Languages.French, () =>
+        {
+            var day = ScheduleCheck.Check(Monday, SevenToSix, [Poplar], Twos(3), [Duty("Kai", Poplar, "07:00", "16:00", level2: true, adult: false)], Alberta);
+            return (day.Staffing.Select(s => s.Name).ToList(), day.StaffingGaps.Select(g => g.Problem).ToList());
+        });
+
+        Assert.Equal(["Garderie : niveau 2 ou plus", "Personne superviseure, ou quelqu'un qui la remplace", "Secourisme", "Un adulte de niveau 2 ou plus pour chaque personne de moins de 18 ans"], names);
+        Assert.Equal(
+            [
+                "Ni la personne superviseure du programme ni quelqu'un désigné pour la remplacer n'est en service. Alta. Reg. 143/2008, Schedule 1, s. 26(1) to (4).",
+                "Aucun membre du personnel ayant un certificat de secourisme valide au dossier n'est en service. Alta. Reg. 143/2008, Schedule 1, s. 25(3).",
+                "Une personne de moins de 18 ans est en service, sans adulte de niveau 2 ou plus pour la superviser. Alta. Reg. 143/2008, Schedule 1, s. 25(1.1) and (1.2).",
+            ],
+            gaps);
+    }
+
     // ---- In French (Milestone 4.4, task 5c) ----
 
     [Fact]

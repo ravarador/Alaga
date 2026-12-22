@@ -7,7 +7,9 @@
 
 @* Milestone 3.3, task 1: a staff member's credentials. RECE registration, first aid with infant
    and child CPR, the vulnerable sector check and offence declarations, with where each stands
-   under O. Reg. 137/15 (ss. 54, 58, 60 and 62). Managers only, as for the rest of the Staff area. *@
+   under O. Reg. 137/15 (ss. 54, 58, 60 and 62). In an Alberta centre, their certificate, first aid
+   and record check, under Alta. Reg. 143/2008 (AlbertaStaffRules). Managers only, as for the rest
+   of the Staff area. *@
 
 <PageTitle>@(member?.FullName ?? L["Staff member"]) · @Product.Name</PageTitle>
 <p><a href="/app/staff">@L["← Staff"]</a></p>
@@ -21,7 +23,7 @@ else if (member is not null)
 {
     <h1 data-testid="staff-member-name">@member.FullName</h1>
     <p data-testid="staff-member-summary">
-        @L["{0} at {1}", StaffService.KindText(member.Kind), member.CentreName] · @StaffService.QualificationText(member.Qualification)@(member.IsCurrent ? "" : " · " + L["Former staff"])
+        @L["{0} at {1}", StaffService.KindText(member.Kind, member.Province), member.CentreName] · @StaffService.QualificationText(member.Qualification, member.Province)@(member.IsCurrent ? "" : " · " + L["Former staff"])
     </p>
 
     <section aria-labelledby="credentials-heading" data-testid="staff-credentials">
@@ -34,8 +36,8 @@ else if (member is not null)
             @foreach (var state in member.States)
             {
                 <li class="credential @(state.Alert is CredentialAlert.None ? "" : "credential-alert") @(state.Needed ? "" : "not-needed")" data-testid="credential"
-                    aria-label="@CredentialRules.Describe(state.Kind)">
-                    <strong data-testid="credential-kind">@CredentialRules.Describe(state.Kind)</strong>
+                    aria-label="@CredentialRules.Describe(state.Kind, member.Province)">
+                    <strong data-testid="credential-kind">@CredentialRules.Describe(state.Kind, member.Province)</strong>
                     <span data-testid="credential-state" role="@(state.Alert is CredentialAlert.None ? null : "note")">@state.Text</span>
                     @if (state.Latest is { } latest)
                     {
@@ -55,7 +57,7 @@ else if (member is not null)
                     @foreach (var row in member.History)
                     {
                         <li>
-                            @L["{0}: {1} {2}", CredentialRules.Describe(row.Kind), CredentialRules.IssuedLabel(row.Kind).ToLowerInvariant(), CredentialRules.Day(row.IssuedOn)]@(row.ExpiresOn is { } expires ? $", {CredentialRules.ExpiresLabel(row.Kind).ToLowerInvariant()} {CredentialRules.Day(expires)}" : "")@(row.Reference is { } reference ? $", {reference}" : "").
+                            @L["{0}: {1} {2}", CredentialRules.Describe(row.Kind, member.Province), CredentialRules.IssuedLabel(row.Kind).ToLowerInvariant(), CredentialRules.Day(row.IssuedOn)]@(row.ExpiresOn is { } expires ? $", {CredentialRules.ExpiresLabel(row.Kind).ToLowerInvariant()} {CredentialRules.Day(expires)}" : "")@(row.Reference is { } reference ? $", {reference}" : "").
                             @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc, CentreTime.Zone(member.TimeZoneId)), row.RecordedByName]
                         </li>
                     }
@@ -68,25 +70,28 @@ else if (member is not null)
         <div class="record-form" data-testid="credential-form">
             <label for="credential-kind">@L["Credential"]</label>
             <select id="credential-kind" value="@kind" @onchange="ChangeKind" disabled="@busy">
-                @foreach (var option in CredentialRules.Kinds)
+                @foreach (var option in CredentialRules.KindsIn(member.Province))
                 {
-                    <option value="@option">@CredentialRules.Describe(option)</option>
+                    <option value="@option">@CredentialRules.Describe(option, member.Province)</option>
                 }
             </select>
             <label for="credential-issued">@CredentialRules.IssuedLabel(kind)</label>
             <input id="credential-issued" type="date" value="@DateText(issuedOn)" @onchange="e => issuedOn = ParseDate(e.Value)" disabled="@busy" />
             @if (CredentialRules.HasExpiry(kind))
             {
-                <label for="credential-expires">@CredentialRules.ExpiresLabel(kind)</label>
+                @if (CredentialRules.ExpiryIsOptional(kind))
+                {
+                    <label for="credential-expires">@CredentialRules.ExpiresLabel(kind) <span class="optional">@L["(if it has one)"]</span></label>
+                }
+                else
+                {
+                    <label for="credential-expires">@CredentialRules.ExpiresLabel(kind)</label>
+                }
                 <input id="credential-expires" type="date" value="@DateText(expiresOn)" @onchange="e => expiresOn = ParseDate(e.Value)" disabled="@busy" />
             }
-            else if (issuedOn is { } day)
+            else if (issuedOn is { } day && CredentialRules.NextDueText(kind, day, member.StartDate, member.Province) is { } nextDue)
             {
-                <p class="optional" data-testid="credential-next-due">
-                    @(kind == StaffCredentialKind.VulnerableSectorCheck
-                        ? Words.Of("A new check will be due by {0}, and a declaration each year before then (O. Reg. 137/15, s. 62).", CredentialRules.Day(CredentialRules.NextCheckDue(day)))
-                        : Words.Of("The next declaration will be due by {0} (O. Reg. 137/15, s. 62(2)).", CredentialRules.Day(CredentialRules.NextDeclarationDue(day))))
-                </p>
+                <p class="optional" data-testid="credential-next-due">@nextDue</p>
             }
             <label for="credential-reference">@ReferenceLabel <span class="optional">@L["(optional)"]</span></label>
             <input id="credential-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@StaffCredential.MaxReferenceLength" disabled="@busy" />
@@ -130,7 +135,7 @@ else
     private string ReferenceLabel => kind switch
     {
         StaffCredentialKind.EceRegistration => L["College registration number"],
-        StaffCredentialKind.FirstAid => L["Certificate number"],
+        StaffCredentialKind.FirstAid or StaffCredentialKind.EceCertificate => L["Certificate number"],
         StaffCredentialKind.VulnerableSectorCheck => L["Check number"],
         _ => L["Reference"],
     };
@@ -162,7 +167,7 @@ else
             problems = await Credentials.RecordAsync(StaffId, new CredentialInput(kind, issuedOn, expiresOn, reference, note));
             if (problems.Count == 0)
             {
-                status = Words.Of("Recorded for {0}: {1}.", member?.FullName, CredentialRules.Describe(kind));
+                status = Words.Of("Recorded for {0}: {1}.", member?.FullName, CredentialRules.Describe(kind, member?.Province ?? ""));
                 issuedOn = null;
                 expiresOn = null;
                 reference = null;

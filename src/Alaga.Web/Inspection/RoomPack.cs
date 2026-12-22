@@ -309,8 +309,11 @@ public sealed class RoomPackService(IDbContextFactory<AlagaDbContext> dbFactory,
             var dayObservations = observations
                 .Where(o => o.ObservedOn == day && o.Children.Any(inRoom.Contains))
                 .OrderBy(o => o.RecordedAtUtc)
-                .Select(o => Words.Of("{0}: {1} ({2}; by {3})", string.Join(", ", o.Children.Where(inRoom.Contains).Select(ChildName).Order(StringComparer.CurrentCultureIgnoreCase)),
-                    o.Text, ObservationRules.List(o.Foundations), o.RecordedByName))
+                .Select(o => (o.Text, o.RecordedByName, Shows: ObservationRules.List(o.Foundations),
+                    Of: string.Join(", ", o.Children.Where(inRoom.Contains).Select(ChildName).Order(StringComparer.CurrentCultureIgnoreCase))))
+                .Select(o => o.Shows.Length == 0
+                    ? Words.Of("{0}: {1} (by {2})", o.Of, o.Text, o.RecordedByName)
+                    : Words.Of("{0}: {1} ({2}; by {3})", o.Of, o.Text, o.Shows, o.RecordedByName))
                 .ToList();
             days.Add(new RoomPackDay(day, attendance, staffLines, dayReports, dayIncidents, dayDoses, dayObservations));
         }

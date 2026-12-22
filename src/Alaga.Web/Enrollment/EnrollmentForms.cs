@@ -162,9 +162,19 @@ public static class EnrollmentFormRules
         return problems;
     }
 
+    /// <summary>
+    /// The question about skin products, as the signed forms keep it. Ontario's rule lets a centre
+    /// apply these with one written authorization (O. Reg. 137/15, s. 40(4)(a)). UNVERIFIED: whether
+    /// Alberta's medication rule (Alta. Reg. 143/2008, Schedule 1, s. 10) covers any of them, as its
+    /// Child Care Licensing Handbook (September 2025) doesn't say.
+    /// </summary>
+    public static string SkinProductsText(string province) => province == Provinces.Ontario
+        ? Words.Of("Staff may apply sunscreen, lotion, lip balm, insect repellent, hand sanitizer and diaper cream (O. Reg. 137/15, s. 40(4)(a))")
+        : Words.Of("Staff may apply sunscreen, lotion, lip balm, insect repellent, hand sanitizer and diaper cream");
+
     /// <summary>The words that go in the PDF, in order.</summary>
     public static IReadOnlyList<(IncidentPdfMaker.Style Style, string Text)> PdfParts(
-        EnrollmentForm form, string centreName, string roomName, DateOnly startDate, CareDays days, string signerAccount, TimeZoneInfo zone)
+        EnrollmentForm form, string centreName, string province, string roomName, DateOnly startDate, CareDays days, string signerAccount, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(form);
         string Date(DateOnly d) => Dates.Format(d, "MMMM d, yyyy");
@@ -210,7 +220,7 @@ public static class EnrollmentFormRules
         parts.Add((IncidentPdfMaker.Style.Heading, Words.Of("Consents")));
         parts.Add((IncidentPdfMaker.Style.Label, Words.Of("The centre may take photos of the child and share them with the family")));
         parts.Add((IncidentPdfMaker.Style.Text, Answer(form.PhotosAllowed)));
-        parts.Add((IncidentPdfMaker.Style.Label, Words.Of("Staff may apply sunscreen, lotion, lip balm, insect repellent, hand sanitizer and diaper cream (O. Reg. 137/15, s. 40(4)(a))")));
+        parts.Add((IncidentPdfMaker.Style.Label, SkinProductsText(province)));
         parts.Add((IncidentPdfMaker.Style.Text, Answer(form.SkinProductsAllowed)));
         parts.Add((IncidentPdfMaker.Style.Heading, Words.Of("Signed by the family")));
         parts.Add((IncidentPdfMaker.Style.Text, Words.Of("{0} confirmed these forms are correct and signed them electronically in Alaga on {1}, signed in as {2}.",
@@ -497,7 +507,7 @@ public sealed class EnrollmentFormService(
             form.SignedByName = typed;
             var account = currentUser.User.Identity?.Name ?? AlagaClaims.DisplayNameOf(currentUser.User);
             form.SignedPdf = IncidentPdfMaker.Make(
-                EnrollmentFormRules.PdfParts(form, form.Centre.Name, form.PlaceOffer.Room.Name, form.PlaceOffer.StartDate, form.PlaceOffer.Days, account, zone),
+                EnrollmentFormRules.PdfParts(form, form.Centre.Name, form.Centre.Province, form.PlaceOffer.Room.Name, form.PlaceOffer.StartDate, form.PlaceOffer.Days, account, zone),
                 Words.Of("Enrollment forms: {0}", $"{form.ChildFirstName} {form.ChildLastName}"), form.Centre.Name, now,
                 Words.Of("{0}, enrollment forms", $"{form.ChildFirstName} {form.ChildLastName}"));
         }

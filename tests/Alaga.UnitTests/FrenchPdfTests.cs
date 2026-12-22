@@ -71,7 +71,7 @@ public class FrenchPdfTests
         };
 
         var parts = Languages.In(Languages.French, () => EnrollmentFormRules.PdfParts(
-            form, "Centre Soleil", "Les Abeilles", new DateOnly(2027, 1, 4), CareDays.Monday | CareDays.Thursday, "chloe@famille.test", Ontario));
+            form, "Centre Soleil", Provinces.Ontario, "Les Abeilles", new DateOnly(2027, 1, 4), CareDays.Monday | CareDays.Thursday, "chloe@famille.test", Ontario));
 
         var text = string.Join("\n", parts.Select(p => p.Text));
         foreach (var expected in new[]
@@ -88,7 +88,7 @@ public class FrenchPdfTests
         }
         // The same form in English is as before.
         var english = Languages.In(Languages.English, () => EnrollmentFormRules.PdfParts(
-            form, "Centre Soleil", "Les Abeilles", new DateOnly(2027, 1, 4), CareDays.Monday | CareDays.Thursday, "chloe@famille.test", Ontario));
+            form, "Centre Soleil", Provinces.Ontario, "Les Abeilles", new DateOnly(2027, 1, 4), CareDays.Monday | CareDays.Thursday, "chloe@famille.test", Ontario));
         Assert.Contains("Les Abeilles, from January 4, 2027, ", string.Join("\n", english.Select(p => p.Text)), StringComparison.Ordinal);
         Assert.Contains("Arachides (can cause a severe reaction)", string.Join("\n", english.Select(p => p.Text)), StringComparison.Ordinal);
     }

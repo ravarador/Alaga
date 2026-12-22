@@ -39,20 +39,31 @@ public sealed record DrillStatus(SafetyDrillKind Kind, string Text, DrillAlert A
     public IReadOnlyList<string> Missed => MissedMonths.Select(DrillRules.Month).ToList();
 }
 
-public sealed record CentreDrills(Guid CentreId, string CentreName, string TimeZoneId, DateOnly Today, TimeOnly Now, IReadOnlyList<DrillStatus> Statuses, IReadOnlyList<DrillRow> Drills);
+/// <param name="Keeping">How long the province has the records kept, and that Alaga's stay.</param>
+public sealed record CentreDrills(
+    Guid CentreId, string CentreName, string TimeZoneId, DateOnly Today, TimeOnly Now, IReadOnlyList<DrillStatus> Statuses, IReadOnlyList<DrillRow> Drills,
+    string Keeping);
 
 /// <summary>
-/// The drill log's rules (Milestone 3.5, task 4). O. Reg. 137/15 (e-Laws, read Dec 6, 2026):
+/// The drill log's rules (Milestone 3.5, task 4), by province. Ontario, O. Reg. 137/15 (e-Laws, read Dec 6, 2026):
 /// s. 68(1)(d) and 68(2), para. 1: a fire drill at least once a month, in accordance with the
 /// Fire Code (centres in a school follow para. 2 instead: not handled here); s. 68(1)(e): a written
 /// record of every fire drill and every test of the fire alarm system and of fire protection
 /// equipment, kept at least 12 months; from January 1, 2027, s. 68.2(3) (O. Reg. 197/26): a
 /// missing child drill at least once every three months, with a written record kept 12 months.
+/// <para>
+/// Alberta's child care regulation has no rule on drills; the province's fire code does. As the City of
+/// Calgary's and the City of Lethbridge's guides give it (read Dec 22, 2026), the National Fire Code –
+/// 2023 Alberta Edition, in force since May 1, 2024, asks for a fire drill monthly in day-care centres
+/// (2.8.3.2.), and that no such record be destroyed within five years (Division C, 2.2.1.2.).
+/// UNVERIFIED: the code's own text wasn't read. "Monthly" is taken as once in each calendar month, and
+/// every centre as a "day-care centre", one with only out-of-school or preschool care too.
+/// </para>
 /// </summary>
 public static class DrillRules
 {
-    /// <summary>The rules in force over time, oldest first. Add a version; don't edit one.</summary>
-    public static IReadOnlyList<DrillRule> Rules { get; } =
+    /// <summary>Ontario's rules in force over time, oldest first. Add a version; don't edit one.</summary>
+    private static readonly IReadOnlyList<DrillRule> OntarioRules =
     [
         // O. Reg. 137/15, s. 68(2), para. 1, read on e-Laws Dec 6, 2026; in force since the
         // regulation began (August 31, 2015, as the ratio rule pack).
@@ -62,6 +73,28 @@ public static class DrillRules
         // months; s. 68.2(3)(b) asks for a written record of each, kept at least 12 months.
         new(SafetyDrillKind.MissingChildDrill, new DateOnly(2027, 1, 1), null, 3, "O. Reg. 137/15, s. 68.2(3), from January 1, 2027"),
     ];
+
+    /// <summary>Alberta's, in the same way.</summary>
+    private static readonly IReadOnlyList<DrillRule> AlbertaRules =
+    [
+        new(SafetyDrillKind.FireDrill, new DateOnly(2024, 5, 1), null, 1, "National Fire Code – 2023 Alberta Edition, 2.8.3.2."),
+    ];
+
+    /// <summary>A province's rules over time; none for a province Alaga has none for.</summary>
+    public static IReadOnlyList<DrillRule> RulesIn(string province) => province switch
+    {
+        Provinces.Ontario => OntarioRules,
+        Provinces.Alberta => AlbertaRules,
+        _ => [],
+    };
+
+    /// <summary>How long the province has the records kept, and that Alaga keeps them all.</summary>
+    public static string Keeping(string province) => province switch
+    {
+        Provinces.Ontario => Words.Of("Records of fire drills and of fire alarm and equipment tests are to be kept at least 12 months (O. Reg. 137/15, s. 68(1)(e)). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record."),
+        Provinces.Alberta => Words.Of("Records of fire drills and of fire alarm and equipment tests are to be kept at least five years (National Fire Code – 2023 Alberta Edition, Division C, 2.2.1.2.). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record."),
+        _ => Words.Of("Alaga keeps every record, and they can't be changed: correct a mistake with a note on a new record."),
+    };
 
     public static IReadOnlyList<SafetyDrillKind> Kinds { get; } = Enum.GetValues<SafetyDrillKind>();
 
@@ -125,22 +158,23 @@ public static class DrillRules
     public static string Day(DateOnly day) => Dates.Format(day, "MMMM d");
 
     /// <summary>
-    /// Where each required drill stands on <paramref name="today"/>, given the days drills were
-    /// held. A fire drill is due in each calendar month; the months since the first one recorded
-    /// with none are listed as missed. A drill every few months is due within that many months of
-    /// the last, or of the day the rule began.
+    /// Where each drill the province requires stands on <paramref name="today"/>, given the days
+    /// drills were held. A fire drill is due in each calendar month; the months since the first one
+    /// recorded with none are listed as missed. A drill every few months is due within that many
+    /// months of the last, or of the day the rule began.
     /// </summary>
-    public static IReadOnlyList<DrillStatus> Statuses(IReadOnlyCollection<(SafetyDrillKind Kind, DateOnly Day)> held, DateOnly today)
+    public static IReadOnlyList<DrillStatus> Statuses(IReadOnlyCollection<(SafetyDrillKind Kind, DateOnly Day)> held, DateOnly today, string province)
     {
         ArgumentNullException.ThrowIfNull(held);
+        var rules = RulesIn(province);
         var statuses = new List<DrillStatus>();
-        foreach (var kind in Rules.Select(r => r.Kind).Distinct())
+        foreach (var kind in rules.Select(r => r.Kind).Distinct())
         {
-            var rule = Rules.LastOrDefault(r => r.Kind == kind && r.EffectiveFrom <= today && (r.EffectiveTo is null || r.EffectiveTo >= today));
+            var rule = rules.LastOrDefault(r => r.Kind == kind && r.EffectiveFrom <= today && (r.EffectiveTo is null || r.EffectiveTo >= today));
             var name = Describe(kind);
             if (rule is null)
             {
-                var next = Rules.Where(r => r.Kind == kind && r.EffectiveFrom > today).OrderBy(r => r.EffectiveFrom).FirstOrDefault();
+                var next = rules.Where(r => r.Kind == kind && r.EffectiveFrom > today).OrderBy(r => r.EffectiveFrom).FirstOrDefault();
                 if (next is not null)
                 {
                     statuses.Add(new(kind, Words.Of("{0}s are required from {1}, at least once every {2} months.", name, Dates.Format(next.EffectiveFrom, "MMMM d, yyyy"), next.EveryMonths),
@@ -165,7 +199,7 @@ public static class DrillRules
                         }
                     }
                 }
-                // The last 12 months only, as the records are kept that long (s. 68(1)(e)).
+                // The last 12 months only, as Ontario has the records kept that long (s. 68(1)(e)); a longer list helps nobody.
                 missed = missed.TakeLast(12).ToList();
                 statuses.Add(thisMonth != default
                     ? new(kind, Words.Of("{0}: done this month, {1}.", name, Day(thisMonth)), DrillAlert.None, rule.Source, missed)
@@ -218,7 +252,7 @@ public sealed class DrillService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             .ToListAsync(cancellationToken);
         var held = drills.Select(d => (d.Kind, TimesheetRules.LocalDay(d.HeldAtUtc, zone))).ToList();
         return new CentreDrills(centre.Id, centre.Name, centre.TimeZoneId, today, new TimeOnly(local.Hour, local.Minute),
-            DrillRules.Statuses(held, today), drills);
+            DrillRules.Statuses(held, today, centre.Province), drills, DrillRules.Keeping(centre.Province));
     }
 
     /// <summary>Records a drill or test. Nothing when saved; otherwise what is wrong.</summary>
@@ -256,13 +290,13 @@ public sealed class DrillService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
         return [];
     }
 
-    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId);
+    private sealed record CentreRow(Guid Id, Guid OrganisationId, string Name, string TimeZoneId, string Province);
 
     private async Task<CentreRow?> CentreAsync(AlagaDbContext db, Guid centreId, CancellationToken cancellationToken)
     {
         var centre = await db.Centres.AsNoTracking()
             .Where(c => c.Id == centreId)
-            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId))
+            .Select(c => new CentreRow(c.Id, c.OrganisationId, c.Name, c.TimeZoneId, c.Province))
             .SingleOrDefaultAsync(cancellationToken);
         return centre is not null && StaffAccess.CanManage(currentUser.User, centre.Id) ? centre : null;
     }

@@ -41,9 +41,10 @@ public sealed record ChildEnrollment(
     Guid FormId, string SignedByName, DateTimeOffset SignedAtUtc, CareDays Days, bool? SkinProductsAllowed, bool CanDownload);
 
 /// <param name="TimeZoneId">The centre's time zone, which the page's times are shown in.</param>
+/// <param name="Province">The centre's province, whose rules the page names.</param>
 /// <param name="Today">The date at the centre now.</param>
 public sealed record ChildDetails(
-    Guid Id, Guid CentreId, string CentreName, string TimeZoneId, DateOnly Today, Guid? RoomId, string? RoomName,
+    Guid Id, Guid CentreId, string CentreName, string TimeZoneId, string Province, DateOnly Today, Guid? RoomId, string? RoomName,
     string FirstName, string LastName, string? PreferredName, DateOnly DateOfBirth, DateOnly? StartDate,
     string DisplayName, string AgeText, bool CanManage,
     IReadOnlyList<RoomChoice> RoomChoices, IReadOnlyList<ContactRow> Contacts, IReadOnlyList<AlertRow> Alerts,
@@ -127,12 +128,12 @@ public sealed class ChildrenService(
             var atCentre = children.Where(c => c.CentreId == centre.Id).ToList();
 
             var groups = rooms
-                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today, user, withConsent, immunizations)))
+                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today, centre.Province, user, withConsent, immunizations)))
                 .ToList();
             var noRoom = atCentre.Where(c => c.RoomId is null).ToList();
             if (noRoom.Count > 0)
             {
-                groups.Add(new RoomChildren(null, Words.Of("No room yet"), Rows(noRoom, today, user, withConsent, immunizations)));
+                groups.Add(new RoomChildren(null, Words.Of("No room yet"), Rows(noRoom, today, centre.Province, user, withConsent, immunizations)));
             }
 
             result.Add(new CentreChildren(centre.Id, centre.Name, ChildrenAccess.CanManage(user, centre.Id), rooms, groups));
@@ -194,7 +195,7 @@ public sealed class ChildrenService(
 
         var today = TodayAt(child.Centre.TimeZoneId);
         return new ChildDetails(
-            child.Id, child.CentreId, child.Centre.Name, child.Centre.TimeZoneId, today, child.RoomId, child.Room?.Name,
+            child.Id, child.CentreId, child.Centre.Name, child.Centre.TimeZoneId, child.Centre.Province, today, child.RoomId, child.Room?.Name,
             child.FirstName, child.LastName, child.PreferredName, child.DateOfBirth, child.StartDate,
             child.DisplayName, ChildRules.AgeText(child.DateOfBirth, today),
             ChildrenAccess.CanManage(user, child.CentreId), rooms, contacts, alerts,
@@ -207,7 +208,7 @@ public sealed class ChildrenService(
                     enrollment.Id, enrollment.SignedByName!, enrollment.SignedAtUtc!.Value, enrollment.Days, enrollment.SkinProductsAllowed,
                     Setup.SetupAccess.CanManageEnrollment(user, child.CentreId)),
             immunizations,
-            ImmunizationRules.StateOf(immunizations.FirstOrDefault(), child.StartDate, today));
+            ImmunizationRules.StateOf(immunizations.FirstOrDefault(), child.StartDate, today, child.Centre.Province));
     }
 
     /// <summary>
@@ -220,8 +221,8 @@ public sealed class ChildrenService(
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var child = await FindChildAsync(db, childId, cancellationToken);
-        var timeZoneId = await db.Centres.Where(c => c.Id == child.CentreId).Select(c => c.TimeZoneId).SingleAsync(cancellationToken);
-        var problems = ImmunizationRules.Check(status, receivedOn, nextDueOn, note, TodayAt(timeZoneId));
+        var centre = await db.Centres.Where(c => c.Id == child.CentreId).Select(c => new { c.TimeZoneId, c.Province }).SingleAsync(cancellationToken);
+        var problems = ImmunizationRules.Check(status, receivedOn, nextDueOn, note, TodayAt(centre.TimeZoneId), centre.Province);
         if (problems.Count > 0)
         {
             return problems;
@@ -500,7 +501,7 @@ public sealed class ChildrenService(
     };
 
     private List<ChildListRow> Rows(
-        IEnumerable<Child> children, DateOnly today, System.Security.Claims.ClaimsPrincipal viewer, HashSet<Guid> withConsent,
+        IEnumerable<Child> children, DateOnly today, string province, System.Security.Claims.ClaimsPrincipal viewer, HashSet<Guid> withConsent,
         Dictionary<Guid, ImmunizationRow> immunizations) =>
         children
             .OrderBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase)
@@ -513,7 +514,7 @@ public sealed class ChildrenService(
                     .ToList(),
                 photoLinks.For(viewer, c.OrganisationId, c.ProfilePhotoId),
                 NoPhotos: !withConsent.Contains(c.Id),
-                Immunization: ImmunizationRules.StateOf(immunizations.GetValueOrDefault(c.Id), c.StartDate, today)))
+                Immunization: ImmunizationRules.StateOf(immunizations.GetValueOrDefault(c.Id), c.StartDate, today, province)))
             .ToList();
 
     private async Task ApplyAsync(AlagaDbContext db, Child child, ChildInput input, CancellationToken cancellationToken)

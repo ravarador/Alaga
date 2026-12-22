@@ -9,16 +9,17 @@ public sealed record EvidenceRoomChoice(Guid Id, string Name, string CentreName)
 /// <summary>One child of the room in the evidence report: how many observations of them this month.</summary>
 public sealed record EvidenceChild(Guid Id, string Name, int Observations);
 
-/// <summary>One foundation in the evidence report: how many of the month's observations show it.</summary>
+/// <summary>One foundation or goal in the evidence report: how many of the month's observations show it.</summary>
 public sealed record EvidenceFoundation(LearningFoundation Foundation, string Name, int Observations);
 
 /// <summary>
 /// A room's evidence report for a month (Milestone 3.1, task 4): how many observations of the
 /// room's children each foundation has, and the children with none, so the educators see where
-/// the room's documentation is thin.
+/// the room's documentation is thin. The foundations, or goals, are the ones of the centre's
+/// <paramref name="Province"/>.
 /// </summary>
 public sealed record RoomEvidenceReport(
-    Guid RoomId, string RoomName, string CentreName, DateOnly Month, DateOnly Today, int Total,
+    Guid RoomId, string RoomName, string CentreName, string Province, DateOnly Month, DateOnly Today, int Total,
     IReadOnlyList<EvidenceFoundation> Foundations, IReadOnlyList<EvidenceChild> Children)
 {
     /// <summary>The room's children with no observation this month, by name.</summary>
@@ -39,7 +40,7 @@ public static class RoomEvidence
     public static DateOnly MonthOf(DateOnly day) => new(day.Year, day.Month, 1);
 
     public static (int Total, IReadOnlyList<EvidenceFoundation> Foundations, IReadOnlyList<EvidenceChild> Children) Count(
-        DateOnly month, IReadOnlyList<(Guid Id, string Name)> children, IEnumerable<EvidenceObservation> observations)
+        DateOnly month, IReadOnlyList<(Guid Id, string Name)> children, IEnumerable<EvidenceObservation> observations, string province)
     {
         ArgumentNullException.ThrowIfNull(children);
         ArgumentNullException.ThrowIfNull(observations);
@@ -49,7 +50,7 @@ public static class RoomEvidence
         var counted = observations
             .Where(o => o.ObservedOn >= first && o.ObservedOn < next && o.ChildIds.Any(roomIds.Contains))
             .ToList();
-        var foundations = ObservationRules.Foundations
+        var foundations = ObservationRules.For(province)
             .Select(f => new EvidenceFoundation(f, ObservationRules.Describe(f), counted.Count(o => o.Foundations.HasFlag(f))))
             .ToList();
         var perChild = children

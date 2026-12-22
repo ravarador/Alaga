@@ -207,7 +207,10 @@ public sealed record PickupPerson(
     string? Note = null, string? Phone = null, string? PhotoUrl = null);
 
 /// <param name="Kind">What the person is for counting (ratio-spec R3).</param>
-public sealed record ClassroomStaff(Guid Id, string Name, AdultKind Kind, bool IsQualified);
+/// <param name="IsQualified">Whether they count toward the share of qualified staff: in Alberta, Level 2 or higher.</param>
+/// <param name="IsAdult">Whether they are 18 or older: known only where the rules ask (Alberta). A tablet's copy made before that leaves it out.</param>
+/// <param name="MayBeAlone">Whether they may be alone with the children (<see cref="AdultInRoom.MayBeAlone"/>). The tablet isn't told why not.</param>
+public sealed record ClassroomStaff(Guid Id, string Name, AdultKind Kind, bool IsQualified, bool IsAdult = true, bool MayBeAlone = true);
 
 /// <summary>
 /// One thing an educator did, as the tablet sends it. The tablet makes <paramref name="Id"/> and

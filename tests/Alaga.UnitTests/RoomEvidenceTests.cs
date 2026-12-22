@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Web.Observations;
 
 namespace Alaga.UnitTests;
@@ -23,7 +24,7 @@ public sealed class RoomEvidenceTests
             new(new DateOnly(2027, 9, 30), LearningFoundation.Expression, [Cal.Id]),
             new(new DateOnly(2027, 11, 1), LearningFoundation.Expression, [Cal.Id]),
             new(new DateOnly(2027, 10, 10), LearningFoundation.WellBeing, [OtherRoomChild]),
-        ]);
+        ], Provinces.Ontario);
 
         Assert.Equal(2, total);
         Assert.Equal(["Belonging 1", "Well-being 0", "Engagement 2", "Expression 0"], foundations.Select(f => $"{f.Name} {f.Observations}"));
@@ -34,7 +35,7 @@ public sealed class RoomEvidenceTests
     public void TheMonth_IsTheOneTheDayIsIn()
     {
         Assert.Equal(new DateOnly(2027, 2, 1), RoomEvidence.MonthOf(new DateOnly(2027, 2, 28)));
-        var report = new RoomEvidenceReport(Guid.NewGuid(), "Busy Bees", "Main", new DateOnly(2027, 2, 1), new DateOnly(2027, 2, 28), 0, [],
+        var report = new RoomEvidenceReport(Guid.NewGuid(), "Busy Bees", "Main", Provinces.Ontario, new DateOnly(2027, 2, 1), new DateOnly(2027, 2, 28), 0, [],
             [new EvidenceChild(Ava.Id, Ava.Name, 1), new EvidenceChild(Cal.Id, Cal.Name, 0)]);
         Assert.Equal(["Cal Lind"], report.WithNone.Select(c => c.Name));
     }
