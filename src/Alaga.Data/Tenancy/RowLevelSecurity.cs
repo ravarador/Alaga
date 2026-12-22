@@ -86,5 +86,8 @@ public static class RowLevelSecurity
         ("SupportSessions", "OrganisationId"),
         ("ReportableIncidents", "OrganisationId"),
         ("ReportableIncidentSteps", "OrganisationId"),
+        ("StaffWages", "OrganisationId"),
+        ("ClaimHours", "OrganisationId"),
+        ("MonthlyClaims", "OrganisationId"),
     ];
 }

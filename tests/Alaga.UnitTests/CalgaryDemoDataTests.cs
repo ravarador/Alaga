@@ -3,6 +3,7 @@ using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
 using Alaga.Web.Children;
+using Alaga.Web.Claims;
 using Alaga.Web.Classroom;
 using Alaga.Web.Dashboard;
 using Alaga.Web.Schedule;
@@ -66,6 +67,7 @@ public class CalgaryDemoDataTests
             }))
             .Concat([Demo.RestrictedContactId, Demo.AnikaAllergyId, Demo.OscarAsthmaId, Demo.JoyTimeOffId])
             .Concat(Demo.Staff.Select(s => s.Id)).Concat(Demo.Credentials.Select(c => c.Id)).Concat(Demo.Observations.Select(o => o.Id))
+            .Concat(Demo.Wages.Select(w => w.Id)).Append(Demo.TalaMeetingId)
             .Concat(Demo.PlannedActivities.Select(a => a.Id)).Concat(Demo.Waitlist.Select(i => i.Id))
             .Concat(Demo.Incidents.SelectMany(i => i.Done.Select(d => i.StepId(d.Kind)).Append(i.Id)))
             .Concat(days.SelectMany(d => Demo.AttendanceOn(d, made).Select(e => e.Id)))
@@ -257,6 +259,73 @@ public class CalgaryDemoDataTests
         var withFirstAid = Demo.Credentials.Count(c => educators.Contains(c.Staff) && c is { Kind: StaffCredentialKind.FirstAid, ExpiresInDays: >= 0 });
         Assert.Equal((7, 5), (educators.Count, withFirstAid));
         Assert.True(withFirstAid >= AlbertaStaffRules.FirstAidNeeded(educators.Count));
+    }
+
+    [Theory]
+    [MemberData(nameof(DaysMade))]
+    public void LastMonthsClaim_IsReady_ExceptForWhatIsLeftToCheck(DateOnly madeOn)
+    {
+        var claim = ClaimOf(madeOn);
+
+        // Wren turned one two months before the demo data was made, so for some months she had only just started.
+        var checks = MonthlyClaimRules.Checks(claim).SelectMany(c => c.People.Select(p => $"{p.Name}: {c.Text}"))
+            .Where(c => !c.StartsWith("Wren Halliday: Their usual hours come to ", StringComparison.Ordinal)).ToList();
+        string[] expected =
+        [
+            "Kofi Asante: Never checked out, so not counted", "Jasper Lavoie: Didn't come this month: ", "Joy Adeyemi: No wage recorded.",
+            "Mehdi Karimi: Clocked in at 8:",
+        ];
+        Assert.Equal(expected.Length, checks.Count);
+        Assert.All(expected.Zip(checks), c => Assert.StartsWith(c.First, c.Second, StringComparison.Ordinal));
+
+        Assert.Equal(["Jasper Lavoie"], claim.Children.Where(c => c.AttendedMinutes == 0).Select(c => c.Name));
+        Assert.Equal(["Priya Nair", "Caleb Ross", "Tala Cruz", "Joy Adeyemi", "Hannah Weiss", "Mehdi Karimi", "Ben Tran"], claim.Educators.Select(e => e.Name));
+        Assert.Equal(["Sophie Lam", "Elena Popov"], claim.NotOnClaim.Select(e => e.Name));
+        Assert.All(claim.Educators, e => Assert.InRange(e.ClaimedMinutes, 90 * 60, ClaimEducators.MaxMonthMinutes));
+        // Priya is in the office and signs in to no room, so all of her time is administrative.
+        Assert.Equal(["Priya Nair"], claim.Educators.Where(e => e.AdministrativeMinutes > 0).Select(e => e.Name));
+        var tala = claim.Educators.Single(e => e.Name == "Tala Cruz");
+        // In a month with 23 weekdays the meeting takes her over the most that can be claimed.
+        Assert.Equal(Math.Min(ClaimEducators.MaxMonthMinutes, tala.Days.Sum(d => d.ChildcareMinutes) + Demo.TalaMeetingMinutes), tala.ChildcareMinutes);
+        Assert.Contains(claim.Educators.Single(e => e.Name == "Mehdi Karimi").Notes, n => n.Text.StartsWith("Their wage changed on ", StringComparison.Ordinal));
+    }
+
+    /// <summary>Last month's claim, worked out from the demo data the way the page does from the database.</summary>
+    private static ClaimSheet ClaimOf(DateOnly madeOn)
+    {
+        var month = Demo.LastMonth(madeOn);
+        var now = At(madeOn, new(12, 0));
+        var days = Filled(madeOn).Where(d => d < month.AddMonths(1)).ToList();
+        var attendance = ClaimAttendance.Read(
+            days.SelectMany(d => Demo.AttendanceOn(d, madeOn).Select(e => new AttendanceRecord(e.Id, e.Kind, At(d, e.At), At(d, e.At), e.Child?.Id, e.Staff?.Id, e.Room?.Id))),
+            Zone, overnight: false, now);
+        var opening = new ClaimOpening(DemoData.OpensAt, DemoData.ClosesAt, false, ClaimChildren.Holidays(month, month), attendance.DaysWithChildren(Zone));
+
+        ClaimChild Child(Demo.CalgaryChild child)
+        {
+            var started = madeOn.AddMonths(-child.StartedMonthsAgo);
+            var week = new UsualWeekRow(Demo.UsualWeekId(child), started,
+                [.. UsualWeekRules.Week.Where(child.ComesOn).Select(d => new ScheduleDay(d, child.Arrives, child.Leaves))], now, "Demo");
+            return ClaimChildren.Line(
+                new(child.Id, $"{child.FirstName} {child.LastName}", null, madeOn.AddMonths(-child.AgeInMonths), AgeGroups.ProgramOf(child.Room.AgeGroup), started, null, [week]),
+                [.. attendance.Stays.Where(s => s.ChildId == child.Id)], attendance.Absences.Where(a => a.ChildId == child.Id).Select(a => a.Day).ToHashSet(), [],
+                month, madeOn, Zone);
+        }
+
+        ClaimEducator Educator(Demo.CalgaryStaff person) => ClaimEducators.Line(
+            new(person.Id, person.FullName, person.Kind, StaffQualifications.LevelOf(person.Qualification), person.Certificate, null,
+                [.. Demo.Credentials.Where(c => c.Staff == person && c.Kind == StaffCredentialKind.EceCertificate).Select(c => (madeOn.AddDays(-c.IssuedDaysAgo), (DateOnly?)null))],
+                [.. Demo.Wages.Where(w => w.Staff == person).Select(w => new WageRow(w.Id, w.StartsOn(madeOn), w.HourlyRate, w.IsSalaried, now, "Demo"))], []),
+            TimesheetRules.Days(
+                [.. days.SelectMany(d => Demo.PunchesOn(d, madeOn).Where(p => p.Staff == person).Select(p => new SheetPunch(p.Id, p.Kind, At(d, p.At), false, false, null)))],
+                new Dictionary<DateOnly, int>(), Zone, now),
+            [.. attendance.InRooms.Where(r => r.StaffId == person.Id)],
+            person == Demo.Tala ? [new(Demo.TalaMeetingId, ClaimHoursKind.Childcare, Demo.TalaMeetingMinutes, "Meeting", now, "Demo")] : [],
+            opening, month, madeOn, Zone);
+
+        var staff = Demo.Staff.Select(Educator).ToList();
+        return new ClaimSheet(Demo.CentreId, Demo.CentreName, Demo.TimeZoneId, month, madeOn, opening.HasHours, false, [.. Demo.Children.Select(Child)],
+            [.. staff.Where(s => s.WhyNot is null)], [.. staff.Where(s => s.WhyNot is not null)], []);
     }
 
     [Fact]

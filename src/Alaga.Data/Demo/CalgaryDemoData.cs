@@ -234,6 +234,34 @@ public static class CalgaryDemoData
         new(Elena, StaffCredentialKind.VulnerableSectorCheck, 390),
     ];
 
+    /// <summary>What an educator is paid an hour from their first day, or since a raise in the middle of last month.</summary>
+    public sealed record CalgaryWage(CalgaryStaff Staff, decimal HourlyRate, bool IsSalaried = false, bool IsRaise = false)
+    {
+        public Guid Id => CalgaryDemoData.Id(19, (Staff.Number * 10) + (IsRaise ? 1 : 0));
+
+        /// <param name="madeOn">The day the demo data was first made.</param>
+        public DateOnly StartsOn(DateOnly madeOn) => IsRaise ? LastMonth(madeOn).AddDays(15) : madeOn.AddDays(-Staff.StartedDaysAgo);
+    }
+
+    /// <summary>
+    /// The certified educators' wages, for the monthly claim. Priya is on a salary, Mehdi had a raise in
+    /// the middle of last month, and Joy's isn't recorded, so the claim has one to ask for.
+    /// </summary>
+    public static readonly IReadOnlyList<CalgaryWage> Wages =
+    [
+        new(Priya, 33.50m, IsSalaried: true), new(Caleb, 27.25m), new(Tala, 23.75m), new(Hannah, 20.50m), new(Mehdi, 19.75m), new(Mehdi, 20.50m, IsRaise: true),
+        new(Ben, 22.75m),
+    ];
+
+    /// <summary>The paid staff meeting Tala stayed for last month, after the centre closed: added to the claim by hand.</summary>
+    public static readonly Guid TalaMeetingId = Id(20, 1);
+
+    /// <summary>See <see cref="TalaMeetingId"/>.</summary>
+    public const int TalaMeetingMinutes = 90;
+
+    /// <summary>The first day of the month before a day's.</summary>
+    public static DateOnly LastMonth(DateOnly day) => new DateOnly(day.Year, day.Month, 1).AddMonths(-1);
+
     /// <summary>One stretch of a staff member's usual weekday: the room (none for the supervisor), the local times and the unpaid break.</summary>
     public sealed record CalgaryShift(CalgaryStaff Staff, DemoData.DemoRoom? Room, TimeOnly StartsAt, TimeOnly EndsAt, TimeOnly? BreakAt = null)
     {

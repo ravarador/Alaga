@@ -1,0 +1,95 @@
+/* Alberta plan, task 11: what is behind one person's hours on the monthly claim. On a phone the table
+   around it is wider than the screen, so this stays in view at the screen's own width. */
+.claim-person {
+    position: sticky;
+    left: 0.6rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    max-width: calc(100vw - 3.75rem);
+    padding: 0.25rem 0;
+}
+
+.claim-person:focus {
+    outline: 2px solid #0f5e5a;
+    outline-offset: 4px;
+}
+
+.links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0;
+}
+
+h4 {
+    margin: 0.5rem 0 0;
+}
+
+ul {
+    margin: 0;
+}
+
+/* A wide table scrolls by itself, so the page doesn't on a phone. Positioned, to keep in what is only read aloud. */
+.scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+}
+
+th,
+td {
+    border: 1px solid #d0d7de;
+    padding: 0.3rem 0.5rem;
+    text-align: left;
+    vertical-align: top;
+    background: #fff;
+}
+
+th.number,
+td.number {
+    text-align: right;
+    white-space: nowrap;
+}
+
+tr.to-check th,
+tr.to-check td {
+    background: #fff8c5;
+}
+
+li.to-check {
+    font-weight: 600;
+}
+
+fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    background: #fff;
+}
+
+fieldset p,
+fieldset ul {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.why {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.why input {
+    flex: 1 1 8rem;
+    min-width: 0;
+}
+
+.muted {
+    color: #59636e;
+}

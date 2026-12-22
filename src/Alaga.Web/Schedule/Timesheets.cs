@@ -17,6 +17,9 @@ namespace Alaga.Web.Schedule;
 /// </summary>
 public sealed record SheetPunch(Guid Id, TimePunchKind Kind, DateTimeOffset AtUtc, bool Added, bool Voided, string? Note);
 
+/// <summary>Time on the clock that counts: a clock in, the clock out that ended it, and the breaks between.</summary>
+public sealed record WorkedStretch(DateTimeOffset InUtc, DateTimeOffset OutUtc, IReadOnlyList<(DateTimeOffset FromUtc, DateTimeOffset ToUtc)> Breaks);
+
 /// <summary>
 /// A staff member's day on the timesheet: the first clock in and last clock out, the unpaid break,
 /// the minutes worked (breaks taken off) and scheduled, whether a correction counts in it, and what
@@ -24,7 +27,11 @@ public sealed record SheetPunch(Guid Id, TimePunchKind Kind, DateTimeOffset AtUt
 /// </summary>
 public sealed record TimesheetDay(
     DateOnly Day, DateTimeOffset? FirstIn, DateTimeOffset? LastOut, int BreakMinutes, int WorkedMinutes, int ScheduledMinutes,
-    bool Corrected, IReadOnlyList<string> Problems);
+    bool Corrected, IReadOnlyList<string> Problems)
+{
+    /// <summary>What <see cref="WorkedMinutes"/> adds up, for a reader who needs to know when it was (the monthly claim).</summary>
+    public IReadOnlyList<WorkedStretch> Stretches { get; init; } = [];
+}
 
 /// <summary>A staff member's pay period: each day worked or scheduled, and every punch, voided ones too.</summary>
 public sealed record TimesheetStaff(Guid Id, string FullName, IReadOnlyList<TimesheetDay> Days, IReadOnlyList<SheetPunch> Punches)
@@ -165,6 +172,7 @@ public static class TimesheetRules
         DateTimeOffset? clockedIn = null;
         DateTimeOffset? onBreak = null;
         var breakMinutes = 0;
+        var breaks = new List<(DateTimeOffset FromUtc, DateTimeOffset ToUtc)>();
         var corrected = false;
         // A voided punch doesn't count, but its day says it was corrected.
         foreach (var voided in punches.Where(p => p.Voided))
@@ -183,6 +191,7 @@ public static class TimesheetRules
                     clockedIn = punch.AtUtc;
                     onBreak = null;
                     breakMinutes = 0;
+                    breaks = [];
                     corrected = punch.Added;
                     break;
                 case TimePunchKind.BreakStart when clockedIn is null:
@@ -200,6 +209,7 @@ public static class TimesheetRules
                     break;
                 case TimePunchKind.BreakEnd:
                     breakMinutes += Minutes(onBreak!.Value, punch.AtUtc);
+                    breaks.Add((onBreak.Value, punch.AtUtc));
                     onBreak = null;
                     corrected |= punch.Added;
                     break;
@@ -211,12 +221,14 @@ public static class TimesheetRules
                     if (onBreak is { } breakStarted)
                     {
                         breakMinutes += Minutes(breakStarted, punch.AtUtc);
+                        breaks.Add((breakStarted, punch.AtUtc));
                         totals.Problems.Add(Words.Of("Clocked out at {0} during a break: the break counts until then.", T(punch.AtUtc)));
                     }
-                    totals.Worked(clockedIn.Value, punch.AtUtc, breakMinutes, corrected || punch.Added);
+                    totals.Worked(new WorkedStretch(clockedIn.Value, punch.AtUtc, breaks), breakMinutes, corrected || punch.Added);
                     clockedIn = null;
                     onBreak = null;
                     breakMinutes = 0;
+                    breaks = [];
                     corrected = false;
                     break;
             }
@@ -238,7 +250,7 @@ public static class TimesheetRules
         }
         return days
             .Select(d => new TimesheetDay(d.Key, d.Value.FirstIn, d.Value.LastOut, d.Value.BreakMinutes, d.Value.WorkedMinutes,
-                scheduled.GetValueOrDefault(d.Key), d.Value.Corrected, d.Value.Problems))
+                scheduled.GetValueOrDefault(d.Key), d.Value.Corrected, d.Value.Problems) { Stretches = d.Value.Stretches })
             .ToList();
     }
 
@@ -314,12 +326,15 @@ public static class TimesheetRules
 
         public List<string> Problems { get; } = [];
 
-        public void Worked(DateTimeOffset clockedIn, DateTimeOffset clockedOut, int breakMinutes, bool corrected)
+        public List<WorkedStretch> Stretches { get; } = [];
+
+        public void Worked(WorkedStretch stretch, int breakMinutes, bool corrected)
         {
-            In(clockedIn, corrected);
-            LastOut = LastOut is { } last && last > clockedOut ? last : clockedOut;
+            In(stretch.InUtc, corrected);
+            LastOut = LastOut is { } last && last > stretch.OutUtc ? last : stretch.OutUtc;
             BreakMinutes += breakMinutes;
-            WorkedMinutes += Math.Max(0, Minutes(clockedIn, clockedOut) - breakMinutes);
+            WorkedMinutes += Math.Max(0, Minutes(stretch.InUtc, stretch.OutUtc) - breakMinutes);
+            Stretches.Add(stretch);
         }
 
         public void Unclosed(DateTimeOffset clockedIn, string time, bool corrected)

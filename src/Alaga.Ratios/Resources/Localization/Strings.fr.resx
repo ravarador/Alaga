@@ -52,6 +52,9 @@
   <data name="(from the last {0} days)" xml:space="preserve">
     <value>(des {0} derniers jours)</value>
   </data>
+  <data name="(goes by {0})" xml:space="preserve">
+    <value>(dit {0})</value>
+  </data>
   <data name="(if it has one)" xml:space="preserve">
     <value>(s'il y en a une)</value>
   </data>
@@ -253,6 +256,9 @@
   <data name="1 was reported to the ministry after the 24 hours." xml:space="preserve">
     <value>1 a été déclaré au ministère après les 24 heures.</value>
   </data>
+  <data name="100 hours or more" xml:space="preserve">
+    <value>100 heures ou plus</value>
+  </data>
   <data name="19 months to under 3 years" xml:space="preserve">
     <value>19 mois à moins de 3 ans</value>
   </data>
@@ -273,6 +279,9 @@
   </data>
   <data name="4 years and older" xml:space="preserve">
     <value>4 ans et plus</value>
+  </data>
+  <data name="50 to 99 hours" xml:space="preserve">
+    <value>50 à 99 heures</value>
   </data>
   <data name="7 days" xml:space="preserve">
     <value>7 jours</value>
@@ -445,6 +454,12 @@
   <data name="[time of day] before 9 AM" xml:space="preserve">
     <value>avant 9 h</value>
   </data>
+  <data name="[times] {0} to {1}" xml:space="preserve">
+    <value>de {0} à {1}</value>
+  </data>
+  <data name="[wage] not recorded" xml:space="preserve">
+    <value>non inscrit</value>
+  </data>
   <data name="[waitlist priority] None" xml:space="preserve">
     <value>Aucune</value>
   </data>
@@ -466,8 +481,14 @@
   <data name="a child" xml:space="preserve">
     <value>un enfant</value>
   </data>
+  <data name="A child in full-time kindergarten, five full days a week, or in foster or kinship care: the Affordability Grant doesn't cover them." xml:space="preserve">
+    <value>Un enfant à la maternelle à temps plein, cinq journées complètes par semaine, ou placé en famille d'accueil ou chez un proche : l'Affordability Grant ne le couvre pas.</value>
+  </data>
   <data name="A child in the observation isn't at this centre." xml:space="preserve">
     <value>Un enfant de l'observation n'est pas dans ce centre.</value>
+  </data>
+  <data name="A child in two of your programs under one licence, such as daycare and preschool: only one of them can claim the grant." xml:space="preserve">
+    <value>Un enfant inscrit à deux de vos programmes sous un même permis, comme la garderie et le préscolaire : un seul peut demander la subvention.</value>
   </data>
   <data name="A child no longer on file" xml:space="preserve">
     <value>Un enfant qui n'est plus au dossier</value>
@@ -546,6 +567,9 @@
   </data>
   <data name="A menu week starts on a Monday." xml:space="preserve">
     <value>Une semaine de menu commence un lundi.</value>
+  </data>
+  <data name="a month" xml:space="preserve">
+    <value>un mois</value>
   </data>
   <data name="A mood entry needs the mood." xml:space="preserve">
     <value>Une entrée d'humeur doit indiquer l'humeur.</value>
@@ -664,6 +688,9 @@
   <data name="A {0} entry carries something it doesn't use." xml:space="preserve">
     <value>Une entrée « {0} » contient quelque chose qu'elle n'utilise pas.</value>
   </data>
+  <data name="Absent" xml:space="preserve">
+    <value>Absence</value>
+  </data>
   <data name="Absent today" xml:space="preserve">
     <value>Absent aujourd'hui</value>
   </data>
@@ -720,6 +747,9 @@
   </data>
   <data name="Activity: {0}" xml:space="preserve">
     <value>Activité : {0}</value>
+  </data>
+  <data name="Add" xml:space="preserve">
+    <value>Ajouter</value>
   </data>
   <data name="Add a centre" xml:space="preserve">
     <value>Ajouter un centre</value>
@@ -778,6 +808,18 @@
   <data name="Add each room with its age group and licensed capacity. You can add rest periods later on Rooms." xml:space="preserve">
     <value>Ajoutez chaque salle avec son groupe d'âge et sa capacité autorisée. Vous pourrez ajouter les périodes de repos plus tard dans Salles.</value>
   </data>
+  <data name="Add hours" xml:space="preserve">
+    <value>Ajouter des heures</value>
+  </data>
+  <data name="Add hours for {0}" xml:space="preserve">
+    <value>Ajouter des heures pour {0}</value>
+  </data>
+  <data name="Add hours or take them off by hand" xml:space="preserve">
+    <value>Ajouter ou retirer des heures à la main</value>
+  </data>
+  <data name="Add or take off" xml:space="preserve">
+    <value>Ajouter ou retirer</value>
+  </data>
   <data name="Add room" xml:space="preserve">
     <value>Ajouter la salle</value>
   </data>
@@ -811,6 +853,9 @@
   <data name="Added a punch: {0}, {1} at {2}." xml:space="preserve">
     <value>Pointage ajouté : {0}, {1} à {2}.</value>
   </data>
+  <data name="Added by hand" xml:space="preserve">
+    <value>Ajouté à la main</value>
+  </data>
   <data name="Added the alert for {0}." xml:space="preserve">
     <value>Alerte ajoutée pour {0}.</value>
   </data>
@@ -838,8 +883,17 @@
   <data name="Added {0}. Add their guardians and any health alerts below." xml:space="preserve">
     <value>{0} ajouté. Ajoutez ses parents ou tuteurs et ses alertes santé ci-dessous.</value>
   </data>
+  <data name="Administrative hours" xml:space="preserve">
+    <value>Heures administratives</value>
+  </data>
+  <data name="Administrative hours can be claimed only for the program supervisor." xml:space="preserve">
+    <value>Les heures administratives ne peuvent être demandées que pour la personne superviseure du programme.</value>
+  </data>
   <data name="Adults on the premises" xml:space="preserve">
     <value>Adultes sur les lieux</value>
+  </data>
+  <data name="Affordability Grant" xml:space="preserve">
+    <value>Affordability Grant</value>
   </data>
   <data name="After the 24 hours" xml:space="preserve">
     <value>Après les 24 heures</value>
@@ -856,8 +910,14 @@
   <data name="Agreed by {0}: photos of {1} may be shared with the families of the children in them." xml:space="preserve">
     <value>Accepté par {0} : les photos de {1} peuvent être partagées avec les familles des enfants qui y figurent.</value>
   </data>
+  <data name="Alaga found nothing to check." xml:space="preserve">
+    <value>Alaga n'a rien trouvé à vérifier.</value>
+  </data>
   <data name="Alaga keeps every record, and they can't be changed: correct a mistake with a note on a new record." xml:space="preserve">
     <value>Alaga conserve tous les dossiers, et ils ne peuvent pas être modifiés : corrigez une erreur par une note sur un nouveau dossier.</value>
+  </data>
+  <data name="Alaga keeps the hours and wages as they are at that moment, and tells you if one of them changes afterwards." xml:space="preserve">
+    <value>Alaga garde les heures et les salaires tels qu'ils sont à ce moment, et vous avertit si l'un d'eux change ensuite.</value>
   </data>
   <data name="Alaga matches the words of each meal against the allergies and dietary needs of the children at {0}. It can't see ingredients, so check labels and recipes as well." xml:space="preserve">
     <value>Alaga compare les mots de chaque repas aux allergies et aux besoins alimentaires des enfants de {0}. Alaga ne voit pas les ingrédients, alors vérifiez aussi les étiquettes et les recettes.</value>
@@ -867,6 +927,9 @@
   </data>
   <data name="Alberta" xml:space="preserve">
     <value>Alberta</value>
+  </data>
+  <data name="Alberta Family Day" xml:space="preserve">
+    <value>Jour de la Famille (Alberta)</value>
   </data>
   <data name="Alberta time" xml:space="preserve">
     <value>Heure de l'Alberta</value>
@@ -945,6 +1008,9 @@
   </data>
   <data name="an out-of-school care group" xml:space="preserve">
     <value>un groupe de garde parascolaire</value>
+  </data>
+  <data name="An owner who draws no wage, and anyone whose pay comes from another program: no wage top-up." xml:space="preserve">
+    <value>Un propriétaire qui ne se verse pas de salaire, et toute personne dont la paie vient d'un autre programme : pas de supplément salarial.</value>
   </data>
   <data name="An unhandled error has occurred." xml:space="preserve">
     <value>Une erreur inattendue s'est produite.</value>
@@ -1038,6 +1104,9 @@
   </data>
   <data name="Approved this week:" xml:space="preserve">
     <value>Approuvés cette semaine :</value>
+  </data>
+  <data name="Approved time off: {0}. If it was paid vacation, add the hours." xml:space="preserve">
+    <value>Congé approuvé : {0}. S'il s'agissait de vacances payées, ajoutez les heures.</value>
   </data>
   <data name="Approved {0}'s time off: {1}." xml:space="preserve">
     <value>Congé de {0} approuvé : {1}.</value>
@@ -1198,6 +1267,9 @@
   <data name="Before and after school, at lunch and when schools are closed, for children in kindergarten or school." xml:space="preserve">
     <value>Avant et après l'école, à midi et quand les écoles sont fermées, pour les enfants à la maternelle ou à l'école.</value>
   </data>
+  <data name="Before you send it" xml:space="preserve">
+    <value>Avant de l'envoyer</value>
+  </data>
   <data name="Being filled in; last saved {0}" xml:space="preserve">
     <value>En cours de remplissage; dernier enregistrement le {0}</value>
   </data>
@@ -1290,6 +1362,12 @@
   </data>
   <data name="calm" xml:space="preserve">
     <value>calme</value>
+  </data>
+  <data name="Came {0}, less than their usual {1}, and the days marked absent don't explain it. If this is their new routine, change their usual week and their registration." xml:space="preserve">
+    <value>Présence de {0}, moins que les {1} habituelles, et les jours d'absence notés ne l'expliquent pas. Si c'est la nouvelle routine de l'enfant, changez sa semaine habituelle et son inscription.</value>
+  </data>
+  <data name="Came {0}, more than their usual {1}. If this is their new routine, change their usual week and their registration." xml:space="preserve">
+    <value>Présence de {0}, plus que les {1} habituelles. Si c'est la nouvelle routine de l'enfant, changez sa semaine habituelle et son inscription.</value>
   </data>
   <data name="Canada Day" xml:space="preserve">
     <value>Fête du Canada</value>
@@ -1402,6 +1480,9 @@
   <data name="changed" xml:space="preserve">
     <value>changée</value>
   </data>
+  <data name="Changed since you sent it" xml:space="preserve">
+    <value>Changements depuis l'envoi</value>
+  </data>
   <data name="Changed supply alert for {0}" xml:space="preserve">
     <value>Demande d'articles modifiée pour {0}</value>
   </data>
@@ -1450,6 +1531,9 @@
   <data name="Check the email address." xml:space="preserve">
     <value>Vérifiez l'adresse courriel.</value>
   </data>
+  <data name="Check the wage: it is over {0} an hour." xml:space="preserve">
+    <value>Vérifiez le salaire : il dépasse {0} l'heure.</value>
+  </data>
   <data name="Check your child's date of birth." xml:space="preserve">
     <value>Vérifiez la date de naissance de votre enfant.</value>
   </data>
@@ -1461,6 +1545,9 @@
   </data>
   <data name="Checked in" xml:space="preserve">
     <value>Arrivé</value>
+  </data>
+  <data name="Checked out without a check-in, so not counted" xml:space="preserve">
+    <value>Départ sans arrivée enregistrée : non compté</value>
   </data>
   <data name="Checklist done." xml:space="preserve">
     <value>Liste terminée.</value>
@@ -1477,6 +1564,9 @@
   <data name="Child care is for children under {0}. Check the date of birth." xml:space="preserve">
     <value>La garde d'enfants est pour les enfants de moins de {0} ans. Vérifiez la date de naissance.</value>
   </data>
+  <data name="Child Care Licensing Portal" xml:space="preserve">
+    <value>Child Care Licensing Portal</value>
+  </data>
   <data name="Child left at the centre outside its hours" xml:space="preserve">
     <value>Enfant laissé au centre en dehors des heures d'ouverture</value>
   </data>
@@ -1488,6 +1578,9 @@
   </data>
   <data name="Child taken by a parent or guardian without custody" xml:space="preserve">
     <value>Enfant emmené par un parent ou tuteur qui n'en a pas la garde</value>
+  </data>
+  <data name="Childcare hours" xml:space="preserve">
+    <value>Heures de garde</value>
   </data>
   <data name="Children" xml:space="preserve">
     <value>Enfants</value>
@@ -1618,6 +1711,9 @@
   <data name="Choose the day and time." xml:space="preserve">
     <value>Choisissez le jour et l'heure.</value>
   </data>
+  <data name="Choose the day it was sent." xml:space="preserve">
+    <value>Choisissez le jour de l'envoi.</value>
+  </data>
   <data name="Choose the day you saw it." xml:space="preserve">
     <value>Choisissez le jour où vous l'avez vu.</value>
   </data>
@@ -1630,6 +1726,9 @@
   <data name="Choose the first and last day." xml:space="preserve">
     <value>Choisissez le premier et le dernier jour.</value>
   </data>
+  <data name="Choose the first day of this wage." xml:space="preserve">
+    <value>Choisissez le premier jour de ce salaire.</value>
+  </data>
   <data name="Choose the first day off." xml:space="preserve">
     <value>Choisissez le premier jour de congé.</value>
   </data>
@@ -1638,6 +1737,9 @@
   </data>
   <data name="Choose the kind of care you'd like." xml:space="preserve">
     <value>Choisissez le type de garde que vous souhaitez.</value>
+  </data>
+  <data name="Choose the kind of hours." xml:space="preserve">
+    <value>Choisissez le type d'heures.</value>
   </data>
   <data name="Choose the kind of serious occurrence." xml:space="preserve">
     <value>Choisissez le type d'incident grave.</value>
@@ -1783,6 +1885,12 @@
   <data name="Communication and literacies" xml:space="preserve">
     <value>Communication et littératies</value>
   </data>
+  <data name="Confirmation number" xml:space="preserve">
+    <value>Numéro de confirmation</value>
+  </data>
+  <data name="Confirmation number: {0}" xml:space="preserve">
+    <value>Numéro de confirmation : {0}</value>
+  </data>
   <data name="Consents" xml:space="preserve">
     <value>Consentements</value>
   </data>
@@ -1800,6 +1908,9 @@
   </data>
   <data name="Copy the week before's shifts" xml:space="preserve">
     <value>Copier les quarts de la semaine précédente</value>
+  </data>
+  <data name="Correct the time clock in Timesheets" xml:space="preserve">
+    <value>Corriger la pointeuse dans les feuilles de temps</value>
   </data>
   <data name="Correct this report" xml:space="preserve">
     <value>Corriger ce rapport</value>
@@ -1906,6 +2017,9 @@
   <data name="Day it was done" xml:space="preserve">
     <value>Jour où cela a été fait</value>
   </data>
+  <data name="Day it was sent" xml:space="preserve">
+    <value>Jour de l'envoi</value>
+  </data>
   <data name="Day of the update" xml:space="preserve">
     <value>Jour de la mise à jour</value>
   </data>
@@ -1927,11 +2041,23 @@
   <data name="Days" xml:space="preserve">
     <value>Jours</value>
   </data>
+  <data name="Days and wage" xml:space="preserve">
+    <value>Jours et salaire</value>
+  </data>
+  <data name="Days and wage for {0}" xml:space="preserve">
+    <value>Jours et salaire de {0}</value>
+  </data>
   <data name="Days before today only." xml:space="preserve">
     <value>Jours antérieurs à aujourd'hui seulement.</value>
   </data>
   <data name="Days can be written as Monday to Sunday or as dates, such as {0}." xml:space="preserve">
     <value>Les jours peuvent être écrits de Monday à Sunday (en anglais) ou sous forme de dates, comme {0}.</value>
+  </data>
+  <data name="Days for {0}" xml:space="preserve">
+    <value>Jours de {0}</value>
+  </data>
+  <data name="Days here" xml:space="preserve">
+    <value>Jours de présence</value>
   </data>
   <data name="Death of a child" xml:space="preserve">
     <value>Décès d'un enfant</value>
@@ -1990,6 +2116,9 @@
   <data name="diapers" xml:space="preserve">
     <value>des couches</value>
   </data>
+  <data name="Didn't come this month: enter 0 hours. If they have left, end their registration in the portal." xml:space="preserve">
+    <value>Aucune présence ce mois-ci : entrez 0 heure. Si l'enfant a quitté le centre, mettez fin à son inscription dans le portail.</value>
+  </data>
   <data name="Dietary need" xml:space="preserve">
     <value>Besoin alimentaire</value>
   </data>
@@ -2034,6 +2163,12 @@
   </data>
   <data name="Documents" xml:space="preserve">
     <value>Documents</value>
+  </data>
+  <data name="Doesn't count toward the ratios. If they did for some hours, add those by hand" xml:space="preserve">
+    <value>Ne compte pas dans les ratios. Si la personne y a compté pendant certaines heures, ajoutez-les à la main</value>
+  </data>
+  <data name="Dollars an hour" xml:space="preserve">
+    <value>Dollars l'heure</value>
   </data>
   <data name="Done straight away:" xml:space="preserve">
     <value>Fait immédiatement :</value>
@@ -2181,6 +2316,9 @@
   </data>
   <data name="Educator" xml:space="preserve">
     <value>Éducateur</value>
+  </data>
+  <data name="Educators" xml:space="preserve">
+    <value>Éducateurs</value>
   </data>
   <data name="Email" xml:space="preserve">
     <value>Courriel</value>
@@ -2389,6 +2527,12 @@
   <data name="Enter the first day this week applies." xml:space="preserve">
     <value>Entrez le premier jour où cette semaine s'applique.</value>
   </data>
+  <data name="Enter the hourly wage." xml:space="preserve">
+    <value>Entrez le salaire horaire.</value>
+  </data>
+  <data name="Enter the hours." xml:space="preserve">
+    <value>Entrez les heures.</value>
+  </data>
   <data name="Enter the last day the family can answer." xml:space="preserve">
     <value>Entrez le dernier jour où la famille peut répondre.</value>
   </data>
@@ -2412,6 +2556,12 @@
   </data>
   <data name="Enter the times for {0}." xml:space="preserve">
     <value>Entrez les heures pour {0}.</value>
+  </data>
+  <data name="Enter the vacation hours taken. To correct an entry, remove it." xml:space="preserve">
+    <value>Entrez les heures de vacances prises. Pour corriger une entrée, retirez-la.</value>
+  </data>
+  <data name="Enter the wage in dollars and cents." xml:space="preserve">
+    <value>Entrez le salaire en dollars et en cents.</value>
   </data>
   <data name="Enter the website's address, starting with https://." xml:space="preserve">
     <value>Entrez l'adresse du site Web, en commençant par https://.</value>
@@ -2692,6 +2842,9 @@
   <data name="Food (optional)" xml:space="preserve">
     <value>Nourriture (facultatif)</value>
   </data>
+  <data name="For a check-in or check-out that was missed: Alaga doesn't guess it." xml:space="preserve">
+    <value>Pour une arrivée ou un départ oublié : Alaga ne devine pas l'heure.</value>
+  </data>
   <data name="For example, Ana Santos, on the enrolment form" xml:space="preserve">
     <value>Par exemple, Ana Santos, sur le formulaire d'inscription</value>
   </data>
@@ -2713,8 +2866,14 @@
   <data name="For example, Work laptop" xml:space="preserve">
     <value>Par exemple, Portable du travail</value>
   </data>
+  <data name="For hours the time clock can't tell apart, such as a paid staff meeting outside opening hours (add it) or a training day (take it off)." xml:space="preserve">
+    <value>Pour les heures que la pointeuse ne distingue pas, comme une réunion du personnel payée en dehors des heures d'ouverture (à ajouter) ou une journée de formation (à retirer).</value>
+  </data>
   <data name="for {0}" xml:space="preserve">
     <value>pour {0}</value>
+  </data>
+  <data name="For: {0}" xml:space="preserve">
+    <value>Pour : {0}</value>
   </data>
   <data name="Forgot your password?" xml:space="preserve">
     <value>Mot de passe oublié?</value>
@@ -2755,6 +2914,9 @@
   <data name="From January 1, 2027, a centre makes best efforts to remove or reduce the risk of hazards, and tells the families of enrolled children about a hazard and the steps taken, unless it is a common one managed by standard safety measures (O. Reg. 137/15, s. 24.3)." xml:space="preserve">
     <value>À partir du 1er janvier 2027, un centre fait de son mieux pour éliminer ou réduire le risque des dangers, et informe les familles des enfants inscrits d'un danger et des mesures prises, sauf s'il s'agit d'un danger courant géré par des mesures de sécurité habituelles (Règl. de l'Ont. 137/15, art. 24.3).</value>
   </data>
+  <data name="From the province's guides:" xml:space="preserve">
+    <value>D'après les guides de la province :</value>
+  </data>
   <data name="From today's menu." xml:space="preserve">
     <value>Du menu d'aujourd'hui.</value>
   </data>
@@ -2781,6 +2943,9 @@
   </data>
   <data name="Gas leak" xml:space="preserve">
     <value>Fuite de gaz</value>
+  </data>
+  <data name="General holiday ({0})" xml:space="preserve">
+    <value>Jour férié ({0})</value>
   </data>
   <data name="Get started" xml:space="preserve">
     <value>Démarrer</value>
@@ -2905,8 +3070,23 @@
   <data name="Here since {0}, from {1}" xml:space="preserve">
     <value>Ici depuis {0}, venant de {1}</value>
   </data>
+  <data name="Hourly wage" xml:space="preserve">
+    <value>Salaire horaire</value>
+  </data>
+  <data name="Hourly wage recorded: {0}" xml:space="preserve">
+    <value>Salaire horaire enregistré : {0}</value>
+  </data>
   <data name="Hours" xml:space="preserve">
     <value>Heures</value>
+  </data>
+  <data name="Hours added by hand taken off the claim: {0}" xml:space="preserve">
+    <value>Heures ajoutées à la main, retirées de la demande : {0}</value>
+  </data>
+  <data name="Hours added to the claim by hand: {0}" xml:space="preserve">
+    <value>Heures ajoutées à la demande à la main : {0}</value>
+  </data>
+  <data name="Hours attended" xml:space="preserve">
+    <value>Heures de présence</value>
   </data>
   <data name="How is {0} lying?" xml:space="preserve">
     <value>Comment {0} est-il couché?</value>
@@ -2959,6 +3139,9 @@
   <data name="If something changes" xml:space="preserve">
     <value>Si quelque chose change</value>
   </data>
+  <data name="If the claim you sent is wrong, ask for an adjustment in the portal by {0}. Then mark it as sent below." xml:space="preserve">
+    <value>Si la demande envoyée est erronée, demandez un rajustement dans le portail au plus tard le {0}. Marquez-le ensuite comme envoyé ci-dessous.</value>
+  </data>
   <data name="If there are reasonable grounds to believe a criminal offence may be involved, report it to a police officer right away. In a corporation, the person designated for this does it" xml:space="preserve">
     <value>S'il y a des motifs raisonnables de croire qu'une infraction criminelle peut être en cause, le signaler immédiatement à un policier. Dans une société, la personne désignée pour cela s'en charge</value>
   </data>
@@ -2973,6 +3156,9 @@
   </data>
   <data name="If you don't answer by then, the offer lapses." xml:space="preserve">
     <value>Si vous ne répondez pas d'ici là, l'offre prend fin.</value>
+  </data>
+  <data name="If you send an adjustment" xml:space="preserve">
+    <value>Si vous envoyez un rajustement</value>
   </data>
   <data name="Illness" xml:space="preserve">
     <value>Maladie</value>
@@ -3027,6 +3213,18 @@
   </data>
   <data name="In a photo: {0}" xml:space="preserve">
     <value>Sur une photo : {0}</value>
+  </data>
+  <data name="In a room ({0}) without clocking in, so not counted" xml:space="preserve">
+    <value>Dans une salle ({0}) sans pointer son arrivée : non compté</value>
+  </data>
+  <data name="In a room for {0} while not on the clock, which isn't counted" xml:space="preserve">
+    <value>Dans une salle pendant {0} sans avoir pointé : non compté</value>
+  </data>
+  <data name="In and out" xml:space="preserve">
+    <value>Arrivée et départ</value>
+  </data>
+  <data name="In at {0}" xml:space="preserve">
+    <value>Arrivée à {0}</value>
   </data>
   <data name="In force since {0}." xml:space="preserve">
     <value>En vigueur depuis le {0}.</value>
@@ -3244,6 +3442,9 @@
   <data name="Keep me signed in on this device" xml:space="preserve">
     <value>Rester connecté sur cet appareil</value>
   </data>
+  <data name="Keep the confirmation number to {0} characters." xml:space="preserve">
+    <value>Limitez le numéro de confirmation à {0} caractères.</value>
+  </data>
   <data name="Keep the name under 200 characters." xml:space="preserve">
     <value>Gardez le nom sous 200 caractères.</value>
   </data>
@@ -3298,6 +3499,9 @@
   <data name="Kind of care: {0}" xml:space="preserve">
     <value>Type de garde : {0}</value>
   </data>
+  <data name="Kind of hours" xml:space="preserve">
+    <value>Type d'heures</value>
+  </data>
   <data name="Kind of serious occurrence" xml:space="preserve">
     <value>Type d'incident grave</value>
   </data>
@@ -3343,6 +3547,9 @@
   <data name="Leaves" xml:space="preserve">
     <value>Part</value>
   </data>
+  <data name="Left on {0}: for this month, register them for {1}." xml:space="preserve">
+    <value>Dernier jour le {0} : pour ce mois-ci, inscrivez l'enfant pour {1}.</value>
+  </data>
   <data name="Less than 4 hours a day, for children from 19 months who haven't started Grade 1." xml:space="preserve">
     <value>Moins de 4 heures par jour, pour les enfants de 19 mois et plus qui n'ont pas commencé la 1re année.</value>
   </data>
@@ -3354,6 +3561,9 @@
   </data>
   <data name="Level 3 early childhood educator" xml:space="preserve">
     <value>Éducateur de la petite enfance de niveau 3</value>
+  </data>
+  <data name="Level {0}" xml:space="preserve">
+    <value>Niveau {0}</value>
   </data>
   <data name="Level {0}, with no expiry date." xml:space="preserve">
     <value>Niveau {0}, sans date d'expiration.</value>
@@ -3493,6 +3703,9 @@
   <data name="Manitoba time (Creighton and Denare Beach)" xml:space="preserve">
     <value>Heure du Manitoba (Creighton et Denare Beach)</value>
   </data>
+  <data name="Mark as sent" xml:space="preserve">
+    <value>Marquer comme envoyée</value>
+  </data>
   <data name="Mark done" xml:space="preserve">
     <value>Marquer comme faite</value>
   </data>
@@ -3501,6 +3714,9 @@
   </data>
   <data name="Mark selected absent" xml:space="preserve">
     <value>Marquer la sélection absente</value>
+  </data>
+  <data name="Mark the adjustment as sent" xml:space="preserve">
+    <value>Marquer le rajustement comme envoyé</value>
   </data>
   <data name="Mark {0} done" xml:space="preserve">
     <value>Marquer {0} comme faite</value>
@@ -3667,6 +3883,24 @@
   <data name="Month" xml:space="preserve">
     <value>Mois</value>
   </data>
+  <data name="Monthly claim" xml:space="preserve">
+    <value>Demande mensuelle</value>
+  </data>
+  <data name="Monthly claim for Alberta" xml:space="preserve">
+    <value>Demande mensuelle pour l'Alberta</value>
+  </data>
+  <data name="Monthly claim marked as sent: {0}" xml:space="preserve">
+    <value>Demande mensuelle marquée comme envoyée : {0}</value>
+  </data>
+  <data name="Monthly claim no longer marked as sent: {0}" xml:space="preserve">
+    <value>Demande mensuelle qui n'est plus marquée comme envoyée : {0}</value>
+  </data>
+  <data name="Monthly claim reminders" xml:space="preserve">
+    <value>Rappels de la demande mensuelle</value>
+  </data>
+  <data name="Monthly claims to send" xml:space="preserve">
+    <value>Demandes mensuelles à envoyer</value>
+  </data>
   <data name="Mood" xml:space="preserve">
     <value>Humeur</value>
   </data>
@@ -3757,6 +3991,9 @@
   <data name="Neither the program supervisor nor anyone designated to take their place is on duty." xml:space="preserve">
     <value>Ni la personne superviseure du programme ni quelqu'un désigné pour la remplacer n'est en service.</value>
   </data>
+  <data name="Never checked out, so not counted" xml:space="preserve">
+    <value>Départ jamais enregistré : non compté</value>
+  </data>
   <data name="Never release to {0}" xml:space="preserve">
     <value>Ne jamais confier à {0}</value>
   </data>
@@ -3832,6 +4069,15 @@
   <data name="No announcements yet." xml:space="preserve">
     <value>Aucune annonce pour l'instant.</value>
   </data>
+  <data name="No certificate on file. Record it on their page, so an inspector can see it." xml:space="preserve">
+    <value>Aucun certificat au dossier. Enregistrez-le sur sa page pour qu'un inspecteur puisse le voir.</value>
+  </data>
+  <data name="No certificate, so no hours can be claimed yet" xml:space="preserve">
+    <value>Pas de certificat : aucune heure ne peut encore être demandée</value>
+  </data>
+  <data name="No certified educator worked here in {0}." xml:space="preserve">
+    <value>Aucun éducateur certifié n'a travaillé ici en {0}.</value>
+  </data>
   <data name="no check for {0} minutes, from {1} to {2}" xml:space="preserve">
     <value>aucune vérification pendant {0} minutes, de {1} à {2}</value>
   </data>
@@ -3843,6 +4089,12 @@
   </data>
   <data name="No child is checked in today, so there are no reports yet." xml:space="preserve">
     <value>Aucun enfant n'est arrivé aujourd'hui, alors il n'y a pas encore de rapports.</value>
+  </data>
+  <data name="No child was at this centre in {0}." xml:space="preserve">
+    <value>Aucun enfant n'était à ce centre en {0}.</value>
+  </data>
+  <data name="No child was checked in that day" xml:space="preserve">
+    <value>Aucun enfant n'est arrivé ce jour-là</value>
   </data>
   <data name="No child was involved" xml:space="preserve">
     <value>Aucun enfant n'était concerné</value>
@@ -4069,8 +4321,14 @@
   <data name="No updates yet." xml:space="preserve">
     <value>Aucune mise à jour pour l'instant.</value>
   </data>
+  <data name="No usual week on file, so Alaga can't check their registration." xml:space="preserve">
+    <value>Aucune semaine habituelle au dossier : Alaga ne peut pas vérifier l'inscription.</value>
+  </data>
   <data name="No usual week on file, so the staff schedule can't count {0}." xml:space="preserve">
     <value>Aucune semaine habituelle au dossier, l'horaire du personnel ne peut donc pas compter {0}.</value>
+  </data>
+  <data name="No wage recorded. The claim asks for it." xml:space="preserve">
+    <value>Aucun salaire enregistré. La demande l'exige.</value>
   </data>
   <data name="No {0} recorded in {1} ({2})." xml:space="preserve">
     <value>Aucun {0} enregistré en {1} ({2}).</value>
@@ -4135,6 +4393,9 @@
   <data name="Not a classroom tablet" xml:space="preserve">
     <value>Pas une tablette de salle</value>
   </data>
+  <data name="Not a paid employee" xml:space="preserve">
+    <value>Pas un membre du personnel rémunéré</value>
+  </data>
   <data name="Not accounted for" xml:space="preserve">
     <value>Non compté</value>
   </data>
@@ -4155,6 +4416,9 @@
   </data>
   <data name="Not certified" xml:space="preserve">
     <value>Non certifié</value>
+  </data>
+  <data name="Not certified that day" xml:space="preserve">
+    <value>Pas de certificat ce jour-là</value>
   </data>
   <data name="Not certified yet. Level 1 is due by {0}, six months after the first day. Until they have it, they may not be alone with children (Alta. Reg. 143/2008, Schedule 1, ss. 29(2) and 30.2(2))." xml:space="preserve">
     <value>Pas encore certifié. Le niveau 1 est requis au plus tard le {0}, six mois après le premier jour. D'ici à ce qu'elle l'obtienne, cette personne ne peut pas être seule avec des enfants (Alta. Reg. 143/2008, Schedule 1, ss. 29(2) and 30.2(2)).</value>
@@ -4207,6 +4471,9 @@
   <data name="Not needed: not recorded as a registered early childhood educator." xml:space="preserve">
     <value>Non requise : pas enregistré comme éducateur de la petite enfance inscrit.</value>
   </data>
+  <data name="Not on the claim" xml:space="preserve">
+    <value>Hors de la demande</value>
+  </data>
   <data name="Not on the pickup list" xml:space="preserve">
     <value>Pas sur la liste des personnes autorisées</value>
   </data>
@@ -4258,6 +4525,9 @@
   <data name="not signed by {0}" xml:space="preserve">
     <value>non signé par {0}</value>
   </data>
+  <data name="Not signed in to any room. If it was training, take the hours off by hand" xml:space="preserve">
+    <value>Aucune entrée dans une salle. S'il s'agissait d'une formation, retirez les heures à la main</value>
+  </data>
   <data name="Not signed: no guardian has a family account yet" xml:space="preserve">
     <value>Pas signé : aucun parent ou tuteur n'a encore de compte famille</value>
   </data>
@@ -4293,6 +4563,9 @@
   </data>
   <data name="Notes: {0}" xml:space="preserve">
     <value>Notes : {0}</value>
+  </data>
+  <data name="Nothing has changed since." xml:space="preserve">
+    <value>Rien n'a changé depuis.</value>
   </data>
   <data name="Nothing has changed yet." xml:space="preserve">
     <value>Rien n'a encore été modifié.</value>
@@ -4417,8 +4690,14 @@
   <data name="On a classroom tablet" xml:space="preserve">
     <value>Sur une tablette de classe</value>
   </data>
+  <data name="On a salary, so paid vacation can be claimed" xml:space="preserve">
+    <value>Salaire fixe : les vacances payées peuvent être demandées</value>
+  </data>
   <data name="On file, renewal due {0}; not needed, as they aren't recorded as a registered early childhood educator." xml:space="preserve">
     <value>Au dossier, renouvellement dû le {0}; non requise, car la personne n'est pas enregistrée comme éducateur de la petite enfance inscrit.</value>
+  </data>
+  <data name="On the claim" xml:space="preserve">
+    <value>Dans la demande</value>
   </data>
   <data name="On the clock now" xml:space="preserve">
     <value>Au travail en ce moment</value>
@@ -4455,6 +4734,12 @@
   </data>
   <data name="One PDF with every day of the month: attendance, staff in the room, daily reports with sleep checks, incidents, medication given and observations. This month's runs to today." xml:space="preserve">
     <value>Un PDF avec chaque jour du mois : présences, personnel dans la salle, rapports quotidiens avec vérifications du sommeil, incidents, médicaments donnés et observations. Le mois en cours va jusqu'à aujourd'hui.</value>
+  </data>
+  <data name="Only 120 vacation hours a year can be claimed, and {0} of {1} are on a claim already." xml:space="preserve">
+    <value>Seulement 120 heures de vacances par année peuvent être demandées, et {0} de {1} sont déjà dans une demande.</value>
+  </data>
+  <data name="Only 181 hours a month can be claimed, so {0} is left out." xml:space="preserve">
+    <value>Seulement 181 heures par mois peuvent être demandées : {0} n'est donc pas compté.</value>
   </data>
   <data name="Only a child's guardian has email settings here." xml:space="preserve">
     <value>Seul le parent ou tuteur d'un enfant a des paramètres de courriel ici.</value>
@@ -4558,6 +4843,9 @@
   <data name="Out" xml:space="preserve">
     <value>Sortie</value>
   </data>
+  <data name="Out at {0}" xml:space="preserve">
+    <value>Départ à {0}</value>
+  </data>
   <data name="out-of-school care" xml:space="preserve">
     <value>garde parascolaire</value>
   </data>
@@ -4566,6 +4854,9 @@
   </data>
   <data name="Outdoor play space, by the north gate" xml:space="preserve">
     <value>Aire de jeux extérieure, près de la barrière nord</value>
+  </data>
+  <data name="Outside opening hours" xml:space="preserve">
+    <value>En dehors des heures d'ouverture</value>
   </data>
   <data name="Over ratio." xml:space="preserve">
     <value>Ratio dépassé.</value>
@@ -5023,6 +5314,9 @@
   <data name="Record a usual week" xml:space="preserve">
     <value>Enregistrer une semaine habituelle</value>
   </data>
+  <data name="Record a wage" xml:space="preserve">
+    <value>Enregistrer un salaire</value>
+  </data>
   <data name="Record check" xml:space="preserve">
     <value>Vérification du casier judiciaire</value>
   </data>
@@ -5050,6 +5344,12 @@
   <data name="Record the hazard" xml:space="preserve">
     <value>Enregistrer le danger</value>
   </data>
+  <data name="Record the hours" xml:space="preserve">
+    <value>Enregistrer les heures</value>
+  </data>
+  <data name="Record the wage" xml:space="preserve">
+    <value>Enregistrer le salaire</value>
+  </data>
   <data name="Record what the centre received" xml:space="preserve">
     <value>Enregistrer ce que le centre a reçu</value>
   </data>
@@ -5062,6 +5362,9 @@
   <data name="Recorded by" xml:space="preserve">
     <value>Enregistré par</value>
   </data>
+  <data name="Recorded by {0} on {1}." xml:space="preserve">
+    <value>Enregistré par {0} le {1}.</value>
+  </data>
   <data name="Recorded by {0}." xml:space="preserve">
     <value>Enregistré par {0}.</value>
   </data>
@@ -5070,6 +5373,9 @@
   </data>
   <data name="Recorded the family's answer about photos." xml:space="preserve">
     <value>Réponse de la famille sur les photos enregistrée.</value>
+  </data>
+  <data name="Recorded {0} an hour from {1}." xml:space="preserve">
+    <value>Enregistré : {0} l'heure à partir du {1}.</value>
   </data>
   <data name="Recorded {0} by {1}" xml:space="preserve">
     <value>Enregistré le {0} par {1}</value>
@@ -5146,6 +5452,12 @@
   <data name="Remembrance Day" xml:space="preserve">
     <value>Jour du Souvenir</value>
   </data>
+  <data name="Remind this centre's owner and director on their first page until each month's claim is marked as sent" xml:space="preserve">
+    <value>Rappeler au propriétaire et à la direction de ce centre, sur leur première page, chaque demande mensuelle qui n'est pas marquée comme envoyée</value>
+  </data>
+  <data name="Reminders are off for this centre, as it sends no monthly claims." xml:space="preserve">
+    <value>Les rappels sont désactivés pour ce centre, car il n'envoie pas de demande mensuelle.</value>
+  </data>
   <data name="Remove" xml:space="preserve">
     <value>Retirer</value>
   </data>
@@ -5202,6 +5514,9 @@
   </data>
   <data name="Removed." xml:space="preserve">
     <value>Retiré.</value>
+  </data>
+  <data name="Removed: {0}" xml:space="preserve">
+    <value>Retiré : {0}</value>
   </data>
   <data name="Rename" xml:space="preserve">
     <value>Renommer</value>
@@ -5632,6 +5947,9 @@
   <data name="Send invitation" xml:space="preserve">
     <value>Envoyer l'invitation</value>
   </data>
+  <data name="Send it by {0} to keep the monthly advance." xml:space="preserve">
+    <value>Envoyez-la au plus tard le {0} pour conserver l'avance mensuelle.</value>
+  </data>
   <data name="Send only by hand" xml:space="preserve">
     <value>Envoyer seulement à la main</value>
   </data>
@@ -5691,6 +6009,15 @@
   </data>
   <data name="Sent by the scheduled send" xml:space="preserve">
     <value>Envoyé par l'envoi programmé</value>
+  </data>
+  <data name="Sent on {0}, recorded by {1}." xml:space="preserve">
+    <value>Envoyée le {0}, enregistrée par {1}.</value>
+  </data>
+  <data name="Sent on {0}, recorded by {1}. Confirmation number: {2}." xml:space="preserve">
+    <value>Envoyée le {0}, enregistrée par {1}. Numéro de confirmation : {2}.</value>
+  </data>
+  <data name="Sent on: {0}" xml:space="preserve">
+    <value>Envoyée le : {0}</value>
   </data>
   <data name="Sent to {0} on {1} by {2}: {3}, {4}." xml:space="preserve">
     <value>Envoyée à {0} le {1} par {2} : {3}, {4}.</value>
@@ -5929,6 +6256,9 @@
   <data name="Someone under 18 is on duty, and no adult at Level 2 or higher to supervise them." xml:space="preserve">
     <value>Une personne de moins de 18 ans est en service, sans adulte de niveau 2 ou plus pour la superviser.</value>
   </data>
+  <data name="Someone who also works for another program: the 181 hours a month are for both together." xml:space="preserve">
+    <value>Une personne qui travaille aussi pour un autre programme : les 181 heures par mois valent pour les deux ensemble.</value>
+  </data>
   <data name="Someone, probably you, asked to create an organisation on {0} with this email address." xml:space="preserve">
     <value>Quelqu'un, probablement vous, a demandé de créer une organisation sur {0} avec cette adresse courriel.</value>
   </data>
@@ -6022,6 +6352,9 @@
   <data name="Start the serious occurrence" xml:space="preserve">
     <value>Commencer l'incident grave</value>
   </data>
+  <data name="Started on {0}: for this month, register them for {1}." xml:space="preserve">
+    <value>Premier jour le {0} : pour ce mois-ci, inscrivez l'enfant pour {1}.</value>
+  </data>
   <data name="Started." xml:space="preserve">
     <value>Commencé.</value>
   </data>
@@ -6055,11 +6388,17 @@
   <data name="Still clocked in since {0}: not counted yet." xml:space="preserve">
     <value>Toujours au travail depuis {0} : pas encore compté.</value>
   </data>
+  <data name="Still here, so not counted yet" xml:space="preserve">
+    <value>Encore ici : pas encore compté</value>
+  </data>
   <data name="Still missing" xml:space="preserve">
     <value>Ce qui manque encore</value>
   </data>
   <data name="Still on the waitlist" xml:space="preserve">
     <value>Toujours sur la liste d'attente</value>
+  </data>
+  <data name="Still to check" xml:space="preserve">
+    <value>Reste à vérifier</value>
   </data>
   <data name="Stop sharing" xml:space="preserve">
     <value>Arrêter le partage</value>
@@ -6075,6 +6414,9 @@
   </data>
   <data name="Sub-category" xml:space="preserve">
     <value>Sous-catégorie</value>
+  </data>
+  <data name="Submit a monthly claim (alberta.ca)" xml:space="preserve">
+    <value>Envoyer une demande mensuelle (alberta.ca, en anglais)</value>
   </data>
   <data name="Summary of the report" xml:space="preserve">
     <value>Résumé du rapport</value>
@@ -6156,6 +6498,9 @@
   </data>
   <data name="Take another without them if you want families to see it." xml:space="preserve">
     <value>Prenez-en une autre sans eux si vous voulez que les familles la voient.</value>
+  </data>
+  <data name="Take off" xml:space="preserve">
+    <value>Retirer</value>
   </data>
   <data name="Take off the plan" xml:space="preserve">
     <value>Retirer de la planification</value>
@@ -6307,11 +6652,20 @@
   <data name="That email and password don't match an account. An account that signs in only with a passkey can't sign in in the app yet." xml:space="preserve">
     <value>Ce courriel et ce mot de passe ne correspondent à aucun compte. Un compte qui se connecte seulement avec une clé d'accès ne peut pas encore se connecter dans l'application.</value>
   </data>
+  <data name="That entry wasn't found, or was already taken back." xml:space="preserve">
+    <value>Cette entrée est introuvable ou a déjà été retirée.</value>
+  </data>
   <data name="That hazard wasn't found." xml:space="preserve">
     <value>Ce danger est introuvable.</value>
   </data>
   <data name="That health alert wasn't found." xml:space="preserve">
     <value>Cette alerte santé est introuvable.</value>
+  </data>
+  <data name="That is more hours than a month has." xml:space="preserve">
+    <value>C'est plus d'heures qu'il n'y en a dans un mois.</value>
+  </data>
+  <data name="That month hasn't begun yet." xml:space="preserve">
+    <value>Ce mois n'a pas encore commencé.</value>
   </data>
   <data name="That move was already cancelled." xml:space="preserve">
     <value>Ce transfert a déjà été annulé.</value>
@@ -6330,6 +6684,9 @@
   </data>
   <data name="That passkey wasn't found." xml:space="preserve">
     <value>Cette clé d'accès est introuvable.</value>
+  </data>
+  <data name="That person wasn't found at this centre." xml:space="preserve">
+    <value>Cette personne est introuvable à ce centre.</value>
   </data>
   <data name="That photo isn't one you can see." xml:space="preserve">
     <value>Vous ne pouvez pas voir cette photo.</value>
@@ -6396,6 +6753,9 @@
   </data>
   <data name="That's more than a year away. Choose a time within the next year." xml:space="preserve">
     <value>C'est dans plus d'un an. Choisissez un moment dans la prochaine année.</value>
+  </data>
+  <data name="The 60 days to send it ended on {0}. The province's funding guide allows until {1}: phone the Child Care Claims Unit at {2}." xml:space="preserve">
+    <value>Les 60 jours pour l'envoyer ont pris fin le {0}. Le guide de financement de la province accorde jusqu'au {1} : appelez la Child Care Claims Unit au {2}.</value>
   </data>
   <data name="the action taken" xml:space="preserve">
     <value>les mesures prises</value>
@@ -6466,6 +6826,9 @@
   <data name="The centre withdrew this offer. If you have questions, contact the centre." xml:space="preserve">
     <value>Le centre a retiré cette offre. Pour toute question, communiquez avec le centre.</value>
   </data>
+  <data name="The centre's opening hours aren't set, so Alaga can't leave out time worked outside them. The owner sets them under Organisation." xml:space="preserve">
+    <value>Les heures d'ouverture du centre ne sont pas indiquées : Alaga ne peut donc pas exclure le temps travaillé en dehors. Le propriétaire les indique sous Organisation.</value>
+  </data>
   <data name="The child has already moved." xml:space="preserve">
     <value>L'enfant a déjà été transféré.</value>
   </data>
@@ -6498,6 +6861,9 @@
   </data>
   <data name="The day can't be in the future." xml:space="preserve">
     <value>Le jour ne peut pas être dans le futur.</value>
+  </data>
+  <data name="The day it was sent can't be in the future." xml:space="preserve">
+    <value>Le jour de l'envoi ne peut pas être dans le futur.</value>
   </data>
   <data name="The day on the credential can't be in the future." xml:space="preserve">
     <value>La date du titre ne peut pas être dans le futur.</value>
@@ -6619,6 +6985,9 @@
   <data name="The first day can't be in the past." xml:space="preserve">
     <value>Le premier jour ne peut pas être dans le passé.</value>
   </data>
+  <data name="The first day can't be more than a year away." xml:space="preserve">
+    <value>Le premier jour ne peut pas être dans plus d'un an.</value>
+  </data>
   <data name="The first day must be on or before the last." xml:space="preserve">
     <value>Le premier jour doit être au plus tard le dernier.</value>
   </data>
@@ -6633,6 +7002,9 @@
   </data>
   <data name="The form has room for {0} people." xml:space="preserve">
     <value>Le formulaire a de la place pour {0} personnes.</value>
+  </data>
+  <data name="The hours and wages to type into Alberta's Child Care Licensing Portal, for the Affordability Grant and the wage top-up. Alaga works them out from the check-ins and the time clock. It doesn't send the claim." xml:space="preserve">
+    <value>Les heures et les salaires à entrer dans le Child Care Licensing Portal de l'Alberta, pour l'Affordability Grant et le supplément salarial. Alaga les calcule à partir des arrivées, des départs et de la pointeuse. Alaga n'envoie pas la demande.</value>
   </data>
   <data name='The health alert "{0}…" is too long.' xml:space="preserve">
     <value>L'alerte santé « {0}… » est trop longue.</value>
@@ -6666,6 +7038,9 @@
   </data>
   <data name="The last day can't be before the first." xml:space="preserve">
     <value>Le dernier jour ne peut pas être avant le premier.</value>
+  </data>
+  <data name="The last day to send it is {0}." xml:space="preserve">
+    <value>Le dernier jour pour l'envoyer est le {0}.</value>
   </data>
   <data name="the last name" xml:space="preserve">
     <value>le nom de famille</value>
@@ -6784,6 +7159,9 @@
   <data name="The policy can be at most {0} characters." xml:space="preserve">
     <value>La politique peut compter au plus {0} caractères.</value>
   </data>
+  <data name="The portal takes this claim from {0}." xml:space="preserve">
+    <value>Le portail accepte cette demande à partir du {0}.</value>
+  </data>
   <data name="the preferred name" xml:space="preserve">
     <value>le prénom usuel</value>
   </data>
@@ -6880,6 +7258,12 @@
   <data name="The text is longer than {0} characters." xml:space="preserve">
     <value>Le texte dépasse {0} caractères.</value>
   </data>
+  <data name="The time to ask for an adjustment in the portal ended on {0}." xml:space="preserve">
+    <value>Le délai pour demander un rajustement dans le portail a pris fin le {0}.</value>
+  </data>
+  <data name="The time to send it ended on {0}." xml:space="preserve">
+    <value>Le délai pour l'envoyer a pris fin le {0}.</value>
+  </data>
   <data name="The title can be at most {0} characters." xml:space="preserve">
     <value>Le titre peut compter au plus {0} caractères.</value>
   </data>
@@ -6918,6 +7302,15 @@
   </data>
   <data name="The {0} on {1} is longer than {2} characters." xml:space="preserve">
     <value>Le repas « {0} » du {1} compte plus de {2} caractères.</value>
+  </data>
+  <data name="Their usual hours come to {0} this month and {1} the month before: change their registration to {2}." xml:space="preserve">
+    <value>Les heures habituelles totalisent {0} ce mois-ci et {1} le mois précédent : changez l'inscription pour {2}.</value>
+  </data>
+  <data name="Their usual hours come to {0} without the general holidays and {1} with them. Ask the Child Care Claims Unit at {2} whether to register them for {3} or {4}." xml:space="preserve">
+    <value>Les heures habituelles totalisent {0} sans les jours fériés et {1} avec eux. Demandez à la Child Care Claims Unit, au {2}, si l'enfant doit être inscrit pour {3} ou {4}.</value>
+  </data>
+  <data name="Their wage changed on {0}. It was {1} before." xml:space="preserve">
+    <value>Son salaire a changé le {0}. Il était de {1} avant.</value>
   </data>
   <data name="There are no centres whose announcements you send." xml:space="preserve">
     <value>Il n'y a aucun centre dont vous envoyez les annonces.</value>
@@ -6972,6 +7365,9 @@
   </data>
   <data name="There are no rooms you can see yet." xml:space="preserve">
     <value>Il n'y a encore aucune salle que vous pouvez voir.</value>
+  </data>
+  <data name="There is no Alberta centre whose claim you send." xml:space="preserve">
+    <value>Il n'y a aucun centre de l'Alberta dont vous envoyez la demande.</value>
   </data>
   <data name="There's already a centre called &quot;{0}&quot;." xml:space="preserve">
     <value>Il y a déjà un centre appelé « {0} ».</value>
@@ -7159,6 +7555,9 @@
   <data name="Time off requested: {0}" xml:space="preserve">
     <value>Congé demandé : {0}</value>
   </data>
+  <data name="Time outside opening hours, on a general holiday or on a day with no children here isn't on the claim." xml:space="preserve">
+    <value>Le temps en dehors des heures d'ouverture, un jour férié ou un jour sans enfants n'est pas dans la demande.</value>
+  </data>
   <data name="Time taken" xml:space="preserve">
     <value>Durée</value>
   </data>
@@ -7249,6 +7648,12 @@
   <data name="Took {0} off the plan." xml:space="preserve">
     <value>{0} retiré de la planification.</value>
   </data>
+  <data name="Took {0} off." xml:space="preserve">
+    <value>{0} a été retiré.</value>
+  </data>
+  <data name="Training, sick time and hours worked from home, if they were on the time clock." xml:space="preserve">
+    <value>La formation, les congés de maladie et les heures travaillées à la maison, s'ils figurent dans la pointeuse.</value>
+  </data>
   <data name="tried" xml:space="preserve">
     <value>a essayé</value>
   </data>
@@ -7275,6 +7680,9 @@
   </data>
   <data name="Under 18 until {0}, so never alone with children (Alta. Reg. 143/2008, Schedule 1, s. 25(1)(a) and (1.1)). They need a check by that day." xml:space="preserve">
     <value>Moins de 18 ans jusqu'au {0}, donc jamais seul avec des enfants (Alta. Reg. 143/2008, Schedule 1, s. 25(1)(a) and (1.1)). Il faut une vérification au plus tard ce jour-là.</value>
+  </data>
+  <data name="under 50 hours, which the grant doesn't cover" xml:space="preserve">
+    <value>moins de 50 heures, ce que la subvention ne couvre pas</value>
   </data>
   <data name="Unexpected closure of the program" xml:space="preserve">
     <value>Fermeture imprévue du programme</value>
@@ -7351,11 +7759,23 @@
   <data name="Use {0}" xml:space="preserve">
     <value>Utiliser le {0}</value>
   </data>
+  <data name="Usual hours" xml:space="preserve">
+    <value>Heures habituelles</value>
+  </data>
   <data name="Usual week" xml:space="preserve">
     <value>Semaine habituelle</value>
   </data>
   <data name="Usual week recorded: {0}" xml:space="preserve">
     <value>Semaine habituelle enregistrée : {0}</value>
+  </data>
+  <data name="Vacation counts only while the centre is open with children in care, and up to 120 hours a calendar year." xml:space="preserve">
+    <value>Les vacances ne comptent que si le centre est ouvert et accueille des enfants, jusqu'à 120 heures par année civile.</value>
+  </data>
+  <data name="Vacation hours" xml:space="preserve">
+    <value>Heures de vacances</value>
+  </data>
+  <data name="Vacation hours can be claimed only for someone on a salary. Record that with their wage first." xml:space="preserve">
+    <value>Les heures de vacances ne peuvent être demandées que pour une personne à salaire fixe. Indiquez-le d'abord avec son salaire.</value>
   </data>
   <data name="Valid until {0}." xml:space="preserve">
     <value>Valide jusqu'au {0}.</value>
@@ -7383,6 +7803,9 @@
   </data>
   <data name="Vulnerable sector check" xml:space="preserve">
     <value>Vérification des antécédents en vue d'un travail auprès de personnes vulnérables</value>
+  </data>
+  <data name="Wage" xml:space="preserve">
+    <value>Salaire</value>
   </data>
   <data name="Waiting for a decision" xml:space="preserve">
     <value>En attente d'une décision</value>
@@ -7443,6 +7866,9 @@
   </data>
   <data name="What" xml:space="preserve">
     <value>Quoi</value>
+  </data>
+  <data name="What Alaga can't see, to leave off yourself" xml:space="preserve">
+    <value>Ce qu'Alaga ne peut pas voir, à exclure vous-même</value>
   </data>
   <data name="What an inspector would find missing in the centre's records. Each line links to the record to fix." xml:space="preserve">
     <value>Ce qu'un inspecteur trouverait manquant dans les dossiers du centre. Chaque ligne mène au dossier à corriger.</value>
@@ -7555,6 +7981,9 @@
   <data name="What will be done" xml:space="preserve">
     <value>Ce qui sera fait</value>
   </data>
+  <data name="What you pay them, before the province's top-up. For a salary, enter what it comes to an hour. To correct a wage, record it again from the same day." xml:space="preserve">
+    <value>Ce que vous versez, avant le supplément de la province. Pour un salaire fixe, entrez l'équivalent horaire. Pour corriger un salaire, enregistrez-le de nouveau à partir du même jour.</value>
+  </data>
   <data name="What you saw" xml:space="preserve">
     <value>Ce que vous avez observé</value>
   </data>
@@ -7582,6 +8011,9 @@
   <data name="When you became aware of it" xml:space="preserve">
     <value>Quand vous en avez pris connaissance</value>
   </data>
+  <data name="When you've sent it" xml:space="preserve">
+    <value>Une fois la demande envoyée</value>
+  </data>
   <data name="Where" xml:space="preserve">
     <value>Où</value>
   </data>
@@ -7590,6 +8022,9 @@
   </data>
   <data name="Where it is" xml:space="preserve">
     <value>Où il se trouve</value>
+  </data>
+  <data name="Where this claim stands" xml:space="preserve">
+    <value>État de cette demande</value>
   </data>
   <data name="Where: {0}" xml:space="preserve">
     <value>Où : {0}</value>
@@ -7701,6 +8136,9 @@
   </data>
   <data name="Worked" xml:space="preserve">
     <value>Travaillé</value>
+  </data>
+  <data name="Workforce Supports" xml:space="preserve">
+    <value>Workforce Supports</value>
   </data>
   <data name="Write a comment first." xml:space="preserve">
     <value>Écrivez d'abord un commentaire.</value>
@@ -8014,6 +8452,9 @@
   <data name="{0} added you to {1} as {2}. Sign in with your usual email and password." xml:space="preserve">
     <value>{0} vous a ajouté à {1} en tant que {2}. Connectez-vous avec votre courriel et votre mot de passe habituels.</value>
   </data>
+  <data name="{0} administrative" xml:space="preserve">
+    <value>{0} d'administration</value>
+  </data>
   <data name="{0} adult" xml:space="preserve">
     <value>{0} adulte</value>
   </data>
@@ -8032,8 +8473,20 @@
   <data name="{0} already has that role here. Nothing changed." xml:space="preserve">
     <value>{0} a déjà ce rôle ici. Rien n'a changé.</value>
   </data>
+  <data name="{0} an hour from {1}, on a salary." xml:space="preserve">
+    <value>{0} l'heure à partir du {1}, salaire fixe.</value>
+  </data>
+  <data name="{0} an hour from {1}." xml:space="preserve">
+    <value>{0} l'heure à partir du {1}.</value>
+  </data>
+  <data name="{0} and 1 more day" xml:space="preserve">
+    <value>{0} et 1 autre jour</value>
+  </data>
   <data name="{0} and {1}" xml:space="preserve">
     <value>{0} et {1}</value>
+  </data>
+  <data name="{0} and {1} more days" xml:space="preserve">
+    <value>{0} et {1} autres jours</value>
   </data>
   <data name="{0} are here" xml:space="preserve">
     <value>{0} sont présents</value>
@@ -8088,6 +8541,9 @@
   </data>
   <data name="{0} child is already here and will be skipped." xml:space="preserve">
     <value>{0} enfant est déjà inscrit et sera ignoré.</value>
+  </data>
+  <data name="{0} childcare" xml:space="preserve">
+    <value>{0} de garde</value>
   </data>
   <data name="{0} children" xml:space="preserve">
     <value>{0} enfants</value>
@@ -8341,6 +8797,9 @@
   <data name="{0} isn't on {1}'s pickup list. Don't release {1} until a guardian confirms; a director can add {0} to the list." xml:space="preserve">
     <value>{0} n'est pas sur la liste des personnes autorisées de {1}. Ne confiez pas {1} avant qu'un parent ou tuteur confirme; une direction peut ajouter {0} à la liste.</value>
   </data>
+  <data name="{0} isn't over yet, so these hours will still change. You can send the claim from {1}." xml:space="preserve">
+    <value>Ce mois ({0}) n'est pas terminé : ces heures vont encore changer. Vous pourrez envoyer la demande à partir du {1}.</value>
+  </data>
   <data name="{0} liked it" xml:space="preserve">
     <value>{0} a aimé</value>
   </data>
@@ -8581,6 +9040,9 @@
   <data name="{0}'s name is too long." xml:space="preserve">
     <value>Le nom de {0} est trop long.</value>
   </data>
+  <data name="{0}'s page" xml:space="preserve">
+    <value>Page de {0}</value>
+  </data>
   <data name="{0}'s phone number is too long." xml:space="preserve">
     <value>Le numéro de téléphone de {0} est trop long.</value>
   </data>
@@ -8601,6 +9063,9 @@
   </data>
   <data name="{0}, born {1}" xml:space="preserve">
     <value>{0}, né(e) le {1}</value>
+  </data>
+  <data name="{0}, break {1} min" xml:space="preserve">
+    <value>{0}, pause de {1} min</value>
   </data>
   <data name="{0}, by {1}" xml:space="preserve">
     <value>{0}, par {1}</value>
@@ -8692,8 +9157,17 @@
   <data name="{0}: 1 serious occurrence" xml:space="preserve">
     <value>{0} : 1 incident grave</value>
   </data>
+  <data name="{0}: administrative hours were {1}, now {2}" xml:space="preserve">
+    <value>{0} : les heures administratives étaient de {1}, maintenant {2}</value>
+  </data>
   <data name="{0}: allergies and families" xml:space="preserve">
     <value>{0} : allergies et familles</value>
+  </data>
+  <data name="{0}: childcare hours were {1}, now {2}" xml:space="preserve">
+    <value>{0} : les heures de garde étaient de {1}, maintenant {2}</value>
+  </data>
+  <data name="{0}: children" xml:space="preserve">
+    <value>{0} : enfants</value>
   </data>
   <data name="{0}: done this month, {1}." xml:space="preserve">
     <value>{0} : fait ce mois-ci, le {1}.</value>
@@ -8703,6 +9177,12 @@
   </data>
   <data name="{0}: due {1}" xml:space="preserve">
     <value>{0} : dû le {1}</value>
+  </data>
+  <data name="{0}: hourly wage was {1}, now {2}" xml:space="preserve">
+    <value>{0} : le salaire horaire était {1}, maintenant {2}</value>
+  </data>
+  <data name="{0}: hours attended were {1}, now {2}" xml:space="preserve">
+    <value>{0} : les heures de présence étaient de {1}, maintenant {2}</value>
   </data>
   <data name="{0}: in since {1}" xml:space="preserve">
     <value>{0} : au travail depuis {1}</value>
@@ -8749,6 +9229,9 @@
   <data name="{0}: rest ratio {1}:{2} while every child is asleep, groups of up to {3}" xml:space="preserve">
     <value>{0} : ratio de repos {1}:{2} tant que tous les enfants dorment, groupes d'au plus {3}</value>
   </data>
+  <data name="{0}: vacation hours were {1}, now {2}" xml:space="preserve">
+    <value>{0} : les heures de vacances étaient de {1}, maintenant {2}</value>
+  </data>
   <data name="{0}: {1}" xml:space="preserve">
     <value>{0} : {1}</value>
   </data>
@@ -8766,6 +9249,9 @@
   </data>
   <data name="{0}: {1} checked out." xml:space="preserve">
     <value>{0} : départ de {1}.</value>
+  </data>
+  <data name="{0}: {1} left out" xml:space="preserve">
+    <value>{0} : {1} non compté</value>
   </data>
   <data name="{0}: {1} moved in from {2}." xml:space="preserve">
     <value>{0} : {1} arrive de {2}.</value>
@@ -8802,6 +9288,9 @@
   </data>
   <data name="{0}s are required from {1}, at least once every {2} months." xml:space="preserve">
     <value>{0} : obligatoire à partir du {1}, au moins une fois tous les {2} mois.</value>
+  </data>
+  <data name="← Billing" xml:space="preserve">
+    <value>← Facturation</value>
   </data>
   <data name="← Children" xml:space="preserve">
     <value>← Enfants</value>

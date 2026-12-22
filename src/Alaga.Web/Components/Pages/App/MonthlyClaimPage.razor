@@ -1,0 +1,481 @@
+@page "/app/billing/claim"
+@attribute [Authorize(Policy = AppAreas.ClaimPolicy)]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Data.Rules
+@using Alaga.Web.Claims
+@inject ClaimService Claims
+
+@* Alberta plan, task 11: the monthly claim. An Alberta centre types it into the province's portal; this
+   page has the hours and wages to type, each with the check-ins and punches behind it, what to look at
+   first, and what was recorded as sent. Alaga doesn't send the claim. *@
+
+<PageTitle>@L["Monthly claim"] · @Product.Name</PageTitle>
+<h1>@L["Monthly claim"]</h1>
+<p><a href="/app/billing">@L["← Billing"]</a></p>
+<p class="optional">
+    @L["The hours and wages to type into Alberta's Child Care Licensing Portal, for the Affordability Grant and the wage top-up. Alaga works them out from the check-ins and the time clock. It doesn't send the claim."]
+</p>
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="claim-no-centres">@L["There is no Alberta centre whose claim you send."]</p>
+}
+else
+{
+    <div class="claim-controls">
+        @if (centres.Count > 1)
+        {
+            <label for="claim-centre">@L["Centre"]</label>
+            <select id="claim-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        }
+        <label for="claim-month">@L["Month"]</label>
+        <select id="claim-month" value="@MonthText(month)" @onchange="ChooseMonthAsync" disabled="@busy">
+            @foreach (var option in months)
+            {
+                <option value="@MonthText(option)">@ClaimCalendar.Name(option)</option>
+            }
+        </select>
+    </div>
+
+    @if (sheet is not null)
+    {
+        <h2 data-testid="claim-heading">@L["{0}: {1}", sheet.CentreName, ClaimCalendar.Name(sheet.Month)]</h2>
+        <section aria-label="@L["Where this claim stands"]" data-testid="claim-standing">
+            @if (sheet.Sent.Count > 0)
+            {
+                <p class="standing sent" role="status">@SentText(sheet.Sent[0])</p>
+            }
+            else if (sheet.RemindersOff)
+            {
+                <p class="standing" role="status">@L["Reminders are off for this centre, as it sends no monthly claims."]</p>
+            }
+            else
+            {
+                <p class="standing @StandingClass(sheet)" role="status">@ClaimCalendar.Due(sheet.Month, sheet.Today)</p>
+            }
+            @if (sheet.Sent.Count > 0)
+            {
+                var changes = MonthlyClaimRules.Changes(sheet.Sent[0].Lines, sheet.Lines);
+                @if (changes.Count == 0)
+                {
+                    <p data-testid="claim-unchanged">@L["Nothing has changed since."]</p>
+                }
+                else
+                {
+                    <div class="changed" data-testid="claim-changes">
+                        <h3>@L["Changed since you sent it"]</h3>
+                        <ul>
+                            @foreach (var change in changes)
+                            {
+                                <li data-testid="claim-change">@change</li>
+                            }
+                        </ul>
+                        <p>@AdjustText(sheet)</p>
+                    </div>
+                }
+            }
+            <p>
+                <a href="@ClaimCalendar.PortalUrl" target="_blank" rel="noopener">@L["Child Care Licensing Portal"]</a>
+                · <a href="@ClaimCalendar.ProvincePage" target="_blank" rel="noopener">@L["Submit a monthly claim (alberta.ca)"]</a>
+            </p>
+        </section>
+
+        <section aria-labelledby="claim-checks-heading" data-testid="claim-checks">
+            <h3 id="claim-checks-heading">@(sheet.Sent.Count == 0 ? L["Before you send it"] : L["Still to check"])</h3>
+            @if (!sheet.HasOpeningHours)
+            {
+                <p class="to-check" data-testid="claim-no-hours">@L["The centre's opening hours aren't set, so Alaga can't leave out time worked outside them. The owner sets them under Organisation."]</p>
+            }
+            @if (checks.Count == 0)
+            {
+                <p data-testid="claim-nothing-to-check">@L["Alaga found nothing to check."]</p>
+            }
+            else
+            {
+                <ul class="checks">
+                    @foreach (var check in checks)
+                    {
+                        <li data-testid="claim-check">
+                            <span data-testid="claim-check-text">@check.Text</span>
+                            <span class="people">
+                                @foreach (var person in check.People)
+                                {
+                                    <span><button type="button" class="link" @onclick="() => OpenFromList(person.Id)">@person.Name</button>@(person.Days is { } days ? $" ({days})" : "")</span>
+                                }
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+            <details data-testid="claim-cant-see">
+                <summary>@L["What Alaga can't see, to leave off yourself"]</summary>
+                <ul>
+                    <li>@L["A child in full-time kindergarten, five full days a week, or in foster or kinship care: the Affordability Grant doesn't cover them."]</li>
+                    <li>@L["A child in two of your programs under one licence, such as daycare and preschool: only one of them can claim the grant."]</li>
+                    <li>@L["An owner who draws no wage, and anyone whose pay comes from another program: no wage top-up."]</li>
+                    <li>@L["Training, sick time and hours worked from home, if they were on the time clock."]</li>
+                    <li>@L["Someone who also works for another program: the 181 hours a month are for both together."]</li>
+                </ul>
+                <p class="optional">
+                    @L["From the province's guides:"]
+                    <a href="@ClaimCalendar.AffordabilityGuide" target="_blank" rel="noopener">@L["Affordability Grant"]</a>,
+                    <a href="@ClaimCalendar.WorkforceGuide" target="_blank" rel="noopener">@L["Workforce Supports"]</a>
+                </p>
+            </details>
+        </section>
+
+        @foreach (var program in sheet.Children.GroupBy(c => c.Program))
+        {
+            var bands = ClaimChildren.HasBands(program.Key);
+            <section aria-label="@ProgramName(program.Key)" data-testid="claim-program">
+                <h3 data-testid="claim-program-name">@L["{0}: children", ProgramName(program.Key)]</h3>
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["Child"]</th>
+                                <th scope="col">@L["Born"]</th>
+                                @if (bands)
+                                {
+                                    <th scope="col">@L["Usual hours"]</th>
+                                }
+                                <th scope="col" class="number">@L["Days here"]</th>
+                                <th scope="col" class="number">@L["Hours attended"]</th>
+                                <th scope="col"><span class="visually-hidden">@L["Days"]</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var child in program)
+                            {
+                                <tr @key="child.Id" data-testid="claim-child">
+                                    <th scope="row">
+                                        <span data-testid="claim-child-name">@child.Name</span>
+                                        @if (child.GoesBy is { } goesBy)
+                                        {
+                                            @(" ")
+                                            <span class="muted">@L["(goes by {0})", goesBy]</span>
+                                        }
+                                    </th>
+                                    <td>@Dates.Format(child.DateOfBirth, "MMM d, yyyy")</td>
+                                    @if (bands)
+                                    {
+                                        <td data-testid="claim-child-usual">
+                                            @if (child.UsualMinutes is { } usual)
+                                            {
+                                                @(ClaimCalendar.Hours(usual) + " ")
+                                                <span class="muted band">@ClaimChildren.Describe(ClaimChildren.BandOf(usual))</span>
+                                            }
+                                        </td>
+                                    }
+                                    <td class="number">@child.DaysAttended</td>
+                                    <td class="number total" data-testid="claim-child-hours">@ClaimCalendar.Hours(child.AttendedMinutes)</td>
+                                    <td>@OpenButton(child.Id, L["Days"], L["Days for {0}", child.Name])</td>
+                                </tr>
+                                @if (openId == child.Id)
+                                {
+                                    <tr @key="@($"open-{child.Id}")" class="open">
+                                        <td colspan="@(bands ? 6 : 5)">
+                                            <ClaimPerson Sheet="sheet" Child="child" Status="@status" TakesFocus="takesFocus" OnSaved="SavedAsync" />
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+        @if (sheet.Children.Count == 0)
+        {
+            <p data-testid="claim-no-children">@L["No child was at this centre in {0}.", ClaimCalendar.Name(sheet.Month)]</p>
+        }
+
+        <section aria-labelledby="claim-educators-heading" data-testid="claim-educators">
+            <h3 id="claim-educators-heading">@L["Educators"]</h3>
+            @if (sheet.Educators.Count == 0)
+            {
+                <p data-testid="claim-no-educators">@L["No certified educator worked here in {0}.", ClaimCalendar.Name(sheet.Month)]</p>
+            }
+            else
+            {
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["Educator"]</th>
+                                <th scope="col">@L["Certificate"]</th>
+                                <th scope="col" class="number">@L["Childcare hours"]</th>
+                                <th scope="col" class="number">@L["Administrative hours"]</th>
+                                <th scope="col" class="number">@L["Vacation hours"]</th>
+                                <th scope="col" class="number">@L["Hourly wage"]</th>
+                                <th scope="col"><span class="visually-hidden">@L["Days and wage"]</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var educator in sheet.Educators)
+                            {
+                                <tr @key="educator.Id" data-testid="claim-educator">
+                                    <th scope="row" data-testid="claim-educator-name">@educator.Name</th>
+                                    <td>@CertificateText(educator)</td>
+                                    <td class="number total" data-testid="claim-educator-childcare">@ClaimCalendar.Hours(educator.ChildcareMinutes)</td>
+                                    <td class="number @(educator.AdministrativeMinutes == 0 ? "none" : "total")" data-testid="claim-educator-administrative">@ClaimCalendar.Hours(educator.AdministrativeMinutes)</td>
+                                    <td class="number @(educator.VacationMinutes == 0 ? "none" : "total")" data-testid="claim-educator-vacation">@ClaimCalendar.Hours(educator.VacationMinutes)</td>
+                                    <td class="number total" data-testid="claim-educator-wage">@(educator.Wage is { } wage ? ClaimEducators.Money(wage.HourlyRate) : L["Not recorded"])</td>
+                                    <td>@OpenButton(educator.Id, L["Days and wage"], L["Days and wage for {0}", educator.Name])</td>
+                                </tr>
+                                @if (openId == educator.Id)
+                                {
+                                    <tr @key="@($"open-{educator.Id}")" class="open">
+                                        <td colspan="7">
+                                            <ClaimPerson Sheet="sheet" Educator="educator" Status="@status" TakesFocus="takesFocus" OnSaved="SavedAsync" />
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            @if (sheet.NotOnClaim.Count > 0)
+            {
+                <h4>@L["Not on the claim"]</h4>
+                <ul class="not-on-claim">
+                    @foreach (var person in sheet.NotOnClaim)
+                    {
+                        <li @key="person.Id" data-testid="claim-not-on">
+                            <strong>@person.Name</strong>: @(person.WhyNot).
+                            @if (ClaimEducators.WhyNot(person.Kind, person.Level, hasByHand: true) is null)
+                            {
+                                @OpenButton(person.Id, L["Add hours"], L["Add hours for {0}", person.Name])
+                                @if (openId == person.Id)
+                                {
+                                    <ClaimPerson Sheet="sheet" Educator="person" Status="@status" TakesFocus="takesFocus" OnSaved="SavedAsync" />
+                                }
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @if (sheet.IsOver)
+        {
+            <section aria-labelledby="claim-sent-heading" data-testid="claim-sent">
+                <h3 id="claim-sent-heading">@(sheet.Sent.Count == 0 ? L["When you've sent it"] : L["If you send an adjustment"])</h3>
+                <p class="optional">@L["Alaga keeps the hours and wages as they are at that moment, and tells you if one of them changes afterwards."]</p>
+                <div class="claim-controls">
+                    <label for="claim-sent-on">@L["Day it was sent"]</label>
+                    <input id="claim-sent-on" type="date" value="@DayText(sentOn)" @onchange="e => sentOn = ParseDay(e.Value)" disabled="@busy" />
+                    <label for="claim-reference">@L["Confirmation number"] <span class="optional">@L["(optional)"]</span></label>
+                    <input id="claim-reference" type="text" maxlength="@Alaga.Data.Entities.MonthlyClaim.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@busy" />
+                    <button type="button" @onclick="MarkSentAsync" disabled="@busy">@(sheet.Sent.Count == 0 ? L["Mark as sent"] : L["Mark the adjustment as sent"])</button>
+                </div>
+                @if (sentProblems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="claim-sent-problems">
+                        @foreach (var problem in sentProblems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                @if (sheet.Sent.Count > 0)
+                {
+                    <ul>
+                        @foreach (var sent in sheet.Sent)
+                        {
+                            <li @key="sent.Id" data-testid="claim-sent-entry">
+                                @SentText(sent)
+                                <ConfirmRemove What="@SentText(sent).TrimEnd('.')" OnConfirmed="() => TakeBackAsync(sent)" />
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+
+        <p>
+            <label class="check">
+                <input id="claim-reminders" type="checkbox" checked="@(!sheet.RemindersOff)" @onchange="SetRemindersAsync" disabled="@busy" />
+                @L["Remind this centre's owner and director on their first page until each month's claim is marked as sent"]
+            </label>
+        </p>
+    }
+}
+
+@code {
+    private IReadOnlyList<ClaimCentre>? centres;
+    private Guid? centreId;
+    private IReadOnlyList<DateOnly> months = [];
+    private DateOnly month;
+    private ClaimSheet? sheet;
+    private IReadOnlyList<ClaimCheck> checks = [];
+    private Guid? openId;
+    private bool takesFocus;
+    private string? status;
+    private DateOnly? sentOn;
+    private string? reference;
+    private IReadOnlyList<string> sentProblems = [];
+    private bool busy;
+
+    // The reminder on the home page links to its centre and month.
+    [SupplyParameterFromQuery] private Guid? Centre { get; set; }
+
+    [SupplyParameterFromQuery] private string? Month { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await Claims.CentresAsync();
+        centreId = open.FirstOrDefault(c => c.Id == Centre)?.Id ?? open.FirstOrDefault()?.Id;
+        await StartAsync(ParseMonth(Month));
+        centres = open;
+    }
+
+    /// <summary>A centre's months, and one of them: the one asked for, or the last that is over.</summary>
+    private async Task StartAsync(DateOnly? wanted)
+    {
+        if (centreId is { } id && await Claims.TodayAsync(id) is { } today)
+        {
+            months = ClaimCalendar.Months(today);
+            month = wanted is { } asked && months.Contains(asked) ? asked : ClaimCalendar.DefaultMonth(today);
+            sentOn = today;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        sheet = centreId is { } id ? await Claims.SheetAsync(id, month) : null;
+        checks = sheet is null ? [] : MonthlyClaimRules.Checks(sheet);
+    }
+
+    private Task ChooseCentreAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            centreId = id;
+            Close();
+            await StartAsync(month);
+        }
+    });
+
+    private Task ChooseMonthAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        if (ParseMonth(e.Value?.ToString()) is { } chosen)
+        {
+            month = chosen;
+            Close();
+            await LoadAsync();
+        }
+    });
+
+    private void Close()
+    {
+        (openId, status, reference, sentProblems) = (null, null, null, []);
+    }
+
+    private void Toggle(Guid id)
+    {
+        (openId, status, takesFocus) = (openId == id ? null : id, null, false);
+    }
+
+    private void OpenFromList(Guid id)
+    {
+        (openId, status, takesFocus) = (id, null, true);
+    }
+
+    private Task SavedAsync(string saved) => WhileBusyAsync(async () =>
+    {
+        status = saved;
+        takesFocus = false;
+        await LoadAsync();
+    });
+
+    private Task MarkSentAsync() => WhileBusyAsync(async () =>
+    {
+        sentProblems = await Claims.MarkSentAsync(sheet!.CentreId, sheet.Month, new SentInput(sentOn, reference));
+        if (sentProblems.Count == 0)
+        {
+            reference = null;
+            await LoadAsync();
+        }
+    });
+
+    private Task TakeBackAsync(SentClaim sent) => WhileBusyAsync(async () =>
+    {
+        sentProblems = await Claims.TakeBackSentAsync(sheet!.CentreId, sent.Id);
+        await LoadAsync();
+    });
+
+    private Task SetRemindersAsync(ChangeEventArgs e) => WhileBusyAsync(async () =>
+    {
+        await Claims.SetRemindersAsync(sheet!.CentreId, off: e.Value is not true);
+        await LoadAsync();
+    });
+
+    private async Task WhileBusyAsync(Func<Task> work)
+    {
+        busy = true;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private RenderFragment OpenButton(Guid id, string text, string label) =>
+        @<button type="button" class="secondary" @onclick="() => Toggle(id)" aria-expanded="@(openId == id ? "true" : "false")" aria-label="@label" disabled="@busy">@text</button>;
+
+    /// <summary>"Sent on December 4, 2026, recorded by Olive Owner. Confirmation number: C-1042."</summary>
+    private static string SentText(SentClaim sent) => sent.Reference is { } number
+        ? Words.Of("Sent on {0}, recorded by {1}. Confirmation number: {2}.", ClaimCalendar.Day(sent.SentOn), sent.RecordedByName, number)
+        : Words.Of("Sent on {0}, recorded by {1}.", ClaimCalendar.Day(sent.SentOn), sent.RecordedByName);
+
+    /// <summary>Until when the province adjusts a claim: it counts from the first one sent for the month.</summary>
+    private static string AdjustText(ClaimSheet sheet)
+    {
+        var last = ClaimCalendar.AdjustBy(sheet.Sent.Min(s => s.SentOn));
+        return sheet.Today <= last
+            ? Words.Of("If the claim you sent is wrong, ask for an adjustment in the portal by {0}. Then mark it as sent below.", ClaimCalendar.Day(last))
+            : Words.Of("The time to ask for an adjustment in the portal ended on {0}.", ClaimCalendar.Day(last));
+    }
+
+    private static string StandingClass(ClaimSheet sheet) => sheet switch
+    {
+        { IsOver: false } => "",
+        _ when sheet.Today <= ClaimCalendar.AdvanceDay(sheet.Month) => "due",
+        _ => "pressing",
+    };
+
+    private static string ProgramName(CareProgram? program) => program is { } known ? AgeGroupNames.Program(known) : Words.Of("No room");
+
+    /// <summary>"Level 2, AB-1042".</summary>
+    private static string CertificateText(ClaimEducator educator)
+    {
+        var level = Words.Of("Level {0}", educator.Level);
+        return string.IsNullOrWhiteSpace(educator.Certificate) ? level : $"{level}, {educator.Certificate.Trim()}";
+    }
+
+    private static string MonthText(DateOnly value) => value.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+
+    private static DateOnly? ParseMonth(string? value) =>
+        DateOnly.TryParseExact(value + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}

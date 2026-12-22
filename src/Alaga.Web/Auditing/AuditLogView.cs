@@ -110,13 +110,15 @@ public static class AuditWords
         ["AnnouncementEmailsOff"] = "Announcement emails",
         ["PhotoEmailsOff"] = "Photo emails",
         ["WaitlistPolicy"] = "Waitlist policy",
+        ["ClaimRemindersOff"] = "Monthly claim reminders",
     };
 
-    // A guardian's email settings (Milestone 1.5, task 3): shown as "on" or "off", and not at all
-    // on a new contact that has them on, as every new contact does.
+    // A guardian's email settings (Milestone 1.5, task 3) and a centre's reminders of its monthly
+    // claim (Alberta plan, task 11): shown as "on" or "off", and not at all on a new row that has them
+    // on, as every new one does.
     private static readonly HashSet<string> EmailSettings = new(StringComparer.Ordinal)
     {
-        "ReportEmailsOff", "MessageEmailsOff", "AnnouncementEmailsOff", "PhotoEmailsOff",
+        "ReportEmailsOff", "MessageEmailsOff", "AnnouncementEmailsOff", "PhotoEmailsOff", "ClaimRemindersOff",
     };
 
     /// <summary>
@@ -727,6 +729,61 @@ public static class AuditWords
             }
             return (Words.Of("Credential recorded: {0}", currentName ?? Words.Of("a staff member")), credentialDetails);
         }
+        if (entityType == "StaffWage")
+        {
+            // Alberta plan, task 11: "Hourly wage recorded: Grace Mensah", and from when. The amount is
+            // left out: only the centre's owner and director see it, on the claim, and more people read this.
+            var wageDetails = new List<string>();
+            if (ClaimDay(changes, "StartsOn") is { } wageStartsOn)
+            {
+                wageDetails.Add(Words.Of("From: {0}", Alaga.Web.Claims.ClaimCalendar.Day(wageStartsOn)));
+            }
+            return (Words.Of("Hourly wage recorded: {0}", currentName ?? Words.Of("a staff member")), wageDetails);
+        }
+        if (entityType == "ClaimHours")
+        {
+            // Alberta plan, task 11: "Hours added to the claim by hand: Kofi Asante", with how many, for
+            // which month and why; or taken back, once.
+            if (action != AuditAction.Added)
+            {
+                return (Words.Of("Hours added by hand taken off the claim: {0}", currentName ?? Words.Of("someone")), []);
+            }
+            var hoursDetails = new List<string>();
+            if (Enum.TryParse<ClaimHoursKind>(Value(changes, "Kind", "new"), out var hoursKind)
+                && int.TryParse(Value(changes, "Minutes", "new"), System.Globalization.CultureInfo.InvariantCulture, out var claimMinutes))
+            {
+                hoursDetails.Add(Words.Of("{0}: {1}", Alaga.Web.Claims.MonthlyClaimRules.Describe(hoursKind), Alaga.Web.Claims.ClaimCalendar.Hours(claimMinutes)));
+            }
+            if (ClaimDay(changes, "Month") is { } hoursMonth)
+            {
+                hoursDetails.Add(Words.Of("For: {0}", Alaga.Web.Claims.ClaimCalendar.Name(hoursMonth)));
+            }
+            if (Value(changes, "Reason", "new") is { } hoursReason)
+            {
+                hoursDetails.Add(Words.Of("Reason: {0}", hoursReason));
+            }
+            return (Words.Of("Hours added to the claim by hand: {0}", currentName ?? Words.Of("someone")), hoursDetails);
+        }
+        if (entityType == "MonthlyClaim")
+        {
+            // Alberta plan, task 11: "Monthly claim marked as sent: November 2026", when and its number;
+            // or taken back, once.
+            var claimMonth = ClaimDay(changes, "Month") is { } sentMonth ? Alaga.Web.Claims.ClaimCalendar.Name(sentMonth) : currentName ?? Words.Of("a month");
+            if (action != AuditAction.Added)
+            {
+                return (Words.Of("Monthly claim no longer marked as sent: {0}", claimMonth), []);
+            }
+            var claimDetails = new List<string>();
+            if (ClaimDay(changes, "SentOn") is { } claimSentOn)
+            {
+                claimDetails.Add(Words.Of("Sent on: {0}", Alaga.Web.Claims.ClaimCalendar.Day(claimSentOn)));
+            }
+            if (Value(changes, "Reference", "new") is { } claimReference)
+            {
+                claimDetails.Add(Words.Of("Confirmation number: {0}", claimReference));
+            }
+            return (Words.Of("Monthly claim marked as sent: {0}", claimMonth), claimDetails);
+        }
         if (entityType == "PhotoEmailSend")
         {
             // Milestone 1.5, task 3: "Photo update for the family: Maya Santos", with how many and who was emailed.
@@ -1145,6 +1202,10 @@ public static class AuditWords
     /// <summary>The centre id a change records, old or new, if it records one.</summary>
     public static Guid? CentreIn(string changesJson) => IdIn(changesJson, "CentreId");
 
+    /// <summary>A day kept with the monthly claim, such as the first of its month.</summary>
+    private static DateOnly? ClaimDay(Dictionary<string, Dictionary<string, string?>> changes, string field) =>
+        DateOnly.TryParse(Value(changes, field, "new"), System.Globalization.CultureInfo.InvariantCulture, out var day) ? day : null;
+
     /// <summary>The value of an id field a change records, new or old, if it records one.</summary>
     public static Guid? IdIn(string changesJson, string field)
     {
@@ -1357,9 +1418,28 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         {
             names[("StaffMember", m.Id.ToString())] = m.FullName;
         }
-        // A credential (Milestone 3.3, task 1), a shift (3.4, task 2) and a time clock punch
-        // (3.4, task 4) are named by their staff member.
-        var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift" or "TimePunch" or "TimePunchCorrection")
+        // Hours added to a monthly claim by hand are named by whoever they are for, and a sent claim by
+        // its month (Alberta plan, task 11).
+        foreach (var h in await db.ClaimHours.Where(h => ids.Contains(h.Id))
+            .Select(h => new
+            {
+                h.Id,
+                Child = db.Children.Where(c => c.Id == h.ChildId).Select(c => c.FirstName + " " + c.LastName).FirstOrDefault(),
+                Staff = db.Staff.Where(m => m.Id == h.StaffMemberId).Select(m => m.FullName).FirstOrDefault(),
+            }).ToListAsync(cancellationToken))
+        {
+            if ((h.Child ?? h.Staff) is { } hoursFor)
+            {
+                names[("ClaimHours", h.Id.ToString())] = hoursFor;
+            }
+        }
+        foreach (var c in await db.MonthlyClaims.Where(c => ids.Contains(c.Id)).Select(c => new { c.Id, c.Month }).ToListAsync(cancellationToken))
+        {
+            names[("MonthlyClaim", c.Id.ToString())] = Alaga.Web.Claims.ClaimCalendar.Name(c.Month);
+        }
+        // A credential (Milestone 3.3, task 1), a shift (3.4, task 2), a time clock punch (3.4, task 4)
+        // and a wage (Alberta plan, task 11) are named by their staff member.
+        var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift" or "TimePunch" or "TimePunchCorrection" or "StaffWage")
             .Select(e => (e.EntityType, e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
             .Where(c => c.Staff is not null)
             .ToList();
@@ -1589,7 +1669,11 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "TimeOffRequest" => await db.TimeOffRequests.Where(r => r.Id == id).Select(r => (Guid?)r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffMember" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Staff.Where(m => m.Id == id).Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
-            "StaffCredential" => await db.Staff.Where(m => m.Id == AuditWords.IdIn(entry.Changes, "StaffMemberId"))
+            "ClaimHours" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.ClaimHours.Where(h => h.Id == id).Select(h => (Guid?)h.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "MonthlyClaim" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.MonthlyClaims.Where(c => c.Id == id).Select(c => (Guid?)c.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "StaffCredential" or "StaffWage" => await db.Staff.Where(m => m.Id == AuditWords.IdIn(entry.Changes, "StaffMemberId"))
                 .Select(m => (Guid?)m.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ChildContact" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.ChildContacts.Where(l => l.Id == id).Select(l => (Guid?)l.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),

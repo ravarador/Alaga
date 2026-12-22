@@ -93,6 +93,11 @@ public class CalgaryChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         Assert.Contains("Poppy Lindgren checked in.", records);
         Assert.Contains("Lunch:", records);
 
+        // Last month's claim asks about a day nobody checked Kofi out, and for the wage nobody recorded.
+        await OpenAsync(page, $"/app/billing/claim?month={month.ToString("yyyy-MM", CultureInfo.InvariantCulture)}");
+        await Assertions.Expect(page.GetByTestId("claim-check").Filter(new() { HasText = "Never checked out, so not counted" })).ToContainTextAsync("Kofi Asante (");
+        await Assertions.Expect(page.GetByTestId("claim-check").Filter(new() { HasText = "No wage recorded." })).ToContainTextAsync("Joy Adeyemi");
+
         // Families wait by kind of care.
         await OpenAsync(page, "/app/enrollment");
         await Assertions.Expect(page.GetByTestId("waitlist-group")).ToHaveTextAsync(

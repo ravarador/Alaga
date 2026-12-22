@@ -1,0 +1,356 @@
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Claims
+@using Alaga.Web.Planner
+@using Alaga.Web.Schedule
+@inject ClaimService Claims
+
+@* Alberta plan, task 11: what is behind one person's hours on the monthly claim. Each day comes from
+   the check-ins or the time clock; hours neither can know are added by hand, with the reason; and an
+   educator's wage is recorded here, from a day, so an earlier month keeps the wage it had. *@
+
+<section class="claim-person" tabindex="-1" @ref="section" aria-label="@Name" data-testid="claim-person">
+    <p class="links">
+        @if (Educator is not null)
+        {
+            <a href="/app/staff/@Educator.Id">@L["{0}'s page", Name]</a>
+            <a href="/app/schedule/timesheets">@L["Correct the time clock in Timesheets"]</a>
+        }
+        else
+        {
+            <a href="/app/children/@Child!.Id">@L["{0}'s page", Name]</a>
+        }
+    </p>
+    @if (Status is not null)
+    {
+        <p class="notice" role="status" data-testid="claim-person-status">@Status</p>
+    }
+    @if (Notes.Count > 0)
+    {
+        <ul data-testid="claim-person-notes">
+            @foreach (var note in Notes)
+            {
+                <li class="@(note.ToCheck ? "to-check" : null)">@note.Text</li>
+            }
+        </ul>
+    }
+
+    @if (Child is { } child)
+    {
+        @if (child.Days.Count > 0)
+        {
+            <div class="scroll">
+                <table data-testid="claim-days">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["Day"]</th>
+                            <th scope="col">@L["In and out"]</th>
+                            <th scope="col" class="number">@L["Hours"]</th>
+                            <th scope="col">@L["Notes"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var day in child.Days)
+                        {
+                            <tr data-testid="claim-day" class="@(day.Notes.Any(n => n.ToCheck) ? "to-check" : null)">
+                                <th scope="row">@PlannerRules.Day(day.Day)</th>
+                                <td>@day.Times</td>
+                                <td class="number">@ClaimCalendar.Hours(day.Minutes)</td>
+                                <td>@NotesText(day.Notes)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+    else if (Educator is { Days.Count: > 0 } educator)
+    {
+        <p class="optional">@L["Time outside opening hours, on a general holiday or on a day with no children here isn't on the claim."]</p>
+        <div class="scroll">
+            <table data-testid="claim-days">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Day"]</th>
+                        <th scope="col">@L["Time clock"]</th>
+                        <th scope="col" class="number">@L["Worked"]</th>
+                        <th scope="col">@L["On the claim"]</th>
+                        <th scope="col">@L["Notes"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var day in educator.Days)
+                    {
+                        <tr data-testid="claim-day" class="@(day.Notes.Any(n => n.ToCheck) ? "to-check" : null)">
+                            <th scope="row">@PlannerRules.Day(day.Day)</th>
+                            <td>@day.Times</td>
+                            <td class="number">@ClaimCalendar.Hours(day.WorkedMinutes)</td>
+                            <td>@OnTheClaim(day)</td>
+                            <td>@NotesText(day.Notes)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (ByHand.Count > 0)
+    {
+        <h4>@L["Added by hand"]</h4>
+        <ul data-testid="claim-by-hand">
+            @foreach (var entry in ByHand)
+            {
+                <li @key="entry.Id" data-testid="claim-by-hand-entry">
+                    @EntryText(entry)
+                    <span class="muted">@L["Recorded by {0} on {1}.", entry.RecordedByName, ClaimCalendar.Day(TimesheetRules.LocalDay(entry.RecordedAtUtc, CentreTime.Zone(Sheet.TimeZoneId)))]</span>
+                    <ConfirmRemove What="@EntryText(entry)" OnConfirmed="() => TakeBackAsync(entry)" />
+                </li>
+            }
+        </ul>
+    }
+
+    <fieldset data-testid="claim-hours-form">
+        <legend>@L["Add hours or take them off by hand"]</legend>
+        <p class="optional">
+            @(Child is not null
+                ? L["For a check-in or check-out that was missed: Alaga doesn't guess it."]
+                : L["For hours the time clock can't tell apart, such as a paid staff meeting outside opening hours (add it) or a training day (take it off)."])
+        </p>
+        <label for="claim-sign">@L["Add or take off"]</label>
+        <select id="claim-sign" value="@(takesOff ? "off" : "add")" @onchange="@(e => takesOff = e.Value?.ToString() == "off")" disabled="@busy">
+            <option value="add">@L["Add"]</option>
+            <option value="off">@L["Take off"]</option>
+        </select>
+        <label for="claim-hours">@L["Hours"]</label>
+        <input id="claim-hours" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(hours)" @onchange="e => hours = ParseNumber(e.Value)" disabled="@busy" />
+        @if (Child is null)
+        {
+            <label for="claim-kind">@L["Kind of hours"]</label>
+            <select id="claim-kind" value="@kind" @onchange="e => kind = Enum.TryParse<ClaimHoursKind>(e.Value?.ToString(), out var k) ? k : kind" disabled="@busy">
+                @foreach (var option in Kinds)
+                {
+                    <option value="@option">@MonthlyClaimRules.Describe(option)</option>
+                }
+            </select>
+        }
+        <div class="why">
+            <label for="claim-reason">@L["Why"]</label>
+            <input id="claim-reason" type="text" maxlength="@ClaimHours.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
+        </div>
+        <button type="button" @onclick="AddHoursAsync" disabled="@busy">@L["Record the hours"]</button>
+        @if (kind == ClaimHoursKind.Vacation)
+        {
+            <p class="optional" data-testid="claim-vacation-rule">@L["Vacation counts only while the centre is open with children in care, and up to 120 hours a calendar year."]</p>
+        }
+        @Problems(hoursProblems, "claim-hours-problems")
+    </fieldset>
+
+    @if (Educator is not null)
+    {
+        <h4>@L["Wage"]</h4>
+        @if (Educator.Wages.Count == 0)
+        {
+            <p class="muted" data-testid="claim-no-wage">@L["None recorded."]</p>
+        }
+        else
+        {
+            <ul data-testid="claim-wages">
+                @* Another wage recorded for the same day corrects the one before it. *@
+                @foreach (var wage in Educator.Wages.DistinctBy(w => w.StartsOn))
+                {
+                    <li data-testid="claim-wage">
+                        @(wage.IsSalaried
+                            ? L["{0} an hour from {1}, on a salary.", ClaimEducators.Money(wage.HourlyRate), ClaimCalendar.Day(wage.StartsOn)]
+                            : L["{0} an hour from {1}.", ClaimEducators.Money(wage.HourlyRate), ClaimCalendar.Day(wage.StartsOn)])
+                        <span class="muted">@L["Recorded by {0}.", wage.RecordedByName]</span>
+                    </li>
+                }
+            </ul>
+        }
+        <fieldset data-testid="claim-wage-form">
+            <legend>@L["Record a wage"]</legend>
+            <p class="optional">@L["What you pay them, before the province's top-up. For a salary, enter what it comes to an hour. To correct a wage, record it again from the same day."]</p>
+            <label for="claim-wage">@L["Dollars an hour"]</label>
+            <input id="claim-wage" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(rate)" @onchange="e => rate = ParseNumber(e.Value)" disabled="@busy" />
+            <label for="claim-wage-from">@L["From"]</label>
+            <input id="claim-wage-from" type="date" value="@DayText(startsOn)" @onchange="e => startsOn = ParseDay(e.Value)" disabled="@busy" />
+            <label class="check"><input id="claim-wage-salary" type="checkbox" checked="@salaried" @onchange="e => salaried = e.Value is true" disabled="@busy" /> @L["On a salary, so paid vacation can be claimed"]</label>
+            <button type="button" @onclick="RecordWageAsync" disabled="@busy">@L["Record the wage"]</button>
+            @Problems(wageProblems, "claim-wage-problems")
+        </fieldset>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ClaimSheet Sheet { get; set; } = null!;
+
+    /// <summary>The child whose hours these are, or null for an educator's.</summary>
+    [Parameter] public ClaimChild? Child { get; set; }
+
+    [Parameter] public ClaimEducator? Educator { get; set; }
+
+    /// <summary>What was just saved, if anything: the page keeps it, as saving can move a person to another table.</summary>
+    [Parameter] public string? Status { get; set; }
+
+    /// <summary>Moves the reader here, for someone opened from the list at the top of the page.</summary>
+    [Parameter] public bool TakesFocus { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback<string> OnSaved { get; set; }
+
+    private ElementReference section;
+    private bool busy;
+    private bool takesOff;
+    private decimal? hours;
+    private ClaimHoursKind kind;
+    private string? reason;
+    private IReadOnlyList<string> hoursProblems = [];
+    private decimal? rate;
+    private DateOnly? startsOn;
+    private bool salaried;
+    private IReadOnlyList<string> wageProblems = [];
+
+    private Guid Id => Child?.Id ?? Educator!.Id;
+
+    private string Name => Child?.Name ?? Educator!.Name;
+
+    private IReadOnlyList<ClaimNote> Notes => Child?.Notes ?? Educator!.Notes;
+
+    private IReadOnlyList<ClaimAdjustment> ByHand => Child?.ByHand ?? Educator!.ByHand;
+
+    /// <summary>The kinds of hours this educator can have on a claim.</summary>
+    private IEnumerable<ClaimHoursKind> Kinds
+    {
+        get
+        {
+            yield return ClaimHoursKind.Childcare;
+            if (Educator is { Kind: StaffKind.Supervisor })
+            {
+                yield return ClaimHoursKind.Administrative;
+            }
+            if (Educator?.Wage is { IsSalaried: true })
+            {
+                yield return ClaimHoursKind.Vacation;
+            }
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        kind = Child is null ? ClaimHoursKind.Childcare : ClaimHoursKind.Attendance;
+        startsOn = Sheet.Month;
+        salaried = Educator?.Wage is { IsSalaried: true };
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && TakesFocus)
+        {
+            await section.FocusAsync();
+        }
+    }
+
+    private async Task AddHoursAsync()
+    {
+        busy = true;
+        try
+        {
+            hoursProblems = await Claims.AddHoursAsync(Sheet.CentreId, Sheet.Month, Id, new HoursInput(kind, takesOff ? -hours : hours, reason));
+            if (hoursProblems.Count == 0)
+            {
+                var minutes = MonthlyClaimRules.MinutesOf(hours!.Value);
+                var saved = takesOff ? Words.Of("Took {0} off.", ClaimCalendar.Hours(minutes)) : Words.Of("Added {0}.", ClaimCalendar.Hours(minutes));
+                (hours, reason, takesOff) = (null, null, false);
+                await OnSaved.InvokeAsync(saved);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task TakeBackAsync(ClaimAdjustment entry)
+    {
+        busy = true;
+        try
+        {
+            hoursProblems = await Claims.TakeBackHoursAsync(Sheet.CentreId, entry.Id);
+            if (hoursProblems.Count == 0)
+            {
+                await OnSaved.InvokeAsync(Words.Of("Removed: {0}", EntryText(entry)));
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RecordWageAsync()
+    {
+        busy = true;
+        try
+        {
+            wageProblems = await Claims.RecordWageAsync(Sheet.CentreId, Id, new WageInput(rate, startsOn, salaried));
+            if (wageProblems.Count == 0)
+            {
+                var saved = Words.Of("Recorded {0} an hour from {1}.", ClaimEducators.Money(rate!.Value), ClaimCalendar.Day(startsOn!.Value));
+                rate = null;
+                await OnSaved.InvokeAsync(saved);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private RenderFragment Problems(IReadOnlyList<string> problems, string testId) => @<text>
+        @if (problems.Count > 0)
+        {
+            <ul class="error" role="alert" data-testid="@testId">
+                @foreach (var problem in problems)
+                {
+                    <li>@problem</li>
+                }
+            </ul>
+        }
+    </text>;
+
+    /// <summary>"Childcare hours, 1.50 h: Staff meeting on November 18".</summary>
+    private static string EntryText(ClaimAdjustment entry) =>
+        Words.Of("{0}, {1}: {2}", MonthlyClaimRules.Describe(entry.Kind), ClaimCalendar.Hours(entry.Minutes), entry.Reason);
+
+    /// <summary>"7.50 h", or for the program supervisor "2.50 h childcare, 5.00 h administrative".</summary>
+    private string OnTheClaim(EducatorDay day)
+    {
+        if (Educator is not { Kind: StaffKind.Supervisor })
+        {
+            return ClaimCalendar.Hours(day.ChildcareMinutes);
+        }
+        var parts = new List<string>();
+        if (day.ChildcareMinutes > 0)
+        {
+            parts.Add(Words.Of("{0} childcare", ClaimCalendar.Hours(day.ChildcareMinutes)));
+        }
+        if (day.AdministrativeMinutes > 0)
+        {
+            parts.Add(Words.Of("{0} administrative", ClaimCalendar.Hours(day.AdministrativeMinutes)));
+        }
+        return parts.Count == 0 ? ClaimCalendar.Hours(0) : string.Join(", ", parts);
+    }
+
+    /// <summary>A day's notes, one sentence after the other.</summary>
+    private static string NotesText(IReadOnlyList<ClaimNote> notes) => string.Join(" ", notes.Select(n => n.Text.TrimEnd('.') + "."));
+
+    private static string NumberText(decimal? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "";
+
+    // A number field gives its value the same way in every language: "21.5".
+    private static decimal? ParseNumber(object? value) =>
+        decimal.TryParse(value?.ToString(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number : null;
+
+    private static string DayText(DateOnly? value) => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+}
