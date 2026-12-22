@@ -24,6 +24,13 @@
     font-weight: 600;
 }
 
+.report-form .seen {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #57606a;
+    font-size: 0.9rem;
+}
+
 .report-form-actions {
     grid-column: 1 / -1;
     display: flex;

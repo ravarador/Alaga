@@ -147,6 +147,18 @@ public sealed class AttendanceService(
         return new AttendanceDay(centreId, date, records, AttendanceReplay.Replay(records));
     }
 
+    /// <summary>One child's events between two instants that weren't undone, for their family's page.</summary>
+    internal static async Task<List<AttendanceRecord>> EventsOfAsync(
+        AlagaDbContext db, Guid centreId, Guid childId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        var events = db.AttendanceEvents.AsNoTracking().Where(e => e.CentreId == centreId);
+        var standing = await events
+            .Where(e => e.ChildId == childId && e.OccurredAtUtc >= from && e.OccurredAtUtc < until)
+            .Where(e => !events.Any(u => u.Kind == AttendanceKind.Undone && u.UndoesEventId == e.Id))
+            .ToListAsync(cancellationToken);
+        return standing.Select(e => e.ToRecord()).ToList();
+    }
+
     /// <summary>Today's date at a centre, in its time zone.</summary>
     public DateOnly TodayAt(Centre centre)
     {

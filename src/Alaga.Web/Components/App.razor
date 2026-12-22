@@ -32,6 +32,11 @@
     {
         <script src="@Assets["_content/Alaga.Shared/js/second-tap.js"]" type="module"></script>
     }
+    else
+    {
+        @* On every page, not only the child's: a link followed in the app adds that page without running its scripts. *@
+        <script src="@Assets["js/family-today.js"]" type="module"></script>
+    }
 </body>
 
 </html>

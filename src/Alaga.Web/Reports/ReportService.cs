@@ -180,9 +180,30 @@ public sealed class ReportService(
     internal static async Task<List<ReportEntryRecord>> EntriesInAsync(
         AlagaDbContext db, Guid centreId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
     {
-        var entries = await db.ReportEntries.AsNoTracking()
-            .Where(e => e.CentreId == centreId && e.OccurredAtUtc >= from && e.OccurredAtUtc < until)
-            .ToListAsync(cancellationToken);
+        var entries = await StoredAsync(db, centreId, childId: null, from, until, cancellationToken);
+        var names = await RecordedByNamesAsync(db, entries, cancellationToken);
+        return entries
+            .OrderBy(e => e.OccurredAtUtc)
+            .ThenBy(e => e.ReceivedAtUtc)
+            .Select(e => e.ToRecord(names.GetValueOrDefault(e.Id)))
+            .ToList();
+    }
+
+    /// <summary>One child's entries between two instants, and every later correction of them, for their family: who recorded each isn't said.</summary>
+    internal static async Task<List<ReportEntryRecord>> EntriesOfAsync(
+        AlagaDbContext db, Guid centreId, Guid childId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken) =>
+        (await StoredAsync(db, centreId, childId, from, until, cancellationToken)).Select(e => e.ToRecord()).ToList();
+
+    private static async Task<List<ReportEntry>> StoredAsync(
+        AlagaDbContext db, Guid centreId, Guid? childId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        var inTheDay = db.ReportEntries.AsNoTracking()
+            .Where(e => e.CentreId == centreId && e.OccurredAtUtc >= from && e.OccurredAtUtc < until);
+        if (childId is { } child)
+        {
+            inTheDay = inTheDay.Where(e => e.ChildId == child);
+        }
+        var entries = await inTheDay.ToListAsync(cancellationToken);
         // Corrections recorded after the day, of entries in it.
         var ids = entries.Select(e => e.Id).ToList();
         while (ids.Count > 0)
@@ -195,13 +216,7 @@ public sealed class ReportService(
             entries.AddRange(later);
             ids = later.Select(e => e.Id).ToList();
         }
-
-        var names = await RecordedByNamesAsync(db, entries, cancellationToken);
-        return entries
-            .OrderBy(e => e.OccurredAtUtc)
-            .ThenBy(e => e.ReceivedAtUtc)
-            .Select(e => e.ToRecord(names.GetValueOrDefault(e.Id)))
-            .ToList();
+        return entries;
     }
 
     /// <summary>Staff who see children at the centre, or a classroom tablet of that centre unlocked with a staff PIN.</summary>
