@@ -20,6 +20,17 @@
         <p>@loadError</p>
         <button type="button" @onclick="LoadAsync">@Words.Of("Try again")</button>
     </div>
+    @if (earlier is { Day: { EmergencyRecords: not null } kept, LoadedAtUtc: { } keptAt })
+    {
+        @* Alberta plan, task 8: a power cut can take the connection too, so the records of the last day kept still open. *@
+        @EmergencyButton
+        @if (emergencyRecords)
+        {
+            <EmergencyPanel Name="@kept.CentreName" Province="@kept.Rules.Province" Groups="EmergencyGroup.Of(kept)"
+                            AsOf="@Words.Of("As this tablet had them on {0}.", Dates.Format(TimeZoneInfo.ConvertTime(keptAt, CentreTime.Zone(kept.TimeZoneId)), "MMMM d, yyyy 'at' h:mm tt"))"
+                            OnClose="() => emergencyRecords = false" />
+        }
+    }
 }
 else if (state is null)
 {
@@ -53,6 +64,17 @@ else
             </button>
         }
     </nav>
+
+    @if (state.Day.EmergencyRecords is not null)
+    {
+        @* Alberta plan, task 8: what staff take outside. It is in the day the tablet already holds, so it needs no connection. *@
+        @EmergencyButton
+        @if (emergencyRecords)
+        {
+            <EmergencyPanel Name="@room.Name" Province="@state.Day.Rules.Province" Groups="EmergencyGroup.Of(state, room)"
+                            AsOf="@Words.Of("As this tablet had them at {0}.", LocalTimeText(loadedAt))" OnClose="() => emergencyRecords = false" />
+        }
+    }
 
     @foreach (var refused in state.Pending.Where(p => p.Status == EntryStatus.Refused).ToList())
     {
@@ -340,6 +362,8 @@ else
     private Guid? messagesFor;
     private Guid? incidentFor;
     private Guid? medicationFor;
+    private bool emergencyRecords;
+    private SavedClassroom? earlier;
     private bool bulkReport;
     private bool photoForm;
     private bool savingPhoto;
@@ -421,6 +445,7 @@ else
             }
             else
             {
+                earlier = saved;
                 var kept = saved?.Queue.Count ?? 0;
                 loadError = Words.Of("Today's attendance couldn't be loaded. Check the connection, then try again.")
                     + (kept == 0 ? "" : " " + Count(kept, Words.Of("1 entry made on this tablet is kept on it and sent when the connection is back."), Words.Of("{0} entries made on this tablet are kept on it and sent when the connection is back.")));
@@ -438,6 +463,10 @@ else
             _ = InvokeAsync(SendAsync);
         }
     }
+
+    private RenderFragment EmergencyButton =>
+        @<button type="button" class="emergency-button" aria-expanded="@(emergencyRecords ? "true" : "false")" data-testid="emergency-button"
+                 @onclick="() => emergencyRecords = !emergencyRecords">@Words.Of("Emergency records")</button>;
 
     /// <summary>The first day the screen shows, with the entries the device kept still to send.</summary>
     private void Start(ClassroomDay day, SavedClassroom? saved)

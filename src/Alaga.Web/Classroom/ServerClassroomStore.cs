@@ -140,7 +140,10 @@ public sealed class ServerClassroomStore(
             await Messages.MessageService.UnreadAsync(db, centreId, cancellationToken),
             await Incidents.IncidentService.IncidentsInAsync(db, centreId, dayFrom, dayUntil, cancellationToken),
             dayMedications,
-            dayDoses);
+            dayDoses,
+            EmergencyRecordRules.AppliesIn(centre.Province)
+                ? (await Safety.EmergencyRecordService.RecordsAsync(db, centreId, today, cancellationToken)).Select(r => r.Record).ToList()
+                : null);
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)

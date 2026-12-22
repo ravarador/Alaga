@@ -78,7 +78,8 @@ public sealed class InquiryService(
     /// The form takes children younger than this: the Child Care and Early Years Act, 2014, s. 2(1),
     /// defines a child as "a person who is younger than 13 years old" (e-Laws, read Dec 5, 2026).
     /// Alberta's Child Care Licensing Handbook (September 2025) says the same under "Child", except
-    /// for a child with a special need, who may be 13: that family has to call the centre.
+    /// for a child with a special need, who may be 13: that family has to call the centre, which can
+    /// add the child itself.
     /// </summary>
     public const int OldestYears = 13;
 

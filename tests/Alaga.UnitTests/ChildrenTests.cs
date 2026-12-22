@@ -41,7 +41,7 @@ public class ChildRulesTests
     [Fact]
     public void DateOfBirth_InTheFuture_IsRefused()
     {
-        var refused = Assert.Throws<ChildrenRefusedException>(() => ChildRules.CheckDateOfBirth(Today.AddDays(1), Today));
+        var refused = Assert.Throws<ChildrenRefusedException>(() => ChildRules.CheckDateOfBirth(Today.AddDays(1), Today, Provinces.Ontario));
 
         Assert.Equal("The date of birth can't be in the future.", refused.Message);
     }
@@ -49,9 +49,22 @@ public class ChildRulesTests
     [Fact]
     public void DateOfBirth_ThirteenOrOlder_IsRefused_TwelveIsAllowed()
     {
-        Assert.Throws<ChildrenRefusedException>(() => ChildRules.CheckDateOfBirth(Today.AddYears(-13), Today));
-        ChildRules.CheckDateOfBirth(Today.AddYears(-13).AddDays(1), Today);
-        ChildRules.CheckDateOfBirth(Today, Today);
+        var refused = Assert.Throws<ChildrenRefusedException>(() => ChildRules.CheckDateOfBirth(Today.AddYears(-13), Today, Provinces.Ontario));
+        Assert.Equal("Child care is for children under 13. Check the date of birth.", refused.Message);
+        ChildRules.CheckDateOfBirth(Today.AddYears(-13).AddDays(1), Today, Provinces.Ontario);
+        ChildRules.CheckDateOfBirth(Today, Today, Provinces.Ontario);
+    }
+
+    [Fact]
+    public void InAlberta_AChildOfThirteen_IsTaken_ForASpecialNeed_AndOneOfFourteenIsnt()
+    {
+        ChildRules.CheckDateOfBirth(Today.AddYears(-13), Today, Provinces.Alberta);
+        ChildRules.CheckDateOfBirth(Today.AddYears(-14).AddDays(1), Today, Provinces.Alberta);
+
+        var refused = Assert.Throws<ChildrenRefusedException>(() => ChildRules.CheckDateOfBirth(Today.AddYears(-14), Today, Provinces.Alberta));
+
+        Assert.Equal("Child care is for children under 13, or under 14 with a special need. Check the date of birth.", refused.Message);
+        Assert.Throws<ChildrenRefusedException>(() => ChildRules.CheckDateOfBirth(Today.AddDays(1), Today, Provinces.Alberta));
     }
 
     [Theory]

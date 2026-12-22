@@ -97,7 +97,9 @@ public static class ChildImportFile
         return string.Join(",", Columns.Select(Quote)) + "\r\n" + string.Join(",", example.Select(Quote)) + "\r\n";
     }
 
-    public static ImportedFile Read(byte[] bytes, DateOnly today)
+    /// <param name="today">The day at the centre.</param>
+    /// <param name="province">The centre's, for the oldest a child may be.</param>
+    public static ImportedFile Read(byte[] bytes, DateOnly today, string province)
     {
         if (bytes.Length == 0)
         {
@@ -158,10 +160,10 @@ public static class ChildImportFile
             return Failed(Words.Of("The file has {0} children. Import at most {1} at a time.", rows.Count, MaxRows), ignored);
         }
 
-        return new ImportedFile(rows.Select(r => ReadRow(r, index, today)).ToList(), null, ignored);
+        return new ImportedFile(rows.Select(r => ReadRow(r, index, today, province)).ToList(), null, ignored);
     }
 
-    private static ImportedRow ReadRow(CsvRow row, Dictionary<string, int> index, DateOnly today)
+    private static ImportedRow ReadRow(CsvRow row, Dictionary<string, int> index, DateOnly today, string province)
     {
         var problems = new List<string>();
         string Cell(string column) =>
@@ -181,7 +183,7 @@ public static class ChildImportFile
         {
             try
             {
-                ChildRules.CheckDateOfBirth(dob, today);
+                ChildRules.CheckDateOfBirth(dob, today, province);
             }
             catch (ChildrenRefusedException refused)
             {

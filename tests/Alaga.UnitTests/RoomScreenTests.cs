@@ -1228,6 +1228,165 @@ public class RoomScreenTests : BunitContext
         Assert.Empty(screen.FindAll("[data-testid=not-saved]"));
     }
 
+    /// <summary>An Alberta centre's day, with an emergency record for each of the toddlers and for a child with no room yet.</summary>
+    private ClassroomDay AlbertaDay()
+    {
+        EmergencyRecord Record(Guid id, string name, IReadOnlyList<EmergencyPerson>? never = null) => new(
+            id, name, null, new DateOnly(2025, 4, 1), null,
+            [new EmergencyPerson("Ana Santos", "Mother", "403-555-0101")], [new EmergencyPerson("Ben Okafor", "Neighbour", null)],
+            [new EmergencyHealthNote("Allergy", "Peanuts", true, "EpiPen in the red bag")], null, never ?? []);
+        var noRoom = new ClassroomChild(Guid.NewGuid(), "Zoe Test", null, new DateOnly(2025, 4, 9), []);
+        return store.Day! with
+        {
+            CentreName = "Sunrise Calgary",
+            TimeZoneId = "America/Edmonton",
+            Rooms = [BusyBees with { AgeGroup = AgeGroup.DayCare19MonthsTo2Years, LicensedCapacity = 12 }, TinySteps with { AgeGroup = AgeGroup.Infant12To18Months, LicensedCapacity = 8 }],
+            Children = [.. Toddlers, noRoom],
+            Rules = GuardRuleBook.ToGuardRules(AlbertaRules.Pack2021, AlbertaRules.Ratios2021),
+            EmergencyRecords =
+            [
+                .. Toddlers.Select((t, i) => Record(t.Id, $"{t.Name} Santos", i == 1 ? [new EmergencyPerson("Daniel Santos", "Father", null, MayNotPickUp: true)] : null)),
+                Record(noRoom.Id, "Zoe Test"),
+            ],
+        };
+    }
+
+    private static IEnumerable<string> EmergencyNames(IRenderedComponent<RoomScreen> screen) =>
+        screen.FindAll("[data-testid=emergency-record] .name").Select(n => n.TextContent);
+
+    /// <summary>A record's texts, one for each line it shows.</summary>
+    private static IEnumerable<string> EmergencyLines(AngleSharp.Dom.IElement record) =>
+        record.QuerySelectorAll(".child > *, p.warning, dt, dd > p:not(:has(.todo)), dd > p:has(.todo) > span").Select(e => Squash(e.TextContent, keepSpaces: true));
+
+    [Fact]
+    public void AnAlbertaCentresEmergencyRecords_OpenFromTheRoom_WithTheChildrenInItFirst()
+    {
+        // Alberta plan, task 8. 10:00 AM in Toronto is 9:00 AM in Calgary by the year-round clock (UTC-6).
+        store.Day = AlbertaDay();
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 5']").Click();
+        screen.Find("button[aria-label='Check in Toddler 3']").Click();
+        screen.WaitForAssertion(() => Assert.Equal(2, store.Saved.Count));
+        Assert.Empty(screen.FindAll("[data-testid=emergency-panel]"));
+        Assert.Equal("false", screen.Find("[data-testid=emergency-button]").GetAttribute("aria-expanded"));
+
+        screen.Find("[data-testid=emergency-button]").Click();
+
+        Assert.Equal("true", screen.Find("[data-testid=emergency-button]").GetAttribute("aria-expanded"));
+        Assert.Equal("Emergency records: Busy Bees", screen.Find("#emergency-heading").TextContent);
+        Assert.Equal(["Ambulance, fire or police 911", "Poison control centre 1-800-332-1414"],
+            screen.FindAll("[data-testid=emergency-numbers] li").Select(n => Squash(n.TextContent, keepSpaces: true)));
+        Assert.Equal("As this tablet had them at 9:00 AM.", screen.Find("[data-testid=emergency-as-of]").TextContent);
+        Assert.Equal(["In the room now (2)", "Not in the room now (5)"], screen.FindAll("[data-testid=emergency-group]").Select(g => g.TextContent));
+        Assert.Equal(
+            ["Toddler 3 Santos", "Toddler 5 Santos", "Toddler 1 Santos", "Toddler 2 Santos", "Toddler 4 Santos", "Toddler 6 Santos", "Toddler 7 Santos"],
+            EmergencyNames(screen));
+        Assert.Equal(
+            [
+                "Toddler 3 Santos", "Born April 1, 2025", "Parents", "Ana Santos (Mother) 403-555-0101", "Emergency contacts", "Ben Okafor (Neighbour) No phone number on file",
+                "Allergies and health", "Allergy: Peanuts (severe)", "EpiPen in the red bag",
+            ],
+            EmergencyLines(screen.FindAll("[data-testid=emergency-record]")[0]));
+        Assert.Equal("⛔ Never release to Daniel Santos (Father)", Squash(screen.Find("[data-testid=emergency-never-release]").TextContent, keepSpaces: true));
+
+        // Another room has none of its own, and shows who is in it.
+        screen.FindAll("[data-testid=room-tab]")[1].Click();
+        screen.WaitForAssertion(() => Assert.Equal("Emergency records: Tiny Steps", screen.Find("#emergency-heading").TextContent));
+        Assert.Equal(["In the room now (0)"], screen.FindAll("[data-testid=emergency-group]").Select(g => g.TextContent));
+
+        Button(screen, "Close").Click();
+        Assert.Empty(screen.FindAll("[data-testid=emergency-panel]"));
+    }
+
+    [Fact]
+    public void TheEmergencyRecords_OpenWithNoConnection_FromTheCopyOnTheDevice()
+    {
+        var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow().AddHours(-1), ChildId: Toddlers[1].Id, RoomId: BusyBees.Id);
+        Services.AddSingleton<IClassroomDeviceCopy>(new MemoryDeviceCopy
+        {
+            Day = AlbertaDay() with { Events = [checkIn.ToRecord(checkIn.OccurredAtUtc)] },
+            LoadedAtUtc = time.GetUtcNow().AddMinutes(-18), // 8:42 AM in Calgary
+        });
+        store.FailLoads = 1;
+        store.Next = _ => throw new HttpRequestException("No connection");
+
+        var screen = Render<RoomScreen>();
+        Assert.Single(screen.FindAll("[data-testid=ratio-offline]"));
+        screen.Find("[data-testid=emergency-button]").Click();
+
+        Assert.Equal("As this tablet had them at 8:42 AM.", screen.Find("[data-testid=emergency-as-of]").TextContent);
+        Assert.Equal(7, screen.FindAll("[data-testid=emergency-record]").Count);
+        Assert.Equal("Toddler 2 Santos", EmergencyNames(screen).First());
+        Assert.Contains("403-555-0101", screen.Find("[data-testid=emergency-record]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithNoConnectionSinceYesterday_TheEmergencyRecordsStillOpen_RoomByRoom()
+    {
+        Services.AddSingleton<IClassroomDeviceCopy>(new MemoryDeviceCopy
+        {
+            Day = AlbertaDay() with { Date = new DateOnly(2026, 12, 3) },
+            LoadedAtUtc = new DateTimeOffset(2026, 12, 3, 23, 30, 0, TimeSpan.Zero), // 5:30 PM in Calgary
+        });
+        store.FailLoads = 1;
+
+        var screen = Render<RoomScreen>();
+        Assert.Single(screen.FindAll("[data-testid=room-load-error]"));
+        screen.Find("[data-testid=emergency-button]").Click();
+
+        Assert.Equal("Emergency records: Sunrise Calgary", screen.Find("#emergency-heading").TextContent);
+        Assert.Equal("As this tablet had them on December 3, 2026 at 5:30 PM.", screen.Find("[data-testid=emergency-as-of]").TextContent);
+        Assert.Equal(["Busy Bees (7)", "No room yet (1)"], screen.FindAll("[data-testid=emergency-group]").Select(g => g.TextContent));
+        Assert.Equal(8, screen.FindAll("[data-testid=emergency-record]").Count);
+
+        // Once the connection is back, the room's own take their place.
+        store.Day = AlbertaDay();
+        screen.Find("[data-testid=room-load-error] button").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Emergency records: Busy Bees", screen.Find("#emergency-heading").TextContent));
+    }
+
+    [Fact]
+    public void AnOntarioCentresTablet_HasNoEmergencyRecords_WithAConnectionOrWithout()
+    {
+        Services.AddSingleton<IClassroomDeviceCopy>(new MemoryDeviceCopy { Day = store.Day with { Date = new DateOnly(2026, 12, 3) }, LoadedAtUtc = time.GetUtcNow().AddDays(-1) });
+        store.FailLoads = 1;
+
+        var screen = Render<RoomScreen>();
+        Assert.Single(screen.FindAll("[data-testid=room-load-error]"));
+        Assert.Empty(screen.FindAll("[data-testid=emergency-button]"));
+
+        screen.Find("[data-testid=room-load-error] button").Click();
+        screen.WaitForAssertion(() => Assert.Equal(2, screen.FindAll("[data-testid=room-tab]").Count));
+        Assert.Empty(screen.FindAll("[data-testid=emergency-button]"));
+    }
+
+    [Fact]
+    public void InFrench_TheEmergencyRecordsReadInFrench()
+    {
+        store.Day = AlbertaDay();
+        var (top, second) = Alaga.Web.Localization.Languages.In("fr", () =>
+        {
+            var screen = Render<RoomScreen>();
+            screen.Find("[data-testid=emergency-button]").Click();
+            var texts = screen.FindAll("[data-testid=emergency-button], #emergency-heading, [data-testid=emergency-numbers] li, [data-testid=emergency-as-of], [data-testid=emergency-group], [data-testid=emergency-panel] > button")
+                .Select(e => Squash(e.TextContent, keepSpaces: true)).ToList();
+            return (texts, EmergencyLines(screen.FindAll("[data-testid=emergency-record]")[1]).ToList());
+        });
+
+        Assert.Equal(
+            [
+                "Dossiers d'urgence", "Dossiers d'urgence : Busy Bees", "Ambulance, pompiers ou police 911", "Centre antipoison 1-800-332-1414", "Tels que cette tablette les avait à 9 h 00.",
+                "Dans la salle en ce moment (0)", "Pas dans la salle en ce moment (7)", "Fermer",
+            ],
+            top);
+        Assert.Equal(
+            [
+                "Toddler 2 Santos", "Né(e) le 1 avril 2025", "⛔ Ne jamais confier à Daniel Santos (Father)", "Parents ou tuteurs", "Ana Santos (Mother) 403-555-0101",
+                "Contacts d'urgence", "Ben Okafor (Neighbour) Aucun numéro de téléphone au dossier", "Allergies et santé", "Allergy : Peanuts (grave)", "EpiPen in the red bag",
+            ],
+            second);
+    }
+
     [Fact]
     public void StartingWithNoConnection_AndOnlyAnEarlierDaysCopy_TheScreenSaysTheEntriesAreKept_AndSendsThemLater()
     {

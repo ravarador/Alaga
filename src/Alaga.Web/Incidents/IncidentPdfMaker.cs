@@ -211,20 +211,25 @@ public static class IncidentPdfMaker
     /// </summary>
     private static SKFont FontFor(Style style)
     {
-        var font = style switch
+        var (bold, size) = style switch
         {
-            Style.Title => new SKFont(Bold.Value, 20),
-            Style.Subtitle => new SKFont(Regular.Value, 12),
-            Style.Heading => new SKFont(Bold.Value, 13),
-            Style.Label => new SKFont(Bold.Value, 9.5f),
-            Style.Small => new SKFont(Regular.Value, 8.5f),
-            _ => new SKFont(Regular.Value, 11),
+            Style.Title => (true, 20f),
+            Style.Subtitle => (false, 12f),
+            Style.Heading => (true, 13f),
+            Style.Label => (true, 9.5f),
+            Style.Small => (false, 8.5f),
+            _ => (false, 11f),
         };
-        font.Subpixel = true;
-        font.LinearMetrics = true;
-        font.Hinting = SKFontHinting.None;
-        return font;
+        return FontOf(bold, size);
     }
+
+    /// <summary>The app's PDF font in a size, for the PDFs with a layout of their own too.</summary>
+    internal static SKFont FontOf(bool bold, float size) => new((bold ? Bold : Regular).Value, size)
+    {
+        Subpixel = true,
+        LinearMetrics = true,
+        Hinting = SKFontHinting.None,
+    };
 
     /// <summary>The space above a part's first line, and each line's height.</summary>
     private static (float Before, float Height) Spacing(Style style) => style switch

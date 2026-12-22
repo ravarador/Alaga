@@ -1,0 +1,95 @@
+@using Alaga.Ratios
+
+@* Alberta plan, task 8: the emergency records on the tablet, for an evacuation or an outing. It shows
+   what the tablet already holds, so it opens without a connection. *@
+
+<section class="emergency" aria-labelledby="emergency-heading" data-testid="emergency-panel">
+    <h3 id="emergency-heading">@Words.Of("Emergency records: {0}", Name)</h3>
+    <ul class="numbers" data-testid="emergency-numbers">
+        @foreach (var number in EmergencyRecordRules.Numbers(Province))
+        {
+            <li>@number.Name <strong>@number.Number</strong></li>
+        }
+    </ul>
+    <p class="as-of" data-testid="emergency-as-of">@AsOf</p>
+
+    @foreach (var group in Groups)
+    {
+        <h4 data-testid="emergency-group">@group.Title</h4>
+        <ul class="records">
+            @foreach (var record in group.Records)
+            {
+                <li data-testid="emergency-record">
+                    <div class="child">
+                        <strong class="name">@record.ChildName</strong>
+                        @if (record.GoesBy is { } name)
+                        {
+                            <span>@EmergencyRecordWords.GoesBy(name)</span>
+                        }
+                        <span>@EmergencyRecordWords.Born(record.DateOfBirth)</span>
+                    </div>
+                    @foreach (var person in record.NeverReleaseTo)
+                    {
+                        <p class="warning" data-testid="emergency-never-release"><span aria-hidden="true">⛔ </span>@EmergencyRecordWords.NeverRelease(person)</p>
+                    }
+                    <dl>
+                        <dt>@Words.Of("Parents")</dt>
+                        <dd>@People(record.Parents)</dd>
+                        <dt>@Words.Of("Emergency contacts")</dt>
+                        <dd>@People(record.Contacts)</dd>
+                        <dt>@Words.Of("Allergies and health")</dt>
+                        <dd>
+                            @foreach (var note in record.Health)
+                            {
+                                <p>
+                                    <span class="@(note.IsSevere ? "warning" : null)">@EmergencyRecordWords.Describe(note)</span>
+                                    @if (note.Instructions is { } todo)
+                                    {
+                                        <span class="todo">@todo</span>
+                                    }
+                                </p>
+                            }
+                            @if (record.Health.Count == 0)
+                            {
+                                <p>@EmergencyRecordWords.NoHealthOnFile</p>
+                            }
+                            @if (record.Immunization is { } immunization)
+                            {
+                                <p>@EmergencyRecordWords.Immunization(immunization)</p>
+                            }
+                        </dd>
+                    </dl>
+                </li>
+            }
+        </ul>
+    }
+
+    <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close")</button>
+</section>
+
+@code {
+    /// <summary>Whose records they are: the room, or the centre.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>The centre's province, for the numbers to call.</summary>
+    [Parameter, EditorRequired] public string Province { get; set; } = "";
+
+    [Parameter, EditorRequired] public IReadOnlyList<EmergencyGroup> Groups { get; set; } = [];
+
+    /// <summary>The sentence that says how old they are.</summary>
+    [Parameter, EditorRequired] public string AsOf { get; set; } = "";
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private static RenderFragment People(IReadOnlyList<EmergencyPerson> people) =>
+        @<text>
+            @foreach (var person in people)
+            {
+                <p><span class="@(person.MayNotPickUp ? "warning" : null)">@EmergencyRecordWords.Describe(person)</span> <strong class="phone">@EmergencyRecordWords.Phone(person)</strong></p>
+            }
+            @if (people.Count == 0)
+            {
+                <p>@EmergencyRecordWords.NobodyOnFile</p>
+            }
+        </text>;
+}

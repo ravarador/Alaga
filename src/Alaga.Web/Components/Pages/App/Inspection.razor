@@ -160,6 +160,30 @@ else
             <p class="optional">@L["Days before today only."]</p>
         </section>
 
+        @if (dashboard.EmergencyRecords is { } emergencyGaps)
+        {
+            @* Alberta plan, task 8. *@
+            <section aria-labelledby="inspection-emergency-heading" data-testid="inspection-emergency">
+                <h2 id="inspection-emergency-heading">@L["Emergency records with something missing ({0})", emergencyGaps.Count]</h2>
+                @if (emergencyGaps.Count == 0)
+                {
+                    <p data-testid="inspection-emergency-none">@L["Every child's emergency record has a parent and an emergency contact, each with a phone number."]</p>
+                }
+                else
+                {
+                    <ul class="inspection-list">
+                        @foreach (var gap in emergencyGaps)
+                        {
+                            <li data-testid="inspection-emergency-gap">
+                                <a href="/app/children/@gap.ChildId">@gap.ChildName</a> (@gap.RoomName). @gap.Text
+                            </li>
+                        }
+                    </ul>
+                }
+                <p class="optional">@L["As of today, whatever the period. The sheets to print are on the Safety page."]</p>
+            </section>
+        }
+
         @if (ImmunizationRules.IsRequired(dashboard.Province))
         {
             <section aria-labelledby="inspection-children-heading" data-testid="inspection-children">
