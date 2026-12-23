@@ -88,7 +88,8 @@ printed sheet leaves the building, so the centre has to keep it safe.
 | Information | Table | Purpose |
 | --- | --- | --- |
 | Full name, phone, email, relationship, guardian flag, emergency contact flag, pickup permission and note (including custody notes such as a court order), profile photo | `Contacts`, `ChildContacts` | Pickup safety, contact in an emergency |
-| Email choices | `Contacts` | Which emails a family gets |
+| Email and notification choices | `Contacts` | Which emails and which notifications a family gets |
+| The phones and browsers on which a parent turned notifications on: what kind it is, such as "iPhone", the address and keys its maker's push service gave it, and since when. Deleted when the parent turns it off or signs out there, when the push service says it is gone, and with the account | `NotificationDevices` | Notifications on families' phones (Gaps in the plan, task 4) |
 | Inquiries: child's name, date of birth, wanted start, days, parent's name, email and phone, notes, waitlist priority and reason for removal, the language of the form (English or French, 4.4), and in Alberta the kind of care | `Inquiries` | The waitlist (s. 75.1); the language of the centre's emails to the family before they have an account |
 | Offers of a place and the family's answer | `PlaceOffers` | Enrollment |
 | Signatures on the parent handbook and program statement: typed name, time, account | `DocumentAcknowledgements` | The centre's record that the family had it (s. 45) |
@@ -143,7 +144,8 @@ backup in Canada.
 - **Sign-in:** passwords with lockout after repeated failures (`SignInRules`), passkeys, password reset links that last 3 hours, and invitations that last 7 days. Classroom tablets are registered devices, and staff unlock them with a PIN (stored only as a hash), with lockout. A tablet session lasts at most 12 hours and ends at once when the tablet is revoked.
 - **Links sent by email:** waitlist, offer and enrollment links carry a secret, and only its SHA-256 is stored. Photo links last 15 minutes and work only for the account they were made for.
 - **Files:** PDFs are served with `Cache-Control: private, no-store`, and only to the centre's staff or the child's family. Anyone else gets "not found".
-- **Push notifications:** they say only that a family wrote. No name or text goes through Google's servers.
+- **Push notifications to classroom tablets:** they say only that a family wrote. No name or text goes through Google's servers.
+- **Notifications on families' phones:** each is encrypted for the one browser it goes to (RFC 8291), so the service that carries it can't read it. It can show on a locked phone, so it names the centre and the child and says what is new, but not what a message or a report says, nor an amount. What to bring for a child, and an announcement's title, are in the open. A browser gets them only for the person who turned them on there last, and none once they sign out.
 - **Append-only records:** incidents once signed, medication authorizations and doses, attendance, photo consents, published documents, signatures and immunization records can't be changed or deleted, even in the database. Nor can an Alberta centre's incidents and their steps, wages, hours added by hand and sent claims; the last two can only be marked as taken back.
 - **Support access:** Alaga's support staff see a centre's data only in a session they open with a reason, for an hour at most. The centre's owners, regional managers and directors are emailed at once and see a banner while it is open, and the audit log keeps the session and every change made in it (4.5).
 
@@ -159,6 +161,7 @@ Not in place yet, from the product plan or the audit:
 | --- | --- | --- |
 | Email provider (SMTP) | Recipients' addresses and the email text: daily reports, incident notices, messages, announcements, offers, enrollment links, photo updates and, in Alberta, invoices. Some of these name the child and describe their day, or say what the family pays and whether it has a subsidy | Not chosen yet (waiting on Ravni). Where it stores mail must be listed |
 | Firebase Cloud Messaging (Google) | A tablet's push ID and a notice with no name or text | Configured with a temporary service account key; the key should be revoked and replaced (Ravni) |
+| The push service of a parent's browser: Google's (Chrome), Apple's (Safari), Mozilla's (Firefox) or Microsoft's (Edge) | An address that stands for one browser, when a notification goes to it, how long to keep it, and the notification encrypted so that only that browser reads it | Used for each parent who turns notifications on; the parent's browser chose the service, and Alaga has no account there. Whether they count as subprocessors is for the lawyer |
 | Stripe | Families' payment and PAD details | Not built (Milestone 2.3) |
 | GitHub | Source code only; no customer data | In use |
 
@@ -179,13 +182,13 @@ knowledge or a transfer assessment under the coming law, is for the lawyer (sect
 | R8 | The temporary Firebase key was shared in chat. | Happened; medium | Revoke it and make a new one kept only on the server (Waiting on Ravni) | Ravni |
 | R9 | No breach plan, privacy policy or data processing agreement yet. | Certain; high before a pilot | Write them before Milestone 1.8 (product plan) | Ravni, lawyer |
 | R10 | An Alberta centre's emergency records leave the building on paper, and stay on the tablet for use without a connection. A lost sheet or tablet would show families' phone numbers and custody notes. | Low; high | Already: the tablet's copy is encrypted, needs a staff PIN and is used for 24 hours at most, and a lost tablet can be revoked. The centre has to look after the printed sheets | Ravni to tell pilot centres |
-| R11 | A family sees each entry of its child's day as soon as it is saved (decision 2026-12-22). An entry made for the wrong child shows to another family until somebody removes it, and a parent may read a temperature or a health note before the centre has called. | Medium; low to medium | Already: the form says so where the entry is saved, a correction or removal shows on the family's page at once, and what is new shows only while the page is open: nothing pops up on a locked phone. Ask a director whether temperatures and health notes should wait until the family was called | Ravni, with a director |
+| R11 | A family sees each entry of its child's day as soon as it is saved (decision 2026-12-22). An entry made for the wrong child shows to another family until somebody removes it, and a parent may read a temperature or a health note before the centre has called. | Medium; low to medium | Already: the form says so where the entry is saved, a correction or removal shows on the family's page at once, and what is new shows only while the page is open: no entry sends a notification, only the whole day's report. Ask a director whether temperatures and health notes should wait until the family was called | Ravni, with a director |
 
 ## 7. Families' and staff's rights
 
 - **Access (Principle 9):** families see their children's day while it happens, reports, photos, incidents, medications, messages, menus, documents and signed enrollment forms in the app. They don't see the audit log, sleep checks or immunization records. A request for everything held about a child has no export yet.
 - **Correction (Principle 6):** the centre corrects details on the child's page. Append-only records are corrected by a new entry, and the old one stays (see R1).
-- **Withdrawing consent:** photo consent can be changed at any time. A child's photos are checked against the consent that stands when a family opens them, so earlier photos stop showing in the app, but emails already sent stay sent. Email choices are the family's own.
+- **Withdrawing consent:** photo consent can be changed at any time. A child's photos are checked against the consent that stands when a family opens them, so earlier photos stop showing in the app, but emails already sent stay sent. Email and notification choices are the family's own.
 - **Challenging compliance (Principle 10):** needs a named privacy contact for Alaga and for each operator, in the privacy policy.
 
 ## 8. Questions for the lawyer

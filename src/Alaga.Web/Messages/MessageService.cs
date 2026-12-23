@@ -21,7 +21,7 @@ namespace Alaga.Web.Messages;
 /// conversation per child. A guardian who may see the child (<see cref="FamilyService"/>) writes
 /// from the family pages; the centre's staff who see children at the centre, or a classroom tablet
 /// of that centre, read and reply. A reply from the centre goes to the child's guardians by email
-/// too. Open tablets are told at once, so a family's message shows without a reload, and app tablets
+/// too, and as a notification on their phones. Open tablets are told at once, so a family's message shows without a reload, and app tablets
 /// get a push notification. Messages are never changed or deleted (the database refuses), and
 /// every change is in the audit log.
 /// </summary>
@@ -34,7 +34,8 @@ public sealed class MessageService(
     IConfiguration configuration,
     ILogger<MessageService> logger,
     ClassroomChanges? changes = null,
-    TabletPushQueue? push = null)
+    TabletPushQueue? push = null,
+    FamilyPushQueue? toFamilies = null)
 {
     public const string CantSee = "That child's messages aren't yours to see.";
 
@@ -143,8 +144,10 @@ public sealed class MessageService(
         };
         await AddAsync(db, child, message, cancellationToken);
         changes?.Publish(child.CentreId);
+        toFamilies?.Enqueue(FamilyPush.About(child.OrganisationId, FamilyNews.Message, childId, () => new FamilyNote(
+            child.Centre.Name, Words.Of("New message about {0}", ShortName(child)), FamilyMessagesPath(childId), $"message-{childId:N}")));
 
-        var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [childId], FamilyEmail.Message, cancellationToken))[childId]);
+        var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [childId], FamilyNews.Message, cancellationToken))[childId]);
         var linkBase = configuration[ScheduledReportSender.PublicBaseUrlSetting];
         var link = string.IsNullOrWhiteSpace(linkBase) ? null : linkBase.TrimEnd('/') + FamilyMessagesPath(childId);
         var zone = CentreTime.Zone(child.Centre.TimeZoneId);

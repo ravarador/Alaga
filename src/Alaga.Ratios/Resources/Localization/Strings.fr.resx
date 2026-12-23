@@ -550,6 +550,21 @@
   <data name="[attendance log] left on their own" xml:space="preserve">
     <value>départ sans accompagnement</value>
   </data>
+  <data name="[browser and system] {0} on {1}" xml:space="preserve">
+    <value>{0} sur {1}</value>
+  </data>
+  <data name="[in a list] announcements" xml:space="preserve">
+    <value>annonces</value>
+  </data>
+  <data name="[in a list] daily reports" xml:space="preserve">
+    <value>rapports quotidiens</value>
+  </data>
+  <data name="[in a list] new photos" xml:space="preserve">
+    <value>nouvelles photos</value>
+  </data>
+  <data name="[in a list] replies from the centre" xml:space="preserve">
+    <value>réponses du centre</value>
+  </data>
   <data name="[count] {0} left for school" xml:space="preserve">
     <value>partis à l'école : {0}</value>
   </data>
@@ -558,6 +573,9 @@
   </data>
   <data name="(only if it's more than one day)" xml:space="preserve">
     <value>(seulement si c'est plus d'un jour)</value>
+  </data>
+  <data name="(this one)" xml:space="preserve">
+    <value>(celui-ci)</value>
   </data>
   <data name="1 child was not checked in." xml:space="preserve">
     <value>1 enfant n'était pas arrivé.</value>
@@ -1144,6 +1162,12 @@
   <data name="Agreed to by {0} on {1}" xml:space="preserve">
     <value>Accepté par {0} le {1}</value>
   </data>
+  <data name="Alaga can show a notification on your phone or computer when there's something new, also while it is closed." xml:space="preserve">
+    <value>Alaga peut afficher une notification sur votre téléphone ou votre ordinateur quand il y a du nouveau, même quand l'application est fermée.</value>
+  </data>
+  <data name="Alaga can't send notifications to this browser. Try another one." xml:space="preserve">
+    <value>Alaga ne peut pas envoyer de notifications à ce navigateur. Essayez-en un autre.</value>
+  </data>
   <data name="Alaga chooses each child's fee from their usual week." xml:space="preserve">
     <value>Alaga choisit le tarif de chaque enfant selon sa semaine habituelle.</value>
   </data>
@@ -1164,6 +1188,12 @@
   </data>
   <data name="Alaga support" xml:space="preserve">
     <value>Soutien Alaga</value>
+  </data>
+  <data name="Alaga's notifications don't reach you any more on this device: {0}. That happens when they are turned off in its settings, or when the app or the browser is removed." xml:space="preserve">
+    <value>Les notifications d'Alaga ne vous parviennent plus sur cet appareil : {0}. C'est ce qui arrive quand elles sont désactivées dans ses réglages, ou quand l'application ou le navigateur est supprimé.</value>
+  </data>
+  <data name="Alaga's notifications stopped: {0}" xml:space="preserve">
+    <value>Les notifications d'Alaga ont cessé : {0}</value>
   </data>
   <data name="Alberta" xml:space="preserve">
     <value>Alberta</value>
@@ -1308,6 +1338,9 @@
   </data>
   <data name="Announcement emails" xml:space="preserve">
     <value>Courriels des annonces</value>
+  </data>
+  <data name="Announcement notifications" xml:space="preserve">
+    <value>Notifications des annonces</value>
   </data>
   <data name="Announcement reached the family of: {0}" xml:space="preserve">
     <value>Annonce reçue par la famille de : {0}</value>
@@ -1662,6 +1695,9 @@
   </data>
   <data name="British Columbia" xml:space="preserve">
     <value>Colombie-Britannique</value>
+  </data>
+  <data name="Browser" xml:space="preserve">
+    <value>Navigateur</value>
   </data>
   <data name="Busy Bees tablet" xml:space="preserve">
     <value>Tablette Busy Bees</value>
@@ -2290,14 +2326,14 @@
   <data name="Choose what was held." xml:space="preserve">
     <value>Choisissez ce qui a eu lieu.</value>
   </data>
+  <data name="choose what you hear about, by email and on your phone." xml:space="preserve">
+    <value>choisissez ce que vous recevez par courriel et sur votre téléphone.</value>
+  </data>
   <data name="Choose when it happened." xml:space="preserve">
     <value>Choisissez quand c'est arrivé.</value>
   </data>
   <data name="Choose when it was given." xml:space="preserve">
     <value>Choisissez quand il a été donné.</value>
-  </data>
-  <data name="choose which emails you get." xml:space="preserve">
-    <value>choisissez les courriels que vous recevez.</value>
   </data>
   <data name="Choose which medication was given." xml:space="preserve">
     <value>Choisissez le médicament donné.</value>
@@ -2514,6 +2550,9 @@
   </data>
   <data name="Daily report emails" xml:space="preserve">
     <value>Courriels du rapport quotidien</value>
+  </data>
+  <data name="Daily report notifications" xml:space="preserve">
+    <value>Notifications du rapport quotidien</value>
   </data>
   <data name="Daily report send time" xml:space="preserve">
     <value>Heure d'envoi du rapport quotidien</value>
@@ -2968,12 +3007,6 @@
   <data name="Email it to {0}" xml:space="preserve">
     <value>L'envoyer à {0}</value>
   </data>
-  <data name="Email me about" xml:space="preserve">
-    <value>M'envoyer un courriel pour</value>
-  </data>
-  <data name="Email settings" xml:space="preserve">
-    <value>Paramètres de courriel</value>
-  </data>
   <data name="Email {0} an invoice of {1}, to pay by {2}?" xml:space="preserve">
     <value>Envoyer par courriel à {0} une facture de {1}, à payer d'ici le {2}?</value>
   </data>
@@ -2991,6 +3024,9 @@
   </data>
   <data name="Emailed to {0} guardians." xml:space="preserve">
     <value>Envoyé par courriel à {0} parents ou tuteurs.</value>
+  </data>
+  <data name="Emails and notifications" xml:space="preserve">
+    <value>Courriels et notifications</value>
   </data>
   <data name="Emails go to {0}. To change the address, ask the director." xml:space="preserve">
     <value>Les courriels sont envoyés à {0}. Pour changer l'adresse, demandez à la direction.</value>
@@ -4891,6 +4927,9 @@
   <data name="Message from the family: {0}" xml:space="preserve">
     <value>Message de la famille : {0}</value>
   </data>
+  <data name="Message notifications" xml:space="preserve">
+    <value>Notifications des messages</value>
+  </data>
   <data name="Message to the families" xml:space="preserve">
     <value>Message aux familles</value>
   </data>
@@ -5089,6 +5128,9 @@
   <data name="New centre" xml:space="preserve">
     <value>Nouveau centre</value>
   </data>
+  <data name="New message about {0}" xml:space="preserve">
+    <value>Nouveau message au sujet de {0}</value>
+  </data>
   <data name="New message from {0} about {1}" xml:space="preserve">
     <value>Nouveau message de {0} au sujet de {1}</value>
   </data>
@@ -5098,8 +5140,8 @@
   <data name="New password" xml:space="preserve">
     <value>Nouveau mot de passe</value>
   </data>
-  <data name="New photos of my child (at most one email an hour)" xml:space="preserve">
-    <value>Les nouvelles photos de mon enfant (au plus un courriel par heure)</value>
+  <data name="New photos of my child (at most once an hour)" xml:space="preserve">
+    <value>Les nouvelles photos de mon enfant (au plus une fois par heure)</value>
   </data>
   <data name="New PIN" xml:space="preserve">
     <value>Nouveau NIP</value>
@@ -5863,6 +5905,39 @@
   <data name="Nothing yet." xml:space="preserve">
     <value>Rien pour l'instant.</value>
   </data>
+  <data name="Notification" xml:space="preserve">
+    <value>Notification</value>
+  </data>
+  <data name="Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Notifications are off there now." xml:space="preserve">
+    <value>Les notifications y sont maintenant désactivées.</value>
+  </data>
+  <data name="Notifications are on" xml:space="preserve">
+    <value>Les notifications sont activées</value>
+  </data>
+  <data name="Notifications are on here, but the first one couldn't be sent just now. The next ones may arrive all the same." xml:space="preserve">
+    <value>Les notifications sont activées ici, mais la première n'a pas pu être envoyée pour l'instant. Les prochaines peuvent arriver quand même.</value>
+  </data>
+  <data name="Notifications are on here. The first one is on its way. If you don't see it, look in your phone's or computer's settings whether this browser or Alaga may show them." xml:space="preserve">
+    <value>Les notifications sont activées ici. La première est en route. Si vous ne la voyez pas, vérifiez dans les réglages de votre téléphone ou de votre ordinateur que ce navigateur ou Alaga peut en afficher.</value>
+  </data>
+  <data name="Notifications from Alaga are blocked here. Allow them in your browser's settings for this site, then open this page again." xml:space="preserve">
+    <value>Les notifications d'Alaga sont bloquées ici. Autorisez-les pour ce site dans les réglages de votre navigateur, puis ouvrez cette page à nouveau.</value>
+  </data>
+  <data name="Notifications to families" xml:space="preserve">
+    <value>Notifications aux familles</value>
+  </data>
+  <data name="Notifications turned off: {0}" xml:space="preserve">
+    <value>Notifications désactivées : {0}</value>
+  </data>
+  <data name="Notifications turned on again: {0}" xml:space="preserve">
+    <value>Notifications réactivées : {0}</value>
+  </data>
+  <data name="Notifications turned on: {0}" xml:space="preserve">
+    <value>Notifications activées : {0}</value>
+  </data>
   <data name="Nova Scotia" xml:space="preserve">
     <value>Nouvelle-Écosse</value>
   </data>
@@ -5971,8 +6046,14 @@
   <data name="On an invoice" xml:space="preserve">
     <value>Sur une facture</value>
   </data>
+  <data name="On an iPhone or iPad, Alaga has to be on your Home Screen for this. Open the Share menu of your browser and choose &quot;Add to Home Screen&quot;. Then open Alaga from its new icon, sign in there, and come back to this page." xml:space="preserve">
+    <value>Sur un iPhone ou un iPad, Alaga doit être sur votre écran d'accueil pour cela. Ouvrez le menu Partager de votre navigateur et choisissez de l'ajouter à l'écran d'accueil. Ouvrez ensuite Alaga à partir de sa nouvelle icône, connectez-vous et revenez à cette page.</value>
+  </data>
   <data name="On file, renewal due {0}; not needed, as they aren't recorded as a registered early childhood educator." xml:space="preserve">
     <value>Au dossier, renouvellement dû le {0}; non requise, car la personne n'est pas enregistrée comme éducateur de la petite enfance inscrit.</value>
+  </data>
+  <data name="on since {0}" xml:space="preserve">
+    <value>activées depuis le {0}</value>
   </data>
   <data name="On the claim" xml:space="preserve">
     <value>Dans la demande</value>
@@ -6058,8 +6139,8 @@
   <data name="Only a check-out says where the child went." xml:space="preserve">
     <value>Seul un départ indique où l'enfant est allé.</value>
   </data>
-  <data name="Only a child's guardian has email settings here." xml:space="preserve">
-    <value>Seul le parent ou tuteur d'un enfant a des paramètres de courriel ici.</value>
+  <data name="Only a child's guardian has these settings here." xml:space="preserve">
+    <value>Seul le parent ou tuteur d'un enfant a ces paramètres ici.</value>
   </data>
   <data name="Only a director can register a classroom tablet." xml:space="preserve">
     <value>Seule une direction peut enregistrer une tablette de salle.</value>
@@ -6426,6 +6507,9 @@
   </data>
   <data name="Photo liked: {0}" xml:space="preserve">
     <value>Photo aimée : {0}</value>
+  </data>
+  <data name="Photo notifications" xml:space="preserve">
+    <value>Notifications des photos</value>
   </data>
   <data name="Photo of {0}" xml:space="preserve">
     <value>Photo de {0}</value>
@@ -7456,6 +7540,9 @@
   <data name="See it on {0}'s page in Alaga:" xml:space="preserve">
     <value>Voyez-la sur la page de {0} dans Alaga :</value>
   </data>
+  <data name="see on this phone or computer when there's something new." xml:space="preserve">
+    <value>voyez sur ce téléphone ou cet ordinateur quand il y a du nouveau.</value>
+  </data>
   <data name="See the children" xml:space="preserve">
     <value>Voir les enfants</value>
   </data>
@@ -7828,6 +7915,9 @@
   <data name="Society or fundraising fee" xml:space="preserve">
     <value>Cotisation de la société ou collecte de fonds</value>
   </data>
+  <data name="Some things always come, by email and as a notification where you turned them on: an incident report to sign, a supply alert when your child needs something brought in, an invoice, and that you named someone to pick up your child. Everything also shows in Alaga." xml:space="preserve">
+    <value>Certaines choses arrivent toujours, par courriel et par notification là où vous les avez activées : un rapport d'incident à signer, une demande d'articles à apporter pour votre enfant, une facture, et la confirmation que vous avez nommé quelqu'un pour venir chercher votre enfant. Tout s'affiche aussi dans Alaga.</value>
+  </data>
   <data name="someone" xml:space="preserve">
     <value>quelqu'un</value>
   </data>
@@ -8124,9 +8214,6 @@
   </data>
   <data name="Supply alerts" xml:space="preserve">
     <value>Articles à apporter</value>
-  </data>
-  <data name="Supply alerts, when your child needs something brought in, always come by email. Everything also shows on your child's page." xml:space="preserve">
-    <value>Les demandes d'articles à apporter, quand votre enfant a besoin de quelque chose, arrivent toujours par courriel. Tout s'affiche aussi sur la page de votre enfant.</value>
   </data>
   <data name="Support" xml:space="preserve">
     <value>Soutien</value>
@@ -9343,6 +9430,9 @@
   <data name="These forms aren't on your account." xml:space="preserve">
     <value>Ces formulaires ne sont pas dans votre compte.</value>
   </data>
+  <data name="They are on here." xml:space="preserve">
+    <value>Elles sont activées ici.</value>
+  </data>
   <data name="They asked for neither" xml:space="preserve">
     <value>Il n'a demandé ni l'un ni l'autre</value>
   </data>
@@ -9375,6 +9465,9 @@
   </data>
   <data name="They have {0} until {1} already." xml:space="preserve">
     <value>L'enfant a déjà « {0} » jusqu'en {1}.</value>
+  </data>
+  <data name="This browser can't show notifications from a website. An iPhone or iPad needs iOS 16.4 or later." xml:space="preserve">
+    <value>Ce navigateur ne peut pas afficher les notifications d'un site web. Sur un iPhone ou un iPad, il faut iOS 16.4 ou une version plus récente.</value>
   </data>
   <data name="This can't be done here. Please call the centre." xml:space="preserve">
     <value>Ceci ne peut pas se faire ici. Veuillez appeler le centre.</value>
@@ -9429,6 +9522,9 @@
   </data>
   <data name="This is a critical incident ({0}). Start a safety plan right away. A licensing officer visits within one business day where possible, and approves the plan." xml:space="preserve">
     <value>C'est un incident critique ({0}). Commencez immédiatement un plan de sécurité. Un agent des permis vient au centre dans un délai d'un jour ouvrable si possible, et approuve le plan.</value>
+  </data>
+  <data name="This is how Alaga tells you that there is something new from your child's centre." xml:space="preserve">
+    <value>C'est ainsi qu'Alaga vous dit qu'il y a du nouveau au centre de votre enfant.</value>
   </data>
   <data name="This isn't somebody a centre of yours bills." xml:space="preserve">
     <value>Aucun de vos centres ne facture cette personne.</value>
@@ -9655,6 +9751,9 @@
   <data name="To take it back, open Alaga:" xml:space="preserve">
     <value>Pour annuler, ouvrez Alaga :</value>
   </data>
+  <data name="To turn notifications or the emails on again, open Alaga and choose Emails and notifications under My children." xml:space="preserve">
+    <value>Pour réactiver les notifications ou les courriels, ouvrez Alaga et choisissez Courriels et notifications sous Mes enfants.</value>
+  </data>
   <data name="To {0}, at {1}. Written by {2}." xml:space="preserve">
     <value>Pour {0}, le {1}. Rédigée par {2}.</value>
   </data>
@@ -9774,6 +9873,21 @@
   </data>
   <data name="Turn it on for {0}" xml:space="preserve">
     <value>Activer pour {0}</value>
+  </data>
+  <data name="Turn notifications or the emails on again in Alaga:" xml:space="preserve">
+    <value>Réactivez les notifications ou les courriels dans Alaga :</value>
+  </data>
+  <data name="Turn off" xml:space="preserve">
+    <value>Désactiver</value>
+  </data>
+  <data name="Turn off notifications: {0}" xml:space="preserve">
+    <value>Désactiver les notifications : {0}</value>
+  </data>
+  <data name="Turn on notifications" xml:space="preserve">
+    <value>Activer les notifications</value>
+  </data>
+  <data name="Turn on notifications here" xml:space="preserve">
+    <value>Activer les notifications ici</value>
   </data>
   <data name="Turns 18 on" xml:space="preserve">
     <value>Aura 18 ans le</value>
@@ -10165,6 +10279,9 @@
   <data name="What will be done" xml:space="preserve">
     <value>Ce qui sera fait</value>
   </data>
+  <data name="What you hear about" xml:space="preserve">
+    <value>De quoi Alaga vous informe</value>
+  </data>
   <data name="What you paid" xml:space="preserve">
     <value>Ce que vous avez payé</value>
   </data>
@@ -10224,6 +10341,9 @@
   </data>
   <data name="Where this claim stands" xml:space="preserve">
     <value>État de cette demande</value>
+  </data>
+  <data name="Where you get them" xml:space="preserve">
+    <value>Où vous les recevez</value>
   </data>
   <data name="Where: {0}" xml:space="preserve">
     <value>Où : {0}</value>
@@ -10597,8 +10717,8 @@
   <data name="You declined the place. Your child is still on {0}'s waitlist." xml:space="preserve">
     <value>Vous avez refusé la place. Votre enfant est toujours sur la liste d'attente de {0}.</value>
   </data>
-  <data name="You get this email at most once an hour. To stop it, open Email settings from My children in Alaga." xml:space="preserve">
-    <value>Vous recevez ce courriel au plus une fois par heure. Pour l'arrêter, ouvrez Paramètres de courriel à partir de Mes enfants dans Alaga.</value>
+  <data name="You get this email at most once an hour. To stop it, open Emails and notifications from My children in Alaga." xml:space="preserve">
+    <value>Vous recevez ce courriel au plus une fois par heure. Pour l'arrêter, ouvrez Courriels et notifications à partir de Mes enfants dans Alaga.</value>
   </data>
   <data name="You have a credit of {0}. It goes towards your next invoice." xml:space="preserve">
     <value>Vous avez un crédit de {0}. Il servira à votre prochaine facture.</value>
@@ -10636,6 +10756,9 @@
   <data name="You told {0} that {1} ({2}) picks up {3} on {4}." xml:space="preserve">
     <value>Vous avez indiqué au centre {0} que {1} ({2}) vient chercher {3} le {4}.</value>
   </data>
+  <data name="You turned these emails off, so you don't hear about them any more: {0}." xml:space="preserve">
+    <value>Vous avez désactivé ces courriels, alors vous ne recevez plus rien à leur sujet : {0}.</value>
+  </data>
   <data name="You'll use it with this email to sign in." xml:space="preserve">
     <value>Vous l'utiliserez avec ce courriel pour vous connecter.</value>
   </data>
@@ -10672,6 +10795,15 @@
   <data name="Your analysis" xml:space="preserve">
     <value>Votre analyse</value>
   </data>
+  <data name="Your browser asks whether Alaga may show notifications. Choose &quot;Allow&quot;." xml:space="preserve">
+    <value>Votre navigateur demande si Alaga peut afficher des notifications. Choisissez « Autoriser ».</value>
+  </data>
+  <data name="Your browser couldn't turn notifications on. Check your connection and try again, or try another browser." xml:space="preserve">
+    <value>Votre navigateur n'a pas pu activer les notifications. Vérifiez votre connexion et réessayez, ou essayez un autre navigateur.</value>
+  </data>
+  <data name="Your browser's notifications had stopped working. Press the button again to start them anew." xml:space="preserve">
+    <value>Les notifications de votre navigateur ne fonctionnaient plus. Appuyez encore une fois sur le bouton pour les relancer.</value>
+  </data>
   <data name="Your child" xml:space="preserve">
     <value>Votre enfant</value>
   </data>
@@ -10696,14 +10828,14 @@
   <data name="Your email" xml:space="preserve">
     <value>Votre courriel</value>
   </data>
-  <data name="Your email settings are saved." xml:space="preserve">
-    <value>Vos paramètres de courriel sont enregistrés.</value>
-  </data>
   <data name="Your first centre" xml:space="preserve">
     <value>Votre premier centre</value>
   </data>
   <data name="Your inquiry to {0}" xml:space="preserve">
     <value>Votre demande à {0}</value>
+  </data>
+  <data name="Your invoice for {0} is here" xml:space="preserve">
+    <value>Votre facture pour {0} est arrivée</value>
   </data>
   <data name="Your invoices" xml:space="preserve">
     <value>Vos factures</value>
@@ -10740,6 +10872,9 @@
   </data>
   <data name="Your role doesn't give you access to this page. If you need it, ask your organisation's owner." xml:space="preserve">
     <value>Votre rôle ne vous donne pas accès à cette page. Si vous en avez besoin, demandez au propriétaire de votre organisation.</value>
+  </data>
+  <data name="Your settings are saved." xml:space="preserve">
+    <value>Vos paramètres sont enregistrés.</value>
   </data>
   <data name="Your signature wasn't saved because the report was busy. Please sign again." xml:space="preserve">
     <value>Votre signature n'a pas été enregistrée parce que le rapport était en cours de modification. Veuillez signer de nouveau.</value>
@@ -11769,6 +11904,9 @@
   </data>
   <data name="{0}. Ate {1}." xml:space="preserve">
     <value>{0}. A mangé {1}.</value>
+  </data>
+  <data name="{0}. If you didn't do this, call the centre now." xml:space="preserve">
+    <value>{0}. Si vous n'avez pas fait cela, appelez le centre maintenant.</value>
   </data>
   <data name="{0}. Planned by {1}." xml:space="preserve">
     <value>{0}. Planifié par {1}.</value>

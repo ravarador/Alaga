@@ -3,6 +3,7 @@ using Alaga.Data.Auditing;
 using Alaga.Data.Tenancy;
 using Alaga.Ratios;
 using Alaga.Web.Email;
+using Alaga.Web.Push;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alaga.Web.Reports;
@@ -56,7 +57,7 @@ public static class ScheduledReportSending
     /// <summary>Sends every centre's reports that are due now. Returns how many went.</summary>
     public static async Task<int> SendDueAsync(
         DbContextOptions<AlagaDbContext> options, IEmailSender email, TimeProvider time, string? linkBase, ILogger logger,
-        CancellationToken cancellationToken = default)
+        FamilyPushQueue? push = null, CancellationToken cancellationToken = default)
     {
         var now = time.GetUtcNow();
         List<(Guid Id, Guid OrganisationId, string TimeZoneId, TimeOnly SendTime)> centres;
@@ -84,7 +85,7 @@ public static class ScheduledReportSending
                     options, new FixedTenantContext(TenantScope.ForOrganisation(centre.OrganisationId)), new FixedAuditActor(null, ActorName), time);
                 var row = await db.Centres.AsNoTracking().SingleAsync(c => c.Id == centre.Id, cancellationToken);
                 var result = await ReportSending.SendAsync(
-                    db, email, row, DateOnly.FromDateTime(local), onlyChildren: null, scheduled: true, sentByUserId: null, linkBase, now, cancellationToken);
+                    db, email, row, DateOnly.FromDateTime(local), onlyChildren: null, scheduled: true, sentByUserId: null, linkBase, now, push, cancellationToken);
                 sent += result.Sent;
                 foreach (var problem in result.Problems)
                 {
@@ -104,7 +105,7 @@ public static class ScheduledReportSending
 /// <summary>Runs <see cref="ScheduledReportSending"/> once a minute, and when nudged.</summary>
 public sealed class ScheduledReportSender(
     IServiceScopeFactory scopes, ReportSendSchedule schedule, TimeProvider time, IConfiguration configuration,
-    ILogger<ScheduledReportSender> logger) : BackgroundService
+    FamilyPushQueue push, ILogger<ScheduledReportSender> logger) : BackgroundService
 {
     /// <summary>The app's public address for links in scheduled emails, such as https://app.alaga.ca.</summary>
     public const string PublicBaseUrlSetting = "Alaga:PublicBaseUrl";
@@ -118,7 +119,7 @@ public sealed class ScheduledReportSender(
                 await using var scope = scopes.CreateAsyncScope();
                 var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<AlagaDbContext>>();
                 var email = scope.ServiceProvider.GetRequiredService<IEmailSender>();
-                await ScheduledReportSending.SendDueAsync(options, email, time, configuration[PublicBaseUrlSetting], logger, stoppingToken);
+                await ScheduledReportSending.SendDueAsync(options, email, time, configuration[PublicBaseUrlSetting], logger, push, stoppingToken);
             }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {

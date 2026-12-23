@@ -55,7 +55,8 @@ public sealed record ChildNotices(
 /// </remarks>
 public sealed class AttendanceNoticeService(
     IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, FamilyService? family = null, IEmailSender? email = null,
-    IConfiguration? configuration = null, ILogger<AttendanceNoticeService>? logger = null, ClassroomChanges? changes = null, TabletPushQueue? push = null)
+    IConfiguration? configuration = null, ILogger<AttendanceNoticeService>? logger = null, ClassroomChanges? changes = null, TabletPushQueue? push = null,
+    FamilyPushQueue? toFamilies = null)
 {
     /// <summary>How many days back the office may still write down an absence, or a call nobody answered.</summary>
     public const int DaysBack = 31;
@@ -433,11 +434,15 @@ public sealed class AttendanceNoticeService(
     }
 
     /// <summary>
-    /// Emails the guardian that someone else picks their child up, whatever their email settings: if
-    /// another person used their account, they learn of it. An email that doesn't go out doesn't undo it.
+    /// Tells the guardian by email and on their phone that someone else picks their child up, whatever
+    /// their settings: if another person used their account, they learn of it. An email that doesn't go
+    /// out doesn't undo it.
     /// </summary>
     private async Task ConfirmAsync(ChildContact link, AttendanceNoticeRecord notice, CancellationToken cancellationToken)
     {
+        toFamilies?.Enqueue(FamilyPush.For(link.OrganisationId, FamilyNews.Pickup, link.ContactId, () => new FamilyNote(
+            link.Child.Centre.Name, Words.Of("{0}. If you didn't do this, call the centre now.", Subject(notice, GoesBy(link.Child))),
+            FamilyPath(notice.ChildId), $"pickup-{notice.Id:N}")));
         if (email is null || string.IsNullOrWhiteSpace(link.Contact.Email))
         {
             return;
@@ -460,7 +465,7 @@ public sealed class AttendanceNoticeService(
         ArgumentNullException.ThrowIfNull(notice);
         var person = notice.Person ?? throw new ArgumentException("This word names nobody.", nameof(notice));
         var day = Dates.Format(notice.FirstDay, "dddd, MMMM d");
-        return new EmailMessage(to, Words.Of("{0} picks up {1} on {2}", person.Name, childName, day), string.Join("\n",
+        return new EmailMessage(to, Subject(notice, childName), string.Join("\n",
             Words.Of("You told {0} that {1} ({2}) picks up {3} on {4}.", centreName, person.Name, person.Relationship, childName, day),
             "",
             Words.Of("Ask them to bring photo ID: the staff check it. They can pick up {0} on that day only.", childName),
@@ -469,6 +474,9 @@ public sealed class AttendanceNoticeService(
             "",
             link is null ? Words.Of("To take it back, open Alaga and choose {0} under My children.", childName) : Words.Of("To take it back, open Alaga:")), link);
     }
+
+    private static string Subject(AttendanceNoticeRecord notice, string childName) =>
+        Words.Of("{0} picks up {1} on {2}", notice.Person?.Name, childName, Dates.Format(notice.FirstDay, "dddd, MMMM d"));
 
     /// <summary>Who is writing it down: the staff member who unlocked the tablet, or the signed-in person.</summary>
     private async Task<string> NameOfAsync(AlagaDbContext db, CancellationToken cancellationToken)

@@ -241,6 +241,7 @@ public static class PushSetup
     {
         services.AddSingleton<TabletPushQueue>();
         services.AddHostedService<TabletPushSender>();
+        AddFamilyPush(services);
         var file = configuration[CredentialsFileSetting];
         if (!string.IsNullOrWhiteSpace(file))
         {
@@ -260,6 +261,22 @@ public static class PushSetup
             services.AddSingleton<IPushSender, PushNotConfigured>();
         }
         return services;
+    }
+
+    /// <summary>
+    /// Notifications to families need nothing set up: the site makes its own key, and each browser says where
+    /// its own notifications go. So they really go out from development too, to browsers turned on there.
+    /// </summary>
+    private static void AddFamilyPush(IServiceCollection services)
+    {
+        services.AddSingleton<FamilyPushQueue>();
+        services.AddHostedService<FamilyPushSender>();
+        services.AddSingleton<WebPushKeys>();
+        services.AddHttpClient<IWebPushSender, WebPushSender>()
+            // The address came from a browser: only it is called, never where it might send us on to.
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            // Nor does the log keep it: it stands for one person's phone.
+            .RemoveAllLoggers();
     }
 
     /// <summary>Maps <c>/dev/pushes.json</c>. Call only in development.</summary>

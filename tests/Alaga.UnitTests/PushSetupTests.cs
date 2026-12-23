@@ -17,14 +17,15 @@ namespace Alaga.UnitTests;
 /// </summary>
 public sealed class PushSetupTests
 {
-    private static ServiceProvider Services(string environment, string? credentialsFile = null) =>
-        new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System) // As the site registers it.
-            .AddAlagaPush(
-                new ConfigurationBuilder().AddInMemoryCollection(credentialsFile is null
-                    ? []
-                    : [new(PushSetup.CredentialsFileSetting, credentialsFile)]).Build(),
-                new HostingEnvironment { EnvironmentName = environment })
+    private static ServiceProvider Services(string environment, string? credentialsFile = null)
+    {
+        IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(credentialsFile is null
+            ? []
+            : [new(PushSetup.CredentialsFileSetting, credentialsFile)]).Build();
+        return new ServiceCollection().AddLogging().AddSingleton(TimeProvider.System).AddSingleton(configuration) // As the site registers them.
+            .AddAlagaPush(configuration, new HostingEnvironment { EnvironmentName = environment })
             .BuildServiceProvider();
+    }
 
     /// <summary>A service account key file in the Firebase console's format, with a key made for the test.</summary>
     private static string FakeKeyFile()
@@ -55,6 +56,8 @@ public sealed class PushSetupTests
         Assert.IsType(expected, services.GetRequiredService<IPushSender>());
         Assert.NotNull(services.GetRequiredService<TabletPushQueue>());
         Assert.Contains(services.GetServices<IHostedService>(), s => s is TabletPushSender);
+        // Those to families' phones need no key file, so they go out everywhere.
+        Assert.Contains(services.GetServices<IHostedService>(), s => s is FamilyPushSender);
     }
 
     [Theory]

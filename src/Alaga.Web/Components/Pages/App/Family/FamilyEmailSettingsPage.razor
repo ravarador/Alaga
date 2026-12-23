@@ -2,15 +2,20 @@
 @attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
 @attribute [ExcludeFromInteractiveRouting]
 @using Alaga.Web.Family
+@using Alaga.Web.Push
 @inject FamilyEmailSettingsService Settings
+@inject FamilyNotificationService Notifications
+@inject IHostEnvironment Environment
 @inject NavigationManager Navigation
 
-@* Milestone 1.5, task 3: a guardian turns each kind of email off or on. The page is static, so
-   saving is a form that posts and loads the page again. *@
+@* Milestone 1.5, task 3: a guardian turns each kind of email off or on. Gaps in the plan, task 4:
+   notifications on their phone or computer as well, each kind apart from its email. The page is static, so
+   saving is a form that posts and loads the page again. Only the browser can ask to be allowed to show
+   notifications (wwwroot/js/family-notifications.js); what it answers comes back in a form too. *@
 
-<PageTitle>@L["Email settings"] · @Product.Name</PageTitle>
+<PageTitle>@L["Emails and notifications"] · @Product.Name</PageTitle>
 <p class="back"><a href="app/family">← @L["My children"]</a></p>
-<h1>@L["Email settings"]</h1>
+<h1>@L["Emails and notifications"]</h1>
 
 @if (settings is null)
 {
@@ -18,59 +23,213 @@
 }
 else
 {
-    @if (settings.Addresses.Count == 0)
-    {
-        <p data-testid="email-settings-address">@L["The centre has no email address for you, so you get no emails. Ask the director to add one."]</p>
-    }
-    else
-    {
-        <p data-testid="email-settings-address">@L["Emails go to {0}. To change the address, ask the director.", string.Join(L[" and "], settings.Addresses)]</p>
-    }
+    <section aria-labelledby="notifications-heading">
+        <h2 id="notifications-heading">@L["Notifications"]</h2>
+        <p>@L["Alaga can show a notification on your phone or computer when there's something new, also while it is closed."]</p>
+        @if (deviceProblem is not null)
+        {
+            <p class="error" role="alert" data-testid="notifications-problem">@deviceProblem</p>
+        }
+        else if (On == FirstSent)
+        {
+            <p class="status" role="status" data-testid="notifications-status">@L["Notifications are on here. The first one is on its way. If you don't see it, look in your phone's or computer's settings whether this browser or Alaga may show them."]</p>
+        }
+        else if (On == FirstNotSent)
+        {
+            <p class="status" role="status" data-testid="notifications-status">@L["Notifications are on here, but the first one couldn't be sent just now. The next ones may arrive all the same."]</p>
+        }
+        else if (On == NeedsNew)
+        {
+            <p class="error" role="alert" data-testid="notifications-problem">@L["Your browser's notifications had stopped working. Press the button again to start them anew."]</p>
+        }
+        else if (On == Off)
+        {
+            <p class="status" role="status" data-testid="notifications-status">@L["Notifications are off there now."]</p>
+        }
 
-    <form method="post" @formname="email-settings" @onsubmit="SaveAsync" class="settings">
-        <AntiforgeryToken />
-        <fieldset>
-            <legend>@L["Email me about"]</legend>
-            <label><input type="checkbox" name="DailyReports" value="on" checked="@settings.Choices.DailyReports" /> @L["Daily reports"]</label>
-            <label><input type="checkbox" name="Messages" value="on" checked="@settings.Choices.Messages" /> @L["Replies from the centre to my messages"]</label>
-            <label><input type="checkbox" name="Announcements" value="on" checked="@settings.Choices.Announcements" /> @L["Announcements"]</label>
-            <label><input type="checkbox" name="Photos" value="on" checked="@settings.Choices.Photos" /> @L["New photos of my child (at most one email an hour)"]</label>
-        </fieldset>
-        <p class="muted" data-testid="email-settings-always">@L["Supply alerts, when your child needs something brought in, always come by email. Everything also shows on your child's page."]</p>
-        @if (problem is not null)
+        <family-notifications data-key="@publicKey" data-on="@(devices.Any(d => d.IsThisOne) ? "true" : "false")" data-renew="@(On == NeedsNew ? "true" : "false")">
+            <form method="post" @formname="notifications-on" @onsubmit="TurnOnAsync" data-when="off" hidden>
+                <AntiforgeryToken />
+                <input type="hidden" name="Address" />
+                <input type="hidden" name="PublicKey" />
+                <input type="hidden" name="Secret" />
+                <input type="hidden" name="Touch" />
+                <button type="submit" data-testid="notifications-on">@L["Turn on notifications here"]</button>
+            </form>
+            @if (On is not (FirstSent or FirstNotSent))
+            {
+                <p data-when="on" data-testid="notifications-are-on" hidden>@L["They are on here."]</p>
+            }
+            <p class="error" role="alert" data-note="unanswered" hidden>@L["Your browser asks whether Alaga may show notifications. Choose \"Allow\"."]</p>
+            <p class="error" role="alert" data-note="failed" hidden>@L["Your browser couldn't turn notifications on. Check your connection and try again, or try another browser."]</p>
+            <p data-when="blocked" data-testid="notifications-blocked" hidden>@L["Notifications from Alaga are blocked here. Allow them in your browser's settings for this site, then open this page again."]</p>
+            <p data-when="home-screen" data-testid="notifications-home-screen" hidden>@L["On an iPhone or iPad, Alaga has to be on your Home Screen for this. Open the Share menu of your browser and choose \"Add to Home Screen\". Then open Alaga from its new icon, sign in there, and come back to this page."]</p>
+            <p data-when="unsupported" data-testid="notifications-unsupported" hidden>@L["This browser can't show notifications from a website. An iPhone or iPad needs iOS 16.4 or later."]</p>
+        </family-notifications>
+
+        @if (devices.Count > 0)
         {
-            <p class="error" role="alert" data-testid="email-settings-problem">@problem</p>
+            <form method="post" @formname="notifications-off" @onsubmit="TurnOffAsync">
+                <AntiforgeryToken />
+                <h3>@L["Where you get them"]</h3>
+                <ul class="devices">
+                    @foreach (var device in devices)
+                    {
+                        var name = DeviceNames.InWords(device.Name);
+                        <li data-testid="notification-device">
+                            <span>
+                                <strong>@name</strong>@(device.IsThisOne ? $" {L["(this one)"]}" : "")
+                                <span class="muted">@L["on since {0}", Dates.Format(device.Since, "MMMM d, yyyy")]</span>
+                            </span>
+                            <button type="submit" name="Device" value="@device.Id" class="secondary" aria-label="@L["Turn off notifications: {0}", name]">@L["Turn off"]</button>
+                        </li>
+                    }
+                </ul>
+            </form>
         }
-        @if (Saved == true && problem is null)
+    </section>
+
+    <section aria-labelledby="news-heading">
+        <h2 id="news-heading">@L["What you hear about"]</h2>
+        @if (settings.Addresses.Count == 0)
         {
-            <p class="status" role="status" data-testid="email-settings-status">@L["Your email settings are saved."]</p>
+            <p data-testid="email-settings-address">@L["The centre has no email address for you, so you get no emails. Ask the director to add one."]</p>
         }
-        <button type="submit">@L["Save the settings"]</button>
-    </form>
+        else
+        {
+            <p data-testid="email-settings-address">@L["Emails go to {0}. To change the address, ask the director.", string.Join(L[" and "], settings.Addresses)]</p>
+        }
+
+        <form method="post" @formname="email-settings" @onsubmit="SaveAsync" class="settings">
+            <AntiforgeryToken />
+            <table>
+                <thead>
+                    <tr>
+                        <td></td>
+                        <th scope="col" id="by-email">@L["Email"]</th>
+                        @if (devices.Count > 0)
+                        {
+                            <th scope="col" id="by-notification">@L["Notification"]</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (field, text, email, notification) in Kinds(settings))
+                    {
+                        <tr>
+                            <th scope="row" id="@field">@text</th>
+                            <td><label><input type="checkbox" name="@field" value="on" checked="@email" aria-labelledby="@field by-email" /></label></td>
+                            @if (devices.Count > 0)
+                            {
+                                <td><label><input type="checkbox" name="@(field + Notify)" value="on" checked="@notification" aria-labelledby="@field by-notification" /></label></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (devices.Count > 0)
+            {
+                @* A form without the column, from before a phone was added, leaves those settings as they are. *@
+                <input type="hidden" name="WithNotifications" value="on" />
+            }
+            <p class="muted" data-testid="email-settings-always">@L["Some things always come, by email and as a notification where you turned them on: an incident report to sign, a supply alert when your child needs something brought in, an invoice, and that you named someone to pick up your child. Everything also shows in Alaga."]</p>
+            @if (problem is not null)
+            {
+                <p class="error" role="alert" data-testid="email-settings-problem">@problem</p>
+            }
+            @if (Saved == true && problem is null)
+            {
+                <p class="status" role="status" data-testid="email-settings-status">@L["Your settings are saved."]</p>
+            }
+            <button type="submit">@L["Save the settings"]</button>
+        </form>
+    </section>
 }
 
 @code {
+    // What the address says after a form was posted: what became of it.
+    private const string FirstSent = "sent";
+    private const string FirstNotSent = "later";
+    private const string NeedsNew = "again";
+    private const string Off = "off";
+
+    private const string Notify = "Notify";
+
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
     [SupplyParameterFromQuery] public bool? Saved { get; set; }
 
-    private FamilyEmailSettings? settings;
-    private string? problem;
+    [SupplyParameterFromQuery] public string? On { get; set; }
 
-    protected override async Task OnInitializedAsync() =>
+    private FamilyEmailSettings? settings;
+    private IReadOnlyList<MyDevice> devices = [];
+    private string publicKey = "";
+    private string? problem;
+    private string? deviceProblem;
+
+    protected override async Task OnInitializedAsync()
+    {
         settings = await Settings.LoadAsync();
+        if (settings is not null)
+        {
+            devices = await Notifications.MineAsync(NotificationCookie.Read(HttpContext));
+            publicKey = await Notifications.PublicKeyAsync();
+        }
+    }
+
+    private IEnumerable<(string Field, string Text, bool Email, bool Notification)> Kinds(FamilyEmailSettings now) =>
+    [
+        ("DailyReports", L["Daily reports"], now.Choices.DailyReports, now.Notifications.DailyReports),
+        ("Messages", L["Replies from the centre to my messages"], now.Choices.Messages, now.Notifications.Messages),
+        ("Announcements", L["Announcements"], now.Choices.Announcements, now.Notifications.Announcements),
+        ("Photos", L["New photos of my child (at most once an hour)"], now.Choices.Photos, now.Notifications.Photos),
+    ];
+
+    private IFormCollection? Posted => HttpContext.Request.HasFormContentType ? HttpContext.Request.Form : null;
 
     private async Task SaveAsync()
     {
-        var form = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form : null;
-        bool On(string name) => form is not null && form[name] == "on";
-        var refused = await Settings.SaveAsync(new FamilyEmailChoices(On("DailyReports"), On("Messages"), On("Announcements"), On("Photos")));
-        if (refused is not null)
+        var form = Posted;
+        bool Ticked(string name) => form is not null && form[name] == "on";
+        FamilyNewsChoices Choices(string suffix) =>
+            new(Ticked("DailyReports" + suffix), Ticked("Messages" + suffix), Ticked("Announcements" + suffix), Ticked("Photos" + suffix));
+        problem = await Settings.SaveAsync(Choices(""), Ticked("WithNotifications") ? Choices(Notify) : null);
+        if (problem is null)
         {
-            problem = refused;
+            // Outside any try/catch: in a static page the redirect ends the request.
+            Navigation.NavigateTo("app/family/email?saved=true");
+        }
+    }
+
+    private async Task TurnOnAsync()
+    {
+        var form = Posted;
+        var request = HttpContext.Request;
+        var turnedOn = await Notifications.TurnOnAsync(
+            new BrowserPush(
+                form?["Address"], form?["PublicKey"], form?["Secret"], request.Headers.UserAgent, form?["Touch"].ToString() == "true",
+                $"{request.Scheme}://{request.Host}/", Environment.IsDevelopment() ? request.Host.Value : null),
+            NotificationCookie.Read(HttpContext));
+        if (turnedOn.Key is not { } key)
+        {
+            deviceProblem = turnedOn.Problem;
             return;
         }
-        // Outside any try/catch: in a static page the redirect ends the request.
-        Navigation.NavigateTo("app/family/email?saved=true");
+        if (turnedOn.First == PushOutcome.Gone)
+        {
+            Navigation.NavigateTo($"app/family/email?on={NeedsNew}");
+            return;
+        }
+        NotificationCookie.Write(HttpContext, key);
+        Navigation.NavigateTo($"app/family/email?on={(turnedOn.First == PushOutcome.Sent ? FirstSent : FirstNotSent)}");
+    }
+
+    private async Task TurnOffAsync()
+    {
+        if (Guid.TryParse(Posted?["Device"], out var device))
+        {
+            await Notifications.TurnOffAsync(device);
+        }
+        Navigation.NavigateTo($"app/family/email?on={Off}");
     }
 }

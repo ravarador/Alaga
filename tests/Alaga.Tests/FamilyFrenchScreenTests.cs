@@ -74,7 +74,7 @@ public class FamilyFrenchScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Mes enfants");
         var card = page.GetByTestId("family-child");
         await Assertions.Expect(card).ToContainTextAsync("18 mois");
-        await Assertions.Expect(page.GetByTestId("family-email-settings-link")).ToHaveTextAsync("Paramètres de courriel");
+        await Assertions.Expect(page.GetByTestId("family-email-settings-link")).ToHaveTextAsync("Courriels et notifications");
 
         await card.GetByRole(AriaRole.Link).ClickAsync();
         await page.WaitForURLAsync(WebUrl($"/app/family/{childId}"));

@@ -12,6 +12,7 @@ using Alaga.Web.Family;
 using Alaga.Web.Identity;
 using Alaga.Web.Messages;
 using Alaga.Web.Photos;
+using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,8 @@ namespace Alaga.Tests;
 /// messages, announcements and photo updates, and each sender follows it; supply alerts always go.
 /// Photo emails go at most once an hour per child, only for photos the family may see. Another
 /// organisation sees and writes none of the photo emails. The tests use days in the past, so the web
-/// app's own photo email send, which looks back one day, never touches them.
+/// app's own photo email send, which looks back one day, never touches them. What waits to go to the
+/// families' phones (gaps in the plan, task 4) doesn't depend on the emails.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class FamilyEmailSettingsDatabaseTests(AspireAppFixture fixture)
@@ -43,6 +45,21 @@ public class FamilyEmailSettingsDatabaseTests(AspireAppFixture fixture)
     private sealed record Place(
         Organisation Organisation, Centre Centre, Room Room, Child Maya, Child Leo, AlagaUser Ana, AlagaUser Daniel, AlagaUser Tunde,
         Guid AnaContactId);
+
+    /// <summary>The notifications that wait to go to families' phones.</summary>
+    private readonly FamilyPushQueue toPhones = new();
+
+    /// <summary>What waits there: which kind, about which children, and what it says and opens.</summary>
+    private List<(FamilyNews Kind, Guid[] About, FamilyNote Note)> ToPhones()
+    {
+        var waiting = new List<(FamilyNews, Guid[], FamilyNote)>();
+        while (toPhones.Reader.TryRead(out var push))
+        {
+            Assert.Null(push.ContactId);
+            waiting.Add((push.Kind, [.. push.ChildIds], push.Note()));
+        }
+        return waiting;
+    }
 
     private const string AnaEmail = "ana@settings.test";
     private const string CarlosEmail = "carlos@settings.test";
@@ -132,13 +149,13 @@ public class FamilyEmailSettingsDatabaseTests(AspireAppFixture fixture)
 
     private MessageService MessagesFor(ClaimsPrincipal user, IEmailSender email) =>
         new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System, FamilyFor(user), email,
-            new ConfigurationBuilder().Build(), NullLogger<MessageService>.Instance);
+            new ConfigurationBuilder().Build(), NullLogger<MessageService>.Instance, toFamilies: toPhones);
 
     private AnnouncementService AnnouncementsFor(ClaimsPrincipal user, IEmailSender email) =>
-        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System, FamilyFor(user), email);
+        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, TimeProvider.System, FamilyFor(user), email, toFamilies: toPhones);
 
-    private static readonly FamilyEmailChoices AllOn = new(true, true, true, true);
-    private static readonly FamilyEmailChoices AllOff = new(false, false, false, false);
+    private static readonly FamilyNewsChoices AllOn = new(true, true, true, true);
+    private static readonly FamilyNewsChoices AllOff = new(false, false, false, false);
 
     private static List<string> To(DevelopmentOutbox outbox, Func<EmailMessage, bool> which) =>
         outbox.Newest().Where(which).Select(m => m.To).Order(StringComparer.Ordinal).ToList();
@@ -166,7 +183,7 @@ public class FamilyEmailSettingsDatabaseTests(AspireAppFixture fixture)
         Assert.Equal(AttendanceOutcome.Stored, (await reports.RecordAsync(new ReportEntryInput(
             Guid.NewGuid(), place.Centre.Id, place.Maya.Id, ReportEntryKind.Meal, At(12, 10), Meal: MealKind.Lunch, Eaten: AmountEaten.Most, Text: "Pasta"))).Outcome);
         var outbox = new DevelopmentOutbox();
-        var reportSender = new ReportSendService(new SignedInDatabase(fixture, director), new CurrentUser { User = director }, new FixedTime(At(17)), outbox);
+        var reportSender = new ReportSendService(new SignedInDatabase(fixture, director), new CurrentUser { User = director }, new FixedTime(At(17)), outbox, toFamilies: toPhones);
         Assert.Equal(1, (await reportSender.TodayAsync(place.Centre.Id)).Single(r => r.ChildId == place.Maya.Id).FamilyEmails);
         await reportSender.SendTodayAsync(place.Centre.Id, place.Maya.Id, null);
         Assert.Equal([CarlosEmail], To(outbox, m => m.Subject.Contains("daily report", StringComparison.Ordinal)));
@@ -176,7 +193,7 @@ public class FamilyEmailSettingsDatabaseTests(AspireAppFixture fixture)
         Assert.Equal(AttendanceOutcome.Stored, (await reports.RecordAsync(alert)).Outcome);
         await using (var db = await OpenAsAsync(place, SupplyAlertSending.ActorName))
         {
-            await SupplyAlertSending.SendAsync(db, outbox, [alert.EntryId], null, At(13, 1));
+            await SupplyAlertSending.SendAsync(db, outbox, [alert.EntryId], null, At(13, 1), toPhones);
         }
         Assert.Equal([AnaEmail, CarlosEmail], To(outbox, m => m.Subject.StartsWith("Supply alert", StringComparison.Ordinal)));
 
@@ -190,6 +207,17 @@ public class FamilyEmailSettingsDatabaseTests(AspireAppFixture fixture)
         Assert.Null(problem);
         Assert.Equal(2, sent!.Emails);
         Assert.Equal([CarlosEmail, TundeEmail], To(outbox, m => m.Subject.EndsWith("Closed Monday", StringComparison.Ordinal)));
+
+        // For their phones there is one of each, whoever turned the emails off. It says what is new, not what
+        // staff wrote: only a supply alert and an announcement's title are in the open.
+        var family = $"/app/family/{place.Maya.Id}";
+        Assert.Equal(
+        [
+            (FamilyNews.DailyReport, "Maya's daily report for Thursday, November 19", $"{family}/reports/2026-11-19"),
+            (FamilyNews.SupplyAlert, "Maya: Please bring diapers.", family),
+            (FamilyNews.Message, "New message about Maya", $"{family}/messages"),
+            (FamilyNews.Announcement, "Closed Monday", "/app/family"),
+        ], ToPhones().Select(p => (p.Kind, p.Note.Text, p.Note.Path)));
 
         // Turned back on, Ana gets the next reply.
         Assert.Null(await Settings(place, place.Ana).SaveAsync(AllOn));
@@ -257,7 +285,7 @@ public class FamilyEmailSettingsDatabaseTests(AspireAppFixture fixture)
         Assert.Equal("A new photo of Maya", email.Subject);
         Assert.Equal(
             $"{place.Centre.Name} shared a new photo of Maya.\n\n" +
-            "You get this email at most once an hour. To stop it, open Email settings from My children in Alaga.\n\n" +
+            "You get this email at most once an hour. To stop it, open Emails and notifications from My children in Alaga.\n\n" +
             "See it on Maya's page in Alaga:",
             email.Body);
         Assert.Equal($"https://alaga.test/app/family/{place.Maya.Id}", email.Link);
@@ -269,11 +297,15 @@ public class FamilyEmailSettingsDatabaseTests(AspireAppFixture fixture)
         Assert.Equal(0, (await SendAsync(place, outbox, t0.AddMinutes(65))).Sent);
         Assert.Equal(1, (await SendAsync(place, outbox, t0.AddMinutes(66))).Sent);
         Assert.Equal(["2 new photos of Maya", "2 new photos of Maya"], outbox.Newest().Take(2).Select(m => m.Subject));
+        // As often on their phones as by email.
+        Assert.Equal(
+            [new($"{place.Centre.Name}", "A new photo of Maya", $"/app/family/{place.Maya.Id}", $"photos-{place.Maya.Id:N}"), new(place.Centre.Name, "2 new photos of Maya", $"/app/family/{place.Maya.Id}", $"photos-{place.Maya.Id:N}")],
+            ToPhones().Select(p => p.Note));
         // Nothing new: nothing sent.
         Assert.Equal(0, (await SendAsync(place, outbox, t0.AddMinutes(200))).Sent);
 
         // Ana turns photo emails off: the next goes to Carlos alone, and is still recorded.
-        Assert.Null(await Settings(place, place.Ana).SaveAsync(new FamilyEmailChoices(true, true, true, Photos: false)));
+        Assert.Null(await Settings(place, place.Ana).SaveAsync(new FamilyNewsChoices(true, true, true, Photos: false)));
         await PhotoAsync(place, t0.AddMinutes(210), place.Maya);
         var third = await SendAsync(place, outbox, t0.AddMinutes(220));
         Assert.Equal((1, 1), (third.Sent, third.Delivered));
@@ -355,7 +387,7 @@ public class FamilyEmailSettingsDatabaseTests(AspireAppFixture fixture)
     private async Task<PhotoEmailResult> SendAsync(Place place, DevelopmentOutbox outbox, DateTimeOffset now)
     {
         await using var db = await OpenAsAsync(place, PhotoEmailSending.ActorName);
-        return await PhotoEmailSending.SendAsync(db, outbox, "https://alaga.test/", now);
+        return await PhotoEmailSending.SendAsync(db, outbox, "https://alaga.test/", now, toPhones);
     }
 
     private async Task<AlagaDbContext> OpenAsAsync(Place place, string actor) =>

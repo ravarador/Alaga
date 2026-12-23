@@ -6,6 +6,7 @@ using Alaga.Data.Tenancy;
 using Alaga.Ratios;
 using Alaga.Shared.Reports;
 using Alaga.Web.Email;
+using Alaga.Web.Push;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
@@ -44,7 +45,7 @@ public static class SupplyAlertSending
     /// <param name="linkBase">The app's address for the link in the email, or null to leave the link out.</param>
     public static async Task<int> SendDueAsync(
         DbContextOptions<AlagaDbContext> options, IEmailSender email, TimeProvider time, string? linkBase, ILogger logger,
-        CancellationToken cancellationToken = default)
+        FamilyPushQueue? push = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(email);
@@ -72,7 +73,7 @@ public static class SupplyAlertSending
             {
                 await using var db = new AlagaDbContext(
                     options, new FixedTenantContext(TenantScope.ForOrganisation(organisation.Key)), new FixedAuditActor(null, ActorName), time);
-                var result = await SendAsync(db, email, organisation.Select(e => e.Id).ToList(), linkBase, now, cancellationToken);
+                var result = await SendAsync(db, email, organisation.Select(e => e.Id).ToList(), linkBase, now, push, cancellationToken);
                 sent += result.Sent;
                 foreach (var problem in result.Problems)
                 {
@@ -94,7 +95,7 @@ public static class SupplyAlertSending
     /// <param name="db">A context scoped to the entries' organisation; its audit actor is who sends.</param>
     public static async Task<ReportSendResult> SendAsync(
         AlagaDbContext db, IEmailSender email, IReadOnlyCollection<Guid> entryIds, string? linkBase, DateTimeOffset now,
-        CancellationToken cancellationToken = default)
+        FamilyPushQueue? push = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(email);
@@ -117,7 +118,7 @@ public static class SupplyAlertSending
         var centres = await db.Centres.AsNoTracking()
             .Where(c => centreIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, cancellationToken);
-        var guardians = await ReportSending.FamilyEmailsAsync(db, childIds, FamilyEmail.SupplyAlert, cancellationToken);
+        var guardians = await ReportSending.FamilyEmailsAsync(db, childIds, FamilyNews.SupplyAlert, cancellationToken);
 
         int sentAlerts = 0, noEmail = 0, already = 0;
         var emails = new List<EmailMessage>();
@@ -143,13 +144,17 @@ public static class SupplyAlertSending
                 continue;
             }
             sentAlerts++;
+            var centre = centres[entry.CentreId];
+            var zone = CentreTime.Zone(centre.TimeZoneId);
+            // What to bring is said at once: it is what they need at the shop.
+            push?.Enqueue(FamilyPush.About(entry.OrganisationId, FamilyNews.SupplyAlert, entry.ChildId, () => new FamilyNote(
+                centre.Name, Words.Of("{0}: {1}", children[entry.ChildId], ReportWords.Describe(entry.ToRecord(), zone)),
+                FamilyChildPath(entry.ChildId), $"supply-{entry.ReplacesEntryId ?? entry.Id:N}")));
             if (to.Count == 0)
             {
                 noEmail++;
                 continue;
             }
-            var centre = centres[entry.CentreId];
-            var zone = CentreTime.Zone(centre.TimeZoneId);
             var link = linkBase is null ? null : linkBase.TrimEnd('/') + FamilyChildPath(entry.ChildId);
             emails.AddRange(to.Select(r => Alaga.Web.Localization.Languages.In(r.Language, () =>
                 Email(r.Email, children[entry.ChildId], centre.Name, entry.ToRecord(), isUpdate: entry.ReplacesEntryId is not null, zone, link))));
@@ -200,7 +205,7 @@ public static class SupplyAlertSending
 /// <summary>Runs <see cref="SupplyAlertSending"/> as soon as a supply alert is recorded, and once a minute.</summary>
 public sealed class SupplyAlertSender(
     IServiceScopeFactory scopes, SupplyAlertWake wake, TimeProvider time, IConfiguration configuration,
-    ILogger<SupplyAlertSender> logger) : BackgroundService
+    FamilyPushQueue push, ILogger<SupplyAlertSender> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -212,7 +217,7 @@ public sealed class SupplyAlertSender(
                 var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<AlagaDbContext>>();
                 var email = scope.ServiceProvider.GetRequiredService<IEmailSender>();
                 await SupplyAlertSending.SendDueAsync(
-                    options, email, time, configuration[ScheduledReportSender.PublicBaseUrlSetting], logger, stoppingToken);
+                    options, email, time, configuration[ScheduledReportSender.PublicBaseUrlSetting], logger, push, stoppingToken);
             }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {

@@ -7,6 +7,7 @@ using Alaga.Web.Classroom;
 using Alaga.Web.Email;
 using Alaga.Web.Family;
 using Alaga.Web.Identity;
+using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.Data.SqlClient;
@@ -33,7 +34,8 @@ namespace Alaga.Web.Incidents;
 /// </remarks>
 public sealed class IncidentService(
     IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, ClassroomChanges? changes = null,
-    FamilyService? family = null, IEmailSender? email = null, IConfiguration? configuration = null, ILogger<IncidentService>? logger = null)
+    FamilyService? family = null, IEmailSender? email = null, IConfiguration? configuration = null, ILogger<IncidentService>? logger = null,
+    FamilyPushQueue? toFamilies = null)
 {
     public const string CantSee = "That child's incident reports aren't yours to see.";
 
@@ -115,8 +117,9 @@ public sealed class IncidentService(
 
     /// <summary>
     /// Emails the child's guardians that a report was logged, with a link to read and sign it, and
-    /// records how many it went to. An email that doesn't go out doesn't undo the report: the
-    /// family still sees it on their page, and the office sees that it wasn't emailed.
+    /// records how many it went to. It shows on their phones too, without what happened. An email
+    /// that doesn't go out doesn't undo the report: the family still sees it on their page, and the
+    /// office sees that it wasn't emailed.
     /// </summary>
     private async Task TellFamilyAsync(Guid incidentId, CancellationToken cancellationToken)
     {
@@ -127,7 +130,9 @@ public sealed class IncidentService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var incident = await db.Incidents.SingleAsync(i => i.Id == incidentId, cancellationToken);
         var child = await db.Children.AsNoTracking().Include(c => c.Centre).SingleAsync(c => c.Id == incident.ChildId, cancellationToken);
-        var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [child.Id], FamilyEmail.Incident, cancellationToken))[child.Id]);
+        var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [child.Id], FamilyNews.Incident, cancellationToken))[child.Id]);
+        toFamilies?.Enqueue(FamilyPush.About(child.OrganisationId, FamilyNews.Incident, child.Id, () => new FamilyNote(
+            child.Centre.Name, Subject(ShortName(child)), FamilyIncidentPath(child.Id, incident.Id), $"incident-{incident.Id:N}")));
         var linkBase = configuration?[ScheduledReportSender.PublicBaseUrlSetting];
         var link = string.IsNullOrWhiteSpace(linkBase) ? null : linkBase.TrimEnd('/') + FamilyIncidentPath(child.Id, incident.Id);
         var zone = CentreTime.Zone(child.Centre.TimeZoneId);
@@ -172,8 +177,10 @@ public sealed class IncidentService(
         lines.Add(link is null
             ? Words.Of("Please read the report and sign it: open Alaga and choose Incident reports on {0}'s page.", childName)
             : Words.Of("Please read the report and sign it in Alaga:"));
-        return new EmailMessage(to, Words.Of("Incident report for {0}: please read and sign", childName), string.Join("\n", lines), link);
+        return new EmailMessage(to, Subject(childName), string.Join("\n", lines), link);
     }
+
+    private static string Subject(string childName) => Words.Of("Incident report for {0}: please read and sign", childName);
 
     /// <summary>A child's incident reports as their guardian sees them, newest first; null when the child isn't theirs.</summary>
     public async Task<IReadOnlyList<FamilyIncident>?> ForFamilyAsync(Guid childId, CancellationToken cancellationToken = default)

@@ -1,5 +1,6 @@
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
+using Alaga.Web.Family;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -15,13 +16,32 @@ public static class SignInEndpoints
 
     /// <summary>
     /// POST /signout ends the session and goes back to the sign-in page. It takes a form field so
-    /// the antiforgery check runs: another site can't sign people out by posting to it.
+    /// the antiforgery check runs: another site can't sign people out by posting to it. A parent's
+    /// notifications stop in this browser too (gaps in the plan, task 4).
     /// </summary>
     public static IEndpointRouteBuilder MapSignOutEndpoint(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost(SignOutPath, async (SignInManager<AlagaUser> signInManager, [FromForm] string? returnUrl) =>
+        endpoints.MapPost(SignOutPath, async (
+            HttpContext context,
+            [FromServices] SignInManager<AlagaUser> signInManager,
+            [FromServices] FamilyNotificationService notifications,
+            [FromServices] ILoggerFactory loggerFactory,
+            [FromForm] string? returnUrl) =>
         {
             await signInManager.SignOutAsync();
+            if (NotificationCookie.Read(context) is { } thisOne)
+            {
+                try
+                {
+                    await notifications.SignedOutAsync(thisOne, context.RequestAborted);
+                    NotificationCookie.Forget(context);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // They are signed out all the same. An error page here would leave them signed in.
+                    loggerFactory.CreateLogger(typeof(SignInEndpoints)).LogError(e, "The notifications of someone who signed out couldn't be turned off");
+                }
+            }
             return TypedResults.LocalRedirect($"{SignInPath}?signedOut=true");
         });
 

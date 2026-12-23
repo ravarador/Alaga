@@ -5,6 +5,7 @@ using Alaga.Web.Demo;
 using Alaga.Web.Email;
 using Alaga.Web.Family;
 using Alaga.Web.Identity;
+using Alaga.Web.Push;
 using Alaga.Web.Setup;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
@@ -48,7 +49,8 @@ public sealed class AnnouncementService(
     TimeProvider time,
     FamilyService family,
     IEmailSender email,
-    AnnouncementWake? wake = null)
+    AnnouncementWake? wake = null,
+    FamilyPushQueue? toFamilies = null)
 {
     public const string NotAllowed = "You can't send announcements at this centre.";
 
@@ -193,7 +195,7 @@ public sealed class AnnouncementService(
             wake?.Nudge();
             return (null, null);
         }
-        return (null, await AnnouncementSending.SendAsync(db, email, [announcement.Id], linkBase, now, cancellationToken));
+        return (null, await AnnouncementSending.SendAsync(db, email, [announcement.Id], linkBase, now, toFamilies, cancellationToken));
     }
 
     /// <summary>Cancels an announcement that hasn't gone yet. Returns why it can't, or null.</summary>

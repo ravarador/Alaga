@@ -14,6 +14,7 @@ using Alaga.Web.Family;
 using Alaga.Web.Identity;
 using Alaga.Web.Incidents;
 using Alaga.Web.Photos;
+using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Alaga.Web.Tablets;
 using Microsoft.AspNetCore.DataProtection;
@@ -126,6 +127,9 @@ public class IncidentSignatureDatabaseTests(AspireAppFixture fixture)
         return person;
     }
 
+    /// <summary>The notifications that wait to go to families' phones.</summary>
+    private readonly FamilyPushQueue toPhones = new();
+
     private IncidentService IncidentsFor(ClaimsPrincipal user, IEmailSender? email = null, ClassroomChanges? changes = null)
     {
         var database = new SignedInDatabase(fixture, user);
@@ -135,7 +139,7 @@ public class IncidentSignatureDatabaseTests(AspireAppFixture fixture)
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection([new(ScheduledReportSender.PublicBaseUrlSetting, BaseUrl)])
             .Build();
-        return new IncidentService(database, currentUser, TimeProvider.System, changes, family, email, configuration);
+        return new IncidentService(database, currentUser, TimeProvider.System, changes, family, email, configuration, toFamilies: toPhones);
     }
 
     private async Task<TabletService> TabletsForAsync(ClaimsPrincipal user) =>
@@ -226,6 +230,12 @@ public class IncidentSignatureDatabaseTests(AspireAppFixture fixture)
             Assert.Contains("Where: Playground, by the slide\nWhat happened: Slipped on the wet slide and fell.", e.Body, StringComparison.Ordinal);
         });
         Assert.DoesNotContain(outbox.Newest(), e => e.To == place.Tunde.Email);
+        // On their phones too, once, and without what happened: others may see the screen.
+        Assert.True(toPhones.Reader.TryRead(out var push));
+        Assert.Equal((FamilyNews.Incident, place.Maya.Id), (push.Kind, Assert.Single(push.ChildIds)));
+        Assert.Equal(
+            new FamilyNote(place.Centre.Name, "Incident report for Maya: please read and sign", $"/app/family/{place.Maya.Id}/incidents/{fall.Id}", $"incident-{fall.Id:N}"), push.Note());
+        Assert.False(toPhones.Reader.TryRead(out _));
 
         // The office sees how many it went to; a mail server refusing one is counted out.
         var view = Assert.Single((await IncidentsFor(Staff(place, Role.Educator)).ForChildAsync(place.Maya.Id))!.Incidents);

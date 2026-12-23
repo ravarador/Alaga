@@ -5,6 +5,7 @@ using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Web.Children;
 using Alaga.Web.Email;
+using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +53,7 @@ public static class PhotoEmailSending
     /// <param name="linkBase">The app's address for the link in the email, or null to leave the link out.</param>
     public static async Task<int> SendDueAsync(
         DbContextOptions<AlagaDbContext> options, IEmailSender email, TimeProvider time, string? linkBase, ILogger logger,
-        CancellationToken cancellationToken = default)
+        FamilyPushQueue? push = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
@@ -75,7 +76,7 @@ public static class PhotoEmailSending
             {
                 await using var db = new AlagaDbContext(
                     options, new FixedTenantContext(TenantScope.ForOrganisation(organisationId)), new FixedAuditActor(null, ActorName), time);
-                var result = await SendAsync(db, email, linkBase, now, cancellationToken);
+                var result = await SendAsync(db, email, linkBase, now, push, cancellationToken);
                 sent += result.Sent;
                 foreach (var problem in result.Problems)
                 {
@@ -97,7 +98,7 @@ public static class PhotoEmailSending
     /// <summary>Sends the photo emails that are due in one organisation.</summary>
     /// <param name="db">A context scoped to the organisation; its audit actor is who sends.</param>
     public static async Task<PhotoEmailResult> SendAsync(
-        AlagaDbContext db, IEmailSender email, string? linkBase, DateTimeOffset now, CancellationToken cancellationToken = default)
+        AlagaDbContext db, IEmailSender email, string? linkBase, DateTimeOffset now, FamilyPushQueue? push = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(email);
@@ -140,7 +141,7 @@ public static class PhotoEmailSending
             }
 
             var child = await db.Children.AsNoTracking().Include(c => c.Centre).SingleAsync(c => c.Id == childId, cancellationToken);
-            var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [childId], FamilyEmail.Photos, cancellationToken))[childId]
+            var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, [childId], FamilyNews.Photos, cancellationToken))[childId]
                 .OrderBy(r => r.Email, StringComparer.OrdinalIgnoreCase));
             var send = new PhotoEmailSend
             {
@@ -161,6 +162,8 @@ public static class PhotoEmailSending
                 continue;
             }
             sent++;
+            push?.Enqueue(FamilyPush.About(child.OrganisationId, FamilyNews.Photos, childId, () =>
+                new FamilyNote(child.Centre.Name, Capitalised(NewPhotos(child, shared)), $"{Identity.AppAreas.FamilyPath}/{childId}", $"photos-{childId:N}")));
             var link = linkBase is null ? null : $"{linkBase.TrimEnd('/')}{Identity.AppAreas.FamilyPath}/{childId}";
             emails.AddRange(to.Select(r => Alaga.Web.Localization.Languages.In(r.Language, () => Email(r.Email, child, shared, link))));
         }
@@ -187,13 +190,13 @@ public static class PhotoEmailSending
     public static EmailMessage Email(string to, Child child, int photos, string? link)
     {
         ArgumentNullException.ThrowIfNull(child);
-        var first = string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName;
-        var what = photos == 1 ? Words.Of("a new photo of {0}", first) : Words.Of("{0} new photos of {1}", photos.ToString(CultureInfo.InvariantCulture), first);
+        var first = GoesBy(child);
+        var what = NewPhotos(child, photos);
         var lines = new List<string>
         {
             Words.Of("{0} shared {1}.", child.Centre.Name, what),
             "",
-            Words.Of("You get this email at most once an hour. To stop it, open Email settings from My children in Alaga."),
+            Words.Of("You get this email at most once an hour. To stop it, open Emails and notifications from My children in Alaga."),
             "",
             (photos, link) switch
             {
@@ -203,14 +206,22 @@ public static class PhotoEmailSending
                 _ => Words.Of("See them on {0}'s page in Alaga:", first),
             },
         };
-        return new EmailMessage(to, $"{char.ToUpperInvariant(what[0])}{what[1..]}", string.Join("\n", lines), link);
+        return new EmailMessage(to, Capitalised(what), string.Join("\n", lines), link);
     }
+
+    private static string GoesBy(Child child) => string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName;
+
+    private static string NewPhotos(Child child, int photos) => photos == 1
+        ? Words.Of("a new photo of {0}", GoesBy(child))
+        : Words.Of("{0} new photos of {1}", photos.ToString(CultureInfo.InvariantCulture), GoesBy(child));
+
+    private static string Capitalised(string text) => $"{char.ToUpperInvariant(text[0])}{text[1..]}";
 }
 
 /// <summary>Runs <see cref="PhotoEmailSending"/> once a minute, and when nudged.</summary>
 public sealed class PhotoEmailSender(
     IServiceScopeFactory scopes, PhotoEmailWake wake, TimeProvider time, IConfiguration configuration,
-    ILogger<PhotoEmailSender> logger) : BackgroundService
+    FamilyPushQueue push, ILogger<PhotoEmailSender> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -222,7 +233,7 @@ public sealed class PhotoEmailSender(
                 var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<AlagaDbContext>>();
                 var email = scope.ServiceProvider.GetRequiredService<IEmailSender>();
                 await PhotoEmailSending.SendDueAsync(
-                    options, email, time, configuration[ScheduledReportSender.PublicBaseUrlSetting], logger, stoppingToken);
+                    options, email, time, configuration[ScheduledReportSender.PublicBaseUrlSetting], logger, push, stoppingToken);
             }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {

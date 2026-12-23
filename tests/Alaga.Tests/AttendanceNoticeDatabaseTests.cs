@@ -78,6 +78,9 @@ public class AttendanceNoticeDatabaseTests(AspireAppFixture fixture)
 
         public TabletPushQueue Pushes { get; } = new();
 
+        /// <summary>The notifications that wait to go to families' phones (gaps in the plan, task 4).</summary>
+        public FamilyPushQueue ToPhones { get; } = new();
+
         public Outbox Outbox { get; } = new();
 
         public ClaimsPrincipal Director { get; } = SignedInDatabase.Person(OrganisationId, Role.Director, Centre, "Dana Director");
@@ -146,7 +149,7 @@ public class AttendanceNoticeDatabaseTests(AspireAppFixture fixture)
         .AddInMemoryCollection([new(ScheduledReportSender.PublicBaseUrlSetting, "https://alaga.example/")]).Build();
 
     private AttendanceNoticeService Notices(Place place, ClaimsPrincipal user) =>
-        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, place.Clock, Family(place, user), place.Outbox, Configuration, changes: place.Changes, push: place.Pushes);
+        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, place.Clock, Family(place, user), place.Outbox, Configuration, changes: place.Changes, push: place.Pushes, toFamilies: place.ToPhones);
 
     private AttendanceService Attendance(Place place, ClaimsPrincipal? user = null)
     {
@@ -184,6 +187,12 @@ public class AttendanceNoticeDatabaseTests(AspireAppFixture fixture)
     private static AttendanceInput Left(Place place, DateTimeOffset at, Guid? with, Guid? child = null) => new(Guid.NewGuid(), place.Centre, AttendanceKind.ChildCheckedOut, at, ChildId: child ?? place.Maya, PickedUpBy: with);
 
     private static string[] Said(IEnumerable<AttendanceNoticeRecord> notices) => [.. notices.Select(NoticeWords.WithDay)];
+
+    private async Task<string> NameAsync(Place place, Guid? contactId)
+    {
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.OrganisationId));
+        return await db.Contacts.Where(c => c.Id == contactId).Select(c => c.FullName).SingleAsync();
+    }
 
     private static List<PushNote> Pushed(Place place)
     {
@@ -301,6 +310,14 @@ public class AttendanceNoticeDatabaseTests(AspireAppFixture fixture)
         Assert.Equal(("ana@notice.test", "Bob Reyes picks up Maya on Tuesday, January 12", $"https://alaga.example/app/family/{place.Maya}/tell"), (sent.To, sent.Subject, sent.Link));
         place.Outbox.IsBroken = true;
         Assert.Null(await ana.TellAsync(place.Maya, kim));
+        // And on their phone, for them alone.
+        foreach (var named in new[] { (bob.Id, "Bob Reyes picks up Maya on Tuesday, January 12"), (kim.Id, "Kim Reyes picks up Maya on Wednesday, January 13") })
+        {
+            Assert.True(place.ToPhones.Reader.TryRead(out var push));
+            Assert.Equal((FamilyNews.Pickup, "Ana Santos"), (push.Kind, await NameAsync(place, push.ContactId)));
+            Assert.Equal(new FamilyNote("Notice pickup centre", $"{named.Item2}. If you didn't do this, call the centre now.", $"/app/family/{place.Maya}/tell", $"pickup-{named.Id:N}"), push.Note());
+        }
+        Assert.False(place.ToPhones.Reader.TryRead(out _));
 
         // The tablet shows him first, with who named him, and nobody else for tomorrow yet.
         var tablet = await TabletAsync(place);

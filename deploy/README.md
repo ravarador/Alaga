@@ -297,6 +297,27 @@ Centres already open in the other province keep working; the setting only decide
 open. For more than one, separate the codes with commas (`"ON,AB"`). If a code isn't a province or
 territory, the website doesn't start, and the error names the setting.
 
+### 6f. Notifications on families' phones
+
+There is nothing to set up for them, and no account to open. The first time a parent opens "Emails and
+notifications", the website makes its own key, and keeps it encrypted in the database. Three things have
+to be right on the server:
+
+- **HTTPS to the outside.** The website calls the service of each parent's browser, on port 443:
+  `fcm.googleapis.com` (Chrome), `*.push.apple.com` (Safari), `*.push.services.mozilla.com` (Firefox) and
+  `*.notify.windows.com` (Edge). Most servers allow this already.
+- **An `https://` address.** Browsers turn notifications on only for a site they reach that way. Set
+  `Alaga:PublicBaseUrl` (step 6b) to it as well: it tells those services who sends.
+- **Keys that outlive a restart.** The website encrypts its key with the keys that also protect sign-ins.
+  When those are lost, every parent has to turn notifications on again, just as everyone has to sign in
+  again. **Load User Profile** at `True` (step 4) keeps them. If people are signed out each time the site
+  restarts, look in `%windir%\system32\inetsrv\config\applicationHost.config`: `setProfileEnvironment`
+  must not be `false` for the pool ([Microsoft's page](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/iis/advanced)).
+  The website's log says "The key for families' notifications can't be read on this server" when it happened.
+
+A copy of the database on another machine can't send to anybody's phone: it makes a key of its own, which
+no parent's browser knows. Not tested here: the four services themselves, and these settings on Windows.
+
 ### 7. Turn on deploys
 
 On GitHub, open **Settings → Secrets and variables → Actions → Variables** and add two repository

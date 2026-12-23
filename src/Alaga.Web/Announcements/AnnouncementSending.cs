@@ -5,6 +5,7 @@ using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Web.Demo;
 using Alaga.Web.Email;
+using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -41,7 +42,7 @@ public static class AnnouncementSending
     /// <param name="linkBase">The app's address for the link in the email, or null to leave the link out.</param>
     public static async Task<int> SendDueAsync(
         DbContextOptions<AlagaDbContext> options, IEmailSender email, TimeProvider time, string? linkBase, ILogger logger,
-        CancellationToken cancellationToken = default)
+        FamilyPushQueue? push = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
@@ -67,7 +68,7 @@ public static class AnnouncementSending
             {
                 await using var db = new AlagaDbContext(
                     options, new FixedTenantContext(TenantScope.ForOrganisation(organisation.Key)), new FixedAuditActor(null, ActorName), time);
-                var result = await SendAsync(db, email, organisation.Select(a => a.Id).ToList(), linkBase, now, cancellationToken);
+                var result = await SendAsync(db, email, organisation.Select(a => a.Id).ToList(), linkBase, now, push, cancellationToken);
                 sent += result.Sent;
                 foreach (var problem in result.Problems)
                 {
@@ -89,7 +90,7 @@ public static class AnnouncementSending
     /// <param name="db">A context scoped to the announcements' organisation; its audit actor is who sends.</param>
     public static async Task<AnnouncementSendResult> SendAsync(
         AlagaDbContext db, IEmailSender email, IReadOnlyCollection<Guid> announcementIds, string? linkBase, DateTimeOffset now,
-        CancellationToken cancellationToken = default)
+        FamilyPushQueue? push = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(email);
@@ -105,7 +106,7 @@ public static class AnnouncementSending
                 .Where(c => c.CentreId == announcement.CentreId && (announcement.RoomId == null || c.RoomId == announcement.RoomId))
                 .Select(c => c.Id)
                 .ToListAsync(cancellationToken);
-            var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, children, FamilyEmail.Announcement, cancellationToken))
+            var to = FamilyRecipient.Distinct((await ReportSending.FamilyEmailsAsync(db, children, FamilyNews.Announcement, cancellationToken))
                 .SelectMany(g => g)
                 .OrderBy(r => r.Email, StringComparer.OrdinalIgnoreCase));
             announcement.SentAtUtc = now;
@@ -141,6 +142,9 @@ public static class AnnouncementSending
             var room = announcement.RoomId is { } roomId
                 ? await db.Rooms.AsNoTracking().Where(r => r.Id == roomId).Select(r => r.Name).SingleOrDefaultAsync(cancellationToken)
                 : null;
+            // One for each guardian, however many of their children are in it.
+            push?.Enqueue(FamilyPush.About(announcement.OrganisationId, FamilyNews.Announcement, children, () =>
+                new FamilyNote(centre.Name, announcement.Title, Identity.AppAreas.FamilyPath, $"announcement-{announcement.Id:N}")));
             var zone = CentreTime.Zone(announcement.TimeZoneId);
             var link = linkBase is null ? null : linkBase.TrimEnd('/') + Identity.AppAreas.FamilyPath;
             emails.AddRange(to.Select(r => Alaga.Web.Localization.Languages.In(r.Language, () => Email(r.Email, announcement, centre.Name, room, zone, link))));
@@ -204,7 +208,7 @@ public static class AnnouncementSending
 /// <summary>Runs <see cref="AnnouncementSending"/> once a minute, and when nudged.</summary>
 public sealed class AnnouncementSender(
     IServiceScopeFactory scopes, AnnouncementWake wake, TimeProvider time, IConfiguration configuration,
-    ILogger<AnnouncementSender> logger) : BackgroundService
+    FamilyPushQueue push, ILogger<AnnouncementSender> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -216,7 +220,7 @@ public sealed class AnnouncementSender(
                 var options = scope.ServiceProvider.GetRequiredService<DbContextOptions<AlagaDbContext>>();
                 var email = scope.ServiceProvider.GetRequiredService<IEmailSender>();
                 await AnnouncementSending.SendDueAsync(
-                    options, email, time, configuration[ScheduledReportSender.PublicBaseUrlSetting], logger, stoppingToken);
+                    options, email, time, configuration[ScheduledReportSender.PublicBaseUrlSetting], logger, push, stoppingToken);
             }
             catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {

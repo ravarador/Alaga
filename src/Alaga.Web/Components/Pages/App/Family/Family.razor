@@ -7,6 +7,7 @@
 @inject Alaga.Web.Enrollment.EnrollmentFormService EnrollmentForms
 @inject Alaga.Web.Billing.FamilyInvoiceService Invoices
 @inject Alaga.Web.Attendance.DoorService Door
+@inject FamilyNotificationService Notifications
 
 @* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
    works the same on a weak phone signal (docs/design/phase-1-spike.md, section 2). *@
@@ -63,6 +64,12 @@ else
         <p class="settings-link"><a href="@Alaga.Web.Attendance.DoorService.Path.TrimStart('/')" data-testid="family-door-link">@L["Check in or out"]</a>: @L["when you're at the door, with the code on the centre's tablet."]</p>
     }
 
+    @* Gaps in the plan, task 4: until they are on in this browser. *@
+    @if (!hasNotificationsHere)
+    {
+        <p class="settings-link"><a href="@FamilyNotificationService.Path.TrimStart('/')" data-testid="family-notifications-link">@L["Turn on notifications"]</a>: @L["see on this phone or computer when there's something new."]</p>
+    }
+
     <FamilyAnnouncements Items="announcements" />
 
     <p class="settings-link"><a href="app/family/documents" data-testid="family-documents-link">@L["Documents"]</a>: @Alaga.Web.Setup.ProvinceTexts.FamilyDocuments(children.Select(c => c.Province))</p>
@@ -77,7 +84,7 @@ else
 
 @if (children.Count > 0)
 {
-    <p class="settings-link"><a href="app/family/email" data-testid="family-email-settings-link">@L["Email settings"]</a>: @L["choose which emails you get."]</p>
+    <p class="settings-link"><a href="app/family/email" data-testid="family-email-settings-link">@L["Emails and notifications"]</a>: @L["choose what you hear about, by email and on your phone."]</p>
 }
 
 @code {
@@ -86,6 +93,9 @@ else
     private IReadOnlyList<Alaga.Web.Enrollment.MyEnrollmentForm> forms = [];
     private IReadOnlyList<Alaga.Web.Billing.MyAccount> accounts = [];
     private bool checksInHere;
+    private bool hasNotificationsHere;
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {
@@ -94,5 +104,10 @@ else
         announcements = children.Count == 0 ? [] : await AnnouncementData.ForFamilyAsync();
         accounts = await Invoices.MineAsync();
         checksInHere = await Door.IsOnForMeAsync();
+        if (NotificationCookie.Read(HttpContext) is { } thisOne)
+        {
+            hasNotificationsHere = (await Notifications.MineAsync(thisOne)).Any(d => d.IsThisOne);
+            NotificationCookie.Write(HttpContext, thisOne);
+        }
     }
 }

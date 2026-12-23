@@ -58,6 +58,8 @@ public class AlagaDbContext(
 
     public DbSet<DemoClockSetting> DemoClock => Set<DemoClockSetting>();
 
+    public DbSet<WebPushKey> WebPushKeys => Set<WebPushKey>();
+
     public DbSet<SignUpRequest> SignUpRequests => Set<SignUpRequest>();
 
     public DbSet<Organisation> Organisations => Set<Organisation>();
@@ -232,6 +234,8 @@ public class AlagaDbContext(
 
     public DbSet<TabletUnlock> TabletUnlocks => Set<TabletUnlock>();
 
+    public DbSet<NotificationDevice> NotificationDevices => Set<NotificationDevice>();
+
     /// <summary>Who this context's saves are recorded as in the audit log.</summary>
     public IAuditActor AuditActor { get; } = auditActor ?? FixedAuditActor.Unknown;
 
@@ -401,6 +405,14 @@ public class AlagaDbContext(
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.SetBy).HasMaxLength(200);
             entity.Ignore(e => e.Offset);
+        });
+
+        modelBuilder.Entity<WebPushKey>(entity =>
+        {
+            entity.ToTable("WebPushKeys", table => table.HasCheckConstraint(
+                "CK_WebPushKeys_SingleRow", $"[Id] = {WebPushKey.SingleId}"));
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.ProtectedPrivateKey).HasMaxLength(2000);
         });
 
         modelBuilder.Entity<AlagaUser>(entity =>
@@ -665,6 +677,31 @@ public class AlagaDbContext(
             // Lets unlocks and attendance point at "this tablet at this centre".
             entity.HasAlternateKey(e => new { e.CentreId, e.Id });
             entity.HasIndex(e => new { e.CentreId, e.Name });
+        });
+
+        modelBuilder.Entity<NotificationDevice>(entity =>
+        {
+            entity.ToTable("NotificationDevices", t => t.HasCheckConstraint(
+                "CK_NotificationDevices_Name", "LEN([Name]) > 0"));
+            entity.Property(e => e.Name).HasMaxLength(NotificationDevice.MaxNameLength);
+            entity.Property(e => e.Site).HasMaxLength(NotificationDevice.MaxSiteLength);
+            entity.Property(e => e.Address).HasMaxLength(1000);
+            entity.Property(e => e.PublicKey).HasMaxLength(65).IsFixedLength();
+            entity.Property(e => e.Secret).HasMaxLength(16).IsFixedLength();
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // Nothing is sent to somebody whose account is gone.
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.OrganisationId, e.Address }).IsUnique();
+            entity.HasIndex(e => new { e.OrganisationId, e.UserId });
         });
 
         modelBuilder.Entity<TabletUnlock>(entity =>

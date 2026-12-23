@@ -6,6 +6,7 @@ using Alaga.Web.Claims;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Alaga.Web.Localization;
+using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Microsoft.EntityFrameworkCore;
 
@@ -39,7 +40,8 @@ public sealed record SendResult(int Sent, int Emailed, IReadOnlyList<string> NoE
 /// the audit log.
 /// </summary>
 public sealed class InvoiceService(
-    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, IEmailSender email, IConfiguration configuration, TimeProvider time, ILogger<InvoiceService> logger)
+    IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, IEmailSender email, IConfiguration configuration, TimeProvider time,
+    ILogger<InvoiceService> logger, FamilyPushQueue? toFamilies = null)
 {
     public const string InvoiceNotFound = "That invoice wasn't found, or was already cancelled.";
 
@@ -164,6 +166,10 @@ public sealed class InvoiceService(
         }
 
         // Every invoice is stored by now, so an email that fails, or a page that is closed, loses none.
+        foreach (var (invoice, _) in sent)
+        {
+            Notify(invoice, () => Words.Of("Your invoice for {0} is here", ClaimCalendar.Name(invoice.Month)));
+        }
         var emailed = 0;
         foreach (var (invoice, payer) in sent.Where(s => s.Payer.Email is not null))
         {
@@ -235,6 +241,7 @@ public sealed class InvoiceService(
             // Cancelled by somebody else a moment ago.
             return Words.Of(InvoiceNotFound);
         }
+        Notify(invoice, () => InvoiceEmails.CancelledSubject(BillingData.RowOf(invoice)));
         if (invoice.EmailedAtUtc is null || await PayerAsync(db, invoice.PayerContactId, cancellationToken) is not { Email: { } to } payer)
         {
             return null;
@@ -364,6 +371,11 @@ public sealed class InvoiceService(
         && await BillingData.CentreAsync(db, currentUser, invoice.CentreId, cancellationToken) is not null
             ? invoice
             : null;
+
+    /// <summary>Shows it on the phone of whoever pays, if they get notifications: never the amount, which others could read there.</summary>
+    private void Notify(Invoice invoice, Func<string> text) =>
+        toFamilies?.Enqueue(FamilyPush.For(invoice.OrganisationId, FamilyNews.Invoice, invoice.PayerContactId, () =>
+            new FamilyNote(invoice.CentreName, text(), FamilyInvoiceService.Path, $"invoice-{invoice.Id:N}")));
 
     /// <summary>Whoever pays, with the address and the language on file now.</summary>
     private static async Task<(string Name, string? Email, string? Language, bool HasAccount)> PayerAsync(AlagaDbContext db, Guid contactId, CancellationToken cancellationToken)
