@@ -7,13 +7,21 @@
     max-width: 48rem;
 }
 
+/* The meal beside its name, on a phone too: a month of days stays short. */
 dl {
+    grid-template-columns: 8.75rem minmax(0, 1fr);
     margin: 0;
 }
 
 dt,
 dd {
     padding-block: 0.35rem;
+    border-top: 1px solid var(--line);
+}
+
+dt:first-of-type,
+dd:first-of-type {
+    border-top: 0;
 }
 
 .today :is(dt, dd) {
