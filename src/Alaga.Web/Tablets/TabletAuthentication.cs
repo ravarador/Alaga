@@ -67,6 +67,14 @@ public static class TabletAuthentication
             // An unlocked tablet that opens an office page goes back to its own home screen.
             options.AccessDeniedPath = HomePath;
             options.LogoutPath = "/tablet/lock";
+            // The browser counts the shift from when the tablet was unlocked, by its own clock: the end as a
+            // date is by the site's, and a demo clock put back half a day or more would make it pass at once.
+            // Max-Age goes before Expires (developer.mozilla.org, Set-Cookie, read December 23, 2026).
+            options.Events.OnSigningIn = context =>
+            {
+                context.CookieOptions.MaxAge = SessionLength;
+                return Task.CompletedTask;
+            };
             // A revoked tablet, or a staff member who has left or lost their PIN, stops at the next request.
             options.Events.OnValidatePrincipal = async context =>
             {

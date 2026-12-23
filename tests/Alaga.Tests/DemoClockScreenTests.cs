@@ -110,6 +110,41 @@ public class DemoClockScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ATabletUnlocks_WithTheClockPutBackAWholeDay_AndLocksAgain()
+    {
+        var office = await SignedInAsync(DirectorEmail);
+        try
+        {
+            await office.GotoAsync(WebUrl("/app/demo-clock"));
+            var yesterday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Ontario).DateTime).AddDays(-1);
+            await office.GetByLabel("Date").FillAsync(yesterday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            await office.GetByLabel("Time").FillAsync("09:00");
+            await office.GetByRole(AriaRole.Button, new() { Name = "Set the clock" }).ClickAsync();
+            await Assertions.Expect(office.GetByTestId("demo-clock-status")).ToHaveTextAsync("Clock set.");
+
+            // Half a shift by the site's clock has long passed by the tablet's own.
+            var tablet = await RegisteredTabletAsync();
+            await UnlockAsync(tablet, "Liam Fraser", "1357");
+            var session = Assert.Single(await tablet.Context.CookiesAsync(), c => c.Name == "Alaga.Tablet");
+            Assert.InRange(DateTimeOffset.FromUnixTimeSeconds((long)session.Expires) - DateTimeOffset.UtcNow, TimeSpan.FromHours(11.9), TimeSpan.FromHours(12));
+
+            await tablet.GetByRole(AriaRole.Button, new() { Name = "Lock", Exact = true }).ClickAsync();
+            await tablet.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/tablet");
+            Assert.DoesNotContain(await tablet.Context.CookiesAsync(), c => c.Name == "Alaga.Tablet");
+        }
+        finally
+        {
+            await office.GotoAsync(WebUrl("/app/demo-clock"));
+            var reset = office.GetByRole(AriaRole.Button, new() { Name = "Back to the real time" });
+            if (await reset.CountAsync() > 0)
+            {
+                await reset.ClickAsync();
+                await Assertions.Expect(office.GetByTestId("demo-clock-status")).ToHaveTextAsync("The clock shows the real time again.");
+            }
+        }
+    }
+
+    [Fact]
     public async Task OnlyDirectorsAndOwners_CanOpenTheDemoClock()
     {
         var educator = await SignedInAsync("educator@demo.alaga.test");
