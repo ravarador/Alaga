@@ -6,6 +6,7 @@
 @inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
 @inject Alaga.Web.Enrollment.EnrollmentFormService EnrollmentForms
 @inject Alaga.Web.Billing.FamilyInvoiceService Invoices
+@inject Alaga.Web.Attendance.DoorService Door
 
 @* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
    works the same on a weak phone signal (docs/design/phase-1-spike.md, section 2). *@
@@ -57,6 +58,11 @@ else
         }
     </ul>
 
+    @if (checksInHere)
+    {
+        <p class="settings-link"><a href="@Alaga.Web.Attendance.DoorService.Path.TrimStart('/')" data-testid="family-door-link">@L["Check in or out"]</a>: @L["when you're at the door, with the code on the centre's tablet."]</p>
+    }
+
     <FamilyAnnouncements Items="announcements" />
 
     <p class="settings-link"><a href="app/family/documents" data-testid="family-documents-link">@L["Documents"]</a>: @Alaga.Web.Setup.ProvinceTexts.FamilyDocuments(children.Select(c => c.Province))</p>
@@ -79,6 +85,7 @@ else
     private IReadOnlyList<Alaga.Web.Announcements.FamilyAnnouncement> announcements = [];
     private IReadOnlyList<Alaga.Web.Enrollment.MyEnrollmentForm> forms = [];
     private IReadOnlyList<Alaga.Web.Billing.MyAccount> accounts = [];
+    private bool checksInHere;
 
     protected override async Task OnInitializedAsync()
     {
@@ -86,5 +93,6 @@ else
         forms = await EnrollmentForms.MineAsync();
         announcements = children.Count == 0 ? [] : await AnnouncementData.ForFamilyAsync();
         accounts = await Invoices.MineAsync();
+        checksInHere = await Door.IsOnForMeAsync();
     }
 }

@@ -100,6 +100,18 @@
                 </tbody>
             </table>
         }
+
+        @* Gaps in the plan, task 3. *@
+        <h3>@L["Parents checking their children in and out"]</h3>
+        <p data-testid="parents-check-in">
+            @(centre.ParentsCheckIn
+                ? L["On. \"Parents: check in or out\" on a tablet here shows a code. Parents scan it with their own phone, sign in to their own account and check their children in or out. Leave a tablet at the door on that page."]
+                : L["Off: only staff check children in and out here. If you turn it on, a tablet at the door shows a code that parents scan with their own phone to do it themselves."])
+        </p>
+        <form method="post" @formname="@($"parents-{centre.CentreId:N}")" @onsubmit="() => SetParentsAsync(centre)">
+            <AntiforgeryToken />
+            <button type="submit" class="secondary" aria-label="@(centre.ParentsCheckIn ? L["Turn it off for {0}", centre.CentreName] : L["Turn it on for {0}", centre.CentreName])">@(centre.ParentsCheckIn ? L["Turn it off"] : L["Turn it on"])</button>
+        </form>
     </section>
 }
 
@@ -203,6 +215,8 @@
             "cleared" => Words.Of("Lockout cleared. They can try their PIN again now."),
             "pin-set" => Words.Of("PIN set."),
             "pin-removed" => Words.Of("PIN removed."),
+            "parents-on" => Words.Of("Parents can check their children in and out themselves now."),
+            "parents-off" => Words.Of("Only staff check children in and out now."),
             _ => null,
         };
         await LoadAsync();
@@ -262,6 +276,20 @@
             return;
         }
         Navigation.NavigateTo("/app/tablets?done=cleared");
+    }
+
+    private async Task SetParentsAsync(CentreTablets centre)
+    {
+        try
+        {
+            await TabletData.SetParentsCheckInAsync(centre.CentreId, !centre.ParentsCheckIn);
+        }
+        catch (TabletRefusedException e)
+        {
+            error = e.Message;
+            return;
+        }
+        Navigation.NavigateTo($"/app/tablets?done={(centre.ParentsCheckIn ? "parents-off" : "parents-on")}");
     }
 
     private async Task SetPinAsync()

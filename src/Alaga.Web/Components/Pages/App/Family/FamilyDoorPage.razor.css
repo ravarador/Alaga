@@ -1,0 +1,118 @@
+.visit {
+    display: grid;
+    gap: 1rem;
+    max-width: 30rem;
+}
+
+/* Used standing up, with a child on one arm: the names and the button are as wide as the phone. */
+section {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem 1rem;
+    border: 1px solid #d0d7de;
+    border-radius: 10px;
+}
+
+section p {
+    margin: 0;
+}
+
+fieldset {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+legend {
+    margin-bottom: 0.5rem;
+    padding: 0;
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.child {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid #8c959f;
+    border-radius: 8px;
+}
+
+.child input {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+section strong,
+.children strong {
+    display: block;
+    font-size: 1.15rem;
+}
+
+.children {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 30rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+.children li {
+    padding: 0.7rem 0.9rem;
+    border: 1px solid #d0d7de;
+    border-left: 4px solid #0f5e5a;
+    border-radius: 8px;
+}
+
+.type {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 20rem;
+}
+
+.type label {
+    font-weight: 600;
+}
+
+.type input {
+    font: inherit;
+    font-size: 1.3rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+    min-width: 0;
+}
+
+button {
+    min-height: 3rem;
+    padding: 0.7rem 1rem;
+    font: inherit;
+    font-size: 1.1rem;
+    font-weight: 600;
+    border: 1px solid #0f5e5a;
+    border-radius: 8px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+.muted {
+    color: #59636e;
+}
+
+.error {
+    max-width: 36rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+}

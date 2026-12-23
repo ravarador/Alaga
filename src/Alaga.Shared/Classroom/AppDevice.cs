@@ -171,14 +171,16 @@ public sealed class AppDevice : ApiClassroomStore.ISession
     private readonly TimeProvider time;
     private readonly Func<Uri, HttpClient> connect;
     private readonly IPinVerifier? verifier;
+    private readonly Action<bool>? keepScreenOn;
     private readonly SemaphoreSlim starting = new(1, 1);
     private bool started;
 
     /// <param name="connect">Makes the HTTP client for a website address.</param>
     /// <param name="defaultSite">The address the setup screen offers before one is saved.</param>
+    /// <param name="keepScreenOn">Keeps the device's screen on, or lets it go off again.</param>
     public AppDevice(
         IDeviceSecrets secrets, IClassroomDeviceCopy copy, TimeProvider time, Func<Uri, HttpClient> connect,
-        Uri? defaultSite = null, IPinVerifier? verifier = null)
+        Uri? defaultSite = null, IPinVerifier? verifier = null, Action<bool>? keepScreenOn = null)
     {
         ArgumentNullException.ThrowIfNull(secrets);
         ArgumentNullException.ThrowIfNull(copy);
@@ -189,8 +191,12 @@ public sealed class AppDevice : ApiClassroomStore.ISession
         this.time = time;
         this.connect = connect;
         this.verifier = verifier;
+        this.keepScreenOn = keepScreenOn;
         Site = defaultSite;
     }
+
+    /// <summary>While the code for parents is on the screen (gaps in the plan, task 3), the screen stays on.</summary>
+    public void KeepScreenOn(bool on) => keepScreenOn?.Invoke(on);
 
     /// <summary>The website: the saved one, or the default until a tablet is registered.</summary>
     public Uri? Site { get; private set; }

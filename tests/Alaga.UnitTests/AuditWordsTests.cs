@@ -152,6 +152,20 @@ public class AuditWordsTests
     }
 
     [Fact]
+    public void AParentsOwnCheckIn_SaysSo_AndSoDoesTheSettingThatAllowsIt()
+    {
+        // Gaps in the plan, task 3. The account that recorded it is the entry's own name.
+        Assert.Equal(
+            ["Happened: December 7, 2026 at 8:05 AM EST", "By the parent, on their own phone at the door"],
+            AuditWords.Describe("AttendanceEvent", AuditAction.Added,
+                $$$"""{"Kind":{"new":"ChildCheckedIn"},"OccurredAtUtc":{"new":"2026-12-07T13:05:00+00:00"},"RecordedByContactId":{"new":"{{{Guid.NewGuid()}}}"}}""", "Maya Santos").Details);
+
+        Assert.Equal(["Parents check children in and out: no → yes"],
+            AuditWords.Describe("Centre", AuditAction.Modified, """{"ParentsCheckIn":{"old":false,"new":true}}""", currentName: "Main Street").Details);
+        Assert.Empty(AuditWords.Describe("Centre", AuditAction.Added, """{"ParentsCheckIn":{"new":false}}""", currentName: "Main Street").Details);
+    }
+
+    [Fact]
     public void Owner_SeesEverything_DirectorTheirCentres()
     {
         Assert.Null(AuditLogAccess.CentresFor(WithRoles((Role.Owner, null))));

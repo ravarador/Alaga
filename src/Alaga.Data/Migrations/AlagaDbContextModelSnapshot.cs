@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223035125_AttendanceNotices";
+    public override string LastMigrationId => "20261223050232_ParentsCheckIn";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -255,6 +255,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("ReceivedAtUtc")
                     .HasColumnType("datetimeoffset");
 
+                b.Property<Guid?>("RecordedByContactId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.Property<Guid?>("RecordedByStaffMemberId")
                     .HasColumnType("uniqueidentifier");
 
@@ -291,6 +294,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("OrganisationId", "PickedUpByContactId");
 
+                b.HasIndex("OrganisationId", "RecordedByContactId");
+
                 b.HasIndex("OrganisationId", "RecordedByStaffMemberId");
 
                 b.HasIndex("OrganisationId", "StaffMemberId");
@@ -306,6 +311,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_AttendanceEvents_PickedUpBy", "[PickedUpByContactId] IS NULL OR [Kind] = 'ChildCheckedOut'");
 
                         t.HasCheckConstraint("CK_AttendanceEvents_PickedUpByNotice", "[PickedUpByNoticeId] IS NULL OR ([Kind] = 'ChildCheckedOut' AND [PickedUpByContactId] IS NULL AND [LeftFor] IS NULL)");
+
+                        t.HasCheckConstraint("CK_AttendanceEvents_RecordedByContact", "[RecordedByContactId] IS NULL OR ([RecordedByStaffMemberId] IS NULL AND ([Kind] = 'ChildCheckedIn' OR ([Kind] = 'ChildCheckedOut' AND [PickedUpByContactId] IS NOT NULL AND [PickedUpByContactId] = [RecordedByContactId])))");
 
                         t.HasCheckConstraint("CK_AttendanceEvents_Shape", "([Kind] IN ('ChildCheckedIn', 'ChildMoved') AND [ChildId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NOT NULL AND [UndoesEventId] IS NULL) OR ([Kind] IN ('ChildCheckedOut', 'ChildAbsent') AND [ChildId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NULL) OR ([Kind] = 'StaffSignedIn' AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL AND [RoomId] IS NOT NULL AND [UndoesEventId] IS NULL) OR ([Kind] = 'StaffSignedOut' AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NULL) OR ([Kind] = 'Undone' AND [ChildId] IS NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NOT NULL)");
                     });
@@ -520,6 +527,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("OrganisationId")
                     .HasColumnType("uniqueidentifier");
+
+                b.Property<bool>("ParentsCheckIn")
+                    .HasColumnType("bit");
 
                 b.Property<string>("Province")
                     .IsRequired()
@@ -5697,6 +5707,12 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Alaga.Data.Entities.Contact", null)
                     .WithMany()
                     .HasForeignKey("OrganisationId", "PickedUpByContactId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Alaga.Data.Entities.Contact", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "RecordedByContactId")
                     .HasPrincipalKey("OrganisationId", "Id")
                     .OnDelete(DeleteBehavior.Restrict);
 

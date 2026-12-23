@@ -135,6 +135,19 @@
     margin-top: -1rem;
 }
 
+/* Beside it, the way to the code for parents (gaps in the plan, task 3): a target as big as the names. */
+.signin ::deep .door a {
+    display: block;
+    margin-top: 1.5rem;
+    padding: 0.7rem;
+    text-align: center;
+    font-weight: 600;
+    color: #0f5e5a;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    text-decoration: none;
+}
+
 /* The robot trap on the sign-up page (Milestone 4.1, task 1): off screen, not display:none, which some robots skip. */
 .signin ::deep .trap {
     position: absolute;

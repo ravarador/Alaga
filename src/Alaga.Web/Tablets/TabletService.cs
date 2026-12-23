@@ -19,10 +19,17 @@ public sealed record TabletRow(Guid Id, string Name, DateTimeOffset RegisteredAt
 
 public sealed record LockoutRow(Guid TabletId, string TabletName, Guid StaffMemberId, string StaffName, DateTimeOffset LockedUntilUtc);
 
-public sealed record CentreTablets(Guid CentreId, string CentreName, string TimeZoneId, IReadOnlyList<TabletRow> Tablets, IReadOnlyList<LockoutRow> Lockouts);
+/// <param name="ParentsCheckIn">Whether parents may check their children in and out themselves here (gaps in the plan, task 3).</param>
+public sealed record CentreTablets(
+    Guid CentreId, string CentreName, string TimeZoneId, IReadOnlyList<TabletRow> Tablets, IReadOnlyList<LockoutRow> Lockouts, bool ParentsCheckIn = false);
 
 /// <summary>A registered tablet, as its device credential proves it.</summary>
-public sealed record TabletIdentity(Guid OrganisationId, Guid CentreId, string CentreName, Guid TabletId, string TabletName);
+/// <param name="DoorKey">What the codes it shows parents are made of (<see cref="DoorCodes"/>), when its centre uses them; null when it doesn't.</param>
+public sealed record TabletIdentity(Guid OrganisationId, Guid CentreId, string CentreName, Guid TabletId, string TabletName, byte[]? DoorKey = null)
+{
+    /// <summary>Whether parents may check their children in and out themselves, with a code on this tablet (gaps in the plan, task 3).</summary>
+    public bool ParentsCheckIn => DoorKey is not null;
+}
 
 /// <summary>A staff member who can unlock a tablet: current at its centre, with a PIN.</summary>
 public sealed record TabletStaff(Guid Id, string FullName);
@@ -97,8 +104,22 @@ public sealed class TabletService(
                 c.Id, c.Name, c.TimeZoneId,
                 here.OrderBy(t => t.RevokedAtUtc is not null).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
                     .Select(t => new TabletRow(t.Id, t.Name, t.RegisteredAtUtc, t.RevokedAtUtc)).ToList(),
-                lockouts);
+                lockouts, c.ParentsCheckIn);
         }).ToList();
+    }
+
+    /// <summary>
+    /// Lets a centre's parents check their children in and out themselves, with a code on its tablets
+    /// (gaps in the plan, task 3), or leaves it to staff again.
+    /// </summary>
+    public async Task SetParentsCheckInAsync(Guid centreId, bool isOn, CancellationToken cancellationToken = default)
+    {
+        Require(centreId);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await db.Centres.SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
+            ?? throw new TabletRefusedException(Words.Of("Centre not found."));
+        centre.ParentsCheckIn = isOn;
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Registers this device as a classroom tablet for one centre, and returns the credential it keeps.</summary>
@@ -211,7 +232,8 @@ public sealed class TabletService(
         var tablet = await db.ClassroomTablets.AsNoTracking().Include(t => t.Centre)
             .SingleOrDefaultAsync(t => t.Id == credential.TabletId, cancellationToken);
         return tablet is not null && !tablet.IsRevoked && credential.Matches(tablet.SecretHash)
-            ? new TabletIdentity(tablet.OrganisationId, tablet.CentreId, tablet.Centre.Name, tablet.Id, tablet.Name)
+            ? new TabletIdentity(
+                tablet.OrganisationId, tablet.CentreId, tablet.Centre.Name, tablet.Id, tablet.Name, tablet.Centre.ParentsCheckIn ? tablet.SecretHash : null)
             : null;
     }
 

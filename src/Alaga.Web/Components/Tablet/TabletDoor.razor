@@ -1,0 +1,38 @@
+@page "/tablet/door"
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Web.Tablets
+@using Microsoft.AspNetCore.Authentication
+@inject TabletService Tablets
+@inject NavigationManager Navigation
+@inject TimeProvider Time
+
+@* Gaps in the plan, task 3: the code that parents scan with their own phone to check their children in and
+   out. A tablet that shows it is in anyone's reach, so opening this page locks it: "Back" leads to the lock
+   screen, never to the room. *@
+
+<PageTitle>@L["Parents: check in or out"] · @Product.Name</PageTitle>
+
+@if (tablet is not null)
+{
+    <main class="door">
+        <TabletDoorPart Code="DoorDrawing.For(tablet, Time.GetUtcNow(), new Uri(Navigation.BaseUri))" />
+        <p><a class="unlock" href="@TabletAuthentication.UnlockPath" data-testid="door-close">@L["Staff: unlock this tablet"]</a></p>
+    </main>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private TabletIdentity? tablet;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await HttpContext.SignOutAsync(TabletAuthentication.Scheme);
+        tablet = await Tablets.IdentifyAsync(TabletAuthentication.ReadDeviceCredential(HttpContext));
+        if (tablet is null)
+        {
+            // The lock screen says what to do with a device that isn't registered.
+            Navigation.NavigateTo(TabletAuthentication.UnlockPath);
+        }
+    }
+}

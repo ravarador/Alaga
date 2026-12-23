@@ -665,6 +665,27 @@ public class RoomScreenTests : BunitContext
             screen.FindAll("[data-testid=child-status]").Take(5).Select(s => s.TextContent));
     }
 
+    [Fact]
+    public void AChildAParentCheckedInAtTheDoor_SaysSo_AndStaffCheckThemOutAsAlways()
+    {
+        // Gaps in the plan, task 3. It is 10:00.
+        AttendanceRecord Of(int toddler, AttendanceKind kind, int minutesAgo, string? parent) => new(
+            Guid.NewGuid(), kind, time.GetUtcNow().AddMinutes(-minutesAgo), time.GetUtcNow().AddMinutes(-minutesAgo), Toddlers[toddler - 1].Id,
+            RoomId: kind == AttendanceKind.ChildCheckedIn ? BusyBees.Id : null, ByParent: parent);
+        store.AtTheDoor.AddRange(
+        [
+            Of(1, AttendanceKind.ChildCheckedIn, 60, "Ana Santos"), Of(2, AttendanceKind.ChildCheckedIn, 50, null),
+            Of(3, AttendanceKind.ChildCheckedIn, 45, "Rosa Lind"), Of(3, AttendanceKind.ChildCheckedOut, 5, "Rosa Lind"),
+        ]);
+        var screen = Render<RoomScreen>();
+        Assert.Equal(
+            ["Here since 9:00 AM, checked in by Ana Santos", "Here since 9:10 AM", "Gone home at 9:55 AM, checked out by Rosa Lind", "Not here yet"],
+            Enumerable.Range(1, 4).Select(i => StatusOf(screen, i)));
+
+        screen.Find("button[aria-label='Check out Toddler 1']").Click();
+        Assert.Equal(3, screen.FindAll("[data-testid=pickup-person]").Count);
+    }
+
     // Gaps in the plan, task 2: what families said about today, and finding out about a child nobody told about.
 
     /// <summary>It is 10:00: each toddler's usual visits today, as the test says (none given: not known), and what was said.</summary>
@@ -1998,6 +2019,9 @@ public class RoomScreenTests : BunitContext
         /// <summary>Entries another tablet saved, which this screen hasn't seen.</summary>
         public List<ClassroomEntry> SavedElsewhere { get; } = [];
 
+        /// <summary>What was recorded before, as the server has it: a parent's own check-in says who it was.</summary>
+        public List<AttendanceRecord> AtTheDoor { get; } = [];
+
         public IDisposable WatchChanges(Func<Task> onChanged)
         {
             Watchers.Add(onChanged);
@@ -2029,7 +2053,7 @@ public class RoomScreenTests : BunitContext
             // Received in the order sent, as the server would stamp them.
             return Task.FromResult(Day with
             {
-                Events = [.. Saved.Concat(SavedElsewhere).Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))],
+                Events = [.. AtTheDoor, .. Saved.Concat(SavedElsewhere).Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))],
                 Reports = [.. SavedReports.Select((e, i) => e with { ReceivedAtUtc = e.OccurredAtUtc.AddTicks(i) })],
                 DayPhotos = [.. SavedPhotos.Select(p => new ClassroomPhoto(p.Id, p.TakenAtUtc, p.Caption, p.ChildIds, $"app/photos/{p.Id:N}",
                     Reactions.Where(r => r.PhotoId == p.Id).Select(r => r.Reaction).ToList()))],

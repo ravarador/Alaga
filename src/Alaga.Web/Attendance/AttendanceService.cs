@@ -47,6 +47,11 @@ public sealed record AttendanceResult(AttendanceOutcome Outcome, string? Reason 
 /// <summary>A centre's attendance on one day: its events in order, and who is where after them.</summary>
 public sealed record AttendanceDay(Guid CentreId, DateOnly Date, IReadOnlyList<AttendanceRecord> Events, Presence Presence);
 
+/// <summary>Who checks a child in or out themselves, at the centre's door (<see cref="DoorService"/>).</summary>
+/// <param name="TabletId">The tablet that showed them its code.</param>
+/// <param name="ContactId">The guardian, as the child's file has them.</param>
+internal sealed record ParentAtDoor(Guid TabletId, Guid ContactId);
+
 /// <summary>Reading a centre's attendance that the signed-in person may not see.</summary>
 public sealed class AttendanceRefusedException(string message) : Exception(message);
 
@@ -54,8 +59,9 @@ public sealed class AttendanceRefusedException(string message) : Exception(messa
 /// Stores attendance events and reads a centre's day (Milestone 1.2, task 3). Owners, regional
 /// managers, directors and educators record attendance for the centres their roles cover, the
 /// same people who see children (<see cref="ChildrenAccess"/>), and classroom tablets of the
-/// centre once a staff member unlocks them, which record the tablet and who unlocked it. Events go through the tenant-scoped context, so they stay in the organisation and land
-/// in the audit log.
+/// centre once a staff member unlocks them, which record the tablet and who unlocked it. A guardian at
+/// the centre's door records their own child's (<see cref="DoorService"/>). Events go through the
+/// tenant-scoped context, so they stay in the organisation and land in the audit log.
 /// </summary>
 /// <remarks>Each event stored is announced through <see cref="ClassroomChanges"/>, so open room screens at the centre refresh (task 6).</remarks>
 public sealed class AttendanceService(
@@ -72,15 +78,25 @@ public sealed class AttendanceService(
     public async Task<AttendanceResult> RecordAsync(AttendanceInput input, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (!MayUse(input.CentreId))
-        {
-            return AttendanceResult.Refuse("You can't record attendance at this centre.");
-        }
+        return MayUse(input.CentreId)
+            ? await StoreAsync(input, null, cancellationToken)
+            : AttendanceResult.Refuse("You can't record attendance at this centre.");
+    }
 
+    /// <summary>
+    /// What a guardian records about their own child at the door, once <see cref="DoorService"/> has made
+    /// sure of who they are, of the child and of the tablet. It counts at once, like what staff record, and
+    /// goes through the same checks.
+    /// </summary>
+    internal Task<AttendanceResult> RecordAtDoorAsync(AttendanceInput input, ParentAtDoor parent, CancellationToken cancellationToken) =>
+        StoreAsync(input, parent, cancellationToken);
+
+    private async Task<AttendanceResult> StoreAsync(AttendanceInput input, ParentAtDoor? parent, CancellationToken cancellationToken)
+    {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (await db.AttendanceEvents.AsNoTracking().SingleOrDefaultAsync(e => e.Id == input.EventId, cancellationToken) is { } stored)
         {
-            return SameEvent(stored, input)
+            return SameEvent(stored, input, parent)
                 ? new AttendanceResult(AttendanceOutcome.AlreadyStored)
                 : AttendanceResult.Refuse("Another event was already stored with this id.");
         }
@@ -109,8 +125,9 @@ public sealed class AttendanceService(
             OccurredAtUtc = input.OccurredAtUtc.ToUniversalTime(),
             ReceivedAtUtc = time.GetUtcNow(),
             RecordedByUserId = AlagaClaims.UserIdOf(currentUser.User),
-            TabletId = TabletClaims.TabletIdOf(currentUser.User),
+            TabletId = parent?.TabletId ?? TabletClaims.TabletIdOf(currentUser.User),
             RecordedByStaffMemberId = TabletClaims.StaffMemberIdOf(currentUser.User),
+            RecordedByContactId = parent?.ContactId,
         });
 
         try
@@ -125,7 +142,7 @@ public sealed class AttendanceService(
             // other send stored it first; or the id belongs to an event this organisation can't see.
             await using var again = await dbFactory.CreateDbContextAsync(cancellationToken);
             var other = await again.AttendanceEvents.AsNoTracking().SingleOrDefaultAsync(x => x.Id == input.EventId, cancellationToken);
-            return other is not null && SameEvent(other, input)
+            return other is not null && SameEvent(other, input, parent)
                 ? new AttendanceResult(AttendanceOutcome.AlreadyStored)
                 : AttendanceResult.Refuse("Another event was already stored with this id.");
         }
@@ -149,8 +166,13 @@ public sealed class AttendanceService(
         var events = await db.AttendanceEvents.AsNoTracking()
             .Where(e => e.CentreId == centreId && e.OccurredAtUtc >= from && e.OccurredAtUtc < until)
             .ToListAsync(cancellationToken);
+        // Who checked a child in or out themselves, for the tablets' and the office's lists.
+        var parentIds = events.Select(e => e.RecordedByContactId).OfType<Guid>().Distinct().ToList();
+        var parents = parentIds.Count == 0
+            ? []
+            : await db.Contacts.AsNoTracking().Where(c => parentIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.FullName, cancellationToken);
         var records = events
-            .Select(e => e.ToRecord())
+            .Select(e => e.ToRecord(e.RecordedByContactId is { } parent ? parents.GetValueOrDefault(parent) : null))
             .OrderBy(e => e.OccurredAtUtc).ThenBy(e => e.ReceivedAtUtc).ThenBy(e => e.Id)
             .ToList();
         return new AttendanceDay(centreId, date, records, AttendanceReplay.Replay(records));
@@ -196,7 +218,8 @@ public sealed class AttendanceService(
 
     private static TimeZoneInfo ZoneOf(Centre centre) => CentreTime.Zone(centre.TimeZoneId);
 
-    private static bool SameEvent(AttendanceEvent stored, AttendanceInput input) =>
+    /// <summary>A guardian's page has no time of its own: it sends an id, and the event's time is when it arrived first.</summary>
+    private static bool SameEvent(AttendanceEvent stored, AttendanceInput input, ParentAtDoor? parent) =>
         stored.CentreId == input.CentreId
         && stored.Kind == input.Kind
         && stored.ChildId == input.ChildId
@@ -205,7 +228,8 @@ public sealed class AttendanceService(
         && stored.UndoesEventId == input.UndoesEventId
         && (stored.PickedUpByContactId ?? stored.PickedUpByNoticeId) == input.PickedUpBy
         && stored.LeftFor == input.LeftFor
-        && stored.OccurredAtUtc == input.OccurredAtUtc;
+        && stored.RecordedByContactId == parent?.ContactId
+        && (parent is not null || stored.OccurredAtUtc == input.OccurredAtUtc);
 
     /// <summary>What is wrong with an event, in words, or null when it can be stored.</summary>
     private async Task<string?> CheckAsync(AlagaDbContext db, AttendanceInput input, CancellationToken cancellationToken)

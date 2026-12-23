@@ -106,7 +106,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     private sealed record Calgary(
         TestOrganisation Organisation, Guid ChildId, Guid SchoolChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, Guid PayerId, string SignUpToken, string WaitlistToken, string OfferToken,
         IReadOnlyDictionary<string, string> Owners, IReadOnlyDictionary<string, string> Parents, IReadOnlyDictionary<string, Guid> Forms,
-        IReadOnlyDictionary<string, Guid> Invoices);
+        IReadOnlyDictionary<string, Guid> Invoices, byte[] DoorKey);
 
     private static List<Visit> VisitsTo(Calgary calgary, string language) =>
     [
@@ -171,6 +171,9 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/audit", Visitor.Owner),
         new("/app/demo-clock", Visitor.Owner),
 
+        // First, because the code of the tablet at the door opens it for five minutes.
+        new("/door/{Code}", Visitor.Parent, $"/door/{DoorCodes.At(calgary.DoorKey, DateTimeOffset.UtcNow)}", "Ava Lind"),
+        new("/door", Visitor.Parent, Shows: "K7QM-4TZD"),
         new("/app/family", Visitor.Parent, Shows: "Ava Lind"),
         new("/app/family/documents", Visitor.Parent, Shows: "Family handbook"),
         new("/app/family/email", Visitor.Parent),
@@ -194,6 +197,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             new("[data-testid=medication-form]", "Medication for {0}", "Ava Lind"), new("[data-testid=check-out]", "Check out {0}", "Ava Lind"),
             new("[data-testid=follow-up]", "Find out about {0}", "Bea Lind"),
         ]),
+        // Last, because it locks the tablet.
+        new("/tablet/door", Visitor.Tablet, Shows: "/door"),
     ];
 
     private static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Alberta).DateTime);
@@ -373,6 +378,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             .ExecuteUpdateAsync(users => users.SetProperty(u => u.Language, Languages.French));
         var centre = await db.Centres.SingleAsync(c => c.Id == centreId);
         centre.Name = "Bow Valley";
+        centre.ParentsCheckIn = true;
         centre.Province = Provinces.Alberta;
         centre.TimeZoneId = Alberta.Id;
         centre.OpensAt = new TimeOnly(7, 0);
@@ -666,12 +672,13 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             }).Id;
         }
 
+        var front = Add(new ClassroomTablet { Name = "Front door", SecretHash = RandomNumberGenerator.GetBytes(32), RegisteredAtUtc = now });
         var signUp = WaitlistLinks.Create();
         db.SignUpRequests.Add(new SignUpRequest
         {
             Id = Guid.NewGuid(), OrganisationName = "Prairie Child Care", OwnerName = "Olga Prairie", Email = $"olga-{Guid.NewGuid():N}@test.alaga.test", LinkHash = signUp.Hash, RequestedAtUtc = now, ExpiresAtUtc = now.AddDays(1),
         });
         await db.SaveChangesAsync();
-        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, kim.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms, invoices);
+        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, kim.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms, invoices, front.SecretHash);
     }
 }

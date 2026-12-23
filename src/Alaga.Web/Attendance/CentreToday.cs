@@ -39,8 +39,10 @@ public enum Whereabouts
 /// <param name="SinceUtc">When they came in to that room, were marked absent or left.</param>
 /// <param name="DueAt">The local time they come, or come back, for one who isn't here: what their family said, or the usual one.</param>
 /// <param name="LeftFor">Where they went, for one who left with nobody from their pickup list.</param>
+/// <param name="ByParent">The guardian who checked them in or out themselves at the door, if one did.</param>
 public sealed record ChildToday(
-    Guid Id, string Name, Whereabouts Where, Guid? RoomId = null, DateTimeOffset? SinceUtc = null, TimeOnly? DueAt = null, LeavingFor? LeftFor = null)
+    Guid Id, string Name, Whereabouts Where, Guid? RoomId = null, DateTimeOffset? SinceUtc = null, TimeOnly? DueAt = null, LeavingFor? LeftFor = null,
+    string? ByParent = null)
 {
     /// <summary>What their family said about today, and what staff found out (gaps in the plan, task 2).</summary>
     public IReadOnlyList<AttendanceNoticeRecord> Said { get; init; } = [];
@@ -78,9 +80,9 @@ public sealed record RoomToday(
 }
 
 /// <summary>Something that happened today, for the list of the latest.</summary>
-public sealed record AttendanceLine(DateTimeOffset AtUtc, AttendanceKind Kind, string Who, string? Room, LeavingFor? LeftFor = null)
+public sealed record AttendanceLine(DateTimeOffset AtUtc, AttendanceKind Kind, string Who, string? Room, LeavingFor? LeftFor = null, string? ByParent = null)
 {
-    public string Text => RatioWords.Event(Kind, Who, Room, LeftFor) ?? "";
+    public string Text => RatioWords.Event(Kind, Who, Room, LeftFor, ByParent) ?? "";
 }
 
 /// <summary>A child whose family wrote messages nobody at the centre has opened.</summary>
@@ -157,13 +159,13 @@ public sealed record CentreToday(
         var since = child.SinceUtc is { } utc ? Dates.Format(TimeZoneInfo.ConvertTime(utc, Zone), "h:mm tt") : "";
         return child switch
         {
-            { Where: Whereabouts.Here } when child.RoomId == room.Id => Words.Of("Here since {0}", since),
+            { Where: Whereabouts.Here } when child.RoomId == room.Id => DoorWords.By(Words.Of("Here since {0}", since), came: true, child.ByParent),
             { Where: Whereabouts.Here } => Words.Of("In {0} since {1}", Rooms.FirstOrDefault(r => r.Id == child.RoomId)?.Name ?? Words.Of("another room"), since),
             { Where: Whereabouts.Absent, SinceUtc: null } => Words.Of("Away today"),
             { Where: Whereabouts.Absent } => Words.Of("Absent today"),
             { IsDueAsSaid: true, DueAt: { } said } => Words.Of("Not here yet, coming at about {0}", Time(said)),
             { Where: Whereabouts.LeftForSchool, DueAt: { } back } => Words.Of("Left for school at {0}, usually back at {1}", since, Time(back)),
-            { Where: Whereabouts.LeftForSchool or Whereabouts.GoneHome } => LeavingWords.LeftAt(child.LeftFor, since),
+            { Where: Whereabouts.LeftForSchool or Whereabouts.GoneHome } => DoorWords.By(LeavingWords.LeftAt(child.LeftFor, since), came: false, child.ByParent),
             { Where: Whereabouts.DueLater, SinceUtc: not null, DueAt: { } back } => Words.Of("Left at {0}, usually back at {1}", since, Time(back)),
             { SinceUtc: not null, DueAt: { } back } => Words.Of("Not back yet, usually comes at {0}", Time(back)),
             { DueAt: { } due } => Words.Of("Not here yet, usually comes at {0}", Time(due)),
@@ -224,7 +226,7 @@ public sealed record CentreToday(
     private static ChildToday? Place(ClassroomChild child, ChildPresence? seen, ClassroomState state, TimeOnly now)
     {
         var expected = ChildExpectation.Of(state, child, seen, now);
-        ChildToday At(Whereabouts where) => new(child.Id, child.Name, where, seen?.RoomId, seen?.SinceUtc, expected.DueAt, seen?.LeftFor)
+        ChildToday At(Whereabouts where) => new(child.Id, child.Name, where, seen?.RoomId, seen?.SinceUtc, expected.DueAt, seen?.LeftFor, seen?.ByParent)
         {
             Said = expected.Said, IsDueAsSaid = expected is { IsSaid: true, DueAt: not null }, ToFindOut = expected.ShouldAsk ? expected.Text : null,
         };
@@ -291,7 +293,8 @@ public sealed record CentreToday(
             .Select(e => (Event: e, Who: e.ChildId is { } child ? state.Child(child)?.Name : e.StaffMemberId is { } staff ? state.Staff(staff)?.Name : null))
             .Where(x => x.Who is not null)
             .Take(LatestLines)
-            .Select(x => new AttendanceLine(x.Event.OccurredAtUtc, x.Event.Kind, x.Who!, x.Event.RoomId is { } room ? state.Room(room)?.Name : null, x.Event.LeftFor))
+            .Select(x => new AttendanceLine(
+                x.Event.OccurredAtUtc, x.Event.Kind, x.Who!, x.Event.RoomId is { } room ? state.Room(room)?.Name : null, x.Event.LeftFor, x.Event.ByParent))
             .ToList();
     }
 }

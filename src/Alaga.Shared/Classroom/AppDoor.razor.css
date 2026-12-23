@@ -1,0 +1,30 @@
+.app-door {
+    display: grid;
+    gap: 1.5rem;
+    justify-items: center;
+    padding: 1.5rem 1rem;
+}
+
+.error {
+    max-width: 34rem;
+    padding: 1rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+    font-size: 1.2rem;
+}
+
+.muted {
+    color: #57606a;
+}
+
+button {
+    min-height: 2.75rem;
+    padding: 0.7rem 1.25rem;
+    font: inherit;
+    font-weight: 600;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    background: #fff;
+    color: #0f5e5a;
+}

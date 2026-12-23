@@ -75,6 +75,7 @@ public class LocalizationTests
                 Alaga.Web.Attendance.AttendanceNoticeService.OnlyManagersTakeBack,
                 Alaga.Web.Attendance.AttendanceNoticeService.CallTheCentre,
                 Alaga.Web.Attendance.AttendanceNoticeService.IdUsed,
+                Alaga.Web.Attendance.DoorService.CodeIsOver,
                 Alaga.Web.App.AppEndpoints.UnknownTablet,
                 Alaga.Web.App.AppEndpoints.WrongPassword,
                 Alaga.Web.Schedule.TimeOffService.Locked,

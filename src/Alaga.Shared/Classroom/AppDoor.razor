@@ -1,0 +1,84 @@
+@inject TimeProvider Time
+@implements IDisposable
+
+@* The code for parents in the Android app (gaps in the plan, task 3): the web tablet's page of the same,
+   which asks for a new code while it is open. Without a connection there is nothing to scan: a code
+   that is too old would only send a parent to a page that says so. *@
+
+<main class="app-door">
+    @if (code is not null)
+    {
+        <DoorCodeView Code="code" />
+    }
+    else if (isOffline)
+    {
+        <p class="error" role="alert" data-testid="door-offline">@Words.Of("There's no connection, so parents can't check in here now. The staff do it on this tablet.")</p>
+    }
+    else
+    {
+        <p class="muted">@Words.Of("Loading…")</p>
+    }
+    <button type="button" class="secondary" @onclick="OnClosed" data-testid="door-close">@Words.Of("Staff: unlock this tablet")</button>
+</main>
+
+@code {
+    private readonly CancellationTokenSource closed = new();
+    private DoorCode? code;
+    private bool isOffline;
+    private DateTimeOffset shownAt;
+
+    [Parameter, EditorRequired] public AppTablet Tablet { get; set; } = default!;
+
+    /// <summary>Staff close it, or the centre stopped using it: back to the lock screen.</summary>
+    [Parameter] public EventCallback OnClosed { get; set; }
+
+    protected override void OnInitialized() => _ = FollowAsync();
+
+    private async Task FollowAsync()
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(DoorCode.RefreshEvery, Time);
+            do
+            {
+                if (!await RefreshAsync())
+                {
+                    await InvokeAsync(OnClosed.InvokeAsync);
+                    return;
+                }
+                await InvokeAsync(StateHasChanged);
+            }
+            while (await timer.WaitForNextTickAsync(closed.Token));
+        }
+        catch (OperationCanceledException) when (closed.IsCancellationRequested)
+        {
+        }
+    }
+
+    /// <summary>False when the centre doesn't use it any more, or doesn't know this tablet.</summary>
+    private async Task<bool> RefreshAsync()
+    {
+        try
+        {
+            if (await Tablet.DoorAsync(closed.Token) is not { } fresh)
+            {
+                return false;
+            }
+            (code, shownAt, isOffline) = (fresh, Time.GetUtcNow(), false);
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !closed.IsCancellationRequested))
+        {
+            if (code is null || Time.GetUtcNow() - shownAt > DoorCode.ShownFor)
+            {
+                (code, isOffline) = (null, true);
+            }
+        }
+        return true;
+    }
+
+    public void Dispose()
+    {
+        closed.Cancel();
+        closed.Dispose();
+    }
+}

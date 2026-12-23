@@ -1,0 +1,13 @@
+tablet-door {
+    display: block;
+}
+
+.offline {
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: 1rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+    font-size: 1.2rem;
+}

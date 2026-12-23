@@ -35,6 +35,9 @@ public static class TabletAuthentication
 
     public const string HomePath = "/tablet/home";
 
+    /// <summary>The code for parents who check their children in and out themselves (gaps in the plan, task 3).</summary>
+    public const string DoorPath = "/tablet/door";
+
     /// <summary>A tablet session lasts at most a shift; then the next person unlocks it again.</summary>
     public static readonly TimeSpan SessionLength = TimeSpan.FromHours(12);
 

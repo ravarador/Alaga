@@ -1,0 +1,24 @@
+@* What a centre's tablet shows parents at the door (gaps in the plan, task 3), on the web and in the app.
+   It names nobody: whoever comes in sees it. *@
+
+<section class="door-code" aria-labelledby="door-heading">
+    <svg viewBox="@($"0 0 {Code.Size} {Code.Size}")" role="img" aria-label="@Words.Of("The code to scan")" shape-rendering="crispEdges" data-testid="door-scan">
+        <rect width="100%" height="100%" fill="#fff" />
+        <path d="@Code.Drawing" fill="#000" />
+    </svg>
+    <div class="door-how">
+        <h1 id="door-heading">@Words.Of("Parents: check your child in or out")</h1>
+        <ol>
+            <li>@Words.Of("Point your phone's camera at this code and open the link.")</li>
+            <li>@Words.Of("Sign in, if your phone asks you to.")</li>
+            <li>@Words.Of("Choose who is coming or leaving.")</li>
+        </ol>
+        <p>@Words.Of("If the camera doesn't read it, open this address on your phone and type this code:")</p>
+        <p class="door-typed"><span data-testid="door-address">@Code.Address</span> <strong data-testid="door-typed">@Code.Code</strong></p>
+        <p>@Words.Of("No account here, or no phone with you? The staff check your child in and out.")</p>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public DoorCode Code { get; set; } = default!;
+}

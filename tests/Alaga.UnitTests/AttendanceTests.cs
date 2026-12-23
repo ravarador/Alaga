@@ -62,6 +62,20 @@ public class AttendanceTests
     }
 
     [Fact]
+    public void ACheckIn_KeepsWhichParentDidIt_UntilStaffRecordSomethingElse()
+    {
+        // Gaps in the plan, task 3: a mother at the door in the morning, and the father in the afternoon.
+        var came = Event(AttendanceKind.ChildCheckedIn, 0, Maya, room: BusyBees) with { ByParent = "Ana Santos" };
+        var moved = Event(AttendanceKind.ChildMoved, 60, Maya, room: TinySteps);
+        var left = Event(AttendanceKind.ChildCheckedOut, 300, Maya) with { ByParent = "Daniel Santos" };
+
+        Assert.Equal("Ana Santos", AttendanceReplay.Replay([came]).Children[Maya].ByParent);
+        Assert.Null(AttendanceReplay.Replay([came, moved]).Children[Maya].ByParent);
+        Assert.Equal("Daniel Santos", AttendanceReplay.Replay([came, moved, left]).Children[Maya].ByParent);
+        Assert.Null(AttendanceReplay.Replay([came, moved, left, Event(AttendanceKind.ChildCheckedIn, 310, Maya, room: BusyBees)]).Children[Maya].ByParent);
+    }
+
+    [Fact]
     public void ALateEvent_FromAnOfflineTablet_LandsWhereItHappened()
     {
         // The check-out reached the server first; the check-in, made earlier offline, arrives later.

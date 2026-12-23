@@ -26,6 +26,8 @@
     <PackageReference Include="MailKit" Version="5.0.0" />
     <!-- Push notifications to the app tablets through Firebase Cloud Messaging (Milestone 1.7, task 6). Apache 2.0 licence. -->
     <PackageReference Include="FirebaseAdmin" Version="3.7.1" />
+    <!-- Draws the code a parent scans at the centre's door (gaps in the plan, task 3). It needs no other package. MIT licence. -->
+    <PackageReference Include="Net.Codecrete.QrCodeGenerator" Version="3.2.1" />
     <!--
       Profile photos: decode, turn upright, resize and re-encode, which drops their metadata (MIT licence).
       Also the signed incident report PDFs (Milestone 1.6, task 2), with Skia's PDF backend.

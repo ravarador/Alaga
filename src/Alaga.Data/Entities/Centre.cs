@@ -71,6 +71,12 @@ public class Centre : ITenantOwned
     /// </summary>
     public string? HowToPay { get; set; }
 
+    /// <summary>
+    /// Parents may check their own children in and out here, on their phone, with the code that a tablet
+    /// shows at the door (gaps in the plan, task 3). Off until a director turns it on.
+    /// </summary>
+    public bool ParentsCheckIn { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public List<Room> Rooms { get; } = [];

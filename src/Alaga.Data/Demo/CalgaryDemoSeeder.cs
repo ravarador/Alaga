@@ -35,6 +35,14 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         {
             centre.WaitlistPolicy = CalgaryDemoData.WaitlistPolicy;
         }
+        // Parents check their children in and out themselves here (gaps in the plan, task 3), unless
+        // somebody has turned that on or off before.
+        var centreId = Centre.ToString();
+        if (!await db.AuditLog.AnyAsync(e => e.EntityType == nameof(Entities.Centre) && e.EntityId == centreId && e.Action == AuditAction.Modified
+            && e.Changes.Contains(nameof(centre.ParentsCheckIn)), cancellationToken))
+        {
+            centre.ParentsCheckIn = true;
+        }
         var zone = CentreTime.Zone(centre.TimeZoneId);
         var now = timeProvider.GetUtcNow();
         var today = CentreTime.DayAt(now, centre.TimeZoneId);
