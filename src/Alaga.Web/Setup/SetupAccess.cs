@@ -37,6 +37,12 @@ public static class SetupAccess
     /// <summary>Who publishes a centre's parent handbook and program statement and sees who signed (Milestone 2.6, task 2).</summary>
     public static bool CanManageDocuments(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
 
+    /// <summary>
+    /// Who handles what parents raise with a centre (gaps in the plan, task 11). One about someone who runs
+    /// the centre is for the owner alone (<see cref="CanManageOrganisation"/>).
+    /// </summary>
+    public static bool CanHandleConcerns(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomManagers, centreId);
+
     public static bool CanSeeRooms(ClaimsPrincipal user, Guid centreId) => Covers(user, RoomViewers, centreId);
 
     private static bool Covers(ClaimsPrincipal user, IReadOnlySet<Role> roles, Guid centreId) =>

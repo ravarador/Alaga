@@ -122,6 +122,44 @@ public static class ProvinceTexts
         _ => null,
     };
 
+    /// <summary>
+    /// The province's rule on parents' issues and concerns, or null when Alaga knows of none. The sources are
+    /// in <see cref="Alaga.Ratios.ParentConcernRules"/>.
+    /// </summary>
+    public static string? ParentConcerns(string province) => province == Provinces.Ontario
+        ? Words.Of("Ontario asks for a written policy on parents' concerns, which says when they get a first answer, with a copy in your parent handbook (O. Reg. 137/15, s. 45 and 45.1). It asks for no log: this one shows that you do what your policy says.")
+        : null;
+
+    /// <summary>Under the concerns on the Inspection page that nobody answered in time.</summary>
+    public static string LateConcerns(string province) => province == Provinces.Ontario
+        ? Words.Of("As of today, whatever the period. Your own policy says when parents get a first answer (O. Reg. 137/15, s. 45.1).")
+        : Words.Of("As of today, whatever the period. Your own policy says when parents get a first answer.");
+
+    /// <summary>
+    /// Whom a parent calls when a child may be harmed, rather than wait for the centre's answer. Ontario: the
+    /// children's aid society where the child lives, or the police when it is urgent (ontario.ca, "Report child
+    /// abuse and neglect"). Alberta: the Child Intervention Provincial Intake Line, day and night (alberta.ca,
+    /// "Report child abuse"). Both read on December 23, 2026.
+    /// </summary>
+    public static string ChildAtRisk(string province) => province switch
+    {
+        Provinces.Ontario => Words.Of("If you think a child is being harmed or neglected, don't wait for an answer here: call the children's aid society where the child lives, or 911 if a child is in danger now."),
+        Provinces.Alberta => Words.Of("If you think a child is being harmed or neglected, don't wait for an answer here: call Alberta's child intervention line, 1-800-638-0715, at any hour, or 911 if a child is in danger now."),
+        _ => Words.Of("If you think a child is being harmed or neglected, don't wait for an answer here: call your province's child protection services, or 911 if a child is in danger now."),
+    };
+
+    /// <summary>
+    /// The same for whoever runs the centre, who also reports it to the ministry: in Ontario abuse, neglect or
+    /// an allegation of either is a serious occurrence (O. Reg. 137/15, s. 1(1)), in Alberta a reportable
+    /// incident (<see cref="Alaga.Web.Safety.ReportableIncidentRules"/>).
+    /// </summary>
+    public static string ConcernOfHarm(string province) => province switch
+    {
+        Provinces.Ontario => Words.Of("When a parent says that a child may have been harmed or neglected, call the children's aid society right away, as everyone in Ontario must, and start a serious occurrence."),
+        Provinces.Alberta => Words.Of("When a parent says that a child may have been harmed or neglected, call Alberta's child intervention line right away, 1-800-638-0715, as the law asks of everyone, and start an incident to report."),
+        _ => Words.Of("When a parent says that a child may have been harmed or neglected, call your province's child protection services right away."),
+    };
+
     /// <summary>What a room's sleep checks do on the classroom tablet, with the province's rule when there is one.</summary>
     public static string RoomSleepChecks(string province) => province == Provinces.Ontario
         ? Words.Of("While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1).")

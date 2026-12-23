@@ -146,6 +146,7 @@ builder.Services.AddScoped<Alaga.Web.Menus.MenuService>();
 builder.Services.AddScoped<Alaga.Web.Menus.MenuMonths>();
 builder.Services.AddScoped<Alaga.Web.Menus.AllergyListService>();
 builder.Services.AddScoped<Alaga.Web.Documents.DocumentService>();
+builder.Services.AddScoped<Alaga.Web.Concerns.ParentConcernService>();
 builder.Services.AddScoped<Alaga.Web.Observations.ObservationService>();
 builder.Services.AddScoped<Alaga.Web.Planner.PlannerService>();
 builder.Services.AddScoped<Alaga.Web.Staff.StaffCredentialService>();

@@ -61,6 +61,10 @@ public static class AuditWords
         "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes", "WaitlistPolicy", "TurnsEighteenOn", "HowToPay",
     };
 
+    // A setting that every new centre starts with says nothing until somebody changes it.
+    private static bool IsAsNew(string field, string? value) =>
+        field == "ConcernAnswerDays" && value == Alaga.Ratios.ParentConcernRules.DefaultAnswerDays.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     // Yes-or-no settings that only some centres, or some centres' staff, have: a "no" on an added row
     // says nothing about it.
     private static readonly HashSet<string> QuietWhenNo = new(StringComparer.Ordinal) { "StandsInForSupervisor", "HasNoGrant", "ParentsCheckIn" };
@@ -118,6 +122,7 @@ public static class AuditWords
         ["HasNoGrant"] = "No agreement for the province's grant",
         ["HowToPay"] = "How families pay",
         ["ParentsCheckIn"] = "Parents check children in and out",
+        ["ConcernAnswerDays"] = "First answer to a parent's concern within (business days)",
     };
 
     // A guardian's email settings (Milestone 1.5, task 3), what they want no notifications of (gaps in the
@@ -632,6 +637,10 @@ public static class AuditWords
             return (Value(changes, "MayGo", "new") == "true"
                 ? Words.Of("May go on an outing: {0}", outingWho ?? Words.Of("a child"))
                 : Words.Of("Stays behind on an outing: {0}", outingWho ?? Words.Of("a child")), consentDetails);
+        }
+        if (entityType is "ParentConcern" or "ParentConcernEntry")
+        {
+            return DescribeConcern(entityType, changes, currentName);
         }
         if (entityType == "IndividualPlan")
         {
@@ -1153,7 +1162,7 @@ public static class AuditWords
         {
             foreach (var (field, values) in changes)
             {
-                if (Hidden.Contains(field) || field == nameField
+                if (Hidden.Contains(field) || field == nameField || IsAsNew(field, values.GetValueOrDefault("new"))
                     || (QuietWhenEmpty.Contains(field) && values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new") is null)
                     || ((EmailSettings.Contains(field) || QuietWhenNo.Contains(field)) && values.GetValueOrDefault(action == AuditAction.Deleted ? "old" : "new") is null or "false"))
                 {
@@ -1660,6 +1669,48 @@ public static class AuditWords
     /// 15, 2027: Staff training", what was changed about it, that families know, or that it was taken out.
     /// <paramref name="current"/> is what it says now.
     /// </summary>
+    /// <summary>
+    /// What a parent raised (gaps in the plan, task 11), "Parent's concern: Ana Santos", and what was added to
+    /// it since. Both are only ever added. <paramref name="concern"/> comes as "Ana Santos|Maya Santos", with
+    /// the child it is about, if any.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeConcern(
+        string entityType, Dictionary<string, Dictionary<string, string?>> changes, string? concern)
+    {
+        var (parent, child) = concern?.Split('|', 2) is [var by, var about] ? (by, about) : (concern ?? Value(changes, "RaisedByName", "new") ?? Words.Of("a parent"), null);
+        var details = new List<string>();
+        var way = Enum.TryParse<Alaga.Ratios.ConcernWay>(Value(changes, "Way", "new"), out var given) ? given : (Alaga.Ratios.ConcernWay?)null;
+        if (entityType == "ParentConcern")
+        {
+            if (child is not null)
+            {
+                details.Add(Words.Of("About: {0}", child));
+            }
+            if (way is { } raised)
+            {
+                details.Add(Words.Of("How they raised it: {0}", Alaga.Ratios.ParentConcernWords.Way(raised)));
+            }
+            if (Value(changes, "Text", "new") is { } said)
+            {
+                details.Add(Words.Of("What they said: {0}", said));
+            }
+            if (Value(changes, "OwnerOnly", "new") == "true")
+            {
+                details.Add(Words.Of("Only the owner sees it."));
+            }
+            return (Words.Of("Parent's concern: {0}", parent), details);
+        }
+        if (Enum.TryParse<Alaga.Ratios.ConcernEntryKind>(Value(changes, "Kind", "new"), out var kind))
+        {
+            details.Add(Alaga.Ratios.ParentConcernWords.Entry(kind, way));
+        }
+        if (Value(changes, "Text", "new") is { } text)
+        {
+            details.Add(text);
+        }
+        return (Words.Of("Added to a parent's concern: {0}", parent), details);
+    }
+
     private static (string Summary, IReadOnlyList<string> Details) DescribeCalendarDay(
         AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? current)
     {
@@ -2135,6 +2186,25 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 }
             }
         }
+        // What a parent raised, and what was added to it, are named by the parent and by the child it is about.
+        var concernEntries = batch.Where(e => e.EntityType is "ParentConcern" or "ParentConcernEntry")
+            .Select(e => (e.EntityType, e.EntityId,
+                Concern: e.EntityType != "ParentConcern" ? AuditWords.IdIn(e.Changes, "ConcernId") : Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null))
+            .ToList();
+        var concernIds = concernEntries.Select(e => e.Concern).OfType<Guid>().Distinct().ToList();
+        if (concernIds.Count > 0)
+        {
+            var concerns = await db.ParentConcerns.Where(c => concernIds.Contains(c.Id))
+                .Select(c => new { c.Id, c.RaisedByName, Child = c.Child == null ? null : c.Child.FirstName + " " + c.Child.LastName })
+                .ToDictionaryAsync(c => c.Id, c => c.Child is null ? c.RaisedByName : $"{c.RaisedByName}|{c.Child}", cancellationToken);
+            foreach (var (entityType, entityId, concern) in concernEntries)
+            {
+                if (concern is { } key && concerns.TryGetValue(key, out var raisedBy))
+                {
+                    names[(entityType, entityId)] = raisedBy;
+                }
+            }
+        }
         // A plan, what a parent agreed to and who read it are named by the plan's child, from the row.
         var planEntries = batch.Where(e => e.EntityType is "IndividualPlan" or "IndividualPlanAgreement" or "IndividualPlanReading")
             .Select(e => (e.EntityType, e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId"),
@@ -2361,6 +2431,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "IndividualPlan" => await db.IndividualPlans.Where(p => p.Id == id).Select(p => (Guid?)p.Child.CentreId).SingleOrDefaultAsync(cancellationToken),
             "IndividualPlanAgreement" or "IndividualPlanReading" => await db.IndividualPlans.Where(p => p.Id == AuditWords.IdIn(entry.Changes, "PlanId"))
                 .Select(p => (Guid?)p.Child.CentreId).SingleOrDefaultAsync(cancellationToken),
+            // One that is only for the owner is about no centre here, so only the owner's log has it.
+            "ParentConcern" => await db.ParentConcerns.Where(c => c.Id == id && !c.OwnerOnly).Select(c => (Guid?)c.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "ParentConcernEntry" => await db.ParentConcerns.Where(c => c.Id == AuditWords.IdIn(entry.Changes, "ConcernId") && !c.OwnerOnly)
+                .Select(c => (Guid?)c.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "Incident" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),

@@ -1,0 +1,200 @@
+@page "/app/family/concerns"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Ratios
+@using Alaga.Web.Concerns
+@using Alaga.Web.Setup
+@inject ParentConcernService Concerns
+@inject NavigationManager Navigation
+
+@* Gaps in the plan, task 11: a parent raises a concern with whoever runs the centre, reads what they were
+   answered, and writes back. The page is static, so each form posts and the page loads again. *@
+
+<PageTitle>@L["Your concerns"] · @Product.Name</PageTitle>
+<p class="back"><a href="app/family">← @L["My children"]</a></p>
+<h1>@L["Your concerns"]</h1>
+
+@if (mine is not { } shown)
+{
+    <p data-testid="concerns-no-children">@L["No child here is linked to your account."]</p>
+}
+else
+{
+    @if (problem is null && Done == Raised)
+    {
+        <p class="notice" role="status" data-testid="concern-done">@L["Thank you. The centre has it, and the answer will be on this page."]</p>
+    }
+    else if (problem is null && Done == Wrote)
+    {
+        <p class="notice" role="status" data-testid="concern-done">@L["Thank you. The centre has what you wrote."]</p>
+    }
+
+    @if (shown.Concerns.Count > 0)
+    {
+        <section aria-labelledby="raised-heading">
+            <h2 id="raised-heading">@L["What you raised"]</h2>
+            <ul class="concerns">
+                @foreach (var concern in shown.Concerns)
+                {
+                    <li data-testid="family-concern">
+                        <strong>@Heading(concern)</strong>
+                        @if (SeveralCentres(shown))
+                        {
+                            <p class="muted" data-testid="family-concern-centre">@concern.CentreName</p>
+                        }
+                        <p class="standing @(concern.Standing == ConcernStanding.Answered ? "answered" : "")" data-testid="family-concern-standing">@concern.StandingText</p>
+                        <p class="text" data-testid="family-concern-text">@concern.Text</p>
+                        @if (concern.OwnerOnly)
+                        {
+                            <p class="muted" data-testid="family-concern-owner-only">@L["Only the owner reads this one."]</p>
+                        }
+                        @foreach (var line in concern.Lines)
+                        {
+                            <div class="line @(line.By is null ? "" : "from-centre")" data-testid="family-concern-line">
+                                <p class="text">@line.Text</p>
+                                <p class="muted">@(line.By is null ? Words.Of("You wrote this on {0}", Dates.Format(line.On, "MMMM d, yyyy")) : Words.Of("{0}, {1}", line.By, Dates.Format(line.On, "MMMM d, yyyy")))</p>
+                            </div>
+                        }
+                        <details open="@(answering == concern.Id)">
+                            <summary>@(concern.Lines.Any(l => l.By is not null) ? L["Write back"] : L["Add something"])</summary>
+                            <form method="post" @formname="@($"write-back-{concern.Id:N}")" @onsubmit="() => WriteBackAsync(concern.Id)" class="write" data-testid="family-concern-write-back">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="Id" value="@(answering == concern.Id ? form.Id : Guid.NewGuid().ToString())" />
+                                <label for="@($"back-{concern.Id:N}")">@L["What you want the centre to know"]</label>
+                                <textarea id="@($"back-{concern.Id:N}")" name="Text" rows="3" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering == concern.Id ? form.Text : "")</textarea>
+                                @if (answering == concern.Id && problem is not null)
+                                {
+                                    <p class="error" role="alert" data-testid="family-concern-problem">@problem</p>
+                                }
+                                <button type="submit">@L["Send it"]</button>
+                            </form>
+                        </details>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <section aria-labelledby="raise-heading">
+        <h2 id="raise-heading">@(shown.Concerns.Count > 0 ? L["Raise another concern"] : L["Raise a concern"])</h2>
+        <p>@L["Something about your child's care or the centre that isn't right, or that worries you."]</p>
+        <ul class="answer-days">
+            @foreach (var centre in shown.Centres)
+            {
+                <li data-testid="family-concern-days">@(centre.AnswerDays == 1 ? L["{0} gives you a first answer within 1 business day.", centre.Name] : L["{0} gives you a first answer within {1} business days.", centre.Name, centre.AnswerDays])</li>
+            }
+        </ul>
+        <form method="post" @formname="raise" @onsubmit="RaiseAsync" class="write" data-testid="family-concern-form">
+            <AntiforgeryToken />
+            <input type="hidden" name="Id" value="@(answering is null ? form.Id : Guid.NewGuid().ToString())" />
+            <label for="concern-about">@L["What it is about"]</label>
+            <select id="concern-about" name="About" required>
+                @if (shown.Subjects.Count(s => s.ChildId is not null) > 1)
+                {
+                    @* Of several children none is chosen for them, so that it isn't sent about the wrong one. *@
+                    <option value="" selected="@(form.About.Length == 0)">@L["Choose…"]</option>
+                }
+                @foreach (var subject in shown.Subjects)
+                {
+                    <option value="@ValueOf(subject)" selected="@(ValueOf(subject) == form.About)">@NameOf(subject, shown.Centres.Count > 1)</option>
+                }
+            </select>
+            <label for="concern-text">@L["What you want the centre to know"]</label>
+            <textarea id="concern-text" name="Text" rows="5" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering is null ? form.Text : "")</textarea>
+            <fieldset>
+                <legend>@L["Who reads it"]</legend>
+                <label class="radio"><input type="radio" name="Reader" value="centre" checked="@(!form.OwnerOnly)" /> @L["The people who run the centre"]</label>
+                <label class="radio"><input type="radio" name="Reader" value="@Owner" checked="@form.OwnerOnly" /> @L["Only the owner, because it is about someone who runs the centre"]</label>
+            </fieldset>
+            <p class="muted">@L["The staff in the rooms don't see it on their tablets, and no other parent does."]</p>
+            @if (answering is null && problem is not null)
+            {
+                <p class="error" role="alert" data-testid="concern-problem">@problem</p>
+            }
+            <button type="submit">@L["Send it"]</button>
+        </form>
+        @foreach (var atRisk in shown.Centres.Select(c => ProvinceTexts.ChildAtRisk(c.Province)).Distinct())
+        {
+            <p class="at-risk" data-testid="family-concern-at-risk">@atRisk</p>
+        }
+        @if (shown.Centres.Any(c => ProvinceTexts.ParentConcerns(c.Province) is not null))
+        {
+            <p class="muted" data-testid="family-concern-handbook">@L["The steps the centre follows are in its parent handbook:"] <a href="app/family/documents">@L["Documents"]</a></p>
+        }
+    </section>
+}
+
+@code {
+    private const string Raised = "raised";
+    private const string Wrote = "wrote";
+    private const string Owner = "owner";
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "done")] public string? Done { get; set; }
+
+    private FamilyConcerns? mine;
+    private string? problem;
+
+    /// <summary>The concern somebody wrote back about, when that couldn't be saved; null for the form at the bottom.</summary>
+    private Guid? answering;
+
+    private FormValues form = new("", "", OwnerOnly: false, "");
+
+    protected override async Task OnInitializedAsync()
+    {
+        mine = await Concerns.MineAsync();
+        // One id for what is sent now, kept when the same form is sent twice.
+        form = new FormValues(Guid.NewGuid().ToString(), "", OwnerOnly: false, "");
+    }
+
+    private async Task RaiseAsync()
+    {
+        form = Posted();
+        var about = form.About.Split('|');
+        var centreId = Guid.TryParse(about[0], out var centre) ? centre : Guid.Empty;
+        Guid? childId = about.Length > 1 && Guid.TryParse(about[1], out var child) ? child : null;
+        problem = await Concerns.RaiseAsync(IdOf(form), centreId, childId, form.OwnerOnly, form.Text, Navigation.BaseUri);
+        Finish(Raised);
+    }
+
+    private async Task WriteBackAsync(Guid concernId)
+    {
+        form = Posted();
+        problem = await Concerns.WriteBackAsync(concernId, IdOf(form), form.Text, Navigation.BaseUri);
+        answering = problem is null ? null : concernId;
+        Finish(Wrote);
+    }
+
+    /// <summary>Loads the page again, or stays to show why not. Outside any try/catch: in a static page the redirect ends the request.</summary>
+    private void Finish(string done)
+    {
+        if (problem is null)
+        {
+            Navigation.NavigateTo($"{ParentConcernService.FamilyPath.TrimStart('/')}?done={done}");
+        }
+    }
+
+    private FormValues Posted()
+    {
+        var posted = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form : null;
+        string Value(string key) => posted?[key].ToString() ?? "";
+        return new FormValues(Value("Id"), Value("About"), Value("Reader") == Owner, Value("Text"));
+    }
+
+    private static Guid IdOf(FormValues form) => Guid.TryParse(form.Id, out var id) && id != Guid.Empty ? id : Guid.NewGuid();
+
+    private static string ValueOf(ConcernSubject subject) => $"{subject.CentreId}|{subject.ChildId}";
+
+    private static string NameOf(ConcernSubject subject, bool severalCentres) =>
+        subject.ChildName ?? (severalCentres ? Words.Of("{0} in general", subject.CentreName) : Words.Of("The centre in general"));
+
+    private static string Heading(FamilyConcern concern) =>
+        Words.Of("{0}, {1}", concern.ChildName ?? Words.Of("The centre in general"), Dates.Format(concern.RaisedOn, "MMMM d, yyyy"));
+
+    /// <summary>Whether to say which centre each was raised at: their children go to several, or one has moved.</summary>
+    private static bool SeveralCentres(FamilyConcerns shown) =>
+        shown.Concerns.Select(c => c.CentreName).Concat(shown.Centres.Select(c => c.Name)).Distinct().Count() > 1;
+
+    private sealed record FormValues(string Id, string About, bool OwnerOnly, string Text);
+}

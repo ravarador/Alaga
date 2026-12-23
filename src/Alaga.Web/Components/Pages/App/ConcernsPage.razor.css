@@ -1,0 +1,107 @@
+/* Gaps in the plan, task 11: what parents raised with a centre. */
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    margin: 0.75rem 0;
+}
+
+.controls label {
+    font-weight: 600;
+}
+
+.controls input,
+.controls select {
+    font: inherit;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.controls input {
+    width: 5rem;
+}
+
+.optional {
+    color: #59636e;
+    font-weight: normal;
+}
+
+p.optional {
+    max-width: 44rem;
+}
+
+.hint {
+    max-width: 44rem;
+    box-sizing: border-box;
+    padding: 0.5rem 0.75rem;
+    border-left: 4px solid #bf8700;
+    background: #fff8e5;
+}
+
+.notice,
+.error {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    max-width: 44rem;
+    box-sizing: border-box;
+}
+
+.error {
+    background: #ffebe9;
+    color: #a40e26;
+}
+
+.cards {
+    list-style: none;
+    padding: 0;
+    margin: 0.5rem 0 1rem;
+    display: grid;
+    gap: 0.5rem;
+    max-width: 44rem;
+}
+
+.card {
+    display: grid;
+    gap: 0.25rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+
+/* The words say it too. */
+.card.to-do {
+    border-color: #bf8700;
+    background: #fff8c5;
+}
+
+.card.late {
+    border-color: #a40e26;
+    background: #ffebe9;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: transparent;
+    color: #0f5e5a;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}

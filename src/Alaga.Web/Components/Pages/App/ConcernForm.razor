@@ -1,0 +1,115 @@
+@using System.Globalization
+@using Alaga.Ratios
+@using Alaga.Web.Concerns
+
+@* Gaps in the plan, task 11: a concern that a parent raised in person, by phone, by email or in a letter, as
+   whoever heard it writes it down. *@
+
+<div class="concern-form" data-testid="concern-form">
+    <label for="concern-who">@L["Who raised it"]</label>
+    <select id="concern-who" value="@who" @onchange="ChooseWho" disabled="@Busy">
+        <option value="">@L["Choose…"]</option>
+        @foreach (var parent in Centre.Parents)
+        {
+            <option value="@parent.ContactId">@parent.Name (@string.Join(", ", parent.Children.Select(c => c.Name)))</option>
+        }
+        <option value="@SomeoneElse">@L["Someone else"]</option>
+    </select>
+    @if (who == SomeoneElse)
+    {
+        <label for="concern-name">@L["Their name"]</label>
+        <input id="concern-name" @bind="name" maxlength="@ParentConcernRules.MaxNameLength" disabled="@Busy" />
+    }
+
+    <label for="concern-child">@L["About"]</label>
+    <select id="concern-child" value="@child" @onchange="e => child = e.Value?.ToString()" disabled="@Busy">
+        <option value="">@L["The centre in general"]</option>
+        @foreach (var choice in Centre.Children)
+        {
+            <option value="@choice.Id">@choice.Name</option>
+        }
+    </select>
+
+    <fieldset disabled="@Busy">
+        <legend>@L["How they raised it"]</legend>
+        @foreach (var choice in Ways)
+        {
+            <label class="check" @key="choice">
+                <input type="radio" name="concern-way" checked="@(way == choice)" @onchange="() => way = choice" /> @ParentConcernWords.Way(choice)
+            </label>
+        }
+    </fieldset>
+
+    <div class="times">
+        <div>
+            <label for="concern-day">@L["Day"]</label>
+            <input id="concern-day" type="date" value="@day" @onchange="e => day = e.Value?.ToString()" disabled="@Busy" />
+        </div>
+        <div>
+            <label for="concern-at">@L["About what time"]</label>
+            <input id="concern-at" type="time" value="@at" @onchange="e => at = e.Value?.ToString()" disabled="@Busy" />
+        </div>
+    </div>
+
+    <label for="concern-said">@L["What they said"]</label>
+    <textarea id="concern-said" rows="4" maxlength="@ParentConcernRules.MaxTextLength" @bind="said" disabled="@Busy"></textarea>
+
+    <label for="concern-answered">@L["What you answered then"] <span class="optional">@L["(leave it empty if they still wait for an answer)"]</span></label>
+    <textarea id="concern-answered" rows="3" maxlength="@ParentConcernRules.MaxTextLength" @bind="answered" disabled="@Busy"></textarea>
+
+    @if (Centre.IsOwner)
+    {
+        <label class="check"><input type="checkbox" @bind="ownerOnly" disabled="@Busy" data-testid="concern-owner-only-tick" /> @L["Only the owner sees it, because it is about someone who runs the centre"]</label>
+    }
+
+    @if (Problem is not null)
+    {
+        <p class="error" role="alert" data-testid="concern-form-problem">@Problem</p>
+    }
+    <div class="actions">
+        <button type="button" @onclick="SaveAsync" disabled="@Busy" data-testid="concern-form-save">@L["Write it down"]</button>
+    </div>
+</div>
+
+@code {
+    private const string SomeoneElse = "other";
+
+    private static readonly IReadOnlyList<ConcernWay> Ways = [ConcernWay.InPerson, ConcernWay.ByPhone, ConcernWay.InWriting];
+
+    [Parameter, EditorRequired] public ConcernCentre Centre { get; set; } = null!;
+
+    [Parameter] public string? Problem { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback<ConcernToWriteDown> OnSave { get; set; }
+
+    private string who = "";
+    private string? name;
+    private string? child = "";
+    private ConcernWay way = ConcernWay.InPerson;
+    private string? day;
+    private string? at;
+    private string? said;
+    private string? answered;
+    private bool ownerOnly;
+
+    protected override void OnInitialized() =>
+        (day, at) = (Centre.NowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Centre.NowLocal.ToString("HH:mm", CultureInfo.InvariantCulture));
+
+    /// <summary>A parent of one child here most likely speaks about that child.</summary>
+    private void ChooseWho(ChangeEventArgs e)
+    {
+        who = e.Value?.ToString() ?? "";
+        if (string.IsNullOrEmpty(child) && Centre.Parents.FirstOrDefault(p => p.ContactId.ToString() == who)?.Children is [var only])
+        {
+            child = only.Id.ToString();
+        }
+    }
+
+    private Task SaveAsync() => OnSave.InvokeAsync(new ConcernToWriteDown(
+        Guid.TryParse(who, out var contact) ? contact : null, who == SomeoneElse ? name : null, Guid.TryParse(child, out var about) ? about : null, way,
+        DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var on) ? on : null,
+        TimeOnly.TryParseExact(at, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null,
+        said, answered, ownerOnly));
+}
