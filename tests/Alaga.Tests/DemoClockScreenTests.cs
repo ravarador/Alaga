@@ -122,11 +122,12 @@ public class DemoClockScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             await office.GetByRole(AriaRole.Button, new() { Name = "Set the clock" }).ClickAsync();
             await Assertions.Expect(office.GetByTestId("demo-clock-status")).ToHaveTextAsync("Clock set.");
 
-            // Half a shift by the site's clock has long passed by the tablet's own.
+            // Half a shift by the site's clock has long passed by the tablet's own. Playwright gives a cookie's
+            // end as a float: for these years, one minute off either way.
             var tablet = await RegisteredTabletAsync();
             await UnlockAsync(tablet, "Liam Fraser", "1357");
             var session = Assert.Single(await tablet.Context.CookiesAsync(), c => c.Name == "Alaga.Tablet");
-            Assert.InRange(DateTimeOffset.FromUnixTimeSeconds((long)session.Expires) - DateTimeOffset.UtcNow, TimeSpan.FromHours(11.9), TimeSpan.FromHours(12));
+            Assert.InRange(DateTimeOffset.FromUnixTimeSeconds((long)session.Expires) - DateTimeOffset.UtcNow, TimeSpan.FromHours(11.9), TimeSpan.FromHours(12.1));
 
             await tablet.GetByRole(AriaRole.Button, new() { Name = "Lock", Exact = true }).ClickAsync();
             await tablet.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/tablet");

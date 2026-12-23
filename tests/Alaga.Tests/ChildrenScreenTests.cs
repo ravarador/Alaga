@@ -75,7 +75,7 @@ public class ChildrenScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("contact").GetByTestId("contact-pickup")).ToHaveTextAsync("May not pick up");
 
         // A severe peanut allergy shows as a red badge.
-        await page.GetByLabel("What it is").FillAsync("Peanuts");
+        await page.GetByLabel("What it is", new() { Exact = true }).FillAsync("Peanuts");
         await page.GetByLabel("Severe, for example anaphylaxis").CheckAsync();
         await page.GetByLabel("What staff do").FillAsync("EpiPen in the red bag.");
         await page.GetByRole(AriaRole.Button, new() { Name = "Add alert" }).ClickAsync();
@@ -136,7 +136,7 @@ public class ChildrenScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByLabel("Email").FillAsync("priya@example.test");
         await page.GetByRole(AriaRole.Button, new() { Name = "Add contact" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("child-status")).ToHaveTextAsync("Saved Priya Marsh.");
-        await page.GetByLabel("What it is").FillAsync("Eggs");
+        await page.GetByLabel("What it is", new() { Exact = true }).FillAsync("Eggs");
         await page.GetByRole(AriaRole.Button, new() { Name = "Add alert" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("alert")).ToHaveCountAsync(1);
 
