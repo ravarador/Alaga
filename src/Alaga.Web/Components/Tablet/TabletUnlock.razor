@@ -12,65 +12,68 @@
 
 <PageTitle>@L["Unlock"] · @Product.Name</PageTitle>
 
-<AccountPage>
-    @if (tablet is null)
-    {
-        <h1>@L["Not a classroom tablet"]</h1>
-        <p data-testid="not-a-tablet">
-            @L["This device isn't registered as a classroom tablet, or its registration was revoked. A director can register it: sign in, open Tablets, and choose \"Use this device as a tablet\"."]
-        </p>
-        <p><a href="/signin">@L["Sign in"]</a></p>
-    }
-    else
-    {
-        <h1>@tablet.TabletName</h1>
-        <p class="muted" data-testid="tablet-centre">@tablet.CentreName</p>
-
-        @if (Registered && error is null)
+<div class="lock">
+    <div class="language"><LanguageSwitch /></div>
+    <main>
+        @if (tablet is null)
         {
-            <p class="notice" role="status" data-testid="tablet-registered">@L["This device is now a classroom tablet. You've been signed out here."]</p>
-        }
-        @if (Locked && error is null)
-        {
-            <p class="notice" role="status" data-testid="tablet-locked">@L["Locked."]</p>
-        }
-        @if (error is not null)
-        {
-            <p class="error" role="alert" data-testid="unlock-error">@error</p>
-        }
-
-        @if (staff.Count == 0)
-        {
-            <p data-testid="no-pins">@L["No staff here have a PIN yet. A director sets PINs on the Tablets page."]</p>
+            <h1>@L["Not a classroom tablet"]</h1>
+            <p data-testid="not-a-tablet">
+                @L["This device isn't registered as a classroom tablet, or its registration was revoked. A director can register it: sign in, open Tablets, and choose \"Use this device as a tablet\"."]
+            </p>
+            <p><a class="button" href="/signin">@L["Sign in"]</a></p>
         }
         else
         {
-            <form method="post" @formname="unlock" @onsubmit="UnlockAsync" novalidate>
-                <AntiforgeryToken />
-                <fieldset class="who">
-                    <legend>@L["Who are you?"]</legend>
-                    @foreach (var member in staff)
-                    {
-                        <label class="person">
-                            <input type="radio" name="Input.StaffMemberId" value="@member.Id" checked="@(member.Id == Input?.StaffMemberId)" />
-                            @member.FullName
-                        </label>
-                    }
-                </fieldset>
-                <div class="field">
-                    <label for="pin">@L["Your PIN"]</label>
-                    <input id="pin" name="Input.Pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
-                           maxlength="@TabletRules.MaxPinLength" />
-                </div>
-                <button type="submit">@L["Unlock"]</button>
-            </form>
+            <h1>@tablet.TabletName</h1>
+            <p class="muted" data-testid="tablet-centre">@tablet.CentreName</p>
+
+            @if (Registered && error is null)
+            {
+                <p class="notice" role="status" data-testid="tablet-registered">@L["This device is now a classroom tablet. You've been signed out here."]</p>
+            }
+            @if (Locked && error is null)
+            {
+                <p class="notice" role="status" data-testid="tablet-locked">@L["Locked."]</p>
+            }
+            @if (error is not null)
+            {
+                <p class="error" role="alert" data-testid="unlock-error">@error</p>
+            }
+
+            @if (staff.Count == 0)
+            {
+                <p data-testid="no-pins">@L["No staff here have a PIN yet. A director sets PINs on the Tablets page."]</p>
+            }
+            else
+            {
+                <form method="post" @formname="unlock" @onsubmit="UnlockAsync" novalidate>
+                    <AntiforgeryToken />
+                    <fieldset class="faces">
+                        <legend>@L["Who are you?"]</legend>
+                        @foreach (var member in staff)
+                        {
+                            <label class="face person">
+                                <input type="radio" name="Input.StaffMemberId" value="@member.Id" checked="@(member.Id == Input?.StaffMemberId)" />
+                                <span data-initials="@Avatar.InitialsOf(member.FullName)">@member.FullName</span>
+                            </label>
+                        }
+                    </fieldset>
+                    <div class="field">
+                        <label for="pin">@L["Your PIN"]</label>
+                        <input id="pin" name="Input.Pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+                               maxlength="@TabletRules.MaxPinLength" />
+                    </div>
+                    <button type="submit">@L["Unlock"]</button>
+                </form>
+            }
+            @if (tablet.ParentsCheckIn)
+            {
+                <p class="actions"><a class="button secondary" href="@TabletAuthentication.DoorPath" data-testid="open-door">@L["Parents: check in or out"]</a></p>
+            }
         }
-        @if (tablet.ParentsCheckIn)
-        {
-            <p class="door"><a href="@TabletAuthentication.DoorPath" data-testid="open-door">@L["Parents: check in or out"]</a></p>
-        }
-    }
-</AccountPage>
+    </main>
+</div>
 
 @code {
     [CascadingParameter]

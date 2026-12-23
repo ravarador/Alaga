@@ -11,7 +11,7 @@
 
 <PageTitle>@L["Sign in"] · @Product.Name</PageTitle>
 
-<AccountPage>
+<SignedOutPage>
     <p class="back"><a href="/">&larr; @L["{0} home", Product.Name]</a></p>
     <h1>@L["Sign in"]</h1>
 
@@ -39,7 +39,7 @@
             <ValidationMessage For="() => Input.Password" />
         </div>
 
-        <label class="remember">
+        <label class="check">
             <InputCheckbox @bind-Value="Input.RememberMe" />
             @L["Keep me signed in on this device"]
         </label>
@@ -47,15 +47,15 @@
         <button type="submit">@L["Sign in"]</button>
 
         <p class="or">@L["or"]</p>
-        <PasskeySubmit Operation="PasskeyOperation.Request" Name="Input.Passkey" EmailName="Input.Email" class="passkey">@L["Sign in with a passkey"]</PasskeySubmit>
+        <PasskeySubmit Operation="PasskeyOperation.Request" Name="Input.Passkey" EmailName="Input.Email" class="secondary">@L["Sign in with a passkey"]</PasskeySubmit>
     </EditForm>
 
-    <p class="forgot"><a href="/forgot-password">@L["Forgot your password?"]</a></p>
+    <p><a href="/forgot-password">@L["Forgot your password?"]</a></p>
     @if (SignUps.IsOpen)
     {
-        <p class="forgot">@L["New to {0}?", Product.Name] <a href="@Alaga.Web.SignUp.SignUpService.Path" data-testid="sign-up-link">@L["Create an organisation"]</a></p>
+        <p>@L["New to {0}?", Product.Name] <a href="@Alaga.Web.SignUp.SignUpService.Path" data-testid="sign-up-link">@L["Create an organisation"]</a></p>
     }
-</AccountPage>
+</SignedOutPage>
 
 @code {
     private string? error;

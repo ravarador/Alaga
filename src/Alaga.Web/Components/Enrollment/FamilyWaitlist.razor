@@ -16,8 +16,7 @@
     <meta name="referrer" content="no-referrer" />
 </HeadContent>
 
-<main class="waitlist">
-    <div class="language"><LanguageSwitch /></div>
+<SignedOutPage Centre="@position?.CentreName" IsWide="true">
     @if (!loaded)
     {
         <p>@L["Loading…"]</p>
@@ -30,10 +29,10 @@
     else
     {
         <h1>@L["Your child's place at {0}", position.CentreName]</h1>
-        <p class="asked">@L["Care asked for from {0}.", Dates.Format(position.WantedStartDate, "MMMM d, yyyy")]</p>
+        <p class="muted">@L["Care asked for from {0}.", Dates.Format(position.WantedStartDate, "MMMM d, yyyy")]</p>
         @if (position.Program is { } program)
         {
-            <p class="asked" data-testid="waitlist-program">@L["Kind of care: {0}", AgeGroupNames.Program(program)]</p>
+            <p class="muted" data-testid="waitlist-program">@L["Kind of care: {0}", AgeGroupNames.Program(program)]</p>
         }
         @if (position.Position is { } place)
         {
@@ -44,14 +43,14 @@
         }
         else
         {
-            <p class="place" data-testid="waitlist-closed">@L["Your child is no longer on {0}'s waitlist. If you have questions, contact the centre.", position.CentreName]</p>
+            <p class="card" data-testid="waitlist-closed">@L["Your child is no longer on {0}'s waitlist. If you have questions, contact the centre.", position.CentreName]</p>
         }
 
         <section aria-labelledby="policy-heading">
             <h2 id="policy-heading">@L["How the centre orders its waitlist"]</h2>
             @if (position.Policy is { } policy)
             {
-                <p class="policy-text" data-testid="waitlist-policy">@policy</p>
+                <p class="multiline" data-testid="waitlist-policy">@policy</p>
             }
             else
             {
@@ -59,7 +58,7 @@
             }
         </section>
     }
-</main>
+</SignedOutPage>
 
 @code {
     private WaitlistPosition? position;

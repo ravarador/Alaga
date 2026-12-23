@@ -1,0 +1,70 @@
+.plain {
+    min-height: 100dvh;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 3.75rem;
+    padding: 0.5rem 1rem;
+}
+
+.whose {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    font: 800 1.25rem/1.2 var(--disp);
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+}
+
+.whose ::deep svg {
+    flex: none;
+}
+
+main {
+    max-width: 28rem;
+    margin: 0 auto;
+    padding: 1rem 1rem 3rem;
+}
+
+.wide main {
+    max-width: 46rem;
+}
+
+/* The name stands over the column under it. */
+.wide header {
+    padding-inline: max(1rem, calc(50% - 22rem));
+}
+
+/* A short form is a card of its own where there is room around it, and its button is as wide as its fields. */
+@media (min-width: 34rem) {
+    .plain:not(.wide) {
+        padding-bottom: 3rem;
+        background: var(--page);
+    }
+
+    .plain:not(.wide) header {
+        padding-inline: 1.375rem;
+    }
+
+    .plain:not(.wide) main {
+        margin-top: 2.5rem;
+        padding: 1.75rem 2.25rem 2.25rem;
+        border: 1px solid var(--line);
+        border-radius: 1.25rem;
+        background: var(--panel);
+        box-shadow: var(--shadow);
+    }
+}
+
+.plain:not(.wide) main ::deep form > button {
+    justify-self: stretch;
+}
+
+main ::deep > :last-child {
+    margin-bottom: 0;
+}

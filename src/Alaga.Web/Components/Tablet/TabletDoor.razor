@@ -14,9 +14,9 @@
 
 @if (tablet is not null)
 {
-    <main class="door">
+    <main class="door-screen">
         <TabletDoorPart Code="DoorDrawing.For(tablet, Time.GetUtcNow(), new Uri(Navigation.BaseUri))" />
-        <p><a class="unlock" href="@TabletAuthentication.UnlockPath" data-testid="door-close">@L["Staff: unlock this tablet"]</a></p>
+        <p><a class="button secondary" href="@TabletAuthentication.UnlockPath" data-testid="door-close">@L["Staff: unlock this tablet"]</a></p>
     </main>
 }
 

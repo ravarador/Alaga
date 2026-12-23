@@ -5,11 +5,11 @@
    the screen waits for the server's answer. Children whose family hasn't agreed to photos are
    named first: the photo can still be kept in their report, but it's never shared with families. *@
 
-<section class="photo-form" data-testid="photo-form" aria-label="@Words.Of("Add a photo")">
+<section class="card" data-testid="photo-form" aria-label="@Words.Of("Add a photo")">
     <p>@Words.Of("In the photo:") <strong data-testid="photo-children">@string.Join(", ", Children.Select(c => c.Name))</strong></p>
     @if (NoPhotos.Count > 0)
     {
-        <p class="no-photos-warning" role="alert" data-testid="photo-no-consent">
+        <p class="warning" role="alert" data-testid="photo-no-consent">
             @(NoPhotos.Count == 1
                 ? Words.Of("{0} has no photo consent: this photo won't be shared with any family.", Names(NoPhotos))
                 : Words.Of("{0} have no photo consent: this photo won't be shared with any family.", Names(NoPhotos)))
@@ -21,7 +21,7 @@
         <p class="muted" data-testid="photo-skipped">@Words.Of("Not in the photo, because not checked in today: {0}.", Names(Skipped))</p>
     }
 
-    <div class="field">
+    <div class="field wide">
         <label for="@($"{IdPrefix}-file")">@Words.Of("Take or choose the photo")</label>
         <InputFile id="@($"{IdPrefix}-file")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
     </div>
@@ -30,7 +30,7 @@
         <span class="muted" data-testid="photo-chosen">@fileName</span>
     }
 
-    <div class="field">
+    <div class="field wide">
         <label for="@($"{IdPrefix}-caption")">@Words.Of("Caption (optional)")</label>
         <input id="@($"{IdPrefix}-caption")" @bind="caption" maxlength="@MaxCaptionLength" disabled="@Busy" />
     </div>
@@ -39,7 +39,7 @@
     {
         <p class="error" role="alert" data-testid="photo-problem">@problem</p>
     }
-    <div class="photo-form-actions">
+    <div class="actions">
         <button type="button" disabled="@(Busy || image is null)" @onclick="SaveAsync">@(Busy ? Words.Of("Saving the photo…") : Words.Of("Save the photo"))</button>
         <button type="button" class="secondary" disabled="@Busy" @onclick="OnCancel">@Words.Of("Cancel")</button>
     </div>

@@ -16,40 +16,48 @@
 
 @if (loadError is not null)
 {
-    <div class="load-error" role="alert" data-testid="room-load-error">
-        <p>@loadError</p>
-        <button type="button" @onclick="LoadAsync">@Words.Of("Try again")</button>
+    <div class="room">
+        <div class="error" role="alert" data-testid="room-load-error">
+            <p>@loadError</p>
+            <button type="button" @onclick="LoadAsync">@Words.Of("Try again")</button>
+        </div>
+        @if (earlier is { Day: { } kept, LoadedAtUtc: { } keptAt })
+        {
+            var asKept = Words.Of("As this tablet had them on {0}.", Dates.Format(TimeZoneInfo.ConvertTime(keptAt, CentreTime.Zone(kept.TimeZoneId)), "MMMM d, yyyy 'at' h:mm tt"));
+            <div class="room-ways">
+                @if (kept.EmergencyRecords is not null)
+                {
+                    @* Alberta plan, task 8: a power cut can take the connection too, so the records of the last day kept still open. *@
+                    @EmergencyButton
+                    @if (emergencyRecords)
+                    {
+                        <EmergencyPanel Name="@kept.CentreName" Province="@kept.Rules.Province" Groups="EmergencyGroup.Of(kept)"
+                                        AsOf="@asKept" OnClose="() => emergencyRecords = false" />
+                    }
+                }
+                @if (AllergyGroup.Of(kept) is { Count: > 0 } keptAllergies)
+                {
+                    @AllergiesButton
+                    @if (allergies)
+                    {
+                        <AllergyPanel Name="@kept.CentreName" Groups="keptAllergies" AsOf="@asKept" OnClose="() => allergies = false" />
+                    }
+                }
+            </div>
+        }
     </div>
-    @if (earlier is { Day: { } kept, LoadedAtUtc: { } keptAt })
-    {
-        var asKept = Words.Of("As this tablet had them on {0}.", Dates.Format(TimeZoneInfo.ConvertTime(keptAt, CentreTime.Zone(kept.TimeZoneId)), "MMMM d, yyyy 'at' h:mm tt"));
-        @if (kept.EmergencyRecords is not null)
-        {
-            @* Alberta plan, task 8: a power cut can take the connection too, so the records of the last day kept still open. *@
-            @EmergencyButton
-            @if (emergencyRecords)
-            {
-                <EmergencyPanel Name="@kept.CentreName" Province="@kept.Rules.Province" Groups="EmergencyGroup.Of(kept)"
-                                AsOf="@asKept" OnClose="() => emergencyRecords = false" />
-            }
-        }
-        @if (AllergyGroup.Of(kept) is { Count: > 0 } keptAllergies)
-        {
-            @AllergiesButton
-            @if (allergies)
-            {
-                <AllergyPanel Name="@kept.CentreName" Groups="keptAllergies" AsOf="@asKept" OnClose="() => allergies = false" />
-            }
-        }
-    }
 }
 else if (state is null)
 {
-    <p data-testid="room-loading">@Words.Of("Loading today's attendance…")</p>
+    <div class="room">
+        <p data-testid="room-loading">@Words.Of("Loading today's attendance…")</p>
+    </div>
 }
 else if (state.Day.Rooms.Count == 0)
 {
-    <p data-testid="no-rooms">@Words.Of("{0} has no rooms yet. A director adds them on the Rooms page.", state.Day.CentreName)</p>
+    <div class="room">
+        <p data-testid="no-rooms">@Words.Of("{0} has no rooms yet. A director adds them on the Rooms page.", state.Day.CentreName)</p>
+    </div>
 }
 else
 {
@@ -59,6 +67,8 @@ else
     var premises = state.Premises();
     var rows = state.ChildrenFor(room.Id);
     var inRoom = state.StaffIn(room.Id);
+    var allergyGroups = AllergyGroup.Of(state.Day, room.Id);
+    var roomOutings = state.Day.OutingsOf(room.Id);
 
     <nav class="room-tabs" aria-label="@Words.Of("Rooms")">
         @foreach (var tab in state.Day.Rooms)
@@ -76,371 +86,392 @@ else
         }
     </nav>
 
-    @* Gaps in the plan, task 7: what makes today different, and the next days that are. *@
-    @foreach (var line in state.Day.CalendarLines(room.Id))
-    {
-        <p class="calendar-today" data-testid="room-calendar">@line</p>
-    }
-    @if (state.Day.ComingClosings(room.Id) is { Count: > 0 } coming)
-    {
-        <p class="calendar-coming" data-testid="room-calendar-coming">@Words.Of("Coming up: {0}", string.Join("; ", coming))</p>
-    }
-
-    @if (state.Day.EmergencyRecords is not null)
-    {
-        @* Alberta plan, task 8: what staff take outside. It is in the day the tablet already holds, so it needs no connection. *@
-        @EmergencyButton
-        @if (emergencyRecords)
+    <div class="room">
+        @* Gaps in the plan, task 7: what makes today different, and the next days that are. *@
+        @foreach (var line in state.Day.CalendarLines(room.Id))
         {
-            <EmergencyPanel Name="@room.Name" Province="@state.Day.Rules.Province" Groups="EmergencyGroup.Of(state, room)"
-                            AsOf="@Words.Of("As this tablet had them at {0}.", LocalTimeText(loadedAt))" OnClose="() => emergencyRecords = false" />
+            <p class="calendar-today warning" data-testid="room-calendar">@line</p>
         }
-    }
-    @if (AllergyGroup.Of(state.Day, room.Id) is { Count: > 0 } allergyGroups)
-    {
-        @* Gaps in the plan, task 10: at hand anywhere children are, from the day the tablet already holds. *@
-        @AllergiesButton
-        @if (allergies)
+        @if (state.Day.ComingClosings(room.Id) is { Count: > 0 } coming)
         {
-            <AllergyPanel Name="@state.Day.CentreName" Groups="allergyGroups"
-                          AsOf="@Words.Of("As this tablet had them at {0}.", LocalTimeText(loadedAt))" OnClose="() => allergies = false" />
+            <p class="calendar-coming muted" data-testid="room-calendar-coming">@Words.Of("Coming up: {0}", string.Join("; ", coming))</p>
         }
-    }
-    @if (state.Day.OutingsOf(room.Id) is { Count: > 0 } roomOutings)
-    {
-        @* Gaps in the plan, task 5: who may go. Like the records, it is in the day the tablet already holds. *@
-        <button type="button" class="outings-button" aria-expanded="@(outings ? "true" : "false")" data-testid="outings-button"
-                @onclick="() => outings = !outings">@(roomOutings.Any(o => o.Plan.Day == state.Day.Date) ? Words.Of("Outing today") : Words.Of("Outings"))</button>
-        @if (outings)
-        {
-            <OutingsPanel RoomName="@room.Name" Outings="roomOutings" Children="rows" Plans="state.Day.Plans" Today="state.Day.Date" TakesRecords="state.Day.EmergencyRecords is not null"
-                          AsOf="@Words.Of("As of {0} on this tablet.", LocalTimeText(loadedAt))" OnClose="() => outings = false" />
-        }
-    }
 
-    @foreach (var refused in state.Pending.Where(p => p.Status == EntryStatus.Refused).ToList())
-    {
-        <div class="refused" role="alert" data-testid="entry-refused">
-            <span>@Words.Of("Not saved: {0}.", Describe(refused)) @refused.Reason</span>
-            <button type="button" class="secondary" @onclick="() => state.Dismiss(refused)">@Words.Of("[a notice, read] OK")</button>
-        </div>
-    }
-
-    @if (premises.Finding is { } premisesFinding)
-    {
-        <div class="ratio-warning" role="alert" data-testid="premises-warning">@premisesFinding.Text</div>
-    }
-    @foreach (var staffingFinding in state.Staffing(now))
-    {
-        <div class="ratio-warning" role="alert" data-testid="staffing-warning">@staffingFinding.Text</div>
-    }
-
-    <section class="ratio" aria-labelledby="room-heading" data-testid="ratio">
-        <h2 id="room-heading">@room.Name</h2>
-        <p class="ratio-summary" data-testid="ratio-summary">
-            @Count(verdict.Children, Words.Of("{0} child here"), Words.Of("{0} children here")) · @Count(verdict.CountingStaff, Words.Of("{0} staff member counting"), Words.Of("{0} staff counting")) · @Words.Of("{0} needed", verdict.StaffRequired)
-        </p>
-        <p class="ratio-rule" data-testid="ratio-rule">@RatioWords.Rule(verdict, state.Day.Rules)</p>
-        @if (offline)
+        @if (state.Day.EmergencyRecords is not null || allergyGroups.Count > 0 || roomOutings.Count > 0)
         {
-            @* docs/design/phase-1-spike.md, section 3: offline, the ratio comes from this tablet's own entries. *@
-            <p class="ratio-offline" role="status" data-testid="ratio-offline">
-                @Words.Of("No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since {0} aren't counted.", LocalTimeText(loadedAt))
-            </p>
-        }
-        @switch (verdict.State)
-        {
-            case RoomState.Over:
-                <div class="ratio-warning" role="alert" data-testid="ratio-warning">
-                    <strong>@Words.Of("Over ratio.")</strong>
-                    @foreach (var finding in verdict.Findings.Where(f => f.IsBreach))
+            <div class="room-ways">
+                @if (state.Day.EmergencyRecords is not null)
+                {
+                    @* Alberta plan, task 8: what staff take outside. It is in the day the tablet already holds, so it needs no connection. *@
+                    @EmergencyButton
+                    @if (emergencyRecords)
                     {
-                        <p>@finding.Text</p>
+                        <EmergencyPanel Name="@room.Name" Province="@state.Day.Rules.Province" Groups="EmergencyGroup.Of(state, room)"
+                                        AsOf="@Words.Of("As this tablet had them at {0}.", LocalTimeText(loadedAt))" OnClose="() => emergencyRecords = false" />
                     }
-                </div>
-                break;
-            case RoomState.AtTheLimit:
-                <p class="ratio-full" role="status" data-testid="ratio-full">@Words.Of("At the limit: one more child needs another staff member or a smaller group.")</p>
-                break;
-            default:
-                <p class="ratio-ok" role="status" data-testid="ratio-ok">@Words.Of("Within ratio.")</p>
-                break;
-        }
-        @foreach (var note in verdict.Findings.Where(f => !f.IsBreach))
-        {
-            <p class="ratio-note" data-testid="ratio-note">@note.Text</p>
-        }
-    </section>
-
-    <section class="room-staff" aria-labelledby="staff-heading" data-testid="room-staff">
-        <h3 id="staff-heading">@Words.Of("Staff in {0}", room.Name)</h3>
-        @if (inRoom.Count == 0)
-        {
-            <p data-testid="no-staff-in-room">@Words.Of("Nobody is signed in to this room.")</p>
-        }
-        else
-        {
-            <ul>
-                @foreach (var member in inRoom)
-                {
-                    var pendingStaff = state.PendingForStaff(member.Id);
-                    <li data-testid="staff-in-room">
-                        <span>@member.Name</span>
-                        @if (!state.CountsIn(room, member, now))
-                        {
-                            <span class="muted"> @Words.Of("(doesn't count toward the ratio)")</span>
-                        }
-                        <SavingNote Entry="pendingStaff" Now="now" Description="@(pendingStaff is null ? null : Describe(pendingStaff))" />
-                        <button type="button" class="secondary" aria-label="@Words.Of("Sign out {0}", member.Name)" @onclick="() => SignOut(member)">@Words.Of("Sign out")</button>
-                    </li>
                 }
-            </ul>
-        }
-        @{
-            var others = state.Day.Staff.Where(s => state.RoomOf(s.Id) != room.Id).ToList();
-        }
-        @if (others.Count > 0)
-        {
-            <div class="sign-in">
-                <div class="field">
-                    <label for="staff-sign-in">@Words.Of("Staff member")</label>
-                    <select id="staff-sign-in" @bind="staffToSignIn">
-                        <option value="">@Words.Of("Choose a person")</option>
-                        @foreach (var member in others)
-                        {
-                            <option value="@member.Id">@member.Name@(state.RoomOf(member.Id) is { } elsewhere ? " " + Words.Of("(in {0})", state.Room(elsewhere)?.Name) : "")</option>
-                        }
-                    </select>
-                </div>
-                <button type="button" @onclick="() => SignIn(room)">@Words.Of("Sign in to {0}", room.Name)</button>
-            </div>
-        }
-    </section>
-
-    <section class="children" aria-labelledby="children-heading">
-        <h3 id="children-heading">@Words.Of("Children")</h3>
-        @if (message is not null)
-        {
-            <p class="room-message" role="status" data-testid="room-message">@message</p>
-        }
-        @if (PlanReader is { } planReader && PlansToRead(rows, planReader) is { Count: > 0 } toRead)
-        {
-            @* Gaps in the plan, task 6: everyone who works with a child reads their plan before it is needed. *@
-            <div class="plans-to-read" data-testid="plans-to-read">
-                <span>@Words.Of("{0} hasn't read the plan for:", planReader.Name)</span>
-                @foreach (var hasPlan in toRead)
+                @if (allergyGroups.Count > 0)
                 {
-                    <button type="button" class="secondary" aria-label="@Words.Of("Read the plan for {0}", hasPlan.Name)" data-testid="plan-to-read" @onclick="() => OpenPlan(hasPlan.Id)">@hasPlan.Name</button>
+                    @* Gaps in the plan, task 10: at hand anywhere children are, from the day the tablet already holds. *@
+                    @AllergiesButton
+                    @if (allergies)
+                    {
+                        <AllergyPanel Name="@state.Day.CentreName" Groups="allergyGroups"
+                                      AsOf="@Words.Of("As this tablet had them at {0}.", LocalTimeText(loadedAt))" OnClose="() => allergies = false" />
+                    }
+                }
+                @if (roomOutings.Count > 0)
+                {
+                    @* Gaps in the plan, task 5: who may go. Like the records, it is in the day the tablet already holds. *@
+                    <button type="button" class="secondary" aria-expanded="@(outings ? "true" : "false")" data-testid="outings-button"
+                            @onclick="() => outings = !outings">@(roomOutings.Any(o => o.Plan.Day == state.Day.Date) ? Words.Of("Outing today") : Words.Of("Outings"))</button>
+                    @if (outings)
+                    {
+                        <OutingsPanel RoomName="@room.Name" Outings="roomOutings" Children="rows" Plans="state.Day.Plans" Today="state.Day.Date" TakesRecords="state.Day.EmergencyRecords is not null"
+                                      AsOf="@Words.Of("As of {0} on this tablet.", LocalTimeText(loadedAt))" OnClose="() => outings = false" />
+                    }
                 }
             </div>
         }
 
-        @if (rows.Count == 0)
+        @foreach (var refused in state.Pending.Where(p => p.Status == EntryStatus.Refused).ToList())
         {
-            <p data-testid="no-children">@Words.Of("No children belong to {0}.", room.Name)</p>
+            <div class="refused error" role="alert" data-testid="entry-refused">
+                <span>@Words.Of("Not saved: {0}.", Describe(refused)) @refused.Reason</span>
+                <button type="button" class="secondary" @onclick="() => state.Dismiss(refused)">@Words.Of("[a notice, read] OK")</button>
+            </div>
         }
-        else
+
+        @if (premises.Finding is { } premisesFinding)
         {
-            @* It stays on top while the list moves, but not over an open plan, whose first lines matter most. *@
-            <div class="@(planFor is null ? "group-actions" : "group-actions still")" data-testid="group-actions">
-                <span data-testid="selected-count">@Words.Of("{0} selected", selected.Count)</span>
-                <button type="button" disabled="@(selected.Count == 0)" @onclick="() => CheckInSelected(room)">@Words.Of("Check in selected")</button>
-                <div class="field">
-                    <label for="absent-reason">@Words.Of("Reason for absence (optional)")</label>
-                    <input id="absent-reason" @bind="absentReason" maxlength="200" />
-                </div>
-                <button type="button" class="secondary" disabled="@(selected.Count == 0)" @onclick="MarkSelectedAbsent">@Words.Of("Mark selected absent")</button>
-                @if (state.Day.Rooms.Count > 1)
-                {
-                    <div class="field">
-                        <label for="move-to">@Words.Of("Move to")</label>
-                        <select id="move-to" @bind="moveTo">
-                            <option value="">@Words.Of("Choose a room")</option>
-                            @foreach (var target in state.Day.Rooms.Where(r => r.Id != room.Id))
+            <div class="error" role="alert" data-testid="premises-warning">@premisesFinding.Text</div>
+        }
+        @foreach (var staffingFinding in state.Staffing(now))
+        {
+            <div class="error" role="alert" data-testid="staffing-warning">@staffingFinding.Text</div>
+        }
+
+        <section class="@($"ratio {StateClass(verdict.State)}")" aria-labelledby="room-heading" data-testid="ratio">
+            <h2 id="room-heading">@room.Name</h2>
+            <p class="ratio-summary" data-testid="ratio-summary">
+                @Count(verdict.Children, Words.Of("{0} child here"), Words.Of("{0} children here")) · @Count(verdict.CountingStaff, Words.Of("{0} staff member counting"), Words.Of("{0} staff counting")) · @Words.Of("{0} needed", verdict.StaffRequired)
+            </p>
+            <p class="ratio-rule" data-testid="ratio-rule">@RatioWords.Rule(verdict, state.Day.Rules)</p>
+            @if (offline)
+            {
+                @* docs/design/phase-1-spike.md, section 3: offline, the ratio comes from this tablet's own entries. *@
+                <p class="ratio-offline" role="status" data-testid="ratio-offline">
+                    @Words.Of("No connection: ratio based on this tablet only. Check-ins and sign-ins on other tablets since {0} aren't counted.", LocalTimeText(loadedAt))
+                </p>
+            }
+            @switch (verdict.State)
+            {
+                case RoomState.Over:
+                    <div class="ratio-warning" role="alert" data-testid="ratio-warning">
+                        <strong>@Words.Of("Over ratio.")</strong>
+                        @foreach (var finding in verdict.Findings.Where(f => f.IsBreach))
+                        {
+                            <p>@finding.Text</p>
+                        }
+                    </div>
+                    break;
+                case RoomState.AtTheLimit:
+                    <p class="ratio-full" role="status" data-testid="ratio-full">@Words.Of("At the limit: one more child needs another staff member or a smaller group.")</p>
+                    break;
+                default:
+                    <p class="ratio-ok" role="status" data-testid="ratio-ok">@Words.Of("Within ratio.")</p>
+                    break;
+            }
+            @foreach (var note in verdict.Findings.Where(f => !f.IsBreach))
+            {
+                <p class="ratio-note" data-testid="ratio-note">@note.Text</p>
+            }
+        </section>
+
+        <section class="room-staff card" aria-labelledby="staff-heading" data-testid="room-staff">
+            <h3 id="staff-heading">@Words.Of("Staff in {0}", room.Name)</h3>
+            @if (inRoom.Count == 0)
+            {
+                <p data-testid="no-staff-in-room">@Words.Of("Nobody is signed in to this room.")</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var member in inRoom)
+                    {
+                        var pendingStaff = state.PendingForStaff(member.Id);
+                        <li data-testid="staff-in-room">
+                            <span data-initials="@Avatar.InitialsOf(member.Name)">@member.Name</span>
+                            @if (!state.CountsIn(room, member, now))
                             {
-                                <option value="@target.Id">@target.Name</option>
+                                <span class="muted"> @Words.Of("(doesn't count toward the ratio)")</span>
+                            }
+                            <SavingNote Entry="pendingStaff" Now="now" Description="@(pendingStaff is null ? null : Describe(pendingStaff))" />
+                            <button type="button" class="secondary" aria-label="@Words.Of("Sign out {0}", member.Name)" @onclick="() => SignOut(member)">@Words.Of("Sign out")</button>
+                        </li>
+                    }
+                </ul>
+            }
+            @{
+                var others = state.Day.Staff.Where(s => state.RoomOf(s.Id) != room.Id).ToList();
+            }
+            @if (others.Count > 0)
+            {
+                <div class="sign-in">
+                    <div class="field">
+                        <label for="staff-sign-in">@Words.Of("Staff member")</label>
+                        <select id="staff-sign-in" @bind="staffToSignIn">
+                            <option value="">@Words.Of("Choose a person")</option>
+                            @foreach (var member in others)
+                            {
+                                <option value="@member.Id">@member.Name@(state.RoomOf(member.Id) is { } elsewhere ? " " + Words.Of("(in {0})", state.Room(elsewhere)?.Name) : "")</option>
                             }
                         </select>
                     </div>
-                    <button type="button" class="secondary" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">@Words.Of("Move selected")</button>
-                }
-                @if (rows.Any(r => r.Child.MayLeaveFor(LeavingFor.School) is not null))
-                {
-                    @* Alberta plan, task 18: the children who go to school leave together. *@
-                    <button type="button" class="secondary" disabled="@(selected.Count == 0)" data-testid="selected-left-for-school"
-                            @onclick="() => SelectedLeftForSchool(room)">@Words.Of("Selected left for school")</button>
-                }
-                <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(bulkReport ? "true" : "false")"
-                        @onclick="() => bulkReport = !bulkReport">@Words.Of("Add to the report of selected")</button>
-                <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(photoForm ? "true" : "false")"
-                        @onclick="() => TogglePhotoForm()">@Words.Of("Add a photo of selected")</button>
-                <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(observationForm ? "true" : "false")"
-                        @onclick="ToggleObservationForm">@Words.Of("Log an observation of selected")</button>
-            </div>
-            @if (observationForm && selected.Count > 0)
-            {
-                var observed = state.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
-                <ObservationForm Children="observed.Select(r => r.Child).ToList()"
-                                 NotCheckedIn="observed.Where(r => !state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
-                                 Province="@state.Day.Rules.Province"
-                                 Busy="savingObservation" OnSave="draft => SaveObservationAsync(draft, room)" OnCancel="() => observationForm = false" />
+                    <button type="button" class="secondary" @onclick="() => SignIn(room)">@Words.Of("Sign in to {0}", room.Name)</button>
+                </div>
             }
-            @if (photoForm && selected.Count > 0)
+        </section>
+
+        <section class="children card" aria-labelledby="children-heading">
+            <h3 id="children-heading">@Words.Of("Children")</h3>
+            @if (message is not null)
             {
-                var chosen = state.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
-                <PhotoForm Children="chosen.Where(r => state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
-                           Skipped="chosen.Where(r => !state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
-                           Busy="savingPhoto" OnSave="photo => SavePhotoAsync(photo, room)" OnCancel="() => photoForm = false" />
+                <p class="notice" role="status" data-testid="room-message">@message</p>
             }
-            @if (bulkReport && selected.Count > 0)
+            @if (PlanReader is { } planReader && PlansToRead(rows, planReader) is { Count: > 0 } toRead)
             {
-                <ReportEntryForm IdPrefix="bulk" State="state" ForCount="selected.Count" ChildIds="selected"
-                                 OnSave="entry => RecordForSelected(entry, room)" OnCancel="() => bulkReport = false" />
+                @* Gaps in the plan, task 6: everyone who works with a child reads their plan before it is needed. *@
+                <div class="plans-to-read to-check" data-testid="plans-to-read">
+                    <span>@Words.Of("{0} hasn't read the plan for:", planReader.Name)</span>
+                    @foreach (var hasPlan in toRead)
+                    {
+                        <button type="button" class="secondary" aria-label="@Words.Of("Read the plan for {0}", hasPlan.Name)" data-testid="plan-to-read" @onclick="() => OpenPlan(hasPlan.Id)">@hasPlan.Name</button>
+                    }
+                </div>
             }
 
-            <ul class="child-list">
-                @foreach (var row in rows)
-                {
-                    var child = row.Child;
-                    var expected = ChildExpectation.Of(state, child, row.Presence, state.LocalTime(now));
-                    var checkboxId = $"select-{child.Id:N}";
-                    <li class="@(row.IsPresent && row.Presence!.RoomId == room.Id ? "child-row here" : "child-row")" data-testid="child-row">
-                        <input type="checkbox" id="@checkboxId" checked="@selected.Contains(child.Id)"
-                               aria-label="@Words.Of("Select {0}", child.Name)" @onchange="e => Toggle(child.Id, e)" />
-                        <Avatar Name="@child.Name" PhotoUrl="@child.PhotoUrl" />
-                        <span class="child-name" data-testid="child-name">@child.Name</span>
-                        <HealthBadges Badges="child.Badges" />
-                        @if (state.Day.PlanOf(child.Id) is not null)
-                        {
-                            @* Beside the allergy, where staff look when something happens. *@
-                            <button type="button" class="plan-button" aria-label="@Words.Of("Plan for {0}", child.Name)" aria-expanded="@(planFor == child.Id ? "true" : "false")"
-                                    data-testid="plan-button" @onclick="() => TogglePlan(child.Id)">@Words.Of("[child] Plan")</button>
-                        }
-                        <PickupFlags Names="child.MayNotPickUp" />
-                        <NoPhotosFlag Show="child.NoPhotos" />
-                        <span class="child-status" data-testid="child-status">@StatusText(row, room, expected)</span>
-                        <SavingNote Entry="row.Pending" Now="now" Description="@(row.Pending is null ? null : Describe(row.Pending))" />
-                        <div class="child-buttons">
-                            @if (!row.IsPresent)
-                            {
-                                <button type="button" aria-label="@Words.Of("Check in {0}", child.Name)" @onclick="() => CheckIn(child, room)">@Words.Of("Check in")</button>
-                            }
-                            else if (row.Presence!.RoomId == room.Id)
-                            {
-                                <button type="button" class="secondary" aria-label="@Words.Of("Check out {0}", child.Name)" aria-expanded="@(checkingOut == child.Id ? "true" : "false")"
-                                        @onclick="() => ToggleCheckOut(child.Id)">@Words.Of("Check out")</button>
-                            }
-                            @if (expected.CanFollowUp)
-                            {
-                                @* Gaps in the plan, task 2: nobody said why the child isn't here, or still is. *@
-                                <button type="button" class="@(expected.ShouldAsk ? "follow-up-button ask" : "follow-up-button secondary")" aria-label="@Words.Of("Find out about {0}", child.Name)"
-                                        aria-expanded="@(followingUp == child.Id ? "true" : "false")" data-testid="follow-up-button" @onclick="() => ToggleFollowUp(child.Id)">@Words.Of("Find out")</button>
-                            }
-                            @if (state.ReportIsOpen(child.Id))
-                            {
-                                <button type="button" class="secondary" aria-label="@Words.Of("Report for {0}", child.Name)" aria-expanded="@(reportFor == child.Id ? "true" : "false")"
-                                        @onclick="() => ToggleReport(child.Id)">@Words.Of("Report")</button>
-                            }
-                            @if (SleepCheckFor(child, room) is { } sleep)
-                            {
-                                @* Milestone 1.6, task 3: a sleeping child's next check, and the button to record one. *@
-                                <span class="@(sleep.Due.IsLate ? "sleep-check late" : "sleep-check")" data-testid="sleep-check-due" role="@(sleep.Due.IsLate ? "alert" : null)">
-                                    @(sleep.Due.IsLate ? Words.Of("Sleep check late: was due at {0}", LocalTimeText(sleep.Due.DueAtUtc)) : Words.Of("Sleep check due at {0}", LocalTimeText(sleep.Due.DueAtUtc)))
-                                </span>
-                                @if (state.ReportFor(child.Id).LastOrDefault(e => e.Kind == ReportEntryKind.SleepCheck) is { } lastCheck)
-                                {
-                                    @* The check just made, until the store confirms it, as for any other entry. *@
-                                    <SavingNote Entry="state.PendingReport(lastCheck.Id)" Now="now"
-                                                Description="@Words.Of("{0}: {1}", child.Name, ReportWords.Describe(lastCheck, state.TimeZone).TrimEnd('.'))" />
-                                }
-                                @if (sleep.AsksPosition && choosingPosition == child.Id)
-                                {
-                                    <span role="group" aria-label="@Words.Of("How is {0} lying?", child.Name)" class="positions">
-                                        @foreach (var position in Enum.GetValues<SleepPosition>())
-                                        {
-                                            <button type="button" aria-label="@Words.Of("{0} is {1}", child.Name, ReportWords.Position(position))"
-                                                    @onclick="() => RecordSleepCheck(child, position)">@char.ToUpperInvariant(ReportWords.Position(position)[0])@ReportWords.Position(position)[1..]</button>
-                                        }
-                                        <button type="button" class="secondary" @onclick="() => choosingPosition = null">@Words.Of("Cancel")</button>
-                                    </span>
-                                }
-                                else
-                                {
-                                    <button type="button" aria-label="@Words.Of("Sleep check for {0}", child.Name)" data-testid="sleep-check-button"
-                                            @onclick="() => StartSleepCheck(child, sleep.AsksPosition)">@Words.Of("Sleep check")</button>
-                                }
-                            }
-                            @if (state.ReportIsOpen(child.Id))
-                            {
-                                <button type="button" class="secondary" aria-label="@Words.Of("Log an incident for {0}", child.Name)" aria-expanded="@(incidentFor == child.Id ? "true" : "false")"
-                                        data-testid="incident-button" @onclick="() => ToggleIncident(child.Id)">@Words.Of("Incident")</button>
-                                <button type="button" class="secondary" aria-label="@Words.Of("Medication for {0}", child.Name)" aria-expanded="@(medicationFor == child.Id ? "true" : "false")"
-                                        data-testid="medication-button" @onclick="() => ToggleMedication(child.Id)">@Words.Of("Medication")</button>
-                            }
-                            @{
-                                var unread = state.Day.UnreadMessages.GetValueOrDefault(child.Id);
-                            }
-                            <button type="button" class="@(unread > 0 ? "messages-button unread" : "messages-button secondary")"
-                                    aria-label="@(unread > 0 ? Words.Of("Messages for {0} ({1} new)", child.Name, unread) : Words.Of("Messages for {0}", child.Name))"
-                                    aria-expanded="@(messagesFor == child.Id ? "true" : "false")"
-                                    data-testid="messages-button"
-                                    @onclick="() => ToggleMessages(child.Id)"><svg class="envelope" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 2h20v14H2zM2 3l10 7 10-7" /></svg>@(unread > 0 ? $" {unread}" : "")</button>
+            @if (rows.Count == 0)
+            {
+                <p data-testid="no-children">@Words.Of("No children belong to {0}.", room.Name)</p>
+            }
+            else
+            {
+                @* It stays on top while the list moves, but not over an open plan, whose first lines matter most. *@
+                <div class="@($"group-actions{(planFor is null ? "" : " still")}{(selected.Count == 0 ? " none" : "")}")" data-testid="group-actions">
+                    <span data-testid="selected-count">@Words.Of("{0} selected", selected.Count)</span>
+                    <button type="button" disabled="@(selected.Count == 0)" @onclick="() => CheckInSelected(room)">@Words.Of("Check in selected")</button>
+                    @if (rows.Any(r => r.Child.MayLeaveFor(LeavingFor.School) is not null))
+                    {
+                        @* Alberta plan, task 18: the children who go to school leave together. *@
+                        <button type="button" class="secondary" disabled="@(selected.Count == 0)" data-testid="selected-left-for-school"
+                                @onclick="() => SelectedLeftForSchool(room)">@Words.Of("Selected left for school")</button>
+                    }
+                    <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(bulkReport ? "true" : "false")"
+                            @onclick="() => bulkReport = !bulkReport">@Words.Of("Add to the report of selected")</button>
+                    <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(photoForm ? "true" : "false")"
+                            @onclick="() => TogglePhotoForm()">@Words.Of("Add a photo of selected")</button>
+                    <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(observationForm ? "true" : "false")"
+                            @onclick="ToggleObservationForm">@Words.Of("Log an observation of selected")</button>
+                    <div class="with-field">
+                        <div class="field">
+                            <label for="absent-reason">@Words.Of("Reason for absence (optional)")</label>
+                            <input id="absent-reason" @bind="absentReason" maxlength="200" />
                         </div>
-                        @if (expected.Text is not null || expected.Said.Count > 0)
-                        {
-                            <ul class="child-notices">
-                                @if (expected.Text is { } text)
-                                {
-                                    <li class="@(expected.ShouldAsk ? "expected ask" : "expected")" data-testid="child-expected">@text</li>
-                                }
-                                @foreach (var notice in expected.Said)
-                                {
-                                    <li @key="notice.Id" data-testid="child-notice">
-                                        <strong>@NoticeWords.Today(notice, state.Day.Date).</strong> @NoticeWords.More(notice)
-                                        <span class="muted">@NoticeWords.Source(notice, state.Day.Date, state.TimeZone)</span>
-                                    </li>
-                                }
-                            </ul>
-                        }
-                        @if (planFor == child.Id && state.Day.PlanOf(child.Id) is { } plan)
-                        {
-                            <PlanPanel @key="planOpened" Child="child" Plan="plan" Today="state.Day.Date" Reader="PlanReader" TakesFocus="planFromList"
-                                       OnRead="() => ReadPlanAsync(plan, child)" OnClose="() => planFor = null" />
-                        }
-                        @if (followingUp == child.Id && expected.CanFollowUp)
-                        {
-                            <FollowUpPanel Child="child" State="state" IsHere="row.IsPresent" OnSave="notice => SaveNoticeAsync(notice, child)"
-                                           OnCancel="() => followingUp = null" />
-                        }
-                        @if (checkingOut == child.Id && row.IsPresent)
-                        {
-                            <CheckOutPanel Child="child" LocalNow="state.LocalTime(now)" OnRelease="person => Release(child, person)"
-                                           OnLeave="leavesFor => Leave(child, leavesFor)" OnCancel="() => checkingOut = null" />
-                        }
-                        @if (messagesFor == child.Id)
-                        {
-                            <MessagesPanel Child="child" Zone="state.TimeZone" Day="state.Day" OnClose="() => messagesFor = null" />
-                        }
-                        @if (incidentFor == child.Id && state.ReportIsOpen(child.Id))
-                        {
-                            <IncidentForm Child="child" State="state" RoomName="@room.Name" OnSave="incident => SaveIncidentAsync(incident, child)"
-                                          OnCancel="() => incidentFor = null" />
-                        }
-                        @if (medicationFor == child.Id && state.ReportIsOpen(child.Id))
-                        {
-                            <MedicationForm Child="child" State="state" OnSave="(dose, medication) => SaveDoseAsync(dose, medication, child)"
-                                            OnCancel="() => medicationFor = null" />
-                        }
-                        @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
-                        {
-                            <ReportPanel State="state" Child="child" Now="now" SleepCheckMinutes="RoomFor(child, room).SleepCheckMinutes" AsksPosition="AgeGroups.IsInfant(RoomFor(child, room).AgeGroup)" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
-                                         OnRemovePhoto="RemovePhotoAsync" />
-                        }
-                    </li>
+                        <button type="button" class="secondary" disabled="@(selected.Count == 0)" @onclick="MarkSelectedAbsent">@Words.Of("Mark selected absent")</button>
+                    </div>
+                    @if (state.Day.Rooms.Count > 1)
+                    {
+                        <div class="with-field">
+                            <div class="field">
+                                <label for="move-to">@Words.Of("Move to")</label>
+                                <select id="move-to" @bind="moveTo">
+                                    <option value="">@Words.Of("Choose a room")</option>
+                                    @foreach (var target in state.Day.Rooms.Where(r => r.Id != room.Id))
+                                    {
+                                        <option value="@target.Id">@target.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <button type="button" class="secondary" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">@Words.Of("Move selected")</button>
+                        </div>
+                    }
+                </div>
+                @if (observationForm && selected.Count > 0)
+                {
+                    var observed = state.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
+                    <ObservationForm Children="observed.Select(r => r.Child).ToList()"
+                                     NotCheckedIn="observed.Where(r => !state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
+                                     Province="@state.Day.Rules.Province"
+                                     Busy="savingObservation" OnSave="draft => SaveObservationAsync(draft, room)" OnCancel="() => observationForm = false" />
                 }
-            </ul>
-        }
-    </section>
+                @if (photoForm && selected.Count > 0)
+                {
+                    var chosen = state.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
+                    <PhotoForm Children="chosen.Where(r => state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
+                               Skipped="chosen.Where(r => !state.ReportIsOpen(r.Child.Id)).Select(r => r.Child).ToList()"
+                               Busy="savingPhoto" OnSave="photo => SavePhotoAsync(photo, room)" OnCancel="() => photoForm = false" />
+                }
+                @if (bulkReport && selected.Count > 0)
+                {
+                    <div class="card">
+                        <ReportEntryForm IdPrefix="bulk" State="state" ForCount="selected.Count" ChildIds="selected"
+                                         OnSave="entry => RecordForSelected(entry, room)" OnCancel="() => bulkReport = false" />
+                    </div>
+                }
+
+                <ul class="child-list">
+                    @foreach (var row in rows)
+                    {
+                        var child = row.Child;
+                        var expected = ChildExpectation.Of(state, child, row.Presence, state.LocalTime(now));
+                        var checkboxId = $"select-{child.Id:N}";
+                        var isHere = row.IsPresent && row.Presence!.RoomId == room.Id;
+                        <li class="@(isHere ? "child-row here" : "child-row")" data-testid="child-row">
+                            @* The picture selects the child too: it is a larger target than the box. *@
+                            <label class="pick" for="@checkboxId">
+                                <input type="checkbox" id="@checkboxId" checked="@selected.Contains(child.Id)"
+                                       aria-label="@Words.Of("Select {0}", child.Name)" @onchange="e => Toggle(child.Id, e)" />
+                                <Avatar Name="@child.Name" PhotoUrl="@child.PhotoUrl" />
+                            </label>
+                            <div class="child-who">
+                                <span class="child-name" data-testid="child-name">@child.Name</span>
+                                <div class="child-now">
+                                    <span class="child-status" data-testid="child-status">@StatusText(row, room, expected)</span>
+                                    <SavingNote Entry="row.Pending" Now="now" Description="@(row.Pending is null ? null : Describe(row.Pending))" />
+                                </div>
+                                <HealthBadges Badges="child.Badges" />
+                                @if (state.Day.PlanOf(child.Id) is not null)
+                                {
+                                    @* Beside the allergy, where staff look when something happens. *@
+                                    <button type="button" class="plan-button secondary" aria-label="@Words.Of("Plan for {0}", child.Name)" aria-expanded="@(planFor == child.Id ? "true" : "false")"
+                                            data-testid="plan-button" @onclick="() => TogglePlan(child.Id)">@Words.Of("[child] Plan")</button>
+                                }
+                                <PickupFlags Names="child.MayNotPickUp" />
+                                <NoPhotosFlag Show="child.NoPhotos" />
+                            </div>
+                            <div class="child-buttons">
+                                @if (!row.IsPresent)
+                                {
+                                    <button type="button" aria-label="@Words.Of("Check in {0}", child.Name)" @onclick="() => CheckIn(child, room)">@Words.Of("Check in")</button>
+                                }
+                                else if (row.Presence!.RoomId == room.Id)
+                                {
+                                    <button type="button" class="secondary" aria-label="@Words.Of("Check out {0}", child.Name)" aria-expanded="@(checkingOut == child.Id ? "true" : "false")"
+                                            @onclick="() => ToggleCheckOut(child.Id)">@Words.Of("Check out")</button>
+                                }
+                                @if (expected.CanFollowUp)
+                                {
+                                    @* Gaps in the plan, task 2: nobody said why the child isn't here, or still is. *@
+                                    <button type="button" class="@(expected.ShouldAsk ? "follow-up-button secondary ask" : "follow-up-button secondary")" aria-label="@Words.Of("Find out about {0}", child.Name)"
+                                            aria-expanded="@(followingUp == child.Id ? "true" : "false")" data-testid="follow-up-button" @onclick="() => ToggleFollowUp(child.Id)">@Words.Of("Find out")</button>
+                                }
+                                @if (state.ReportIsOpen(child.Id))
+                                {
+                                    <button type="button" class="secondary" aria-label="@Words.Of("Report for {0}", child.Name)" aria-expanded="@(reportFor == child.Id ? "true" : "false")"
+                                            @onclick="() => ToggleReport(child.Id)">@Words.Of("Report")</button>
+                                }
+                                @if (SleepCheckFor(child, room) is { } sleep)
+                                {
+                                    @* Milestone 1.6, task 3: a sleeping child's next check, and the button to record one. *@
+                                    <span class="@(sleep.Due.IsLate ? "sleep-check late" : "sleep-check")" data-testid="sleep-check-due" role="@(sleep.Due.IsLate ? "alert" : null)">
+                                        @(sleep.Due.IsLate ? Words.Of("Sleep check late: was due at {0}", LocalTimeText(sleep.Due.DueAtUtc)) : Words.Of("Sleep check due at {0}", LocalTimeText(sleep.Due.DueAtUtc)))
+                                    </span>
+                                    @if (state.ReportFor(child.Id).LastOrDefault(e => e.Kind == ReportEntryKind.SleepCheck) is { } lastCheck)
+                                    {
+                                        @* The check just made, until the store confirms it, as for any other entry. *@
+                                        <SavingNote Entry="state.PendingReport(lastCheck.Id)" Now="now"
+                                                    Description="@Words.Of("{0}: {1}", child.Name, ReportWords.Describe(lastCheck, state.TimeZone).TrimEnd('.'))" />
+                                    }
+                                    @if (sleep.AsksPosition && choosingPosition == child.Id)
+                                    {
+                                        <span role="group" aria-label="@Words.Of("How is {0} lying?", child.Name)" class="positions">
+                                            @foreach (var position in Enum.GetValues<SleepPosition>())
+                                            {
+                                                <button type="button" aria-label="@Words.Of("{0} is {1}", child.Name, ReportWords.Position(position))"
+                                                        @onclick="() => RecordSleepCheck(child, position)">@char.ToUpperInvariant(ReportWords.Position(position)[0])@ReportWords.Position(position)[1..]</button>
+                                            }
+                                            <button type="button" class="secondary" @onclick="() => choosingPosition = null">@Words.Of("Cancel")</button>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" aria-label="@Words.Of("Sleep check for {0}", child.Name)" data-testid="sleep-check-button"
+                                                @onclick="() => StartSleepCheck(child, sleep.AsksPosition)">@Words.Of("Sleep check")</button>
+                                    }
+                                }
+                                @if (state.ReportIsOpen(child.Id))
+                                {
+                                    <button type="button" class="secondary" aria-label="@Words.Of("Log an incident for {0}", child.Name)" aria-expanded="@(incidentFor == child.Id ? "true" : "false")"
+                                            data-testid="incident-button" @onclick="() => ToggleIncident(child.Id)">@Words.Of("Incident")</button>
+                                    <button type="button" class="secondary" aria-label="@Words.Of("Medication for {0}", child.Name)" aria-expanded="@(medicationFor == child.Id ? "true" : "false")"
+                                            data-testid="medication-button" @onclick="() => ToggleMedication(child.Id)">@Words.Of("Medication")</button>
+                                }
+                                @{
+                                    var unread = state.Day.UnreadMessages.GetValueOrDefault(child.Id);
+                                }
+                                <button type="button" class="@(unread > 0 ? "messages-button secondary unread" : "messages-button secondary")"
+                                        aria-label="@(unread > 0 ? Words.Of("Messages for {0} ({1} new)", child.Name, unread) : Words.Of("Messages for {0}", child.Name))"
+                                        aria-expanded="@(messagesFor == child.Id ? "true" : "false")"
+                                        data-testid="messages-button"
+                                        @onclick="() => ToggleMessages(child.Id)"><svg class="envelope" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 2h20v14H2zM2 3l10 7 10-7" /></svg>@if (unread > 0) {<span class="count">@unread</span>}</button>
+                            </div>
+                            @if (expected.Text is not null || expected.Said.Count > 0)
+                            {
+                                <ul class="child-notices">
+                                    @if (expected.Text is { } text)
+                                    {
+                                        <li class="@(expected.ShouldAsk ? "expected ask" : "expected")" data-testid="child-expected">@text</li>
+                                    }
+                                    @foreach (var notice in expected.Said)
+                                    {
+                                        <li @key="notice.Id" data-testid="child-notice">
+                                            <strong>@NoticeWords.Today(notice, state.Day.Date).</strong> @NoticeWords.More(notice)
+                                            <span class="muted">@NoticeWords.Source(notice, state.Day.Date, state.TimeZone)</span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            @if (planFor == child.Id && state.Day.PlanOf(child.Id) is { } plan)
+                            {
+                                <PlanPanel @key="planOpened" Child="child" Plan="plan" Today="state.Day.Date" Reader="PlanReader" TakesFocus="planFromList"
+                                           OnRead="() => ReadPlanAsync(plan, child)" OnClose="() => planFor = null" />
+                            }
+                            @if (followingUp == child.Id && expected.CanFollowUp)
+                            {
+                                <FollowUpPanel Child="child" State="state" IsHere="row.IsPresent" OnSave="notice => SaveNoticeAsync(notice, child)"
+                                               OnCancel="() => followingUp = null" />
+                            }
+                            @if (checkingOut == child.Id && row.IsPresent)
+                            {
+                                <CheckOutPanel Child="child" LocalNow="state.LocalTime(now)" OnRelease="person => Release(child, person)"
+                                               OnLeave="leavesFor => Leave(child, leavesFor)" OnCancel="() => checkingOut = null" />
+                            }
+                            @if (messagesFor == child.Id)
+                            {
+                                <MessagesPanel Child="child" Zone="state.TimeZone" Day="state.Day" OnClose="() => messagesFor = null" />
+                            }
+                            @if (incidentFor == child.Id && state.ReportIsOpen(child.Id))
+                            {
+                                <IncidentForm Child="child" State="state" RoomName="@room.Name" OnSave="incident => SaveIncidentAsync(incident, child)"
+                                              OnCancel="() => incidentFor = null" />
+                            }
+                            @if (medicationFor == child.Id && state.ReportIsOpen(child.Id))
+                            {
+                                <MedicationForm Child="child" State="state" OnSave="(dose, medication) => SaveDoseAsync(dose, medication, child)"
+                                                OnCancel="() => medicationFor = null" />
+                            }
+                            @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
+                            {
+                                <ReportPanel State="state" Child="child" Now="now" SleepCheckMinutes="RoomFor(child, room).SleepCheckMinutes" AsksPosition="AgeGroups.IsInfant(RoomFor(child, room).AgeGroup)" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
+                                             OnRemovePhoto="RemovePhotoAsync" />
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
 }
 
 @code {
@@ -582,11 +613,11 @@ else
     }
 
     private RenderFragment EmergencyButton =>
-        @<button type="button" class="emergency-button" aria-expanded="@(emergencyRecords ? "true" : "false")" data-testid="emergency-button"
+        @<button type="button" class="emergency-button secondary" aria-expanded="@(emergencyRecords ? "true" : "false")" data-testid="emergency-button"
                  @onclick="() => emergencyRecords = !emergencyRecords">@Words.Of("Emergency records")</button>;
 
     private RenderFragment AllergiesButton =>
-        @<button type="button" class="allergies-button" aria-expanded="@(allergies ? "true" : "false")" data-testid="allergies-button"
+        @<button type="button" class="secondary" aria-expanded="@(allergies ? "true" : "false")" data-testid="allergies-button"
                  @onclick="() => allergies = !allergies">@Words.Of("Allergies")</button>;
 
     /// <summary>The first day the screen shows, with the entries the device kept still to send.</summary>

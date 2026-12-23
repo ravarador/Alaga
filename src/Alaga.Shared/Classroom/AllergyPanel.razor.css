@@ -1,22 +1,5 @@
-.allergies {
-    border: 2px solid var(--warn-line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0 0 1rem;
-    background: var(--panel);
-}
-
-.allergies h3 {
-    margin: 0 0 0.5rem;
-    overflow-wrap: anywhere;
-}
-
-.as-of {
-    margin: 0.25rem 0 0;
-    color: var(--sub);
-}
-
 ul {
+    max-width: none;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -26,7 +9,7 @@ li {
     display: grid;
     grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
     gap: 0.25rem 1rem;
-    padding: 0.4rem 0;
+    padding: 0.5rem 0;
     border-top: 1px solid var(--line);
     overflow-wrap: anywhere;
 }
@@ -38,15 +21,6 @@ li {
 .items {
     display: grid;
     gap: 0.15rem;
-}
-
-.severe {
-    color: var(--bad);
-    font-weight: 700;
-}
-
-button {
-    margin-top: 0.75rem;
 }
 
 @media (max-width: 34rem) {

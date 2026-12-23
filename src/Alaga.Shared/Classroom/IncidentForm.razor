@@ -8,7 +8,7 @@
    sends it and the form waits for the answer, keeping what was typed if it doesn't go. The report
    keeps one id while it is retried, so sending twice stores it once. *@
 
-<section class="incident-form" data-testid="incident-form" aria-label="@Words.Of("Incident report for {0}", Child.Name)">
+<section class="panel" data-testid="incident-form" aria-label="@Words.Of("Incident report for {0}", Child.Name)">
     <h4>@Words.Of("Incident report for {0}", Child.Name)</h4>
     @if (Logged.Count > 0)
     {
@@ -49,7 +49,7 @@
         <textarea id="@Id("first-aid")" rows="2" @bind="firstAid" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
     </div>
 
-    <div class="field">
+    <div class="field wide">
         <label for="@Id("told")">@Words.Of("Who at the centre was told (for example, the director)")</label>
         <input id="@Id("told")" @bind="whoWasTold" maxlength="@IncidentRules.MaxWhoWasToldLength" disabled="@busy" />
     </div>

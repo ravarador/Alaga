@@ -9,7 +9,7 @@
    keeps one id while it is sent again, so sending twice stores it once.
    Letting someone who isn't on the pickup list take the child isn't done here: a director does that. *@
 
-<section class="follow-up" data-testid="follow-up" aria-label="@Title">
+<section class="panel" data-testid="follow-up" aria-label="@Title">
     <h4>@Title</h4>
 
     @if (People.Count == 0)
@@ -18,22 +18,22 @@
     }
     else
     {
-        <ul class="people">
+        <ul class="rows">
             @foreach (var person in People)
             {
                 <li data-testid="follow-up-person">
-                    <strong>@person.Name</strong> <span class="muted">@person.Relationship</span>
+                    <span><strong>@person.Name</strong> <span class="muted">@person.Relationship</span></span>
                     <span class="phone">@(string.IsNullOrWhiteSpace(person.Phone) ? Words.Of("No phone number on file") : person.Phone)</span>
                 </li>
             }
         </ul>
     }
 
-    <fieldset disabled="@busy">
+    <fieldset class="radios" disabled="@busy">
         <legend>@Words.Of("What did you find out?")</legend>
         @foreach (var choice in Choices)
         {
-            <label class="choice">
+            <label class="choice check">
                 <input type="radio" name="@Id("what")" checked="@(kind == choice)" @onchange="() => Choose(choice)" />
                 @Text(choice)
             </label>

@@ -1,86 +1,79 @@
-.check-out {
-    flex-basis: 100%;
-    border: 2px solid var(--blue-line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0.5rem 0;
-    background: var(--panel);
-}
-
-.check-out h3 {
-    margin: 0 0 0.5rem;
-}
-
 .pickup-restricted,
-.pickup-alert.blocked {
-    border: 2px solid var(--bad-line);
-    background: var(--bad-bg);
-    color: var(--bad);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0.5rem 0;
+.pickup-alert {
+    margin-bottom: 0.75rem;
+    padding: 0.875rem 1rem;
 }
 
-.pickup-alert {
-    border: 2px solid var(--warn-line);
-    background: var(--warn-bg);
-    color: var(--warn);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0.5rem 0;
+.pickup-restricted {
+    color: #7f1717;
+    font-weight: 400;
+}
+
+/* Someone has come who may never be given the child. */
+.pickup-alert.blocked {
+    max-width: 48rem;
+    padding: 1.125rem 1.25rem;
+    border-radius: var(--round-note);
+    background: #b91c1c;
+    color: #fff;
+    font-size: 1.125rem;
     font-weight: 600;
 }
 
 .pickup-list {
-    list-style: none;
-    padding: 0;
+    display: grid;
+    gap: 0.625rem;
+    max-width: 48rem;
     margin: 0 0 0.75rem;
+    padding: 0;
+    list-style: none;
 }
 
 .pickup-person {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem 1rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid var(--line);
+    gap: 0.6rem 0.75rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.8125rem;
 }
 
-.pickup-person .who {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    min-width: 12rem;
+.pickup-person.may-not {
+    border-color: var(--bad-line);
+    background: #fff7f7;
 }
 
-.pickup-person .name {
-    font-weight: 600;
-    font-size: 1.15rem;
+.who {
+    display: grid;
+    flex: 1 1 12.5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
-.pickup-person .relationship,
-.pickup-person .phone {
-    color: var(--sub);
-}
-
-.pickup-person .check-id {
-    color: var(--warn);
-}
-
-.pickup-person.may .pickup-status {
-    color: var(--ok);
-    font-weight: 600;
-}
-
-.pickup-person.may-not .pickup-status {
-    color: var(--bad);
+.name {
+    font-size: 1.0625rem;
     font-weight: 700;
 }
 
-.pickup-person.not-listed .pickup-status {
+.relationship,
+.phone {
+    color: var(--sub);
+}
+
+.pickup-status {
     color: var(--warn);
 }
 
-.pickup-person button {
-    margin-left: auto;
+.check-id {
+    color: var(--warn);
+}
+
+.may .pickup-status {
+    color: var(--ok);
+}
+
+.may-not .pickup-status {
+    color: var(--bad);
+    font-weight: 600;
 }

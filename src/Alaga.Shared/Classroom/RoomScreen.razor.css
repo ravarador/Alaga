@@ -2,291 +2,532 @@
 .room-tabs {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
+    gap: 0.375rem;
+    padding: 0.625rem 0.875rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
 }
 
 .room-tab {
     display: inline-flex;
+    flex: 1 0 auto;
     align-items: center;
+    justify-content: center;
     gap: 0.6rem;
-    border: 2px solid var(--line2);
-    border-radius: var(--round);
-    background: var(--panel);
+    min-height: 2.875rem;
+    padding: 0.3rem 0.9rem;
+    border: 0;
+    background: var(--soft);
     color: var(--ink);
-    font-weight: normal;
 }
 
-.room-tab[aria-pressed=true] {
-    border-color: var(--blue-line);
-    background: var(--blue-bg);
-    font-weight: 600;
-}
-
-.room-tab.over {
-    border-color: var(--bad-line);
-}
-
-.room-tab.over .room-count {
-    background: var(--bad);
-    color: #fff;
+.room-tab:hover {
+    background: var(--chip);
 }
 
 .room-count {
-    min-width: 1.6rem;
-    padding: 0 0.4rem;
-    border-radius: 999px;
-    background: var(--chip);
+    min-width: 1.65rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.75rem;
+    background: #dbe3ec;
+    font-size: 0.9rem;
     text-align: center;
 }
 
-/* Alberta plan, task 8: opens what staff take outside in an emergency. */
-.emergency-button {
-    margin: 0 0.5rem 1rem 0;
-    border: 2px solid var(--bad-line);
-    border-radius: var(--round);
-    background: var(--panel);
-    color: var(--bad);
-    font-weight: 600;
+.room-tab.over {
+    background: #fbdcdc;
+    color: #8c1a1a;
 }
 
-/* Gaps in the plan, task 10: opens the whole centre's allergies and food restrictions. */
-.allergies-button {
-    margin: 0 0.5rem 1rem 0;
-    border: 2px solid var(--warn-line);
-    border-radius: var(--round);
-    background: var(--panel);
-    color: var(--warn);
-    font-weight: 600;
+.room-tab.over .room-count {
+    background: #c62828;
+    color: #fff;
 }
 
-/* Gaps in the plan, task 7: what the centre's calendar has for the room. */
+.room-tab[aria-pressed=true] {
+    background: var(--ink);
+    color: #fff;
+}
+
+.room-tab[aria-pressed=true] .room-count {
+    background: #3b4456;
+}
+
+.room-tab.over[aria-pressed=true] {
+    background: #a51d1d;
+}
+
+.room-tab.over[aria-pressed=true] .room-count {
+    background: #7c1212;
+}
+
+/* What is open is marked on the button that opened it. */
+button[aria-expanded=true] {
+    border-color: var(--brand);
+    background: var(--brand-bg);
+    color: var(--brand-d);
+}
+
+.room {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    max-width: 78rem;
+    margin: 0 auto;
+    padding: 1rem;
+}
+
+.room > * {
+    max-width: none;
+    margin: 0;
+}
+
 .calendar-today,
 .calendar-coming {
-    margin: 0 0 1rem;
     overflow-wrap: anywhere;
 }
 
-.calendar-today {
-    border-radius: var(--round-note);
-    padding: 0.8rem 1rem;
-    background: var(--warn-bg);
-    font-weight: 600;
+/* What staff take along or look up opens under its button, as wide as the room. */
+.room-ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
 }
 
-.calendar-coming {
+.room-ways ::deep > section {
+    flex: 1 1 100%;
+    order: 1;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+}
+
+/* Found at a glance when it matters. */
+.emergency-button {
+    color: var(--bad);
+}
+
+.refused {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+}
+
+/* ---------- the ratio ---------- */
+
+.ratio {
+    display: grid;
+    padding: 1.125rem 1.25rem;
+    border: 1px solid var(--ok-line);
+    border-radius: 1rem;
+    background: #e5f5ea;
+}
+
+.ratio.full {
+    border-color: var(--warn-line);
+    background: var(--warn-bg);
+}
+
+.ratio.over {
+    border-color: #b91c1c;
+    background: #b91c1c;
+    color: #fff;
+}
+
+.ratio > * {
+    margin: 0;
+}
+
+.ratio h2 {
+    font-size: 1.875rem;
+}
+
+.ratio-summary {
+    margin-top: 0.25rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.ratio-rule,
+.ratio-note {
+    margin-top: 0.25rem;
     color: var(--sub);
 }
 
-/* Gaps in the plan, task 5: opens the room's outings, and who may go. */
-.outings-button {
-    margin: 0 0 1rem;
-    border: 2px solid var(--brand);
-    border-radius: var(--round);
-    background: var(--panel);
-    color: var(--brand-d);
+.ratio.over :is(.ratio-rule, .ratio-note) {
+    color: #ffe3e3;
+}
+
+.ratio-ok,
+.ratio-full {
+    margin-top: 0.75rem;
+    font: 700 1.2rem/1.3 var(--disp);
+}
+
+.ratio-ok {
+    color: #0d5730;
+}
+
+.ratio-ok::before {
+    content: "\2713\00a0\00a0";
+}
+
+.ratio-full {
+    color: #713604;
+}
+
+.ratio-warning {
+    margin-top: 0.75rem;
     font-weight: 600;
 }
 
-/* Gaps in the plan, task 6: a child's plan, beside their allergy, and the plans the person holding the tablet hasn't read. */
+.ratio-warning strong {
+    font: 800 1.45rem/1.2 var(--disp);
+}
+
+.ratio-warning p {
+    margin: 0.35rem 0 0;
+}
+
+.ratio-offline {
+    margin-top: 0.75rem;
+    padding: 0.6rem 0.875rem;
+    border: 1px solid var(--warn-line);
+    border-radius: var(--round-note);
+    background: var(--warn-bg);
+    color: #6d3305;
+    font-weight: 600;
+}
+
+/* Where there is room, how it stands is across from the numbers. */
+@media (min-width: 44rem) {
+    .ratio {
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+        column-gap: 1.25rem;
+    }
+
+    .ratio > * {
+        grid-column: 1;
+    }
+
+    .ratio > :is(.ratio-ok, .ratio-full, .ratio-warning) {
+        grid-row: 1 / span 3;
+        grid-column: 2;
+        align-self: center;
+        margin-top: 0;
+    }
+
+    .ratio > :is(.ratio-offline, .ratio-note) {
+        grid-column: 1 / -1;
+    }
+}
+
+/* ---------- the staff ---------- */
+
+.room-staff,
+.children {
+    border-radius: 1rem;
+}
+
+.room-staff h3,
+.children h3 {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+}
+
+.room-staff ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    max-width: none;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.room-staff li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.625rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+}
+
+/* A field with the button that uses it. */
+.sign-in,
+.with-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.625rem;
+    max-width: none;
+}
+
+.sign-in > *,
+.with-field > * {
+    margin: 0;
+}
+
+.sign-in .field,
+.with-field .field {
+    flex: 0 1 18rem;
+}
+
+/* ---------- the children ---------- */
+
+/* It stays on top while the list moves, where there is room for it. */
+.group-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+    margin: 0 0 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--round-note);
+    background: var(--soft);
+}
+
+.group-actions > span {
+    display: grid;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-right: 0.25rem;
+    font-weight: 700;
+}
+
+.group-actions .with-field {
+    flex: 1 1 22rem;
+}
+
+.group-actions .with-field .field {
+    flex: 1 1 10rem;
+}
+
+/* With nobody selected there is nothing to do here yet. */
+.group-actions.none > :not(span) {
+    display: none;
+}
+
+@media (min-width: 45rem) and (min-height: 40rem) {
+    .group-actions:not(.none, .still) {
+        position: sticky;
+        top: 0.5rem;
+        z-index: 2;
+        box-shadow: 0 0 0 0.5rem var(--panel);
+    }
+}
+
+.children ::deep > .card {
+    max-width: none;
+    margin: 0 0 0.75rem;
+}
+
+.children ::deep > .card > * {
+    max-width: 48rem;
+}
+
+.child-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
+    align-items: start;
+    gap: 0.75rem;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.child-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.95rem;
+    background: var(--soft);
+}
+
+.child-row.here {
+    background: var(--panel);
+}
+
+/* Something is open about this child: their card is as wide as the list. */
+.child-row:has(> .panel) {
+    grid-column: 1 / -1;
+    border-color: var(--brand);
+    background: var(--panel);
+    box-shadow: 0 0 0 1px var(--brand);
+}
+
+.child-row > :not(.pick, .child-who),
+.child-row ::deep > .panel {
+    grid-column: 1 / -1;
+}
+
+.pick {
+    display: flex;
+    align-items: center;
+    align-self: start;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+}
+
+.pick input {
+    width: 1.4rem;
+    height: 1.4rem;
+    margin: 0;
+}
+
+.child-row:not(.here) .pick ::deep .avatar {
+    opacity: 0.65;
+}
+
+/* The name, where the child is, and what to know about them. */
+.child-who {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    gap: 0.3rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.child-name,
+.child-now {
+    flex: 1 0 100%;
+}
+
+.child-name {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+/* "Saving…" stands beside it, so that nothing under it moves while a finger is on its way there. */
+.child-now {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.6rem;
+    margin-top: -0.2rem;
+}
+
+.child-status {
+    color: var(--sub);
+    font-size: 0.925rem;
+}
+
+/* Gaps in the plan, task 6: a child's plan, beside their allergy. */
 .plan-button {
-    border: 2px solid var(--bad-line);
-    border-radius: var(--round);
-    background: var(--panel);
+    padding: 0.3rem 0.9rem;
+    border-color: var(--bad-line);
     color: var(--bad);
-    font-weight: 600;
 }
 
+.child-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.child-buttons button {
+    padding: 0.4rem 0.8rem;
+    font-size: 0.95rem;
+}
+
+.follow-up-button.ask:not([aria-expanded=true]) {
+    border-color: #d9a441;
+    color: #713604;
+}
+
+.count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    margin-left: 0.45rem;
+    padding: 0 0.35rem;
+    border-radius: 0.7rem;
+    background: #c62828;
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* Gaps in the plan, task 6: the plans the person holding the tablet hasn't read. */
 .plans-to-read {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 0.75rem;
-    margin: 0.75rem 0;
-    padding: 0.9rem 1.1rem;
-    border: 2px solid var(--warn-line);
-    border-radius: var(--round);
-    background: var(--warn-bg);
-    color: var(--warn);
-}
-
-.ratio {
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin-bottom: 1rem;
-}
-
-.ratio h2 {
-    margin: 0 0 0.25rem;
-}
-
-.ratio-summary {
-    font-size: 1.15rem;
-    font-weight: 600;
-    margin: 0.25rem 0;
-}
-
-.ratio-rule,
-.ratio-note,
-.muted {
-    color: var(--sub);
-}
-
-.ratio-warning,
-.refused,
-.load-error {
-    border: 2px solid var(--bad-line);
-    background: var(--bad-bg);
-    color: var(--bad);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0.5rem 0;
-}
-
-.ratio-warning p {
-    margin: 0.25rem 0 0;
-}
-
-.refused {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.ratio-full {
-    color: var(--warn);
-    font-weight: 600;
-}
-
-.ratio-ok {
-    color: var(--ok);
-    font-weight: 600;
-}
-
-.room-staff ul,
-.child-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-.room-staff li,
-.child-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-    padding: 0.5rem 0;
-    border-bottom: 1px solid var(--line);
-}
-
-.sign-in,
-.group-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-    margin: 0.75rem 0;
-}
-
-.group-actions {
-    position: sticky;
-    top: 0;
-    background: var(--soft);
-    padding: 0.5rem;
-    border-radius: var(--round);
-    z-index: 1;
-}
-
-.group-actions.still {
-    position: static;
-}
-
-input[type=checkbox] {
-    width: 1.6rem;
-    height: 1.6rem;
-}
-
-.child-name {
-    font-weight: 600;
-    font-size: 1.1rem;
-}
-
-.child-status {
-    color: var(--sub);
-}
-
-.child-row.here .child-status {
-    color: var(--ok);
-}
-
-/* What to do about a child, beside their name, or under it when there's no room. */
-.child-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.5rem 0.75rem;
-    margin-left: auto;
-}
-
-.room-message {
+    max-width: none;
+    margin: 0 0 0.75rem;
     font-weight: 600;
 }
 
 /* Gaps in the plan, task 2: what the family said about today, and a child who should have come or gone by now. */
 .child-notices {
-    flex-basis: 100%;
-    list-style: none;
+    display: grid;
+    justify-items: start;
+    gap: 0.3rem;
+    max-width: none;
     margin: 0;
-    padding: 0 0 0 2.35rem;
+    padding: 0;
+    font-size: 0.95rem;
+    list-style: none;
 }
 
-.child-notices li {
-    padding: 0.1rem 0;
-}
-
-.child-notices .expected {
+.expected {
     color: var(--sub);
 }
 
-.child-notices .expected.ask {
-    display: inline-block;
-    padding: 0.15rem 0.5rem;
-    border: 2px solid var(--warn-line);
-    border-radius: 0.5rem;
-    background: var(--warn-bg);
-    color: var(--warn);
+.expected.ask {
+    padding: 0.2rem 0.65rem;
+    border-radius: var(--round-note);
+    background: #fbe6c8;
+    color: #713604;
     font-weight: 600;
 }
 
 /* Milestone 1.6, task 3: a sleeping child's next check; a late one stands out. */
 .sleep-check {
-    font-size: 0.9rem;
-    color: var(--sub);
+    padding: 0.1rem 0.6rem;
+    border-radius: 0.75rem;
+    background: var(--blue-bg);
+    color: #234a9f;
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.45;
 }
 
 .sleep-check.late {
-    padding: 0.15rem 0.5rem;
-    border: 2px solid var(--bad-line);
-    border-radius: 0.5rem;
-    background: var(--bad-bg);
-    color: var(--bad);
-    font-weight: 600;
+    background: #fbdcdc;
+    color: #8c1a1a;
 }
 
+/* How the child lies: the answer is the check. */
 .positions {
-    display: inline-flex;
+    display: flex;
+    flex: 1 1 100%;
     flex-wrap: wrap;
-    gap: 0.35rem;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    border-radius: var(--round-note);
+    background: var(--blue-bg);
 }
 
 /* Drawn: Android's letters show the character for an envelope only a few pixels wide. */
 .envelope {
-    width: 1.5rem;
-    height: 1.125rem;
+    width: 1.4rem;
+    height: 1.05rem;
     vertical-align: -0.15rem;
     fill: none;
     stroke: currentColor;

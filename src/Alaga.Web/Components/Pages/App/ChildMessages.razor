@@ -21,10 +21,10 @@
         <ol class="conversation">
             @foreach (var m in messages)
             {
-                <li class="@(m.FromFamily ? "from-family" : "from-centre")" data-testid="office-message">
+                <li class="@(m.FromFamily ? null : "mine")" data-testid="office-message">
                     <strong>@m.SenderName@(m.FromFamily ? " " + L["(family)"] : "")</strong>
                     <span class="muted">@Alaga.Shared.DisplayTime.Format(m.SentAtUtc, Zone)</span>
-                    <p>@m.Text</p>
+                    <p class="multiline">@m.Text</p>
                 </li>
             }
         </ol>

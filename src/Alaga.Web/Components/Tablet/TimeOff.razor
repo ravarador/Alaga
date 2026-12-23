@@ -6,63 +6,65 @@
    their PIN asks for days off and sees what was decided. Each request carries an id made when the
    form is shown, so a request sent twice is recorded once. *@
 
-<details class="time-off" data-testid="time-off" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
+<details data-testid="time-off" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
     <summary>@L["Time off"]@(Summary)</summary>
-    @if (mine is null)
-    {
-        <p class="muted">@L["Loading your time off…"]</p>
-    }
-    else
-    {
-        @if (mine.Requests.Count == 0)
+    <div>
+        @if (mine is null)
         {
-            <p class="muted" data-testid="time-off-none">@L["You haven't asked for any time off to come."]</p>
+            <p class="muted">@L["Loading your time off…"]</p>
         }
         else
         {
-            <ul class="time-off-list">
-                @foreach (var request in mine.Requests)
-                {
-                    <li data-testid="time-off-request">
-                        <span data-testid="time-off-days">@request.Days</span>@L[":"]
-                        <span class="state @request.State.ToString().ToLowerInvariant()" data-testid="time-off-state">@TimeOffRules.StateText(request.State)</span>
-                        @if (request.Note is { } note)
-                        {
-                            <span class="muted"> (@note)</span>
-                        }
-                    </li>
-                }
-            </ul>
+            @if (mine.Requests.Count == 0)
+            {
+                <p class="muted" data-testid="time-off-none">@L["You haven't asked for any time off to come."]</p>
+            }
+            else
+            {
+                <ul class="days-off">
+                    @foreach (var request in mine.Requests)
+                    {
+                        <li data-testid="time-off-request">
+                            <span data-testid="time-off-days">@request.Days</span>@L[":"]
+                            <span class="@StateClass(request.State)" data-testid="time-off-state">@TimeOffRules.StateText(request.State)</span>
+                            @if (request.Note is { } note)
+                            {
+                                <span class="muted"> (@note)</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            <form data-testid="time-off-form" @onsubmit="AskAsync">
+                <div class="field">
+                    <label for="first-day-off">@L["First day off"]</label>
+                    <input id="first-day-off" type="date" @bind="firstDay" min="@mine.Today.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="field">
+                    <label for="last-day-off">@L["Last day off"]</label>
+                    <input id="last-day-off" type="date" @bind="lastDay" min="@mine.Today.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="field wide">
+                    <label for="time-off-note">@L["Note for the director (optional)"]</label>
+                    <input id="time-off-note" type="text" @bind="note" maxlength="@TimeOffRequest.MaxNoteLength" />
+                </div>
+                <button type="submit" disabled="@busy">@L["Ask for time off"]</button>
+            </form>
+            @if (problems.Count > 0)
+            {
+                <ul class="error" role="alert" data-testid="time-off-problems">
+                    @foreach (var problem in problems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            }
+            @if (message is not null)
+            {
+                <p class="notice" role="status" data-testid="time-off-message">@message</p>
+            }
         }
-        <form class="time-off-form" data-testid="time-off-form" @onsubmit="AskAsync">
-            <label>
-                @L["First day off"]
-                <input type="date" @bind="firstDay" min="@mine.Today.ToString("yyyy-MM-dd")" />
-            </label>
-            <label>
-                @L["Last day off"]
-                <input type="date" @bind="lastDay" min="@mine.Today.ToString("yyyy-MM-dd")" />
-            </label>
-            <label class="note">
-                @L["Note for the director (optional)"]
-                <input type="text" @bind="note" maxlength="@TimeOffRequest.MaxNoteLength" />
-            </label>
-            <button type="submit" disabled="@busy">@L["Ask for time off"]</button>
-        </form>
-        @if (problems.Count > 0)
-        {
-            <ul class="problems" role="alert" data-testid="time-off-problems">
-                @foreach (var problem in problems)
-                {
-                    <li>@problem</li>
-                }
-            </ul>
-        }
-        @if (message is not null)
-        {
-            <p class="time-off-message" role="status" data-testid="time-off-message">@message</p>
-        }
-    }
+    </div>
 </details>
 
 @code {
@@ -78,6 +80,13 @@
     private string Summary => mine?.Requests.Count(r => r.State == TimeOffState.Requested) is int waiting and > 0
         ? " " + L["({0} waiting)", waiting]
         : "";
+
+    private static string? StateClass(TimeOffState state) => state switch
+    {
+        TimeOffState.Approved => "green",
+        TimeOffState.Declined => "red",
+        _ => null,
+    };
 
     protected override async Task OnInitializedAsync() => mine = await TimeOffData.MineAsync();
 

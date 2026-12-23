@@ -13,7 +13,7 @@
 
 <PageTitle>@L["Accept your invitation"] · @Product.Name</PageTitle>
 
-<AccountPage>
+<SignedOutPage>
     <h1>@L["Welcome to {0}", Product.Name]</h1>
 
     @if (Email is null || Code is null)
@@ -44,7 +44,7 @@
             <button type="submit">@L["Choose password and sign in"]</button>
         </EditForm>
     }
-</AccountPage>
+</SignedOutPage>
 
 @code {
     private List<string> problems = [];

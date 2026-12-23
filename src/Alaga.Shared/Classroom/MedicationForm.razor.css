@@ -1,60 +1,6 @@
-.medication-form {
-    flex-basis: 100%;
-    border: 2px solid var(--brand);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0.5rem 0;
-    background: var(--panel);
-    display: grid;
-    gap: 0.4rem;
-}
-
-.medication-form h4 {
-    margin: 0;
-}
-
-.given {
-    margin: 0;
-    padding-left: 1.2rem;
-}
-
-.when {
-    font-weight: 600;
-    margin-right: 0.4rem;
-}
-
-input,
-textarea {
-    width: 100%;
-}
-
-input[type=time] {
-    width: auto;
-}
-
-/* Touch-sized, as the other classroom panels. */
-fieldset {
-    border: 0;
-    margin: 0;
+/* What the guardian wrote, and the doses given, stand under the name. */
+.authorization > :not(.check) {
+    margin: 0 0 0.35rem 1.925rem;
     padding: 0;
-    display: grid;
-    gap: 0.5rem;
-}
-
-.authorization {
-    display: grid;
-    gap: 0.2rem;
-}
-
-.choice {
-    display: flex;
-    gap: 0.6rem;
-    align-items: center;
-    min-height: 2.75rem;
-}
-
-.choice input {
-    width: 1.5rem;
-    height: 1.5rem;
-    flex: none;
+    list-style: none;
 }

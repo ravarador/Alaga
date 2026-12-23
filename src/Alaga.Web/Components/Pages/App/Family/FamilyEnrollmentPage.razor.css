@@ -1,9 +1,3 @@
-::deep form {
-    display: grid;
-    gap: 1rem;
-    max-width: 48rem;
-}
-
 .question {
     margin: 0.75rem 0 0.2rem;
     font-weight: 600;

@@ -1,68 +1,16 @@
-.offer {
-    max-width: 34rem;
-    margin: 0 auto;
-    padding: 2.5rem 1rem 3rem;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: var(--ink);
-    line-height: 1.45;
+dl {
+    margin-bottom: 1.25rem;
 }
 
-.offer h1 {
-    margin: 0 0 0.75rem;
-    font-size: 1.75rem;
-}
-
-.offer .details {
+.answers {
     display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.25rem 1rem;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    background: var(--soft);
-}
-
-.offer dt {
-    font-weight: 600;
-}
-
-.offer dd {
-    margin: 0;
-}
-
-.offer .answers {
-    display: flex;
-    flex-direction: column;
     gap: 0.75rem;
+    justify-items: start;
+    margin-top: 1.25rem;
 }
 
-.offer button {
-    font: inherit;
-    font-weight: 600;
-    min-height: 2.75rem;
-    padding: 0.75rem 1rem;
-    border: 0;
-    border-radius: var(--round-note);
-    background: var(--brand);
-    color: #fff;
-    cursor: pointer;
-}
-
-.offer button.secondary {
-    background: var(--panel);
-    color: var(--brand-d);
-    border: 1px solid var(--brand);
-}
-
-.offer .error {
-    color: var(--bad);
-    background: var(--bad-bg);
-    border: 1px solid var(--bad-line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-}
-
-.language {
-    display: flex;
-    justify-content: flex-end;
+@media (max-width: 34rem) {
+    .answers {
+        justify-items: stretch;
+    }
 }

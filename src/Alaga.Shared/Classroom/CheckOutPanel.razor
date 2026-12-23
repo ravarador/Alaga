@@ -9,12 +9,12 @@
    Gaps in the plan, task 2: someone a parent named for today only is on the list too, first, with who
    named them. Staff don't know them, so the panel says to check their photo ID. *@
 
-<section class="check-out" aria-label="@Words.Of("Check out {0}", Child.Name)" data-testid="check-out">
+<section class="panel" aria-label="@Words.Of("Check out {0}", Child.Name)" data-testid="check-out">
     <h3>@Words.Of("Check out {0}", Child.Name)</h3>
 
     @foreach (var restricted in Child.PickupList.Where(p => p.Status == PickupStatus.MayNotPickUp))
     {
-        <div class="pickup-restricted" role="note" data-testid="pickup-restricted">
+        <div class="pickup-restricted error" role="note" data-testid="pickup-restricted">
             <span aria-hidden="true">⛔ </span><strong>@Words.Of("Never release {0} to {1}", Child.Name, restricted.Name)</strong>
             (@restricted.Relationship).@(string.IsNullOrWhiteSpace(restricted.Note) ? "" : $" {restricted.Note}")
         </div>
@@ -22,7 +22,7 @@
 
     @if (alert is not null)
     {
-        <div class="@(alertIsBlock ? "pickup-alert blocked" : "pickup-alert")" role="alert" data-testid="pickup-alert">@alert</div>
+        <div class="@(alertIsBlock ? "pickup-alert blocked" : "pickup-alert warning")" role="alert" data-testid="pickup-alert">@alert</div>
     }
 
     @if (Child.Leaving is { Count: > 0 } leaving)
@@ -49,7 +49,7 @@
 
     @if (Child.PickupList.All(p => p.Status != PickupStatus.MayPickUp))
     {
-        <p class="no-pickup" data-testid="no-pickup">
+        <p class="warning" data-testid="no-pickup">
             @(Child.Leaving is { Count: > 0 }
                 ? Words.Of("No one is on {0}'s pickup list, so don't give {0} to anyone until a director or a guardian confirms who may.", Child.Name)
                 : Words.Of("No one is on {0}'s pickup list. Don't release {0} until a director or a guardian confirms who may.", Child.Name))
@@ -63,7 +63,7 @@
             @foreach (var person in Child.PickupList)
             {
                 <li class="@($"pickup-person {Css(person.Status)}")" data-testid="pickup-person">
-                    <Avatar Name="@person.Name" PhotoUrl="@person.PhotoUrl" Size="large" />
+                    <Avatar Name="@person.Name" PhotoUrl="@person.PhotoUrl" Size="@(person.PhotoUrl is null ? "small" : "large")" />
                     <div class="who">
                         <span class="name" data-testid="pickup-name">@person.Name</span>
                         <span class="relationship">@person.Relationship</span>

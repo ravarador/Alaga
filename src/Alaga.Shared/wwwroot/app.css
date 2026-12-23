@@ -43,6 +43,7 @@
     --ink: #101828;
     --sub: #475467;
     --panel: #fff;
+    --page: #eef1f5;
     --soft: #f4f7f9;
     --chip: #e8edf3;
     --line: #dde3eb;
@@ -411,7 +412,7 @@ passkey-submit {
     margin-bottom: 0.3rem;
 }
 
-:where(form, fieldset, div, section):where(:has(> .field)) > :where(h2, h3) {
+:where(form, fieldset, div, section):where(:has(> .field)) > :where(h2, h3, h4) {
     margin-bottom: 0.6rem;
 }
 
@@ -486,6 +487,10 @@ passkey-submit {
     padding-left: 2rem;
 }
 
+:where(.notice, .error, .warning) > :where(p, ul) {
+    margin-bottom: 0.25rem;
+}
+
 /* ---------- cards, tables and what folds away ---------- */
 
 :where(.card) {
@@ -511,6 +516,10 @@ passkey-submit {
 }
 
 /* A group of fields in a card has its name inside, as a heading: one that floats isn't drawn on the border. */
+:where(fieldset.card) {
+    margin-bottom: 1.25rem;
+}
+
 :where(fieldset.card) > :where(legend) {
     float: left;
     width: 100%;
@@ -1114,6 +1123,40 @@ progress::-moz-progress-bar {
     white-space: pre-wrap;
 }
 
+/* A conversation: what the one who reads it wrote stands at the right, what was answered at the left. */
+:where(.conversation) {
+    display: grid;
+    gap: 0.6rem;
+    max-width: 48rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+:where(.conversation > li) {
+    justify-self: start;
+    max-width: min(88%, 36rem);
+    padding: 0.55rem 0.9rem 0.65rem;
+    border-radius: 0.95rem 0.95rem 0.95rem 0.25rem;
+    background: var(--chip);
+    overflow-wrap: anywhere;
+}
+
+:where(.conversation > li.mine) {
+    justify-self: end;
+    border-radius: 0.95rem 0.95rem 0.25rem;
+    background: var(--brand-bg);
+}
+
+:where(.conversation .muted) {
+    margin-left: 0.4rem;
+    font-size: 0.875rem;
+}
+
+:where(.conversation p) {
+    margin: 0.15rem 0 0;
+}
+
 /* Words to notice. What is wrong or right is in the words, never only in the colour. */
 :where(.red, .amber, .green) {
     font-weight: 600;
@@ -1199,7 +1242,7 @@ progress::-moz-progress-bar {
     margin-top: 0;
 }
 
-:where(.card, .to-check) > :where(:last-child) {
+:where(.card, .to-check, .notice, .error, .warning) > :where(:last-child) {
     margin-bottom: 0;
 }
 
@@ -1212,6 +1255,296 @@ progress::-moz-progress-bar {
     main fieldset {
         min-width: 0;
     }
+}
+
+/* ---------- a classroom tablet: the website's pages and the app's screens ---------- */
+
+/* Its lock screen, in the middle of the screen: who is holding it, and their PIN. Large targets, for a finger. */
+:where(.lock) {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    min-height: 100dvh;
+    padding: 3.25rem 1.25rem 2.5rem;
+    background: var(--page);
+    text-align: center;
+}
+
+:where(.lock > main) {
+    width: min(100%, 40rem);
+}
+
+:where(.lock h1) {
+    margin-bottom: 0.25rem;
+    font-size: 2rem;
+}
+
+:where(.lock :is(.notice, .warning, .error)) {
+    width: fit-content;
+    margin-inline: auto;
+}
+
+:where(.lock form) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    max-width: none;
+}
+
+:where(.lock .field, .lock form > button) {
+    justify-self: center;
+    width: min(100%, 20rem);
+}
+
+:where(.lock form > button) {
+    min-height: 3.25rem;
+}
+
+:where(.lock input[type=password]) {
+    min-height: 3.25rem;
+    font-size: 1.35rem;
+    letter-spacing: 0.3em;
+    text-align: center;
+}
+
+/* Two people to a row on a phone, four where there is room. */
+:where(.faces) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    width: 100%;
+}
+
+@media (min-width: 40rem) {
+    :where(.faces) {
+        grid-template-columns: repeat(auto-fit, 9.25rem);
+        justify-content: center;
+    }
+}
+
+:where(.faces > legend) {
+    margin: 0.5rem auto 0.75rem;
+    font: 800 1.2rem/1.2 var(--disp);
+    letter-spacing: -0.01em;
+}
+
+:where(.face) {
+    position: relative;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    min-height: 7.25rem;
+    padding: 1rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--panel);
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+:where(.face:only-of-type) {
+    grid-column: 1 / -1;
+}
+
+:where(.face:hover) {
+    border-color: var(--brand);
+}
+
+:where(.face:has(:checked)) {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 1px var(--brand);
+}
+
+:where(.face > input) {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    margin: 0;
+}
+
+/* A name with its initials in a circle. They are drawn from an attribute and not read aloud, so the words are only the name. */
+:where([data-initials]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 600;
+}
+
+[data-initials]::before {
+    content: attr(data-initials);
+    content: attr(data-initials) / "";
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: #d5e1fa;
+    color: #24479a;
+    font: 700 0.8rem/1 var(--disp);
+}
+
+:where(.face > [data-initials]) {
+    flex-direction: column;
+}
+
+.face > [data-initials]::before {
+    width: 3.375rem;
+    height: 3.375rem;
+    background: #c5e6e1;
+    color: #0a514b;
+    font-size: 1.2rem;
+}
+
+:where(.lock .actions) {
+    justify-content: center;
+    margin: 1.75rem 0 0;
+}
+
+/* What hangs at the door for parents. */
+:where(.door-screen) {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 1.75rem;
+    min-height: 100dvh;
+    padding: 1.5rem;
+}
+
+:where(.door-screen > p) {
+    margin: 0;
+}
+
+:where(.tablet) {
+    min-height: 100dvh;
+    background: var(--page);
+}
+
+/* Over the room: who unlocked it, and what they do for themselves. */
+:where(.tablet-bar) {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.75rem 1.125rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+}
+
+:where(.tablet-bar > :first-child) {
+    margin-right: auto;
+}
+
+:where(.tablet-bar > div > *, .tablet-bar > section > p) {
+    margin: 0;
+}
+
+:where(.tablet-bar h1) {
+    font: 700 1.0625rem/1.4 var(--text);
+    letter-spacing: 0;
+}
+
+:where(.tablet-bar .muted) {
+    font-size: 0.875rem;
+}
+
+:where(.tablet-bar :is(button, a.button)) {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.95rem;
+}
+
+/* What unfolds there lies over the room. */
+:where(.tablet-bar summary) {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--line2);
+    border-radius: 0.6875rem;
+    color: var(--ink);
+    font-size: 0.95rem;
+}
+
+:where(.tablet-bar details[open] > summary) {
+    border-color: var(--brand);
+    background: var(--brand-bg);
+    color: var(--brand-d);
+}
+
+:where(.tablet-bar details > div) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    position: absolute;
+    z-index: 3;
+    top: calc(100% + 0.4rem);
+    right: 1rem;
+    width: min(36rem, 100% - 2rem);
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+}
+
+:where(.tablet-bar details > div > *) {
+    margin: 0;
+}
+
+/* On a phone the name, the clock and the buttons are one under the other. */
+@media (max-width: 40rem) {
+    :where(.tablet-bar) {
+        justify-content: flex-start;
+    }
+
+    :where(.tablet-bar > :first-child) {
+        flex: 1 1 100%;
+    }
+}
+
+/* What opens about a child, inside their card. The line over it is as wide as the card, whatever is under it. */
+:where(.panel) {
+    margin: 0;
+    padding-top: 0.9rem;
+}
+
+.panel::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0.8rem;
+    margin-top: -0.9rem;
+    border-top: 1px solid var(--line);
+}
+
+:where(.panel > :is(h3, h4)) {
+    margin: 0 0 0.6rem;
+    font-size: 1.1rem;
+}
+
+:where(.panel > :last-child) {
+    margin-bottom: 0;
+}
+
+/* The name of a part, and across from it what closes it. */
+:where(.panel-head) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.6rem;
+}
+
+:where(.panel-head > :is(h2, h3, h4)) {
+    min-width: 0;
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+:where(.panel-head > button) {
+    flex: none;
 }
 
 /* ---------- a live page that isn't awake yet ---------- */

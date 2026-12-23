@@ -9,7 +9,7 @@
    (docs/design/phase-1-spike.md, section 3), so the room screen sends the dose and the form waits
    for the answer. The dose keeps one id while it is sent again, so sending twice stores it once. *@
 
-<section class="medication-form" data-testid="medication-form" aria-label="@Words.Of("Medication for {0}", Child.Name)">
+<section class="panel" data-testid="medication-form" aria-label="@Words.Of("Medication for {0}", Child.Name)">
     <h4>@Words.Of("Medication for {0}", Child.Name)</h4>
     @if (Authorizations.Count == 0)
     {
@@ -26,7 +26,7 @@
             {
                 var given = State.Day.Doses.Where(d => d.AuthorizationId == m.Id).ToList();
                 <div class="authorization" data-testid="medication-authorization">
-                    <label class="choice">
+                    <label class="check">
                         <input type="radio" name="@Id("which")" value="@m.Id" checked="@(chosen == m.Id)" @onchange="() => chosen = m.Id" disabled="@busy" />
                         <span><strong>@m.Medication</strong>@Words.Of(": {0} at {1}", m.Amount, MedicationRules.TimesText(m.Times))</span>
                     </label>
@@ -36,7 +36,7 @@
                     }
                     @if (given.Count > 0)
                     {
-                        <ul class="given" data-testid="doses-today">
+                        <ul class="green" data-testid="doses-today">
                             @foreach (var dose in given)
                             {
                                 <li data-testid="dose-today">@(dose.RecordedBy is null

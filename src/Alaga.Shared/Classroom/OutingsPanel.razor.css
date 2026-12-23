@@ -1,61 +1,38 @@
-.outings {
-    border: 2px solid var(--brand);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0.75rem 0;
-    background: var(--panel);
-}
-
-.outings h3 {
-    margin: 0 0 0.5rem;
-}
-
-.as-of,
-.muted {
-    color: var(--sub);
-}
-
-.as-of,
-.take {
-    margin: 0.25rem 0 0;
-}
-
 .take {
     font-weight: 600;
 }
 
 article {
-    margin-top: 0.75rem;
-    padding: 0.75rem 0;
+    padding: 0.9rem 0 0;
     border-top: 1px solid var(--line);
 }
 
-.today {
-    padding: 0.1rem 0.6rem;
-    border-radius: 1rem;
-    background: var(--brand);
-    color: #fff;
-    font-size: 0.95rem;
+article + article {
+    margin-top: 0.75rem;
+}
+
+h4 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+    margin: 0;
+    font-size: 1.1rem;
 }
 
 h5 {
-    margin: 0.5rem 0 0.25rem;
+    margin: 0.75rem 0 0.25rem;
     font-size: 1rem;
-    color: var(--ok);
-}
-
-h5.stays,
-h5.takes {
-    color: var(--bad);
 }
 
 .plans {
+    max-width: none;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.plans li {
+.plans li + li {
     margin-top: 0.35rem;
 }
 
@@ -67,48 +44,18 @@ h5.takes {
 /* Names side by side on a tablet, one under the other on a phone. */
 .names {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     gap: 0.25rem 1.5rem;
+    max-width: none;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
 details {
-    margin-top: 0.75rem;
-}
-
-summary {
-    padding: 0.4rem 0;
-}
-
-dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.25rem 1rem;
-    margin: 0.25rem 0 0;
-}
-
-dt {
-    font-weight: 600;
-    color: var(--sub);
+    margin-top: 0.4rem;
 }
 
 dd {
-    margin: 0;
     white-space: pre-line;
-}
-
-@media (max-width: 45rem) {
-    dl {
-        display: block;
-    }
-
-    dd {
-        margin-bottom: 0.5rem;
-    }
-}
-
-button {
-    margin-top: 0.5rem;
 }

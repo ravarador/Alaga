@@ -8876,6 +8876,9 @@
   <data name="Reports go to families at {0} each day, {1}." xml:space="preserve">
     <value>Les rapports partent aux familles à {0} chaque jour, {1}.</value>
   </data>
+  <data name="Request ID: {0}" xml:space="preserve">
+    <value>Numéro de la requête : {0}</value>
+  </data>
   <data name="Reset your password" xml:space="preserve">
     <value>Réinitialiser votre mot de passe</value>
   </data>

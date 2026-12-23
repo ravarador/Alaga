@@ -1,47 +1,19 @@
-.waitlist {
-    max-width: 34rem;
-    margin: 0 auto;
-    padding: 2.5rem 1rem 3rem;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: var(--ink);
-    line-height: 1.45;
+.muted {
+    margin-bottom: 0.25rem;
 }
 
-.waitlist h1 {
-    margin: 0 0 0.75rem;
-    font-size: 1.75rem;
-}
-
-.waitlist h2 {
-    font-size: 1.15rem;
-    margin: 1.5rem 0 0.5rem;
-}
-
-.waitlist .asked {
-    color: var(--sub);
-}
-
-.waitlist .place {
-    font-size: 1.2rem;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
+/* What they came for: the place in large. */
+.place {
+    margin: 1rem 0;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--brand-line);
     border-radius: var(--round);
-    background: var(--soft);
+    background: var(--brand-bg);
+    font-size: 1.1rem;
 }
 
-.waitlist .policy-text {
-    white-space: pre-line;
-}
-
-.waitlist .error {
-    color: var(--bad);
-    background: var(--bad-bg);
-    border: 1px solid var(--bad-line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-}
-
-.language {
-    display: flex;
-    justify-content: flex-end;
+.place strong {
+    display: block;
+    font: 800 2.25rem/1.15 var(--disp);
+    letter-spacing: -0.02em;
 }

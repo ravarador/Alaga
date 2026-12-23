@@ -1,33 +1,17 @@
-.plan {
-    flex-basis: 100%;
-    border: 2px solid var(--bad-line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0.5rem 0;
-    background: var(--panel);
-}
-
 /* When the screen goes to it, it goes to the top, with as much of the plan below it as fits. */
 .plan h4 {
-    margin: 0 0 0.5rem;
-    font-size: 1.15rem;
     scroll-margin: 1rem 0 calc(100vh - 4rem);
 }
 
-dl {
-    display: grid;
-    grid-template-columns: 11rem minmax(0, 1fr);
-    gap: 0.4rem 1rem;
-    margin: 0.5rem 0;
+.plan h4:focus {
+    outline: none;
 }
 
-dt {
-    font-weight: 600;
-    color: var(--sub);
+dl {
+    max-width: none;
 }
 
 dd {
-    margin: 0;
     white-space: pre-line;
 }
 
@@ -36,25 +20,14 @@ dd {
     font-size: 1.15rem;
 }
 
-/* One under the other on a phone. */
-@media (max-width: 40rem) {
-    dl {
-        display: block;
-    }
-
-    dd {
-        margin-bottom: 0.5rem;
-    }
-}
-
 .first .calls {
     white-space: normal;
 }
 
 .people {
-    list-style: none;
     margin: 0;
     padding: 0;
+    list-style: none;
 }
 
 .phone {
@@ -62,18 +35,6 @@ dd {
     white-space: nowrap;
 }
 
-.warning.expired {
-    border-color: var(--bad-line);
-    background: var(--bad-bg);
-    color: var(--bad);
-}
-
-.actions {
-    margin-top: 0.75rem;
-}
-
 .read {
     margin: 0;
-    color: var(--ok);
-    font-weight: 600;
 }

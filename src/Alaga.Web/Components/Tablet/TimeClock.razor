@@ -19,7 +19,7 @@
         <div class="clock-buttons">
             @foreach (var kind in TimeClockRules.Next(clock.Status.State))
             {
-                <button type="button" @onclick="() => PunchAsync(kind)" disabled="@busy">@TimeClockRules.Button(kind)</button>
+                <button type="button" class="secondary" @onclick="() => PunchAsync(kind)" disabled="@busy">@TimeClockRules.Button(kind)</button>
             }
         </div>
         @if (message is not null)
@@ -30,12 +30,14 @@
         {
             <details data-testid="time-clock-today">
                 <summary>@L["Today ({0})", clock.Today.Count]</summary>
-                <ul>
-                    @foreach (var punch in clock.Today)
-                    {
-                        <li data-testid="time-clock-punch">@L["{0} at {1}", TimeClockRules.Describe(punch.Kind), TimeClockRules.At(punch.AtUtc, Zone, Today)]</li>
-                    }
-                </ul>
+                <div>
+                    <ul>
+                        @foreach (var punch in clock.Today)
+                        {
+                            <li data-testid="time-clock-punch">@L["{0} at {1}", TimeClockRules.Describe(punch.Kind), TimeClockRules.At(punch.AtUtc, Zone, Today)]</li>
+                        }
+                    </ul>
+                </div>
             </details>
         }
     }

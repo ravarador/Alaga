@@ -1830,15 +1830,15 @@ public class RoomScreenTests : BunitContext
         {
             var screen = Render<RoomScreen>();
             screen.Find("[data-testid=emergency-button]").Click();
-            var texts = screen.FindAll("[data-testid=emergency-button], #emergency-heading, [data-testid=emergency-numbers] li, [data-testid=emergency-as-of], [data-testid=emergency-group], [data-testid=emergency-panel] > button")
+            var texts = screen.FindAll("[data-testid=emergency-button], #emergency-heading, [data-testid=emergency-numbers] li, [data-testid=emergency-as-of], [data-testid=emergency-group], [data-testid=emergency-panel] button")
                 .Select(e => Squash(e.TextContent, keepSpaces: true)).ToList();
             return (texts, EmergencyLines(screen.FindAll("[data-testid=emergency-record]")[1]).ToList());
         });
 
         Assert.Equal(
             [
-                "Dossiers d'urgence", "Dossiers d'urgence : Busy Bees", "Ambulance, pompiers ou police 911", "Centre antipoison 1-800-332-1414", "Tels que cette tablette les avait à 9 h 00.",
-                "Dans la salle en ce moment (0)", "Pas dans la salle en ce moment (7)", "Fermer",
+                "Dossiers d'urgence", "Dossiers d'urgence : Busy Bees", "Fermer", "Ambulance, pompiers ou police 911", "Centre antipoison 1-800-332-1414", "Tels que cette tablette les avait à 9 h 00.",
+                "Dans la salle en ce moment (0)", "Pas dans la salle en ce moment (7)",
             ],
             top);
         Assert.Equal(

@@ -1,103 +1,65 @@
-.report-panel {
-    flex-basis: 100%;
-    border: 2px solid var(--ok-line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0.5rem 0;
-    background: var(--panel);
-}
-
-.report-panel h4 {
-    margin: 0 0 0.5rem;
-}
-
-.report-entries {
-    list-style: none;
+/* An entry: when, what and by whom, and what can be done with it. On a phone its buttons are under it. */
+.report-entries,
+.report-photos {
+    max-width: none;
     margin: 0 0 0.75rem;
     padding: 0;
+    list-style: none;
 }
 
-.report-entries li {
+.report-entries li,
+.report-photos > li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.4rem 0;
-    border-bottom: 1px solid var(--line);
+    gap: 0.5rem 0.625rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid var(--line);
 }
 
 .report-time {
-    font-weight: 600;
-    min-width: 5.5rem;
+    flex: 0 0 4.75rem;
+    color: var(--sub);
+}
+
+.report-what {
+    display: grid;
+    flex: 1 1 10rem;
+    justify-items: start;
+    gap: 0.15rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .report-text {
-    flex: 1 1 12rem;
-}
-
-.report-panel-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.report-photos {
-    list-style: none;
-    margin: 0 0 0.75rem;
-    padding: 0;
-    display: grid;
-    gap: 0.5rem;
-}
-
-.report-photos li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.report-photos img {
-    width: 9rem;
-    height: 9rem;
-    object-fit: cover;
-    border-radius: 0.4rem;
-}
-
-.not-shared {
-    padding: 0.1rem 0.5rem;
-    border: 1px solid var(--plum-line);
-    border-radius: 0.5rem;
-    background: var(--plum-bg);
-    color: var(--plum);
-    font-size: 0.85rem;
-}
-
-.photo-reactions {
-    list-style: none;
-    padding: 0;
-    margin: 0.2rem 0 0;
-    flex-basis: 100%;
-    display: grid;
-    gap: 0.2rem;
-}
-
-/* Milestone 1.6, task 3: a sleep check made late. */
-.late {
-    color: var(--bad);
     font-weight: 600;
 }
 
-.sleep-correction {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    flex-basis: 100%;
+.report-what .muted {
+    font-size: 0.925rem;
 }
 
-.sleep-correction input {
-    flex: 1 1 16rem;
-    min-height: 2.75rem;
-    font-size: 1rem;
-    padding: 0.4rem 0.6rem;
+/* What opens about an entry. */
+.report-more {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: none;
+    padding: 0.875rem 1rem;
+    border-radius: var(--round-note);
+    background: var(--soft);
+}
+
+.report-photos img {
+    width: 7.5rem;
+    height: 7.5rem;
+    border-radius: 0.75rem;
+    object-fit: cover;
+}
+
+.photo-reactions {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0.2rem 0 0;
+    padding: 0;
+    list-style: none;
 }

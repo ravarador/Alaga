@@ -1,56 +1,6 @@
-.messages-panel {
-    flex-basis: 100%;
-    border: 2px solid var(--blue-line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    margin: 0.5rem 0;
-    background: var(--panel);
-    display: grid;
-    gap: 0.4rem;
-}
-
-.messages-panel h4 {
-    margin: 0;
-}
-
+/* A long one scrolls by itself, so the reply stays in sight. */
 .conversation {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.5rem;
+    max-width: none;
     max-height: 22rem;
     overflow-y: auto;
 }
-
-.conversation li {
-    padding: 0.4rem 0.6rem;
-    border-radius: var(--round);
-    max-width: 85%;
-}
-
-.conversation .from-family {
-    background: var(--soft);
-    justify-self: start;
-}
-
-.conversation .from-centre {
-    background: var(--blue-bg);
-    justify-self: end;
-}
-
-.who {
-    font-weight: 600;
-    margin-right: 0.5rem;
-}
-
-.text {
-    margin: 0.2rem 0 0;
-    white-space: pre-wrap;
-}
-
-textarea {
-    width: 100%;
-}
-
-/* Touch-sized, as the other classroom panels. */

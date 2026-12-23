@@ -15,7 +15,7 @@
 
 <PageTitle>Finish creating your organisation · @Product.Name</PageTitle>
 
-<AccountPage>
+<SignedOutPage>
     <h1>Finish creating your organisation</h1>
 
     @if (link.State == SignUpLinkState.Used)
@@ -56,7 +56,7 @@
         else if (signedInEmail is null)
         {
             <p data-testid="sign-up-has-account">You already have a @Product.Name account with @link.Email. Sign in with it, and the organisation is added to your account.</p>
-            <p class="forgot"><a href="/signin?returnUrl=@Uri.EscapeDataString(SignUpService.LinkPath(Token))">Sign in to continue</a></p>
+            <p><a class="button" href="/signin?returnUrl=@Uri.EscapeDataString(SignUpService.LinkPath(Token))">Sign in to continue</a></p>
         }
         else if (!string.Equals(signedInEmail, link.Email, StringComparison.OrdinalIgnoreCase))
         {
@@ -69,7 +69,7 @@
             </EditForm>
         }
     }
-</AccountPage>
+</SignedOutPage>
 
 @code {
     private SignUpLink link = new(SignUpLinkState.NotFound);

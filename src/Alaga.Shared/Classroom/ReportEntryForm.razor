@@ -46,15 +46,15 @@
             <div class="field">
                 <label for="@Id("text")">@Words.Of("Food (optional)")</label>
                 <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+                @if (prefilled is not null && text == prefilled)
+                {
+                    <p class="hint" data-testid="menu-prefilled">@Words.Of("From today's menu.")</p>
+                }
             </div>
-            @if (prefilled is not null && text == prefilled)
-            {
-                <p class="hint" data-testid="menu-prefilled">@Words.Of("From today's menu.")</p>
-            }
             @* Milestone 2.6, task 1: a food that may go against a child's allergy or dietary need. *@
             @foreach (var (name, conflict) in Conflicts())
             {
-                <p class="@(conflict.IsSevere ? "conflict severe" : "conflict")" role="alert" data-testid="menu-conflict-warning">
+                <p class="@(conflict.IsSevere ? "error severe" : "warning")" role="alert" data-testid="menu-conflict-warning">
                     @(conflict.IsSevere
                         ? Words.Of("Check before serving: {0} has a severe {1}, {2} (\"{3}\").", name, Words.Of(conflict.Kind).ToLowerInvariant(), conflict.AlertName, conflict.Word)
                         : Words.Of("Check before serving: {0} has a {1}, {2} (\"{3}\").", name, Words.Of(conflict.Kind).ToLowerInvariant(), conflict.AlertName, conflict.Word))
@@ -144,8 +144,8 @@
         <p class="error" role="alert" data-testid="report-form-error">@error</p>
     }
     @* The families' live screen (decision 2026-12-22): said where it is saved, since it can't be held back. *@
-    <p class="seen" data-testid="report-seen-at-once">@(ForCount > 1 ? Words.Of("Each family sees this as soon as it's saved.") : Words.Of("The family sees this as soon as it's saved."))</p>
-    <div class="report-form-actions">
+    <p class="hint" data-testid="report-seen-at-once">@(ForCount > 1 ? Words.Of("Each family sees this as soon as it's saved.") : Words.Of("The family sees this as soon as it's saved."))</p>
+    <div class="actions">
         <button type="button" @onclick="SaveAsync">@SaveLabel</button>
         <button type="button" class="secondary" @onclick="OnCancel">@Words.Of("Cancel")</button>
     </div>

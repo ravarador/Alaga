@@ -34,7 +34,7 @@ else
             @for (var i = 0; i < conversation.Messages.Count; i++)
             {
                 var m = conversation.Messages[i];
-                <li id="@(i == conversation.Messages.Count - 1 ? "latest" : null)" class="@(m.FromFamily ? "from-family" : null)" data-testid="family-message">
+                <li id="@(i == conversation.Messages.Count - 1 ? "latest" : null)" class="@(m.FromFamily ? "mine" : null)" data-testid="family-message">
                     <strong>@(m.IsMine ? L["You"] : m.FromFamily ? m.SenderName : $"{m.SenderName}, {conversation.CentreName}")</strong>
                     <span class="muted">@Dates.Format(m.At, "MMM d, h:mm tt")</span>
                     <p class="multiline">@m.Text</p>

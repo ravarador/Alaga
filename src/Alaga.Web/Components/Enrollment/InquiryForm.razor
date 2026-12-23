@@ -13,8 +13,7 @@
 
 <PageTitle>@(centre is null ? L["Inquiry"] : L["Ask {0} about a place", centre.Name]) · @Product.Name</PageTitle>
 
-<main class="inquiry">
-    <div class="language"><LanguageSwitch /></div>
+<SignedOutPage Centre="@centre?.Name" IsWide="true">
     @if (centre is null)
     {
         <h1>@L["Inquiry"]</h1>
@@ -32,9 +31,9 @@
 
         @if (centre.WaitlistPolicy is { } policy)
         {
-            <details class="policy" data-testid="inquiry-policy">
+            <details class="card policy" data-testid="inquiry-policy">
                 <summary>@L["How {0} orders its waitlist", centre.Name]</summary>
-                <p class="policy-text">@policy</p>
+                <p class="multiline">@policy</p>
             </details>
         }
 
@@ -52,7 +51,7 @@
         }
 
         <EditForm Model="Input" method="post" OnSubmit="SendAsync" FormName="inquiry" novalidate>
-            <fieldset>
+            <fieldset class="card">
                 <legend>@L["Your child"]</legend>
                 <div class="field">
                     <label for="child-first">@L["First name"]</label>
@@ -68,18 +67,18 @@
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset class="card">
                 <legend>@L["Care you'd like"]</legend>
                 @if (centre.Programs.Count > 0)
                 {
                     <p class="label" id="program-label">@L["Kind of care"]</p>
-                    <div class="programs" role="radiogroup" aria-labelledby="program-label" data-testid="inquiry-programs">
+                    <div role="radiogroup" aria-labelledby="program-label" data-testid="inquiry-programs">
                         <InputRadioGroup @bind-Value="Input.Program">
                             @foreach (var program in centre.Programs)
                             {
-                                <label class="program">
+                                <label class="check">
                                     <InputRadio Value="program" />
-                                    <span><strong>@AgeGroupNames.Program(program)</strong> <span class="about">@WaitlistRules.Describe(program)</span></span>
+                                    <span><strong>@AgeGroupNames.Program(program)</strong> <span class="muted">@WaitlistRules.Describe(program)</span></span>
                                 </label>
                             }
                         </InputRadioGroup>
@@ -90,16 +89,16 @@
                     <InputDate id="start" @bind-Value="Input.WantedStartDate" min="@Today" />
                 </div>
                 <p class="label" id="days-label">@L["Days"]</p>
-                <div class="days" role="group" aria-labelledby="days-label">
-                    <label class="day"><InputCheckbox @bind-Value="Input.Monday" /> @L["Monday"]</label>
-                    <label class="day"><InputCheckbox @bind-Value="Input.Tuesday" /> @L["Tuesday"]</label>
-                    <label class="day"><InputCheckbox @bind-Value="Input.Wednesday" /> @L["Wednesday"]</label>
-                    <label class="day"><InputCheckbox @bind-Value="Input.Thursday" /> @L["Thursday"]</label>
-                    <label class="day"><InputCheckbox @bind-Value="Input.Friday" /> @L["Friday"]</label>
+                <div class="radios" role="group" aria-labelledby="days-label">
+                    <label class="check"><InputCheckbox @bind-Value="Input.Monday" /> @L["Monday"]</label>
+                    <label class="check"><InputCheckbox @bind-Value="Input.Tuesday" /> @L["Tuesday"]</label>
+                    <label class="check"><InputCheckbox @bind-Value="Input.Wednesday" /> @L["Wednesday"]</label>
+                    <label class="check"><InputCheckbox @bind-Value="Input.Thursday" /> @L["Thursday"]</label>
+                    <label class="check"><InputCheckbox @bind-Value="Input.Friday" /> @L["Friday"]</label>
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset class="card">
                 <legend>@L["You"]</legend>
                 <div class="field">
                     <label for="parent-name">@L["Your name"]</label>
@@ -120,14 +119,14 @@
             </fieldset>
 
             @* A field people don't see: a robot that fills in every box fills this one in too. *@
-            <div class="trap" aria-hidden="true">
+            <div class="visually-hidden" aria-hidden="true">
                 <div class="field">
                     <label for="website">@L["Website"]</label>
                     <InputText id="website" @bind-Value="Input.Website" tabindex="-1" autocomplete="off" />
                 </div>
             </div>
 
-            <label class="consent">
+            <label class="check consent">
                 <InputCheckbox @bind-Value="Input.Consent" />
                 @L["{0} may keep these details to contact me about a place, and to put my child on its waitlist.", centre.Name]
             </label>
@@ -135,7 +134,7 @@
             <button type="submit">@L["Send the inquiry"]</button>
         </EditForm>
     }
-</main>
+</SignedOutPage>
 
 @code {
     private InquiryCentre? centre;
