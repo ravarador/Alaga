@@ -279,6 +279,25 @@ public static class CalgaryDemoData
         new(Elena, StaffCredentialKind.VulnerableSectorCheck, 390),
     ];
 
+    /// <summary>A demo training on the centre's policies (gaps in the plan, task 1), with days counted as <see cref="CalgaryStaff"/>'s are.</summary>
+    public sealed record CalgaryTraining(int Number, int DaysAgo, string How, IReadOnlyList<string> PolicyKeys, IReadOnlyList<CalgaryStaff> People)
+    {
+        public Guid Id => CalgaryDemoData.Id(29, Number);
+
+        public Guid PersonId(CalgaryStaff member) => CalgaryDemoData.Id(30, (Number * 100) + member.Number);
+    }
+
+    /// <summary>
+    /// Who was trained on the four policies the licensing handbook names, as <c>TrainingRules</c> calls them:
+    /// everyone at a staff meeting, and Sophie on two of them on her first day. She still has two to do.
+    /// </summary>
+    public static readonly IReadOnlyList<CalgaryTraining> Trainings =
+    [
+        new(1, 90, "Staff meeting, each policy read and discussed", ["child-guidance", "emergencies", "staff-screening", "staff-under-18"],
+            [Priya, Caleb, Tala, Joy, Hannah, Mehdi, Ben, Elena]),
+        new(2, 21, "First day, with Priya", ["child-guidance", "emergencies"], [Sophie]),
+    ];
+
     /// <summary>What an educator is paid an hour from their first day, or since a raise in the middle of last month.</summary>
     public sealed record CalgaryWage(CalgaryStaff Staff, decimal HourlyRate, bool IsSalaried = false, bool IsRaise = false)
     {

@@ -756,6 +756,57 @@ public static class AuditWords
             }
             return (Words.Of("Credential recorded: {0}", currentName ?? Words.Of("a staff member")), credentialDetails);
         }
+        if (entityType == "CentrePolicy")
+        {
+            // Gaps in the plan, task 1: "Policy, for staff training: Sleep supervision", with what the centre said about it.
+            var policyName = Value(changes, "Title", "new") ?? Alaga.Web.Staff.TrainingRules.NameOf(Value(changes, "PolicyKey", "new") ?? "");
+            var policyDetails = new List<string>();
+            if (Value(changes, "IsUsed", "new") != "true")
+            {
+                policyDetails.Add(Value(changes, "Note", "new") is { } why ? Words.Of("Not kept at this centre: {0}", why) : Words.Of("No longer on the list"));
+                return (Words.Of("Policy, for staff training: {0}", policyName), policyDetails);
+            }
+            if (ClaimDay(changes, "ChangedOn") is { } policyChangedOn)
+            {
+                policyDetails.Add(Value(changes, "Note", "new") is { } whatChanged
+                    ? Words.Of("Last changed {0}: {1}", Alaga.Web.Staff.TrainingRules.Day(policyChangedOn), whatChanged)
+                    : Words.Of("Last changed {0}", Alaga.Web.Staff.TrainingRules.Day(policyChangedOn)));
+            }
+            if (ClaimDay(changes, "TrainedSince") is { } trainedSince)
+            {
+                policyDetails.Add(Words.Of("Training counts from {0}", Alaga.Web.Staff.TrainingRules.Day(trainedSince)));
+            }
+            if (int.TryParse(Value(changes, "RepeatMonths", "new"), System.Globalization.CultureInfo.InvariantCulture, out var repeatMonths))
+            {
+                policyDetails.Add(Words.Of("Training again: {0}", Alaga.Web.Staff.TrainingRules.RepeatText(repeatMonths).ToLowerInvariant()));
+            }
+            return (Words.Of("Policy, for staff training: {0}", policyName), policyDetails);
+        }
+        if (entityType == "StaffTraining")
+        {
+            // Gaps in the plan, task 1: "Training on policies recorded: December 22, 2026", with how it was
+            // done and what it was about; or removed, once. Named by its day and its policies.
+            var trainingParts = currentName?.Split('|', 2) ?? [];
+            var trainingDay = trainingParts.Length > 0 ? trainingParts[0] : Words.Of("a day no longer on file");
+            if (action != AuditAction.Added)
+            {
+                return (Words.Of("Training on policies removed: {0}", trainingDay), []);
+            }
+            var trainingDetails = new List<string>();
+            if (Value(changes, "How", "new") is { } howTrained)
+            {
+                trainingDetails.Add(Words.Of("How: {0}", howTrained));
+            }
+            if (trainingParts.Length > 1)
+            {
+                trainingDetails.Add(Words.Of("About: {0}", trainingParts[1]));
+            }
+            return (Words.Of("Training on policies recorded: {0}", trainingDay), trainingDetails);
+        }
+        if (entityType == "StaffTrainingPerson")
+        {
+            return (Words.Of("Trained on policies: {0}", currentName ?? Words.Of("a staff member")), []);
+        }
         if (entityType == "StaffWage")
         {
             // Alberta plan, task 11: "Hourly wage recorded: Grace Mensah", and from when. The amount is
@@ -1641,9 +1692,10 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             names[("MonthlyClaim", c.Id.ToString())] = Alaga.Web.Claims.ClaimCalendar.Name(c.Month);
         }
         await NameBillingAsync(db, batch, names, cancellationToken);
-        // A credential (Milestone 3.3, task 1), a shift (3.4, task 2), a time clock punch (3.4, task 4)
-        // and a wage (Alberta plan, task 11) are named by their staff member.
-        var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift" or "TimePunch" or "TimePunchCorrection" or "StaffWage")
+        // A credential (Milestone 3.3, task 1), a shift (3.4, task 2), a time clock punch (3.4, task 4),
+        // a wage (Alberta plan, task 11) and a person in a training (gaps in the plan, task 1) are named by
+        // their staff member.
+        var credentialStaff = batch.Where(e => e.EntityType is "StaffCredential" or "StaffShift" or "TimePunch" or "TimePunchCorrection" or "StaffWage" or "StaffTrainingPerson")
             .Select(e => (e.EntityType, e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId")))
             .Where(c => c.Staff is not null)
             .ToList();
@@ -1657,6 +1709,20 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 {
                     names[(entityType, entityId)] = staffName;
                 }
+            }
+        }
+        // A training is named by its day and what it was about: "December 22, 2026|Sleep supervision, Fire safety".
+        var trainings = await db.StaffTrainings.Where(t => ids.Contains(t.Id)).Select(t => new { t.Id, t.HeldOn, t.Policies }).ToListAsync(cancellationToken);
+        if (trainings.Count > 0)
+        {
+            var policyKeys = trainings.SelectMany(t => StaffTraining.KeysIn(t.Policies)).Distinct().ToList();
+            var ownPolicies = (await db.CentrePolicies.Where(p => p.Title != null && policyKeys.Contains(p.PolicyKey))
+                    .Select(p => new { p.PolicyKey, p.Title }).Distinct().ToListAsync(cancellationToken))
+                .ToLookup(p => p.PolicyKey, p => p.Title!);
+            foreach (var t in trainings)
+            {
+                var about = StaffTraining.KeysIn(t.Policies).Select(k => ownPolicies[k].FirstOrDefault() ?? Alaga.Web.Staff.TrainingRules.NameOf(k));
+                names[("StaffTraining", t.Id.ToString())] = $"{Alaga.Web.Staff.TrainingRules.Day(t.HeldOn)}|{string.Join(", ", about)}";
             }
         }
         // A time off request (3.4, task 5) is named by its staff member; its decision doesn't say who, so look it up.
@@ -1947,6 +2013,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "ClassroomTablet" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.ClassroomTablets.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "StaffShift" or "TimePunch" or "TimePunchCorrection" => AuditWords.CentreIn(entry.Changes),
+            "CentrePolicy" or "StaffTrainingPerson" => AuditWords.CentreIn(entry.Changes),
+            "StaffTraining" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.StaffTrainings.Where(t => t.Id == id).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "SeriousOccurrence" or "SeriousOccurrenceStep" or "SeriousOccurrenceNotice" => AuditWords.CentreIn(entry.Changes),
             "ReportableIncident" or "ReportableIncidentStep" => AuditWords.CentreIn(entry.Changes),
             "EmergencyRollCall" => AuditWords.CentreIn(entry.Changes)

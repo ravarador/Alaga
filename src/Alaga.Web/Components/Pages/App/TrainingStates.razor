@@ -1,0 +1,14 @@
+@using Alaga.Web.Staff
+
+@* Where one person stands on each of the centre's policies: on the training page and on their own. *@
+
+<ul class="states">
+    @foreach (var state in Person.States)
+    {
+        <li @key="state.Policy.Key" class="@(Person.IsAsked && state.IsToDo ? "to-do" : "")" data-testid="training-state">@L["{0}: {1}", state.Policy.Name, TrainingRules.Text(state)]</li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public PersonTraining Person { get; set; } = null!;
+}

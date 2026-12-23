@@ -1,0 +1,400 @@
+@page "/app/staff/training"
+@attribute [Authorize(Policy = AppAreas.StaffPolicy)]
+@using System.Globalization
+@using Alaga.Data.Entities
+@using Alaga.Web.Staff
+@inject TrainingService Training
+
+@* Gaps in the plan, task 1: who on staff is trained on which of the centre's policies and procedures,
+   what is still to do, and the record for an inspector. The province's list of policies and its rule
+   are in TrainingRules. Managers only, as for the rest of the Staff area. *@
+
+<PageTitle>@L["Training on policies"] · @Product.Name</PageTitle>
+<p><a href="/app/staff">@L["← Staff"]</a></p>
+<h1>@L["Training on policies"]</h1>
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (centres.Count == 0)
+{
+    <p data-testid="training-no-centres">@L["There are no centres you can see staff for."]</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="controls">
+            <label for="training-centre">@L["Centre"]</label>
+            <select id="training-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        </div>
+    }
+    @if (training is { } shown)
+    {
+        <p class="optional" data-testid="training-asks">@TrainingRules.Asks(shown.Province, shown.Today)</p>
+        <p class="@(shown.People.Any(p => p.ToDo.Count > 0) ? "to-do-summary" : "notice")" data-testid="training-summary">@TrainingRules.Text(shown.People)</p>
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="training-status">@status</p>
+        }
+
+        <section aria-labelledby="trained-heading" data-testid="training-people">
+            <h2 id="trained-heading">@L["Who is trained"]</h2>
+            @if (shown.People.Count == 0)
+            {
+                <p>@L["No staff yet."]</p>
+            }
+            <ul class="cards">
+                @foreach (var person in shown.People)
+                {
+                    <li @key="person.StaffId" class="card @(person.ToDo.Count > 0 ? "to-do" : "")" data-testid="training-person">
+                        <span><a href="/app/staff/@person.StaffId">@person.FullName</a>: <span data-testid="training-person-text">@TrainingRules.Text(person)</span></span>
+                        <details>
+                            <summary>@L["Each policy"]</summary>
+                            <TrainingStates Person="@person" />
+                        </details>
+                    </li>
+                }
+            </ul>
+            <p><a href="@TrainingService.RecordUrlOf(shown.CentreId)" download data-testid="training-record">@L["Download the record for an inspector (PDF)"]</a></p>
+        </section>
+
+        @if (shown.People.Count > 0)
+        {
+            <section aria-labelledby="record-training-heading" data-testid="training-form">
+                <h2 id="record-training-heading">@L["Record a training"]</h2>
+                <p class="optional">@L["Everyone you tick was trained on every policy you tick. If somebody was there for part of it, record that as another training."]</p>
+                <div class="form">
+                    <label for="training-day">@L["Day of the training"]</label>
+                    <input id="training-day" type="date" value="@DateText(heldOn)" @onchange="e => heldOn = ParseDate(e.Value)" disabled="@busy" />
+                    <label for="training-how">@L["How it was done"] <span class="optional">@L["(optional)"]</span></label>
+                    <input id="training-how" value="@how" @onchange="e => how = e.Value?.ToString()" maxlength="@StaffTraining.MaxHowLength"
+                           placeholder="@L["For example, a staff meeting: read and discussed"]" disabled="@busy" />
+                </div>
+                <fieldset data-testid="training-who" disabled="@busy">
+                    <legend>@L["Who was trained"]</legend>
+                    <button type="button" class="secondary" @onclick="() => TickAll(who, shown.People.Select(p => p.StaffId))">@L["Tick everyone"]</button>
+                    <div class="choices">
+                        @foreach (var person in shown.People)
+                        {
+                            <label @key="person.StaffId"><input type="checkbox" checked="@who.Contains(person.StaffId)" @onchange="e => Tick(who, person.StaffId, e)" /> @person.FullName</label>
+                        }
+                    </div>
+                </fieldset>
+                <fieldset data-testid="training-what" disabled="@busy">
+                    <legend>@L["What it was about"]</legend>
+                    <button type="button" class="secondary" @onclick="() => TickAll(what, Used.Select(p => p.Key))">@L["Tick every policy"]</button>
+                    <div class="choices">
+                        @foreach (var policy in Used)
+                        {
+                            <label @key="policy.Key"><input type="checkbox" checked="@what.Contains(policy.Key)" @onchange="e => Tick(what, policy.Key, e)" /> @policy.Name</label>
+                        }
+                    </div>
+                </fieldset>
+                @Problems(trainingProblems, "training-problems")
+                <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Record the training"]</button>
+            </section>
+        }
+
+        <section aria-labelledby="policies-heading" data-testid="training-policies">
+            <h2 id="policies-heading">@L["The policies"]</h2>
+            <p class="optional">@L["Alaga keeps no copy of a policy, only when you last changed it, so that it can say who was trained before that."]</p>
+            <ul class="cards">
+                @foreach (var policy in shown.Policies)
+                {
+                    <li @key="policy.Key" class="card @(policy.IsUsed ? "" : "unused")" data-testid="training-policy">
+                        <span><strong>@policy.Name</strong>@if (TrainingRules.SourceText(policy, shown.Today) is { } source)
+                            {
+                                <span class="optional"> (@source)</span>
+                            }</span>
+                        <span data-testid="training-policy-text">@Describe(policy, shown)</span>
+                        @if (editing != policy.Key)
+                        {
+                            <span><button type="button" class="secondary" @onclick="() => Edit(policy)" disabled="@busy" aria-label="@L["Change {0}", policy.Name]">@L["Change"]</button></span>
+                        }
+                        else
+                        {
+                            <div class="form" data-testid="training-policy-form">
+                                @if (policy.Listed is not null)
+                                {
+                                    <label class="check"><input type="checkbox" @bind="isUsed" @bind:after="() => note = isUsed == policy.IsUsed ? policy.Note : null" disabled="@busy" /> @L["This centre has this policy"]</label>
+                                }
+                                @if (isUsed)
+                                {
+                                    <label for="policy-changed">@L["Last changed on"] <span class="optional">@L["(optional)"]</span></label>
+                                    <input id="policy-changed" type="date" value="@DateText(changedOn)" @onchange="e => changedOn = ParseDate(e.Value)" disabled="@busy" />
+                                    @if (changedOn is not null)
+                                    {
+                                        <label for="policy-note">@L["What changed"] <span class="optional">@L["(optional)"]</span></label>
+                                        <input id="policy-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@CentrePolicy.MaxNoteLength" disabled="@busy" />
+                                        <label class="check"><input type="checkbox" @bind="trainAgain" disabled="@busy" /> @L["Staff need training on what changed"]</label>
+                                    }
+                                    <label for="policy-repeat">@L["Training is needed again"]</label>
+                                    <select id="policy-repeat" value="@(repeatMonths?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => repeatMonths = ParseMonths(e.Value)" disabled="@busy">
+                                        @foreach (var months in TrainingRules.Repeats)
+                                        {
+                                            <option value="@(months?.ToString(CultureInfo.InvariantCulture) ?? "")">@TrainingRules.RepeatText(months)</option>
+                                        }
+                                    </select>
+                                }
+                                else
+                                {
+                                    <label for="policy-note">@L["Why the centre has none"]</label>
+                                    <input id="policy-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@CentrePolicy.MaxNoteLength" disabled="@busy" />
+                                }
+                                @Problems(policyProblems, "training-policy-problems")
+                                <div class="actions">
+                                    <button type="button" @onclick="() => SaveAsync(policy)" disabled="@busy">@L["Save"]</button>
+                                    <button type="button" class="secondary" @onclick="() => editing = null" disabled="@busy">@L["Cancel"]</button>
+                                    @if (policy.Listed is null)
+                                    {
+                                        <ConfirmRemove What="@policy.Name" OnConfirmed="() => RemoveAsync(policy)" />
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+            <div class="controls" data-testid="training-new-policy">
+                <label for="policy-new">@L["Another policy or procedure of your own"]</label>
+                <input id="policy-new" value="@newTitle" @onchange="e => newTitle = e.Value?.ToString()" maxlength="@CentrePolicy.MaxTitleLength" disabled="@busy" />
+                <button type="button" class="secondary" @onclick="AddAsync" disabled="@busy">@L["Add it"]</button>
+            </div>
+            @Problems(newProblems, "training-new-problems")
+        </section>
+
+        <section aria-labelledby="trainings-heading" data-testid="trainings">
+            <h2 id="trainings-heading">@L["The trainings"]</h2>
+            @if (shown.Trainings.Count == 0)
+            {
+                <p data-testid="no-trainings">@L["None recorded yet."]</p>
+            }
+            <ul class="cards">
+                @foreach (var row in shown.Trainings)
+                {
+                    <li @key="row.Id" class="card @(row.TakenBackAtUtc is null ? "" : "unused")" data-testid="training">
+                        <span><strong>@TrainingRules.Day(row.HeldOn)</strong>@(row.How is null ? "" : $" · {row.How}")</span>
+                        <span>@L["Who: {0}", string.Join(", ", row.People)]</span>
+                        <span>@L["About: {0}", string.Join(", ", row.Policies)]</span>
+                        <span class="optional">
+                            @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc, CentreTime.Zone(shown.TimeZoneId)), row.RecordedByName].
+                            @if (row is { TakenBackAtUtc: { } at, TakenBackByName: { } by })
+                            {
+                                <span data-testid="training-removed">@L["Removed {0} by {1}: it no longer counts.", Alaga.Shared.DisplayTime.Format(at, CentreTime.Zone(shown.TimeZoneId)), by]</span>
+                            }
+                        </span>
+                        @if (row.TakenBackAtUtc is null)
+                        {
+                            <span><ConfirmRemove What="@L["the training of {0}", TrainingRules.Day(row.HeldOn)]" OnConfirmed="() => TakeBackAsync(row)" /></span>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<TrainingCentre>? centres;
+    private Guid? centreId;
+    private CentreTraining? training;
+    private string? status;
+    private bool busy;
+    private readonly NewestLoad loads = new();
+
+    // The training being recorded.
+    private DateOnly? heldOn;
+    private string? how;
+    private readonly HashSet<Guid> who = [];
+    private readonly HashSet<string> what = [];
+    private IReadOnlyList<string> trainingProblems = [];
+
+    // The policy being changed, and one being added.
+    private string? editing;
+    private bool isUsed;
+    private DateOnly? changedOn;
+    private bool trainAgain;
+    private int? repeatMonths;
+    private string? note;
+    private IReadOnlyList<string> policyProblems = [];
+    private string? newTitle;
+    private IReadOnlyList<string> newProblems = [];
+
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
+    private IEnumerable<PolicyNow> Used => training?.Policies.Where(p => p.IsUsed) ?? [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await Training.CentresAsync();
+        centreId = open.FirstOrDefault(c => c.Id == AskedCentre)?.Id ?? open.FirstOrDefault()?.Id;
+        await LoadAsync();
+        centres = open;
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var loaded = centreId is { } id ? await Training.ForCentreAsync(id) : null;
+        if (!isNewest())
+        {
+            return;
+        }
+        if (loaded?.CentreId != training?.CentreId)
+        {
+            // Another centre has its own staff and policies.
+            (heldOn, how, editing, newTitle) = (loaded?.Today, null, null, null);
+            (trainingProblems, policyProblems, newProblems) = ([], [], []);
+            who.Clear();
+            what.Clear();
+        }
+        training = loaded;
+    }
+
+    private async Task ChooseCentreAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            (centreId, status) = (id, null);
+            await LoadAsync();
+        }
+    }
+
+    private Task RecordAsync() => WorkAsync(async () =>
+    {
+        trainingProblems = await Training.RecordAsync(training!.CentreId, new TrainingInput(heldOn, how, who, what));
+        if (trainingProblems.Count > 0)
+        {
+            return;
+        }
+        status = who.Count == 1 ? Words.Of("Recorded for 1 person.") : Words.Of("Recorded for {0} people.", who.Count);
+        (heldOn, how) = (training.Today, null);
+        who.Clear();
+        what.Clear();
+        await LoadAsync();
+    });
+
+    private Task TakeBackAsync(TrainingRow row) => WorkAsync(async () =>
+    {
+        var problem = await Training.TakeBackAsync(row.Id);
+        status = problem ?? Words.Of("The training of {0} is removed. It no longer counts.", TrainingRules.Day(row.HeldOn));
+        await LoadAsync();
+    });
+
+    private void Edit(PolicyNow policy)
+    {
+        editing = policy.Key;
+        (isUsed, changedOn, trainAgain, repeatMonths, note) = (policy.IsUsed, policy.ChangedOn, policy.ChangedOn is null || policy.ChangeNeedsTraining, policy.RepeatMonths, policy.Note);
+        policyProblems = [];
+    }
+
+    private Task SaveAsync(PolicyNow policy) => SayAsync(policy, new PolicyInput(policy.Key, null, isUsed, changedOn, trainAgain, repeatMonths, note), Words.Of("Saved: {0}.", policy.Name));
+
+    private Task RemoveAsync(PolicyNow policy) => SayAsync(policy, new PolicyInput(policy.Key, null, false, null, false, null, null), Words.Of("Removed: {0}", policy.Name));
+
+    private Task SayAsync(PolicyNow policy, PolicyInput input, string done) => WorkAsync(async () =>
+    {
+        policyProblems = await Training.SayAsync(training!.CentreId, input);
+        if (policyProblems.Count > 0)
+        {
+            return;
+        }
+        (status, editing) = (done, null);
+        if (!input.IsUsed)
+        {
+            what.Remove(policy.Key);
+        }
+        await LoadAsync();
+    });
+
+    private Task AddAsync() => WorkAsync(async () =>
+    {
+        newProblems = await Training.SayAsync(training!.CentreId, new PolicyInput(null, newTitle, true, null, false, null, null));
+        if (newProblems.Count > 0)
+        {
+            return;
+        }
+        status = Words.Of("Added: {0}.", newTitle!.Trim());
+        newTitle = null;
+        await LoadAsync();
+    });
+
+    /// <summary>One thing at a time: a second click while the first is being saved does nothing.</summary>
+    private async Task WorkAsync(Func<Task> work)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        status = null;
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static void Tick<T>(HashSet<T> ticked, T item, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            ticked.Add(item);
+        }
+        else
+        {
+            ticked.Remove(item);
+        }
+    }
+
+    private static void TickAll<T>(HashSet<T> ticked, IEnumerable<T> items) => ticked.UnionWith(items);
+
+    /// <summary>"4 of 5 trained. Last changed November 3, 2026: gates are counted too. Every year."</summary>
+    private static string Describe(PolicyNow policy, CentreTraining training)
+    {
+        if (!policy.IsUsed)
+        {
+            return Words.Of("Not kept at this centre: {0}", policy.Note);
+        }
+        var (trained, asked) = training.TrainedOn(policy);
+        var parts = new List<string> { Words.Of("{0} of {1} trained.", trained, asked) };
+        if (policy.ChangedOn is { } changed)
+        {
+            parts.Add(policy.Note is null ? Words.Of("Last changed {0}.", TrainingRules.Day(changed)) : Words.Of("Last changed {0}: {1}.", TrainingRules.Day(changed), policy.Note.TrimEnd('.')));
+        }
+        if (policy.RepeatMonths is not null)
+        {
+            parts.Add(Words.Of("Training again: {0}.", TrainingRules.RepeatText(policy.RepeatMonths).ToLowerInvariant()));
+        }
+        return string.Join(" ", parts);
+    }
+
+    private static RenderFragment Problems(IReadOnlyList<string> found, string testId) => @<text>
+        @if (found.Count > 0)
+        {
+            <ul class="error" role="alert" data-testid="@testId">
+                @foreach (var problem in found)
+                {
+                    <li>@problem</li>
+                }
+            </ul>
+        }
+    </text>;
+
+    private static string DateText(DateOnly? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDate(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+
+    private static int? ParseMonths(object? value) => int.TryParse(value?.ToString(), CultureInfo.InvariantCulture, out var months) ? months : null;
+}

@@ -4,12 +4,14 @@
 @using Alaga.Web.Staff
 @inject StaffService StaffData
 @inject StaffCredentialService CredentialData
+@inject TrainingService TrainingData
 
 @* Milestone 1.1, task 4. Each centre's staff, what kind of staff they are and the qualification
    they hold, which the ratio guard uses from Milestone 1.2. Milestone 3.3, task 2: credentials
    missing, overdue or due within 30 days are flagged on each row and counted for each centre.
    Alberta plan, tasks 5 and 7: the kinds of staff, qualifications and rules are those of the
-   centre's province. *@
+   centre's province. Gaps in the plan, task 1: where each centre's staff stand in their training
+   on its policies. *@
 
 <PageTitle>@L["Staff"] · @Product.Name</PageTitle>
 <h1>@L["Staff"]</h1>
@@ -52,6 +54,12 @@ else
                 {
                     <p class="credential-summary" role="note" data-testid="credential-summary">
                         @(flagged == 1 ? L["1 staff member has a credential missing, overdue or due within {0} days.", CredentialRules.DueSoonDays] : L["{0} staff members have a credential missing, overdue or due within {1} days.", flagged, CredentialRules.DueSoonDays])
+                    </p>
+                }
+                @if (training.GetValueOrDefault(centre.CentreId) is { } trained)
+                {
+                    <p class="@(trained is { HasToDo: true, IsRequired: true } ? "credential-summary" : "muted")" data-testid="staff-training">
+                        <a href="@TrainingService.UrlOf(centre.CentreId)">@L["Training on policies"]</a>: @trained.Text
                     </p>
                 }
                 <StaffTable Rows="centre.Current" Province="@centre.Province" OnChange="row => StartEditing(row)" Alerts="alertsByStaff" ShowCredentials="true" />
@@ -146,6 +154,7 @@ else
     private IReadOnlyList<CentreStaff>? centres;
     private IReadOnlyList<StaffCredentialAlert> alerts = [];
     private IReadOnlyDictionary<Guid, StaffCredentialAlert> alertsByStaff = new Dictionary<Guid, StaffCredentialAlert>();
+    private IReadOnlyDictionary<Guid, TrainingSummary> training = new Dictionary<Guid, TrainingSummary>();
     private Guid? editingId;
     private string? editingName;
     private string? status;
@@ -181,6 +190,7 @@ else
         centres = await StaffData.LoadAsync();
         alerts = await CredentialData.AlertsAsync();
         alertsByStaff = alerts.ToDictionary(a => a.StaffId);
+        training = (await TrainingData.SummariesAsync()).ToDictionary(s => s.CentreId);
         if (centres.Count > 0 && !centres.Any(c => c.CentreId == Input.CentreId))
         {
             Input.CentreId = centres[0].CentreId;

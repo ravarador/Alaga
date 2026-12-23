@@ -1,5 +1,6 @@
 using Alaga.Data;
 using Alaga.Data.Entities;
+using Alaga.Ratios.Localization;
 using Alaga.Web.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -53,7 +54,7 @@ public sealed record GetStartedProgress(
     public GetStartedStep? Next => Steps.Cast<GetStartedStep?>().FirstOrDefault(s => !IsDone(s!.Value));
 
     /// <summary>"2 of 5 steps done".</summary>
-    public string DoneText => $"{Done} of {Steps.Count} steps done";
+    public string DoneText => Words.Of("{0} of {1} steps done", Done, Steps.Count);
 }
 
 /// <summary>

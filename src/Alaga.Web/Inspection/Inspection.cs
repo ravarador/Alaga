@@ -48,6 +48,9 @@ public sealed record HazardGap(Guid HazardId, string Location, DateOnly FoundOn)
 /// <summary>A child checked in on a day before today and never checked out.</summary>
 public sealed record CheckOutGap(Guid ChildId, string ChildName, DateOnly Day, string? RoomName, DateTimeOffset SinceUtc);
 
+/// <summary>A staff member with policies they aren't trained on (gaps in the plan, task 1).</summary>
+public sealed record TrainingGap(Guid StaffId, string FullName, IReadOnlyList<TrainingState> ToDo);
+
 /// <summary>What the inspection dashboard found for a centre and a period (Milestone 3.6, tasks 1 and 2).</summary>
 /// <param name="Province">The centre's province, which decides the records looked at.</param>
 public sealed record InspectionDashboard(
@@ -83,10 +86,16 @@ public sealed record InspectionDashboard(
     /// </summary>
     public IReadOnlyList<EmergencyGap>? EmergencyRecords { get; init; }
 
+    /// <summary>
+    /// Staff who aren't trained on every policy, or null where the province doesn't ask for that today
+    /// (<see cref="TrainingRules.IsRequired"/>).
+    /// </summary>
+    public IReadOnlyList<TrainingGap>? Training { get; init; }
+
     /// <summary>Everything found: each line the page lists, and each flag of a staff member.</summary>
     public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + Staffing.Count + RoomsWithoutInterval.Count + SleepGaps.Count
         + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + SafetyCount + NotCheckedOut.Count
-        + (EmergencyRecords?.Count ?? 0);
+        + (EmergencyRecords?.Count ?? 0) + (Training?.Count ?? 0);
 
     /// <summary>The safety records' part of <see cref="Count"/>.</summary>
     public int SafetyCount => Occurrences.Count + ReportableIncidents.Count + Drills.Count + Hazards.Count;
@@ -122,6 +131,10 @@ public sealed record InspectionDashboard(
 /// (<see cref="ImmunizationRules.IsRequired"/>), serious occurrences and hazards. In Alberta it adds
 /// the children whose portable emergency record lacks something, among those who have started
 /// (<see cref="EmergencyRecordRules"/>).
+/// </para>
+/// <para>
+/// From January 1, 2027, an Ontario centre's staff who aren't trained on each policy it has to have are
+/// listed too, one line for each person (s. 58(1.1), <see cref="TrainingRules"/>; gaps in the plan, task 1).
 /// </para>
 /// </summary>
 public static class InspectionRules
@@ -175,6 +188,14 @@ public static class InspectionRules
     public static string Day(DateOnly day) => Alaga.Ratios.Localization.Dates.Format(day, "MMMM d, yyyy");
 
     public static string Period(DateOnly from, DateOnly to) => from == to ? Day(from) : Alaga.Ratios.Localization.Words.Of("{0} to {1}", Day(from), Day(to));
+
+    /// <summary>"4 policies to do: Sleep supervision, Fire safety and evacuation, …".</summary>
+    public static string TrainingGapText(TrainingGap gap)
+    {
+        ArgumentNullException.ThrowIfNull(gap);
+        var names = string.Join(", ", gap.ToDo.Select(s => s.Policy.Name));
+        return gap.ToDo.Count == 1 ? Words.Of("1 policy to do: {0}.", names) : Words.Of("{0} policies to do: {1}.", gap.ToDo.Count, names);
+    }
 
     /// <summary>Where the intervals the sleep checks are judged by come from.</summary>
     public static string SleepIntervalText(string province) => province == Provinces.Ontario
@@ -386,6 +407,13 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             .ToList();
         var staffing = await StaffCredentialService.LinesAsync(db, [(centreId, centre.Province, today)], cancellationToken);
 
+        var training = TrainingRules.IsRequired(centre.Province, today)
+            ? (await new TrainingService(dbFactory, currentUser, time).ForCentreAsync(centreId, cancellationToken))?.People
+                .Where(p => p.ToDo.Count > 0)
+                .Select(p => new TrainingGap(p.StaffId, p.FullName, p.ToDo))
+                .ToList()
+            : null;
+
         var rooms = await db.Rooms.AsNoTracking()
             .Where(r => r.CentreId == centreId)
             .Select(r => new { r.Id, r.Name, r.AgeGroup, r.SleepCheckMinutes })
@@ -484,6 +512,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             Hazards = hazards,
             NotCheckedOut = notCheckedOut,
             EmergencyRecords = emergencyRecords?.Gaps.Where(g => g.StartsOn is null).ToList(),
+            Training = training,
         };
     }
 

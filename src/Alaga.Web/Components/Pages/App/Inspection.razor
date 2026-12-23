@@ -108,6 +108,29 @@ else
             <p class="optional">@L["As of today, whatever the period. Credentials due soon are on the Staff page."]</p>
         </section>
 
+        @if (dashboard.Training is { } training)
+        {
+            <section aria-labelledby="inspection-training-heading" data-testid="inspection-training">
+                <h2 id="inspection-training-heading">@L["Staff not trained on every policy ({0})", training.Count]</h2>
+                @if (training.Count == 0)
+                {
+                    <p data-testid="inspection-training-none">@L["Everyone is trained on every policy."]</p>
+                }
+                else
+                {
+                    <ul class="inspection-list">
+                        @foreach (var person in training)
+                        {
+                            <li data-testid="inspection-training-gap">
+                                <a href="/app/staff/@person.StaffId">@person.FullName</a>: @InspectionRules.TrainingGapText(person)
+                            </li>
+                        }
+                    </ul>
+                }
+                <p class="optional">@L["As of today, whatever the period (O. Reg. 137/15, s. 58(1.1))."] <a href="@TrainingService.UrlOf(dashboard.CentreId)">@L["Record a training"]</a></p>
+            </section>
+        }
+
         <section aria-labelledby="inspection-sleep-heading" data-testid="inspection-sleep">
             <h2 id="inspection-sleep-heading">@L["Gaps in sleep checks ({0})", dashboard.SleepGaps.Count + dashboard.RoomsWithoutInterval.Count]</h2>
             @if (dashboard.RoomsWithoutInterval.Count > 0)
@@ -116,7 +139,7 @@ else
                     @foreach (var room in dashboard.RoomsWithoutInterval)
                     {
                         <li data-testid="inspection-room-without-interval">
-                            <a href="/app/rooms">@room.Name</a>: no sleep check interval is set, so its sleeping children's checks can't be judged.
+                            <a href="/app/rooms">@room.Name</a>: @L["no sleep check interval is set, so its sleeping children's checks can't be judged."]
                         </li>
                     }
                 </ul>

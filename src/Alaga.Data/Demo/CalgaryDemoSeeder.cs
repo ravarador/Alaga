@@ -154,7 +154,7 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
     }
 
     /// <summary>
-    /// The staff with their credentials, and what the monthly claim asks about them. A PIN is set where
+    /// The staff with their credentials and their training on policies, and what the monthly claim asks about them. A PIN is set where
     /// there is none, so one removed on Tablets comes back at the next start.
     /// </summary>
     private async Task SeedStaffAsync(DateOnly madeOn, DateTimeOffset now, CancellationToken cancellationToken)
@@ -176,6 +176,15 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
             Id = c.Id, OrganisationId = Organisation, StaffMemberId = c.Staff.Id, Kind = c.Kind, IssuedOn = madeOn.AddDays(-c.IssuedDaysAgo),
             ExpiresOn = c.ExpiresInDays is { } days ? madeOn.AddDays(days) : null, Reference = c.Reference, RecordedAtUtc = now, RecordedByName = RecordedBy,
         }), cancellationToken);
+        await AddMissingAsync(CalgaryDemoData.Trainings.Select(t => new StaffTraining
+        {
+            Id = t.Id, OrganisationId = Organisation, CentreId = Centre, HeldOn = madeOn.AddDays(-t.DaysAgo), How = t.How,
+            Policies = string.Join(' ', t.PolicyKeys), RecordedAtUtc = now, RecordedByName = RecordedBy,
+        }), cancellationToken);
+        await AddMissingAsync(CalgaryDemoData.Trainings.SelectMany(t => t.People.Select(p => new StaffTrainingPerson
+        {
+            Id = t.PersonId(p), OrganisationId = Organisation, CentreId = Centre, TrainingId = t.Id, StaffMemberId = p.Id,
+        })), cancellationToken);
         await AddMissingAsync(CalgaryDemoData.Wages.Select(w => new StaffWage
         {
             Id = w.Id, OrganisationId = Organisation, StaffMemberId = w.Staff.Id, StartsOn = w.StartsOn(madeOn), HourlyRate = w.HourlyRate,

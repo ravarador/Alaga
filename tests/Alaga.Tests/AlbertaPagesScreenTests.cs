@@ -141,6 +141,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/planner", Visitor.Owner, Shows: "Ramps and cars"),
         new("/app/staff", Visitor.Owner, Shows: "Dana Fox", Presses: new Press("#staff-eighteen", "Change {0}", "Ann Low")),
         new("/app/staff/{StaffId:guid}", Visitor.Owner, $"/app/staff/{calgary.StaffId}", "Ben Low"),
+        new("/app/staff/training", Visitor.Owner, Shows: "Staff meeting on helmets", Presses: new Press("[data-testid=training-policy-form]", "Change {0}", "Bikes and scooters")),
         new("/app/schedule", Visitor.Owner, Shows: "Ben Low"),
         new("/app/schedule/timesheets", Visitor.Owner, Shows: "Ben Low"),
         new("/app/safety", Visitor.Owner),
@@ -247,19 +248,20 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                 }
                 if (who is Visitor.Owner)
                 {
-                    // The room's records for an inspector, and the emergency sheets. The families' enrollment forms are read by ProvinceWordingTests.
-                    foreach (var (name, path) in new[]
+                    // The room's and the staff training's records for an inspector, and the emergency sheets. The families' enrollment forms are read by ProvinceWordingTests.
+                    foreach (var (name, path, shows) in new[]
                     {
-                        ("the room's records", $"/app/inspection/rooms/{calgary.RoomId}/pack.pdf?from={Today.AddDays(-7):yyyy-MM-dd}&to={Today:yyyy-MM-dd}"),
-                        ("the emergency sheets", $"/app/safety/emergency-records/{calgary.Organisation.CentreId}.pdf"),
-                        ("the invoice", $"/app/billing/invoices/{calgary.Invoices[Languages.English]}.pdf"),
+                        ("the room's records", $"/app/inspection/rooms/{calgary.RoomId}/pack.pdf?from={Today.AddDays(-7):yyyy-MM-dd}&to={Today:yyyy-MM-dd}", "Ava Lind"),
+                        ("the staff training", $"/app/staff/training/{calgary.Organisation.CentreId}.pdf", "Bikes and scooters"),
+                        ("the emergency sheets", $"/app/safety/emergency-records/{calgary.Organisation.CentreId}.pdf", "Ava Lind"),
+                        ("the invoice", $"/app/billing/invoices/{calgary.Invoices[Languages.English]}.pdf", "Ava Lind"),
                     })
                     {
                         var response = await page.Context.APIRequest.GetAsync(WebUrl(path));
                         Assert.True(response.Ok, $"{name}: {response.Status}");
                         using var document = PdfDocument.Open(await response.BodyAsync());
                         var text = string.Join(" ", document.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
-                        Assert.Contains("Ava Lind", text);
+                        Assert.Contains(shows, text);
                         Look([text], $"{who}, {language}, {name}");
                     }
                 }
@@ -417,6 +419,21 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         AddCredential(ben, StaffCredentialKind.EceCertificate, new(2022, 6, 1), today.AddMonths(-1));
         AddCredential(ben, StaffCredentialKind.FirstAid, today.AddYears(-4), today.AddYears(-1));
         AddCredential(ben, StaffCredentialKind.VulnerableSectorCheck, today.AddYears(-3).AddMonths(-1));
+
+        // Trained on a policy of the centre's own, which changed since, and on two of Alberta's.
+        Add(new CentrePolicy
+        {
+            PolicyKey = "own-bikes", Title = "Bikes and scooters", IsUsed = true, ChangedOn = yesterday, TrainedSince = yesterday, RepeatMonths = 12,
+            Note = "Helmets for everyone", RecordedAtUtc = now, RecordedByName = "Olga Prairie",
+        });
+        var meeting = Add(new StaffTraining
+        {
+            HeldOn = today.AddMonths(-1), How = "Staff meeting on helmets", Policies = "own-bikes child-guidance emergencies", RecordedAtUtc = now, RecordedByName = "Olga Prairie",
+        });
+        foreach (var member in new[] { dana, ben })
+        {
+            Add(new StaffTrainingPerson { TrainingId = meeting.Id, StaffMemberId = member.Id });
+        }
 
         Child AddChild(string first, string last, Room room, DateOnly born)
         {

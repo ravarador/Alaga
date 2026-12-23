@@ -265,6 +265,39 @@ public class DemoDataSeeder(
             });
         }
         await db.SaveChangesAsync(cancellationToken);
+        await SeedTrainingAsync(now, today, cancellationToken);
+    }
+
+    /// <summary>
+    /// The demo staff's training on policies and the change of one of them (gaps in the plan, task 1), each
+    /// added only if its id is missing.
+    /// </summary>
+    private async Task SeedTrainingAsync(DateTimeOffset now, DateOnly today, CancellationToken cancellationToken)
+    {
+        var trainingIds = DemoData.Trainings.Select(t => t.Id).ToList();
+        var recorded = await db.StaffTrainings.Where(t => trainingIds.Contains(t.Id)).Select(t => t.Id).ToListAsync(cancellationToken);
+        foreach (var demo in DemoData.Trainings.Where(t => !recorded.Contains(t.Id)))
+        {
+            db.StaffTrainings.Add(new StaffTraining
+            {
+                Id = demo.Id, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, HeldOn = today.AddDays(-demo.DaysAgo),
+                How = demo.How, Policies = string.Join(' ', demo.PolicyKeys), RecordedAtUtc = now, RecordedByName = "Demo data",
+            });
+            db.StaffTrainingPeople.AddRange(demo.People.Select(p => new StaffTrainingPerson
+            {
+                Id = demo.PersonId(p), OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, TrainingId = demo.Id, StaffMemberId = p.Id,
+            }));
+        }
+        if (!await db.CentrePolicies.AnyAsync(p => p.Id == DemoData.PlaygroundPolicyId, cancellationToken))
+        {
+            var changed = today.AddDays(2 - DemoData.Occurrences[0].DaysAgo);
+            db.CentrePolicies.Add(new CentrePolicy
+            {
+                Id = DemoData.PlaygroundPolicyId, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, PolicyKey = "playground",
+                IsUsed = true, ChangedOn = changed, TrainedSince = changed, Note = DemoData.PlaygroundPolicyNote, RecordedAtUtc = now, RecordedByName = "Demo data",
+            });
+        }
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
