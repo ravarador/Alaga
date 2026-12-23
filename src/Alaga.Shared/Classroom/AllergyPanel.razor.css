@@ -1,0 +1,64 @@
+.allergies {
+    border: 2px solid #9a6700;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin: 0 0 1rem;
+    background: #fff;
+}
+
+.allergies h3 {
+    margin: 0 0 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+.as-of {
+    margin: 0.25rem 0 0;
+    color: #57606a;
+}
+
+h4 {
+    margin: 1rem 0 0.25rem;
+    font-size: 1.15rem;
+}
+
+ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+li {
+    display: grid;
+    grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    padding: 0.4rem 0;
+    border-top: 1px solid #d0d7de;
+    overflow-wrap: anywhere;
+}
+
+.name {
+    font-weight: 600;
+}
+
+.items {
+    display: grid;
+    gap: 0.15rem;
+}
+
+.severe {
+    color: #a40e26;
+    font-weight: 700;
+}
+
+button {
+    min-height: 2.75rem;
+    margin-top: 0.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}
+
+@media (max-width: 34rem) {
+    li {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

@@ -56,6 +56,16 @@ button {
     font-weight: 600;
 }
 
+/* Gaps in the plan, task 10: opens the whole centre's allergies and food restrictions. */
+.allergies-button {
+    margin: 0 0.5rem 1rem 0;
+    border: 2px solid #9a6700;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #6b4700;
+    font-weight: 600;
+}
+
 /* Gaps in the plan, task 7: what the centre's calendar has for the room. */
 .calendar-today,
 .calendar-coming {

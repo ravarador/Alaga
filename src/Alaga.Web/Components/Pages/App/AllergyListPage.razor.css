@@ -1,0 +1,119 @@
+/* Gaps in the plan, task 10: the list of allergies and food restrictions to put up. */
+.controls,
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+}
+
+.controls {
+    margin: 0.75rem 0;
+}
+
+.optional {
+    color: #59636e;
+    font-weight: normal;
+}
+
+p.optional {
+    max-width: 44rem;
+}
+
+.error {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+    max-width: 44rem;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+}
+
+.standing {
+    display: grid;
+    gap: 0.6rem;
+    max-width: 44rem;
+    box-sizing: border-box;
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid #1a7f37;
+    border-radius: 8px;
+    background: #dafbe1;
+    overflow-wrap: anywhere;
+}
+
+.standing.to-do {
+    border-color: #bf8700;
+    background: #fff8c5;
+}
+
+.standing p,
+.standing ul {
+    margin: 0;
+}
+
+.room {
+    max-width: 44rem;
+}
+
+.room h2 {
+    margin: 1.25rem 0 0.25rem;
+    font-size: 1.15rem;
+}
+
+.room ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.room li {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid #d0d7de;
+    overflow-wrap: anywhere;
+}
+
+.child,
+.items {
+    display: grid;
+    gap: 0.15rem;
+    align-content: start;
+}
+
+.severe {
+    color: #a40e26;
+    font-weight: 700;
+}
+
+.button,
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+button.secondary {
+    background: transparent;
+    color: #0f5e5a;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+@media (max-width: 34rem) {
+    .room li {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

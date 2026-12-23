@@ -488,7 +488,7 @@ public sealed class ChildrenService(
         alerts
             .OrderByDescending(a => a.IsSevere)
             .ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(a => new HealthBadge(a.Name, a.IsSevere, KindText(a.Kind)))
+            .Select(a => new HealthBadge(a.Name, a.IsSevere, KindText(a.Kind), a.Kind == HealthAlertKind.MedicalCondition))
             .ToList();
 
     public static string KindText(HealthAlertKind kind) => kind switch

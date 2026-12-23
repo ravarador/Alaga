@@ -592,6 +592,9 @@
   <data name="(this one)" xml:space="preserve">
     <value>(celui-ci)</value>
   </data>
+  <data name="1 child is on it" xml:space="preserve">
+    <value>1 enfant y figure</value>
+  </data>
   <data name="1 child was not checked in." xml:space="preserve">
     <value>1 enfant n'était pas arrivé.</value>
   </data>
@@ -844,14 +847,41 @@
   <data name="Alberta gives the monthly advance on the Affordability Grant only when the centre has no planned closure that month (Funding Guide, June 2026)." xml:space="preserve">
     <value>L'Alberta ne verse l'avance mensuelle de l'Affordability Grant que si le centre n'a aucune fermeture prévue ce mois-là (Funding Guide, juin 2026).</value>
   </data>
+  <data name="Alberta's licensing handbook asks for the menu of the meals and snacks you provide, in a clearly visible place." xml:space="preserve">
+    <value>Le guide de délivrance de permis de l'Alberta demande d'afficher le menu des repas et des collations que vous fournissez, à un endroit bien visible.</value>
+  </data>
   <data name="All closed days and events are in Alaga, under My children." xml:space="preserve">
     <value>Tous les jours de fermeture et les événements sont dans Alaga, sous Mes enfants.</value>
   </data>
   <data name="All rooms" xml:space="preserve">
     <value>Toutes les salles</value>
   </data>
+  <data name="Allergies and food restrictions" xml:space="preserve">
+    <value>Allergies et restrictions alimentaires</value>
+  </data>
+  <data name="Allergies and food restrictions: {0}" xml:space="preserve">
+    <value>Allergies et restrictions alimentaires : {0}</value>
+  </data>
+  <data name="Allergy list" xml:space="preserve">
+    <value>Liste des allergies</value>
+  </data>
+  <data name="Allergy list put up" xml:space="preserve">
+    <value>Liste des allergies affichée</value>
+  </data>
+  <data name="Allergy list taken down: no child is on it any more" xml:space="preserve">
+    <value>Liste des allergies retirée : aucun enfant n'y figure plus</value>
+  </data>
+  <data name="Allergy list to put up in the kitchen and the rooms" xml:space="preserve">
+    <value>Liste des allergies à afficher dans la cuisine et les salles</value>
+  </data>
   <data name="Anything to add?" xml:space="preserve">
     <value>Quelque chose à ajouter?</value>
+  </data>
+  <data name="As of today, whatever the period (O. Reg. 137/15, s. 43(3))." xml:space="preserve">
+    <value>À ce jour, quelle que soit la période (Règl. de l'Ont. 137/15, par. 43(3)).</value>
+  </data>
+  <data name="As of today, whatever the period." xml:space="preserve">
+    <value>À ce jour, quelle que soit la période.</value>
   </data>
   <data name="Before: {0}" xml:space="preserve">
     <value>Avant : {0}</value>
@@ -946,6 +976,12 @@
   <data name="Event" xml:space="preserve">
     <value>Événement</value>
   </data>
+  <data name="Every child of the centre with an allergy or a food restriction, from the children's own records. Each copy has the whole centre, because children change rooms." xml:space="preserve">
+    <value>Tous les enfants du centre qui ont une allergie ou une restriction alimentaire, d'après leur dossier. Chaque copie porte sur tout le centre, car les enfants changent de salle.</value>
+  </data>
+  <data name="Every copy is down" xml:space="preserve">
+    <value>Toutes les copies sont retirées</value>
+  </data>
   <data name="Families haven't heard of this yet" xml:space="preserve">
     <value>Les familles n'en ont pas encore été averties</value>
   </data>
@@ -991,11 +1027,26 @@
   <data name="It's in the calendar." xml:space="preserve">
     <value>C'est dans le calendrier.</value>
   </data>
+  <data name="It's up in every place" xml:space="preserve">
+    <value>Elle est affichée partout</value>
+  </data>
+  <data name="List of allergies and food restrictions ({0})" xml:space="preserve">
+    <value>Liste des allergies et des restrictions alimentaires ({0})</value>
+  </data>
+  <data name="Menu for the week of {0}" xml:space="preserve">
+    <value>Menu de la semaine du {0}</value>
+  </data>
   <data name="National Day for Truth and Reconciliation" xml:space="preserve">
     <value>Journée nationale de la vérité et de la réconciliation</value>
   </data>
   <data name="National Day for Truth and Reconciliation (observed)" xml:space="preserve">
     <value>Journée nationale de la vérité et de la réconciliation (observée)</value>
+  </data>
+  <data name="No child has an allergy or a food restriction on file any more. Take down every copy of the list from {0}." xml:space="preserve">
+    <value>Plus aucun enfant n'a d'allergie ni de restriction alimentaire au dossier. Retirez toutes les copies de la liste du {0}.</value>
+  </data>
+  <data name="No child has an allergy or a food restriction on file, so there is no list to put up." xml:space="preserve">
+    <value>Aucun enfant n'a d'allergie ni de restriction alimentaire au dossier, il n'y a donc aucune liste à afficher.</value>
   </data>
   <data name="No child is in those rooms, so nobody was told." xml:space="preserve">
     <value>Aucun enfant n'est dans ces salles : personne n'a été averti.</value>
@@ -1024,6 +1075,9 @@
   <data name="Nobody comes." xml:space="preserve">
     <value>Personne ne vient.</value>
   </data>
+  <data name="Nobody has said yet that the list is up." xml:space="preserve">
+    <value>Personne n'a encore indiqué que la liste est affichée.</value>
+  </data>
   <data name="Nobody saw it coming, such as a storm or a burst pipe" xml:space="preserve">
     <value>C'est imprévu, comme une tempête ou un tuyau éclaté</value>
   </data>
@@ -1042,14 +1096,26 @@
   <data name="Nothing is planned. The centre's closed days, events and outings show here." xml:space="preserve">
     <value>Rien n'est prévu. Les jours de fermeture, les événements et les sorties du centre s'affichent ici.</value>
   </data>
+  <data name="Nothing on the menu yet" xml:space="preserve">
+    <value>Rien au menu pour l'instant</value>
+  </data>
   <data name="Only for: {0}" xml:space="preserve">
     <value>Seulement pour : {0}</value>
   </data>
   <data name="Only some rooms" xml:space="preserve">
     <value>Certaines salles seulement</value>
   </data>
+  <data name="Ontario asks for it in every kitchen and serving area and in every room, and at hand anywhere else children go (O. Reg. 137/15, s. 43(3))." xml:space="preserve">
+    <value>L'Ontario la demande dans chaque cuisine et chaque aire de service ainsi que dans chaque salle, et à portée de main partout ailleurs où vont les enfants (Règl. de l'Ont. 137/15, par. 43(3)).</value>
+  </data>
+  <data name="Ontario asks for the menus of this week and the next on the wall, with each substitution noted on every copy (O. Reg. 137/15, s. 43(1))." xml:space="preserve">
+    <value>L'Ontario demande d'afficher les menus de cette semaine et de la suivante, avec chaque substitution notée sur chaque copie (Règl. de l'Ont. 137/15, par. 43(1)).</value>
+  </data>
   <data name="Ontario asks that your parent handbook names the holidays you observe (O. Reg. 137/15, s. 45)." xml:space="preserve">
     <value>L'Ontario demande que votre guide des parents indique les jours fériés observés (Règl. de l'Ont. 137/15, art. 45).</value>
+  </data>
+  <data name="Open the list" xml:space="preserve">
+    <value>Ouvrir la liste</value>
   </data>
   <data name="Outing:" xml:space="preserve">
     <value>Sortie :</value>
@@ -1057,8 +1123,17 @@
   <data name="Past days" xml:space="preserve">
     <value>Journées passées</value>
   </data>
+  <data name="Print the list (PDF)" xml:space="preserve">
+    <value>Imprimer la liste (PDF)</value>
+  </data>
+  <data name="Print this week and the next, to put up (PDF)" xml:space="preserve">
+    <value>Imprimer cette semaine et la suivante, à afficher (PDF)</value>
+  </data>
   <data name="Put in the calendar: {0}" xml:space="preserve">
     <value>Ajouté au calendrier : {0}</value>
+  </data>
+  <data name="Put it where food is made and served, and in each room." xml:space="preserve">
+    <value>Affichez-la là où l'on prépare et sert la nourriture, et dans chaque salle.</value>
   </data>
   <data name="Remembrance Day (observed)" xml:space="preserve">
     <value>Jour du Souvenir (observé)</value>
@@ -1132,6 +1207,15 @@
   <data name="The last {0} days" xml:space="preserve">
     <value>Les {0} dernières journées</value>
   </data>
+  <data name="The list changed while you had it open. Print it again, and put that one up." xml:space="preserve">
+    <value>La liste a changé pendant que vous l'aviez ouverte. Imprimez-la de nouveau et affichez celle-là.</value>
+  </data>
+  <data name="The list has changed since {0} put it up on {1}. Print it again and replace every copy." xml:space="preserve">
+    <value>La liste a changé depuis que {0} l'a affichée le {1}. Imprimez-la de nouveau et remplacez toutes les copies.</value>
+  </data>
+  <data name="the plan is for a severe allergy that isn't in the child's record, so the list doesn't have it." xml:space="preserve">
+    <value>le plan porte sur une allergie grave qui n'est pas au dossier de l'enfant, donc elle manque sur la liste.</value>
+  </data>
   <data name="The province's public holidays are ticked. The others are up to you." xml:space="preserve">
     <value>Les jours fériés de la province sont cochés. Les autres sont à votre choix.</value>
   </data>
@@ -1143,6 +1227,9 @@
   </data>
   <data name="There are no centres whose calendar you keep." xml:space="preserve">
     <value>Vous ne tenez le calendrier d'aucun centre.</value>
+  </data>
+  <data name="These children have a plan for a severe allergy, but no severe allergy in their record. Add it there, so that the list has it:" xml:space="preserve">
+    <value>Ces enfants ont un plan pour une allergie grave, mais aucune allergie grave à leur dossier. Ajoutez-la à leur dossier pour qu'elle figure sur la liste :</value>
   </data>
   <data name="They know already" xml:space="preserve">
     <value>Elles le savent déjà</value>
@@ -12370,6 +12457,9 @@
   <data name="{0} children are already here and will be skipped." xml:space="preserve">
     <value>{0} enfants sont déjà inscrits et seront ignorés.</value>
   </data>
+  <data name="{0} children are on it" xml:space="preserve">
+    <value>{0} enfants y figurent</value>
+  </data>
   <data name="{0} children can't be billed yet" xml:space="preserve">
     <value>{0} enfants ne peuvent pas encore être facturés</value>
   </data>
@@ -12979,6 +13069,9 @@
   <data name="{0} problems" xml:space="preserve">
     <value>{0} problèmes</value>
   </data>
+  <data name="{0} put it up on {1}. Nothing on it has changed since." xml:space="preserve">
+    <value>Affichée par {0} le {1}. Rien n'y a changé depuis.</value>
+  </data>
   <data name="{0} qualified staff" xml:space="preserve">
     <value>{0} membres du personnel qualifiés</value>
   </data>
@@ -13315,6 +13408,9 @@
   <data name="{0}. Planned by {1}." xml:space="preserve">
     <value>{0}. Planifié par {1}.</value>
   </data>
+  <data name="{0}. The whole centre is on this list, because children change rooms." xml:space="preserve">
+    <value>{0}. Cette liste porte sur tout le centre, car les enfants changent de salle.</value>
+  </data>
   <data name="{0}. {1} shared with the family." xml:space="preserve">
     <value>{0}. Partagées avec la famille : {1}.</value>
   </data>
@@ -13491,6 +13587,9 @@
   </data>
   <data name="← Invoices" xml:space="preserve">
     <value>← Factures</value>
+  </data>
+  <data name="← Menus" xml:space="preserve">
+    <value>← Menus</value>
   </data>
   <data name="← Outings" xml:space="preserve">
     <value>← Sorties</value>

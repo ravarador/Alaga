@@ -101,6 +101,7 @@ public class ReportSendScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         finally
         {
             await office.GotoAsync(WebUrl("/app/reports"));
+            await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
             var byHand = office.GetByRole(AriaRole.Button, new() { Name = "Send only by hand" });
             if (await byHand.CountAsync() > 0)
             {

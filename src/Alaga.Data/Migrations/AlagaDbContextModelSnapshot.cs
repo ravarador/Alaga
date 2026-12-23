@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223090531_CentreCalendar";
+    public override string LastMigrationId => "20261223103430_AllergyLists";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -108,6 +108,51 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("CK_AspNetUsers_Language", "[Language] IN ('en', 'fr')");
                     });
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.AllergyListPosting", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Children")
+                    .HasColumnType("int");
+
+                b.Property<string>("Fingerprint")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .IsUnicode(false)
+                    .HasColumnType("char(64)")
+                    .IsFixedLength();
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("PostedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PostedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "PostedAtUtc");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("AllergyListPostings", t =>
+                    {
+                        t.HasTrigger("TR_AllergyListPostings_Stays");
+
+                        t.HasCheckConstraint("CK_AllergyListPostings_Children", "[Children] >= 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Announcement", b =>
@@ -6251,6 +6296,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.AllergyListPosting", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Announcement", b =>

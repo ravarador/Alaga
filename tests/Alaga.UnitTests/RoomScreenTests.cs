@@ -1633,6 +1633,60 @@ public class RoomScreenTests : BunitContext
         Assert.Empty(screen.FindAll("[data-testid=not-saved]"));
     }
 
+    [Fact]
+    public void TheWholeCentresAllergies_OpenFromAnyRoom()
+    {
+        // Gaps in the plan, task 10: with nobody on the list there is no button.
+        store.Day = store.Day with { Children = Toddlers.Skip(1).ToList() };
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("[data-testid=allergies-button]"));
+
+        var infant = new ClassroomChild(Guid.NewGuid(), "Infant 1", TinySteps.Id, new DateOnly(2026, 5, 1),
+            [new Alaga.Shared.Children.HealthBadge("No pork", false, "Dietary need"), new Alaga.Shared.Children.HealthBadge("Asthma", false, "Medical condition", IsMedical: true)]);
+        store.Day = store.Day with { Children = [.. Toddlers, infant] };
+        store.ChangedElsewhereAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, time.GetUtcNow(), ChildId: Toddlers[1].Id, RoomId: BusyBees.Id)).GetAwaiter().GetResult();
+        screen.WaitForAssertion(() => Assert.Equal("false", screen.Find("[data-testid=allergies-button]").GetAttribute("aria-expanded")));
+        Assert.Empty(screen.FindAll("[data-testid=allergies-panel]"));
+        screen.Find("[data-testid=allergies-button]").Click();
+
+        Assert.Equal("Allergies and food restrictions: Sunrise Main Street", screen.Find("#allergies-heading").TextContent);
+        Assert.Equal("As this tablet had them at 10:00 AM.", screen.Find("[data-testid=allergies-as-of]").TextContent);
+        Assert.Equal(["Busy Bees", "Tiny Steps"], screen.FindAll("[data-testid=allergies-room]").Select(r => r.TextContent));
+        Assert.Equal(["Toddler 1 Allergy: Peanuts (severe)", "Infant 1 Dietary need: No pork"], AllergyLines(screen));
+        Assert.Equal(["Allergy: Peanuts (severe)"], screen.FindAll("[data-testid=allergies-child] .severe").Select(s => s.TextContent));
+
+        // In the other room, its own children come first.
+        screen.FindAll("[data-testid=room-tab]")[1].Click();
+        screen.WaitForAssertion(() => Assert.Equal(["Tiny Steps", "Busy Bees"], screen.FindAll("[data-testid=allergies-room]").Select(r => r.TextContent)));
+        Button(screen, "Close").Click();
+        Assert.Empty(screen.FindAll("[data-testid=allergies-panel]"));
+    }
+
+    [Fact]
+    public void TheAllergies_OpenWithNoConnection_AlsoFromYesterdaysCopy()
+    {
+        // The copy is from a version of the app that didn't know which badge is a medical condition.
+        Services.AddSingleton<IClassroomDeviceCopy>(new MemoryDeviceCopy
+        {
+            Day = store.Day with { Date = new DateOnly(2026, 12, 3) },
+            LoadedAtUtc = new DateTimeOffset(2026, 12, 3, 22, 30, 0, TimeSpan.Zero), // 5:30 PM in Toronto
+        });
+        store.FailLoads = 1;
+
+        var screen = Render<RoomScreen>();
+        Assert.Single(screen.FindAll("[data-testid=room-load-error]"));
+        screen.Find("[data-testid=allergies-button]").Click();
+        Assert.Equal("As this tablet had them on December 3, 2026 at 5:30 PM.", screen.Find("[data-testid=allergies-as-of]").TextContent);
+        Assert.Equal(["Toddler 1 Allergy: Peanuts (severe)"], AllergyLines(screen));
+
+        // Once the connection is back, today's take their place, and the panel stays open.
+        screen.Find("[data-testid=room-load-error] button").Click();
+        screen.WaitForAssertion(() => Assert.Equal("As this tablet had them at 10:00 AM.", screen.Find("[data-testid=allergies-as-of]").TextContent));
+    }
+
+    private static IEnumerable<string> AllergyLines(IRenderedComponent<RoomScreen> screen) =>
+        screen.FindAll("[data-testid=allergies-child]").Select(c => string.Join(" ", c.QuerySelectorAll(".name, .items span").Select(s => s.TextContent)));
+
     /// <summary>An Alberta centre's day, with an emergency record for each of the toddlers and for a child with no room yet.</summary>
     private ClassroomDay AlbertaDay()
     {

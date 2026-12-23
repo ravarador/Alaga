@@ -109,6 +109,19 @@ public static class ProvinceTexts
         _ => Words.Of("As of today, whatever the period. These checks are Alaga's own."),
     };
 
+    /// <summary>
+    /// The province's rule on putting the menu up, or null when Alaga knows of none. Ontario: O. Reg. 137/15,
+    /// s. 43(1), read on ontario.ca on December 23, 2026, and the licensing manual, part 6, on every copy.
+    /// Alberta: the Child Care Licensing Handbook for facility-based programs (September 2025), which lists
+    /// what a program has to put up in a clearly visible and prominent place.
+    /// </summary>
+    public static string? PostedMenus(string province) => province switch
+    {
+        Provinces.Ontario => Words.Of("Ontario asks for the menus of this week and the next on the wall, with each substitution noted on every copy (O. Reg. 137/15, s. 43(1))."),
+        Provinces.Alberta => Words.Of("Alberta's licensing handbook asks for the menu of the meals and snacks you provide, in a clearly visible place."),
+        _ => null,
+    };
+
     /// <summary>What a room's sleep checks do on the classroom tablet, with the province's rule when there is one.</summary>
     public static string RoomSleepChecks(string province) => province == Provinces.Ontario
         ? Words.Of("While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1).")

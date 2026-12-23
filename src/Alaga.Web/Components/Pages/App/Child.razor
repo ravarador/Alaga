@@ -5,6 +5,7 @@
 @inject ChildrenService ChildrenData
 @inject CurrentUser CurrentUser
 @inject Alaga.Web.Observations.ObservationService ObservationData
+@inject Alaga.Web.Menus.AllergyListService AllergyLists
 
 @* Milestone 1.1, task 2. A child's page: their health alerts and pickup flags at the top, their
    details, their contacts and their alerts. Managers change them here; educators read them. *@
@@ -135,6 +136,14 @@ else
                     </li>
                 }
             </ul>
+        }
+
+        @if (allergyList is { IsToDo: true })
+        {
+            @* Gaps in the plan, task 10: the list in the kitchen and the rooms has to say the same. *@
+            <p class="allergy-list" role="status" data-testid="child-allergy-list">
+                @allergyList.StandingText <a href="@Alaga.Web.Menus.AllergyListService.PathOf(child.CentreId)">@L["Open the list"]</a>
+            </p>
         }
 
         @if (child.CanManage)
@@ -615,6 +624,7 @@ else
     private Task AddAlertAsync() => RunAsync(async () =>
     {
         await ChildrenData.AddAlertAsync(ChildId, new AlertInput(Alert.Kind, Alert.Name, Alert.IsSevere, Alert.Instructions));
+        await LookAtListAsync(Alert.Kind);
         var name = Alert.Name.Trim();
         Alert = new();
         return Words.Of("Added the alert for {0}.", name);
@@ -623,8 +633,20 @@ else
     private Task RemoveAlertAsync(AlertRow alert) => RunAsync(async () =>
     {
         await ChildrenData.RemoveAlertAsync(alert.Id);
+        await LookAtListAsync(alert.Kind);
         return Words.Of("Removed the alert for {0}.", alert.Name);
     });
+
+    /// <summary>The centre's list to put up, once an allergy or a dietary need was added or removed here.</summary>
+    private Alaga.Web.Menus.AllergyListView? allergyList;
+
+    private async Task LookAtListAsync(HealthAlertKind changed)
+    {
+        if (changed is HealthAlertKind.Allergy or HealthAlertKind.DietaryNeed)
+        {
+            allergyList = await AllergyLists.ForCentreAsync(child!.CentreId);
+        }
+    }
 
     private Alaga.Data.Entities.ImmunizationStatus immunizationStatus = Alaga.Data.Entities.ImmunizationStatus.Record;
     private DateOnly? immunizationReceived;

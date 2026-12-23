@@ -3,6 +3,7 @@
 @using Alaga.Web.Children
 @using Alaga.Web.IndividualPlans
 @using Alaga.Web.Inspection
+@using Alaga.Web.Menus
 @using Alaga.Web.Safety
 @using Alaga.Web.Setup
 @using Alaga.Web.Staff
@@ -229,6 +230,36 @@ else
             }
             <p class="optional">@ProvinceTexts.IndividualPlanChecks(dashboard.Province)</p>
         </section>
+
+        @if (dashboard.AllergyList is { } allergyList)
+        {
+            @* Gaps in the plan, task 10. *@
+            <section aria-labelledby="inspection-allergies-heading" data-testid="inspection-allergies">
+                <h2 id="inspection-allergies-heading">@L["List of allergies and food restrictions ({0})", dashboard.AllergyListCount]</h2>
+                @if (dashboard.AllergyListCount == 0)
+                {
+                    <p data-testid="inspection-allergies-none">@allergyList.StandingText</p>
+                }
+                else
+                {
+                    <ul class="inspection-list">
+                        @if (allergyList.IsToDo)
+                        {
+                            <li data-testid="inspection-allergy-list"><a href="@AllergyListService.PathOf(dashboard.CentreId)">@allergyList.StandingText</a></li>
+                        }
+                        @foreach (var child in allergyList.NotOnList)
+                        {
+                            <li data-testid="inspection-allergy-missing">
+                                <a href="/app/children/@child.ChildId">@child.Name</a>: @L["the plan is for a severe allergy that isn't in the child's record, so the list doesn't have it."]
+                            </li>
+                        }
+                    </ul>
+                }
+                <p class="optional">@(allergyList.IsRequired
+                    ? L["As of today, whatever the period (O. Reg. 137/15, s. 43(3))."]
+                    : L["As of today, whatever the period."])</p>
+            </section>
+        }
 
         @if (ImmunizationRules.IsRequired(dashboard.Province))
         {
