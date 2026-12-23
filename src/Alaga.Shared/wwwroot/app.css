@@ -445,6 +445,23 @@ passkey-submit {
     }
 }
 
+/* A tablet can still have the browser it was sold with, and one from before Chrome 105 (August 2022) doesn't know
+   :has(). There the fields stand one under the other, with the same space between them. */
+@supports not selector(:has(a)) {
+    :where(form, fieldset, div, section) > :where(.field, .field ~ :not(:last-child)) {
+        margin-bottom: 1rem;
+    }
+
+    :where(form, fieldset, div, section) > :where(.field) {
+        max-width: 48rem;
+    }
+
+    :where(fieldset, .check) + :where(.field),
+    :where(form) + :where(p) {
+        margin-top: 1rem;
+    }
+}
+
 .valid.modified:not([type=checkbox]) {
     border-color: var(--ok);
 }
@@ -549,7 +566,7 @@ passkey-submit {
     overflow-x: auto;
 }
 
-:where(.scroll:has(> table)) {
+:where(.scroll) {
     margin: 0 0 1rem;
     border: 1px solid var(--line);
     border-radius: var(--round-note);
@@ -837,7 +854,7 @@ main dd {
         gap: 0 1.5rem;
     }
 
-    :where(.ways > li > span) {
+    :where(.ways > li:has(> span) > span) {
         text-align: right;
     }
 }
@@ -947,7 +964,7 @@ main dd {
         gap: 0 1.125rem;
     }
 
-    :where(.days > * > .when) {
+    :where(.days > :has(> .when) > .when) {
         grid-row: 1 / span 12;
     }
 
@@ -1176,8 +1193,11 @@ progress::-moz-progress-bar {
     background: var(--brand-bg);
 }
 
+:where(.conversation strong) {
+    margin-right: 0.4rem;
+}
+
 :where(.conversation .muted) {
-    margin-left: 0.4rem;
     font-size: 0.875rem;
     white-space: nowrap;
 }
@@ -1293,6 +1313,7 @@ progress::-moz-progress-bar {
     display: grid;
     align-content: center;
     justify-items: center;
+    min-height: 100vh;
     min-height: 100dvh;
     padding: 3.25rem 1.25rem 2.5rem;
     background: var(--page);
@@ -1313,7 +1334,8 @@ progress::-moz-progress-bar {
     margin-inline: auto;
 }
 
-:where(.lock form) {
+:where(.lock main form) {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     max-width: none;
@@ -1439,6 +1461,7 @@ progress::-moz-progress-bar {
     align-content: center;
     justify-items: center;
     gap: 1.75rem;
+    min-height: 100vh;
     min-height: 100dvh;
     padding: 1.5rem;
 }
@@ -1448,6 +1471,7 @@ progress::-moz-progress-bar {
 }
 
 :where(.tablet) {
+    min-height: 100vh;
     min-height: 100dvh;
     background: var(--page);
 }

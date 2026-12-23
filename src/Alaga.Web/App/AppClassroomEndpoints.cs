@@ -70,14 +70,18 @@ public static class AppClassroomEndpoints
 
     /// <summary>
     /// Runs a call as the unlocked tablet session: only when the session goes with the tablet's
-    /// credential and still holds. A session that ends meanwhile is answered 401, like an unknown tablet.
+    /// credential and still holds. A session that ends meanwhile is answered 401, like an unknown tablet,
+    /// but it says what happened: a tablet that is still registered needn't be registered again.
     /// </summary>
     private static async Task<IResult> WithSessionAsync(HttpContext context, TabletService tablets, Func<TabletIdentity, Task<IResult>> call)
     {
         context.RequestServices.GetRequiredService<CurrentUser>().User = context.User;
         if (await AppEndpoints.SessionTabletAsync(context, tablets) is not { } tablet)
         {
-            return TypedResults.Json(new AppEndpoints.Problem(Alaga.Ratios.Localization.Words.Of(AppEndpoints.UnknownTablet)), statusCode: StatusCodes.Status401Unauthorized);
+            var why = await AppEndpoints.IdentifyAsync(context, tablets) is null
+                ? Alaga.Ratios.Localization.Words.Of(AppEndpoints.UnknownTablet)
+                : ServerClassroomStore.LockedMessage;
+            return TypedResults.Json(new AppEndpoints.Problem(why), statusCode: StatusCodes.Status401Unauthorized);
         }
         try
         {

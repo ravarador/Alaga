@@ -1,4 +1,5 @@
 .plain {
+    min-height: 100vh;
     min-height: 100dvh;
 }
 
@@ -62,7 +63,7 @@ main {
 }
 
 .plain:not(.wide) main ::deep form > button {
-    justify-self: stretch;
+    width: 100%;
 }
 
 main ::deep > :last-child {

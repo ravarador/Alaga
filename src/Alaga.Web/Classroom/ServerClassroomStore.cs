@@ -39,7 +39,8 @@ public sealed class ServerClassroomStore(
     AttendanceNoticeService? notices = null,
     IndividualPlans.IndividualPlanService? plans = null) : IClassroomStore
 {
-    private static string LockedMessage => Words.Of("This tablet was locked or is no longer registered.");
+    /// <summary>What a tablet shows when its session has ended: it was locked, or the person can't unlock it any more.</summary>
+    internal static string LockedMessage => Words.Of("This tablet was locked or is no longer registered.");
 
     public async Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default)
     {

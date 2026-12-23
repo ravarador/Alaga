@@ -2,6 +2,7 @@
     display: grid;
     grid-template-columns: 12.5rem minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
+    min-height: 100vh;
     min-height: 100dvh;
 }
 

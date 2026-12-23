@@ -327,7 +327,17 @@ else
                         var expected = ChildExpectation.Of(state, child, row.Presence, state.LocalTime(now));
                         var checkboxId = $"select-{child.Id:N}";
                         var isHere = row.IsPresent && row.Presence!.RoomId == room.Id;
-                        <li class="@(isHere ? "child-row here" : "child-row")" data-testid="child-row">
+                        // What is open about the child. It makes the card as wide as the list, by a class of its own:
+                        // the browser of a tablet that was never updated can't tell what is in a card (:has).
+                        var openPlan = planFor == child.Id ? state.Day.PlanOf(child.Id) : null;
+                        var followsUp = followingUp == child.Id && expected.CanFollowUp;
+                        var checksOut = checkingOut == child.Id && row.IsPresent;
+                        var showsMessages = messagesFor == child.Id;
+                        var logsIncident = incidentFor == child.Id && state.ReportIsOpen(child.Id);
+                        var givesMedication = medicationFor == child.Id && state.ReportIsOpen(child.Id);
+                        var showsReport = reportFor == child.Id && state.ReportIsOpen(child.Id);
+                        var isOpen = openPlan is not null || followsUp || checksOut || showsMessages || logsIncident || givesMedication || showsReport;
+                        <li class="@($"child-row{(isHere ? " here" : "")}{(isOpen ? " open" : "")}")" data-testid="child-row">
                             @* The picture selects the child too: it is a larger target than the box. *@
                             <label class="pick" for="@checkboxId">
                                 <input type="checkbox" id="@checkboxId" checked="@selected.Contains(child.Id)"
@@ -432,36 +442,36 @@ else
                                     }
                                 </ul>
                             }
-                            @if (planFor == child.Id && state.Day.PlanOf(child.Id) is { } plan)
+                            @if (openPlan is { } plan)
                             {
                                 <PlanPanel @key="planOpened" Child="child" Plan="plan" Today="state.Day.Date" Reader="PlanReader" TakesFocus="planFromList"
                                            OnRead="() => ReadPlanAsync(plan, child)" OnClose="() => planFor = null" />
                             }
-                            @if (followingUp == child.Id && expected.CanFollowUp)
+                            @if (followsUp)
                             {
                                 <FollowUpPanel Child="child" State="state" IsHere="row.IsPresent" OnSave="notice => SaveNoticeAsync(notice, child)"
                                                OnCancel="() => followingUp = null" />
                             }
-                            @if (checkingOut == child.Id && row.IsPresent)
+                            @if (checksOut)
                             {
                                 <CheckOutPanel Child="child" LocalNow="state.LocalTime(now)" OnRelease="person => Release(child, person)"
                                                OnLeave="leavesFor => Leave(child, leavesFor)" OnCancel="() => checkingOut = null" />
                             }
-                            @if (messagesFor == child.Id)
+                            @if (showsMessages)
                             {
                                 <MessagesPanel Child="child" Zone="state.TimeZone" Day="state.Day" OnClose="() => messagesFor = null" />
                             }
-                            @if (incidentFor == child.Id && state.ReportIsOpen(child.Id))
+                            @if (logsIncident)
                             {
                                 <IncidentForm Child="child" State="state" RoomName="@room.Name" OnSave="incident => SaveIncidentAsync(incident, child)"
                                               OnCancel="() => incidentFor = null" />
                             }
-                            @if (medicationFor == child.Id && state.ReportIsOpen(child.Id))
+                            @if (givesMedication)
                             {
                                 <MedicationForm Child="child" State="state" OnSave="(dose, medication) => SaveDoseAsync(dose, medication, child)"
                                                 OnCancel="() => medicationFor = null" />
                             }
-                            @if (reportFor == child.Id && state.ReportIsOpen(child.Id))
+                            @if (showsReport)
                             {
                                 <ReportPanel State="state" Child="child" Now="now" SleepCheckMinutes="RoomFor(child, room).SleepCheckMinutes" AsksPosition="AgeGroups.IsInfant(RoomFor(child, room).AgeGroup)" OnRecord="entry => RecordReport(entry, child.Id)" OnClose="() => reportFor = null"
                                              OnRemovePhoto="RemovePhotoAsync" />
