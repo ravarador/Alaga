@@ -1,0 +1,42 @@
+@using Alaga.Ratios
+
+@* Gaps in the plan, task 10: every child of the centre with an allergy or a food restriction, the room's
+   own first. It shows what the tablet already holds, so it opens without a connection too. *@
+
+<section class="allergies" aria-labelledby="allergies-heading" data-testid="allergies-panel">
+    <h3 id="allergies-heading">@Words.Of("Allergies and food restrictions: {0}", Name)</h3>
+    <p class="as-of" data-testid="allergies-as-of">@AsOf</p>
+
+    @foreach (var group in Groups)
+    {
+        <h4 @key="group.RoomName" data-testid="allergies-room">@group.RoomName</h4>
+        <ul>
+            @foreach (var child in group.Children)
+            {
+                <li @key="child.Id" data-testid="allergies-child">
+                    <span class="name">@child.Name</span>
+                    <span class="items">
+                        @foreach (var badge in child.Badges)
+                        {
+                            <span class="@(badge.IsSevere ? "severe" : "")">@AllergyGroup.Describe(badge)</span>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+
+    <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close")</button>
+</section>
+
+@code {
+    /// <summary>The centre's name.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    [Parameter, EditorRequired] public IReadOnlyList<AllergyGroup> Groups { get; set; } = [];
+
+    /// <summary>The sentence that says how old this is.</summary>
+    [Parameter, EditorRequired] public string AsOf { get; set; } = "";
+
+    [Parameter] public EventCallback OnClose { get; set; }
+}

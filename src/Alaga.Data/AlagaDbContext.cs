@@ -212,6 +212,8 @@ public class AlagaDbContext(
 
     public DbSet<MenuPublication> MenuPublications => Set<MenuPublication>();
 
+    public DbSet<AllergyListPosting> AllergyListPostings => Set<AllergyListPosting>();
+
     public DbSet<CentreDocument> CentreDocuments => Set<CentreDocument>();
 
     public DbSet<DocumentAcknowledgement> DocumentAcknowledgements => Set<DocumentAcknowledgement>();
@@ -3298,6 +3300,33 @@ public class AlagaDbContext(
 
             // A month is published once at a centre.
             entity.HasIndex(e => new { e.CentreId, e.Month }).IsUnique();
+        });
+
+        modelBuilder.Entity<AllergyListPosting>(entity =>
+        {
+            entity.ToTable("AllergyListPostings", t =>
+            {
+                t.HasCheckConstraint("CK_AllergyListPostings_Children", "[Children] >= 0");
+                t.HasTrigger("TR_AllergyListPostings_Stays");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.PostedByName).HasMaxLength(AllergyListPosting.MaxNameLength);
+            entity.Property(e => e.Fingerprint).HasMaxLength(AllergyListPosting.FingerprintLength).IsFixedLength().IsUnicode(false);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // The last time a centre put its list up.
+            entity.HasIndex(e => new { e.CentreId, e.PostedAtUtc });
         });
 
         modelBuilder.Entity<CentreDocument>(entity =>

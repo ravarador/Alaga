@@ -6,6 +6,7 @@ using Alaga.Web.Children;
 using Alaga.Web.Documents;
 using Alaga.Web.Identity;
 using Alaga.Web.IndividualPlans;
+using Alaga.Web.Menus;
 using Alaga.Web.Safety;
 using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
@@ -99,10 +100,19 @@ public sealed record InspectionDashboard(
     /// </summary>
     public IReadOnlyList<PlanGap> Plans { get; init; } = [];
 
+    /// <summary>
+    /// The list of allergies and food restrictions to put up, or null where nothing is said about it: the
+    /// province doesn't ask for one, and the centre has never put one up.
+    /// </summary>
+    public AllergyListView? AllergyList { get; init; }
+
+    /// <summary>What is wrong with the list on the wall: that it isn't the one to put up, and each child whose plan has an allergy the list lacks.</summary>
+    public int AllergyListCount => AllergyList is { } list ? (list.IsToDo ? 1 : 0) + list.NotOnList.Count : 0;
+
     /// <summary>Everything found: each line the page lists, and each flag of a staff member.</summary>
     public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + Staffing.Count + RoomsWithoutInterval.Count + SleepGaps.Count
         + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + SafetyCount + NotCheckedOut.Count
-        + (EmergencyRecords?.Count ?? 0) + (Training?.Count ?? 0) + Plans.Count;
+        + (EmergencyRecords?.Count ?? 0) + (Training?.Count ?? 0) + Plans.Count + AllergyListCount;
 
     /// <summary>The safety records' part of <see cref="Count"/>.</summary>
     public int SafetyCount => Occurrences.Count + ReportableIncidents.Count + Drills.Count + Hazards.Count;
@@ -148,6 +158,11 @@ public sealed record InspectionDashboard(
 /// plan no parent agreed to in the last year, that someone who works there hasn't read, or whose
 /// medication has expired: one line for each child (<see cref="PlanNeeds"/>, with the provinces' rules in
 /// <see cref="IndividualPlanRules"/>; gaps in the plan, task 6).
+/// </para>
+/// <para>
+/// In Ontario, and in any centre that has put one up, the list of allergies and food restrictions is looked
+/// at too: whether somebody said that it is up, and whether it still says what the children's records say
+/// (s. 43(3), <see cref="AllergyListRules"/>; gaps in the plan, task 10).
 /// </para>
 /// </summary>
 public static class InspectionRules
@@ -509,6 +524,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
         var hazards = HazardRules.AppliesIn(centre.Province) ? await HazardGapsAsync(db, centreId, today, cancellationToken) : [];
         var emergencyRecords = await new EmergencyRecordService(dbFactory, currentUser, time).ForCentreAsync(centreId, cancellationToken);
         var plans = await IndividualPlanService.GapsAsync(db, centreId, today, cancellationToken);
+        var allergyList = await AllergyListService.OfAsync(db, centreId, now, cancellationToken);
         var notCheckedOut = await CheckOutGapsAsync(db, centreId, zone, fromUtc, untilUtc < todayUtc ? untilUtc : todayUtc, roomNames, NameOf, cancellationToken);
 
         return new InspectionDashboard(
@@ -525,6 +541,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             Drills = drills,
             Hazards = hazards,
             Plans = plans,
+            AllergyList = allergyList is { IsRequired: true } or { Posted: not null } ? allergyList : null,
             NotCheckedOut = notCheckedOut,
             EmergencyRecords = emergencyRecords?.Gaps.Where(g => g.StartsOn is null).ToList(),
             Training = training,

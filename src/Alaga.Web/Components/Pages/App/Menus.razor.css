@@ -94,6 +94,15 @@ button:disabled {
     color: #57606a;
 }
 
+/* Gaps in the plan, task 10: the list to put up isn't up, or not the one that should be. */
+.to-do {
+    display: block;
+    max-width: 44rem;
+    margin-top: 0.35rem;
+    font-weight: 600;
+    color: #7d4e00;
+}
+
 /* Milestone 2.6, task 1: the month's conflicts and publishing. */
 .month {
     margin-top: 2rem;

@@ -155,6 +155,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/inspection", Visitor.Owner, Shows: "Bears"),
         new("/app/tablets", Visitor.Owner, Shows: "Bow Valley"),
         new("/app/menus", Visitor.Owner, Shows: "Lentil soup"),
+        new("/app/menus/allergies", Visitor.Owner, Shows: "Ava Lind"),
         new("/app/reports", Visitor.Owner, Shows: "Ava Lind"),
         new("/app/announcements", Visitor.Owner, Shows: "Skating on Friday"),
         new("/app/enrollment", Visitor.Owner, Shows: "Theo Park",
@@ -275,6 +276,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                         ("the consents to an outing", $"/app/outings/{calgary.OutingId}/consents.pdf", "Ava Lind"),
                         ("the forms for an outing", $"/app/outings/{calgary.OutingId}/forms.pdf", "Ava Lind"),
                         ("the individualized plan", $"/app/children/{calgary.ChildId}/plan.pdf", "Ava Lind"),
+                        ("the allergy list", $"/app/menus/allergies/{calgary.Organisation.CentreId}.pdf", "Ava Lind"),
+                        ("the menu to put up", $"/app/menus/{calgary.Organisation.CentreId}/{Alaga.Web.Menus.MenuFile.MondayOf(Today):yyyy-MM-dd}.pdf", "Lentil soup"),
                         ("the invoice", $"/app/billing/invoices/{calgary.Invoices[Languages.English]}.pdf", "Ava Lind"),
                     })
                     {

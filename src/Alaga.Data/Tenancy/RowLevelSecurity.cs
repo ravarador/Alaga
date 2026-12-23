@@ -112,5 +112,6 @@ public static class RowLevelSecurity
         ("IndividualPlanReadings", "OrganisationId"),
         ("CalendarDays", "OrganisationId"),
         ("CalendarDayRooms", "OrganisationId"),
+        ("AllergyListPostings", "OrganisationId"),
     ];
 }

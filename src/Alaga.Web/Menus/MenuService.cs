@@ -62,6 +62,23 @@ public sealed class MenuService(
     }
 
     /// <summary>
+    /// What a centre puts up (gaps in the plan, task 10): the menu of a week and of the one after. Null when
+    /// the menu isn't the person's to enter, or the day isn't a Monday.
+    /// </summary>
+    public async Task<MenuToPutUp?> ToPutUpAsync(Guid centreId, DateOnly monday, CancellationToken cancellationToken = default)
+    {
+        if (!SetupAccess.CanManageMenus(currentUser.User, centreId) || monday.DayOfWeek != DayOfWeek.Monday)
+        {
+            return null;
+        }
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var centre = await db.Centres.AsNoTracking().Where(c => c.Id == centreId).Select(c => new { c.Name, c.TimeZoneId }).SingleOrDefaultAsync(cancellationToken);
+        return centre is null
+            ? null
+            : new MenuToPutUp(centre.Name, centre.TimeZoneId, [await WeekAsync(centreId, monday, cancellationToken), await WeekAsync(centreId, monday.AddDays(7), cancellationToken)]);
+    }
+
+    /// <summary>
     /// Saves the cells given and leaves the week's other meals as they are: a food is added or
     /// changed, and an empty one takes the meal off the menu. Returns what is wrong, or null.
     /// </summary>

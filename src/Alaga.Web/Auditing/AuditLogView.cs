@@ -367,6 +367,21 @@ public static class AuditWords
                 ? (Words.Of("Menu published to families: {0}", Dates.Format(month, "MMMM yyyy")), [])
                 : (Words.Of("Menu published to families"), []);
         }
+        if (entityType == "AllergyListPosting")
+        {
+            // Gaps in the plan, task 10: "Allergy list put up", how many children were on it, and by whom.
+            var onList = int.TryParse(Value(changes, "Children", "new"), System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : (int?)null;
+            List<string> about = [];
+            if (onList is > 0)
+            {
+                about.Add(onList == 1 ? Words.Of("1 child is on it") : Words.Of("{0} children are on it", onList));
+            }
+            if (Value(changes, "PostedByName", "new") is { } by)
+            {
+                about.Add(Words.Of("By: {0}", by));
+            }
+            return (onList == 0 ? Words.Of("Allergy list taken down: no child is on it any more") : Words.Of("Allergy list put up"), about);
+        }
         if (entityType == "CentreDocument")
         {
             // Milestone 2.6, task 2: "Document published to families: Parent handbook, version 2".
@@ -2357,6 +2372,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "SupplyAlertSend" => AuditWords.CentreIn(entry.Changes),
             "PhotoEmailSend" => AuditWords.CentreIn(entry.Changes),
             "MenuPublication" => AuditWords.CentreIn(entry.Changes),
+            "AllergyListPosting" => AuditWords.CentreIn(entry.Changes),
             "CentreDocument" => AuditWords.CentreIn(entry.Changes),
             "PlannedActivity" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.PlannedActivities.Where(a => a.Id == id).Select(a => (Guid?)a.CentreId).SingleOrDefaultAsync(cancellationToken),

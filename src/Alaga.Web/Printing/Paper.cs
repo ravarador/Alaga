@@ -13,6 +13,9 @@ public enum Look
     Strong,
     Text,
     Small,
+
+    /// <summary>As large as a heading, for a sheet that is read on a wall.</summary>
+    Large,
 }
 
 /// <summary>One line of text, where it goes on its page.</summary>
@@ -215,13 +218,14 @@ public sealed class Paper
         Look.Heading => IncidentPdfMaker.FontOf(bold: true, 13),
         Look.Strong => IncidentPdfMaker.FontOf(bold: true, 10.5f),
         Look.Small => IncidentPdfMaker.FontOf(bold: false, 8.5f),
+        Look.Large => IncidentPdfMaker.FontOf(bold: false, 13),
         _ => IncidentPdfMaker.FontOf(bold: false, 10.5f),
     };
 
     private static float HeightOf(Look look) => look switch
     {
         Look.Title => 23,
-        Look.Heading => 19,
+        Look.Heading or Look.Large => 19,
         Look.Small => 11.5f,
         _ => 14,
     };

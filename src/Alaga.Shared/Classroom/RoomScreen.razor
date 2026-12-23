@@ -20,15 +20,26 @@
         <p>@loadError</p>
         <button type="button" @onclick="LoadAsync">@Words.Of("Try again")</button>
     </div>
-    @if (earlier is { Day: { EmergencyRecords: not null } kept, LoadedAtUtc: { } keptAt })
+    @if (earlier is { Day: { } kept, LoadedAtUtc: { } keptAt })
     {
-        @* Alberta plan, task 8: a power cut can take the connection too, so the records of the last day kept still open. *@
-        @EmergencyButton
-        @if (emergencyRecords)
+        var asKept = Words.Of("As this tablet had them on {0}.", Dates.Format(TimeZoneInfo.ConvertTime(keptAt, CentreTime.Zone(kept.TimeZoneId)), "MMMM d, yyyy 'at' h:mm tt"));
+        @if (kept.EmergencyRecords is not null)
         {
-            <EmergencyPanel Name="@kept.CentreName" Province="@kept.Rules.Province" Groups="EmergencyGroup.Of(kept)"
-                            AsOf="@Words.Of("As this tablet had them on {0}.", Dates.Format(TimeZoneInfo.ConvertTime(keptAt, CentreTime.Zone(kept.TimeZoneId)), "MMMM d, yyyy 'at' h:mm tt"))"
-                            OnClose="() => emergencyRecords = false" />
+            @* Alberta plan, task 8: a power cut can take the connection too, so the records of the last day kept still open. *@
+            @EmergencyButton
+            @if (emergencyRecords)
+            {
+                <EmergencyPanel Name="@kept.CentreName" Province="@kept.Rules.Province" Groups="EmergencyGroup.Of(kept)"
+                                AsOf="@asKept" OnClose="() => emergencyRecords = false" />
+            }
+        }
+        @if (AllergyGroup.Of(kept) is { Count: > 0 } keptAllergies)
+        {
+            @AllergiesButton
+            @if (allergies)
+            {
+                <AllergyPanel Name="@kept.CentreName" Groups="keptAllergies" AsOf="@asKept" OnClose="() => allergies = false" />
+            }
         }
     }
 }
@@ -83,6 +94,16 @@ else
         {
             <EmergencyPanel Name="@room.Name" Province="@state.Day.Rules.Province" Groups="EmergencyGroup.Of(state, room)"
                             AsOf="@Words.Of("As this tablet had them at {0}.", LocalTimeText(loadedAt))" OnClose="() => emergencyRecords = false" />
+        }
+    }
+    @if (AllergyGroup.Of(state.Day, room.Id) is { Count: > 0 } allergyGroups)
+    {
+        @* Gaps in the plan, task 10: at hand anywhere children are, from the day the tablet already holds. *@
+        @AllergiesButton
+        @if (allergies)
+        {
+            <AllergyPanel Name="@state.Day.CentreName" Groups="allergyGroups"
+                          AsOf="@Words.Of("As this tablet had them at {0}.", LocalTimeText(loadedAt))" OnClose="() => allergies = false" />
         }
     }
     @if (state.Day.OutingsOf(room.Id) is { Count: > 0 } roomOutings)
@@ -452,6 +473,7 @@ else
     private int planOpened;
     private bool planFromList;
     private bool emergencyRecords;
+    private bool allergies;
     private bool outings;
     private SavedClassroom? earlier;
     private bool bulkReport;
@@ -556,6 +578,10 @@ else
     private RenderFragment EmergencyButton =>
         @<button type="button" class="emergency-button" aria-expanded="@(emergencyRecords ? "true" : "false")" data-testid="emergency-button"
                  @onclick="() => emergencyRecords = !emergencyRecords">@Words.Of("Emergency records")</button>;
+
+    private RenderFragment AllergiesButton =>
+        @<button type="button" class="allergies-button" aria-expanded="@(allergies ? "true" : "false")" data-testid="allergies-button"
+                 @onclick="() => allergies = !allergies">@Words.Of("Allergies")</button>;
 
     /// <summary>The first day the screen shows, with the entries the device kept still to send.</summary>
     private void Start(ClassroomDay day, SavedClassroom? saved)
