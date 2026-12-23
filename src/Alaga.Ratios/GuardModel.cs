@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Ratios;
 
@@ -198,7 +199,7 @@ public enum RoomState
 public sealed record Finding(string Rule, string Message, string Source, bool IsBreach = true)
 {
     /// <summary>The message with its source, as a screen shows it.</summary>
-    public string Text => $"{Message} {Source}";
+    public string Text => $"{Message} {Words.Of(Source)}";
 }
 
 /// <summary>

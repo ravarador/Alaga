@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Net;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Alaga.Ratios.Localization;
@@ -172,6 +175,101 @@ public class LocalizationTests
     }
 
     [Fact]
+    public void Every_constant_the_code_translates_has_a_French_entry()
+    {
+        // Words.Of(NotFound): the text is a constant of the same file or, after its class's name, of another.
+        var files = SourceFiles().Select(f => (Name: Path.GetRelativePath(SourceFolder, f), Text: File.ReadAllText(f))).ToList();
+        var constants = files.ToDictionary(f => f.Name, f => ConstantPattern.Matches(f.Text)
+            .DistinctBy(m => m.Groups[1].Value).ToDictionary(m => m.Groups[1].Value, m => Unescaped(m.Groups[2].Value)));
+        var byClass = files.SelectMany(f => ClassPattern.Matches(f.Text).Select(m => (Class: m.Groups[1].Value, f.Name))).ToLookup(c => c.Class, c => c.Name);
+        var translated = (from file in files
+                          from Match use in ConstantUsePattern.Matches(file.Text)
+                          let owner = use.Groups[1].Value
+                          from place in owner.Length == 0 ? [file.Name] : byClass[owner]
+                          where constants[place].ContainsKey(use.Groups[2].Value)
+                          select (Text: constants[place][use.Groups[2].Value], file.Name)).Distinct().ToList();
+        Assert.True(translated.Count > 50, $"Only {translated.Count} found: does the scan still read the code?");
+        var missing = translated.Where(t => !French.ContainsKey(t.Text)).Select(t => $"{t.Text} ({t.Name})").ToList();
+        Assert.True(missing.Count == 0, "No French for:\n" + string.Join("\n", missing));
+    }
+
+    [Fact]
+    public void What_a_screen_answers_is_never_in_English_only()
+    {
+        // A sentence that a service returns, or a page shows, without Words.Of or L[...] stays English on a French page.
+        string[] englishOnPurpose =
+        [
+            // Signing up isn't open yet, and its pages are in English, like the website.
+            Path.Combine("Alaga.Web", "SignUp"), Path.Combine("Alaga.Web", "Components", "SignUp"),
+            // What the made-up centres' staff and parents wrote.
+            Path.Combine("Alaga.Data", "Demo"),
+            // For whoever runs the server: its settings, its state and the demo clock.
+            Path.Combine("Alaga.Web", "Email", "SmtpEmailSender.cs"), Path.Combine("Alaga.Web", "Demo"), "DemoClockPage.razor", "StatusPage.razor",
+        ];
+        // Only a fault in the app itself sends these.
+        string[] neverShown = ["The event has no id.", "{input.Kind} events need {Needs(child, staff, room, undoes)}."];
+        // A section of a regulation, or only words that were translated before.
+        static bool HasWordsOfItsOwn(string text) =>
+            !text.StartsWith("O. Reg. 137/15", StringComparison.Ordinal) && Regex.Matches(Regex.Replace(text, @"\{[^{}]*\}", ""), "[A-Za-z']{2,}").Count > 1;
+        var english = new List<string>();
+        foreach (var file in SourceFiles().Where(f => !englishOnPurpose.Any(p => f.Contains(p, StringComparison.Ordinal))))
+        {
+            english.AddRange(CodeLines(file)
+                .SelectMany(line => BareSentencePattern.Matches(line))
+                .Select(m => m.Groups[1].Value)
+                .Where(text => !neverShown.Contains(text) && HasWordsOfItsOwn(text))
+                .Select(text => $"{Path.GetRelativePath(SourceFolder, file)}: {text}"));
+        }
+        Assert.True(english.Count == 0, "Put these through Words.Of:\n" + string.Join("\n", english));
+    }
+
+    [Fact]
+    public void No_page_holds_a_word_in_English_only()
+    {
+        // <span>No photos</span>, or title="No photos": written straight into a page, without L[...], it stays English on a French page.
+        string[] englishOnPurpose =
+        [
+            // As in the test above: signing up, and what whoever runs the server reads.
+            "Alaga.Web.SignUp", "Alaga.Web.Components.SignUp", "Alaga.Web.Demo", "DemoClock", "StatusPage", "Alaga.Web.Components.Pages.Error",
+        ];
+        // An address, and what a door code looks like.
+        string[] notWords = ["https://", "K7QM-4TZD"];
+        var texts = new[] { typeof(AppAreas).Assembly, typeof(Alaga.Shared.DisplayTime).Assembly }
+            .SelectMany(assembly => assembly.GetTypes())
+            .SelectMany(WrittenInPages)
+            .ToList();
+        Assert.True(texts.Count > 1000, $"Only {texts.Count} found: does the scan still read the pages?");
+        var english = texts
+            .Where(t => !englishOnPurpose.Any(p => t.Page.Contains(p, StringComparison.Ordinal)) && !notWords.Contains(t.Text))
+            .Where(t => Regex.IsMatch(t.Text.Replace(Alaga.Shared.Product.Name, "", StringComparison.Ordinal), "[A-Za-z]{2,}"))
+            .Select(t => $"{t.Page}: {t.Text}")
+            .Distinct().ToList();
+        Assert.True(english.Count == 0, "Put these through L[...]:\n" + string.Join("\n", english));
+    }
+
+    [Fact]
+    public void Every_section_of_Ontarios_regulation_named_as_a_source_has_a_French_entry()
+    {
+        // "O. Reg. 137/15, s. 8(1)" on its own: kept in English with the rule, and translated where it is shown.
+        var sources = SourceFiles().SelectMany(CodeLines).SelectMany(line => SourcePattern.Matches(line)).Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.True(sources.Count > 10, $"Only {sources.Count} found: does the scan still read the code?");
+        Assert.Empty(sources.Where(s => !French.ContainsKey(s)));
+    }
+
+    private static readonly Regex ConstantPattern = new(@"const string (\w+)\s*=\s*""((?:[^""\\]|\\.)*)"";", RegexOptions.Compiled);
+
+    private static readonly Regex ClassPattern = new(@"\bclass (\w+)", RegexOptions.Compiled);
+
+    // Words.Of(NotFound), L[Service.NotFound], L[Alaga.Web.Some.Service.NotFound].
+    private static readonly Regex ConstantUsePattern = new(@"(?:\bL\[|Words\.Of\()(?:\w+\.)*?(?:(\w+)\.)?([A-Z]\w*)\s*[,)\]]", RegexOptions.Compiled);
+
+    // return "Choose a day."; return [$"Keep it to {n} characters."]; Refuse("…"); problems.Add("…"); error = "…"; x ? "…" : "…"
+    private static readonly Regex BareSentencePattern = new(
+        @"(?:\breturn|=>|\?|:|Refuse\(|\bAdd\(|(?<!const string \w+ )=)\s*[(\[]*\$?""((?:[A-Z]|\{)(?:[^""\\]|\\.)* (?:[^""\\]|\\.)*[.?])""", RegexOptions.Compiled);
+
+    private static readonly Regex SourcePattern = new(@"(?<!Words\.Of\()(?<!L\[)""(O\. Reg\. 137/15, (?:s\.|Schedule)[^""{]{0,70})""", RegexOptions.Compiled);
+
+    [Fact]
     public void A_key_with_a_context_goes_through_Words()
     {
         // A context ("[yes or no] No") is taken off by Words.Of; a page's L[...] would show it in
@@ -217,6 +315,15 @@ public class LocalizationTests
         Assert.Equal("Aucune", Languages.In(Languages.French, () => Words.Of("None")));
         Assert.Equal("[not a context]", Words.WithoutContext("[not a context]"));
         Assert.Equal("you", Words.WithoutContext("[liked by] you"));
+    }
+
+    [Fact]
+    public void French_keeps_a_time_and_a_colon_on_the_line_of_their_word()
+    {
+        // The spaces in "8 h 30", "Nom :", "« oui »" and "10 %" are no-break spaces (U+00A0): on a phone a line broke inside them.
+        var plain = new Regex(@" :|« | »| %|[\d}] h\b");
+        var breaks = French.Where(f => plain.IsMatch(f.Value)).Select(f => f.Value).Concat(Dates.FrenchPatterns.Values.Where(p => p.Contains("H ", StringComparison.Ordinal))).ToList();
+        Assert.True(breaks.Count == 0, "Use a no-break space in:\n" + string.Join("\n", breaks));
     }
 
     [Fact]
@@ -311,6 +418,27 @@ public class LocalizationTests
     }
 
     [Fact]
+    public void No_page_writes_a_date_in_English_only()
+    {
+        string[] onPurpose =
+        [
+            // Has the French way beside it.
+            "Languages.cs",
+            // The payroll file, which reads the same whatever the reader's language.
+            "Timesheets.cs",
+            // Kept in the waitlist's record, as every text that is stored.
+            "Offers.cs",
+            Path.Combine("Alaga.Data", "Demo"), Path.Combine("Alaga.Web", "Demo"),
+        ];
+        // birthday.ToString("MMMM d, yyyy") and $"{birthday:MMMM d}": Dates.Format writes it in the reader's language.
+        var pattern = new Regex(@"\.ToString\(\s*""[^""]*(?:MMM|ddd|h:mm)[^""]*""|\{[^{}""]+:[^{}""]*(?:MMM|ddd|h:mm)[^{}""]*\}");
+        var english = SourceFiles().Where(f => !onPurpose.Any(p => f.Contains(p, StringComparison.Ordinal)))
+            .SelectMany(f => CodeLines(f).SelectMany(line => pattern.Matches(line)).Select(m => $"{Path.GetRelativePath(SourceFolder, f)}: {m.Value}"))
+            .ToList();
+        Assert.True(english.Count == 0, "Use Dates.Format for:\n" + string.Join("\n", english));
+    }
+
+    [Fact]
     public void Dates_are_written_the_French_way_in_French_and_as_before_in_English()
     {
         var day = new DateOnly(2026, 12, 6);
@@ -318,11 +446,11 @@ public class LocalizationTests
         Assert.Equal("December 6, 2026", Languages.In("en", () => Dates.Format(day, "MMMM d, yyyy")));
         Assert.Equal("6 décembre 2026", Languages.In("fr", () => Dates.Format(day, "MMMM d, yyyy")));
         Assert.Equal("1er décembre 2026", Languages.In("fr", () => Dates.Format(new DateOnly(2026, 12, 1), "MMMM d, yyyy")));
-        Assert.Equal("mardi 1er décembre, 14 h 05", Languages.In("fr", () => Dates.Format(new DateTimeOffset(2026, 12, 1, 14, 5, 0, TimeSpan.Zero), "dddd, MMMM d, h:mm tt")));
+        Assert.Equal("mardi 1er décembre, 14 h 05", Languages.In("fr", () => Dates.Format(new DateTimeOffset(2026, 12, 1, 14, 5, 0, TimeSpan.Zero), "dddd, MMMM d, h:mm tt")));
         Assert.Equal("décembre 2026", Languages.In("fr", () => Dates.Format(new DateOnly(2026, 12, 1), "MMMM yyyy")));
         Assert.Equal("Sunday, December 6, 2:05 PM", Languages.In("en", () => Dates.Format(at, "dddd, MMMM d, h:mm tt")));
-        Assert.Equal("dimanche 6 décembre, 14 h 05", Languages.In("fr", () => Dates.Format(at, "dddd, MMMM d, h:mm tt")));
-        Assert.Equal("6 décembre 2026 à 14 h 05 HNE", Languages.In("fr", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime(), Alaga.Shared.DisplayTime.DefaultTimeZone)));
+        Assert.Equal("dimanche 6 décembre, 14 h 05", Languages.In("fr", () => Dates.Format(at, "dddd, MMMM d, h:mm tt")));
+        Assert.Equal("6 décembre 2026 à 14 h 05 HNE", Languages.In("fr", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime(), Alaga.Shared.DisplayTime.DefaultTimeZone)));
         Assert.Equal("December 6, 2026 at 2:05 PM EST", Languages.In("en", () => Alaga.Shared.DisplayTime.Format(at.ToUniversalTime(), Alaga.Shared.DisplayTime.DefaultTimeZone)));
     }
 
@@ -340,8 +468,8 @@ public class LocalizationTests
             StartedAtUtc = start, EndedAtUtc = start.AddMinutes(90),
         };
         Assert.Equal("Lunch: pâtes. Ate most.", Languages.In("en", () => Alaga.Shared.Reports.ReportWords.Describe(meal, zone)));
-        Assert.Equal("Dîner : pâtes. A mangé presque tout.", Languages.In("fr", () => Alaga.Shared.Reports.ReportWords.Describe(meal, zone)));
-        Assert.Equal("Sieste de 13 h 00 à 14 h 30 (1 h 30 min).", Languages.In("fr", () => Alaga.Shared.Reports.ReportWords.Describe(nap, zone)));
+        Assert.Equal("Dîner : pâtes. A mangé presque tout.", Languages.In("fr", () => Alaga.Shared.Reports.ReportWords.Describe(meal, zone)));
+        Assert.Equal("Sieste de 13 h 00 à 14 h 30 (1 h 30 min).", Languages.In("fr", () => Alaga.Shared.Reports.ReportWords.Describe(nap, zone)));
     }
 
     [Fact]
@@ -352,7 +480,7 @@ public class LocalizationTests
         Assert.Equal("18 mois", Languages.In("fr", () => Alaga.Web.Children.ChildRules.AgeText(new DateOnly(2025, 6, 1), new DateOnly(2026, 12, 6))));
         Assert.Equal("December 7 to 14, 2026", Languages.In("en", () => Alaga.Ratios.MedicationRules.DatesText(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 14))));
         Assert.Equal("du 7 décembre au 14 décembre 2026", Languages.In("fr", () => Alaga.Ratios.MedicationRules.DatesText(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 14))));
-        Assert.Equal("9 h 00 et 13 h 30", Languages.In("fr", () => Alaga.Ratios.MedicationRules.TimesText([new TimeOnly(9, 0), new TimeOnly(13, 30)])));
+        Assert.Equal("9 h 00 et 13 h 30", Languages.In("fr", () => Alaga.Ratios.MedicationRules.TimesText([new TimeOnly(9, 0), new TimeOnly(13, 30)])));
         Assert.Equal("9:00 AM and 1:30 PM", Languages.In("en", () => Alaga.Ratios.MedicationRules.TimesText([new TimeOnly(9, 0), new TimeOnly(13, 30)])));
     }
 
@@ -454,27 +582,90 @@ public class LocalizationTests
     private static List<(string Key, string File)> UsedKeys()
     {
         var keys = new List<(string, string)>();
-        foreach (var file in new[] { "Alaga.Web", "Alaga.Shared", "Alaga.Ratios", "Alaga.Data" }
-                     .SelectMany(project => Directory.EnumerateFiles(Path.Combine(SourceFolder, project), "*.*", SearchOption.AllDirectories))
-                     .Where(f => f.EndsWith(".razor", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
-                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                                 && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        foreach (var file in SourceFiles())
         {
-            foreach (var line in File.ReadLines(file))
+            foreach (var line in CodeLines(file))
             {
-                if (line.TrimStart().StartsWith("//", StringComparison.Ordinal))
-                {
-                    continue;
-                }
                 foreach (Match match in KeyPattern.Matches(line))
                 {
-                    keys.Add((match.Groups[1].Value.Replace("\\\"", "\"", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal),
-                        Path.GetRelativePath(SourceFolder, file)));
+                    keys.Add((Unescaped(match.Groups[1].Value), Path.GetRelativePath(SourceFolder, file)));
                 }
             }
         }
         return keys;
     }
+
+    private static readonly Dictionary<short, OpCode> OpCodeOf = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
+        .Select(f => (OpCode)f.GetValue(null)!).ToDictionary(o => o.Value);
+
+    // The attributes whose text is read or heard.
+    private static readonly string[] ReadAttributes = ["aria-label", "title", "placeholder", "alt"];
+
+    /// <summary>
+    /// The texts written straight into a page's markup. Razor compiles them to calls with the text itself:
+    /// AddContent(3, "No photos"), AddMarkupContent(4, "&lt;h2&gt;Photos&lt;/h2&gt;"), AddAttribute(5, "title", "No photos").
+    /// </summary>
+    private static IEnumerable<(string Page, string Text)> WrittenInPages(Type type)
+    {
+        const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        foreach (var method in type.GetMethods(all))
+        {
+            var il = method.GetMethodBody()?.GetILAsByteArray() ?? [];
+            // The text in the step before, and an attribute's text that no call has translated yet.
+            string? last = null, inAttribute = null;
+            for (var i = 0; i < il.Length;)
+            {
+                var code = OpCodeOf[il[i] == 0xFE ? (short)(0xFE00 | il[i + 1]) : il[i]];
+                i += code.Size;
+                var text = code.OperandType == OperandType.InlineString ? method.Module.ResolveString(BitConverter.ToInt32(il, i)) : null;
+                if (text is not null && ReadAttributes.Contains(last))
+                {
+                    inAttribute = text;
+                }
+                else if (code.OperandType == OperandType.InlineMethod && (last ?? inAttribute) is not null)
+                {
+                    var called = method.Module.ResolveMethod(BitConverter.ToInt32(il, i), type.GetGenericArguments(), method.IsGenericMethod ? method.GetGenericArguments() : null)!;
+                    if (last is not null && called.Name is "AddContent" or "AddMarkupContent")
+                    {
+                        yield return (type.FullName!, WebUtility.HtmlDecode(Regex.Replace(last, "<[^>]*>", " ")).Trim());
+                    }
+                    else if (inAttribute is not null && called.Name is "AddAttribute")
+                    {
+                        yield return (type.FullName!, inAttribute.Trim());
+                    }
+                    if (called.Name is "AddAttribute" || called.DeclaringType == typeof(Words) || called.Name is "get_Item")
+                    {
+                        inAttribute = null;
+                    }
+                }
+                last = text;
+                i += code.OperandType switch
+                {
+                    OperandType.InlineNone => 0,
+                    OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
+                    OperandType.InlineVar => 2,
+                    OperandType.InlineI8 or OperandType.InlineR => 8,
+                    OperandType.InlineSwitch => 4 + (4 * BitConverter.ToInt32(il, i)),
+                    _ => 4,
+                };
+            }
+        }
+    }
+
+    /// <summary>A string as the code has it, without C#'s \" and \\ escapes.</summary>
+    private static string Unescaped(string literal) =>
+        literal.Replace("\\\"", "\"", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal);
+
+    /// <summary>A file's lines without the comments.</summary>
+    private static IEnumerable<string> CodeLines(string file) =>
+        File.ReadLines(file).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal));
+
+    /// <summary>The code and pages of the projects whose words are translated.</summary>
+    private static IEnumerable<string> SourceFiles() => new[] { "Alaga.Web", "Alaga.Shared", "Alaga.Ratios", "Alaga.Data" }
+        .SelectMany(project => Directory.EnumerateFiles(Path.Combine(SourceFolder, project), "*.*", SearchOption.AllDirectories))
+        .Where(f => f.EndsWith(".razor", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
+        .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                    && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 
     private static string FindSourceFolder()
     {

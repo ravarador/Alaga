@@ -18,49 +18,49 @@
         @if (ForTablet)
         {
             <p class="components-reconnect-first-attempt-visible">
-                <strong>No connection to the server.</strong> Wait for this message to go away
-                before you tap anything: taps made now aren't sent.
+                <strong>@L["No connection to the server."]</strong>
+                @L["Wait for this message to go away before you tap anything: taps made now aren't sent."]
             </p>
             <p class="components-reconnect-repeated-attempt-visible">
-                <strong>Still no connection.</strong> Trying again in
-                <span id="components-seconds-to-next-attempt"></span> seconds. Taps made now aren't sent.
+                <strong>@L["Still no connection."]</strong> @L["Taps made now aren't sent."]
+                @L["Seconds until the next try:"] <span id="components-seconds-to-next-attempt"></span>
             </p>
             <div id="tablet-waiting" class="tablet-waiting" hidden>
-                <p>Not confirmed when the connection dropped:</p>
+                <p>@L["Not confirmed when the connection dropped:"]</p>
                 <ul id="tablet-waiting-list" data-testid="reconnect-waiting"></ul>
-                <p>Check these once the connection is back.</p>
+                <p>@L["Check these once the connection is back."]</p>
             </div>
             <p class="components-reconnect-failed-visible">
-                <strong>The connection didn't come back.</strong> Reload, then check today's list:
-                anything above that it doesn't show wasn't saved.
+                <strong>@L["The connection didn't come back."]</strong>
+                @L["Reload, then check today's list: anything above that it doesn't show wasn't saved."]
             </p>
             <button id="components-reconnect-button" class="components-reconnect-failed-visible">
-                Reload
+                @L["Reload"]
             </button>
         }
         else
         {
             <p class="components-reconnect-first-attempt-visible">
-                Rejoining the server...
+                @L["The connection is gone. Trying to get it back…"]
             </p>
             <p class="components-reconnect-repeated-attempt-visible">
-                Rejoin failed... trying again in <span id="components-seconds-to-next-attempt"></span> seconds.
+                @L["Still no connection."] @L["Seconds until the next try:"] <span id="components-seconds-to-next-attempt"></span>
             </p>
             <p class="components-reconnect-failed-visible">
-                Failed to rejoin.<br />Please retry or reload the page.
+                @L["The connection didn't come back."]<br />@L["Try again, or reload the page."]
             </p>
             <button id="components-reconnect-button" class="components-reconnect-failed-visible">
-                Retry
+                @L["Try again"]
             </button>
         }
         <p class="components-pause-visible">
-            The session has been paused by the server.
+            @L["The server paused this page."]
         </p>
         <button id="components-resume-button" class="components-pause-visible">
-            Resume
+            @L["Resume"]
         </button>
         <p class="components-resume-failed-visible">
-            Failed to resume the session.<br />Please reload the page.
+            @L["This page couldn't be brought back."]<br />@L["Reload the page."]
         </p>
     </div>
 </dialog>

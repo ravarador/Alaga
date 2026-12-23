@@ -144,7 +144,7 @@ public class LeavingScreenTests(AspireAppFixture fixture) : IAsyncLifetime
 
         var week = page.GetByTestId("child-usual-week");
         await week.GetByLabel("Vient deux fois par jour, avant et après l'école").CheckAsync();
-        await Assertions.Expect(week.GetByLabel("lundi : revient")).ToBeVisibleAsync();
+        await Assertions.Expect(week.GetByLabel("lundi : revient")).ToBeVisibleAsync();
         await FitsAsync(page);
     }
 

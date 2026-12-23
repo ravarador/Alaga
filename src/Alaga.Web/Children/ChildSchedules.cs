@@ -224,11 +224,11 @@ public sealed class ChildScheduleService(IDbContextFactory<AlagaDbContext> dbFac
         var child = await ChildAsync(db, childId, cancellationToken);
         if (child is null)
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         if (!ChildrenAccess.CanManage(currentUser.User, child.CentreId))
         {
-            return [NotAllowed];
+            return [Words.Of(NotAllowed)];
         }
         var problems = UsualWeekRules.Check(startsOn, days, child.IsOpen24Hours ? null : child.OpensAt, child.IsOpen24Hours ? null : child.ClosesAt);
         if (problems.Count > 0)

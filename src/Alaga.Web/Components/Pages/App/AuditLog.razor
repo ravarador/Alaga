@@ -21,30 +21,32 @@ else if (lines.Count == 0)
 }
 else
 {
-    <table data-testid="audit-log">
-        <thead><tr><th>@L["When"]</th><th>@L["Who"]</th><th>@L["What"]</th></tr></thead>
-        <tbody>
-            @foreach (var line in lines)
-            {
-                <tr data-testid="audit-line">
-                    <td class="when"><time datetime="@line.OccurredAtUtc.ToString("O")">@DisplayTime.Format(line.OccurredAtUtc, line.Zone)</time></td>
-                    <td>@line.Who</td>
-                    <td>
-                        <span class="summary">@line.Summary</span>
-                        @if (line.Details.Count > 0)
-                        {
-                            <ul class="details">
-                                @foreach (var detail in line.Details)
-                                {
-                                    <li>@detail</li>
-                                }
-                            </ul>
-                        }
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <div class="scroll">
+        <table data-testid="audit-log">
+            <thead><tr><th>@L["When"]</th><th>@L["Who"]</th><th>@L["What"]</th></tr></thead>
+            <tbody>
+                @foreach (var line in lines)
+                {
+                    <tr data-testid="audit-line">
+                        <td class="when"><time datetime="@line.OccurredAtUtc.ToString("O")">@DisplayTime.Format(line.OccurredAtUtc, line.Zone)</time></td>
+                        <td>@line.Who</td>
+                        <td>
+                            <span class="summary">@line.Summary</span>
+                            @if (line.Details.Count > 0)
+                            {
+                                <ul class="details">
+                                    @foreach (var detail in line.Details)
+                                    {
+                                        <li>@detail</li>
+                                    }
+                                </ul>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
     @if (more)
     {
         <button type="button" class="secondary" @onclick="LoadOlderAsync" disabled="@busy">@L["Show older changes"]</button>

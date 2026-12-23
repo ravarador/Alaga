@@ -138,7 +138,7 @@ public class OpeningHoursTests
             SetupService.HoursText(Seven, Six, false, "America/Toronto"),
             SetupService.HoursText(null, null, true, "America/Winnipeg"),
             SetupService.HoursText(null, null, false, "America/Toronto")));
-        Assert.Equal("7 h 00 à 18 h 00, heure de l'Est", hours);
+        Assert.Equal("7 h 00 à 18 h 00, heure de l'Est", hours);
         Assert.Equal("Ouvert 24 heures sur 24, heure avancée du Centre", allDay);
         Assert.Equal("Non précisé", none);
     }
@@ -151,7 +151,7 @@ public class OpeningHoursTests
             OpeningHours.CheckRestPeriod(AgeGroup.Toddler, new TimeOnly(6, 30), 60, Seven, Six, false),
             OpeningHours.CheckRestPeriod(AgeGroup.Toddler, new TimeOnly(13, 0), 121, Seven, Six, false)));
         Assert.Equal("L'heure de fermeture doit être plus tard le même jour que l'heure d'ouverture.", order);
-        Assert.Equal("La période de repos doit être comprise dans les heures du centre, de 7 h 00 à 18 h 00.", outside);
+        Assert.Equal("La période de repos doit être comprise dans les heures du centre, de 7 h 00 à 18 h 00.", outside);
         Assert.Equal("Une période de repos dure au plus 2 heures (Règl. de l'Ont. 137/15, par. 8(4)).", tooLong);
     }
 

@@ -1,6 +1,7 @@
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
+using Alaga.Ratios.Localization;
 using Alaga.Shared.Classroom;
 using Alaga.Web.Attendance;
 using Alaga.Web.Children;
@@ -34,7 +35,7 @@ public sealed class ClassroomPhotoService(
         ArgumentNullException.ThrowIfNull(upload);
         if (!MayUse(centreId))
         {
-            return AttendanceResult.Refuse("You can't add photos at this centre.");
+            return AttendanceResult.Refuse(Words.Of("You can't add photos at this centre."));
         }
         var now = time.GetUtcNow();
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -42,7 +43,7 @@ public sealed class ClassroomPhotoService(
         {
             return stored.CentreId == centreId
                 ? new AttendanceResult(AttendanceOutcome.AlreadyStored)
-                : AttendanceResult.Refuse("Another photo was already stored with this id.");
+                : AttendanceResult.Refuse(Words.Of("Another photo was already stored with this id."));
         }
 
         var childIds = upload.ChildIds.Distinct().ToList();
@@ -95,7 +96,7 @@ public sealed class ClassroomPhotoService(
             await using var again = await dbFactory.CreateDbContextAsync(cancellationToken);
             return await again.Photos.AsNoTracking().AnyAsync(p => p.Id == upload.Id && p.CentreId == centreId, cancellationToken)
                 ? new AttendanceResult(AttendanceOutcome.AlreadyStored)
-                : AttendanceResult.Refuse("Another photo was already stored with this id.");
+                : AttendanceResult.Refuse(Words.Of("Another photo was already stored with this id."));
         }
         catch
         {
@@ -111,7 +112,7 @@ public sealed class ClassroomPhotoService(
     {
         if (!MayUse(centreId))
         {
-            return AttendanceResult.Refuse("You can't remove photos at this centre.");
+            return AttendanceResult.Refuse(Words.Of("You can't remove photos at this centre."));
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var photo = await db.Photos.Include(p => p.Tags).Include(p => p.Likes).Include(p => p.Comments).AsSplitQuery()
@@ -158,29 +159,29 @@ public sealed class ClassroomPhotoService(
     {
         if (upload.TakenAtUtc > now + AttendanceService.MaxClockAhead)
         {
-            return "The photo's time is later than now. Check the device's clock.";
+            return Words.Of("The photo's time is later than now. Check the device's clock.");
         }
         if (childIds.Count == 0)
         {
-            return "Choose the children in the photo.";
+            return Words.Of("Choose the children in the photo.");
         }
         if (childIds.Count > MaxChildren)
         {
-            return $"A photo can show at most {MaxChildren} children.";
+            return Words.Of("A photo can show at most {0} children.", MaxChildren);
         }
         if (caption is { Length: > Photo.MaxCaptionLength })
         {
-            return $"The caption is too long. Keep it under {Photo.MaxCaptionLength} characters.";
+            return Words.Of("The caption is too long. Keep it under {0} characters.", Photo.MaxCaptionLength);
         }
 
         var centre = await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken);
         if (centre is null)
         {
-            return "Centre not found.";
+            return Words.Of("Centre not found.");
         }
         if (upload.RoomId is { } roomId && !await db.Rooms.AnyAsync(r => r.Id == roomId && r.CentreId == centreId, cancellationToken))
         {
-            return "That room isn't at this centre.";
+            return Words.Of("That room isn't at this centre.");
         }
         var children = await db.Children.AsNoTracking()
             .Where(c => childIds.Contains(c.Id) && c.CentreId == centreId)
@@ -188,7 +189,7 @@ public sealed class ClassroomPhotoService(
             .ToListAsync(cancellationToken);
         if (children.Count != childIds.Count)
         {
-            return "A child in the photo isn't at this centre.";
+            return Words.Of("A child in the photo isn't at this centre.");
         }
 
         // A photo is of a day at the centre: only children checked in that day can be in it.
@@ -199,6 +200,8 @@ public sealed class ClassroomPhotoService(
         var absent = children.Where(c => !checkedIn.Contains(c.Id)).Select(c => c.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
         return absent.Count == 0
             ? null
-            : $"{string.Join(", ", absent)} {(absent.Count == 1 ? "isn't" : "aren't")} checked in today, so can't be in a photo.";
+            : absent.Count == 1
+                ? Words.Of("{0} isn't checked in today, so can't be in a photo.", absent[0])
+                : Words.Of("{0} aren't checked in today, so can't be in a photo.", string.Join(", ", absent));
     }
 }

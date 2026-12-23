@@ -228,15 +228,15 @@ public class DoorScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         }
         var door = await SignedInAsync(place.DirectorEmail, Tablet());
         await door.GotoAsync(WebUrl("/app/tablets"));
-        await Assertions.Expect(door.GetByTestId("parents-check-in")).ToContainTextAsync("Activé. Sur une tablette d'ici, « Parents : arrivée ou départ » affiche un code.");
+        await Assertions.Expect(door.GetByTestId("parents-check-in")).ToContainTextAsync("Activé. Sur une tablette d'ici, « Parents : arrivée ou départ » affiche un code.");
         await door.Locator("#register-name").FillAsync("Entrée");
         await door.GetByRole(AriaRole.Button, new() { Name = "Utiliser cet appareil comme tablette" }).ClickAsync();
         await door.WaitForURLAsync(url => url.EndsWith("/tablet?registered=true", StringComparison.Ordinal));
         // Nobody is signed in on the lock screen, so the tablet keeps a language of its own.
         await door.GetByRole(AriaRole.Button, new() { Name = "Français" }).ClickAsync();
-        await Assertions.Expect(door.GetByTestId("open-door")).ToHaveTextAsync("Parents : arrivée ou départ");
+        await Assertions.Expect(door.GetByTestId("open-door")).ToHaveTextAsync("Parents : arrivée ou départ");
         await door.GetByTestId("open-door").ClickAsync();
-        await Assertions.Expect(door.GetByRole(AriaRole.Heading)).ToHaveTextAsync("Parents : enregistrez l'arrivée ou le départ de votre enfant");
+        await Assertions.Expect(door.GetByRole(AriaRole.Heading)).ToHaveTextAsync("Parents : enregistrez l'arrivée ou le départ de votre enfant");
         // Upright and on its side, all of it is on the screen at once.
         foreach (var (width, height) in new[] { (800, 1280), (1280, 800) })
         {
@@ -252,7 +252,7 @@ public class DoorScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await FitsAsync(phone);
         await phone.GetByRole(AriaRole.Button, new() { Name = "Enregistrer l'arrivée", Exact = true }).ClickAsync();
         await phone.WaitForURLAsync(WebUrl("/door?done=true"));
-        await Assertions.Expect(phone.GetByTestId("door-done")).ToContainTextAsync(new Regex(@"Ici depuis \d+ h \d\d"));
+        await Assertions.Expect(phone.GetByTestId("door-done")).ToContainTextAsync(new Regex(@"Ici depuis \d+\u00a0h\u00a0\d\d"));
         await FitsAsync(phone);
         await phone.GotoAsync(WebUrl("/door/ABCDEFGH"));
         await Assertions.Expect(phone.GetByTestId("door-problem")).ToContainTextAsync("Ce code ne fonctionne plus");

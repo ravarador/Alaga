@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Email;
 
@@ -51,7 +52,11 @@ public sealed class EmailNotConfigured(ILogger<EmailNotConfigured> logger) : IEm
 }
 
 /// <summary>An email that didn't go out. The message is safe to show the person who asked for it.</summary>
-public class EmailNotSentException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
+public class EmailNotSentException(string message, Exception? inner = null) : InvalidOperationException(message, inner)
+{
+    /// <summary>Why an email didn't go, in the reader's language: what the sender said, or that the address or the server refused it.</summary>
+    public static string Why(Exception e) => e is EmailNotSentException ? Words.Of(e.Message) : Words.Of("The address or the mail server refused it.");
+}
 
 public sealed class EmailNotConfiguredException()
     : EmailNotSentException("Email isn't set up on this server yet.");

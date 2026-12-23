@@ -102,7 +102,7 @@ else
                         <p>@row.Text</p>
                         @if (row.SentAtUtc is null && row.CancelledAtUtc is null)
                         {
-                            <button type="button" class="secondary" aria-label="@($"Cancel {row.Title}")" @onclick="() => CancelAsync(row)" disabled="@busy">@L["Cancel"]</button>
+                            <button type="button" class="secondary" aria-label="@L["Cancel {0}", row.Title]" @onclick="() => CancelAsync(row)" disabled="@busy">@L["Cancel"]</button>
                         }
                     </li>
                 }

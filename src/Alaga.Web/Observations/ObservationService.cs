@@ -111,7 +111,7 @@ public sealed class ObservationService(
         var childIds = input.ChildIds.Distinct().ToList();
         if (childIds.Count == 0)
         {
-            return ["Choose the children you saw."];
+            return [Words.Of("Choose the children you saw.")];
         }
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var children = await db.Children.AsNoTracking().Where(c => childIds.Contains(c.Id)).ToListAsync(cancellationToken);

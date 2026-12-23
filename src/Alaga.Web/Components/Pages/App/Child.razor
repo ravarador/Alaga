@@ -97,7 +97,7 @@ else
             <dl class="details" data-testid="child-details">
                 <dt>@L["Centre"]</dt><dd data-testid="child-centre">@child.CentreName</dd>
                 <dt>@L["Room"]</dt><dd data-testid="child-room">@(child.RoomName ?? L["No room yet"])</dd>
-                <dt>@L["Date of birth"]</dt><dd>@child.DateOfBirth.ToString("MMMM d, yyyy") (@child.AgeText)</dd>
+                <dt>@L["Date of birth"]</dt><dd>@Dates.Format(child.DateOfBirth, "MMMM d, yyyy") (@child.AgeText)</dd>
                 @if (child.PreferredName is not null)
                 {
                     <dt>@L["Full name"]</dt><dd>@child.FirstName @child.LastName</dd>
@@ -124,7 +124,7 @@ else
                 {
                     <li class="@(alert.IsSevere ? "card severe" : "card")" data-testid="alert">
                         <strong>@alert.Name</strong>
-                        <span class="kind">@ChildrenService.KindText(alert.Kind)@(alert.IsSevere ? ", severe" : "")</span>
+                        <span class="kind">@ChildrenService.KindText(alert.Kind)@(alert.IsSevere ? Words.Of(", severe") : "")</span>
                         @if (alert.Instructions is not null)
                         {
                             <p class="instructions">@alert.Instructions</p>

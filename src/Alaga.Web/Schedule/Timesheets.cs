@@ -68,13 +68,13 @@ public static class TimesheetRules
     {
         if (from is not { } first || to is not { } last)
         {
-            return ["Choose the first and last day of the pay period."];
+            return [Words.Of("Choose the first and last day of the pay period.")];
         }
         if (last < first)
         {
-            return ["The last day can't be before the first."];
+            return [Words.Of("The last day can't be before the first.")];
         }
-        return last.DayNumber - first.DayNumber + 1 > MaxDays ? [$"Choose a pay period of {MaxDays} days or fewer."] : [];
+        return last.DayNumber - first.DayNumber + 1 > MaxDays ? [Words.Of("Choose a pay period of {0} days or fewer.", MaxDays)] : [];
     }
 
     /// <summary>What is wrong with a punch to add, in the form's order, or nothing.</summary>
@@ -500,11 +500,11 @@ public sealed class TimesheetService(IDbContextFactory<AlagaDbContext> dbFactory
         }
         if (string.IsNullOrWhiteSpace(reason))
         {
-            return ["Say why."];
+            return [Words.Of("Say why.")];
         }
         if (reason.Trim().Length > TimePunchCorrection.MaxReasonLength)
         {
-            return [$"Keep the reason to {TimePunchCorrection.MaxReasonLength} characters."];
+            return [Words.Of("Keep the reason to {0} characters.", TimePunchCorrection.MaxReasonLength)];
         }
         db.TimePunchCorrections.Add(new TimePunchCorrection
         {

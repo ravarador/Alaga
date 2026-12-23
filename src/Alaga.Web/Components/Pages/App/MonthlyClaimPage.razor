@@ -268,7 +268,7 @@ else
                     @foreach (var person in sheet.NotOnClaim)
                     {
                         <li @key="person.Id" data-testid="claim-not-on">
-                            <strong>@person.Name</strong>: @(person.WhyNot).
+                            <strong>@person.Name</strong>@L[":"] @(person.WhyNot).
                             @if (ClaimEducators.WhyNot(person.Kind, person.Level, hasByHand: true) is null)
                             {
                                 @OpenButton(person.Id, L["Add hours"], L["Add hours for {0}", person.Name])

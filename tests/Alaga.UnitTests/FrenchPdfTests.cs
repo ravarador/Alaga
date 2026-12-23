@@ -28,7 +28,8 @@ public class FrenchPdfTests
         return string.Join("\n", document.GetPages().Select(p => string.Join(" ", p.GetWords().Select(w => w.Text))));
     }
 
-    private static string Spaced(string text) => string.Join(" ", text.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    // The text is read word by word, so its no-break spaces come back as plain ones.
+    private static string Spaced(string text) => string.Join(" ", text.Split([' ', '\u00a0'], StringSplitOptions.RemoveEmptyEntries));
 
     private static IncidentPdfContent Incident() => new(
         Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001"), "Centre Soleil", "Élodie Gagnon", new DateOnly(2024, 9, 14), Ontario,
@@ -43,13 +44,13 @@ public class FrenchPdfTests
         var pdf = Languages.In(Languages.French, () => IncidentPdfMaker.Make(Incident()));
 
         var text = Text(pdf, out var title);
-        Assert.Equal("Rapport d'incident : Élodie Gagnon", title);
+        Assert.Equal("Rapport d'incident : Élodie Gagnon", title);
         foreach (var expected in new[]
         {
             "Rapport d'incident", "Élodie Gagnon, né(e) le 14 septembre 2024",
-            "Quand c'est arrivé 7 décembre 2026 à 10 h 15 HNE", "Blessure Paume gauche éraflée",
+            "Quand c'est arrivé 7 décembre 2026 à 10 h 15 HNE", "Blessure Paume gauche éraflée",
             "Premiers soins donnés Lavée et pansée",
-            "Signé par la famille Chloé Gagnon (Mère) a lu ce rapport et l'a signé électroniquement dans Alaga le 7 décembre 2026 à 17 h 30 HNE, connecté(e) en tant que chloe@famille.test.",
+            "Signé par la famille Chloé Gagnon (Mère) a lu ce rapport et l'a signé électroniquement dans Alaga le 7 décembre 2026 à 17 h 30 HNE, connecté(e) en tant que chloe@famille.test.",
             "Élodie Gagnon, rapport d'incident, page 1 sur 1",
         })
         {
@@ -81,7 +82,7 @@ public class FrenchPdfTests
             "416 555 0100. tuteur ou tutrice, contact d'urgence, peut venir chercher l'enfant.",
             "Le centre peut photographier l'enfant et partager les photos avec la famille\nOui",
             "(Règl. de l'Ont. 137/15, alinéa 40 (4) a))\nNon",
-            "Chloé Gagnon a confirmé que ces formulaires sont exacts et les a signés électroniquement dans Alaga le 7 décembre 2026 à 17 h 30 HNE, connecté(e) en tant que chloe@famille.test.",
+            "Chloé Gagnon a confirmé que ces formulaires sont exacts et les a signés électroniquement dans Alaga le 7 décembre 2026 à 17 h 30 HNE, connecté(e) en tant que chloe@famille.test.",
         })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
@@ -109,13 +110,13 @@ public class FrenchPdfTests
         Assert.Equal(
             [
                 "Avis d'incident grave", "Centre Soleil",
-                "Type d'incident grave", "Catégorie 4 : Enfant disparu ou temporairement sans surveillance (Disparu, enfant retrouvé)",
+                "Type d'incident grave", "Catégorie 4 : Enfant disparu ou temporairement sans surveillance (Disparu, enfant retrouvé)",
                 "Date de l'incident", "jeudi 10 décembre 2026",
                 "Déclaré au ministère", "Pas encore",
                 "Résumé du rapport", "Un enfant a quitté la cour.",
                 "Mesures prises", "La barrière est verrouillée.",
                 "Période d'affichage",
-                "Affiché le vendredi 18 décembre 2026. Le laisser affiché jusqu'à la fin du mardi 5 janvier 2027 : "
+                "Affiché le vendredi 18 décembre 2026. Le laisser affiché jusqu'à la fin du mardi 5 janvier 2027 : "
                 + "10 jours ouvrables après le jour de l'affichage, sans compter les fins de semaine, Jour de Noël (25 décembre) ou Jour de l'An (1er janvier), "
                 + "comme l'exige l'alinéa 38 (1) c) du Règl. de l'Ont. 137/15.",
                 "Affiché en application de l'alinéa 38 (1) c) du Règl. de l'Ont. 137/15. Préparé par Dana Director avec Alaga.",
@@ -140,10 +141,10 @@ public class FrenchPdfTests
         var text = string.Join("\n", parts.Select(p => p.Text));
         foreach (var expected in new[]
         {
-            "Incidents graves en 2026 : analyse annuelle", "1 incident grave.", "Catégorie 5 : Interruption imprévue des services : 1",
-            "Catégorie 5 : Interruption imprévue des services (Incendie) : 1", "mars : 1", "De 9 h à midi : 1",
-            "Dans les 24 heures : 0\nAprès les 24 heures : 1", "1 a été déclaré au ministère après les 24 heures.", "Pas encore rédigé.",
-            "mardi 3 mars 2026 : Catégorie 5", "Ce qui s'est passé : Alarme.\nCe qui a été fait immédiatement : Évacuation.\nDéclaré après les 24 heures.\nMises à jour : Inspection faite.",
+            "Incidents graves en 2026 : analyse annuelle", "1 incident grave.", "Catégorie 5 : Interruption imprévue des services : 1",
+            "Catégorie 5 : Interruption imprévue des services (Incendie) : 1", "mars : 1", "De 9 h à midi : 1",
+            "Dans les 24 heures : 0\nAprès les 24 heures : 1", "1 a été déclaré au ministère après les 24 heures.", "Pas encore rédigé.",
+            "mardi 3 mars 2026 : Catégorie 5", "Ce qui s'est passé : Alarme.\nCe qui a été fait immédiatement : Évacuation.\nDéclaré après les 24 heures.\nMises à jour : Inspection faite.",
         })
         {
             Assert.Contains(expected, text, StringComparison.Ordinal);
@@ -174,13 +175,13 @@ public class FrenchPdfTests
             return (RoomPackRules.Title(pack), children.Concat(staff).ToList(), RoomPackRules.Parts(pack));
         });
 
-        Assert.Equal("Les Abeilles : dossiers, 19 novembre 2026", title);
+        Assert.Equal("Les Abeilles : dossiers, 19 novembre 2026", title);
         Assert.Equal(
-            ["Kai Roy absent(e) : Malade.", "8 h 00 : arrivée de Élodie Gagnon.", "16 h 00 : départ de Élodie Gagnon.",
-             "7 h 00 : Grace Lee signe son arrivée.", "17 h 00 : Grace Lee signe son départ."],
+            ["Kai Roy absent(e) : Malade.", "8 h 00 : arrivée de Élodie Gagnon.", "16 h 00 : départ de Élodie Gagnon.",
+             "7 h 00 : Grace Lee signe son arrivée.", "17 h 00 : Grace Lee signe son départ."],
             lines);
-        Assert.Equal(["Les Abeilles : dossiers, 19 novembre 2026", "Centre Soleil"], parts.Take(2).Select(p => p.Text));
-        Assert.StartsWith("Chaque jour : la présence des enfants", parts[2].Text, StringComparison.Ordinal);
+        Assert.Equal(["Les Abeilles : dossiers, 19 novembre 2026", "Centre Soleil"], parts.Take(2).Select(p => p.Text));
+        Assert.StartsWith("Chaque jour : la présence des enfants", parts[2].Text, StringComparison.Ordinal);
         Assert.Equal(["jeudi 19 novembre 2026", "Rien de consigné."], parts.Skip(3).Select(p => p.Text));
     }
 }

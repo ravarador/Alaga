@@ -170,7 +170,7 @@ public class FamilyNotificationScreenTests(AspireAppFixture fixture) : IAsyncLif
         await SignInAsync(computer, place.ParentEmail);
         await computer.GotoAsync(WebUrl("/app/family/email"));
         await Assertions.Expect(computer.GetByTestId("notification-device")).Not.ToContainTextAsync("(celui-ci)");
-        await computer.GetByRole(AriaRole.Button, new() { Name = "Désactiver les notifications : Chrome sur Linux" }).ClickAsync();
+        await computer.GetByRole(AriaRole.Button, new() { Name = "Désactiver les notifications : Chrome sur Linux" }).ClickAsync();
         await computer.WaitForURLAsync(WebUrl("/app/family/email?on=off"));
         await Assertions.Expect(computer.GetByTestId("notifications-status")).ToHaveTextAsync("Les notifications y sont maintenant désactivées.");
         await Assertions.Expect(computer.GetByTestId("notification-device")).ToHaveCountAsync(0);

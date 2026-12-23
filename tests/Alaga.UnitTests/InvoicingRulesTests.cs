@@ -413,9 +413,9 @@ public class InvoicingRulesTests
 
         var (email, text) = Languages.In(Languages.French, () => (InvoiceEmails.Sent(invoice, "ana@example.test", hasAccount: false, link: null), TextOf(InvoicePdfMaker.Pages([invoice]))));
 
-        Assert.Equal("Facture 12 de Bow Valley Child Care : 551,25 $ d'ici le 1er janvier", email.Subject);
+        Assert.Equal("Facture 12 de Bow Valley Child Care : 551,25 $ d'ici le 1er janvier", email.Subject);
         Assert.Contains("Voici la facture 12 de Bow Valley Child Care pour janvier 2027.", email.Body, StringComparison.Ordinal);
-        Assert.Contains("À payer : 551,25 $ d'ici le 1er janvier 2027.", email.Body, StringComparison.Ordinal);
+        Assert.Contains("À payer : 551,25 $ d'ici le 1er janvier 2027.", email.Body, StringComparison.Ordinal);
         Assert.StartsWith("Facture 12\nBow Valley Child Care\nPour\nAna Santos\nMois\njanvier 2027\nDate\n22 décembre 2026\nPayer d'ici le\n1er janvier 2027\n", text, StringComparison.Ordinal);
         Assert.Contains("À payer\n551,25 $\n", text, StringComparison.Ordinal);
     }

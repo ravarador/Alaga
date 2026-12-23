@@ -50,8 +50,8 @@ public class OfficeAuditFrenchScreenTests(AspireAppFixture fixture) : IAsyncLife
 
         await OpenAsync(owner, "/app/audit");
         await Assertions.Expect(owner.Locator("h1")).ToHaveTextAsync("Journal d'audit");
-        var line = owner.GetByTestId("audit-line").Filter(new() { HasText = $"Modification : centre Est {suffix}" });
-        await Assertions.Expect(line).ToContainTextAsync($"Nom : {organisation.CentreName} → Est {suffix}");
+        var line = owner.GetByTestId("audit-line").Filter(new() { HasText = $"Modification : centre Est {suffix}" });
+        await Assertions.Expect(line).ToContainTextAsync($"Nom : {organisation.CentreName} → Est {suffix}");
         await Assertions.Expect(line.Locator("time")).ToContainTextAsync(" à ");
 
         // A director at that centre, in English, reads the same entry in English.

@@ -1433,7 +1433,7 @@ public static class AuditWords
         Dictionary<string, Dictionary<string, string?>> changes, string? child)
     {
         var day = DateOnly.TryParse(Value(changes, "Date", "new"), System.Globalization.CultureInfo.InvariantCulture, out var date)
-            ? $", {date.ToString("dddd, MMMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)}"
+            ? $", {Dates.Format(date, "dddd, MMMM d, yyyy")}"
             : "";
         var details = new List<string>();
         if (Value(changes, "IsScheduled", "new") == "true")

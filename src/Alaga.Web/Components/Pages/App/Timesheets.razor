@@ -56,7 +56,7 @@ else
     {
         var zone = CentreTime.Zone(sheet.TimeZoneId);
         <section aria-labelledby="timesheets-heading" data-testid="timesheets">
-            <h2 id="timesheets-heading" data-testid="timesheets-heading">@sheet.CentreName: @TimeOffRules.Days(sheet.From, sheet.To)</h2>
+            <h2 id="timesheets-heading" data-testid="timesheets-heading">@sheet.CentreName@L[":"] @TimeOffRules.Days(sheet.From, sheet.To)</h2>
             <p>
                 <a class="button" data-testid="timesheets-download" download
                    href="@($"/app/schedule/timesheets.csv?centre={sheet.CentreId}&from={DayText(sheet.From)}&to={DayText(sheet.To)}")">@L["Download CSV for payroll"]</a>
@@ -71,34 +71,36 @@ else
             }
             else
             {
-                <table class="timesheet-table" data-testid="timesheets-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">@L["Staff member"]</th>
-                            <th scope="col">@L["Worked"]</th>
-                            <th scope="col">@L["Scheduled"]</th>
-                            <th scope="col">@L["Difference"]</th>
-                            <th scope="col">@L["To check"]</th>
-                            <th scope="col"><span class="visually-hidden">@L["Punches"]</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var member in sheet.Staff)
-                        {
-                            <tr data-testid="timesheets-row">
-                                <th scope="row" data-testid="timesheets-staff">@member.FullName</th>
-                                <td data-testid="timesheets-worked">@ScheduleRules.Hours(member.WorkedMinutes)</td>
-                                <td data-testid="timesheets-scheduled">@ScheduleRules.Hours(member.ScheduledMinutes)</td>
-                                <td data-testid="timesheets-difference">@Difference(member.WorkedMinutes - member.ScheduledMinutes)</td>
-                                <td data-testid="timesheets-problems">@(member.ProblemCount == 0 ? "" : member.ProblemCount == 1 ? L["1 problem"] : L["{0} problems", member.ProblemCount])</td>
-                                <td>
-                                    <button type="button" class="secondary" @onclick="() => Open(member.Id)" disabled="@busy"
-                                            aria-label="@L["Punches for {0}", member.FullName]">@L["Punches"]</button>
-                                </td>
+                <div class="scroll">
+                    <table class="timesheet-table" data-testid="timesheets-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["Staff member"]</th>
+                                <th scope="col">@L["Worked"]</th>
+                                <th scope="col">@L["Scheduled"]</th>
+                                <th scope="col">@L["Difference"]</th>
+                                <th scope="col">@L["To check"]</th>
+                                <th scope="col"><span class="visually-hidden">@L["Punches"]</span></th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            @foreach (var member in sheet.Staff)
+                            {
+                                <tr data-testid="timesheets-row">
+                                    <th scope="row" data-testid="timesheets-staff">@member.FullName</th>
+                                    <td data-testid="timesheets-worked">@ScheduleRules.Hours(member.WorkedMinutes)</td>
+                                    <td data-testid="timesheets-scheduled">@ScheduleRules.Hours(member.ScheduledMinutes)</td>
+                                    <td data-testid="timesheets-difference">@Difference(member.WorkedMinutes - member.ScheduledMinutes)</td>
+                                    <td data-testid="timesheets-problems">@(member.ProblemCount == 0 ? "" : member.ProblemCount == 1 ? L["1 problem"] : L["{0} problems", member.ProblemCount])</td>
+                                    <td>
+                                        <button type="button" class="secondary" @onclick="() => Open(member.Id)" disabled="@busy"
+                                                aria-label="@L["Punches for {0}", member.FullName]">@L["Punches"]</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
 
                 @if (sheet.Staff.FirstOrDefault(m => m.Id == openStaffId) is { } open)
                 {
@@ -110,33 +112,35 @@ else
                         }
                         else
                         {
-                            <table class="timesheet-table">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">@L["Day"]</th>
-                                        <th scope="col">@L["In"]</th>
-                                        <th scope="col">@L["Out"]</th>
-                                        <th scope="col">@L["Break"]</th>
-                                        <th scope="col">@L["Worked"]</th>
-                                        <th scope="col">@L["Scheduled"]</th>
-                                        <th scope="col">@L["Notes"]</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var day in open.Days)
-                                    {
-                                        <tr data-testid="timesheets-day" class="@(day.Problems.Count > 0 ? "problem" : null)">
-                                            <th scope="row">@PlannerRules.Day(day.Day)</th>
-                                            <td>@(day.FirstIn is { } firstIn ? TimesheetRules.Time(firstIn, zone) : "")</td>
-                                            <td>@(day.LastOut is { } lastOut ? TimesheetRules.Time(lastOut, zone) : "")</td>
-                                            <td>@(day.BreakMinutes > 0 ? L["{0} min", day.BreakMinutes] : "")</td>
-                                            <td data-testid="timesheets-day-worked">@ScheduleRules.Hours(day.WorkedMinutes)</td>
-                                            <td>@(day.ScheduledMinutes > 0 ? ScheduleRules.Hours(day.ScheduledMinutes) : "")</td>
-                                            <td data-testid="timesheets-day-notes">@(day.Corrected ? L["Corrected."] + " " : "")@string.Join(" ", day.Problems)</td>
+                            <div class="scroll">
+                                <table class="timesheet-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">@L["Day"]</th>
+                                            <th scope="col">@L["In"]</th>
+                                            <th scope="col">@L["Out"]</th>
+                                            <th scope="col">@L["Break"]</th>
+                                            <th scope="col">@L["Worked"]</th>
+                                            <th scope="col">@L["Scheduled"]</th>
+                                            <th scope="col">@L["Notes"]</th>
                                         </tr>
-                                    }
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var day in open.Days)
+                                        {
+                                            <tr data-testid="timesheets-day" class="@(day.Problems.Count > 0 ? "problem" : null)">
+                                                <th scope="row">@PlannerRules.Day(day.Day)</th>
+                                                <td>@(day.FirstIn is { } firstIn ? TimesheetRules.Time(firstIn, zone) : "")</td>
+                                                <td>@(day.LastOut is { } lastOut ? TimesheetRules.Time(lastOut, zone) : "")</td>
+                                                <td>@(day.BreakMinutes > 0 ? L["{0} min", day.BreakMinutes] : "")</td>
+                                                <td data-testid="timesheets-day-worked">@ScheduleRules.Hours(day.WorkedMinutes)</td>
+                                                <td>@(day.ScheduledMinutes > 0 ? ScheduleRules.Hours(day.ScheduledMinutes) : "")</td>
+                                                <td data-testid="timesheets-day-notes">@(day.Corrected ? L["Corrected."] + " " : "")@string.Join(" ", day.Problems)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
                         }
 
                         <h4>@L["Punches"]</h4>

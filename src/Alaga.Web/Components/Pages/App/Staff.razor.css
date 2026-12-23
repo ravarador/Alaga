@@ -23,6 +23,23 @@
     align-items: center;
 }
 
+/* On a phone each label goes above its field: beside it, the longer ones push the page past the screen. */
+@media (max-width: 45rem) {
+    .setup-form ::deep form,
+    .staff-form ::deep form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .setup-form ::deep .validation-message,
+    .staff-form ::deep .validation-message,
+    .setup-form ::deep .actions,
+    .staff-form ::deep .actions,
+    .setup-form ::deep .hint,
+    .staff-form ::deep .check {
+        grid-column: 1;
+    }
+}
+
 ::deep form.inline {
     display: flex;
     flex-wrap: wrap;
@@ -57,6 +74,7 @@
 
 ::deep .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
 }
 

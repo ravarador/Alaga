@@ -30,12 +30,6 @@ ul {
     margin: 0;
 }
 
-/* A wide table scrolls by itself, so the page doesn't on a phone. Positioned, to keep in what is only read aloud. */
-.scroll {
-    position: relative;
-    overflow-x: auto;
-}
-
 table {
     border-collapse: collapse;
 }

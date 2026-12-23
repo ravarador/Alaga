@@ -48,7 +48,7 @@ public class OfficeSafetyFrenchScreenTests(AspireAppFixture fixture) : IAsyncLif
         await page.GotoAsync(WebUrl("/app/safety"));
         await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Sécurité");
-        await Assertions.Expect(page.GetByTestId("safety-drill-status").First).ToContainTextAsync("Exercice d'incendie : ");
+        await Assertions.Expect(page.GetByTestId("safety-drill-status").First).ToContainTextAsync("Exercice d'incendie : ");
 
         // A hazard, with the form's checks, and the families told.
         var section = page.GetByTestId("safety-hazards");
@@ -60,7 +60,7 @@ public class OfficeSafetyFrenchScreenTests(AspireAppFixture fixture) : IAsyncLif
         await form.GetByLabel("Nature du danger").FillAsync("Le loquet ne se ferme pas tout seul.");
         await form.GetByLabel("Ce qui a été fait ou sera fait").FillAsync("Un membre du personnel reste à la barrière.");
         await form.GetByRole(AriaRole.Button, new() { Name = "Enregistrer le danger" }).ClickAsync();
-        await Assertions.Expect(page.GetByTestId("hazard-heading")).ToHaveTextAsync("Danger : Aire de jeux, barrière nord");
+        await Assertions.Expect(page.GetByTestId("hazard-heading")).ToHaveTextAsync("Danger : Aire de jeux, barrière nord");
         var families = page.GetByTestId("hazard-families");
         await Assertions.Expect(families.GetByLabel("Message aux familles")).ToHaveValueAsync(new System.Text.RegularExpressions.Regex("^Nous avons trouvé un danger à "));
         await families.GetByRole(AriaRole.Button, new() { Name = "Envoyer aux familles" }).ClickAsync();
@@ -72,7 +72,7 @@ public class OfficeSafetyFrenchScreenTests(AspireAppFixture fixture) : IAsyncLif
         await page.GotoAsync(WebUrl("/app/inspection"));
         await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
         // No handbook or program statement is published in a new organisation: two things to look at.
-        await Assertions.Expect(page.GetByTestId("inspection-summary")).ToContainTextAsync(" : 2 points à examiner.");
+        await Assertions.Expect(page.GetByTestId("inspection-summary")).ToContainTextAsync(" : 2 points à examiner.");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Manuel des parents et énoncé de programme (2)" })).ToBeVisibleAsync();
 
         // A colleague in English reads the same hazard in English.

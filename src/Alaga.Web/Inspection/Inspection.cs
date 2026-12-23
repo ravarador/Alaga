@@ -285,12 +285,12 @@ public static class InspectionRules
             {
                 if (start >= firstMonth && start <= to)
                 {
-                    gaps.Add(new DrillGap(status.Kind, Words.Of("No {0} recorded in {1} ({2}).", DrillRules.Describe(status.Kind).ToLowerInvariant(), DrillRules.Month(start), status.Source)));
+                    gaps.Add(new DrillGap(status.Kind, Words.Of("No {0} recorded in {1} ({2}).", DrillRules.Describe(status.Kind).ToLowerInvariant(), DrillRules.Month(start), Words.Of(status.Source))));
                 }
             }
             if (status.Alert == DrillAlert.Overdue)
             {
-                gaps.Add(new DrillGap(status.Kind, $"{status.Text} ({status.Source})"));
+                gaps.Add(new DrillGap(status.Kind, $"{status.Text} ({Words.Of(status.Source)})"));
             }
         }
         return gaps;

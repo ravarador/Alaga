@@ -197,13 +197,13 @@ public sealed class MedicationService(
         var user = currentUser.User;
         if (!ChildrenAccess.CanSee(user, centreId) && TabletClaims.CentreIdOf(user) != centreId)
         {
-            return "You can't log medication at this centre.";
+            return Words.Of("You can't log medication at this centre.");
         }
         var dose = MedicationDoseRules.Tidy(input) with { RecordedBy = null };
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (await db.MedicationDoses.AsNoTracking().SingleOrDefaultAsync(d => d.Id == dose.Id, cancellationToken) is { } stored)
         {
-            return SameDose(stored, centreId, dose) ? null : "Another dose was already stored with this id.";
+            return SameDose(stored, centreId, dose) ? null : Words.Of("Another dose was already stored with this id.");
         }
         var now = time.GetUtcNow();
         if (await CheckDoseAsync(db, centreId, dose, now, cancellationToken) is { } problem)
@@ -237,7 +237,7 @@ public sealed class MedicationService(
             // other send stored it first; or the id belongs to a dose this organisation can't see.
             await using var again = await dbFactory.CreateDbContextAsync(cancellationToken);
             var other = await again.MedicationDoses.AsNoTracking().SingleOrDefaultAsync(d => d.Id == dose.Id, cancellationToken);
-            return other is not null && SameDose(other, centreId, dose) ? null : "Another dose was already stored with this id.";
+            return other is not null && SameDose(other, centreId, dose) ? null : Words.Of("Another dose was already stored with this id.");
         }
         changes?.Publish(centreId);
         return null;
@@ -277,7 +277,7 @@ public sealed class MedicationService(
         }
         if (dose.GivenAtUtc > now + AttendanceService.MaxClockAhead)
         {
-            return "The dose's time is later than now. Check the time, or the device's clock.";
+            return Words.Of("The dose's time is later than now. Check the time, or the device's clock.");
         }
         var child = await db.Children.AsNoTracking()
             .Where(c => c.Id == dose.ChildId && c.CentreId == centreId)
@@ -285,7 +285,7 @@ public sealed class MedicationService(
             .SingleOrDefaultAsync(cancellationToken);
         if (child is null)
         {
-            return "That child isn't at this centre.";
+            return Words.Of("That child isn't at this centre.");
         }
         var zone = CentreTime.Zone(child.TimeZoneId);
         var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(dose.GivenAtUtc, zone).DateTime);
@@ -294,13 +294,13 @@ public sealed class MedicationService(
         // O. Reg. 137/15, s. 40(1)(d): only with a parent's written authorization.
         if (authorization is null || !MedicationRules.CoversDay(authorization.StartsOn, authorization.EndsOn, authorization.EndedAtUtc is not null, day))
         {
-            return $"No medication is authorized for {child.Name} on {day.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)}: "
-                + "give medication only with a guardian's written authorization.";
+            return Words.Of(
+                "No medication is authorized for {0} on {1}: give medication only with a guardian's written authorization.", child.Name, Dates.Format(day, "MMMM d"));
         }
         var (from, until) = AttendanceService.DayInUtc(day, zone);
         if ((await ReportService.CheckedInAsync(db, centreId, from, until, dose.ChildId, cancellationToken)).Count == 0)
         {
-            return $"{child.Name} wasn't checked in on {day.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)}, so a dose can't be logged for that day.";
+            return Words.Of("{0} wasn't checked in on {1}, so a dose can't be logged for that day.", child.Name, Dates.Format(day, "MMMM d"));
         }
         return null;
     }

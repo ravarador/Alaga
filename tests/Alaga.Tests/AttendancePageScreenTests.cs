@@ -126,8 +126,8 @@ public class AttendancePageScreenTests(AspireAppFixture fixture) : IAsyncLifetim
         }
 
         var page = await SignedInAsync(directorEmail, new() { ViewportSize = new() { Width = 390, Height = 844 } });
-        await Assertions.Expect(page.GetByTestId("number-children")).ToHaveTextAsync("Enfants présents : 7 sur 7");
-        await Assertions.Expect(page.GetByTestId("number-rooms")).ToHaveTextAsync("Salles au ratio dépassé : 1 sur 2");
+        await Assertions.Expect(page.GetByTestId("number-children")).ToHaveTextAsync("Enfants présents : 7 sur 7");
+        await Assertions.Expect(page.GetByTestId("number-rooms")).ToHaveTextAsync("Salles au ratio dépassé : 1 sur 2");
         await FitsAsync(page);
 
         await page.GetByTestId("number-rooms").ClickAsync();

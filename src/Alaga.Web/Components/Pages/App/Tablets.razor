@@ -63,42 +63,44 @@
         }
         else
         {
-            <table class="tablets">
-                <thead>
-                    <tr><th scope="col">@L["Tablet"]</th><th scope="col">@L["Registered"]</th><th scope="col">@L["Status"]</th><th scope="col"><span class="visually-hidden">@L["Actions"]</span></th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var tablet in centre.Tablets)
-                    {
-                        <tr data-testid="tablet-row">
-                            <td>@tablet.Name</td>
-                            <td>@Alaga.Shared.DisplayTime.Format(tablet.RegisteredAtUtc, zone)</td>
-                            <td data-testid="tablet-status">@(tablet.RevokedAtUtc is { } revoked ? L["Revoked {0}", Alaga.Shared.DisplayTime.Format(revoked, zone)] : L["In use"])</td>
-                            <td>
-                                @if (tablet.RevokedAtUtc is null && RevokeId == tablet.Id)
-                                {
-                                    @* QA BUG-007: revoking asks once first, as only a director at the tablet can undo it. *@
-                                    <div class="confirm" role="group" aria-label="@L["Revoke {0}?", tablet.Name]" data-testid="revoke-confirm">
-                                        <p>@L["Revoke {0}? Staff can't unlock it any more, and only a director at the tablet can register it again.", tablet.Name]</p>
-                                        <form method="post" @formname="@($"revoke-{tablet.Id}")" @onsubmit="() => RevokeAsync(tablet)">
-                                            <AntiforgeryToken />
-                                            <button type="submit" class="danger">@L["Yes, revoke it"]</button>
+            <div class="scroll">
+                <table class="tablets">
+                    <thead>
+                        <tr><th scope="col">@L["Tablet"]</th><th scope="col">@L["Registered"]</th><th scope="col">@L["Status"]</th><th scope="col"><span class="visually-hidden">@L["Actions"]</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var tablet in centre.Tablets)
+                        {
+                            <tr data-testid="tablet-row">
+                                <td>@tablet.Name</td>
+                                <td>@Alaga.Shared.DisplayTime.Format(tablet.RegisteredAtUtc, zone)</td>
+                                <td data-testid="tablet-status">@(tablet.RevokedAtUtc is { } revoked ? L["Revoked {0}", Alaga.Shared.DisplayTime.Format(revoked, zone)] : L["In use"])</td>
+                                <td>
+                                    @if (tablet.RevokedAtUtc is null && RevokeId == tablet.Id)
+                                    {
+                                        @* QA BUG-007: revoking asks once first, as only a director at the tablet can undo it. *@
+                                        <div class="confirm" role="group" aria-label="@L["Revoke {0}?", tablet.Name]" data-testid="revoke-confirm">
+                                            <p>@L["Revoke {0}? Staff can't unlock it any more, and only a director at the tablet can register it again.", tablet.Name]</p>
+                                            <form method="post" @formname="@($"revoke-{tablet.Id}")" @onsubmit="() => RevokeAsync(tablet)">
+                                                <AntiforgeryToken />
+                                                <button type="submit" class="danger">@L["Yes, revoke it"]</button>
+                                            </form>
+                                            <a href="/app/tablets">@L["No, keep it"]</a>
+                                        </div>
+                                    }
+                                    else if (tablet.RevokedAtUtc is null)
+                                    {
+                                        <form method="get" action="/app/tablets">
+                                            <input type="hidden" name="revoke" value="@tablet.Id" />
+                                            <button type="submit" class="secondary" aria-label="@L["Revoke {0}", tablet.Name]">@L["Revoke"]</button>
                                         </form>
-                                        <a href="/app/tablets">@L["No, keep it"]</a>
-                                    </div>
-                                }
-                                else if (tablet.RevokedAtUtc is null)
-                                {
-                                    <form method="get" action="/app/tablets">
-                                        <input type="hidden" name="revoke" value="@tablet.Id" />
-                                        <button type="submit" class="secondary" aria-label="@L["Revoke {0}", tablet.Name]">@L["Revoke"]</button>
-                                    </form>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         }
 
         @* Gaps in the plan, task 3. *@
@@ -131,7 +133,7 @@
             <ul class="pins" data-testid="pin-list">
                 @foreach (var member in pinStaff)
                 {
-                    <li data-testid="pin-row"><strong>@member.FullName</strong>, @member.CentreName: @(member.HasPin ? L["PIN set"] : L["no PIN"])</li>
+                    <li data-testid="pin-row"><strong>@member.FullName</strong>, @member.CentreName@L[":"] @(member.HasPin ? L["PIN set"] : L["no PIN"])</li>
                 }
             </ul>
             <form method="post" @formname="pin" @onsubmit="SetPinAsync" novalidate>

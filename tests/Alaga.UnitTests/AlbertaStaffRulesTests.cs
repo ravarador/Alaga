@@ -336,11 +336,11 @@ public class AlbertaStaffRulesTests
         Assert.Equal(
             [
                 "Pas encore certifié. Le niveau 1 est requis au plus tard le 15 décembre 2027, six mois après le premier jour. D'ici à ce qu'elle l'obtienne, cette personne ne peut pas être seule avec des enfants (Alta. Reg. 143/2008, Schedule 1, ss. 29(2) and 30.2(2)).",
-                "Aucun au dossier. Tout le monde n'en a pas besoin : au moins un éducateur sur deux doit en avoir un (Alta. Reg. 143/2008, Schedule 1, s. 25(1)(b)).",
+                "Aucun au dossier. Tout le monde n'en a pas besoin : au moins un éducateur sur deux doit en avoir un (Alta. Reg. 143/2008, Schedule 1, s. 25(1)(b)).",
                 "Aucune au dossier. Due au plus tard le 10 août 2027, huit semaines après le premier jour. D'ici à ce qu'elle soit fournie, cette personne ne peut pas être seule avec des enfants (Alta. Reg. 143/2008, Schedule 1, s. 25(2)).",
             ],
             states);
-        Assert.Equal("Secourisme : certificats valides au dossier pour 2 éducateurs sur 5; il en faut au moins 3 (Alta. Reg. 143/2008, Schedule 1, s. 25(1)(b)).", line);
+        Assert.Equal("Secourisme : certificats valides au dossier pour 2 éducateurs sur 5; il en faut au moins 3 (Alta. Reg. 143/2008, Schedule 1, s. 25(1)(b)).", line);
         Assert.Equal("Certificat d'éducateur de la petite enfance", kind);
     }
 }

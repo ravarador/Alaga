@@ -39,6 +39,19 @@
     margin: 0;
 }
 
+/* On a phone each label goes above its field: beside it, the longer ones push the page past the screen. */
+@media (max-width: 45rem) {
+    .record-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .record-form .error,
+    .record-form .actions,
+    .record-form p {
+        grid-column: 1;
+    }
+}
+
 .optional,
 .muted {
     color: #59636e;

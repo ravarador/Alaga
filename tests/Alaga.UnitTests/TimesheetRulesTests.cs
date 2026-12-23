@@ -170,8 +170,8 @@ public class TimesheetRulesTests
         SheetPunch[] punches = [Punch(TimePunchKind.ClockIn, At(Monday, 7, 2))];
         var (time, day) = Languages.In(Languages.French, () =>
             (TimesheetRules.Time(At(Monday, 7, 2), Toronto), Assert.Single(TimesheetRules.Days(punches, NoShifts, Toronto, Later))));
-        Assert.Equal("7 h 02", time);
-        Assert.Equal(["Arrivée pointée à 7 h 02 sans pointage de départ : non comptée."], day.Problems);
+        Assert.Equal("7 h 02", time);
+        Assert.Equal(["Arrivée pointée à 7 h 02 sans pointage de départ : non comptée."], day.Problems);
 
         var sheet = new Timesheet(Guid.NewGuid(), "Sunrise", "America/Toronto", Monday, Monday, Monday.AddDays(7),
             [new TimesheetStaff(Guid.NewGuid(), "Grace Mensah", [new TimesheetDay(Monday, At(Monday, 7, 2), At(Monday, 15, 5), 30, 453, 450, true, [])], [])]);

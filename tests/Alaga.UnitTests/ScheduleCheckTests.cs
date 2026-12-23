@@ -196,7 +196,7 @@ public class ScheduleCheckTests
         CheckShift[] shifts = [Shift("Grace", Poplar, "07:00", "16:00"), Shift("Liam", Poplar, "07:00", "12:30"), Shift("Amara", Poplar, "07:00", "12:30")];
 
         Assert.Equal("At 12:30 PM: Poplar needs 2 staff for 13 children, even at the rest ratio of 1:12; 1 scheduled.", AtRest());
-        Assert.Equal("À 12 h 30 : Poplar a besoin de 2 membres du personnel pour 13 enfants, même au ratio de repos de 1:12; prévus à l'horaire : 1.",
+        Assert.Equal("À 12 h 30 : Poplar a besoin de 2 membres du personnel pour 13 enfants, même au ratio de repos de 1:12; prévus à l'horaire : 1.",
             Languages.In(Languages.French, AtRest));
 
         // Thirteen is over the largest group all day, so only the rest period's hours are looked at.
@@ -347,7 +347,7 @@ public class ScheduleCheckTests
             return (day.Staffing.Select(s => s.Name).ToList(), day.StaffingGaps.Select(g => g.Problem).ToList());
         });
 
-        Assert.Equal(["Garderie : niveau 2 ou plus", "Personne superviseure, ou quelqu'un qui la remplace", "Secourisme", "Un adulte de niveau 2 ou plus pour chaque personne de moins de 18 ans"], names);
+        Assert.Equal(["Garderie : niveau 2 ou plus", "Personne superviseure, ou quelqu'un qui la remplace", "Secourisme", "Un adulte de niveau 2 ou plus pour chaque personne de moins de 18 ans"], names);
         Assert.Equal(
             [
                 "Ni la personne superviseure du programme ni quelqu'un désigné pour la remplacer n'est en service. Alta. Reg. 143/2008, Schedule 1, s. 26(1) to (4).",
@@ -370,8 +370,8 @@ public class ScheduleCheckTests
             var day = ScheduleCheck.Check(Monday, SevenToSix, [Bees], children, shifts, Ontario);
             return (day.Rooms.Single().Hours.Select(h => h.Label).ToList(), day.Rooms.Single().Hours[3].Problem, day.Premises[3].Problem);
         });
-        Assert.Equal(["7 h", "8 h", "9 h", "10 h", "11 h", "12 h", "13 h", "14 h", "15 h", "16 h", "17 h"], labels);
-        Assert.Equal("À 10 h 00 : Busy Bees a besoin de 2 membres du personnel pour 6 enfants; prévus à l'horaire : 1.", room);
-        Assert.Equal("À 10 h 00 : Le centre doit avoir au moins 2 adultes sur les lieux pour 6 enfants; 1 est prévu à l'horaire.", premises);
+        Assert.Equal(["7 h", "8 h", "9 h", "10 h", "11 h", "12 h", "13 h", "14 h", "15 h", "16 h", "17 h"], labels);
+        Assert.Equal("À 10 h 00 : Busy Bees a besoin de 2 membres du personnel pour 6 enfants; prévus à l'horaire : 1.", room);
+        Assert.Equal("À 10 h 00 : Le centre doit avoir au moins 2 adultes sur les lieux pour 6 enfants; 1 est prévu à l'horaire.", premises);
     }
 }

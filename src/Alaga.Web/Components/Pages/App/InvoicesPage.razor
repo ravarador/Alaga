@@ -73,7 +73,7 @@ else
                     @foreach (var child in month.Unbilled)
                     {
                         <li @key="child.ChildId">
-                            <a href="/app/billing/children/@child.ChildId?centre=@month.CentreId&month=@BillingCalendar.Text(month.Month)">@child.Name</a>: @string.Join(" ", child.Problems)
+                            <a href="/app/billing/children/@child.ChildId?centre=@month.CentreId&month=@BillingCalendar.Text(month.Month)">@child.Name</a>@L[":"] @string.Join(" ", child.Problems)
                         </li>
                     }
                 </ul>
@@ -87,7 +87,7 @@ else
                     @foreach (var sent in changed)
                     {
                         <li @key="sent.Invoice.Id">
-                            <a href="@Link(sent.Invoice)">@L["Invoice {0}", sent.Invoice.Number]</a>:
+                            <a href="@Link(sent.Invoice)">@L["Invoice {0}", sent.Invoice.Number]</a>@L[":"]
                             @L["{0} was billed {1}, and it would be {2} now. If that is right, cancel the invoice and send a new one.", sent.Invoice.PayerName, Money.Format(sent.Invoice.Total), Money.Format(sent.TotalNow!.Value)]
                         </li>
                     }

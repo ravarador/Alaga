@@ -577,13 +577,13 @@ public class RatioGuardTests
     public void Findings_ReadInFrench_WhileFrenchIsChosen_AndAsBeforeInEnglish()
     {
         Assert.Equal(
-            "Toddler room a besoin de 2 membres du personnel pour 6 enfants; présents en salle : 1. O. Reg. 137/15, s. 8(1) and Schedule 1.",
+            "Toddler room a besoin de 2 membres du personnel pour 6 enfants; présents en salle : 1. Règl. de l'Ont. 137/15, par. 8(1) et annexe 1.",
             Languages.In(Languages.French, () => Breach(Check(Toddlers(6, 1, Eleven)), "R1").Text));
         Assert.Equal(
-            "Toddler room compte 3 enfants n'ayant pas l'âge d'un groupe de tout-petits. Un groupe de tout-petits ne peut inclure des enfants plus jeunes qu'avec l'approbation du directeur du Ministère; d'ici là, les règles « nourrissons » s'appliquent à toute la salle. O. Reg. 137/15, s. 7(2) and s. 8(2) and (3).",
+            "Toddler room compte 3 enfants n'ayant pas l'âge d'un groupe de tout-petits. Un groupe de tout-petits ne peut inclure des enfants plus jeunes qu'avec l'approbation du directeur du Ministère; d'ici là, les règles « nourrissons » s'appliquent à toute la salle. Règl. de l'Ont. 137/15, par. 7(2) et par. 8(2) et (3).",
             Languages.In(Languages.French, () => Breach(Check(MixedToddlerRoom(3, approval: null)), "R8").Text));
         Assert.Equal(
-            "Le centre doit avoir au moins 2 adultes sur les lieux pour 6 enfants; 1 est là. O. Reg. 137/15, s. 8(6).",
+            "Le centre doit avoir au moins 2 adultes sur les lieux pour 6 enfants; 1 est là. Règl. de l'Ont. 137/15, par. 8(6).",
             Languages.In(Languages.French, () => RatioGuard.CheckPremises(infants: 0, otherChildren: 6, adultsPresent: 1, Ontario).Finding?.Text));
         Assert.Equal(
             "Toddler room needs 2 staff for 6 children; 1 signed in. O. Reg. 137/15, s. 8(1) and Schedule 1.",

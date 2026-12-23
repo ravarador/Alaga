@@ -145,7 +145,7 @@ public class ParentConcernTests
         Assert.Equal(
             language == "en"
                 ? ["A parent raised a concern: Maple Grove", "A parent raised a concern: Maple Grove", "A parent wrote back about a concern: Maple Grove", "There is an answer to the concern you raised"]
-                : ["Un parent a soulevé une préoccupation : Maple Grove", "Un parent a soulevé une préoccupation : Maple Grove", "Un parent a répondu au sujet d'une préoccupation : Maple Grove", "Une réponse à la préoccupation que vous avez soulevée"],
+                : ["Un parent a soulevé une préoccupation : Maple Grove", "Un parent a soulevé une préoccupation : Maple Grove", "Un parent a répondu au sujet d'une préoccupation : Maple Grove", "Une réponse à la préoccupation que vous avez soulevée"],
             emails.Select(e => e.Subject));
         Assert.Contains(language == "en" ? "a first answer by Wednesday, January 6." : "une première réponse au plus tard le mercredi 6 janvier.", emails[0].Body, StringComparison.Ordinal);
         // Only the one for the owner says that the directors don't see it.

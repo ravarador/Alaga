@@ -121,7 +121,7 @@ else if (detail is not null)
                 @foreach (var update in detail.Updates)
                 {
                     <li data-testid="incident-update">
-                        @Alaga.Shared.DisplayTime.Format(update.DoneAtUtc, zone): @(update.Kind == ReportableIncidentStepKind.Update ? update.Note : $"{ReportableIncidentRules.StepText(update.Kind)}{(update.Note is { } said ? $" · {said}" : "")}")@(update.Reference is { } about ? $" ({about})" : "").
+                        @Alaga.Shared.DisplayTime.Format(update.DoneAtUtc, zone)@L[":"] @(update.Kind == ReportableIncidentStepKind.Update ? update.Note : $"{ReportableIncidentRules.StepText(update.Kind)}{(update.Note is { } said ? $" · {said}" : "")}")@(update.Reference is { } about ? $" ({about})" : "").
                         <span class="muted">@L["Recorded by {0}.", update.RecordedByName]</span>
                     </li>
                 }

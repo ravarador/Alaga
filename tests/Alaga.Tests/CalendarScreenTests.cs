@@ -232,7 +232,7 @@ public class CalendarScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await office.GotoAsync(WebUrl("/app/calendar"));
         await IsReadyAsync(office);
         await Assertions.Expect(office.Locator("h1")).ToHaveTextAsync("Calendrier");
-        await Assertions.Expect(office.GetByTestId("calendar-what")).ToHaveTextAsync("Fermé : Vendredi saint");
+        await Assertions.Expect(office.GetByTestId("calendar-what")).ToHaveTextAsync("Fermé : Vendredi saint");
         await FitsAsync(office);
         var add = office.GetByTestId("calendar-add");
         await add.GetByRole(AriaRole.Button, new() { Name = "Ajouter", Exact = true }).ClickAsync();
@@ -247,17 +247,17 @@ public class CalendarScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await add.GetByTestId("calendar-save").ClickAsync();
         await Assertions.Expect(office.GetByTestId("calendar-status")).ToHaveTextAsync("C'est dans le calendrier.");
         await office.GetByTestId("calendar-tell").ClickAsync();
-        await Assertions.Expect(office.GetByTestId("calendar-status")).ToHaveTextAsync("Avis envoyé. Destinataires : les familles de 2 enfants (1 courriel).");
-        await Assertions.Expect(office.GetByTestId("calendar-warning")).ToHaveTextAsync("Aucun parent ou tuteur avec une adresse courriel, à avertir autrement : Mila Stone.");
+        await Assertions.Expect(office.GetByTestId("calendar-status")).ToHaveTextAsync("Avis envoyé. Destinataires : les familles de 2 enfants (1 courriel).");
+        await Assertions.Expect(office.GetByTestId("calendar-warning")).ToHaveTextAsync("Aucun parent ou tuteur avec une adresse courriel, à avertir autrement : Mila Stone.");
 
         var phone = await SignedInAsync(place.ParentEmail, Phone());
         await phone.GotoAsync(WebUrl("/app/family/calendar"));
         await Assertions.Expect(phone.Locator("h1")).ToHaveTextAsync("Calendrier");
-        await Assertions.Expect(phone.GetByTestId("family-calendar-day").First).ToContainTextAsync("Ferme à 13 h 30 : Tempête");
-        await Assertions.Expect(phone.GetByTestId("family-calendar-day").Last).ToContainTextAsync("Fermé : Vendredi saint");
+        await Assertions.Expect(phone.GetByTestId("family-calendar-day").First).ToContainTextAsync("Ferme à 13 h 30 : Tempête");
+        await Assertions.Expect(phone.GetByTestId("family-calendar-day").Last).ToContainTextAsync("Fermé : Vendredi saint");
         await FitsAsync(phone);
         await phone.GotoAsync(WebUrl($"/app/family/{place.Iris}"));
-        await Assertions.Expect(phone.GetByTestId("family-today-calendar")).ToHaveTextAsync("Ferme à 13 h 30 aujourd'hui : Tempête");
+        await Assertions.Expect(phone.GetByTestId("family-today-calendar")).ToHaveTextAsync("Ferme à 13 h 30 aujourd'hui : Tempête");
         await FitsAsync(phone);
     }
 

@@ -155,7 +155,7 @@ public static class ScheduleRules
         }
         if (member is not null && sameDay.FirstOrDefault(s => s.StartsAt < ends && starts < s.EndsAt) is { } overlap)
         {
-            problems.Add($"{member.FullName} already works {Time(overlap.StartsAt)} to {Time(overlap.EndsAt)} that day.");
+            problems.Add(Words.Of("{0} already works {1} to {2} that day.", member.FullName, Time(overlap.StartsAt), Time(overlap.EndsAt)));
         }
         return problems;
     }

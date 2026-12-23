@@ -75,6 +75,18 @@
     gap: 0.5rem;
 }
 
+/* On a phone each label goes above its field: beside it, the longer ones push the page past the screen. */
+@media (max-width: 45rem) {
+    ::deep form.grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    ::deep form.grid .actions,
+    .error {
+        grid-column: 1;
+    }
+}
+
 ::deep input,
 ::deep textarea {
     font: inherit;

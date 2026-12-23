@@ -80,6 +80,20 @@
     grid-column: 2;
 }
 
+/* On a phone each label goes above its field: beside it, the longer ones push the page past the screen. */
+@media (max-width: 45rem) {
+    .steps ::deep form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .steps ::deep .validation-message,
+    .steps ::deep .actions,
+    .steps ::deep .hint,
+    .steps ::deep label.check {
+        grid-column: 1;
+    }
+}
+
 .steps ::deep .hint {
     color: #59636e;
     font-size: 0.9rem;

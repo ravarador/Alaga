@@ -392,7 +392,7 @@ public partial class BillingDatabaseTests
             await db.SaveChangesAsync();
             Assert.Equal(email, (await invoices.InvoiceAsync(sent[0].Id))!.EmailNow);
             Assert.Null(await invoices.EmailAgainAsync(sent[0].Id));
-            Assert.Equal((email, "Facture 1 de Invoices bounced main : 326,25 $ d'ici le 1er janvier"), (refusing.Sent[^1].To, refusing.Sent[^1].Subject));
+            Assert.Equal((email, "Facture 1 de Invoices bounced main : 326,25 $ d'ici le 1er janvier"), (refusing.Sent[^1].To, refusing.Sent[^1].Subject));
             Assert.Equal(email, (await invoices.InvoiceAsync(sent[0].Id))!.Invoice.EmailedTo);
         }
 

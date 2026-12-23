@@ -376,7 +376,8 @@ public class IncidentSignatureDatabaseTests(AspireAppFixture fixture)
         var signed = (await ana.ForFamilyAsync(place.Maya.Id, fall.Id))!;
         var pdf = (await IncidentsFor(Staff(place, Role.Director)).PdfAsync(fall.Id))!;
         var text = PdfText(pdf.Content);
-        var signedAt = Alaga.Web.Localization.Languages.In("fr", () => Alaga.Shared.DisplayTime.Format(signed.SignedAt!.Value, Toronto));
+        // The PDF is read word by word, so the no-break spaces of its times come back as plain ones.
+        var signedAt = Alaga.Web.Localization.Languages.In("fr", () => Alaga.Shared.DisplayTime.Format(signed.SignedAt!.Value, Toronto)).Replace('\u00a0', ' ');
         foreach (var expected in new[]
         {
             "Rapport d'incident", "Maya Santos, né(e) le 14 septembre 2024", "Où Playground, by the slide", "Blessure Scraped left palm",

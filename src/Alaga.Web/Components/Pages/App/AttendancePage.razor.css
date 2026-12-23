@@ -1,6 +1,7 @@
 /* Every room at a glance. As on the tablet, colour is never the only signal: the words say it too. */
 .controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
     margin: 0.75rem 0;

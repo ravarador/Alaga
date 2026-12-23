@@ -87,9 +87,18 @@ public class TabletScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             await Assertions.Expect(device.GetByTestId("menu")).ToHaveCountAsync(0);
         }
 
-        // Lock ends the session but the device stays a tablet.
-        await device.GetByRole(AriaRole.Button, new() { Name = "Lock", Exact = true }).ClickAsync();
-        await device.WaitForURLAsync(url => url.EndsWith("/tablet?locked=true"));
+        // Lock works as soon as the page is drawn, while what needs the page to answer waits until it does.
+        // It ends the session but the device stays a tablet.
+        using (var answers = await HeldAnswers.ForNextPageAsync(device))
+        {
+            await device.ReloadAsync();
+            await answers.AskedAsync();
+            await Assertions.Expect(device.Locator("main[data-render-mode=waking]")).ToBeVisibleAsync();
+            await Assertions.Expect(device.GetByTestId("time-clock").GetByRole(AriaRole.Button).First).ToHaveCSSAsync("pointer-events", "none");
+            await Assertions.Expect(device.GetByTestId("time-off").Locator("summary")).ToHaveCSSAsync("pointer-events", "none");
+            await device.GetByRole(AriaRole.Button, new() { Name = "Lock", Exact = true }).ClickAsync();
+            await device.WaitForURLAsync(url => url.EndsWith("/tablet?locked=true"));
+        }
         await Assertions.Expect(device.GetByTestId("tablet-locked")).ToBeVisibleAsync();
         await device.GotoAsync(WebUrl("/tablet/home"));
         await device.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/tablet");

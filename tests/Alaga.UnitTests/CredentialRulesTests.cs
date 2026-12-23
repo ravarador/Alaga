@@ -164,11 +164,11 @@ public class CredentialRulesTests
             return (missing.Flag, Educator(StaffCredentialKind.FirstAid).Text, soon.Flag, soon.Text,
                 CredentialRules.Check(new CredentialInput(StaffCredentialKind.FirstAid, null, null, null, null), Today, Provinces.Ontario));
         });
-        Assert.Equal("Secourisme : manquant", missingFlag);
+        Assert.Equal("Secourisme : manquant", missingFlag);
         Assert.StartsWith("Aucun au dossier. Le par. 58(2) du Règl. de l'Ont. 137/15", missingText);
-        Assert.Equal("Secourisme : dû le 6 janvier 2027", soonFlag);
+        Assert.Equal("Secourisme : dû le 6 janvier 2027", soonFlag);
         Assert.Equal("Expire le 6 janvier 2027.", soonText);
-        Assert.Equal(["Entrez la date : certifié le.", "Entrez la date d'expiration du certificat, telle qu'elle y est imprimée."], problems);
+        Assert.Equal(["Entrez la date : certifié le.", "Entrez la date d'expiration du certificat, telle qu'elle y est imprimée."], problems);
         Assert.Equal("First aid: missing", Languages.In(Languages.English, () => missing.Flag));
     }
 }

@@ -8,10 +8,6 @@
     margin-bottom: 1rem;
 }
 
-.schedule-table-wrap {
-    overflow-x: auto;
-}
-
 .schedule-table {
     border-collapse: collapse;
     min-width: 100%;
@@ -60,6 +56,19 @@ button.link {
 .schedule-form > .actions {
     grid-column: 2;
     margin: 0;
+}
+
+/* On a phone each label goes above its field. */
+@media (max-width: 45rem) {
+    .schedule-form {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.35rem;
+    }
+
+    .schedule-form > ul,
+    .schedule-form > .actions {
+        grid-column: 1;
+    }
 }
 
 /* Task 3: the ratio check. */

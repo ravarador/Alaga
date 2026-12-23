@@ -1,5 +1,7 @@
 body {
     margin: 0;
+    /* For a page without a layout of its own, such as "Page not found". */
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     /* A long email address breaks rather than making the page wider than a phone. */
     overflow-wrap: break-word;
 }
@@ -41,6 +43,50 @@ h1:focus {
 
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
+}
+
+/* A live page is drawn first and answers once its connection to the server is there: a moment later, or
+   seconds later on a slow network. Until then its buttons and fields can't be used, and look it when that
+   takes a while: a press would do nothing, and what was typed would be gone. Links work from the start. */
+[data-render-mode=waking] {
+    cursor: progress;
+}
+
+[data-render-mode=waking] :is(button, input, select, textarea, label, summary) {
+    pointer-events: none;
+}
+
+[data-render-mode=waking] :is(button, input, select, textarea) {
+    animation: waking 0.2s 0.4s forwards;
+}
+
+@keyframes waking {
+    to {
+        opacity: 0.55;
+    }
+}
+
+/* A wide table scrolls by itself, so the page doesn't on a phone. Positioned, to keep in what is only read aloud. */
+.scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+/* A long e-mail address in a list of details breaks rather than sticking out of its box. */
+main dd {
+    overflow-wrap: anywhere;
+}
+
+/* On a phone a field is never wider than the page, however long its choices are. */
+@media (max-width: 45rem) {
+    main :is(input, select, textarea, fieldset) {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
+    main fieldset {
+        min-width: 0;
+    }
 }
 
 /* Text for screen readers only, such as "Severe:" before a red health badge. */

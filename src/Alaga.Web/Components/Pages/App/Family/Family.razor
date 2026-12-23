@@ -29,7 +29,7 @@
             @foreach (var form in forms)
             {
                 <li data-testid="family-enrollment-form">
-                    <a href="@Alaga.Web.Enrollment.EnrollmentFormService.FormPath(form.Id).TrimStart('/')">@form.ChildName, @form.CentreName</a>:
+                    <a href="@Alaga.Web.Enrollment.EnrollmentFormService.FormPath(form.Id).TrimStart('/')">@form.ChildName, @form.CentreName</a>@L[":"]
                     @(form.Signed ? L["signed"] : L["to fill in and sign"])
                 </li>
             }
@@ -76,13 +76,13 @@ else
 
     @if (checksInHere)
     {
-        <p class="settings-link"><a href="@Alaga.Web.Attendance.DoorService.Path.TrimStart('/')" data-testid="family-door-link">@L["Check in or out"]</a>: @L["when you're at the door, with the code on the centre's tablet."]</p>
+        <p class="settings-link"><a href="@Alaga.Web.Attendance.DoorService.Path.TrimStart('/')" data-testid="family-door-link">@L["Check in or out"]</a>@L[":"] @L["when you're at the door, with the code on the centre's tablet."]</p>
     }
 
     @* Gaps in the plan, task 4: until they are on in this browser. *@
     @if (!hasNotificationsHere)
     {
-        <p class="settings-link"><a href="@FamilyNotificationService.Path.TrimStart('/')" data-testid="family-notifications-link">@L["Turn on notifications"]</a>: @L["see on this phone or computer when there's something new."]</p>
+        <p class="settings-link"><a href="@FamilyNotificationService.Path.TrimStart('/')" data-testid="family-notifications-link">@L["Turn on notifications"]</a>@L[":"] @L["see on this phone or computer when there's something new."]</p>
     }
 
     @* Gaps in the plan, task 7: the next closed days, events and outings. *@
@@ -93,30 +93,30 @@ else
             <ul>
                 @foreach (var line in coming)
                 {
-                    <li data-testid="family-coming-line"><strong>@line.When</strong>: @line.What @(line.For is null ? "" : $"({line.For})")</li>
+                    <li data-testid="family-coming-line"><strong>@line.When</strong>@L[":"] @line.What @(line.For is null ? "" : $"({line.For})")</li>
                 }
             </ul>
         </section>
     }
-    <p class="settings-link"><a href="@CalendarService.FamilyPath.TrimStart('/')" data-testid="family-calendar-link">@L["Calendar"]</a>: @L["closed days, events and outings."]</p>
+    <p class="settings-link"><a href="@CalendarService.FamilyPath.TrimStart('/')" data-testid="family-calendar-link">@L["Calendar"]</a>@L[":"] @L["closed days, events and outings."]</p>
 
     <FamilyAnnouncements Items="announcements" />
 
-    <p class="settings-link"><a href="app/family/documents" data-testid="family-documents-link">@L["Documents"]</a>: @Alaga.Web.Setup.ProvinceTexts.FamilyDocuments(children.Select(c => c.Province))</p>
-    <p class="settings-link"><a href="app/family/menu" data-testid="family-menu-link">@L["Menu"]</a>: @L["what the centre serves this month and next."]</p>
+    <p class="settings-link"><a href="app/family/documents" data-testid="family-documents-link">@L["Documents"]</a>@L[":"] @Alaga.Web.Setup.ProvinceTexts.FamilyDocuments(children.Select(c => c.Province))</p>
+    <p class="settings-link"><a href="app/family/menu" data-testid="family-menu-link">@L["Menu"]</a>@L[":"] @L["what the centre serves this month and next."]</p>
     @* Gaps in the plan, task 11. *@
-    <p class="settings-link"><a href="@Alaga.Web.Concerns.ParentConcernService.FamilyPath.TrimStart('/')" data-testid="family-concerns-link">@L["Your concerns"]</a>: @(hasAnswerToConcern ? L["there is an answer for you."] : L["tell the centre when something isn't right."])</p>
+    <p class="settings-link"><a href="@Alaga.Web.Concerns.ParentConcernService.FamilyPath.TrimStart('/')" data-testid="family-concerns-link">@L["Your concerns"]</a>@L[":"] @(hasAnswerToConcern ? L["there is an answer for you."] : L["tell the centre when something isn't right."])</p>
 }
 
 @* Alberta plan, task 16: what the parent was billed, also once their child has left. *@
 @if (accounts.Count > 0)
 {
-    <p class="settings-link" data-testid="family-invoices"><a href="@Alaga.Web.Billing.FamilyInvoiceService.Path.TrimStart('/')">@L["Invoices"]</a>: @(accounts.Count == 1 ? accounts[0].Text : L["what you were billed and what you paid."])</p>
+    <p class="settings-link" data-testid="family-invoices"><a href="@Alaga.Web.Billing.FamilyInvoiceService.Path.TrimStart('/')">@L["Invoices"]</a>@L[":"] @(accounts.Count == 1 ? accounts[0].Text : L["what you were billed and what you paid."])</p>
 }
 
 @if (children.Count > 0)
 {
-    <p class="settings-link"><a href="app/family/email" data-testid="family-email-settings-link">@L["Emails and notifications"]</a>: @L["choose what you hear about, by email and on your phone."]</p>
+    <p class="settings-link"><a href="app/family/email" data-testid="family-email-settings-link">@L["Emails and notifications"]</a>@L[":"] @L["choose what you hear about, by email and on your phone."]</p>
 }
 
 @code {

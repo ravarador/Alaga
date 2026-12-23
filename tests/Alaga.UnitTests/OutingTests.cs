@@ -354,28 +354,28 @@ public class OutingTests
         Languages.In(Languages.French, () =>
         {
             Assert.Equal("Public library, mardi 12 janvier", OutingWords.Title(Library));
-            Assert.Equal("mardi 12 janvier 2027, de 9 h 30 à 11 h 00", OutingWords.When(Library));
+            Assert.Equal("mardi 12 janvier 2027, de 9 h 30 à 11 h 00", OutingWords.When(Library));
             Assert.Equal("Ana Santos (Mother), dans l'application le 5 janvier 2026", OutingWords.Signed(Signed(new(2026, 1, 5))));
             // Zero and one take the singular.
             Assert.Equal("0 peut y aller, 1 sans réponse", View(Library, Row(null, OutingStanding.NoAnswer)).CountsText);
             Assert.Equal("1 peut y aller", View(Library, Row(Signed(Today), OutingStanding.MayGo)).CountsText);
             Assert.Equal("2 peuvent y aller, 1 reste au centre", View(Library, Row(Signed(Today), OutingStanding.MayGo), Row(Signed(Today), OutingStanding.MayGo),
                 Row(Signed(Today, mayGo: false), OutingStanding.Stays)).CountsText);
-            Assert.Equal("Demande envoyée. Destinataires : les familles de 14 enfants (21 courriels).", OutingText.Asked(new(14, 21, [])));
+            Assert.Equal("Demande envoyée. Destinataires : les familles de 14 enfants (21 courriels).", OutingText.Asked(new(14, 21, [])));
 
             var email = OutingEmails.Email("ana@example.com", "Maya", "Centre Soleil", Playground, OutingNews.Ask, "https://alaga.example/app/family/1/outings");
-            Assert.Equal("Sortie pour Maya : Playground on 5th Street. Veuillez répondre.", email.Subject);
+            Assert.Equal("Sortie pour Maya : Playground on 5th Street. Veuillez répondre.", email.Subject);
             Assert.StartsWith("Centre Soleil aimerait emmener régulièrement Maya à cet endroit.", email.Body, StringComparison.Ordinal);
-            Assert.EndsWith("Un enfant dont la famille n'a pas dit oui reste au centre.\n\nRépondre dans Alaga :", email.Body, StringComparison.Ordinal);
+            Assert.EndsWith("Un enfant dont la famille n'a pas dit oui reste au centre.\n\nRépondre dans Alaga :", email.Body, StringComparison.Ordinal);
 
             var view = View(Library, Row(null, OutingStanding.NoAnswer, name: "Élodie Gagnon"));
             using var form = PdfDocument.Open(OutingPdfMaker.Forms(view, Made));
-            Assert.Equal("Consentement à une sortie : Public library, mardi 12 janvier", form.Information.Title);
+            Assert.Equal("Consentement à une sortie : Public library, mardi 12 janvier", form.Information.Title);
             var words = string.Join(" ", form.GetPage(1).GetWords().Select(w => w.Text));
             Assert.Contains("Oui, Élodie Gagnon peut y aller.", words, StringComparison.Ordinal);
             Assert.Contains("Nom du parent ou tuteur", words, StringComparison.Ordinal);
             using var list = PdfDocument.Open(OutingPdfMaker.List(view, Made));
-            Assert.Equal("Sortie : Public library, mardi 12 janvier", list.Information.Title);
+            Assert.Equal("Sortie : Public library, mardi 12 janvier", list.Information.Title);
             Assert.Contains("Pas encore de réponse", string.Join(" ", list.GetPage(1).GetWords().Select(w => w.Text)), StringComparison.Ordinal);
             return 0;
         });

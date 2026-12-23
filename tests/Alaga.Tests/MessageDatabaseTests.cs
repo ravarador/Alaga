@@ -268,8 +268,8 @@ public class MessageDatabaseTests(AspireAppFixture fixture)
         Assert.StartsWith($"Dana Director at {place.Centre.Name} wrote about Maya:\n\nSee you tomorrow.\n\nSent at ", ana.Body);
         var carlos = emails[place.Carlos.Email!];
         Assert.Equal($"Nouveau message de {place.Centre.Name} au sujet de Maya", carlos.Subject);
-        Assert.StartsWith($"Dana Director, de {place.Centre.Name}, a écrit au sujet de Maya :\n\nSee you tomorrow.\n\nEnvoyé à ", carlos.Body);
-        Assert.EndsWith("Pour répondre, ouvrez la conversation dans Alaga :", carlos.Body);
+        Assert.StartsWith($"Dana Director, de {place.Centre.Name}, a écrit au sujet de Maya :\n\nSee you tomorrow.\n\nEnvoyé à ", carlos.Body);
+        Assert.EndsWith("Pour répondre, ouvrez la conversation dans Alaga :", carlos.Body);
         Assert.Equal(ana.Link, carlos.Link);
         // The director's own page stays in English: the French was only for Carlos's email.
         Assert.Equal("en", Languages.Current);

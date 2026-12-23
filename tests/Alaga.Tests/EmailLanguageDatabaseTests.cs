@@ -128,7 +128,7 @@ public class EmailLanguageDatabaseTests(AspireAppFixture fixture) : IAsyncLifeti
         }
         Assert.Equal(Languages.French, (await Users().FindByEmailAsync(french))!.Language);
         Assert.Equal(Languages.English, (await Users().FindByEmailAsync(english))!.Language);
-        Assert.Equal("Prochaine étape : les formulaires d'inscription de Léa pour " + place.Centre.Name,
+        Assert.Equal("Prochaine étape : les formulaires d'inscription de Léa pour " + place.Centre.Name,
             Assert.Single(outbox.Newest(), m => m.To == french && m.Subject.StartsWith("Prochaine", StringComparison.Ordinal)).Subject);
         Assert.Single(outbox.Newest(), m => m.To == english && m.Subject == $"Next: Emma's enrollment forms for {place.Centre.Name}");
     }

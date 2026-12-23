@@ -182,7 +182,9 @@ public sealed class InvitationService(
         var centreNames = await db.Centres.Where(c => wanted.Contains(c.Id)).OrderBy(c => c.Name).Select(c => new { c.Id, c.Name }).ToListAsync(cancellationToken);
         if (centreNames.Count != wanted.Count)
         {
-            throw new InvitationRefusedException(Alaga.Ratios.Localization.Words.Of(wanted.Count == 1 ? "That centre isn't part of your organisation." : "One of those centres isn't part of your organisation."));
+            throw new InvitationRefusedException(wanted.Count == 1
+                ? Alaga.Ratios.Localization.Words.Of("That centre isn't part of your organisation.")
+                : Alaga.Ratios.Localization.Words.Of("One of those centres isn't part of your organisation."));
         }
 
         emailAddress = emailAddress.Trim();

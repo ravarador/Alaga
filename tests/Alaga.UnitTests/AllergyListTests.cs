@@ -122,7 +122,7 @@ public class AllergyListTests
 
         Languages.In("fr", () =>
         {
-            Assert.Equal(["Allergie : Peanuts (grave)", "Besoin alimentaire : No pork"], Maya().Items.Select(AllergyListWords.Describe));
+            Assert.Equal(["Allergie : Peanuts (grave)", "Besoin alimentaire : No pork"], Maya().Items.Select(AllergyListWords.Describe));
             Assert.Contains("21 décembre 2026", View([Leo], Posted(Leo)).StandingText, StringComparison.Ordinal);
             return true;
         });

@@ -74,7 +74,7 @@ public class OfficeChildrenFrenchScreenTests(AspireAppFixture fixture) : IAsyncL
         await page.GetByLabel("Capacité autorisée").FillAsync("20");
         await page.GetByRole(AriaRole.Button, new() { Name = "Enregistrer les modifications" }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("room-warning")).ToHaveTextAsync(
-            "La capacité de 20 dépasse le groupe maximal de 15 pour les salles « tout-petits ».");
+            "La capacité de 20 dépasse le groupe maximal de 15 pour les salles « tout-petits ».");
 
         // Children: the immunization reminder.
         await page.GotoAsync(WebUrl("/app/children"));

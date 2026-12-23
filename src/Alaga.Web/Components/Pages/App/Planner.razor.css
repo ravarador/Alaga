@@ -66,6 +66,19 @@
     grid-column: 2;
 }
 
+/* On a phone each label goes above its field: beside it, the longer ones push the page past the screen. */
+@media (max-width: 45rem) {
+    .record-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .record-form .radios,
+    .record-form .error,
+    .record-form .actions {
+        grid-column: 1;
+    }
+}
+
 .radios {
     display: flex;
     flex-wrap: wrap;

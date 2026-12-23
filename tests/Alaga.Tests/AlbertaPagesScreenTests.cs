@@ -24,7 +24,8 @@ namespace Alaga.Tests;
 /// Alberta plan, task 5: no page of a Calgary centre names Ontario's rules. An organisation whose only
 /// centre is in Calgary has some of every kind of record. Its owner, a parent, a family on its waitlist
 /// and its classroom tablet open every page there is, in English and in French, and every word on each,
-/// seen or read out, is looked through for Ontario's law, ministry, forms and names.
+/// seen or read out, is looked through for Ontario's law, ministry, forms and names. No page is wider than a
+/// phone's screen, either: a table that is scrolls by itself.
 /// </summary>
 /// <remarks>
 /// The pages come from the app itself (<see cref="RouteAttribute"/>), so a page added later fails this
@@ -68,6 +69,16 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             for (const element of document.querySelectorAll(`[${name}]`)) texts.push(element.getAttribute(name));
           for (const field of document.querySelectorAll('input:not([type=hidden]), textarea')) texts.push(field.value);
           return texts.map(text => text.replace(/\s+/g, ' ').trim()).filter(text => text);
+        }
+        """;
+
+    /// <summary>When the page is wider than the screen: what sticks out, and where its right edge is.</summary>
+    private const string TooWide = """
+        () => {
+          const edge = element => Math.round(element.getBoundingClientRect().right);
+          return document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')]
+            .filter(element => edge(element) > innerWidth && edge(element.parentElement) <= innerWidth && !element.closest('.scroll'))
+            .map(element => `<${element.tagName.toLowerCase()} ${element.id || element.className || element.dataset.testid || ''}> at ${edge(element)}`);
         }
         """;
 
@@ -227,7 +238,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             .ToDictionary(page => page.Template, page => page.IsInteractive);
 
     [Fact]
-    public async Task NoPageOfACalgaryCentre_NamesOntariosRules_InEnglishOrFrench()
+    public async Task NoPageOfACalgaryCentre_NamesOntariosRules_OrIsWiderThanAPhone_InEnglishOrFrench()
     {
         var calgary = await AddCalgaryAsync();
         var pages = PagesOfTheApp();
@@ -297,7 +308,17 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         }
         Assert.True(problems.IsEmpty, string.Join(Environment.NewLine, problems.Order()));
 
-        async Task ReadAsync(IPage page, string name) => Look(await page.EvaluateAsync<string[]>(EveryWord), name);
+        async Task ReadAsync(IPage page, string name)
+        {
+            Look(await page.EvaluateAsync<string[]>(EveryWord), name);
+            var screen = page.ViewportSize!;
+            await page.SetViewportSizeAsync(390, 844);
+            if (await page.EvaluateAsync<string[]>(TooWide) is { Length: > 0 } wide)
+            {
+                problems.Add($"{name}: is wider than a phone's screen, by {string.Join(", ", wide)}");
+            }
+            await page.SetViewportSizeAsync(screen.Width, screen.Height);
+        }
 
         void Look(IEnumerable<string> texts, string name)
         {
@@ -707,7 +728,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         Inquiry Ask(string first, string last, byte[]? hash = null) => Add(new Inquiry
         {
             ChildFirstName = first, ChildLastName = last, ChildDateOfBirth = today.AddMonths(-30), WantedStartDate = today.AddMonths(1), Days = CareDays.Weekdays, ParentName = $"Kim {last}",
-            ParentEmail = $"kim.{last}@test.alaga.test", Notes = "Mornings are best.", ReceivedAtUtc = now.AddDays(-9), PositionLinkHash = hash,
+            // Long, as real ones are: it has to break on a phone.
+            ParentEmail = $"kimberley-anne.{last}.featherstone@test.alaga.test", Notes = "Mornings are best.", ReceivedAtUtc = now.AddDays(-9), PositionLinkHash = hash,
         });
         PlaceOffer Offer(Inquiry inquiry, byte[] hash, OfferAnswer? answer = null) => Add(new PlaceOffer
         {

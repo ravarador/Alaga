@@ -80,7 +80,7 @@ public sealed class AttendanceService(
         ArgumentNullException.ThrowIfNull(input);
         return MayUse(input.CentreId)
             ? await StoreAsync(input, null, cancellationToken)
-            : AttendanceResult.Refuse("You can't record attendance at this centre.");
+            : AttendanceResult.Refuse(Words.Of("You can't record attendance at this centre."));
     }
 
     /// <summary>
@@ -98,7 +98,7 @@ public sealed class AttendanceService(
         {
             return SameEvent(stored, input, parent)
                 ? new AttendanceResult(AttendanceOutcome.AlreadyStored)
-                : AttendanceResult.Refuse("Another event was already stored with this id.");
+                : AttendanceResult.Refuse(Words.Of("Another event was already stored with this id."));
         }
 
         if (await CheckAsync(db, input, cancellationToken) is { } problem)
@@ -144,7 +144,7 @@ public sealed class AttendanceService(
             var other = await again.AttendanceEvents.AsNoTracking().SingleOrDefaultAsync(x => x.Id == input.EventId, cancellationToken);
             return other is not null && SameEvent(other, input, parent)
                 ? new AttendanceResult(AttendanceOutcome.AlreadyStored)
-                : AttendanceResult.Refuse("Another event was already stored with this id.");
+                : AttendanceResult.Refuse(Words.Of("Another event was already stored with this id."));
         }
     }
 
@@ -240,11 +240,11 @@ public sealed class AttendanceService(
         }
         if (input.OccurredAtUtc > time.GetUtcNow() + MaxClockAhead)
         {
-            return "The event's time is later than now. Check the device's clock.";
+            return Words.Of("The event's time is later than now. Check the device's clock.");
         }
         if (input.Note is { Length: > AttendanceEvent.MaxNoteLength })
         {
-            return $"The note is longer than {AttendanceEvent.MaxNoteLength} characters.";
+            return Words.Of("The note is longer than {0} characters.", AttendanceEvent.MaxNoteLength);
         }
 
         var (child, staff, room, undoes) = input.Kind switch
@@ -265,23 +265,23 @@ public sealed class AttendanceService(
         if (input.ChildId is { } childId
             && !await db.Children.AnyAsync(c => c.Id == childId && c.CentreId == input.CentreId, cancellationToken))
         {
-            return "That child isn't at this centre.";
+            return Words.Of("That child isn't at this centre.");
         }
         if (input.StaffMemberId is { } staffId
             && !await db.Staff.AnyAsync(s => s.Id == staffId && s.CentreId == input.CentreId, cancellationToken))
         {
-            return "That staff member isn't at this centre.";
+            return Words.Of("That staff member isn't at this centre.");
         }
         if (input.RoomId is { } roomId
             && !await db.Rooms.AnyAsync(r => r.Id == roomId && r.CentreId == input.CentreId, cancellationToken))
         {
-            return "That room isn't at this centre.";
+            return Words.Of("That room isn't at this centre.");
         }
         if (input.PickedUpBy is { } personId)
         {
             if (input.Kind != AttendanceKind.ChildCheckedOut)
             {
-                return "Only a check-out names who picked the child up.";
+                return Words.Of("Only a check-out names who picked the child up.");
             }
             // The pickup list is checked here too, so no device can release a child to someone
             // who may not pick them up (Milestone 1.2, task 7).
@@ -299,9 +299,9 @@ public sealed class AttendanceService(
                     }
                     break;
                 case PickupPermission.MayNotPickUp:
-                    return $"{link.Contact} may not pick up {link.Child}.";
+                    return Words.Of("{0} may not pick up {1}.", link.Contact, link.Child);
                 case PickupPermission.NotOnPickupList:
-                    return $"{link.Contact} isn't on {link.Child}'s pickup list.";
+                    return Words.Of("{0} isn't on {1}'s pickup list.", link.Contact, link.Child);
             }
         }
         if (input.LeftFor is { } leftFor)
@@ -334,11 +334,11 @@ public sealed class AttendanceService(
                 .SingleOrDefaultAsync(cancellationToken);
             if (target is null)
             {
-                return "The event to undo isn't stored at this centre yet.";
+                return Words.Of("The event to undo isn't stored at this centre yet.");
             }
             if (target == AttendanceKind.Undone)
             {
-                return "An undo can't be undone. Record the event again instead.";
+                return Words.Of("An undo can't be undone. Record the event again instead.");
             }
         }
         return null;

@@ -68,7 +68,7 @@ public partial class TabletFrenchScreenTests(AspireAppFixture fixture) : IAsyncL
         await Assertions.Expect(tablet.GetByRole(AriaRole.Button, new() { Name = "Verrouiller", Exact = true })).ToBeVisibleAsync();
 
         // The room screen: five toddlers with one educator are at the limit; the sixth is over ratio.
-        await Assertions.Expect(tablet.GetByTestId("ratio-rule")).ToHaveTextAsync("Ratio « tout-petits » 1:5, groupes d'au plus 15");
+        await Assertions.Expect(tablet.GetByTestId("ratio-rule")).ToHaveTextAsync("Ratio « tout-petits » 1:5, groupes d'au plus 15");
         await tablet.GetByRole(AriaRole.Button, new() { Name = "Entrer dans Busy Bees" }).ClickAsync();
         await Assertions.Expect(tablet.GetByTestId("staff-in-room")).ToContainTextAsync("Grace Mensah");
         foreach (var name in FirstNames.Take(5))
@@ -77,11 +77,11 @@ public partial class TabletFrenchScreenTests(AspireAppFixture fixture) : IAsyncL
         }
         await Assertions.Expect(tablet.GetByTestId("ratio-summary")).ToHaveTextAsync("5 enfants ici · 1 membre du personnel compté · 1 requis");
         await Assertions.Expect(tablet.GetByTestId("ratio-full")).ToHaveTextAsync(
-            "À la limite : un enfant de plus demande un autre membre du personnel ou un groupe plus petit.");
+            "À la limite : un enfant de plus demande un autre membre du personnel ou un groupe plus petit.");
         await tablet.GetByRole(AriaRole.Button, new() { Name = "Enregistrer l'arrivée de Fay Tester" }).ClickAsync();
         await Assertions.Expect(tablet.GetByTestId("ratio-warning")).ToContainTextAsync("Ratio dépassé.");
         await Assertions.Expect(tablet.GetByTestId("ratio-warning")).ToContainTextAsync(
-            "Busy Bees a besoin de 2 membres du personnel pour 6 enfants; présents en salle : 1.");
+            "Busy Bees a besoin de 2 membres du personnel pour 6 enfants; présents en salle : 1.");
 
         // The time clock.
         var clock = tablet.GetByTestId("time-clock");
@@ -105,10 +105,10 @@ public partial class TabletFrenchScreenTests(AspireAppFixture fixture) : IAsyncL
         await Assertions.Expect(office.Locator("html")).ToHaveAttributeAsync("lang", "en");
     }
 
-    [GeneratedRegex(@"^Arrivée pointée à \d{1,2} h \d{2}\.$")]
+    [GeneratedRegex(@"^Arrivée pointée à \d{1,2}\u00a0h\u00a0\d{2}\.$")]
     private static partial Regex ClockedInMessage();
 
-    [GeneratedRegex(@"^Arrivée pointée depuis \d{1,2} h \d{2}$")]
+    [GeneratedRegex(@"^Arrivée pointée depuis \d{1,2}\u00a0h\u00a0\d{2}$")]
     private static partial Regex ClockedInState();
 
     private static async Task UnlockAsync(IPage page, string pin)

@@ -281,7 +281,7 @@ public class OfflineUnlockTests
         {
             var (tablet, server, _, _) = NewTablet(Pins());
             server.Offline = true;
-            Assert.Equal("Pas de connexion : votre NIP est vérifié sur cette tablette.", (await tablet.LockScreenAsync()).Message);
+            Assert.Equal("Pas de connexion : votre NIP est vérifié sur cette tablette.", (await tablet.LockScreenAsync()).Message);
             Assert.Equal(new UnlockAnswer(false, true, "Ce NIP n'est pas le bon. Réessayez."), await tablet.UnlockAsync(Liam, "0000"));
 
             // The server answers in the tablet's language (the Alaga-Language header): the French

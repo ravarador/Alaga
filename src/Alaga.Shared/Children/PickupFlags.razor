@@ -3,7 +3,7 @@
 @foreach (var name in Names)
 {
     <span class="pickup-flag" data-testid="pickup-flag" role="note">
-        <span aria-hidden="true">⛔ </span>May not pick up: @name
+        <span aria-hidden="true">⛔ </span>@Words.Of("May not pick up: {0}", name)
     </span>
 }
 

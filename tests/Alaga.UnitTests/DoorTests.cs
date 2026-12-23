@@ -162,7 +162,7 @@ public class DoorTests
 
         Languages.In(Languages.French, () =>
         {
-            Assert.Equal("Elsie : vous n'êtes pas sur sa liste des personnes autorisées. Seul le personnel peut enregistrer son départ.",
+            Assert.Equal("Elsie : vous n'êtes pas sur sa liste des personnes autorisées. Seul le personnel peut enregistrer son départ.",
                 (Elsie(Here(60)) with { MayPickUp = false }).AskStaff);
             return 0;
         });

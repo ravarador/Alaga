@@ -77,7 +77,7 @@ else
                         @foreach (var call in rollCalls.RollCalls.Where(r => r.EndedAtUtc is not null))
                         {
                             <li data-testid="safety-past-roll-call">
-                                <a href="/app/safety/roll-calls/@call.Id">@call.Reason</a>, @Alaga.Shared.DisplayTime.Format(call.StartedAtUtc, rollCallZone): @RollCallRules.Progress(call.Accounted, call.Total)
+                                <a href="/app/safety/roll-calls/@call.Id">@call.Reason</a>, @Alaga.Shared.DisplayTime.Format(call.StartedAtUtc, rollCallZone)@L[":"] @RollCallRules.Progress(call.Accounted, call.Total)
                             </li>
                         }
                     </ul>
@@ -206,7 +206,7 @@ else
                         {
                             <span class="missed" data-testid="safety-drill-missed">@L["None recorded in: {0}.", string.Join(", ", status.Missed)]</span>
                         }
-                        <span class="muted">@status.Source</span>
+                        <span class="muted">@Words.Of(status.Source)</span>
                     </li>
                 }
             </ul>
@@ -274,25 +274,27 @@ else
             else
             {
                 var drillZone = CentreTime.Zone(drills.TimeZoneId);
-                <table class="drill-log" data-testid="safety-drill-log">
-                    <thead>
-                        <tr><th scope="col">@L["What"]</th><th scope="col">@L["When"]</th><th scope="col">@L["Time taken"]</th><th scope="col">@L["Children"]</th><th scope="col">@L["Staff"]</th><th scope="col">@L["Notes"]</th><th scope="col">@L["Recorded by"]</th></tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var row in drills.Drills)
-                        {
-                            <tr data-testid="safety-drill-row">
-                                <td>@DrillRules.Describe(row.Kind)</td>
-                                <td>@Alaga.Shared.DisplayTime.Format(row.HeldAtUtc, drillZone)</td>
-                                <td>@(row.DurationSeconds is { } seconds ? DrillRules.Duration(seconds) : "")</td>
-                                <td>@row.ChildrenCount</td>
-                                <td>@row.StaffCount</td>
-                                <td>@row.Notes</td>
-                                <td>@row.RecordedByName</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+                <div class="scroll">
+                    <table class="drill-log" data-testid="safety-drill-log">
+                        <thead>
+                            <tr><th scope="col">@L["What"]</th><th scope="col">@L["When"]</th><th scope="col">@L["Time taken"]</th><th scope="col">@L["Children"]</th><th scope="col">@L["Staff"]</th><th scope="col">@L["Notes"]</th><th scope="col">@L["Recorded by"]</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in drills.Drills)
+                            {
+                                <tr data-testid="safety-drill-row">
+                                    <td>@DrillRules.Describe(row.Kind)</td>
+                                    <td>@Alaga.Shared.DisplayTime.Format(row.HeldAtUtc, drillZone)</td>
+                                    <td>@(row.DurationSeconds is { } seconds ? DrillRules.Duration(seconds) : "")</td>
+                                    <td>@row.ChildrenCount</td>
+                                    <td>@row.StaffCount</td>
+                                    <td>@row.Notes</td>
+                                    <td>@row.RecordedByName</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             }
         </section>
     }

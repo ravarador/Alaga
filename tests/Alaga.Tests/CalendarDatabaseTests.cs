@@ -474,7 +474,7 @@ public class CalendarDatabaseTests(AspireAppFixture fixture)
         place.Outbox.Broken = null;
         await AddedAsync(place, Furnace with { Title = "Christmas Day" }, place.Foxes);
         await ToldAsync(place);
-        Assert.Equal("Calendar mail centre : Ferme à 13 h 00 le vendredi 29 janvier : Jour de Noël (Seulement pour : Foxes)", place.Outbox.Sent.Single(m => m.To == "femi@calendar.test").Subject);
+        Assert.Equal("Calendar mail centre : Ferme à 13 h 00 le vendredi 29 janvier : Jour de Noël (Seulement pour : Foxes)", place.Outbox.Sent.Single(m => m.To == "femi@calendar.test").Subject);
     }
 
     [Fact]

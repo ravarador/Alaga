@@ -4,74 +4,76 @@
 @* One centre's staff as a table, for the Staff page's current and former lists. For current staff,
    the credentials that need attention (Milestone 3.3, task 2). *@
 
-<table data-testid="staff">
-    <thead>
-        <tr>
-            <th>@L["Name"]</th><th>@L["Kind of staff"]</th><th>@L["Counts toward ratios"]</th><th>@L["Qualification"]</th>@if (ShowCredentials) {<th>@L["Credentials"]</th>}<th>@L["Contact"]</th><th>@L["Dates"]</th>
-            <th><span class="visually-hidden">@L["Change"]</span></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var row in Rows)
-        {
-            <tr data-testid="staff-row">
-                <td><a href="@($"/app/staff/{row.Id}")" data-testid="staff-name">@row.FullName</a></td>
-                <td data-testid="staff-kind-text">
-                    @StaffService.KindText(row.Kind, Province)
-                    @if (row.StandsInForSupervisor)
-                    {
-                        <span class="muted"> · @L["Takes the supervisor's place"]</span>
-                    }
-                </td>
-                <td>@StaffService.CountsText(row.Kind, Province)</td>
-                <td data-testid="staff-qualification">
-                    @if (row.Qualification == StaffQualification.None)
-                    {
-                        <span class="muted">@StaffService.QualificationText(row.Qualification, Province)</span>
-                    }
-                    else
-                    {
-                        <span class="qualified">✓ @StaffService.QualificationText(row.Qualification, Province)</span>
-                        @if (row.QualificationReference is not null)
+<div class="scroll">
+    <table data-testid="staff">
+        <thead>
+            <tr>
+                <th>@L["Name"]</th><th>@L["Kind of staff"]</th><th>@L["Counts toward ratios"]</th><th>@L["Qualification"]</th>@if (ShowCredentials) {<th>@L["Credentials"]</th>}<th>@L["Contact"]</th><th>@L["Dates"]</th>
+                <th><span class="visually-hidden">@L["Change"]</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Rows)
+            {
+                <tr data-testid="staff-row">
+                    <td><a href="@($"/app/staff/{row.Id}")" data-testid="staff-name">@row.FullName</a></td>
+                    <td data-testid="staff-kind-text">
+                        @StaffService.KindText(row.Kind, Province)
+                        @if (row.StandsInForSupervisor)
                         {
-                            <span class="muted"> · @row.QualificationReference</span>
+                            <span class="muted"> · @L["Takes the supervisor's place"]</span>
                         }
-                    }
-                </td>
-                @if (ShowCredentials)
-                {
-                    <td data-testid="staff-credentials-cell">
-                        @if (Alerts.TryGetValue(row.Id, out var alert))
+                    </td>
+                    <td>@StaffService.CountsText(row.Kind, Province)</td>
+                    <td data-testid="staff-qualification">
+                        @if (row.Qualification == StaffQualification.None)
                         {
-                            <ul class="credential-flags">
-                                @foreach (var state in alert.Flagged)
-                                {
-                                    <li class="@(state.Alert is CredentialAlert.DueSoon ? "due-soon" : "urgent")" data-testid="staff-credential-flag">@state.Flag</li>
-                                }
-                            </ul>
+                            <span class="muted">@StaffService.QualificationText(row.Qualification, Province)</span>
                         }
                         else
                         {
-                            <span class="muted">@L["Up to date"]</span>
+                            <span class="qualified">✓ @StaffService.QualificationText(row.Qualification, Province)</span>
+                            @if (row.QualificationReference is not null)
+                            {
+                                <span class="muted"> · @row.QualificationReference</span>
+                            }
                         }
                     </td>
-                }
-                <td>
-                    @if (row.Phone is not null)
+                    @if (ShowCredentials)
                     {
-                        <a href="@($"tel:{row.Phone}")">@row.Phone</a>
+                        <td data-testid="staff-credentials-cell">
+                            @if (Alerts.TryGetValue(row.Id, out var alert))
+                            {
+                                <ul class="credential-flags">
+                                    @foreach (var state in alert.Flagged)
+                                    {
+                                        <li class="@(state.Alert is CredentialAlert.DueSoon ? "due-soon" : "urgent")" data-testid="staff-credential-flag">@state.Flag</li>
+                                    }
+                                </ul>
+                            }
+                            else
+                            {
+                                <span class="muted">@L["Up to date"]</span>
+                            }
+                        </td>
                     }
-                    @if (row.Email is not null)
-                    {
-                        <a href="@($"mailto:{row.Email}")">@row.Email</a>
-                    }
-                </td>
-                <td>@DatesOf(row)</td>
-                <td><button type="button" class="secondary" @onclick="() => OnChange.InvokeAsync(row)" aria-label="@L["Change {0}", row.FullName]">@L["Change"]</button></td>
-            </tr>
-        }
-    </tbody>
-</table>
+                    <td>
+                        @if (row.Phone is not null)
+                        {
+                            <a href="@($"tel:{row.Phone}")">@row.Phone</a>
+                        }
+                        @if (row.Email is not null)
+                        {
+                            <a href="@($"mailto:{row.Email}")">@row.Email</a>
+                        }
+                    </td>
+                    <td>@DatesOf(row)</td>
+                    <td><button type="button" class="secondary" @onclick="() => OnChange.InvokeAsync(row)" aria-label="@L["Change {0}", row.FullName]">@L["Change"]</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<StaffRow> Rows { get; set; } = [];

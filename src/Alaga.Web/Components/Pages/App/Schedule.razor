@@ -63,7 +63,7 @@ else
     @if (week is not null)
     {
         <section aria-labelledby="schedule-heading" data-testid="schedule-week">
-            <h2 id="schedule-heading" data-testid="schedule-heading">@week.CentreName: @PlannerRules.WeekOf(week.Monday)</h2>
+            <h2 id="schedule-heading" data-testid="schedule-heading">@week.CentreName@L[":"] @PlannerRules.WeekOf(week.Monday)</h2>
             <div class="schedule-weeks">
                 <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(-7))" disabled="@busy">@L["← Week before"]</button>
                 <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Today)" disabled="@busy">@L["This week"]</button>
@@ -82,7 +82,7 @@ else
             }
             else
             {
-                <div class="schedule-table-wrap">
+                <div class="scroll">
                     <table class="schedule-table" data-testid="schedule-table">
                         <thead>
                             <tr>
@@ -159,7 +159,7 @@ else
                             @foreach (var request in week.Waiting)
                             {
                                 <li data-testid="schedule-request">
-                                    <span data-testid="schedule-request-text">@request.StaffName: @request.Days</span>
+                                    <span data-testid="schedule-request-text">@request.StaffName@L[":"] @request.Days</span>
                                     @if (request.Note is { } note)
                                     {
                                         <span class="muted"> ("@note")</span>
@@ -178,7 +178,7 @@ else
                         <ul data-testid="schedule-approved">
                             @foreach (var request in week.TimeOff)
                             {
-                                <li data-testid="schedule-approved-request">@request.StaffName: @request.Days</li>
+                                <li data-testid="schedule-approved-request">@request.StaffName@L[":"] @request.Days</li>
                             }
                         </ul>
                     }
@@ -257,7 +257,7 @@ else
                                         @onclick="() => checkDay = check.Day">@PlannerRules.Day(check.Day)@(check.Breaks ? " ⚠" : "")</button>
                             }
                         </div>
-                        <div class="schedule-table-wrap">
+                        <div class="scroll">
                             <table class="check-table" data-testid="schedule-check-day" aria-label="@L["Ratio check, {0}", PlannerRules.Day(shown.Day)]">
                                 <thead>
                                     <tr>
@@ -322,7 +322,7 @@ else
                                 }
                             </ul>
                         }
-                        <div class="schedule-table-wrap">
+                        <div class="scroll">
                             <table class="check-table" data-testid="schedule-duty-day">
                                 <caption>@PlannerRules.Day(dutyDay.Day)</caption>
                                 <thead>

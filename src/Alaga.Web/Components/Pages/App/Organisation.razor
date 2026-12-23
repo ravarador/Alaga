@@ -40,90 +40,92 @@ else
 
     <section>
         <h2>@L["Centres"]</h2>
-        <table data-testid="centres-setup">
-            <thead><tr><th>@L["Centre"]</th><th>@L["Province"]</th><th>@L["Hours"]</th><th><span class="visually-hidden">@L["Change"]</span></th></tr></thead>
-            <tbody>
-                @foreach (var centre in organisation.Centres)
-                {
-                    <tr data-testid="centre">
-                        @if (renamingCentreId == centre.Id)
-                        {
-                            <td colspan="4">
-                                <EditForm Model="CentreRename" OnValidSubmit="RenameCentreAsync" FormName="centre-rename" novalidate class="inline">
-                                    <DataAnnotationsValidator />
-                                    <label for="centre-rename-input" class="visually-hidden">@L["New name for {0}", centre.Name]</label>
-                                    <InputText id="centre-rename-input" @bind-Value="CentreRename.Name" />
-                                    <button type="submit" disabled="@busy">@L["Save"]</button>
-                                    <button type="button" class="secondary" @onclick="() => renamingCentreId = null">@L["Cancel"]</button>
-                                    <ValidationMessage For="() => CentreRename.Name" />
-                                </EditForm>
-                            </td>
-                        }
-                        else
-                        {
-                            <td>@centre.Name</td>
-                            <td data-testid="centre-province">@Provinces.Name(centre.Province)</td>
-                            <td data-testid="centre-hours">@centre.HoursText</td>
-                            <td class="row-actions">
-                                <button type="button" class="secondary" @onclick="() => StartRenaming(centre)" aria-label="@L["Rename {0}", centre.Name]">@L["Rename"]</button>
-                                <button type="button" class="secondary" @onclick="() => StartChangingHours(centre)" aria-label="@L["Change hours for {0}", centre.Name]">@L["Change hours"]</button>
-                                @if (!centre.HasRooms && provinces.Any(p => p != centre.Province))
-                                {
-                                    @* A wrong choice can be put right until the centre has a room. *@
-                                    <button type="button" class="secondary" @onclick="() => StartChangingProvince(centre)" aria-label="@L["Change the province of {0}", centre.Name]">@L["Change province"]</button>
-                                }
-                            </td>
-                        }
-                    </tr>
-                    @if (provinceCentreId == centre.Id)
+        <div class="scroll">
+            <table data-testid="centres-setup">
+                <thead><tr><th>@L["Centre"]</th><th>@L["Province"]</th><th>@L["Hours"]</th><th><span class="visually-hidden">@L["Change"]</span></th></tr></thead>
+                <tbody>
+                    @foreach (var centre in organisation.Centres)
                     {
-                        <tr data-testid="centre-province-form">
-                            <td colspan="4">
-                                <EditForm Model="ProvinceChange" OnValidSubmit="ChangeProvinceAsync" FormName="centre-province" novalidate class="inline">
-                                    <ProvinceField Id="centre-province-input" Choices="provinces" @bind-Province="ProvinceChange.Province" />
-                                    <button type="submit" disabled="@busy">@L["Save province"]</button>
-                                    <button type="button" class="secondary" @onclick="() => provinceCentreId = null">@L["Cancel"]</button>
-                                </EditForm>
-                                <p class="hint">@L["You can change it until the centre has a room: a room's age group follows the province's rules."]</p>
-                            </td>
+                        <tr data-testid="centre">
+                            @if (renamingCentreId == centre.Id)
+                            {
+                                <td colspan="4">
+                                    <EditForm Model="CentreRename" OnValidSubmit="RenameCentreAsync" FormName="centre-rename" novalidate class="inline">
+                                        <DataAnnotationsValidator />
+                                        <label for="centre-rename-input" class="visually-hidden">@L["New name for {0}", centre.Name]</label>
+                                        <InputText id="centre-rename-input" @bind-Value="CentreRename.Name" />
+                                        <button type="submit" disabled="@busy">@L["Save"]</button>
+                                        <button type="button" class="secondary" @onclick="() => renamingCentreId = null">@L["Cancel"]</button>
+                                        <ValidationMessage For="() => CentreRename.Name" />
+                                    </EditForm>
+                                </td>
+                            }
+                            else
+                            {
+                                <td>@centre.Name</td>
+                                <td data-testid="centre-province">@Provinces.Name(centre.Province)</td>
+                                <td data-testid="centre-hours">@centre.HoursText</td>
+                                <td class="row-actions">
+                                    <button type="button" class="secondary" @onclick="() => StartRenaming(centre)" aria-label="@L["Rename {0}", centre.Name]">@L["Rename"]</button>
+                                    <button type="button" class="secondary" @onclick="() => StartChangingHours(centre)" aria-label="@L["Change hours for {0}", centre.Name]">@L["Change hours"]</button>
+                                    @if (!centre.HasRooms && provinces.Any(p => p != centre.Province))
+                                    {
+                                        @* A wrong choice can be put right until the centre has a room. *@
+                                        <button type="button" class="secondary" @onclick="() => StartChangingProvince(centre)" aria-label="@L["Change the province of {0}", centre.Name]">@L["Change province"]</button>
+                                    }
+                                </td>
+                            }
                         </tr>
-                    }
-                    @if (hoursCentreId == centre.Id)
-                    {
-                        <tr data-testid="centre-hours-form">
-                            <td colspan="4">
-                                <EditForm Model="Hours" OnValidSubmit="SaveHoursAsync" FormName="centre-hours" novalidate class="hours">
-                                    <fieldset>
-                                        <legend>@L["Opening hours for {0}", centre.Name]</legend>
-                                        <label for="hours-zone">@L["Time zone"]</label>
-                                        <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
-                                            @foreach (var zone in OpeningHours.TimeZonesIn(centre.Province))
+                        @if (provinceCentreId == centre.Id)
+                        {
+                            <tr data-testid="centre-province-form">
+                                <td colspan="4">
+                                    <EditForm Model="ProvinceChange" OnValidSubmit="ChangeProvinceAsync" FormName="centre-province" novalidate class="inline">
+                                        <ProvinceField Id="centre-province-input" Choices="provinces" @bind-Province="ProvinceChange.Province" />
+                                        <button type="submit" disabled="@busy">@L["Save province"]</button>
+                                        <button type="button" class="secondary" @onclick="() => provinceCentreId = null">@L["Cancel"]</button>
+                                    </EditForm>
+                                    <p class="hint">@L["You can change it until the centre has a room: a room's age group follows the province's rules."]</p>
+                                </td>
+                            </tr>
+                        }
+                        @if (hoursCentreId == centre.Id)
+                        {
+                            <tr data-testid="centre-hours-form">
+                                <td colspan="4">
+                                    <EditForm Model="Hours" OnValidSubmit="SaveHoursAsync" FormName="centre-hours" novalidate class="hours">
+                                        <fieldset>
+                                            <legend>@L["Opening hours for {0}", centre.Name]</legend>
+                                            <label for="hours-zone">@L["Time zone"]</label>
+                                            <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
+                                                @foreach (var zone in OpeningHours.TimeZonesIn(centre.Province))
+                                                {
+                                                    <option value="@zone.Id">@Words.Of(zone.Name)</option>
+                                                }
+                                            </InputSelect>
+                                            <span></span>
+                                            <label class="check"><InputCheckbox id="hours-24" @bind-Value="Hours.IsOpen24Hours" /> @L["Open 24 hours"]</label>
+                                            @if (!Hours.IsOpen24Hours)
                                             {
-                                                <option value="@zone.Id">@Words.Of(zone.Name)</option>
+                                                <label for="hours-opens">@L["Opens"]</label>
+                                                <InputDate id="hours-opens" Type="InputDateType.Time" @bind-Value="Hours.OpensAt" />
+                                                <label for="hours-closes">@L["Closes"]</label>
+                                                <InputDate id="hours-closes" Type="InputDateType.Time" @bind-Value="Hours.ClosesAt" />
                                             }
-                                        </InputSelect>
-                                        <span></span>
-                                        <label class="check"><InputCheckbox id="hours-24" @bind-Value="Hours.IsOpen24Hours" /> @L["Open 24 hours"]</label>
-                                        @if (!Hours.IsOpen24Hours)
-                                        {
-                                            <label for="hours-opens">@L["Opens"]</label>
-                                            <InputDate id="hours-opens" Type="InputDateType.Time" @bind-Value="Hours.OpensAt" />
-                                            <label for="hours-closes">@L["Closes"]</label>
-                                            <InputDate id="hours-closes" Type="InputDateType.Time" @bind-Value="Hours.ClosesAt" />
-                                        }
-                                        <p class="hint">@ProvinceTexts.OpeningHours(centre.Province)</p>
-                                        <div class="actions">
-                                            <button type="submit" disabled="@busy">@L["Save hours"]</button>
-                                            <button type="button" class="secondary" @onclick="() => hoursCentreId = null">@L["Cancel"]</button>
-                                        </div>
-                                    </fieldset>
-                                </EditForm>
-                            </td>
-                        </tr>
+                                            <p class="hint">@ProvinceTexts.OpeningHours(centre.Province)</p>
+                                            <div class="actions">
+                                                <button type="submit" disabled="@busy">@L["Save hours"]</button>
+                                                <button type="button" class="secondary" @onclick="() => hoursCentreId = null">@L["Cancel"]</button>
+                                            </div>
+                                        </fieldset>
+                                    </EditForm>
+                                </td>
+                            </tr>
+                        }
                     }
-                }
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        </div>
     </section>
 
     <section class="setup-form">

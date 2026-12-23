@@ -261,7 +261,7 @@ public class AttendanceNoticeScreenTests(AspireAppFixture fixture) : IAsyncLifet
         await Assertions.Expect(phone.Locator("#tell-note")).ToHaveValueAsync("Elle aura son sac bleu");
         await phone.Locator("#tell-time").FillAsync("15:30");
         await phone.GetByRole(AriaRole.Button, new() { Name = "Informer le centre" }).ClickAsync();
-        await Assertions.Expect(phone.GetByTestId("tell-done")).ToContainTextAsync("15 h 30");
+        await Assertions.Expect(phone.GetByTestId("tell-done")).ToContainTextAsync("15 h 30");
         await FitsAsync(phone);
     }
 
