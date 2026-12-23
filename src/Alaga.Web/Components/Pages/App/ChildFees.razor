@@ -195,7 +195,7 @@ else
                 {
                     var title = sheet.Prices.Find(service.FeeId)!.Title;
                     <li @key="service.Id" data-testid="service">
-                        <strong>@title</strong>: @ServiceText(service)
+                        <strong>@title</strong>@L[":"] @ServiceText(service)
                         <span class="muted">@L["{0} agreed on {1}.", service.AgreedByName, ClaimCalendar.Day(service.AgreedOn)]</span>
                         @if (service.LastMonth is null)
                         {
@@ -313,7 +313,7 @@ else
                 @foreach (var invoice in sheet.Invoices)
                 {
                     <li @key="invoice.Id" data-testid="child-invoice">
-                        <a href="/app/billing/invoices/@invoice.Id">@L["Invoice {0}", invoice.Number]</a>: @InvoiceText(invoice)
+                        <a href="/app/billing/invoices/@invoice.Id">@L["Invoice {0}", invoice.Number]</a>@L[":"] @InvoiceText(invoice)
                     </li>
                 }
             </ul>

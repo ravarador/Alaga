@@ -145,8 +145,8 @@ public class MonthlyClaimScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("lang", "fr");
         await OpenAsync(page, $"/app/billing/claim?month={month:yyyy-MM}");
         await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Demande mensuelle");
-        await Assertions.Expect(page.GetByTestId("claim-check-text")).ToHaveTextAsync(["Départ jamais enregistré : non compté"]);
-        await Assertions.Expect(page.GetByTestId("claim-educator-childcare")).ToHaveTextAsync($"{7 * days.Count},00 h");
+        await Assertions.Expect(page.GetByTestId("claim-check-text")).ToHaveTextAsync(["Départ jamais enregistré : non compté"]);
+        await Assertions.Expect(page.GetByTestId("claim-educator-childcare")).ToHaveTextAsync($"{7 * days.Count},00 h");
         await Assertions.Expect(page.GetByTestId("claim-educator-wage")).ToHaveTextAsync("21,50 $");
     }
 

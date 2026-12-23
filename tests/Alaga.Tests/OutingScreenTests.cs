@@ -258,7 +258,7 @@ public class OutingScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await library.GetByLabel("Oui, Iris peut y aller").CheckAsync();
         await library.GetByLabel("Entrez votre nom complet pour signer").FillAsync("Petra Novak");
         await library.GetByRole(AriaRole.Button, new() { Name = "Signer", Exact = true }).ClickAsync();
-        await Assertions.Expect(phone.GetByTestId("outing-answered")).ToHaveTextAsync("Merci. Le personnel du centre OutingFrench Main le voit maintenant : Iris peut y aller.");
+        await Assertions.Expect(phone.GetByTestId("outing-answered")).ToHaveTextAsync("Merci. Le personnel du centre OutingFrench Main le voit maintenant : Iris peut y aller.");
         await FitsAsync(phone);
 
         var office = await SignedInAsync(place.DirectorEmail, Phone());

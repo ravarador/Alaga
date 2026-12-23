@@ -98,6 +98,7 @@
     list-style: none;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     max-width: 44rem;
 }
@@ -125,7 +126,9 @@
 
 .reach {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.2rem 1rem;
+    overflow-wrap: anywhere;
 }
 
 .tags {

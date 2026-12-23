@@ -380,11 +380,11 @@ public class AttendanceNoticeRulesTests
         {
             Assert.Equal("Absence du mardi 12 janvier au vendredi 15 janvier", NoticeWords.WithDay(Away(Today, Today.AddDays(3))));
             Assert.Equal("Absence jusqu'au 15 janvier", NoticeWords.Today(Away(Today, Today.AddDays(3)), Today));
-            Assert.Equal("Bob Reyes (Uncle) vient chercher l'enfant le mardi 12 janvier, vers 14 h 00", NoticeWords.WithDay(Pickup(at: new(14, 0))));
-            Assert.Equal("Arrivée vers 10 h 00 le mardi 12 janvier", NoticeWords.WithDay(Late(10)));
+            Assert.Equal("Bob Reyes (Uncle) vient chercher l'enfant le mardi 12 janvier, vers 14 h 00", NoticeWords.WithDay(Pickup(at: new(14, 0))));
+            Assert.Equal("Arrivée vers 10 h 00 le mardi 12 janvier", NoticeWords.WithDay(Late(10)));
             Assert.Equal("Maladie. Fever.", NoticeWords.More(Away() with { Note = "Fever" }));
-            Assert.Equal("Ana Santos sur sa page, 7 h 05", NoticeWords.Source(Away(), Today, Calgary));
-            Assert.Equal("Le centre a essayé de vous joindre à 7 h 50, et personne n'a répondu.", NoticeWords.ForFamily(NoAnswer(new(7, 50)), Today));
+            Assert.Equal("Ana Santos sur sa page, 7 h 05", NoticeWords.Source(Away(), Today, Calgary));
+            Assert.Equal("Le centre a essayé de vous joindre à 7 h 50, et personne n'a répondu.", NoticeWords.ForFamily(NoAnswer(new(7, 50)), Today));
             Assert.Equal("Ce jour est trop loin dans le passé. Choisissez le 9 janvier ou un jour plus tard.", Check(Away(Today.AddDays(-20)), Today.AddDays(-3)));
             return 0;
         });

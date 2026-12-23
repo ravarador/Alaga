@@ -20,7 +20,7 @@ else if (analysis is not null)
     var zone = CentreTime.Zone(analysis.TimeZoneId);
     var summary = analysis.Summary;
     <h1 data-testid="analysis-heading">@L["Serious occurrences in {0} at {1}", analysis.Year, analysis.CentreName]</h1>
-    <p data-testid="analysis-total">@(summary.Total == 1 ? "1 serious occurrence." : $"{summary.Total} serious occurrences.")</p>
+    <p data-testid="analysis-total">@(summary.Total == 1 ? L["1 serious occurrence."] : L["{0} serious occurrences.", summary.Total])</p>
     <p><a href="/app/safety/analysis/@analysis.CentreId/@analysis.Year/analysis.pdf" target="_blank" data-testid="analysis-pdf">@L["Download for the program adviser (PDF)"]</a></p>
 
     @if (status is not null)
@@ -123,7 +123,7 @@ else if (analysis is not null)
                 <summary>@L["Earlier versions ({0})", analysis.EarlierAnalyses.Count]</summary>
                 @foreach (var earlier in analysis.EarlierAnalyses)
                 {
-                    <p class="multiline">@earlier.PreparedByName, @Alaga.Shared.DisplayTime.Format(earlier.PreparedAtUtc, zone):
+                    <p class="multiline">@earlier.PreparedByName, @Alaga.Shared.DisplayTime.Format(earlier.PreparedAtUtc, zone)@L[":"]
 @earlier.Patterns
 @earlier.Actions</p>
                 }

@@ -164,7 +164,7 @@ public class ReportableIncidentRulesTests
             Standing(At(Day.AddDays(9), 9), reported, Done(Step.WrittenReport, At(Day.AddDays(1), 9))));
 
         Assert.Equal(
-            "Pas encore signalé, 2 jours 3 h après que vous en avez pris connaissance. Signalez-le maintenant. Le guide n'accorde jusqu'à 24 heures que si une situation indépendante de votre volonté vous en empêche.",
+            "Pas encore signalé, 2 jours 3 h après que vous en avez pris connaissance. Signalez-le maintenant. Le guide n'accorde jusqu'à 24 heures que si une situation indépendante de votre volonté vous en empêche.",
             Languages.In("fr", () => Standing(facts.AwareAtUtc.AddHours(51)).Text));
     }
 
@@ -296,7 +296,7 @@ public class ReportableIncidentRulesTests
 
         const string Skipped = """{"Kind":{"new":"PoliceTold"},"NotNeeded":{"new":true}}""";
         Assert.Equal("Incident to report: No grounds to believe a criminal offence is involved", AuditWords.Describe("ReportableIncidentStep", AuditAction.Added, Skipped, null).Summary);
-        Assert.Equal("Incident à signaler : Aucun motif de croire qu'une infraction criminelle est en cause",
+        Assert.Equal("Incident à signaler : Aucun motif de croire qu'une infraction criminelle est en cause",
             Languages.In("fr", () => AuditWords.Describe("ReportableIncidentStep", AuditAction.Added, Skipped, null).Summary));
     }
 }

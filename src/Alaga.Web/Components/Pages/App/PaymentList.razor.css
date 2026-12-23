@@ -1,9 +1,3 @@
-/* A wide table scrolls by itself, so the page doesn't on a phone. */
-.scroll {
-    position: relative;
-    overflow-x: auto;
-}
-
 /* A reference such as CA3x7 as it was typed: the font would draw an x between two digits as a times sign. */
 table {
     border-collapse: collapse;

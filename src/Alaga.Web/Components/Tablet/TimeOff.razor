@@ -6,7 +6,7 @@
    their PIN asks for days off and sees what was decided. Each request carries an id made when the
    form is shown, so a request sent twice is recorded once. *@
 
-<details class="time-off" data-testid="time-off">
+<details class="time-off" data-testid="time-off" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
     <summary>@L["Time off"]@(Summary)</summary>
     @if (mine is null)
     {
@@ -24,7 +24,7 @@
                 @foreach (var request in mine.Requests)
                 {
                     <li data-testid="time-off-request">
-                        <span data-testid="time-off-days">@request.Days</span>:
+                        <span data-testid="time-off-days">@request.Days</span>@L[":"]
                         <span class="state @request.State.ToString().ToLowerInvariant()" data-testid="time-off-state">@TimeOffRules.StateText(request.State)</span>
                         @if (request.Note is { } note)
                         {

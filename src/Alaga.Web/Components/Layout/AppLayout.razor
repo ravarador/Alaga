@@ -38,7 +38,7 @@
         </nav>
     </AuthorizeView>
 
-    <main class="app-main" data-render-mode="@(RendererInfo.IsInteractive ? "interactive" : "static")">
+    <main class="app-main" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
         @Body
     </main>
 </div>

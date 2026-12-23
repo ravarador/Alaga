@@ -34,7 +34,7 @@
             </form>
         </header>
         <TimeOff />
-        <main class="tablet-main" data-render-mode="@(RendererInfo.IsInteractive ? "interactive" : "static")">
+        <main class="tablet-main" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
             <RoomScreen LockedUrl="@TabletAuthentication.UnlockPath" />
         </main>
     </Authorized>

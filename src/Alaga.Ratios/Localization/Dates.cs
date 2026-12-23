@@ -12,7 +12,10 @@ public static class Dates
     /// <summary>The French culture the app writes dates in (Canadian French).</summary>
     public static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-CA");
 
-    /// <summary>Each English pattern the app uses, and how French writes the same thing.</summary>
+    /// <summary>
+    /// Each English pattern the app uses, and how French writes the same thing. The spaces beside the "h"
+    /// are no-break spaces, so that a time stays on one line.
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, string> FrenchPatterns = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["MMMM d, yyyy"] = "d MMMM yyyy",
@@ -25,16 +28,16 @@ public static class Dates
         ["dddd, MMMM d"] = "dddd d MMMM",
         ["dddd, MMM d"] = "dddd d MMM",
         ["ddd, MMM d"] = "ddd d MMM",
-        ["h:mm tt"] = "H 'h' mm",
-        ["h tt"] = "H 'h'",
-        ["dddd, MMMM d, h:mm tt"] = "dddd d MMMM, H 'h' mm",
-        ["MMM d, h:mm tt"] = "d MMM, H 'h' mm",
-        ["MMM d, yyyy, h:mm tt"] = "d MMM yyyy, H 'h' mm",
-        ["MMMM d, yyyy 'at' h:mm tt"] = "d MMMM yyyy 'à' H 'h' mm",
-        ["MMMM d 'at' h:mm tt"] = "d MMMM 'à' H 'h' mm",
-        ["dddd, MMMM d 'at' h:mm tt"] = "dddd d MMMM 'à' H 'h' mm",
-        ["dddd, MMMM d, yyyy 'at' h:mm tt"] = "dddd d MMMM yyyy 'à' H 'h' mm",
-        ["h:mm tt 'on' dddd, MMMM d"] = "H 'h' mm 'le' dddd d MMMM",
+        ["h:mm tt"] = "H\u00a0'h'\u00a0mm",
+        ["h tt"] = "H\u00a0'h'",
+        ["dddd, MMMM d, h:mm tt"] = "dddd d MMMM, H\u00a0'h'\u00a0mm",
+        ["MMM d, h:mm tt"] = "d MMM, H\u00a0'h'\u00a0mm",
+        ["MMM d, yyyy, h:mm tt"] = "d MMM yyyy, H\u00a0'h'\u00a0mm",
+        ["MMMM d, yyyy 'at' h:mm tt"] = "d MMMM yyyy 'à' H\u00a0'h'\u00a0mm",
+        ["MMMM d 'at' h:mm tt"] = "d MMMM 'à' H\u00a0'h'\u00a0mm",
+        ["dddd, MMMM d 'at' h:mm tt"] = "dddd d MMMM 'à' H\u00a0'h'\u00a0mm",
+        ["dddd, MMMM d, yyyy 'at' h:mm tt"] = "dddd d MMMM yyyy 'à' H\u00a0'h'\u00a0mm",
+        ["h:mm tt 'on' dddd, MMMM d"] = "H\u00a0'h'\u00a0mm 'le' dddd d MMMM",
     };
 
     /// <summary>A day of the week in the language shown now: "Monday" or "lundi".</summary>

@@ -27,11 +27,11 @@ public class ContentFrenchTests
 
         Assert.Equal(
             [
-                "Ligne 3 : « Funday » n'est pas un jour. Écrivez un jour de la semaine en anglais, comme Monday, ou une date, comme 2026-12-07.",
-                "Ligne 4 : 2026-12-14 n'est pas dans la semaine du 7 décembre 2026.",
-                "Ligne 5 : lundi est déjà à la ligne 2.",
-                "Ligne 6 : le jour manque.",
-                "Ligne 7 : le repas « dîner » compte plus de 200 caractères.",
+                "Ligne 3 : « Funday » n'est pas un jour. Écrivez un jour de la semaine en anglais, comme Monday, ou une date, comme 2026-12-07.",
+                "Ligne 4 : 2026-12-14 n'est pas dans la semaine du 7 décembre 2026.",
+                "Ligne 5 : lundi est déjà à la ligne 2.",
+                "Ligne 6 : le jour manque.",
+                "Ligne 7 : le repas « dîner » compte plus de 200 caractères.",
             ],
             problems);
     }
@@ -40,7 +40,7 @@ public class ContentFrenchTests
     public void AnAnnouncementsSendTime_ReadsInFrench()
     {
         var at = new DateTime(2026, 12, 4, 8, 0, 0);
-        Assert.Equal("vendredi 4 décembre à 8 h 00", Languages.In(Languages.French, () => AnnouncementService.Describe(at)));
+        Assert.Equal("vendredi 4 décembre à 8 h 00", Languages.In(Languages.French, () => AnnouncementService.Describe(at)));
         Assert.Equal("Friday, December 4 at 8:00 AM", Languages.In(Languages.English, () => AnnouncementService.Describe(at)));
     }
 }

@@ -20,6 +20,13 @@ th, td {
     color: #59636e;
 }
 
+/* On a phone the time breaks over lines, so that what changed is in sight beside it. */
+@media (max-width: 45rem) {
+    .when {
+        white-space: normal;
+    }
+}
+
 .details {
     margin: 0.25rem 0 0;
     padding-left: 1.1rem;

@@ -70,7 +70,7 @@ public sealed class IncidentService(
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         if (await db.Incidents.AsNoTracking().SingleOrDefaultAsync(i => i.Id == incident.Id, cancellationToken) is { } stored)
         {
-            return Same(stored, centreId, incident) ? null : "Another incident report was already stored with this id.";
+            return Same(stored, centreId, incident) ? null : Words.Of("Another incident report was already stored with this id.");
         }
 
         var now = time.GetUtcNow();
@@ -108,7 +108,7 @@ public sealed class IncidentService(
             // other send stored it first; or the id belongs to a report this organisation can't see.
             await using var again = await dbFactory.CreateDbContextAsync(cancellationToken);
             var other = await again.Incidents.AsNoTracking().SingleOrDefaultAsync(i => i.Id == incident.Id, cancellationToken);
-            return other is not null && Same(other, centreId, incident) ? null : "Another incident report was already stored with this id.";
+            return other is not null && Same(other, centreId, incident) ? null : Words.Of("Another incident report was already stored with this id.");
         }
         changes?.Publish(centreId);
         await TellFamilyAsync(incident.Id, cancellationToken);
@@ -380,7 +380,7 @@ public sealed class IncidentService(
         var local = correction.OccurredAtLocal;
         if (zone.IsInvalidTime(local))
         {
-            return "That time doesn't exist on that day: the clocks went forward. Choose another time.";
+            return Words.Of("That time doesn't exist on that day: the clocks went forward. Choose another time.");
         }
         // The form shows the time to the minute: the same minute keeps the time as logged.
         var logged = TimeZoneInfo.ConvertTime(incident.OccurredAtUtc, zone).DateTime;
@@ -440,7 +440,7 @@ public sealed class IncidentService(
         }
         if (incident.OccurredAtUtc > now + AttendanceService.MaxClockAhead)
         {
-            return "The incident's time is later than now. Check the time, or the device's clock.";
+            return Words.Of("The incident's time is later than now. Check the time, or the device's clock.");
         }
         var child = await db.Children.AsNoTracking()
             .Where(c => c.Id == incident.ChildId && c.CentreId == centreId)
@@ -448,7 +448,7 @@ public sealed class IncidentService(
             .SingleOrDefaultAsync(cancellationToken);
         if (child is null)
         {
-            return "That child isn't at this centre.";
+            return Words.Of("That child isn't at this centre.");
         }
         // An incident at the centre happens on a day the child was there.
         var zone = CentreTime.Zone(child.TimeZoneId);
@@ -456,7 +456,7 @@ public sealed class IncidentService(
         var (from, until) = AttendanceService.DayInUtc(day, zone);
         if ((await ReportService.CheckedInAsync(db, centreId, from, until, incident.ChildId, cancellationToken)).Count == 0)
         {
-            return $"{child.Name} wasn't checked in on {day.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture)}, so the incident can't be logged for that day.";
+            return Words.Of("{0} wasn't checked in on {1}, so the incident can't be logged for that day.", child.Name, Dates.Format(day, "MMMM d"));
         }
         return null;
     }

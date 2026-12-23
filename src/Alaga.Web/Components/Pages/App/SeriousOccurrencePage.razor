@@ -49,12 +49,12 @@ else if (detail is not null)
             {
                 <li class="@(item.Done is null ? "to-do" : "done")" data-testid="occurrence-item" aria-label="@item.Label">
                     <strong data-testid="occurrence-item-label">@item.Label</strong>
-                    <span class="muted">@item.Source</span>
+                    <span class="muted">@Words.Of(item.Source)</span>
                     @if (item.Done is { } done)
                     {
                         <span data-testid="occurrence-item-done">
                             @L["Done {0}", Alaga.Shared.DisplayTime.Format(done.DoneAtUtc, zone)]@(done.Reference is { } reference ? $" · {reference}" : "")@(done.Note is { } note ? $" · {note}" : "").
-                            Recorded by @done.RecordedByName.
+                            @L["Recorded by {0}.", done.RecordedByName]
                         </span>
                     }
                     else if (open == item.Kind)
@@ -90,7 +90,7 @@ else if (detail is not null)
                     {
                         <span>
                             <button type="button" class="secondary" @onclick="() => Open(item.Kind)" disabled="@busy"
-                                    aria-label="Mark done: @item.Label">@L["Mark done"]</button>
+                                    aria-label="@L["Mark done: {0}", item.Label]">@L["Mark done"]</button>
                         </span>
                     }
                 </li>
@@ -152,7 +152,7 @@ else if (detail is not null)
         }
         else
         {
-            <button type="button" class="secondary" @onclick="OpenNotice" disabled="@busy">@(detail.Notice is null ? "Prepare the posting notice" : "Prepare a new notice")</button>
+            <button type="button" class="secondary" @onclick="OpenNotice" disabled="@busy">@(detail.Notice is null ? L["Prepare the posting notice"] : L["Prepare a new notice"])</button>
         }
     </section>
 
@@ -168,7 +168,7 @@ else if (detail is not null)
                 @foreach (var update in detail.Updates)
                 {
                     <li data-testid="occurrence-update">
-                        @Alaga.Shared.DisplayTime.Format(update.DoneAtUtc, zone): @update.Note@(update.Reference is { } reference ? $" ({reference})" : "").
+                        @Alaga.Shared.DisplayTime.Format(update.DoneAtUtc, zone)@L[":"] @update.Note@(update.Reference is { } reference ? $" ({reference})" : "").
                         <span class="muted">@L["Recorded by {0}.", update.RecordedByName]</span>
                     </li>
                 }

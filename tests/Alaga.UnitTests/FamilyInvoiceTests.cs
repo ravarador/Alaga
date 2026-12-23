@@ -55,7 +55,7 @@ public class FamilyInvoiceTests
         var withAccount = InvoiceEmails.Sent(invoice, "ana@example.test", hasAccount: true, Page);
         Assert.EndsWith("E-transfer to pay@bowvalley.test\n\nAll your invoices and what you paid are in Alaga:", withAccount.Body, StringComparison.Ordinal);
         Assert.Equal(Page, withAccount.Link);
-        Assert.EndsWith("\n\nToutes vos factures et ce que vous avez payé se trouvent dans Alaga :",
+        Assert.EndsWith("\n\nToutes vos factures et ce que vous avez payé se trouvent dans Alaga :",
             Languages.In(Languages.French, () => InvoiceEmails.Sent(invoice, "ana@example.test", hasAccount: true, Page)).Body, StringComparison.Ordinal);
 
         // Without the app's address, as in development, it says where to look.

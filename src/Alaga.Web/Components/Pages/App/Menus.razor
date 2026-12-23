@@ -88,38 +88,40 @@ else
         <InputFile id="menu-file" accept=".csv,text/csv" OnChange="UploadAsync" disabled="@busy" />
     </section>
 
-    <table class="menu" data-testid="menu-table">
-        <thead>
-            <tr>
-                <th scope="col">@L["Day"]</th>
-                @foreach (var meal in MenuFile.Meals)
-                {
-                    <th scope="col">@ReportWords.Meal(meal)</th>
-                }
-            </tr>
-        </thead>
-        <tbody>
-            @for (var offset = 0; offset < 7; offset++)
-            {
-                var date = monday.AddDays(offset);
-                <tr data-testid="menu-day">
-                    <th scope="row">
-                        @Dates.Format(date, "dddd, MMM d")
-                        <CalendarNotes Calendar="calendar" Day="date" Rooms="calendarRooms" />
-                    </th>
+    <div class="scroll">
+        <table class="menu" data-testid="menu-table">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Day"]</th>
                     @foreach (var meal in MenuFile.Meals)
                     {
-                        var key = (date, meal);
-                        <td>
-                            <input aria-label="@L["{0} on {1}", ReportWords.Meal(meal), Dates.Format(date, "dddd, MMMM d")]"
-                                   value="@foods.GetValueOrDefault(key)" maxlength="@Alaga.Data.Entities.MenuItem.MaxFoodLength"
-                                   @onchange="e => Edit(key, e.Value?.ToString())" disabled="@busy" />
-                        </td>
+                        <th scope="col">@ReportWords.Meal(meal)</th>
                     }
                 </tr>
-            }
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @for (var offset = 0; offset < 7; offset++)
+                {
+                    var date = monday.AddDays(offset);
+                    <tr data-testid="menu-day">
+                        <th scope="row">
+                            @Dates.Format(date, "dddd, MMM d")
+                            <CalendarNotes Calendar="calendar" Day="date" Rooms="calendarRooms" />
+                        </th>
+                        @foreach (var meal in MenuFile.Meals)
+                        {
+                            var key = (date, meal);
+                            <td>
+                                <input aria-label="@L["{0} on {1}", ReportWords.Meal(meal), Dates.Format(date, "dddd, MMMM d")]"
+                                       value="@foods.GetValueOrDefault(key)" maxlength="@Alaga.Data.Entities.MenuItem.MaxFoodLength"
+                                       @onchange="e => Edit(key, e.Value?.ToString())" disabled="@busy" />
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 
     <div class="menu-actions">
         <button type="button" @onclick="SaveAsync" disabled="@(busy || !changed)">@L["Save the menu"]</button>

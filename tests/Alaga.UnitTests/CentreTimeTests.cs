@@ -157,7 +157,7 @@ public class CentreTimeTests
         var zone = CentreTime.Zone("America/Edmonton");
         var december = new DateTimeOffset(2026, 12, 22, 15, 0, 0, TimeSpan.Zero);
         Assert.Equal("December 22, 2026 at 9:00 AM ABT", DisplayTime.Format(december, zone));
-        Assert.Equal("22 décembre 2026 à 9 h 00 (heure de l'Alberta)", Languages.In(Languages.French, () => DisplayTime.Format(december, zone)));
+        Assert.Equal("22 décembre 2026 à 9 h 00 (heure de l'Alberta)", Languages.In(Languages.French, () => DisplayTime.Format(december, zone)));
         // Before its clocks stopped, Alberta went back to Mountain Standard Time each winter.
         Assert.Equal("January 5, 2026 at 8:00 AM MST", DisplayTime.Format(new DateTimeOffset(2026, 1, 5, 15, 0, 0, TimeSpan.Zero), zone));
         // On an old machine, the name is right too.

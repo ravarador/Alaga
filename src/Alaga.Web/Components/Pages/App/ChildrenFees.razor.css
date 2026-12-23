@@ -30,12 +30,6 @@
     margin: 0.25rem 0 0;
 }
 
-/* A wide table scrolls by itself, so the page doesn't on a phone. */
-.scroll {
-    position: relative;
-    overflow-x: auto;
-}
-
 table {
     border-collapse: collapse;
     margin-bottom: 1rem;

@@ -290,8 +290,8 @@ public class IndividualPlanScreenTests(AspireAppFixture fixture) : IAsyncLifetim
         var office = await SignedInAsync(place.DirectorEmail, Phone());
         await office.GotoAsync(WebUrl($"/app/children/{place.Iris}/plan"));
         await IsReadyAsync(office);
-        await Assertions.Expect(office.Locator("h1")).ToHaveTextAsync("Plan individualisé : Iris Novak");
-        await Assertions.Expect(office.GetByTestId("plan-standing")).ToContainTextAsync("Accord donné : Petra Novak (Mother), dans l'application le ");
+        await Assertions.Expect(office.Locator("h1")).ToHaveTextAsync("Plan individualisé : Iris Novak");
+        await Assertions.Expect(office.GetByTestId("plan-standing")).ToContainTextAsync("Accord donné : Petra Novak (Mother), dans l'application le ");
         await Assertions.Expect(office.GetByTestId("plan-readers-count")).ToHaveTextAsync("2 personnes qui travaillent ici ne l'ont pas encore lu.");
         await FitsAsync(office);
         await office.GetByRole(AriaRole.Button, new() { Name = "Rosa Ortiz l'a lu" }).ClickAsync();

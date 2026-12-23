@@ -278,11 +278,11 @@ public sealed class HazardService(
         var message = text?.Trim();
         if (string.IsNullOrEmpty(message))
         {
-            return (["Write what the families are told."], null);
+            return ([Words.Of("Write what the families are told.")], null);
         }
         if (message.Length > Announcement.MaxTextLength)
         {
-            return ([$"Keep the message to {Announcement.MaxTextLength:N0} characters."], null);
+            return ([Words.Of("Keep the message to {0:N0} characters.", Announcement.MaxTextLength)], null);
         }
         var (problem, sent) = await announcements.CreateAsync(
             new AnnouncementInput(detail.CentreId, null, HazardRules.Title(detail.CentreName, detail.Location), message), linkBase, cancellationToken);
@@ -317,7 +317,7 @@ public sealed class HazardService(
         }
         if (text.Length > HazardStep.MaxNoteLength)
         {
-            return [$"Keep it to {HazardStep.MaxNoteLength:N0} characters."];
+            return [Words.Of("Keep it to {0:N0} characters.", HazardStep.MaxNoteLength)];
         }
         return await AddAsync(id, kind, text, cancellationToken);
     }

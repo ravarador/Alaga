@@ -21,6 +21,7 @@
 
 
 #components-reconnect-modal {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background-color: white;
     width: 20rem;
     margin: 20vh auto;

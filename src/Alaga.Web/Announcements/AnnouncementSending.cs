@@ -162,7 +162,7 @@ public static class AnnouncementSending
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 // One bad address or a mail server hiccup mustn't stop the other families' emails.
-                problems.Add($"The email to {message.To} didn't go out: {(e is EmailNotSentException ? e.Message : "the address or the mail server refused it.")}");
+                problems.Add(Words.Of("The email to {0} didn't go out: {1}", message.To, EmailNotSentException.Why(e)));
             }
         }
         return new AnnouncementSendResult(sent, delivered, problems);
@@ -188,7 +188,7 @@ public static class AnnouncementSending
                 ? Words.Of("You can also see it in Alaga, under My children.")
                 : Words.Of("You can also see it in Alaga:"),
         };
-        return new EmailMessage(to, $"{centreName}: {announcement.Title}", string.Join("\n", lines), link);
+        return new EmailMessage(to, $"{centreName}{Words.Of(":")} {announcement.Title}", string.Join("\n", lines), link);
     }
 
     /// <summary>When a local time in a time zone happens. A time the clocks skipped (refused when scheduling) counts as an hour later.</summary>

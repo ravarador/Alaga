@@ -72,7 +72,7 @@ else
                 <ul>
                     @foreach (var child in today.ToFindOut)
                     {
-                        <li @key="child.Id" data-testid="attendance-find-out-child"><a href="@($"/app/children/{child.Id}")">@child.Name</a>: @child.ToFindOut</li>
+                        <li @key="child.Id" data-testid="attendance-find-out-child"><a href="@($"/app/children/{child.Id}")">@child.Name</a>@L[":"] @child.ToFindOut</li>
                     }
                 </ul>
             </section>

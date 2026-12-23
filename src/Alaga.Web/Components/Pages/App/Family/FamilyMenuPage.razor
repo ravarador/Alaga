@@ -29,8 +29,8 @@
                     @foreach (var row in month.Conflicts)
                     {
                         <li data-testid="family-menu-conflict">
-                            @Dates.Format(row.Date, "ddd, MMM d"), @ReportWords.Meal(row.Meal).ToLowerInvariant():
-                            @row.Food. @row.ChildName: @row.Conflict.AlertName
+                            @Dates.Format(row.Date, "ddd, MMM d"), @ReportWords.Meal(row.Meal).ToLowerInvariant()@L[":"]
+                            @row.Food. @row.ChildName@L[":"] @row.Conflict.AlertName
                         </li>
                     }
                 </ul>
@@ -51,7 +51,7 @@
                             @foreach (var meal in month.Meals.Where(m => m.Date == day))
                             {
                                 var flagged = month.Conflicts.Any(c => c.Date == meal.Date && c.Meal == meal.Meal);
-                                <li class="@(flagged ? "flagged" : "")">@ReportWords.Meal(meal.Meal): @meal.Food@(flagged ? " ⚠" : "")</li>
+                                <li class="@(flagged ? "flagged" : "")">@ReportWords.Meal(meal.Meal)@L[":"] @meal.Food@(flagged ? " ⚠" : "")</li>
                             }
                         </ul>
                     }

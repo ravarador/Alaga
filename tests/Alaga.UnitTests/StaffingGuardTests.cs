@@ -69,7 +69,7 @@ public class StaffingGuardTests
             "Alta. Reg. 143/2008, Schedule 1, s. 30.2(1)(a).",
             StaffingGuard.QualifiedShare(CareProgram.PreschoolCare, Staff(0, 2), MidMorning, Alberta)!.Finding!.Source);
         Assert.Equal(
-            "Garderie : niveau 2 ou plus pour 1 des 4 membres du personnel en service; il en faut 2 (un sur 3, de 8 h 30 à 16 h 30). Alta. Reg. 143/2008, Schedule 1, s. 30(a).",
+            "Garderie : niveau 2 ou plus pour 1 des 4 membres du personnel en service; il en faut 2 (un sur 3, de 8 h 30 à 16 h 30). Alta. Reg. 143/2008, Schedule 1, s. 30(a).",
             Languages.In(Languages.French, () => StaffingGuard.QualifiedShare(CareProgram.DayCare, Staff(1, 3), MidMorning, Alberta)!.Finding!.Text));
     }
 

@@ -126,6 +126,23 @@ th, td {
     grid-column: 1 / -1;
 }
 
+/* On a phone each label goes above its field: beside it, the longer ones push the page past the screen. */
+@media (max-width: 45rem) {
+    .setup-form ::deep form,
+    .room-form ::deep form,
+    ::deep form.hours fieldset {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .setup-form ::deep .validation-message,
+    .room-form ::deep .validation-message,
+    .setup-form ::deep .actions,
+    .room-form ::deep .actions,
+    .setup-form ::deep .hint {
+        grid-column: 1;
+    }
+}
+
 ::deep .check {
     display: flex;
     gap: 0.4rem;

@@ -327,7 +327,7 @@ public static class ScheduleCheck
         message.Replace(" signed in.", " scheduled.", StringComparison.Ordinal)
             .Replace(" is here.", " is scheduled.", StringComparison.Ordinal)
             .Replace(" are here.", " are scheduled.", StringComparison.Ordinal)
-            .Replace("présents en salle :", "prévus à l'horaire :", StringComparison.Ordinal)
+            .Replace("présents en salle\u00a0:", "prévus à l'horaire\u00a0:", StringComparison.Ordinal)
             .Replace(" est là.", " est prévu à l'horaire.", StringComparison.Ordinal)
             .Replace(" sont présents.", " sont prévus à l'horaire.", StringComparison.Ordinal);
 }

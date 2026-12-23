@@ -182,7 +182,7 @@ public class RoomScreenTests : BunitContext
         };
 
         Assert.Equal("3 to under 4 years: rest ratio 1:16 until 9:30 AM, groups of up to 16", Render<RoomScreen>().Find("[data-testid=ratio-rule]").TextContent);
-        Assert.Equal("3 à moins de 4 ans : ratio de repos 1:16 jusqu'à 9 h 30, groupes d'au plus 16",
+        Assert.Equal("3 à moins de 4 ans : ratio de repos 1:16 jusqu'à 9 h 30, groupes d'au plus 16",
             Alaga.Web.Localization.Languages.In("fr", () => Render<RoomScreen>().Find("[data-testid=ratio-rule]").TextContent));
     }
 
@@ -1972,7 +1972,7 @@ public class RoomScreenTests : BunitContext
         });
 
         Assert.Equal("Sortie aujourd'hui", button);
-        Assert.Equal(["Sorties : Busy Bees", "Selon cette tablette, à 9 h 00."], texts.Take(2));
+        Assert.Equal(["Sorties : Busy Bees", "Selon cette tablette, à 9 h 00."], texts.Take(2));
         Assert.Equal("Public library, vendredi 4 décembre | Aujourd'hui", library.Title);
         Assert.Equal(["Peuvent y aller (2)", "Toddler 1 (pas ici en ce moment)", "Toddler 3 (pas ici en ce moment)"], library.Goes);
         Assert.Equal(["Restent au centre (5)", "Toddler 2 : la famille a dit non (pas ici en ce moment)"], library.Stays.Take(2));
@@ -2152,8 +2152,8 @@ public class RoomScreenTests : BunitContext
 
         Assert.Equal(
             [
-                "Grace Mensah n'a pas lu le plan de :", "Plan", "Plan pour Toddler 1", "Le médicament expire le 20 décembre 2026 : demandez-en un nouveau au parent ou tuteur.",
-                "Accord donné : Ana Santos (Mother), dans l'application le 8 septembre 2026.", "Je suis Grace Mensah et j'ai lu ce plan", "Plan",
+                "Grace Mensah n'a pas lu le plan de :", "Plan", "Plan pour Toddler 1", "Le médicament expire le 20 décembre 2026 : demandez-en un nouveau au parent ou tuteur.",
+                "Accord donné : Ana Santos (Mother), dans l'application le 8 septembre 2026.", "Je suis Grace Mensah et j'ai lu ce plan", "Plan",
             ],
             texts);
         Assert.Equal(

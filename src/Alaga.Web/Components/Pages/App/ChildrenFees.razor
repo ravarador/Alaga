@@ -190,7 +190,7 @@ else
         @foreach (var bill in bills)
         {
             <li @key="bill.ChildId">
-                <a href="@Link(bill)">@bill.Name</a>: @string.Join(" ", texts(bill))
+                <a href="@Link(bill)">@bill.Name</a>@L[":"] @string.Join(" ", texts(bill))
             </li>
         }
     </ul>;

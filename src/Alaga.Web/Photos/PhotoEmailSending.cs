@@ -180,7 +180,7 @@ public static class PhotoEmailSending
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 // One bad address or a mail server hiccup mustn't stop the other families' emails.
-                problems.Add($"The email to {message.To} didn't go out: {(e is EmailNotSentException ? e.Message : "the address or the mail server refused it.")}");
+                problems.Add(Words.Of("The email to {0} didn't go out: {1}", message.To, EmailNotSentException.Why(e)));
             }
         }
         return new PhotoEmailResult(sent, delivered, problems);

@@ -54,7 +54,7 @@ else
                 @foreach (var person in shown.People)
                 {
                     <li @key="person.StaffId" class="card @(person.ToDo.Count > 0 ? "to-do" : "")" data-testid="training-person">
-                        <span><a href="/app/staff/@person.StaffId">@person.FullName</a>: <span data-testid="training-person-text">@TrainingRules.Text(person)</span></span>
+                        <span><a href="/app/staff/@person.StaffId">@person.FullName</a>@L[":"] <span data-testid="training-person-text">@TrainingRules.Text(person)</span></span>
                         <details>
                             <summary>@L["Each policy"]</summary>
                             <TrainingStates Person="@person" />

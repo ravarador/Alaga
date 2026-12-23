@@ -34,7 +34,7 @@ public class SupportRulesTests
     {
         Assert.Equal("Write why you're opening the session, so the centre knows: at least 10 characters.",
             Languages.In(Languages.English, () => SupportRules.CheckReason(reason)));
-        Assert.Equal("Écrivez pourquoi vous ouvrez la session, pour que le centre le sache : au moins 10 caractères.",
+        Assert.Equal("Écrivez pourquoi vous ouvrez la session, pour que le centre le sache : au moins 10 caractères.",
             Languages.In(Languages.French, () => SupportRules.CheckReason(reason)));
     }
 
@@ -92,9 +92,9 @@ public class SupportRulesTests
         var french = Languages.In(Languages.French, () => SupportService.Email("owner@example.ca", session, "Main Street", Toronto, null));
         Assert.Equal("Le soutien Alaga a ouvert une session à Main Street", french.Subject);
         Assert.StartsWith(
-            "Sam Lee, du soutien Alaga, a ouvert une session à Main Street le 7 décembre 2026 à 14 h 00 HNE, pour cette raison : « The director asked for help with a menu upload. »",
+            "Sam Lee, du soutien Alaga, a ouvert une session à Main Street le 7 décembre 2026 à 14 h 00 HNE, pour cette raison : « The director asked for help with a menu upload. »",
             french.Body);
-        Assert.Contains("au plus tard le 7 décembre 2026 à 15 h 00 HNE", french.Body);
+        Assert.Contains("au plus tard le 7 décembre 2026 à 15 h 00 HNE", french.Body);
     }
 
     [Fact]

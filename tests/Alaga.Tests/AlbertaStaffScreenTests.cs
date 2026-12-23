@@ -165,7 +165,7 @@ public class AlbertaStaffScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         var french = await SignedInPageAsync(organisation.OwnerEmail);
         await OpenAsync(french, "/app/staff");
         calgary = french.GetByTestId("centre-staff").Filter(new() { Has = french.GetByRole(AriaRole.Heading, new() { Name = "Calgary" }) });
-        await Assertions.Expect(calgary.GetByTestId("staff-summary")).ToHaveTextAsync("3 membres du personnel actuels : 0 au niveau 3, 1 au niveau 2, 0 au niveau 1.");
+        await Assertions.Expect(calgary.GetByTestId("staff-summary")).ToHaveTextAsync("3 membres du personnel actuels : 0 au niveau 3, 1 au niveau 2, 0 au niveau 1.");
         await Assertions.Expect(calgary.GetByTestId("staff-row").Filter(new() { HasText = "Grace Mensah" })).ToContainTextAsync("Éducateur de la petite enfance de niveau 2");
         await Assertions.Expect(calgary.GetByTestId("staffing-line").First).ToContainTextAsync("Alta. Reg. 143/2008, Schedule 1, s. 26(1)");
         await calgary.GetByRole(AriaRole.Link, new() { Name = "Sam Rivera" }).ClickAsync();

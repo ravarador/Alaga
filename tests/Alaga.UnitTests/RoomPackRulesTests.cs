@@ -110,7 +110,7 @@ public class RoomPackRulesTests
     {
         var empty = new RoomPackDay(Day, [], [], [], [], [], []);
         var full = new RoomPackDay(Day.AddDays(1), ["8:00 AM: Maya Santos checked in."], ["7:30 AM: Grace Lee signed in."],
-            [new PackReport("Maya Santos", ["1:00 PM Napped 1:00 PM to 2:00 PM (1 h).", "1:15 PM Sleep check: on their back."])],
+            [new PackReport("Maya Santos", ["1:00 PM Napped 1:00 PM to 2:00 PM (1 h).", "1:15 PM Sleep check: on their back."])],
             ["10:30 AM: Maya Santos, Playground. Tripped."], ["11:00 AM: Maya Santos, Tylenol, 5 mL; given by Grace Lee."], ["Maya Santos: Built a tower (Engagement; by Grace Lee)"]);
         var pack = new RoomPack(Guid.NewGuid(), "Busy Bees", "Maple Street", Day, Day.AddDays(1), [empty, full]);
 
@@ -127,7 +127,7 @@ public class RoomPackRulesTests
                 (IncidentPdfMaker.Style.Label, "Staff in the room"),
                 (IncidentPdfMaker.Style.Text, "7:30 AM: Grace Lee signed in."),
                 (IncidentPdfMaker.Style.Label, "Daily reports"),
-                (IncidentPdfMaker.Style.Text, "Maya Santos: 1:00 PM Napped 1:00 PM to 2:00 PM (1 h). 1:15 PM Sleep check: on their back."),
+                (IncidentPdfMaker.Style.Text, "Maya Santos: 1:00 PM Napped 1:00 PM to 2:00 PM (1 h). 1:15 PM Sleep check: on their back."),
                 (IncidentPdfMaker.Style.Label, "Incidents"),
                 (IncidentPdfMaker.Style.Text, "10:30 AM: Maya Santos, Playground. Tripped."),
                 (IncidentPdfMaker.Style.Label, "Medication given"),

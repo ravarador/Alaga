@@ -51,7 +51,7 @@ public class OfficePeopleFrenchScreenTests(AspireAppFixture fixture) : IAsyncLif
         await owner.GetByLabel("Fermeture").FillAsync("18:00");
         await owner.GetByRole(AriaRole.Button, new() { Name = "Enregistrer les heures" }).ClickAsync();
         await Assertions.Expect(owner.GetByTestId("setup-status")).ToHaveTextAsync("Les heures d'ouverture ont été enregistrées.");
-        await Assertions.Expect(owner.GetByTestId("centre-hours")).ToHaveTextAsync("7 h 00 à 18 h 00, heure de l'Est");
+        await Assertions.Expect(owner.GetByTestId("centre-hours")).ToHaveTextAsync("7 h 00 à 18 h 00, heure de l'Est");
 
         await owner.GetByRole(AriaRole.Button, new() { Name = "Ajouter le centre" }).ClickAsync();
         await Assertions.Expect(owner.GetByText("Entrez un nom.")).ToBeVisibleAsync();

@@ -13,6 +13,12 @@ window.addEventListener("submit", event => {
         return;
     }
     const form = event.target;
+    // A live page that is only drawn can't take its form yet: the server would answer "Saved" without what was
+    // typed. Its buttons wait until then (Alaga.Shared's app.css), and this is for the Enter key.
+    if (form.closest("[data-render-mode=waking]")) {
+        event.preventDefault();
+        return;
+    }
     const now = performance.now();
     // After ten seconds a second try is meant: the connection may have dropped, or the person pressed Stop.
     if (sent.has(form) && now - sent.get(form) < answerWithin) {

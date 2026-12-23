@@ -345,19 +345,19 @@ public class IndividualPlanTests
             Assert.Equal("Une allergie grave (anaphylaxie) et un besoin médical", IndividualPlanWords.For(Asthma with { SevereAllergy = true }));
             Assert.Equal(["Allergie ou besoin médical", "Signes à surveiller", "Ce que fait le personnel", "Médicament", "Personnes qui peuvent l'avoir sur elles"],
                 IndividualPlanWords.WhenItHappens(Peanuts).Select(p => p.Heading));
-            Assert.Equal("Accord donné : Ana Santos (Mother), dans l'application le 5 janvier 2026.", IndividualPlanWords.Standing(Signed(new(2026, 1, 5)), Today));
-            Assert.Equal("« Prévention » dépasse 2000 caractères.", Check(Peanuts with { Prevention = new string('x', 2001) }));
+            Assert.Equal("Accord donné : Ana Santos (Mother), dans l'application le 5 janvier 2026.", IndividualPlanWords.Standing(Signed(new(2026, 1, 5)), Today));
+            Assert.Equal("« Prévention » dépasse 2000 caractères.", Check(Peanuts with { Prevention = new string('x', 2001) }));
             Assert.Equal("Du 4 janvier 2027 au 2 mars 2027, puis Dana Director y a mis fin", PlanText.Period(View(Peanuts, []) with { EndedAt = Written.AddDays(57), EndedBy = "Dana Director" }));
             Assert.Equal("Enregistré. La famille est invitée à le lire (2 courriels).", PlanText.Asked(new(2, [])));
 
             var email = IndividualPlanEmails.Email("ana@example.com", "Maya", "Centre Soleil", PlanNews.Changed, "https://alaga.example/app/family/1/plan");
             Assert.Equal("Veuillez lire le plan individualisé pour Maya", email.Subject);
             Assert.StartsWith("Centre Soleil a modifié le plan individualisé pour Maya.", email.Body, StringComparison.Ordinal);
-            Assert.EndsWith("Le lire dans Alaga :", email.Body, StringComparison.Ordinal);
+            Assert.EndsWith("Le lire dans Alaga :", email.Body, StringComparison.Ordinal);
 
             var plan = View(Peanuts, [], Read("Grace Mensah", Today), Read("Sam Okafor"));
             using var pdf = PdfDocument.Open(IndividualPlanPdfMaker.Make(Page(plan), plan, Made));
-            Assert.Equal("Plan individualisé : Maya Santos", pdf.Information.Title);
+            Assert.Equal("Plan individualisé : Maya Santos", pdf.Information.Title);
             var words = string.Join(" ", pdf.GetPage(1).GetWords().Select(w => w.Text));
             Assert.Contains("À signer par le parent ou tuteur", words, StringComparison.Ordinal);
             Assert.Contains("Nom du parent ou tuteur", words, StringComparison.Ordinal);

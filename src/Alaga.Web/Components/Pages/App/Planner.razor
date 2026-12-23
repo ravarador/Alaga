@@ -36,7 +36,7 @@ else
     @if (week is not null)
     {
         <section aria-labelledby="planner-heading" data-testid="planner-week">
-            <h2 id="planner-heading" data-testid="planner-heading">@week.RoomName: @PlannerRules.WeekOf(week.Monday)</h2>
+            <h2 id="planner-heading" data-testid="planner-heading">@week.RoomName@L[":"] @PlannerRules.WeekOf(week.Monday)</h2>
             <div class="planner-weeks">
                 <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(-7))" disabled="@busy">@L["← Week before"]</button>
                 <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Today)" disabled="@busy">@L["This week"]</button>

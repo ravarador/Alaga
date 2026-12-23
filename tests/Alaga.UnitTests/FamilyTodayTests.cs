@@ -249,11 +249,11 @@ public class FamilyTodayTests
 
         Languages.In("fr", () =>
         {
-            Assert.Equal(["Départ.", "Dort depuis 12 h 35.", "Médicament donné : Amoxicilline, 5 mL.", "Photo", "Arrivée."], Lines(day));
-            Assert.Equal("A quitté le centre à 16 h 45", day.StatusText);
+            Assert.Equal(["Départ.", "Dort depuis 12 h 35.", "Médicament donné : Amoxicilline, 5 mL.", "Photo", "Arrivée."], Lines(day));
+            Assert.Equal("A quitté le centre à 16 h 45", day.StatusText);
             Assert.Equal("Aucune arrivée notée aujourd'hui", Day().StatusText);
             Assert.Equal("Absence notée aujourd'hui", Day([Attended(AttendanceKind.ChildAbsent, At(9))]).StatusText);
-            Assert.Equal("Au centre depuis 8 h 05", Day([Attended(AttendanceKind.ChildCheckedIn, At(8, 5))]).StatusText);
+            Assert.Equal("Au centre depuis 8 h 05", Day([Attended(AttendanceKind.ChildCheckedIn, At(8, 5))]).StatusText);
             return 0;
         });
     }

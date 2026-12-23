@@ -137,12 +137,12 @@ public sealed class ChildMoveService(
         var child = await db.Children.Include(c => c.Centre).SingleOrDefaultAsync(c => c.Id == childId, cancellationToken);
         if (child is null || !ChildrenAccess.CanSee(currentUser.User, child.CentreId))
         {
-            return [NotFound];
+            return [Words.Of(NotFound)];
         }
         if (!ChildrenAccess.CanManage(currentUser.User, child.CentreId)
             || (toCentreId is { } to && !ChildrenAccess.CanManage(currentUser.User, to)))
         {
-            return [NotAllowed];
+            return [Words.Of(NotAllowed)];
         }
         var destination = toCentreId is { } centreId
             ? await db.Centres.AsNoTracking().SingleOrDefaultAsync(c => c.Id == centreId, cancellationToken)
@@ -163,7 +163,7 @@ public sealed class ChildMoveService(
         }
         if (await db.ChildMoves.AnyAsync(m => m.ChildId == childId && m.MovedAtUtc == null && m.CancelledAtUtc == null, cancellationToken))
         {
-            return [AlreadyPlanned];
+            return [Words.Of(AlreadyPlanned)];
         }
         var now = time.GetUtcNow();
         var dueNow = ChildMoveRules.IsDue(movesOn!.Value, today);
@@ -210,7 +210,7 @@ public sealed class ChildMoveService(
         }
         if (!ChildrenAccess.CanManage(currentUser.User, move.FromCentreId) || !ChildrenAccess.CanManage(currentUser.User, move.ToCentreId))
         {
-            return NotAllowed;
+            return Words.Of(NotAllowed);
         }
         if (!move.IsPending)
         {

@@ -224,7 +224,7 @@ public class ParentConcernDatabaseTests(AspireAppFixture fixture)
         Assert.Equal(
             [
                 ($"director@{domain}", "A parent raised a concern: Concern told main", $"https://alaga.example/app/concerns/{id}"),
-                ($"region@{domain}", "Un parent a soulevé une préoccupation : Concern told main", $"https://alaga.example/app/concerns/{id}"),
+                ($"region@{domain}", "Un parent a soulevé une préoccupation : Concern told main", $"https://alaga.example/app/concerns/{id}"),
             ],
             place.Outbox.Take());
 

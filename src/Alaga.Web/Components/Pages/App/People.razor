@@ -78,23 +78,25 @@
     }
     else
     {
-        <table data-testid="people">
-            <thead>
-                <tr><th>@L["Name"]</th><th>@L["Email"]</th><th>@L["Role"]</th><th>@L["Centre"]</th><th>@L["Status"]</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var person in people)
-                {
-                    <tr>
-                        <td>@person.Name</td>
-                        <td>@person.Email</td>
-                        <td>@RoleNames.Of(person.Role)</td>
-                        <td>@(person.CentreName ?? L["Whole organisation"])</td>
-                        <td>@(person.Accepted ? Words.Of("[person] Active") : Words.Of("[person] Invited"))</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        <div class="scroll">
+            <table data-testid="people">
+                <thead>
+                    <tr><th>@L["Name"]</th><th>@L["Email"]</th><th>@L["Role"]</th><th>@L["Centre"]</th><th>@L["Status"]</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var person in people)
+                    {
+                        <tr>
+                            <td>@person.Name</td>
+                            <td>@person.Email</td>
+                            <td>@RoleNames.Of(person.Role)</td>
+                            <td>@(person.CentreName ?? L["Whole organisation"])</td>
+                            <td>@(person.Accepted ? Words.Of("[person] Active") : Words.Of("[person] Invited"))</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 </section>
 

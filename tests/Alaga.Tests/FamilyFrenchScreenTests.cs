@@ -102,7 +102,7 @@ public class FamilyFrenchScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByRole(AriaRole.Button, new() { Name = "Autoriser", Exact = true }).ClickAsync();
         await Assertions.Expect(page.GetByTestId("medication-authorized-now")).ToContainTextAsync("Merci.");
         await Assertions.Expect(page.GetByTestId("family-medication-state")).ToHaveTextAsync("En cours");
-        await Assertions.Expect(page.GetByTestId("family-medication-schedule")).ToHaveTextAsync("5 mL à 13 h 30");
+        await Assertions.Expect(page.GetByTestId("family-medication-schedule")).ToHaveTextAsync("5 mL à 13 h 30");
 
         // A message to the centre, signed "Vous".
         await page.GotoAsync(WebUrl($"/app/family/{childId}/messages"));

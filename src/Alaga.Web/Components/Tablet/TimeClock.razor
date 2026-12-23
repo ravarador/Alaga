@@ -7,7 +7,7 @@
    unlocked it with their PIN clocks in and out, and starts and ends a break. Each press carries an
    id made when the button is shown, so a press sent twice is recorded once. *@
 
-<section class="time-clock" aria-labelledby="time-clock-heading" data-testid="time-clock">
+<section class="time-clock" aria-labelledby="time-clock-heading" data-testid="time-clock" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
     <h2 id="time-clock-heading" class="visually-hidden">@L["Time clock"]</h2>
     @if (clock is null)
     {

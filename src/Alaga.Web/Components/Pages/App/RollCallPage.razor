@@ -45,12 +45,12 @@ else if (view is not null)
     @foreach (var room in view.Rooms)
     {
         <section class="room" aria-label="@room.Name" data-testid="roll-call-room">
-            <h2><span data-testid="roll-call-room-name">@room.Name</span> <span class="muted" data-testid="roll-call-room-count">@room.Accounted of @room.Total</span></h2>
+            <h2><span data-testid="roll-call-room-name">@room.Name</span> <span class="muted" data-testid="roll-call-room-count">@L["{0} of {1}", room.Accounted, room.Total]</span></h2>
             <ul>
                 @foreach (var person in room.Children.Concat(room.Staff))
                 {
                     <li class="@(person.Accounted ? "accounted" : "")" data-testid="roll-call-person">
-                        <span data-testid="roll-call-person-name">@person.Name@(person.Kind == RollCallPersonKind.Staff ? " (staff)" : "")</span>
+                        <span data-testid="roll-call-person-name">@person.Name@(person.Kind == RollCallPersonKind.Staff ? " " + L["(staff)"] : "")</span>
                         @if (person.Accounted)
                         {
                             <span class="muted" data-testid="roll-call-person-accounted">✓ @L["Accounted for, {0}, by {1}", Alaga.Shared.DisplayTime.Format(person.AccountedAtUtc!.Value, zone), person.AccountedByName]</span>

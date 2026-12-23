@@ -268,7 +268,7 @@ public sealed class PlannerService(
         var ids = childIds.Distinct().ToList();
         if (ids.Count == 0)
         {
-            return ["Choose the children who took part."];
+            return [Words.Of("Choose the children who took part.")];
         }
         var atCentre = await db.Children.AsNoTracking()
             .Where(c => ids.Contains(c.Id) && c.CentreId == row.CentreId)
@@ -276,7 +276,7 @@ public sealed class PlannerService(
             .ToListAsync(cancellationToken);
         if (atCentre.Count != ids.Count)
         {
-            return ["A child who took part isn't at this centre."];
+            return [Words.Of("A child who took part isn't at this centre.")];
         }
         var checkedIn = await CheckedInTodayAsync(db, row, cancellationToken);
         var notIn = atCentre.Where(c => !checkedIn.Contains(c.Id)).Select(c => c.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();

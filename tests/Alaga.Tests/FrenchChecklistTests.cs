@@ -76,6 +76,7 @@ public class FrenchChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         using (var document = PdfDocument.Open(await File.ReadAllBytesAsync((await download.PathAsync())!)))
         {
             var text = string.Join(" ", document.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+            // Read word by word, the no-break space before the colon comes back as a plain one.
             Assert.Contains("Busy Bees : dossiers, du ", text);
             Assert.DoesNotContain("records,", text);
         }
@@ -94,7 +95,7 @@ public class FrenchChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         {
             var emails = await http.GetFromJsonAsync<List<OutboxMessage>>("/dev/outbox.json") ?? [];
             var toCamille = Assert.Single(emails, m => m.To == DemoData.FrenchParent.Email && m.Subject.EndsWith(title, StringComparison.Ordinal));
-            Assert.Contains("a envoyé ceci aux familles de la salle Busy Bees :", toCamille.Body);
+            Assert.Contains("a envoyé ceci aux familles de la salle Busy Bees :", toCamille.Body);
             Assert.Contains("Envoyé à ", toCamille.Body);
             var toMaya = Assert.Single(emails, m => m.To == "parent@demo.alaga.test" && m.Subject.EndsWith(title, StringComparison.Ordinal));
             Assert.Contains("sent this to the families in Busy Bees:", toMaya.Body);

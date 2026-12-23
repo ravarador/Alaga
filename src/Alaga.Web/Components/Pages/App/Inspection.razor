@@ -103,7 +103,7 @@ else
                     @foreach (var member in dashboard.Credentials)
                     {
                         <li data-testid="inspection-credential">
-                            <a href="/app/staff/@member.StaffId">@member.FullName</a>:
+                            <a href="/app/staff/@member.StaffId">@member.FullName</a>@L[":"]
                             @string.Join("; ", member.Flagged.Select(f => f.Flag)).
                         </li>
                     }
@@ -126,7 +126,7 @@ else
                         @foreach (var person in training)
                         {
                             <li data-testid="inspection-training-gap">
-                                <a href="/app/staff/@person.StaffId">@person.FullName</a>: @InspectionRules.TrainingGapText(person)
+                                <a href="/app/staff/@person.StaffId">@person.FullName</a>@L[":"] @InspectionRules.TrainingGapText(person)
                             </li>
                         }
                     </ul>
@@ -143,7 +143,7 @@ else
                     @foreach (var room in dashboard.RoomsWithoutInterval)
                     {
                         <li data-testid="inspection-room-without-interval">
-                            <a href="/app/rooms">@room.Name</a>: @L["no sleep check interval is set, so its sleeping children's checks can't be judged."]
+                            <a href="/app/rooms">@room.Name</a>@L[":"] @L["no sleep check interval is set, so its sleeping children's checks can't be judged."]
                         </li>
                     }
                 </ul>
@@ -224,7 +224,7 @@ else
                     @foreach (var gap in dashboard.Plans)
                     {
                         <li data-testid="inspection-plan-gap">
-                            <a href="@IndividualPlanService.PathOf(gap.ChildId)">@gap.ChildName</a>@(gap.RoomName is null ? "" : $" ({gap.RoomName})"): @string.Join(" ", gap.Problems)
+                            <a href="@IndividualPlanService.PathOf(gap.ChildId)">@gap.ChildName</a>@(gap.RoomName is null ? "" : $" ({gap.RoomName})")@L[":"] @string.Join(" ", gap.Problems)
                         </li>
                     }
                 </ul>
@@ -251,7 +251,7 @@ else
                         @foreach (var child in allergyList.NotOnList)
                         {
                             <li data-testid="inspection-allergy-missing">
-                                <a href="/app/children/@child.ChildId">@child.Name</a>: @L["the plan is for a severe allergy that isn't in the child's record, so the list doesn't have it."]
+                                <a href="/app/children/@child.ChildId">@child.Name</a>@L[":"] @L["the plan is for a severe allergy that isn't in the child's record, so the list doesn't have it."]
                             </li>
                         }
                     </ul>
@@ -271,7 +271,7 @@ else
                     @foreach (var concern in dashboard.LateConcerns)
                     {
                         <li data-testid="inspection-concern">
-                            <a href="@ParentConcernService.PathOf(concern.Id)">@concern.RaisedBy</a>: @concern.StandingText
+                            <a href="@ParentConcernService.PathOf(concern.Id)">@concern.RaisedBy</a>@L[":"] @concern.StandingText
                         </li>
                     }
                 </ul>
@@ -293,7 +293,7 @@ else
                         @foreach (var gap in dashboard.Immunizations)
                         {
                             <li data-testid="inspection-immunization">
-                                <a href="/app/children/@gap.ChildId">@gap.ChildName</a>@(gap.RoomName is null ? "" : $" ({gap.RoomName})"): @gap.State.Text
+                                <a href="/app/children/@gap.ChildId">@gap.ChildName</a>@(gap.RoomName is null ? "" : $" ({gap.RoomName})")@L[":"] @gap.State.Text
                             </li>
                         }
                     </ul>
@@ -319,7 +319,7 @@ else
                         @foreach (var gap in dashboard.DocumentsUnsigned)
                         {
                             <li data-testid="inspection-document-unsigned">
-                                <a href="/app/children/@gap.ChildId">@gap.ChildName</a>: @InspectionRules.DocumentGapText(gap)
+                                <a href="/app/children/@gap.ChildId">@gap.ChildName</a>@L[":"] @InspectionRules.DocumentGapText(gap)
                             </li>
                         }
                     </ul>
@@ -339,13 +339,13 @@ else
                     @foreach (var gap in dashboard.Occurrences)
                     {
                         <li data-testid="inspection-occurrence">
-                            <a href="/app/safety/occurrences/@gap.OccurrenceId">@gap.What</a>, @Alaga.Shared.DisplayTime.Format(gap.OccurredAtUtc, zone): @InspectionRules.OccurrenceGapText(gap)
+                            <a href="/app/safety/occurrences/@gap.OccurrenceId">@gap.What</a>, @Alaga.Shared.DisplayTime.Format(gap.OccurredAtUtc, zone)@L[":"] @InspectionRules.OccurrenceGapText(gap)
                         </li>
                     }
                     @foreach (var gap in dashboard.ReportableIncidents)
                     {
                         <li data-testid="inspection-incident">
-                            <a href="/app/safety/incidents/@gap.IncidentId">@gap.What</a>, @Alaga.Shared.DisplayTime.Format(gap.OccurredAtUtc, zone): @InspectionRules.IncidentGapText(gap)
+                            <a href="/app/safety/incidents/@gap.IncidentId">@gap.What</a>, @Alaga.Shared.DisplayTime.Format(gap.OccurredAtUtc, zone)@L[":"] @InspectionRules.IncidentGapText(gap)
                         </li>
                     }
                     @foreach (var gap in dashboard.Drills)

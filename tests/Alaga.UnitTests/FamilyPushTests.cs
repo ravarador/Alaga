@@ -81,8 +81,8 @@ public class FamilyPushTests
 
         var french = Languages.In(Languages.French, () => FamilyPushing.StoppedEmail("ana@example.test", "Chrome on Windows", missed, null));
 
-        Assert.Equal("Les notifications d'Alaga ont cessé : Chrome sur Windows", french.Subject);
-        Assert.Contains("vous ne recevez plus rien à leur sujet : rapports quotidiens, nouvelles photos.", french.Body, StringComparison.Ordinal);
+        Assert.Equal("Les notifications d'Alaga ont cessé : Chrome sur Windows", french.Subject);
+        Assert.Contains("vous ne recevez plus rien à leur sujet : rapports quotidiens, nouvelles photos.", french.Body, StringComparison.Ordinal);
         Assert.Contains("choisissez Courriels et notifications sous Mes enfants", french.Body, StringComparison.Ordinal);
         Assert.Null(french.Link);
     }

@@ -254,7 +254,7 @@ public sealed class InvoiceService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "The email that invoice {InvoiceId} is cancelled didn't go out", invoiceId);
-            return Words.Of("The invoice is cancelled, but the email that says so didn't go out: {0}", WhyNotSent(e));
+            return Words.Of("The invoice is cancelled, but the email that says so didn't go out: {0}", EmailNotSentException.Why(e));
         }
     }
 
@@ -405,7 +405,7 @@ public sealed class InvoiceService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogWarning(e, "The email of invoice {InvoiceId} didn't go out", invoice.Id);
-            return (Words.Of("The email to {0} didn't go out: {1}", to, WhyNotSent(e)), true);
+            return (Words.Of("The email to {0} didn't go out: {1}", to, EmailNotSentException.Why(e)), true);
         }
         (invoice.EmailedAtUtc, invoice.EmailedTo) = (time.GetUtcNow(), to);
         try
@@ -420,8 +420,6 @@ public sealed class InvoiceService(
             return (Words.Of("Invoice {0} was cancelled while it was being emailed. Tell {1}.", invoice.Number, payer.Name), true);
         }
     }
-
-    private static string WhyNotSent(Exception e) => e is EmailNotSentException ? Words.Of(e.Message) : Words.Of("The address or the mail server refused it.");
 }
 
 /// <summary>A PDF of invoices, and what to call it.</summary>

@@ -35,7 +35,7 @@ else
 
     @if (progress.AllDone)
     {
-        <p class="notice" data-testid="get-started-all-done">@progress.CentreName is set up. You can change any of it from the menu: Organisation, Rooms, Staff, People and Children.</p>
+        <p class="notice" data-testid="get-started-all-done">@L["{0} is set up. You can change any of it from the menu: Organisation, Rooms, Staff, People and Children.", progress.CentreName!]</p>
     }
 
     <ol class="steps">
@@ -65,7 +65,7 @@ else
             }
             else
             {
-                <p data-testid="get-started-centre"><strong>@progress.CentreName</strong>: @hoursText.</p>
+                <p data-testid="get-started-centre"><strong>@progress.CentreName</strong>@L[":"] @hoursText.</p>
             }
         </li>
 
@@ -121,7 +121,7 @@ else
             <p>
                 @if (progress.Staff > 0)
                 {
-                    <span data-testid="get-started-staff">@Count(progress.Staff, "staff record") at @progress.CentreName.</span>
+                    <span data-testid="get-started-staff">@(progress.Staff == 1 ? L["1 staff record at {0}.", progress.CentreName!] : L["{0} staff records at {1}.", progress.Staff, progress.CentreName!])</span>
                 }
                 else
                 {
@@ -136,7 +136,7 @@ else
             <p>
                 @if (progress.Team > 0)
                 {
-                    <span data-testid="get-started-team">@Count(progress.Team, "other person") can sign in.</span>
+                    <span data-testid="get-started-team">@(progress.Team == 1 ? L["1 other person can sign in."] : L["{0} other people can sign in.", progress.Team])</span>
                 }
                 else
                 {
@@ -151,7 +151,7 @@ else
             <p>
                 @if (progress.Children > 0)
                 {
-                    <span data-testid="get-started-children">@Count(progress.Children, "child", "children") at @progress.CentreName.</span>
+                    <span data-testid="get-started-children">@(progress.Children == 1 ? L["1 child at {0}.", progress.CentreName!] : L["{0} children at {1}.", progress.Children, progress.CentreName!])</span>
                 }
                 else
                 {
@@ -224,9 +224,6 @@ else
 
     private string StepClass(GetStartedStep step) =>
         progress!.IsDone(step) ? "done" : progress.Next == step ? "next" : "";
-
-    private static string Count(int count, string one, string? many = null) =>
-        count == 1 ? $"1 {one}" : $"{count} {many ?? one + "s"}";
 
     private Task SaveCentreAsync() => RunAsync(async () =>
     {

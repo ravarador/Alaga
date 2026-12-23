@@ -14,8 +14,8 @@ namespace Alaga.Tests;
 /// Two quick actions on one page, in a real browser. The browser hears a moment later that a page is busy,
 /// so a second choice or click can arrive while the first is still being worked on. The page must then show
 /// the last choice, do what a button does once, and never save one centre's text under another. A family's
-/// plain form is posted once, too (wwwroot/js/send-once.js), and a link pressed before a page is live opens
-/// its page.
+/// plain form is posted once, too (wwwroot/js/send-once.js). Before a page is live, a link opens its page, and
+/// buttons and fields wait.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -269,14 +269,12 @@ public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     public async Task ALinkPressedWhileThePageComesAlive_OpensItsPage()
     {
         var page = await SignedInAsync("owner@demo.alaga.test");
-        using var answers = new HeldAnswers();
-        await page.RouteWebSocketAsync(url => url.Contains("/_blazor?", StringComparison.Ordinal), answers.Hold);
-
+        using var answers = await HeldAnswers.ForNextPageAsync(page);
         await page.GotoAsync(WebUrl("/app"));
-        await answers.Asked.WaitAsync(TimeSpan.FromSeconds(30));
+        await answers.AskedAsync();
         await page.GetByTestId("menu").GetByRole(AriaRole.Link, new() { Name = "Attendance", Exact = true }).ClickAsync();
         await page.WaitForURLAsync(WebUrl("/app/attendance"));
-        await Assertions.Expect(page.Locator("main[data-render-mode=static]").GetByTestId("children-in")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("main[data-render-mode=waking]").GetByTestId("children-in")).ToBeVisibleAsync();
         answers.Release();
 
         await Assertions.Expect(page.Locator("main[data-render-mode=interactive]").GetByTestId("children-in")).ToBeVisibleAsync();
@@ -289,71 +287,49 @@ public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         Assert.Equal(WebUrl("/app"), page.Url);
     }
 
-    /// <summary>What the server sends from the moment a page asks to be made live, kept until it is released.</summary>
-    private sealed class HeldAnswers : IDisposable
+    /// <summary>
+    /// A page is drawn before it answers. In between a button used to do nothing, or it sent its form without
+    /// what had been typed, and the page said "Saved".
+    /// </summary>
+    [Fact]
+    public async Task ButtonsAndFields_WaitUntilThePageAnswers()
     {
-        private static readonly byte[] Ask = Encoding.ASCII.GetBytes("StartCircuit");
-
-        private readonly TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly List<Action> held = [];
-        private bool holding;
-
-        public Task Asked => asked.Task;
-
-        public void Hold(IWebSocketRoute page)
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Waking");
+        var page = await SignedInAsync(organisation.OwnerEmail);
+        using var answers = await HeldAnswers.ForNextPageAsync(page);
+        var posted = new List<string>();
+        page.Request += (_, request) =>
         {
-            var server = page.ConnectToServer();
-            page.OnMessage(frame =>
+            if (request.IsNavigationRequest && request.Method == "POST")
             {
-                if (Count(frame, Ask) > 0)
-                {
-                    lock (held)
-                    {
-                        holding = true;
-                    }
-                    asked.TrySetResult();
-                }
-                Pass(frame, server);
-            });
-            server.OnMessage(frame =>
-            {
-                lock (held)
-                {
-                    if (holding)
-                    {
-                        held.Add(() => Pass(frame, page));
-                    }
-                    else
-                    {
-                        Pass(frame, page);
-                    }
-                }
-            });
-        }
+                posted.Add(request.Url);
+            }
+        };
+        await page.GotoAsync(WebUrl("/app/organisation"));
+        await answers.AskedAsync();
+        await Assertions.Expect(page.Locator("main[data-render-mode=waking]")).ToBeVisibleAsync();
 
-        public void Release()
+        var name = page.GetByLabel("Organisation name");
+        var save = page.GetByRole(AriaRole.Button, new() { Name = "Save name" });
+        foreach (var part in new[] { name, save })
         {
-            lock (held)
-            {
-                holding = false;
-                held.ForEach(pass => pass());
-                held.Clear();
-            }
+            var box = (await part.BoundingBoxAsync())!;
+            await page.Mouse.ClickAsync(box.X + (box.Width / 2), box.Y + (box.Height / 2));
+            await Assertions.Expect(part).Not.ToBeFocusedAsync();
+            await Assertions.Expect(part).ToHaveCSSAsync("opacity", "0.55");
         }
+        // The Tab key gets into the field all the same, and the Enter key would send the form.
+        await name.FocusAsync();
+        await page.Keyboard.PressAsync("Enter");
+        answers.Release();
 
-        public void Dispose() => Release();
-
-        private static void Pass(IWebSocketFrame frame, IWebSocketRoute to)
-        {
-            if (frame.Binary is { } bytes)
-            {
-                to.Send(bytes);
-            }
-            else
-            {
-                to.Send(frame.Text!);
-            }
-        }
+        await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+        Assert.Empty(posted);
+        await Assertions.Expect(page.GetByTestId("setup-status")).ToHaveCountAsync(0);
+        await Assertions.Expect(save).ToHaveCSSAsync("opacity", "1");
+        await name.FillAsync("Early Birds Child Care");
+        await save.ClickAsync();
+        await Assertions.Expect(page.GetByTestId("setup-status")).ToContainTextAsync("Saved the organisation's name.");
     }
 
     private sealed record OutboxMessage(string To, string Subject);
@@ -402,22 +378,12 @@ public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         Volatile.Write(ref unanswered, 0);
         socket.FrameSent += (_, frame) =>
         {
-            var sent = Count(frame, Event);
+            var sent = HeldAnswers.Count(frame, Event);
             Interlocked.Add(ref events, sent);
             Interlocked.Add(ref unanswered, sent);
         };
-        socket.FrameReceived += (_, frame) => Interlocked.Add(ref unanswered, -Count(frame, Answer));
+        socket.FrameReceived += (_, frame) => Interlocked.Add(ref unanswered, -HeldAnswers.Count(frame, Answer));
     };
-
-    private static int Count(IWebSocketFrame frame, byte[] name)
-    {
-        var count = 0;
-        for (var rest = (frame.Binary ?? []).AsSpan(); rest.IndexOf(name) is >= 0 and var at; rest = rest[(at + name.Length)..])
-        {
-            count++;
-        }
-        return count;
-    }
 
     /// <summary>Chooses a centre and presses a button in one tick, before the page can show the centre's own.</summary>
     private async Task ChooseAndPressAsync(IPage page, string list, Guid centreId, string button)

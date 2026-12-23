@@ -173,11 +173,11 @@ public class CentreCalendarTests
     public void InFrench_ItReadsInFrench_AndSoDoesAHoliday() => Languages.In("fr", () =>
     {
         var boxingDay = Entry(CalendarKind.Closed, "Boxing Day (observed)", new(2026, 12, 28));
-        Assert.Equal("Fermé le lundi 28 décembre 2026 : Lendemain de Noël (observé)", CalendarWords.Line(boxingDay, Today));
-        Assert.Equal("Ferme à 13 h 30 le vendredi 15 janvier : Tempête", CalendarWords.Line(Entry(CalendarKind.ClosesEarly, "Tempête", ends: new(13, 30)), Today));
+        Assert.Equal("Fermé le lundi 28 décembre 2026 : Lendemain de Noël (observé)", CalendarWords.Line(boxingDay, Today));
+        Assert.Equal("Ferme à 13 h 30 le vendredi 15 janvier : Tempête", CalendarWords.Line(Entry(CalendarKind.ClosesEarly, "Tempête", ends: new(13, 30)), Today));
         Assert.Equal("du vendredi 15 janvier au lundi 18 janvier", CalendarWords.When(Training with { LastDay = Friday.AddDays(3) }, Today));
-        Assert.Equal("Repas, de 17 h 00 à 18 h 30", CalendarWords.What(Entry(CalendarKind.Event, "Repas", starts: new(17, 0), ends: new(18, 30))));
-        Assert.Equal("Aujourd'hui : Repas, 17 h 00", CalendarWords.Today(Entry(CalendarKind.Event, "Repas", starts: new(17, 0))));
+        Assert.Equal("Repas, de 17 h 00 à 18 h 30", CalendarWords.What(Entry(CalendarKind.Event, "Repas", starts: new(17, 0), ends: new(18, 30))));
+        Assert.Equal("Aujourd'hui : Repas, 17 h 00", CalendarWords.Today(Entry(CalendarKind.Event, "Repas", starts: new(17, 0))));
         return 0;
     });
 
@@ -343,7 +343,7 @@ public class CentreCalendarTests
     {
         var day = new CalendarDay
         {
-            Id = Guid.NewGuid(), Kind = CalendarKind.Closed, FirstDay = Friday, LastDay = Friday, Title = "Formation à l'été", Note = "Bring « lunch »", CreatedByName = "Olive",
+            Id = Guid.NewGuid(), Kind = CalendarKind.Closed, FirstDay = Friday, LastDay = Friday, Title = "Formation à l'été", Note = "Bring « lunch »", CreatedByName = "Olive",
         };
         day.Rooms.Add(new CalendarDayRoom { Id = Guid.NewGuid(), RoomId = Foxes.Id });
         Assert.Null(day.ToldEntry());

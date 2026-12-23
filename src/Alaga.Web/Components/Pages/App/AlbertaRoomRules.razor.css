@@ -8,11 +8,6 @@ summary {
     color: #0f5e5a;
 }
 
-/* On a phone the table scrolls sideways on its own, not the whole page. */
-.scroll {
-    overflow-x: auto;
-}
-
 table {
     border-collapse: collapse;
     width: 100%;

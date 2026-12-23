@@ -34,7 +34,7 @@ public class EmergencyRecordTests
             EmergencyRecordRules.Numbers(Provinces.Alberta).Select(n => (n.Name, n.Number)));
         Assert.Empty(EmergencyRecordRules.Numbers(Provinces.Ontario));
         Assert.Equal(
-            ["Ambulance, pompiers ou police : 911", "Centre antipoison : 1-800-332-1414"],
+            ["Ambulance, pompiers ou police : 911", "Centre antipoison : 1-800-332-1414"],
             Languages.In("fr", () => EmergencyRecordRules.Numbers(Provinces.Alberta).Select(EmergencyRecordWords.Describe).ToList()));
     }
 
@@ -71,7 +71,7 @@ public class EmergencyRecordTests
             records.Gaps.Select(g => (g.ChildName, g.RoomName, g.StartsOn, g.Text)));
 
         Assert.Equal(
-            "Il manque : le numéro de téléphone d'un parent ou tuteur; un contact d'urgence autre qu'un parent ou tuteur.",
+            "Il manque : le numéro de téléphone d'un parent ou tuteur; un contact d'urgence autre qu'un parent ou tuteur.",
             Languages.In("fr", () => Centre(new EmergencyRoom(null, "", [Record(parents: [Father], contacts: [])])).Gaps.Single().Text));
     }
 
@@ -207,15 +207,16 @@ public class EmergencyRecordTests
         var pdf = Languages.In("fr", () => EmergencySheetMaker.Make(Centre(room), Made));
 
         using var document = PdfDocument.Open(pdf);
-        Assert.Equal("Dossiers d'urgence : Les Oursons", document.Information.Title);
+        Assert.Equal("Dossiers d'urgence : Les Oursons", document.Information.Title);
         var text = string.Join(" ", document.GetPage(1).GetWords().Select(w => w.Text));
         foreach (var expected in new[]
         {
-            "Dossiers d'urgence : Les Oursons", "Centre antipoison : 1-800-332-1414", "Né(e) le 14 septembre 2024", "Allergie : Arachides (grave)",
-            "Sunrise Calgary, Les Oursons, page 1 sur 1. Fiche créée le 22 décembre 2026 à 10 h 05",
+            "Dossiers d'urgence : Les Oursons", "Centre antipoison : 1-800-332-1414", "Né(e) le 14 septembre 2024", "Allergie : Arachides (grave)",
+            "Sunrise Calgary, Les Oursons, page 1 sur 1. Fiche créée le 22 décembre 2026 à 10 h 05",
         })
         {
-            Assert.Contains(expected, text, StringComparison.Ordinal);
+            // The text is read word by word, so its no-break spaces come back as plain ones.
+            Assert.Contains(expected.Replace('\u00a0', ' '), text, StringComparison.Ordinal);
         }
         Assert.DoesNotContain("Emergency", text, StringComparison.Ordinal);
     }

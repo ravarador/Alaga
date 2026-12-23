@@ -45,7 +45,7 @@
             {
                 <li data-testid="home-concern">
                     <a href="@Alaga.Web.Concerns.ParentConcernService.PathOf(concern.Id)">@concern.RaisedBy</a>
-                    <span class="muted">(@concern.CentreName)</span>:
+                    <span class="muted">(@concern.CentreName)</span>@L[":"]
                     @concern.StandingText
                 </li>
             }
@@ -64,7 +64,7 @@
             {
                 <li data-testid="home-credential-alert">
                     <a href="@($"/app/staff/{alert.StaffId}")">@alert.FullName</a>
-                    <span class="muted">(@alert.CentreName)</span>:
+                    <span class="muted">(@alert.CentreName)</span>@L[":"]
                     @string.Join("; ", alert.Flagged.Select(f => f.Flag))
                 </li>
             }
@@ -82,7 +82,7 @@
             @foreach (var centre in trainingToDo)
             {
                 <li data-testid="home-training-centre">
-                    <a href="@TrainingService.UrlOf(centre.CentreId)">@centre.CentreName</a>: @centre.Text
+                    <a href="@TrainingService.UrlOf(centre.CentreId)">@centre.CentreName</a>@L[":"] @centre.Text
                 </li>
             }
         </ul>
@@ -99,7 +99,7 @@
             {
                 <li data-testid="home-claim-reminder">
                     <a href="@($"/app/billing/claim?centre={reminder.CentreId}&month={reminder.Month:yyyy-MM}")">@ClaimCalendar.Name(reminder.Month)</a>
-                    <span class="muted">(@reminder.CentreName)</span>:
+                    <span class="muted">(@reminder.CentreName)</span>@L[":"]
                     @reminder.Text
                 </li>
             }

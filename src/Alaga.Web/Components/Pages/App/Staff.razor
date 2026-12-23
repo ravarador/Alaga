@@ -59,7 +59,7 @@ else
                 @if (training.GetValueOrDefault(centre.CentreId) is { } trained)
                 {
                     <p class="@(trained is { HasToDo: true, IsRequired: true } ? "credential-summary" : "muted")" data-testid="staff-training">
-                        <a href="@TrainingService.UrlOf(centre.CentreId)">@L["Training on policies"]</a>: @trained.Text
+                        <a href="@TrainingService.UrlOf(centre.CentreId)">@L["Training on policies"]</a>@L[":"] @trained.Text
                     </p>
                 }
                 <StaffTable Rows="centre.Current" Province="@centre.Province" OnChange="row => StartEditing(row)" Alerts="alertsByStaff" ShowCredentials="true" />

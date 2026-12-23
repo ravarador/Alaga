@@ -51,17 +51,17 @@ public static class RoomPackRules
     {
         if (from is not { } first || to is not { } last)
         {
-            return "Choose the first and last day.";
+            return Words.Of("Choose the first and last day.");
         }
         if (first > last)
         {
-            return "The first day must be on or before the last.";
+            return Words.Of("The first day must be on or before the last.");
         }
         if (last > today)
         {
-            return "The last day can't be after today.";
+            return Words.Of("The last day can't be after today.");
         }
-        return last.DayNumber - first.DayNumber + 1 > MaxDays ? $"A pack covers at most {MaxDays} days: choose a month or less." : null;
+        return last.DayNumber - first.DayNumber + 1 > MaxDays ? Words.Of("A pack covers at most {0} days: choose a month or less.", MaxDays) : null;
     }
 
     /// <summary>The first and last day of the month <paramref name="month"/> falls in, the last no later than <paramref name="today"/>.</summary>

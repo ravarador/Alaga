@@ -115,7 +115,7 @@ public class SupportSessionDatabaseTests(AspireAppFixture fixture)
             emails.Select(e => e.To).Order());
         var toOwner = emails.Single(e => e.To == place.Owner.Email);
         Assert.Equal($"Le soutien Alaga a ouvert une session à {place.North.Name}", toOwner.Subject);
-        Assert.Contains($"« {Reason} »", toOwner.Body);
+        Assert.Contains($"« {Reason} »", toOwner.Body);
         Assert.Equal("https://alaga.test/app/audit", toOwner.Link);
         var toDirector = emails.Single(e => e.To == place.NorthDirector.Email);
         Assert.Equal($"Alaga support opened a session at {place.North.Name}", toDirector.Subject);
