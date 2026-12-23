@@ -25,11 +25,12 @@ public class AllergyListDatabaseTests(AspireAppFixture fixture)
     private static DateTimeOffset At(int hour, DateOnly? day = null) =>
         new DateTimeOffset((day ?? Today).ToDateTime(new(hour, 0)), TimeSpan.FromHours(-5)).ToUniversalTime();
 
+    /// <summary>A clock that moves on a little each time it is read, so a list put up after another is the later one.</summary>
     private sealed class Clock(DateTimeOffset now) : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = now;
 
-        public override DateTimeOffset GetUtcNow() => Now;
+        public override DateTimeOffset GetUtcNow() => Now = Now.AddMilliseconds(1);
     }
 
     /// <summary>
