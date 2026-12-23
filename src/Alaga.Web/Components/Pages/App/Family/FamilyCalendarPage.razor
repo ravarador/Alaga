@@ -29,7 +29,7 @@
                 @foreach (var line in month)
                 {
                     <li data-testid="family-calendar-day">
-                        <strong>@line.When</strong>
+                        <strong class="when">@line.When</strong>
                         @if (line.Path is { } path)
                         {
                             <a href="@path.TrimStart('/')">@line.What</a>
@@ -40,7 +40,7 @@
                         }
                         @if (line.Note is { } note)
                         {
-                            <span class="note" data-testid="family-calendar-note">@note</span>
+                            <span class="multiline" data-testid="family-calendar-note">@note</span>
                         }
                         @if (line.For is { } about)
                         {

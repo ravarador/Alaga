@@ -3,9 +3,12 @@
 @* Gaps in the plan, task 5: a room's outings on the tablet, and which children may go. It shows what the
    tablet already holds, so it opens without a connection too. *@
 
-<section class="outings" aria-labelledby="outings-heading" data-testid="outings-panel">
-    <h3 id="outings-heading">@Words.Of("Outings: {0}", RoomName)</h3>
-    <p class="as-of" data-testid="outings-as-of">@AsOf</p>
+<section class="card" aria-labelledby="outings-heading" data-testid="outings-panel">
+    <div class="panel-head">
+        <h3 id="outings-heading">@Words.Of("Outings: {0}", RoomName)</h3>
+        <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close")</button>
+    </div>
+    <p class="muted" data-testid="outings-as-of">@AsOf</p>
     @if (TakesRecords)
     {
         <p class="take" data-testid="outings-take-records">@Words.Of("Take the emergency records along: they open with the button above.")</p>
@@ -22,10 +25,10 @@
                 <span data-testid="outing-title">@OutingWords.Title(outing.Plan)</span>
                 @if (outing.Plan.Day == Today)
                 {
-                    <span class="today">@Words.Of("Today")</span>
+                    <span class="chip ok">@Words.Of("Today")</span>
                 }
             </h4>
-            <h5 data-testid="outing-goes-heading">@Words.Of("May go ({0})", goes[true].Count())</h5>
+            <h5 class="green" data-testid="outing-goes-heading">@Words.Of("May go ({0})", goes[true].Count())</h5>
             <ul class="names" data-testid="outing-goes">
                 @foreach (var row in goes[true])
                 {
@@ -34,7 +37,7 @@
             </ul>
             @if (goes[false].Any())
             {
-                <h5 class="stays" data-testid="outing-stays-heading">@Words.Of("Stay at the centre ({0})", goes[false].Count())</h5>
+                <h5 class="red" data-testid="outing-stays-heading">@Words.Of("Stay at the centre ({0})", goes[false].Count())</h5>
                 <ul class="names" data-testid="outing-stays">
                     @foreach (var row in goes[false])
                     {
@@ -45,7 +48,7 @@
             @if (takes.Count > 0)
             {
                 @* Task 6: a child's medication goes where the child goes, and their plan can say more. *@
-                <h5 class="takes">@Words.Of("Take along, from the children's plans")</h5>
+                <h5 class="takes red">@Words.Of("Take along, from the children's plans")</h5>
                 <ul class="plans" data-testid="outing-plans">
                     @foreach (var (child, plan) in takes)
                     {
@@ -75,8 +78,6 @@
             </details>
         </article>
     }
-
-    <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close")</button>
 </section>
 
 @code {

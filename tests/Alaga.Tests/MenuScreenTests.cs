@@ -76,6 +76,9 @@ public class MenuScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             await Assertions.Expect(office.GetByTestId("menu-status")).ToHaveTextAsync("menu.csv filled in 21 meals. Check the table, then save the menu.");
             await Assertions.Expect(LunchInput(office, day)).ToHaveValueAsync(LunchOn(day.DayOfWeek.ToString()));
             await Assertions.Expect(office.GetByTestId("menu-unsaved")).ToBeVisibleAsync();
+            // Typed on two lines, a meal is kept on one, as the tablet and the printed menu show it.
+            await MealInput(office, "Afternoon snack", day).FillAsync("Apple slices\n with cheese ");
+            await MealInput(office, "Afternoon snack", day).BlurAsync();
             await office.GetByRole(AriaRole.Button, new() { Name = "Save the menu" }).ClickAsync();
             await Assertions.Expect(office.GetByTestId("menu-status")).ToHaveTextAsync("Menu saved. The classroom tablets show today's menu when a meal is added.");
 
@@ -83,6 +86,7 @@ public class MenuScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             await office.ReloadAsync();
             await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
             await Assertions.Expect(LunchInput(office, day)).ToHaveValueAsync(LunchOn(day.DayOfWeek.ToString()));
+            await Assertions.Expect(MealInput(office, "Afternoon snack", day)).ToHaveValueAsync("Apple slices with cheese");
 
             // On the tablet at noon, a meal for Chloe starts as today's lunch.
             var tablet = await RegisteredTabletAsync();
@@ -129,8 +133,10 @@ public class MenuScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         Assert.NotEqual(200, response.Status);
     }
 
-    private static ILocator LunchInput(IPage office, DateOnly day) =>
-        office.GetByLabel($"Lunch on {day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)}", new() { Exact = true });
+    private static ILocator LunchInput(IPage office, DateOnly day) => MealInput(office, "Lunch", day);
+
+    private static ILocator MealInput(IPage office, string meal, DateOnly day) =>
+        office.GetByLabel($"{meal} on {day.ToString("dddd, MMMM d", CultureInfo.InvariantCulture)}", new() { Exact = true });
 
     private static async Task Upload(IPage office, string csv) =>
         await office.GetByLabel("Choose the file").SetInputFilesAsync(new FilePayload

@@ -1,0 +1,23 @@
+@* The frame of a page that stands by itself, outside the app's menu: whose page it is above one column.
+   Narrow for a short form, such as signing in; wide for a page to read. *@
+<div class="@(IsWide ? "plain wide" : "plain")">
+    <header>
+        <span class="whose"><BrandMark />@(Centre ?? Product.Name)</span>
+        @Corner
+    </header>
+    <main>
+        @ChildContent
+    </main>
+</div>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>What stands across from the name, such as the choice of language.</summary>
+    [Parameter] public RenderFragment? Corner { get; set; }
+
+    [Parameter] public bool IsWide { get; set; }
+
+    /// <summary>The centre whose page it is, once it is known. Without one it is the product's own.</summary>
+    [Parameter] public string? Centre { get; set; }
+}

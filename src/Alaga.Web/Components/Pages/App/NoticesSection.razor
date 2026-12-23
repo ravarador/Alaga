@@ -19,10 +19,10 @@
         }
         else
         {
-            <ul class="notices">
+            <ul class="cards">
                 @foreach (var notice in shown.Standing)
                 {
-                    <li @key="notice.Id" data-testid="child-notice">
+                    <li @key="notice.Id" class="card" data-testid="child-notice">
                         <strong>@NoticeWords.WithDay(notice)</strong>
                         @if (NoticeWords.More(notice) is { } more)
                         {
@@ -66,69 +66,91 @@
         @if (shown.CanManage)
         {
             <h3>@L["Write down what the family told you"]</h3>
-            <div class="notice-form" data-testid="notice-form">
+            <div class="card" data-testid="notice-form">
                 <div class="radios" role="radiogroup" aria-label="@L["What it is about"]">
                     @foreach (var choice in Enum.GetValues<AttendanceNoticeKind>())
                     {
-                        <label><input type="radio" name="notice-kind" checked="@(kind == choice)" @onchange="() => Choose(choice, shown)" disabled="@busy" /> @Text(choice)</label>
+                        <label class="check"><input type="radio" name="notice-kind" checked="@(kind == choice)" @onchange="() => Choose(choice, shown)" disabled="@busy" /> @Text(choice)</label>
                     }
                 </div>
-                <label for="notice-first-day">@(kind == AttendanceNoticeKind.Away ? L["First day away"] : L["Day"])</label>
-                <input id="notice-first-day" type="date" value="@Day(firstDay)" @onchange="e => firstDay = ParseDay(e.Value)" disabled="@busy" />
+                <div class="field">
+                    <label for="notice-first-day">@(kind == AttendanceNoticeKind.Away ? L["First day away"] : L["Day"])</label>
+                    <input id="notice-first-day" type="date" value="@Day(firstDay)" @onchange="e => firstDay = ParseDay(e.Value)" disabled="@busy" />
+                </div>
                 @if (kind == AttendanceNoticeKind.Away)
                 {
-                    <label for="notice-last-day">@L["Last day away"] <span class="muted">@L["(only if it's more than one day)"]</span></label>
-                    <input id="notice-last-day" type="date" value="@Day(lastDay)" @onchange="e => lastDay = ParseDay(e.Value)" disabled="@busy" />
-                    <label for="notice-reason">@L["Why"]</label>
-                    <select id="notice-reason" value="@reason?.ToString()" @onchange="e => reason = Enum.TryParse<AwayReason>(e.Value?.ToString(), out var chosen) ? chosen : null" disabled="@busy">
-                        <option value="">@L["Choose a reason"]</option>
-                        @foreach (var option in Enum.GetValues<AwayReason>())
-                        {
-                            <option value="@option">@NoticeWords.Reason(option)</option>
-                        }
-                    </select>
+                    <div class="field">
+                        <label for="notice-last-day">@L["Last day away"] <span class="muted">@L["(only if it's more than one day)"]</span></label>
+                        <input id="notice-last-day" type="date" value="@Day(lastDay)" @onchange="e => lastDay = ParseDay(e.Value)" disabled="@busy" />
+                    </div>
+                    <div class="field">
+                        <label for="notice-reason">@L["Why"]</label>
+                        <select id="notice-reason" value="@reason?.ToString()" @onchange="e => reason = Enum.TryParse<AwayReason>(e.Value?.ToString(), out var chosen) ? chosen : null" disabled="@busy">
+                            <option value="">@L["Choose a reason"]</option>
+                            @foreach (var option in Enum.GetValues<AwayReason>())
+                            {
+                                <option value="@option">@NoticeWords.Reason(option)</option>
+                            }
+                        </select>
+                    </div>
                 }
                 else
                 {
                     @if (kind == AttendanceNoticeKind.Pickup)
                     {
                         <p class="muted">@L["To let someone who isn't on the pickup list pick {0} up on that day, enter their name and who they are. The tablet then asks for their photo ID.", shown.ChildName]</p>
-                        <label for="notice-person">@L["Who picks {0} up", shown.ChildName] <span class="muted">@L["(full name)"]</span></label>
-                        <input id="notice-person" value="@personName" @onchange="e => personName = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxNameLength" autocomplete="off" disabled="@busy" />
-                        <label for="notice-relationship">@L["Who they are to {0}, such as an aunt or a neighbour", shown.ChildName]</label>
-                        <input id="notice-relationship" value="@personRelationship" @onchange="e => personRelationship = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxRelationshipLength" autocomplete="off" disabled="@busy" />
-                        <label for="notice-phone">@L["Their phone number"] <span class="muted">@L["(optional)"]</span></label>
-                        <input id="notice-phone" type="tel" value="@personPhone" @onchange="e => personPhone = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxPhoneLength" autocomplete="off" disabled="@busy" />
+                        <div class="field">
+                            <label for="notice-person">@L["Who picks {0} up", shown.ChildName] <span class="muted">@L["(full name)"]</span></label>
+                            <input id="notice-person" value="@personName" @onchange="e => personName = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxNameLength" autocomplete="off" disabled="@busy" />
+                        </div>
+                        <div class="field">
+                            <label for="notice-relationship">@L["Who they are to {0}, such as an aunt or a neighbour", shown.ChildName]</label>
+                            <input id="notice-relationship" value="@personRelationship" @onchange="e => personRelationship = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxRelationshipLength" autocomplete="off" disabled="@busy" />
+                        </div>
+                        <div class="field">
+                            <label for="notice-phone">@L["Their phone number"] <span class="muted">@L["(optional)"]</span></label>
+                            <input id="notice-phone" type="tel" value="@personPhone" @onchange="e => personPhone = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxPhoneLength" autocomplete="off" disabled="@busy" />
+                        </div>
                     }
-                    <label for="notice-time">@TimeLabel</label>
-                    <input id="notice-time" type="time" value="@TimeText(at)" @onchange="e => at = ParseTime(e.Value)" disabled="@busy" />
+                    <div class="field">
+                        <label for="notice-time">@TimeLabel</label>
+                        <input id="notice-time" type="time" value="@TimeText(at)" @onchange="e => at = ParseTime(e.Value)" disabled="@busy" />
+                    </div>
                 }
                 @if (kind != AttendanceNoticeKind.NoAnswer)
                 {
-                    <label for="notice-who">@L["Who said so"]</label>
-                    <select id="notice-who" value="@who" @onchange="e => who = e.Value?.ToString()" disabled="@busy">
-                        <option value="">@L["Choose a person"]</option>
-                        @foreach (var person in shown.People)
-                        {
-                            <option value="@person">@person</option>
-                        }
-                        <option value="@SomeoneElse">@L["Someone else"]</option>
-                    </select>
+                    <div class="field">
+                        <label for="notice-who">@L["Who said so"]</label>
+                        <select id="notice-who" value="@who" @onchange="e => who = e.Value?.ToString()" disabled="@busy">
+                            <option value="">@L["Choose a person"]</option>
+                            @foreach (var person in shown.People)
+                            {
+                                <option value="@person">@person</option>
+                            }
+                            <option value="@SomeoneElse">@L["Someone else"]</option>
+                        </select>
+                    </div>
                     @if (who == SomeoneElse)
                     {
-                        <label for="notice-other">@L["Their full name"]</label>
-                        <input id="notice-other" value="@other" @onchange="e => other = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxNameLength" autocomplete="off" disabled="@busy" />
+                        <div class="field">
+                            <label for="notice-other">@L["Their full name"]</label>
+                            <input id="notice-other" value="@other" @onchange="e => other = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxNameLength" autocomplete="off" disabled="@busy" />
+                        </div>
                     }
-                    <label for="notice-how">@L["How they told you"]</label>
-                    <select id="notice-how" value="@how" @onchange="e => how = Enum.TryParse<HeardBy>(e.Value?.ToString(), out var chosen) ? chosen : how" disabled="@busy">
-                        @foreach (var option in Enum.GetValues<HeardBy>().Where(h => h != HeardBy.FamilyPage))
-                        {
-                            <option value="@option">@NoticeWords.How(option)</option>
-                        }
-                    </select>
+                    <div class="field">
+                        <label for="notice-how">@L["How they told you"]</label>
+                        <select id="notice-how" value="@how" @onchange="e => how = Enum.TryParse<HeardBy>(e.Value?.ToString(), out var chosen) ? chosen : how" disabled="@busy">
+                            @foreach (var option in Enum.GetValues<HeardBy>().Where(h => h != HeardBy.FamilyPage))
+                            {
+                                <option value="@option">@NoticeWords.How(option)</option>
+                            }
+                        </select>
+                    </div>
                 }
-                <label for="notice-note">@L["Anything else, for staff only (optional)"]</label>
-                <input id="notice-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxNoteLength" autocomplete="off" disabled="@busy" />
+                <div class="field">
+                    <label for="notice-note">@L["Anything else, for staff only (optional)"]</label>
+                    <input id="notice-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxNoteLength" autocomplete="off" disabled="@busy" />
+                </div>
                 <div class="actions">
                     <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Write it down"]</button>
                 </div>

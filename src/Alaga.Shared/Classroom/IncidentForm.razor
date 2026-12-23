@@ -8,7 +8,7 @@
    sends it and the form waits for the answer, keeping what was typed if it doesn't go. The report
    keeps one id while it is retried, so sending twice stores it once. *@
 
-<section class="incident-form" data-testid="incident-form" aria-label="@Words.Of("Incident report for {0}", Child.Name)">
+<section class="panel" data-testid="incident-form" aria-label="@Words.Of("Incident report for {0}", Child.Name)">
     <h4>@Words.Of("Incident report for {0}", Child.Name)</h4>
     @if (Logged.Count > 0)
     {
@@ -24,23 +24,35 @@
         </ul>
     }
 
-    <label for="@Id("time")">@Words.Of("When it happened")</label>
-    <input id="@Id("time")" type="time" value="@when" @onchange="e => when = e.Value?.ToString()" disabled="@busy" />
+    <div class="field">
+        <label for="@Id("time")">@Words.Of("When it happened")</label>
+        <input id="@Id("time")" type="time" value="@when" @onchange="e => when = e.Value?.ToString()" disabled="@busy" />
+    </div>
 
-    <label for="@Id("location")">@Words.Of("Where")</label>
-    <input id="@Id("location")" @bind="location" maxlength="@IncidentRules.MaxLocationLength" disabled="@busy" />
+    <div class="field">
+        <label for="@Id("location")">@Words.Of("Where")</label>
+        <input id="@Id("location")" @bind="location" maxlength="@IncidentRules.MaxLocationLength" disabled="@busy" />
+    </div>
 
-    <label for="@Id("what")">@Words.Of("What happened")</label>
-    <textarea id="@Id("what")" rows="3" @bind="whatHappened" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
+    <div class="field">
+        <label for="@Id("what")">@Words.Of("What happened")</label>
+        <textarea id="@Id("what")" rows="3" @bind="whatHappened" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
+    </div>
 
-    <label for="@Id("injury")">@Words.Of("Injury (leave empty if there was none)")</label>
-    <textarea id="@Id("injury")" rows="2" @bind="injury" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
+    <div class="field">
+        <label for="@Id("injury")">@Words.Of("Injury (leave empty if there was none)")</label>
+        <textarea id="@Id("injury")" rows="2" @bind="injury" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
+    </div>
 
-    <label for="@Id("first-aid")">@Words.Of("First aid given")</label>
-    <textarea id="@Id("first-aid")" rows="2" @bind="firstAid" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
+    <div class="field">
+        <label for="@Id("first-aid")">@Words.Of("First aid given")</label>
+        <textarea id="@Id("first-aid")" rows="2" @bind="firstAid" maxlength="@IncidentRules.MaxTextLength" disabled="@busy"></textarea>
+    </div>
 
-    <label for="@Id("told")">@Words.Of("Who at the centre was told (for example, the director)")</label>
-    <input id="@Id("told")" @bind="whoWasTold" maxlength="@IncidentRules.MaxWhoWasToldLength" disabled="@busy" />
+    <div class="field wide">
+        <label for="@Id("told")">@Words.Of("Who at the centre was told (for example, the director)")</label>
+        <input id="@Id("told")" @bind="whoWasTold" maxlength="@IncidentRules.MaxWhoWasToldLength" disabled="@busy" />
+    </div>
 
     @if (problem is not null)
     {

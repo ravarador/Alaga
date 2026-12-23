@@ -6,65 +6,75 @@
    with no connection, against the PINs kept on the tablet (steps 4, 5, 8 and 9). Unlocked, the room
    screen from the web tablet runs on the app's store; when the session ends it comes back here. *@
 
-<div class="app-shell">
-    @switch (screen)
-    {
-        case Screen.Starting:
+@switch (screen)
+{
+    case Screen.Starting:
+        <div class="lock">
             <p class="muted" data-testid="app-starting">@Words.Of("Starting…")</p>
-            break;
+        </div>
+        break;
 
-        case Screen.SignIn:
-            <main class="app-panel">
-                <h1>@Words.Of("Set up this tablet")</h1>
-                <p>@Words.Of("A director signs in once to register this tablet for a centre. Staff then unlock it with their PIN.")</p>
-                @if (notice is not null)
-                {
-                    <p class="notice" role="status" data-testid="setup-notice">@notice</p>
-                }
-                @if (error is not null)
-                {
-                    <p class="error" role="alert" data-testid="setup-error">@error</p>
-                }
-                <form @onsubmit="SignInAsync" novalidate>
+    case Screen.SignIn:
+        <PlainPage>
+            <h1>@Words.Of("Set up this tablet")</h1>
+            <p>@Words.Of("A director signs in once to register this tablet for a centre. Staff then unlock it with their PIN.")</p>
+            @if (notice is not null)
+            {
+                <p class="notice" role="status" data-testid="setup-notice">@notice</p>
+            }
+            @if (error is not null)
+            {
+                <p class="error" role="alert" data-testid="setup-error">@error</p>
+            }
+            <form @onsubmit="SignInAsync" novalidate>
+                <div class="field">
                     <label for="site">@Words.Of("Website address")</label>
                     <input id="site" type="url" inputmode="url" autocomplete="url" placeholder="https://" @bind="siteText" />
+                </div>
+                <div class="field">
                     <label for="email">@Words.Of("Your email")</label>
                     <input id="email" type="email" autocomplete="username" @bind="email" />
+                </div>
+                <div class="field">
                     <label for="password">@Words.Of("Password")</label>
                     <input id="password" type="password" autocomplete="current-password" @bind="password" />
-                    <button type="submit" disabled="@busy">@Words.Of("Sign in")</button>
-                </form>
-            </main>
-            break;
+                </div>
+                <button type="submit" disabled="@busy">@Words.Of("Sign in")</button>
+            </form>
+        </PlainPage>
+        break;
 
-        case Screen.Register:
-            <main class="app-panel">
-                <h1>@Words.Of("Register this tablet")</h1>
-                @if (error is not null)
-                {
-                    <p class="error" role="alert" data-testid="setup-error">@error</p>
-                }
-                <form @onsubmit="RegisterAsync" novalidate>
-                    <fieldset class="choices">
-                        <legend>@Words.Of("Which centre is it for?")</legend>
-                        @foreach (var centre in centres)
-                        {
-                            <label class="choice">
-                                <input type="radio" name="centre" value="@centre.Id" checked="@(centre.Id == centreId)" @onchange="() => centreId = centre.Id" />
-                                @centre.Name
-                            </label>
-                        }
-                    </fieldset>
+    case Screen.Register:
+        <PlainPage>
+            <h1>@Words.Of("Register this tablet")</h1>
+            @if (error is not null)
+            {
+                <p class="error" role="alert" data-testid="setup-error">@error</p>
+            }
+            <form @onsubmit="RegisterAsync" novalidate>
+                <fieldset>
+                    <legend>@Words.Of("Which centre is it for?")</legend>
+                    @foreach (var centre in centres)
+                    {
+                        <label class="choice check">
+                            <input type="radio" name="centre" value="@centre.Id" checked="@(centre.Id == centreId)" @onchange="() => centreId = centre.Id" />
+                            @centre.Name
+                        </label>
+                    }
+                </fieldset>
+                <div class="field">
                     <label for="tablet-name">@Words.Of("Name for this tablet")</label>
                     <input id="tablet-name" type="text" placeholder="@Words.Of("For example, Busy Bees tablet")" @bind="tabletName" />
-                    <button type="submit" disabled="@busy">@Words.Of("Register this tablet")</button>
-                    <button type="button" class="secondary" @onclick="StartOver">@Words.Of("Back")</button>
-                </form>
-            </main>
-            break;
+                </div>
+                <button type="submit" disabled="@busy">@Words.Of("Register this tablet")</button>
+                <button type="button" class="secondary" @onclick="StartOver">@Words.Of("Back")</button>
+            </form>
+        </PlainPage>
+        break;
 
-        case Screen.Locked:
-            <main class="app-panel">
+    case Screen.Locked:
+        <div class="lock">
+            <main>
                 <h1 data-testid="tablet-name">@(lockScreen?.TabletName ?? Words.Of("Classroom tablet"))</h1>
                 @if (lockScreen?.CentreName is { } centreName)
                 {
@@ -76,7 +86,7 @@
                 }
                 @if (lockScreen is { State: LockScreenState.Offline, Message: { } offline })
                 {
-                    <p class="notice offline" role="status" data-testid="lock-offline">@offline</p>
+                    <p class="warning" role="status" data-testid="lock-offline">@offline</p>
                 }
                 @if (error is not null)
                 {
@@ -99,56 +109,63 @@
                 else
                 {
                     <form @onsubmit="UnlockAsync" novalidate>
-                        <fieldset class="choices">
+                        <fieldset class="faces">
                             <legend>@Words.Of("Who are you?")</legend>
                             @foreach (var person in lockScreen.Staff)
                             {
-                                <label class="choice">
+                                <label class="face choice">
                                     <input type="radio" name="who" value="@person.Id" checked="@(person.Id == chosen)" @onchange="() => chosen = person.Id" />
-                                    @person.Name
+                                    <span data-initials="@Avatar.InitialsOf(person.Name)">@person.Name</span>
                                 </label>
                             }
                         </fieldset>
-                        <label for="pin">@Words.Of("Your PIN")</label>
-                        <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="6" @bind="pin" />
+                        <div class="field">
+                            <label for="pin">@Words.Of("Your PIN")</label>
+                            <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="6" @bind="pin" />
+                        </div>
                         <button type="submit" disabled="@busy">@Words.Of("Unlock")</button>
                     </form>
-                    @if (lockScreen.State == LockScreenState.Offline)
-                    {
-                        <button type="button" class="secondary" @onclick="LoadLockScreenAsync" disabled="@busy">@Words.Of("Check the connection again")</button>
-                    }
                 }
+                @if (lockScreen is { ParentsCheckIn: true } or { State: LockScreenState.Offline, Staff.Count: > 0 })
+                {
+                    <div class="actions">
+                        @if (lockScreen is { State: LockScreenState.Offline, Staff.Count: > 0 })
+                        {
+                            <button type="button" class="secondary" @onclick="LoadLockScreenAsync" disabled="@busy">@Words.Of("Check the connection again")</button>
+                        }
+                        @if (lockScreen.ParentsCheckIn)
+                        {
+                            <button type="button" class="secondary" @onclick="OpenDoor" data-testid="open-door">@Words.Of("Parents: check in or out")</button>
+                        }
+                    </div>
+                }
+            </main>
+        </div>
+        break;
+
+    case Screen.Door:
+        <AppDoor Tablet="Device.Tablet!" OnClosed="CloseDoorAsync" />
+        break;
+
+    case Screen.Unlocked:
+        <div class="tablet">
+            <header class="tablet-bar">
+                <div>
+                    <h1 data-testid="unlocked-as">@unlockedAs</h1>
+                    <p class="muted" data-testid="unlocked-on">@lockScreen?.TabletName · @lockScreen?.CentreName</p>
+                </div>
                 @if (lockScreen is { ParentsCheckIn: true })
                 {
                     <button type="button" class="secondary" @onclick="OpenDoor" data-testid="open-door">@Words.Of("Parents: check in or out")</button>
                 }
-            </main>
-            break;
-
-        case Screen.Door:
-            <AppDoor Tablet="Device.Tablet!" OnClosed="CloseDoorAsync" />
-            break;
-
-        case Screen.Unlocked:
-            <header class="app-header">
-                <div>
-                    <h1 data-testid="unlocked-as">@unlockedAs</h1>
-                    <p data-testid="unlocked-on">@lockScreen?.TabletName · @lockScreen?.CentreName</p>
-                </div>
-                <div class="app-buttons">
-                    @if (lockScreen is { ParentsCheckIn: true })
-                    {
-                        <button type="button" class="secondary" @onclick="OpenDoor" data-testid="open-door">@Words.Of("Parents: check in or out")</button>
-                    }
-                    <button type="button" @onclick="LockAsync" data-testid="lock">@Words.Of("Lock")</button>
-                </div>
+                <button type="button" class="secondary" @onclick="LockAsync" data-testid="lock">@Words.Of("Lock")</button>
             </header>
-            <main class="app-room">
+            <main>
                 <RoomScreen OnLocked="LockedAsync" />
             </main>
-            break;
-    }
-</div>
+        </div>
+        break;
+}
 
 @code {
     private enum Screen

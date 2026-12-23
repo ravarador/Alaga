@@ -1,117 +1,15 @@
-/* Gaps in the plan, task 6. */
-.back {
+.card {
+    max-width: 48rem;
     margin: 0 0 1rem;
-}
-
-.plan {
-    max-width: 36rem;
-    margin: 0 0 1rem;
-    padding: 0.7rem 0.9rem;
-    border: 1px solid #d0d7de;
-    border-left: 4px solid #0f5e5a;
-    border-radius: 8px;
-}
-
-.plan p {
-    margin: 0.35rem 0;
 }
 
 .for {
+    margin-bottom: 0.25rem;
     font-weight: 600;
 }
 
-dl {
-    display: grid;
-    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
-    gap: 0.4rem 1rem;
-    margin: 0.6rem 0;
-}
-
-dt {
-    font-weight: 600;
-    color: #59636e;
-}
-
-dd {
-    margin: 0;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-}
-
-/* On a phone, each heading over its text. */
-@media (max-width: 34rem) {
-    dl {
-        display: block;
-    }
-
-    dd {
-        margin-bottom: 0.6rem;
-    }
-}
-
-section p {
-    max-width: 36rem;
-}
-
-.agree {
-    display: grid;
-    gap: 0.5rem;
-    max-width: 36rem;
-    margin-top: 0.75rem;
-}
-
-.agree label {
-    font-weight: 600;
-}
-
-.agree .statement {
-    margin: 0;
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #f6f8fa;
-}
-
-.agree input {
-    font: inherit;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
-    min-width: 0;
-}
-
-button {
-    justify-self: start;
-    font: inherit;
-    font-weight: 600;
-    padding: 0.55rem 1rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-.muted {
-    color: #59636e;
-}
-
-.notice,
-.to-do {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 36rem;
-}
-
-.to-do {
-    background: #fff8c5;
-}
-
-.error {
-    margin: 0;
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-    max-width: 36rem;
+.statement {
+    padding: 0.8rem 1rem;
+    border-radius: var(--round-note);
+    background: var(--soft);
 }

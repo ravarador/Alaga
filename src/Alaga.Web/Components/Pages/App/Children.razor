@@ -42,7 +42,7 @@ else
             @if (needed > 0)
             {
                 @* Milestone 2.6, task 3: O. Reg. 137/15, s. 35. *@
-                <p class="immunization-summary" role="note" data-testid="immunization-summary">
+                <p class="error" role="note" data-testid="immunization-summary">
                     @(needed == 1 ? L["1 child needs an immunization record or exemption now: see \"No immunization record\" and \"Immunization record overdue\" below."] : L["{0} children need an immunization record or exemption now: see \"No immunization record\" and \"Immunization record overdue\" below.", needed])
                 </p>
             }
@@ -53,26 +53,28 @@ else
             @foreach (var room in centre.Rooms.Where(r => r.Children.Count > 0))
             {
                 <section class="room" data-testid="room-children">
-                    <h3>@room.Name <span class="count">(@room.Children.Count)</span></h3>
+                    <h3>@room.Name <span class="muted">(@room.Children.Count)</span></h3>
                     <ul class="children">
                         @foreach (var child in room.Children)
                         {
                             <li data-testid="child">
                                 <Avatar Name="@child.DisplayName" PhotoUrl="@child.PhotoUrl" />
-                                <a href="@($"app/children/{child.Id}")" data-testid="child-link">@child.DisplayName</a>
-                                <span class="age">@child.AgeText</span>
-                                <HealthBadges Badges="child.Badges" />
-                                <PickupFlags Names="child.MayNotPickUp" />
-                                <NoPhotosFlag Show="child.NoPhotos" />
-                                @if (child.NeedsPlan)
-                                {
-                                    @* Gaps in the plan, task 6. *@
-                                    <a class="immunization-flag" href="@Alaga.Web.IndividualPlans.IndividualPlanService.PathOf(child.Id)" data-testid="plan-flag">@L["No plan for a severe alert"]</a>
-                                }
-                                @if (child.Immunization?.Flag is { } flag)
-                                {
-                                    <span class="immunization-flag @(child.Immunization.Alert is ImmunizationAlert.DueSoon ? "soon" : "")" data-testid="immunization-flag" role="note">@flag</span>
-                                }
+                                <div>
+                                    <a href="@($"app/children/{child.Id}")" data-testid="child-link">@child.DisplayName</a>
+                                    <span class="muted">@child.AgeText</span>
+                                    <HealthBadges Badges="child.Badges" />
+                                    <PickupFlags Names="child.MayNotPickUp" />
+                                    <NoPhotosFlag Show="child.NoPhotos" />
+                                    @if (child.NeedsPlan)
+                                    {
+                                        @* Gaps in the plan, task 6. *@
+                                        <a class="chip bad" href="@Alaga.Web.IndividualPlans.IndividualPlanService.PathOf(child.Id)" data-testid="plan-flag">@L["No plan for a severe alert"]</a>
+                                    }
+                                    @if (child.Immunization?.Flag is { } flag)
+                                    {
+                                        <span class="chip @(child.Immunization.Alert is ImmunizationAlert.DueSoon ? "warn" : "bad")" data-testid="immunization-flag" role="note">@flag</span>
+                                    }
+                                </div>
                             </li>
                         }
                     </ul>
@@ -83,7 +85,7 @@ else
 
     @if (manageable.Count > 0)
     {
-        <section class="child-form">
+        <section class="card">
             <h2>@L["Add a child"]</h2>
             <p><a href="app/children/import" data-testid="import-link">@L["Import children from a spreadsheet"]</a></p>
             @if (error is not null)
@@ -95,41 +97,55 @@ else
 
                 @if (manageable.Count > 1)
                 {
-                    <label for="child-centre">@L["Centre"]</label>
-                    <InputSelect id="child-centre" Value="Input.CentreId" ValueChanged="(Guid id) => ChooseCentre(id)" ValueExpression="() => Input.CentreId">
-                        @foreach (var centre in manageable)
-                        {
-                            <option value="@centre.CentreId">@centre.CentreName</option>
-                        }
-                    </InputSelect>
+                    <div class="field">
+                        <label for="child-centre">@L["Centre"]</label>
+                        <InputSelect id="child-centre" Value="Input.CentreId" ValueChanged="(Guid id) => ChooseCentre(id)" ValueExpression="() => Input.CentreId">
+                            @foreach (var centre in manageable)
+                            {
+                                <option value="@centre.CentreId">@centre.CentreName</option>
+                            }
+                        </InputSelect>
+                    </div>
                 }
 
-                <label for="child-room">@L["Room"]</label>
-                <InputSelect id="child-room" @bind-Value="Input.RoomId">
-                    <option value="">@L["No room yet"]</option>
-                    @foreach (var room in RoomsOfChosenCentre)
-                    {
-                        <option value="@room.Id">@room.Name</option>
-                    }
-                </InputSelect>
+                <div class="field">
+                    <label for="child-room">@L["Room"]</label>
+                    <InputSelect id="child-room" @bind-Value="Input.RoomId">
+                        <option value="">@L["No room yet"]</option>
+                        @foreach (var room in RoomsOfChosenCentre)
+                        {
+                            <option value="@room.Id">@room.Name</option>
+                        }
+                    </InputSelect>
+                </div>
 
-                <label for="child-first-name">@L["First name"]</label>
-                <InputText id="child-first-name" @bind-Value="Input.FirstName" autocomplete="off" />
-                <ValidationMessage For="() => Input.FirstName" />
+                <div class="field">
+                    <label for="child-first-name">@L["First name"]</label>
+                    <InputText id="child-first-name" @bind-Value="Input.FirstName" autocomplete="off" />
+                    <ValidationMessage For="() => Input.FirstName" />
+                </div>
 
-                <label for="child-last-name">@L["Last name"]</label>
-                <InputText id="child-last-name" @bind-Value="Input.LastName" autocomplete="off" />
-                <ValidationMessage For="() => Input.LastName" />
+                <div class="field">
+                    <label for="child-last-name">@L["Last name"]</label>
+                    <InputText id="child-last-name" @bind-Value="Input.LastName" autocomplete="off" />
+                    <ValidationMessage For="() => Input.LastName" />
+                </div>
 
-                <label for="child-preferred-name">@L["Goes by"] <span class="optional">@L["(optional)"]</span></label>
-                <InputText id="child-preferred-name" @bind-Value="Input.PreferredName" autocomplete="off" />
+                <div class="field">
+                    <label for="child-preferred-name">@L["Goes by"] <span class="optional">@L["(optional)"]</span></label>
+                    <InputText id="child-preferred-name" @bind-Value="Input.PreferredName" autocomplete="off" />
+                </div>
 
-                <label for="child-dob">@L["Date of birth"]</label>
-                <InputDate id="child-dob" @bind-Value="Input.DateOfBirth" />
-                <ValidationMessage For="() => Input.DateOfBirth" />
+                <div class="field">
+                    <label for="child-dob">@L["Date of birth"]</label>
+                    <InputDate id="child-dob" @bind-Value="Input.DateOfBirth" />
+                    <ValidationMessage For="() => Input.DateOfBirth" />
+                </div>
 
-                <label for="child-start">@L["First day"] <span class="optional">@L["(optional)"]</span></label>
-                <InputDate id="child-start" @bind-Value="Input.StartDate" />
+                <div class="field">
+                    <label for="child-start">@L["First day"] <span class="optional">@L["(optional)"]</span></label>
+                    <InputDate id="child-start" @bind-Value="Input.StartDate" />
+                </div>
 
                 <div class="actions">
                     <button type="submit" disabled="@busy">@L["Add child"]</button>

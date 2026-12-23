@@ -1,14 +1,6 @@
-/* Milestone 3.4, task 4: the time clock in the tablet's header. */
+/* Milestone 3.4, task 4: the time clock in the bar over the room, in one row with what stands beside it. */
 .time-clock {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-}
-
-.clock-state {
-    margin: 0;
-    font-weight: 600;
+    display: contents;
 }
 
 .clock-buttons {
@@ -17,17 +9,18 @@
     gap: 0.5rem;
 }
 
-.clock-buttons button {
-    min-height: 2.75rem;
-    padding: 0.4rem 1rem;
-    font-size: 1rem;
+.clock-state {
+    margin-right: 0.375rem;
+    color: var(--sub);
+    font-size: 0.95rem;
+    font-weight: 600;
 }
 
+/* What was just done, on a line of its own. */
 .clock-message {
-    margin: 0;
-    color: #1a7f37;
-}
-
-.time-clock details {
-    font-size: 0.9rem;
+    flex: 1 1 100%;
+    order: 1;
+    color: var(--ok);
+    font-size: 0.95rem;
+    font-weight: 600;
 }

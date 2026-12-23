@@ -30,7 +30,7 @@
         <ul data-testid="claim-person-notes">
             @foreach (var note in Notes)
             {
-                <li class="@(note.ToCheck ? "to-check" : null)">@note.Text</li>
+                <li class="@(note.ToCheck ? "amber" : null)">@note.Text</li>
             }
         </ul>
     }
@@ -97,43 +97,51 @@
     @if (ByHand.Count > 0)
     {
         <h4>@L["Added by hand"]</h4>
-        <ul data-testid="claim-by-hand">
+        <ul class="rows" data-testid="claim-by-hand">
             @foreach (var entry in ByHand)
             {
                 <li @key="entry.Id" data-testid="claim-by-hand-entry">
-                    @EntryText(entry)
-                    <span class="muted">@L["Recorded by {0} on {1}.", entry.RecordedByName, ClaimCalendar.Day(TimesheetRules.LocalDay(entry.RecordedAtUtc, CentreTime.Zone(Sheet.TimeZoneId)))]</span>
+                    <span>
+                        @EntryText(entry)
+                        <span class="muted">@L["Recorded by {0} on {1}.", entry.RecordedByName, ClaimCalendar.Day(TimesheetRules.LocalDay(entry.RecordedAtUtc, CentreTime.Zone(Sheet.TimeZoneId)))]</span>
+                    </span>
                     <ConfirmRemove What="@EntryText(entry)" OnConfirmed="() => TakeBackAsync(entry)" />
                 </li>
             }
         </ul>
     }
 
-    <fieldset data-testid="claim-hours-form">
-        <legend>@L["Add hours or take them off by hand"]</legend>
+    <section aria-labelledby="claim-hours-heading" class="card" data-testid="claim-hours-form">
+        <h4 id="claim-hours-heading">@L["Add hours or take them off by hand"]</h4>
         <p class="optional">
             @(Child is not null
                 ? L["For a check-in or check-out that was missed: Alaga doesn't guess it."]
                 : L["For hours the time clock can't tell apart, such as a paid staff meeting outside opening hours (add it) or a training day (take it off)."])
         </p>
-        <label for="claim-sign">@L["Add or take off"]</label>
-        <select id="claim-sign" value="@(takesOff ? "off" : "add")" @onchange="@(e => takesOff = e.Value?.ToString() == "off")" disabled="@busy">
-            <option value="add">@L["Add"]</option>
-            <option value="off">@L["Take off"]</option>
-        </select>
-        <label for="claim-hours">@L["Hours"]</label>
-        <input id="claim-hours" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(hours)" @onchange="e => hours = ParseNumber(e.Value)" disabled="@busy" />
+        <div class="field">
+            <label for="claim-sign">@L["Add or take off"]</label>
+            <select id="claim-sign" value="@(takesOff ? "off" : "add")" @onchange="@(e => takesOff = e.Value?.ToString() == "off")" disabled="@busy">
+                <option value="add">@L["Add"]</option>
+                <option value="off">@L["Take off"]</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="claim-hours">@L["Hours"]</label>
+            <input id="claim-hours" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(hours)" @onchange="e => hours = ParseNumber(e.Value)" disabled="@busy" />
+        </div>
         @if (Child is null)
         {
-            <label for="claim-kind">@L["Kind of hours"]</label>
-            <select id="claim-kind" value="@kind" @onchange="e => kind = Enum.TryParse<ClaimHoursKind>(e.Value?.ToString(), out var k) ? k : kind" disabled="@busy">
-                @foreach (var option in Kinds)
-                {
-                    <option value="@option">@MonthlyClaimRules.Describe(option)</option>
-                }
-            </select>
+            <div class="field">
+                <label for="claim-kind">@L["Kind of hours"]</label>
+                <select id="claim-kind" value="@kind" @onchange="e => kind = Enum.TryParse<ClaimHoursKind>(e.Value?.ToString(), out var k) ? k : kind" disabled="@busy">
+                    @foreach (var option in Kinds)
+                    {
+                        <option value="@option">@MonthlyClaimRules.Describe(option)</option>
+                    }
+                </select>
+            </div>
         }
-        <div class="why">
+        <div class="field wide">
             <label for="claim-reason">@L["Why"]</label>
             <input id="claim-reason" type="text" maxlength="@ClaimHours.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
         </div>
@@ -143,7 +151,7 @@
             <p class="optional" data-testid="claim-vacation-rule">@L["Vacation counts only while the centre is open with children in care, and up to 120 hours a calendar year."]</p>
         }
         @Problems(hoursProblems, "claim-hours-problems")
-    </fieldset>
+    </section>
 
     @if (Educator is not null)
     {
@@ -167,17 +175,21 @@
                 }
             </ul>
         }
-        <fieldset data-testid="claim-wage-form">
-            <legend>@L["Record a wage"]</legend>
+        <section aria-labelledby="claim-wage-heading" class="card" data-testid="claim-wage-form">
+            <h4 id="claim-wage-heading">@L["Record a wage"]</h4>
             <p class="optional">@L["What you pay them, before the province's top-up. For a salary, enter what it comes to an hour. To correct a wage, record it again from the same day."]</p>
-            <label for="claim-wage">@L["Dollars an hour"]</label>
-            <input id="claim-wage" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(rate)" @onchange="e => rate = ParseNumber(e.Value)" disabled="@busy" />
-            <label for="claim-wage-from">@L["From"]</label>
-            <input id="claim-wage-from" type="date" value="@DayText(startsOn)" @onchange="e => startsOn = ParseDay(e.Value)" disabled="@busy" />
+            <div class="field">
+                <label for="claim-wage">@L["Dollars an hour"]</label>
+                <input id="claim-wage" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(rate)" @onchange="e => rate = ParseNumber(e.Value)" disabled="@busy" />
+            </div>
+            <div class="field">
+                <label for="claim-wage-from">@L["From"]</label>
+                <input id="claim-wage-from" type="date" value="@DayText(startsOn)" @onchange="e => startsOn = ParseDay(e.Value)" disabled="@busy" />
+            </div>
             <label class="check"><input id="claim-wage-salary" type="checkbox" checked="@salaried" @onchange="e => salaried = e.Value is true" disabled="@busy" /> @L["On a salary, so paid vacation can be claimed"]</label>
             <button type="button" @onclick="RecordWageAsync" disabled="@busy">@L["Record the wage"]</button>
             @Problems(wageProblems, "claim-wage-problems")
-        </fieldset>
+        </section>
     }
 </section>
 

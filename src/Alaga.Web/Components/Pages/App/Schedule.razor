@@ -26,21 +26,23 @@ else
 {
     @if (centres.Count > 1)
     {
-        <div class="schedule-controls">
-            <label for="schedule-centre">@L["Centre"]</label>
-            <select id="schedule-centre" value="@centreId" @onchange="e => ChooseCentreAsync(e.Value?.ToString())" disabled="@busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+        <div class="controls">
+            <div class="field">
+                <label for="schedule-centre">@L["Centre"]</label>
+                <select id="schedule-centre" value="@centreId" @onchange="e => ChooseCentreAsync(e.Value?.ToString())" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
 
     @if (onTheClock is not null)
     {
         @* Task 4: who is on the time clock now, from the tablets. *@
-        <section class="on-the-clock" aria-labelledby="on-the-clock-heading" data-testid="schedule-on-the-clock">
+        <section class="card on-the-clock" aria-labelledby="on-the-clock-heading" data-testid="schedule-on-the-clock">
             <h2 id="on-the-clock-heading">@L["On the clock now"]</h2>
             @if (onTheClock.Staff.Count == 0)
             {
@@ -64,7 +66,7 @@ else
     {
         <section aria-labelledby="schedule-heading" data-testid="schedule-week">
             <h2 id="schedule-heading" data-testid="schedule-heading">@week.CentreName@L[":"] @PlannerRules.WeekOf(week.Monday)</h2>
-            <div class="schedule-weeks">
+            <div class="controls">
                 <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Monday.AddDays(-7))" disabled="@busy">@L["← Week before"]</button>
                 <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Today)" disabled="@busy">@L["This week"]</button>
                 <button type="button" class="secondary" @onclick="() => ChooseWeekAsync(week.Today.AddDays(7))" disabled="@busy">@L["Next week"]</button>
@@ -120,15 +122,15 @@ else
                                                     <span data-testid="schedule-shift-text">@shift.Text</span>
                                                     @if (left)
                                                     {
-                                                        <span class="gap-flag" data-testid="schedule-gap">@L["Gap: after their last day"]</span>
+                                                        <span class="red" data-testid="schedule-gap">@L["Gap: after their last day"]</span>
                                                     }
                                                     else if (notStarted)
                                                     {
-                                                        <span class="gap-flag" data-testid="schedule-gap">@L["Gap: before their first day"]</span>
+                                                        <span class="red" data-testid="schedule-gap">@L["Gap: before their first day"]</span>
                                                     }
                                                     else if (off)
                                                     {
-                                                        <span class="gap-flag" data-testid="schedule-gap">@L["Gap: on time off"]</span>
+                                                        <span class="red" data-testid="schedule-gap">@L["Gap: on time off"]</span>
                                                     }
                                                     @if (day >= week.Today)
                                                     {
@@ -146,7 +148,7 @@ else
                     </table>
                 </div>
 
-                <section class="schedule-time-off" aria-labelledby="schedule-time-off-heading" data-testid="schedule-time-off-requests">
+                <section class="card" aria-labelledby="schedule-time-off-heading" data-testid="schedule-time-off-requests">
                     @* Task 5: requests from the tablets, decided once, and the approved time off this week. *@
                     <h3 id="schedule-time-off-heading">@L["Time off"]</h3>
                     @if (week.Waiting.Count == 0)
@@ -155,19 +157,23 @@ else
                     }
                     else
                     {
-                        <ul>
+                        <ul class="rows">
                             @foreach (var request in week.Waiting)
                             {
                                 <li data-testid="schedule-request">
-                                    <span data-testid="schedule-request-text">@request.StaffName@L[":"] @request.Days</span>
-                                    @if (request.Note is { } note)
-                                    {
-                                        <span class="muted"> ("@note")</span>
-                                    }
-                                    <button type="button" @onclick="() => DecideAsync(request, approve: true)" disabled="@busy"
-                                            aria-label="@L["Approve {0}'s time off, {1}", request.StaffName, request.Days]">@L["Approve"]</button>
-                                    <button type="button" class="secondary" @onclick="() => DecideAsync(request, approve: false)" disabled="@busy"
-                                            aria-label="@L["Decline {0}'s time off, {1}", request.StaffName, request.Days]">@L["Decline"]</button>
+                                    <span>
+                                        <span data-testid="schedule-request-text">@request.StaffName@L[":"] @request.Days</span>
+                                        @if (request.Note is { } note)
+                                        {
+                                            <span class="muted"> ("@note")</span>
+                                        }
+                                    </span>
+                                    <span class="actions">
+                                        <button type="button" @onclick="() => DecideAsync(request, approve: true)" disabled="@busy"
+                                                aria-label="@L["Approve {0}'s time off, {1}", request.StaffName, request.Days]">@L["Approve"]</button>
+                                        <button type="button" class="secondary" @onclick="() => DecideAsync(request, approve: false)" disabled="@busy"
+                                                aria-label="@L["Decline {0}'s time off, {1}", request.StaffName, request.Days]">@L["Decline"]</button>
+                                    </span>
                                 </li>
                             }
                         </ul>
@@ -187,7 +193,7 @@ else
                     }
                     @if (gaps.Count > 0)
                     {
-                        <p class="gap-summary" data-testid="schedule-gaps">
+                        <p class="red" data-testid="schedule-gaps">
                             @{
                                 var gapList = string.Join("; ", gaps.Select(g => $"{week.Staff.First(m => m.Id == g.StaffId).FullName}, {PlannerRules.Day(g.Day)}"));
                             }
@@ -202,7 +208,7 @@ else
                     @if (away.Count > 0)
                     {
                         @* QA BUG-005. *@
-                        <p class="gap-summary" data-testid="schedule-away">
+                        <p class="red" data-testid="schedule-away">
                             @{
                                 var awayList = string.Join("; ", away.Select(g => $"{week.Staff.First(m => m.Id == g.StaffId).FullName}, {PlannerRules.Day(g.Day)}"));
                             }
@@ -213,7 +219,7 @@ else
                     }
                 </section>
 
-                <section class="schedule-check" aria-labelledby="schedule-check-heading" data-testid="schedule-check">
+                <section aria-labelledby="schedule-check-heading" data-testid="schedule-check">
                     <h3 id="schedule-check-heading">@L["Ratio check"]</h3>
                     @{
                         var breaches = week.Checks
@@ -227,11 +233,11 @@ else
                     }
                     else if (breaches.Count == 0)
                     {
-                        <p data-testid="schedule-check-summary">@L["No hour this week breaks a ratio with the shifts planned and the children's usual weeks."]</p>
+                        <p class="green" data-testid="schedule-check-summary">@L["No hour this week breaks a ratio with the shifts planned and the children's usual weeks."]</p>
                     }
                     else
                     {
-                        <p class="breach-summary" role="note" data-testid="schedule-check-summary">@(breaches.Count == 1 ? L["1 hour this week breaks a ratio with the shifts planned:"] : L["{0} hours this week break a ratio with the shifts planned:", breaches.Count])</p>
+                        <p class="red" role="note" data-testid="schedule-check-summary">@(breaches.Count == 1 ? L["1 hour this week breaks a ratio with the shifts planned:"] : L["{0} hours this week break a ratio with the shifts planned:", breaches.Count])</p>
                         <ul data-testid="schedule-check-problems">
                             @foreach (var breach in breaches)
                             {
@@ -250,7 +256,7 @@ else
                     @if (week.Checks.Count > 0)
                     {
                         var shown = week.Checks.FirstOrDefault(c => c.Day == checkDay) ?? week.Checks[0];
-                        <div class="schedule-days" role="group" aria-label="@L["Day to check"]">
+                        <div class="controls" role="group" aria-label="@L["Day to check"]">
                             @foreach (var check in week.Checks)
                             {
                                 <button type="button" class="@(check.Day == shown.Day ? "" : "secondary")" aria-pressed="@(check.Day == shown.Day ? "true" : "false")"
@@ -302,7 +308,7 @@ else
                 @if (week.Checks.Any(c => c.Staffing.Count > 0))
                 {
                     @* Alberta plan, task 7: the people who have to be on duty, beyond the ratios. *@
-                    <section class="schedule-check" aria-labelledby="schedule-duty-heading" data-testid="schedule-duty">
+                    <section aria-labelledby="schedule-duty-heading" data-testid="schedule-duty">
                         <h3 id="schedule-duty-heading">@L["Who must be on duty"]</h3>
                         @{
                             var missing = week.Checks.SelectMany(c => c.StaffingGaps.Select(g => (c.Day, Gap: g))).ToList();
@@ -310,11 +316,11 @@ else
                         }
                         @if (missing.Count == 0)
                         {
-                            <p data-testid="schedule-duty-summary">@L["With the shifts planned and the children's usual weeks, everyone who must be on duty is there."]</p>
+                            <p class="green" data-testid="schedule-duty-summary">@L["With the shifts planned and the children's usual weeks, everyone who must be on duty is there."]</p>
                         }
                         else
                         {
-                            <p class="breach-summary" role="note" data-testid="schedule-duty-summary">@L["At these times, someone who must be on duty isn't scheduled:"]</p>
+                            <p class="red" role="note" data-testid="schedule-duty-summary">@L["At these times, someone who must be on duty isn't scheduled:"]</p>
                             <ul data-testid="schedule-duty-gaps">
                                 @foreach (var (missingDay, gap) in missing)
                                 {
@@ -327,7 +333,7 @@ else
                                 <caption>@PlannerRules.Day(dutyDay.Day)</caption>
                                 <thead>
                                     <tr>
-                                        <th scope="col">@L["Rule"]</th>
+                                        <th scope="col" class="words">@L["Rule"]</th>
                                         @foreach (var hour in dutyDay.Premises)
                                         {
                                             <th scope="col">@hour.Label</th>
@@ -362,38 +368,50 @@ else
                     </section>
                 }
 
-                <h3>@L["Add a shift"]</h3>
-                <div class="schedule-form" data-testid="schedule-form">
-                    <label for="schedule-staff">@L["Who"]</label>
-                    <select id="schedule-staff" value="@staffId" @onchange="e => staffId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@busy">
-                        <option value="">@L["Choose…"]</option>
-                        @foreach (var member in week.Staff)
-                        {
-                            <option value="@member.Id">@member.FullName</option>
-                        }
-                    </select>
-                    <label for="schedule-day">@L["Day"]</label>
-                    <select id="schedule-day" value="@DayText(day)" @onchange="e => day = DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null" disabled="@busy">
-                        <option value="">@L["Choose…"]</option>
-                        @foreach (var option in week.Days.Where(d => d >= week.Today))
-                        {
-                            <option value="@DayText(option)">@PlannerRules.Day(option)</option>
-                        }
-                    </select>
-                    <label for="schedule-room">@L["Room"]</label>
-                    <select id="schedule-room" value="@(roomId?.ToString() ?? "")" @onchange="e => roomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@busy">
-                        <option value="">@L["No room (doesn't count toward a room's ratio)"]</option>
-                        @foreach (var room in week.Rooms)
-                        {
-                            <option value="@room.Id">@room.Name</option>
-                        }
-                    </select>
-                    <label for="schedule-starts">@L["Starts"]</label>
-                    <input id="schedule-starts" type="time" value="@TimeText(startsAt)" @onchange="e => startsAt = ParseTime(e.Value)" disabled="@busy" />
-                    <label for="schedule-ends">@L["Ends"]</label>
-                    <input id="schedule-ends" type="time" value="@TimeText(endsAt)" @onchange="e => endsAt = ParseTime(e.Value)" disabled="@busy" />
-                    <label for="schedule-break">@L["Unpaid break, in minutes"]</label>
-                    <input id="schedule-break" type="number" min="0" step="5" value="@breakMinutes" @onchange="e => breakMinutes = int.TryParse(e.Value?.ToString(), out var m) ? m : null" disabled="@busy" />
+                <section class="card" data-testid="schedule-form">
+                    <h3>@L["Add a shift"]</h3>
+                    <div class="field">
+                        <label for="schedule-staff">@L["Who"]</label>
+                        <select id="schedule-staff" value="@staffId" @onchange="e => staffId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@busy">
+                            <option value="">@L["Choose…"]</option>
+                            @foreach (var member in week.Staff)
+                            {
+                                <option value="@member.Id">@member.FullName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="schedule-day">@L["Day"]</label>
+                        <select id="schedule-day" value="@DayText(day)" @onchange="e => day = DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null" disabled="@busy">
+                            <option value="">@L["Choose…"]</option>
+                            @foreach (var option in week.Days.Where(d => d >= week.Today))
+                            {
+                                <option value="@DayText(option)">@PlannerRules.Day(option)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="schedule-room">@L["Room"]</label>
+                        <select id="schedule-room" value="@(roomId?.ToString() ?? "")" @onchange="e => roomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@busy">
+                            <option value="">@L["No room (doesn't count toward a room's ratio)"]</option>
+                            @foreach (var room in week.Rooms)
+                            {
+                                <option value="@room.Id">@room.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="schedule-starts">@L["Starts"]</label>
+                        <input id="schedule-starts" type="time" value="@TimeText(startsAt)" @onchange="e => startsAt = ParseTime(e.Value)" disabled="@busy" />
+                    </div>
+                    <div class="field">
+                        <label for="schedule-ends">@L["Ends"]</label>
+                        <input id="schedule-ends" type="time" value="@TimeText(endsAt)" @onchange="e => endsAt = ParseTime(e.Value)" disabled="@busy" />
+                    </div>
+                    <div class="field">
+                        <label for="schedule-break">@L["Unpaid break, in minutes"]</label>
+                        <input id="schedule-break" type="number" min="0" step="5" value="@breakMinutes" @onchange="e => breakMinutes = int.TryParse(e.Value?.ToString(), out var m) ? m : null" disabled="@busy" />
+                    </div>
                     @if (problems.Count > 0)
                     {
                         <ul class="error" role="alert" data-testid="schedule-problems">
@@ -406,7 +424,7 @@ else
                     <div class="actions">
                         <button type="button" @onclick="AddAsync" disabled="@busy">@L["Add the shift"]</button>
                     </div>
-                </div>
+                </section>
             }
         </section>
     }

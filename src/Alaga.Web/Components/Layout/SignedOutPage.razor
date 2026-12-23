@@ -1,0 +1,15 @@
+@* A page that someone reads without signing in, in English or in French: signing in itself, and what a centre
+   sends a family to. *@
+<PlainPage Centre="@Centre" IsWide="@IsWide">
+    <Corner><LanguageSwitch /></Corner>
+    <ChildContent>@ChildContent</ChildContent>
+</PlainPage>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public bool IsWide { get; set; }
+
+    /// <summary>The centre whose page it is, once it is known. Without one it is the product's own.</summary>
+    [Parameter] public string? Centre { get; set; }
+}

@@ -1,70 +1,38 @@
-.outings {
-    border: 2px solid #0f5e5a;
-    border-radius: 0.5rem;
-    padding: 0.75rem 1rem;
-    margin: 0.75rem 0;
-    background: #fff;
-}
-
-.outings h3 {
-    margin: 0 0 0.5rem;
-}
-
-.as-of,
-.muted {
-    color: #57606a;
-}
-
-.as-of,
-.take {
-    margin: 0.25rem 0 0;
-}
-
 .take {
     font-weight: 600;
 }
 
 article {
+    padding: 0.9rem 0 0;
+    border-top: 1px solid var(--line);
+}
+
+article + article {
     margin-top: 0.75rem;
-    padding: 0.75rem 0;
-    border-top: 1px solid #d0d7de;
 }
 
 h4 {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.75rem;
-    margin: 0 0 0.5rem;
-    font-size: 1.15rem;
-}
-
-.today {
-    padding: 0.1rem 0.6rem;
-    border-radius: 1rem;
-    background: #0f5e5a;
-    color: #fff;
-    font-size: 0.95rem;
+    align-items: center;
+    gap: 0.35rem 0.75rem;
+    margin: 0;
+    font-size: 1.1rem;
 }
 
 h5 {
-    margin: 0.5rem 0 0.25rem;
+    margin: 0.75rem 0 0.25rem;
     font-size: 1rem;
-    color: #1a7f37;
-}
-
-h5.stays,
-h5.takes {
-    color: #82071e;
 }
 
 .plans {
+    max-width: none;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.plans li {
+.plans li + li {
     margin-top: 0.35rem;
 }
 
@@ -76,52 +44,18 @@ h5.takes {
 /* Names side by side on a tablet, one under the other on a phone. */
 .names {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     gap: 0.25rem 1.5rem;
+    max-width: none;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
 details {
-    margin-top: 0.75rem;
-}
-
-summary {
-    cursor: pointer;
-    padding: 0.4rem 0;
-}
-
-dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.25rem 1rem;
-    margin: 0.25rem 0 0;
-}
-
-dt {
-    font-weight: 600;
-    color: #57606a;
+    margin-top: 0.4rem;
 }
 
 dd {
-    margin: 0;
     white-space: pre-line;
-}
-
-@media (max-width: 45rem) {
-    dl {
-        display: block;
-    }
-
-    dd {
-        margin-bottom: 0.5rem;
-    }
-}
-
-button {
-    min-height: 2.75rem;
-    margin-top: 0.5rem;
-    padding: 0.4rem 1rem;
-    font-size: 1rem;
 }

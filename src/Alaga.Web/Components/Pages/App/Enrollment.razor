@@ -30,13 +30,17 @@ else
 {
     @if (centres.Count > 1)
     {
-        <label for="enrollment-centre">@L["Centre"]</label>
-        <select id="enrollment-centre" value="@centreId" @onchange="ChangeCentreAsync">
-            @foreach (var centre in centres)
-            {
-                <option value="@centre.Id">@centre.Name</option>
-            }
-        </select>
+        <div class="controls">
+            <div class="field">
+                <label for="enrollment-centre">@L["Centre"]</label>
+                <select id="enrollment-centre" value="@centreId" @onchange="ChangeCentreAsync">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
     }
 
     @if (error is not null)
@@ -44,7 +48,7 @@ else
         <p class="error" role="alert" data-testid="enrollment-error">@error</p>
     }
 
-    <section class="link" aria-labelledby="link-heading">
+    <section class="card" aria-labelledby="link-heading">
         <h2 id="link-heading">@L["Inquiry form"]</h2>
         <p>@L["Families ask about a place at {0} with this link, without signing in, and go on the waitlist. Put it on your website or send it to them.", Current!.Name]</p>
         <p class="form-link"><a href="@FormUrl" target="_blank" rel="noopener" data-testid="inquiry-link">@FormUrl</a></p>
@@ -69,12 +73,12 @@ else
             }
             @foreach (var group in waitlist.Groups)
             {
-                <h3 class="group" data-testid="waitlist-group">@group.Title <span class="count">@L["({0} waiting)", group.Entries.Count]</span></h3>
-                <ol class="inquiries">
+                <h3 data-testid="waitlist-group">@group.Title <span class="optional">@L["({0} waiting)", group.Entries.Count]</span></h3>
+                <ol class="cards">
                     @foreach (var row in group.Entries)
                     {
-                        <li data-testid="inquiry" @key="row.Id">
-                            <h4><span class="position" data-testid="waitlist-place">@row.Position.</span> @row.ChildName</h4>
+                        <li class="card" data-testid="inquiry" @key="row.Id">
+                            <h4><span data-testid="waitlist-place">@row.Position.</span> @row.ChildName</h4>
                             <dl>
                                 <dt>@L["Born"]</dt>
                                 <dd>@Dates.Format(row.ChildDateOfBirth, "MMMM d, yyyy")@(row.ChildDateOfBirth > waitlist.Today ? " " + L["(expected)"] : "")</dd>
@@ -91,7 +95,7 @@ else
                                 @if (row.Notes is { } notes)
                                 {
                                     <dt>@L["Notes"]</dt>
-                                    <dd class="notes">@notes</dd>
+                                    <dd class="multiline">@notes</dd>
                                 }
                                 <dt>@L["Received"]</dt>
                                 <dd>@Dates.Format(row.ReceivedAt, "MMMM d, yyyy 'at' h:mm tt")</dd>
@@ -111,64 +115,76 @@ else
                             {
                                 <fieldset class="offer-form" data-testid="offer-form">
                                     <legend>@L["Offer {0} a place", row.ChildName]</legend>
-                                    <label for="offer-room-@row.Id">@L["Room"]</label>
-                                    <select id="offer-room-@row.Id" @bind="offerRoomId">
-                                        <option value="">@L["Choose a room"]</option>
-                                        @foreach (var room in rooms ?? [])
-                                        {
-                                            <option value="@room.Id">@L["{0} ({1}, {2} of {3} places taken)", room.Name, AgeGroupNames.Describe(room.AgeGroup), room.Taken, room.LicensedCapacity]</option>
-                                        }
-                                    </select>
-                                    <label for="offer-start-@row.Id">@L["First day"]</label>
-                                    <input id="offer-start-@row.Id" type="date" @bind="offerStart" />
+                                    <div class="field">
+                                        <label for="offer-room-@row.Id">@L["Room"]</label>
+                                        <select id="offer-room-@row.Id" @bind="offerRoomId">
+                                            <option value="">@L["Choose a room"]</option>
+                                            @foreach (var room in rooms ?? [])
+                                            {
+                                                <option value="@room.Id">@L["{0} ({1}, {2} of {3} places taken)", room.Name, AgeGroupNames.Describe(room.AgeGroup), room.Taken, room.LicensedCapacity]</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="field">
+                                        <label for="offer-start-@row.Id">@L["First day"]</label>
+                                        <input id="offer-start-@row.Id" type="date" @bind="offerStart" />
+                                    </div>
                                     <p class="label">@L["Days"]</p>
-                                    <div class="days">
+                                    <div class="radios">
                                         @foreach (var day in WeekDays)
                                         {
-                                            <label class="day"><input type="checkbox" checked="@offerDays.HasFlag(day)" @onchange="e => ToggleDay(day, e)" /> @InquiryService.Describe(day)</label>
+                                            <label class="check"><input type="checkbox" checked="@offerDays.HasFlag(day)" @onchange="e => ToggleDay(day, e)" /> @InquiryService.Describe(day)</label>
                                         }
                                     </div>
-                                    <label for="offer-answer-@row.Id">@L["The family answers by"]</label>
-                                    <input id="offer-answer-@row.Id" type="date" @bind="offerAnswerBy" />
-                                    <span class="buttons">
+                                    <div class="field">
+                                        <label for="offer-answer-@row.Id">@L["The family answers by"]</label>
+                                        <input id="offer-answer-@row.Id" type="date" @bind="offerAnswerBy" />
+                                    </div>
+                                    <span class="actions">
                                         <button type="button" disabled="@busy" @onclick="() => OfferAsync(row.Id)">@L["Send the offer"]</button>
                                         <button type="button" class="secondary" disabled="@busy" @onclick="() => offering = null">@L["Cancel"]</button>
                                     </span>
                                 </fieldset>
                             }
-                            <div class="actions">
+                            <div class="controls">
                                 @if (offering != row.Id && LatestOffer(row.Id)?.State != OfferState.Open)
                                 {
                                     <button type="button" disabled="@busy" @onclick="() => StartOffering(row)">@L["Offer a place…"]</button>
                                 }
-                                <label for="priority-@row.Id">@L["Priority"]</label>
-                                <select id="priority-@row.Id" value="@row.Priority" disabled="@busy"
-                                        @onchange="e => SetPriorityAsync(row.Id, e.Value?.ToString())">
-                                    @foreach (var priority in Enum.GetValues<WaitlistPriority>())
-                                    {
-                                        <option value="@priority">@WaitlistRules.Describe(priority)</option>
-                                    }
-                                </select>
-                                @if (waitlist.Programs.Count > 1)
-                                {
-                                    <label for="program-@row.Id">@L["Kind of care"]</label>
-                                    <select id="program-@row.Id" value="@row.Program" disabled="@busy"
-                                            @onchange="e => SetProgramAsync(row.Id, e.Value?.ToString())">
-                                        @if (row.Program is not { } wanted || !waitlist.Programs.Contains(wanted))
+                                <div class="field">
+                                    <label for="priority-@row.Id">@L["Priority"]</label>
+                                    <select id="priority-@row.Id" value="@row.Priority" disabled="@busy"
+                                            @onchange="e => SetPriorityAsync(row.Id, e.Value?.ToString())">
+                                        @foreach (var priority in Enum.GetValues<WaitlistPriority>())
                                         {
-                                            <option value="@row.Program">@L["Not known"]</option>
-                                        }
-                                        @foreach (var program in waitlist.Programs)
-                                        {
-                                            <option value="@program">@AgeGroupNames.Program(program)</option>
+                                            <option value="@priority">@WaitlistRules.Describe(priority)</option>
                                         }
                                     </select>
+                                </div>
+                                @if (waitlist.Programs.Count > 1)
+                                {
+                                    <div class="field">
+                                        <label for="program-@row.Id">@L["Kind of care"]</label>
+                                        <select id="program-@row.Id" value="@row.Program" disabled="@busy"
+                                                @onchange="e => SetProgramAsync(row.Id, e.Value?.ToString())">
+                                            @if (row.Program is not { } wanted || !waitlist.Programs.Contains(wanted))
+                                            {
+                                                <option value="@row.Program">@L["Not known"]</option>
+                                            }
+                                            @foreach (var program in waitlist.Programs)
+                                            {
+                                                <option value="@program">@AgeGroupNames.Program(program)</option>
+                                            }
+                                        </select>
+                                    </div>
                                 }
                                 @if (closing == row.Id)
                                 {
-                                    <label for="reason-@row.Id">@L["Why is {0} coming off the waitlist?", row.ChildName]</label>
-                                    <input id="reason-@row.Id" list="close-reasons" maxlength="@Inquiry.MaxReasonLength" @bind="reason" />
-                                    <span class="buttons">
+                                    <div class="field">
+                                        <label for="reason-@row.Id">@L["Why is {0} coming off the waitlist?", row.ChildName]</label>
+                                        <input id="reason-@row.Id" list="close-reasons" maxlength="@Inquiry.MaxReasonLength" @bind="reason" />
+                                    </div>
+                                    <span class="actions">
                                         <button type="button" disabled="@busy" @onclick="() => CloseAsync(row.Id)">@L["Take off the waitlist"]</button>
                                         <button type="button" class="secondary" disabled="@busy" @onclick="() => closing = null">@L["Keep waiting"]</button>
                                     </span>
@@ -194,10 +210,10 @@ else
     {
         <section aria-labelledby="accepted-heading">
             <h2 id="accepted-heading">@L["Places accepted"]</h2>
-            <ul class="inquiries">
+            <ul class="cards">
                 @foreach (var form in forms)
                 {
-                    <li data-testid="accepted-place" @key="form.Id">
+                    <li class="card" data-testid="accepted-place" @key="form.Id">
                         <h4>@form.ChildName</h4>
                         <dl>
                             <dt>@L["Place"]</dt>
@@ -248,10 +264,10 @@ else
     {
         <section aria-labelledby="closed-heading">
             <h2 id="closed-heading">@L["Off the waitlist"]</h2>
-            <ul class="inquiries closed">
+            <ul class="cards">
                 @foreach (var row in waitlist.Closed)
                 {
-                    <li data-testid="closed-inquiry" @key="row.Id">
+                    <li class="card" data-testid="closed-inquiry" @key="row.Id">
                         <h4>@row.ChildName</h4>
                         <dl>
                             <dt>@L["Parent"]</dt>
@@ -268,15 +284,17 @@ else
         </section>
     }
 
-    <section aria-labelledby="policy-heading">
+    <section class="card" aria-labelledby="policy-heading">
         <h2 id="policy-heading">@L["Waitlist policy"]</h2>
         <p class="hint" data-testid="policy-hint">@WaitlistRules.PolicyHint(waitlist?.Province ?? "")</p>
         @if (waitlist is not null && waitlist.Policy is null && WaitlistRules.NeedsPolicy(waitlist.Province))
         {
             <p class="warning" data-testid="no-policy">@L["{0} has no waitlist policy yet.", Current!.Name]</p>
         }
-        <label for="waitlist-policy">@L["Policy"]</label>
-        <textarea id="waitlist-policy" rows="8" maxlength="@Centre.MaxWaitlistPolicyLength" @bind="policy"></textarea>
+        <div class="field">
+            <label for="waitlist-policy">@L["Policy"]</label>
+            <textarea id="waitlist-policy" rows="8" maxlength="@Centre.MaxWaitlistPolicyLength" @bind="policy"></textarea>
+        </div>
         <p>
             <button type="button" disabled="@busy" @onclick="SavePolicyAsync">@L["Save the policy"]</button>
             @if (policySaved)

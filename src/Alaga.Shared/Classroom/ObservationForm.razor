@@ -8,13 +8,15 @@
    connection, like photos, so the screen waits for the server's answer. A photo can only be of
    children checked in today (Milestone 1.4, task 2), so it is offered only when all of them are. *@
 
-<section class="observation-form" data-testid="tablet-observation-form" aria-label="@Words.Of("Log an observation")">
+<section class="card" data-testid="tablet-observation-form" aria-label="@Words.Of("Log an observation")">
     <p>@Words.Of("Of:") <strong data-testid="tablet-observation-children">@string.Join(", ", Children.Select(c => c.Name))</strong></p>
 
-    <label for="@($"{IdPrefix}-text")">@Words.Of("What you saw")</label>
-    <textarea id="@($"{IdPrefix}-text")" rows="4" maxlength="@ObservationRules.MaxTextLength" @bind="text" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="@($"{IdPrefix}-text")">@Words.Of("What you saw")</label>
+        <textarea id="@($"{IdPrefix}-text")" rows="4" maxlength="@ObservationRules.MaxTextLength" @bind="text" disabled="@Busy"></textarea>
+    </div>
 
-    <fieldset>
+    <fieldset class="choices">
         <legend>@ObservationRules.ShowsLabel(Province)@(ObservationRules.NeedsOne(Province) ? "" : " " + Words.Of("(optional)"))</legend>
         @foreach (var foundation in ObservationRules.For(Province))
         {
@@ -28,14 +30,16 @@
 
     @if (NotCheckedIn.Count == 0)
     {
-        <label for="@($"{IdPrefix}-photo")">@Words.Of("Photo (optional): take or choose one")</label>
-        <InputFile id="@($"{IdPrefix}-photo")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
+        <div class="field wide">
+            <label for="@($"{IdPrefix}-photo")">@Words.Of("Photo (optional): take or choose one")</label>
+            <InputFile id="@($"{IdPrefix}-photo")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
+        </div>
         @if (fileName is not null)
         {
             <span class="muted" data-testid="tablet-observation-photo-chosen">@fileName</span>
             @if (NoPhotos.Count > 0)
             {
-                <p class="no-photos-warning" role="alert" data-testid="tablet-observation-no-consent">
+                <p class="warning" role="alert" data-testid="tablet-observation-no-consent">
                     @(NoPhotos.Count == 1
                         ? Words.Of("{0} has no photo consent: the photo won't be shared with any family.", Names(NoPhotos))
                         : Words.Of("{0} have no photo consent: the photo won't be shared with any family.", Names(NoPhotos)))
@@ -66,7 +70,7 @@
             }
         </ul>
     }
-    <div class="observation-form-actions">
+    <div class="actions">
         <button type="button" disabled="@Busy" @onclick="SaveAsync">@(Busy ? Words.Of("Saving the observation…") : Words.Of("Log the observation"))</button>
         <button type="button" class="secondary" disabled="@Busy" @onclick="OnCancel">@Words.Of("Cancel")</button>
     </div>

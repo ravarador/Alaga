@@ -11,8 +11,8 @@
    yet, and what has changed since it was sent, comes first. *@
 
 <PageTitle>@L["Invoices"] · @Product.Name</PageTitle>
-<h1>@L["Invoices"]</h1>
 <BillingLinks Here="@BillingLinks.Invoices" Centre="@centreId" Month="@(shown?.Month)" />
+<h1>@L["Invoices"]</h1>
 
 @if (centres is null)
 {
@@ -27,7 +27,7 @@ else
     <div class="controls">
         @if (centres.Count > 1)
         {
-            <span class="pair">
+            <div class="field">
                 <label for="invoices-centre">@L["Centre"]</label>
                 <select id="invoices-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
                     @foreach (var centre in centres)
@@ -35,11 +35,11 @@ else
                         <option value="@centre.Id">@centre.Name</option>
                     }
                 </select>
-            </span>
+            </div>
         }
         @if (shown is not null)
         {
-            <span class="pair">
+            <div class="field">
                 <label for="invoices-month">@L["Month"]</label>
                 <select id="invoices-month" value="@BillingCalendar.Text(shown.Month)" @onchange="ChooseMonthAsync" disabled="@Busy">
                     @foreach (var option in BillingCalendar.MonthsToOpen(shown.Today))
@@ -47,7 +47,7 @@ else
                         <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
                     }
                 </select>
-            </span>
+            </div>
         }
     </div>
 
@@ -67,7 +67,7 @@ else
         }
         @if (month.Unbilled.Count > 0)
         {
-            <section aria-labelledby="unbilled-heading" class="pressing" data-testid="unbilled">
+            <section aria-labelledby="unbilled-heading" class="to-check" data-testid="unbilled">
                 <h3 id="unbilled-heading">@(month.Unbilled.Count == 1 ? L["1 child can't be billed yet"] : L["{0} children can't be billed yet", month.Unbilled.Count])</h3>
                 <ul>
                     @foreach (var child in month.Unbilled)
@@ -96,32 +96,37 @@ else
         }
 
         <section aria-labelledby="to-send-heading" data-testid="to-send">
-            <h3 id="to-send-heading">@L["To send"]</h3>
-            @if (month.Drafts.Count == 0)
-            {
-                <p data-testid="nothing-to-send">@(standing.Count > 0 ? L["Every invoice for this month was sent."] : L["There is nothing to bill for this month."])</p>
-            }
-            else
-            {
-                <p data-testid="to-send-summary">@SummaryOf(month.Drafts)</p>
-                @if (month.HowToPay is null)
+            <div class="card">
+                <h3 id="to-send-heading">@L["To send"]</h3>
+                @if (month.Drafts.Count == 0)
                 {
-                    <p class="to-check" data-testid="no-how-to-pay">@L["The invoices don't say how to pay yet. Add it below, under “How families pay”, before you send them."]</p>
+                    <p data-testid="nothing-to-send">@(standing.Count > 0 ? L["Every invoice for this month was sent."] : L["There is nothing to bill for this month."])</p>
                 }
-                <div class="controls">
-                    <span class="pair">
-                        <label for="invoices-due">@L["Pay by"]</label>
-                        <input id="invoices-due" type="date" value="@DayText(dueOn)" @onchange="e => dueOn = ParseDay(e.Value)" disabled="@Busy" />
-                    </span>
-                    @if (month.Drafts.Count > 1)
+                else
+                {
+                    <p data-testid="to-send-summary">@SummaryOf(month.Drafts)</p>
+                    @if (month.HowToPay is null)
                     {
-                        @SendButton(All, month.Drafts, L["Send all {0}", month.Drafts.Count], L["Send all {0}", month.Drafts.Count])
+                        <p class="to-check" data-testid="no-how-to-pay">@L["The invoices don't say how to pay yet. Add it below, under “How families pay”, before you send them."]</p>
                     }
-                </div>
-                <ul class="drafts">
+                    <div class="controls">
+                        <div class="field">
+                            <label for="invoices-due">@L["Pay by"]</label>
+                            <input id="invoices-due" type="date" value="@DayText(dueOn)" @onchange="e => dueOn = ParseDay(e.Value)" disabled="@Busy" />
+                        </div>
+                        @if (month.Drafts.Count > 1)
+                        {
+                            @SendButton(All, month.Drafts, L["Send all {0}", month.Drafts.Count], L["Send all {0}", month.Drafts.Count])
+                        }
+                    </div>
+                }
+            </div>
+            @if (month.Drafts.Count > 0)
+            {
+                <ul class="cards across drafts">
                     @foreach (var draft in month.Drafts)
                     {
-                        <li @key="draft.Payer.ContactId" data-testid="draft">
+                        <li @key="draft.Payer.ContactId" class="card" data-testid="draft">
                             <div class="draft-head">
                                 <h4 data-testid="draft-payer">@draft.Payer.Name</h4>
                                 <span class="total" data-testid="draft-total">@Money.Format(draft.Total)</span>
@@ -173,7 +178,7 @@ else
                                         <span class="amount">@Money.Format(invoice.Total)</span>
                                         @if (sent.Standing is { } stands)
                                         {
-                                            <span class="band @(stands.IsOverdue ? "late" : "muted")">@stands.Text</span>
+                                            <span class="band @(stands.IsOverdue ? "red" : "muted")">@stands.Text</span>
                                         }
                                     </td>
                                     <td>@SentText(invoice, sent.TimeZoneId)</td>
@@ -185,10 +190,12 @@ else
             </section>
         }
 
-        <section aria-labelledby="how-heading" data-testid="how-to-pay">
+        <section aria-labelledby="how-heading" class="card" data-testid="how-to-pay">
             <h3 id="how-heading">@L["How families pay"]</h3>
             <p class="optional" id="how-hint">@L["Every invoice you send from now on says this below the total: for example where to send an e-transfer, and your address and phone number."]</p>
-            <textarea id="how-to-pay" rows="4" maxlength="@Centre.MaxHowToPayLength" value="@howToPay" @onchange="e => howToPay = e.Value?.ToString()" aria-labelledby="how-heading" aria-describedby="how-hint" disabled="@Busy"></textarea>
+            <div class="field">
+                <textarea id="how-to-pay" rows="4" maxlength="@Centre.MaxHowToPayLength" value="@howToPay" @onchange="e => howToPay = e.Value?.ToString()" aria-labelledby="how-heading" aria-describedby="how-hint" disabled="@Busy"></textarea>
+            </div>
             <button type="button" class="secondary" @onclick="SaveHowToPayAsync" disabled="@Busy">@L["Save"]</button>
             @Problems(howProblems, "how-problems")
         </section>

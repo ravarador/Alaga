@@ -55,8 +55,9 @@ public class OfficeContentFrenchScreenTests(AspireAppFixture fixture) : IAsyncLi
         // Menus: this week, with one lunch saved.
         await OpenAsync(director, "/app/menus");
         await Assertions.Expect(director.GetByTestId("menu-week")).ToHaveTextAsync(new Regex(@"^Semaine du lundi \d{1,2} [a-zéèêëàâûôîç]+ \d{4} \(cette semaine\)$"));
-        await director.GetByTestId("menu-day").First.Locator("input").First.FillAsync("Soupe aux lentilles");
-        await director.GetByTestId("menu-day").First.Locator("input").First.BlurAsync();
+        var breakfast = director.GetByTestId("menu-day").First.GetByRole(AriaRole.Textbox).First;
+        await breakfast.FillAsync("Soupe aux lentilles");
+        await breakfast.BlurAsync();
         await director.GetByRole(AriaRole.Button, new() { Name = "Enregistrer le menu" }).ClickAsync();
         await Assertions.Expect(director.GetByTestId("menu-status")).ToHaveTextAsync("Menu enregistré. Les tablettes de classe affichent le menu du jour quand un repas est ajouté.");
 

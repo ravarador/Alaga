@@ -22,7 +22,7 @@
 
 <AuthorizeView>
     <h1>@L["Welcome,"] <span data-testid="display-name">@AlagaClaims.DisplayNameOf(context.User)</span></h1>
-    <p class="who">@L["Signed in as"] <span data-testid="signed-in-email">@context.User.Identity?.Name</span>.</p>
+    <p class="muted">@L["Signed in as"] <span data-testid="signed-in-email">@context.User.Identity?.Name</span>.</p>
 
     @if (AlagaClaims.OrganisationIdOf(context.User) is null)
     {
@@ -31,14 +31,14 @@
     else if (setup is { AllDone: false })
     {
         @* Milestone 4.1, task 2: until the first centre is set up, its owner is sent to the setup wizard. *@
-        <p class="home-alert" data-testid="home-get-started">@L["Finish setting up {0}: {1}.", setup.OrganisationName, setup.DoneText] <a href="@GetStartedService.Path">@L["Continue setting up"]</a></p>
+        <p class="card" data-testid="home-get-started">@L["Finish setting up {0}: {1}.", setup.OrganisationName, setup.DoneText] <a href="@GetStartedService.Path">@L["Continue setting up"]</a></p>
     }
 </AuthorizeView>
 
 @if (concerns.Count > 0)
 {
     @* Gaps in the plan, task 11: parents who wait for an answer, first of all since their day is close. *@
-    <section class="home-alert" aria-labelledby="concerns-heading" data-testid="home-concerns">
+    <section class="card" aria-labelledby="concerns-heading" data-testid="home-concerns">
         <h2 id="concerns-heading">@L["Parents who wait for an answer"]</h2>
         <ul>
             @foreach (var concern in concerns)
@@ -57,7 +57,7 @@
 {
     @* Milestone 3.3, task 2: the director's alert for staff credentials missing, overdue or due
        within 30 days. Only those who manage staff get any. *@
-    <section class="home-alert" aria-labelledby="credential-alerts-heading" data-testid="home-credential-alerts">
+    <section class="card" aria-labelledby="credential-alerts-heading" data-testid="home-credential-alerts">
         <h2 id="credential-alerts-heading">@L["Staff credentials to follow up"]</h2>
         <ul>
             @foreach (var alert in credentialAlerts)
@@ -76,7 +76,7 @@
 {
     @* Gaps in the plan, task 1: centres whose province asks that everyone on staff is trained on every
        policy, and someone isn't. *@
-    <section class="home-alert" aria-labelledby="training-alerts-heading" data-testid="home-training">
+    <section class="card" aria-labelledby="training-alerts-heading" data-testid="home-training">
         <h2 id="training-alerts-heading">@L["Staff training on policies to do"]</h2>
         <ul>
             @foreach (var centre in trainingToDo)
@@ -92,7 +92,7 @@
 @if (claimReminders.Count > 0)
 {
     @* Alberta plan, task 11: the monthly claims an owner or director still has to send. *@
-    <section class="home-alert" aria-labelledby="claim-reminders-heading" data-testid="home-claim-reminders">
+    <section class="card" aria-labelledby="claim-reminders-heading" data-testid="home-claim-reminders">
         <h2 id="claim-reminders-heading">@L["Monthly claims to send"]</h2>
         <ul>
             @foreach (var reminder in claimReminders)

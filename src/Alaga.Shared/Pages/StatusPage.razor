@@ -6,17 +6,16 @@
 
 <PageTitle>System status · @Product.Name</PageTitle>
 
-<main class="home">
+<PlainPage IsWide="true">
     @if (website is not null)
     {
         @* target="_top" makes it a full page load: the website's pages aren't part of this Blazor app. *@
         <p class="back"><a href="@website.HomeUrl" target="_top">&larr; @Product.Name home</a></p>
     }
     <h1>System status</h1>
-    <p class="build">Build <span data-testid="build-version">@BuildVersion.Current</span></p>
+    <p class="muted">Build <span data-testid="build-version">@BuildVersion.Current</span></p>
 
-    <section class="status" aria-label="Services">
-
+    <section aria-label="Services">
         @if (status is null && error is null)
         {
             <p data-testid="status-loading">Checking the API…</p>
@@ -24,7 +23,7 @@
         else if (status is null)
         {
             <p class="state state-bad" data-testid="api-status">API not reachable</p>
-            <p class="detail">@error</p>
+            <p class="muted">@error</p>
         }
         else
         {
@@ -32,7 +31,7 @@
                 <dt>API</dt>
                 <dd>
                     <span class="state state-ok" data-testid="api-status">Running</span>
-                    <span class="detail">build <span data-testid="api-version">@BuildVersion.Format(status.ApiVersion)</span>, @status.Environment</span>
+                    <span class="muted">build <span data-testid="api-version">@BuildVersion.Format(status.ApiVersion)</span>, @status.Environment</span>
                 </dd>
 
                 <dt>Database</dt>
@@ -40,14 +39,14 @@
                 {
                     <dd>
                         <span class="state state-ok" data-testid="database-status">Connected</span>
-                        <span class="detail" data-testid="start-count">@StartSummary(status.Database)</span>
+                        <span class="muted" data-testid="start-count">@StartSummary(status.Database)</span>
                     </dd>
                 }
                 else
                 {
                     <dd>
                         <span class="state state-bad" data-testid="database-status">Not connected</span>
-                        <span class="detail">@status.Database.Error</span>
+                        <span class="muted">@status.Database.Error</span>
                     </dd>
                 }
 
@@ -57,7 +56,7 @@
                     <dt>Uptime</dt>
                     <dd>
                         <span class="state @UptimeState(uptime)" data-testid="uptime">@UptimeSummary(uptime)</span>
-                        <span class="detail" data-testid="uptime-measured">@UptimeMeasured(uptime)</span>
+                        <span class="muted" data-testid="uptime-measured">@UptimeMeasured(uptime)</span>
                     </dd>
                 }
 
@@ -67,13 +66,13 @@
                     <dt>Time zones</dt>
                     <dd>
                         <span class="state @(oldZones.Count == 0 ? "state-ok" : "state-bad")" data-testid="time-zones">@(oldZones.Count == 0 ? "Up to date" : "Out of date")</span>
-                        <span class="detail" data-testid="time-zones-detail">@TimeZonesSummary(oldZones)</span>
+                        <span class="muted" data-testid="time-zones-detail">@TimeZonesSummary(oldZones)</span>
                     </dd>
                 }
             </dl>
         }
     </section>
-</main>
+</PlainPage>
 
 @code {
     private PublicWebsite? website;

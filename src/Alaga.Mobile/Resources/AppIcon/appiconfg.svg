@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="456" height="456" viewBox="0 0 456 456" xmlns="http://www.w3.org/2000/svg">
-    <!-- The letter A of Inter Bold (SIL Open Font License), as in the website's icons (tools/make-app-icons.py). -->
-    <path fill="#ffffff" fill-rule="evenodd" d="M149.2 310.1H186.3L198.5 272H256.8L269.5 310.1H306.8L249.3 145.9H205.2ZM206.9 245.6 211.6 230.9C216.6 214.3 221.4 194.8 227 172.3C232.7 194.6 237.9 214 243.1 230.9L248.1 245.6Z" />
+    <!-- Alaga's mark, an open ring, as beside its name on every page (src/Alaga.Shared/Layout/BrandMark.razor). -->
+    <path fill="#ffffff" d="M320 228A92 92 0 1 1 228 136V170.5A57.5 57.5 0 1 0 285.5 228Z" />
 </svg>

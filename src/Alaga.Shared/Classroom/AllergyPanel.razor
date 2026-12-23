@@ -3,9 +3,12 @@
 @* Gaps in the plan, task 10: every child of the centre with an allergy or a food restriction, the room's
    own first. It shows what the tablet already holds, so it opens without a connection too. *@
 
-<section class="allergies" aria-labelledby="allergies-heading" data-testid="allergies-panel">
-    <h3 id="allergies-heading">@Words.Of("Allergies and food restrictions: {0}", Name)</h3>
-    <p class="as-of" data-testid="allergies-as-of">@AsOf</p>
+<section class="card" aria-labelledby="allergies-heading" data-testid="allergies-panel">
+    <div class="panel-head">
+        <h3 id="allergies-heading">@Words.Of("Allergies and food restrictions: {0}", Name)</h3>
+        <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close")</button>
+    </div>
+    <p class="muted" data-testid="allergies-as-of">@AsOf</p>
 
     @foreach (var group in Groups)
     {
@@ -18,15 +21,13 @@
                     <span class="items">
                         @foreach (var badge in child.Badges)
                         {
-                            <span class="@(badge.IsSevere ? "severe" : "")">@AllergyGroup.Describe(badge)</span>
+                            <span class="@(badge.IsSevere ? "severe red" : null)">@AllergyGroup.Describe(badge)</span>
                         }
                     </span>
                 </li>
             }
         </ul>
     }
-
-    <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close")</button>
 </section>
 
 @code {

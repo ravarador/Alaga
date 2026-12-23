@@ -16,11 +16,11 @@
     else
     {
         var zone = CentreTime.Zone(Incidents.TimeZoneId);
-        <ul class="incidents">
+        <ul class="cards">
             @foreach (var row in Incidents.Incidents)
             {
-                <li class="@(row.Standing.Urgency is IncidentUrgency.ReportNow or IncidentUrgency.ReportLate or IncidentUrgency.WrittenReportLate ? "pressing" : "")" data-testid="safety-incident">
-                    <a href="/app/safety/incidents/@row.Id">@ReportableIncidentRules.Describe(row.Kind)</a>, @Alaga.Shared.DisplayTime.Format(row.OccurredAtUtc, zone).
+                <li class="card @(row.Standing.Urgency is IncidentUrgency.ReportNow or IncidentUrgency.ReportLate or IncidentUrgency.WrittenReportLate ? "bad" : "")" data-testid="safety-incident">
+                    <span><a href="/app/safety/incidents/@row.Id">@ReportableIncidentRules.Describe(row.Kind)</a>, @Alaga.Shared.DisplayTime.Format(row.OccurredAtUtc, zone).</span>
                     <span data-testid="safety-incident-standing">@row.Standing.Text</span>
                     <span class="muted" data-testid="safety-incident-left">@(row.ItemsLeft == 0 ? Words.Of("Checklist done.") : row.ItemsLeft == 1 ? Words.Of("1 checklist item left.") : Words.Of("{0} checklist items left.", row.ItemsLeft))</span>
                 </li>
@@ -28,26 +28,28 @@
         </ul>
     }
 
-    <h3>@L["Start an incident"]</h3>
-    <p class="optional">
-        @L["First get help for anyone who is hurt or in danger. Then start the incident here: Alaga lists what the province asks for, step by step, and keeps when each was done. The report itself is made in the Child Care Licensing Portal. If you aren't sure whether to report something, ask your licensing officer."]
-        <a href="@ReportableIncidentRules.ProvincePage" target="_blank" rel="noopener">@L["Reporting an incident (alberta.ca)"]</a>
-    </p>
-    @if (!ReportableIncidentRules.HasNewRules(Incidents.Today))
-    {
-        <p class="optional" data-testid="safety-incidents-new-rules">
-            @L["New rules start on {0}. From that day the checklist also covers telling the police about a possible crime, posting a safety plan and telling every family.", SeriousOccurrenceRules.LongDay(ReportableIncidentRules.NewRulesFrom)]
+    <div class="card" data-testid="safety-incident-form">
+        <h3>@L["Start an incident"]</h3>
+        <p class="optional">
+            @L["First get help for anyone who is hurt or in danger. Then start the incident here: Alaga lists what the province asks for, step by step, and keeps when each was done. The report itself is made in the Child Care Licensing Portal. If you aren't sure whether to report something, ask your licensing officer."]
+            <a href="@ReportableIncidentRules.ProvincePage" target="_blank" rel="noopener">@L["Reporting an incident (alberta.ca)"]</a>
         </p>
-    }
-    <div class="incident-form" data-testid="safety-incident-form">
-        <label for="incident-kind">@L["What kind of incident it is"]</label>
-        <select id="incident-kind" value="@(kind?.ToString() ?? "")" @onchange="ChangeKind" disabled="@busy">
-            <option value="">@L["Choose…"]</option>
-            @foreach (var option in ReportableIncidentRules.Kinds)
-            {
-                <option value="@option">@ReportableIncidentRules.Describe(option)</option>
-            }
-        </select>
+        @if (!ReportableIncidentRules.HasNewRules(Incidents.Today))
+        {
+            <p class="optional" data-testid="safety-incidents-new-rules">
+                @L["New rules start on {0}. From that day the checklist also covers telling the police about a possible crime, posting a safety plan and telling every family.", SeriousOccurrenceRules.LongDay(ReportableIncidentRules.NewRulesFrom)]
+            </p>
+        }
+        <div class="field wide">
+            <label for="incident-kind">@L["What kind of incident it is"]</label>
+            <select id="incident-kind" value="@(kind?.ToString() ?? "")" @onchange="ChangeKind" disabled="@busy">
+                <option value="">@L["Choose…"]</option>
+                @foreach (var option in ReportableIncidentRules.Kinds)
+                {
+                    <option value="@option">@ReportableIncidentRules.Describe(option)</option>
+                }
+            </select>
+        </div>
         @if (kind is not ReportableIncidentKind.PoliceInvolvement)
         {
             <label class="check">
@@ -64,22 +66,34 @@
         }
         <fieldset>
             <legend>@L["When it happened"]</legend>
-            <label for="incident-occurred-day">@L["Day it happened"]</label>
-            <input id="incident-occurred-day" type="date" value="@DayText(occurredDay)" @onchange="e => occurredDay = ParseDay(e.Value)" disabled="@busy" />
-            <label for="incident-occurred-at">@L["Time it happened"]</label>
-            <input id="incident-occurred-at" type="time" value="@TimeText(occurredAt)" @onchange="e => occurredAt = ParseTime(e.Value)" disabled="@busy" />
+            <div class="field">
+                <label for="incident-occurred-day">@L["Day it happened"]</label>
+                <input id="incident-occurred-day" type="date" value="@DayText(occurredDay)" @onchange="e => occurredDay = ParseDay(e.Value)" disabled="@busy" />
+            </div>
+            <div class="field">
+                <label for="incident-occurred-at">@L["Time it happened"]</label>
+                <input id="incident-occurred-at" type="time" value="@TimeText(occurredAt)" @onchange="e => occurredAt = ParseTime(e.Value)" disabled="@busy" />
+            </div>
         </fieldset>
         <fieldset>
             <legend>@L["When you became aware of it"]</legend>
-            <label for="incident-aware-day">@L["Day you became aware"]</label>
-            <input id="incident-aware-day" type="date" value="@DayText(awareDay)" @onchange="e => awareDay = ParseDay(e.Value)" disabled="@busy" />
-            <label for="incident-aware-at">@L["Time you became aware"]</label>
-            <input id="incident-aware-at" type="time" value="@TimeText(awareAt)" @onchange="e => awareAt = ParseTime(e.Value)" disabled="@busy" />
+            <div class="field">
+                <label for="incident-aware-day">@L["Day you became aware"]</label>
+                <input id="incident-aware-day" type="date" value="@DayText(awareDay)" @onchange="e => awareDay = ParseDay(e.Value)" disabled="@busy" />
+            </div>
+            <div class="field">
+                <label for="incident-aware-at">@L["Time you became aware"]</label>
+                <input id="incident-aware-at" type="time" value="@TimeText(awareAt)" @onchange="e => awareAt = ParseTime(e.Value)" disabled="@busy" />
+            </div>
         </fieldset>
-        <label for="incident-what">@L["What happened"]</label>
-        <textarea id="incident-what" rows="5" maxlength="@ReportableIncident.MaxWhatHappenedLength" @bind="whatHappened" disabled="@busy"></textarea>
-        <label for="incident-action">@L["What was done straight away"]</label>
-        <textarea id="incident-action" rows="3" maxlength="@ReportableIncident.MaxActionTakenLength" @bind="actionTaken" disabled="@busy"></textarea>
+        <div class="field">
+            <label for="incident-what">@L["What happened"]</label>
+            <textarea id="incident-what" rows="5" maxlength="@ReportableIncident.MaxWhatHappenedLength" @bind="whatHappened" disabled="@busy"></textarea>
+        </div>
+        <div class="field">
+            <label for="incident-action">@L["What was done straight away"]</label>
+            <textarea id="incident-action" rows="3" maxlength="@ReportableIncident.MaxActionTakenLength" @bind="actionTaken" disabled="@busy"></textarea>
+        </div>
         @if (problems.Count > 0)
         {
             <ul class="error" role="alert" data-testid="safety-incident-problems">

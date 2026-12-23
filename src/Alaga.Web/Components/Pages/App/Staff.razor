@@ -48,17 +48,17 @@ else
                 <p data-testid="staff-summary">@StaffService.SummaryText(centre)</p>
                 @foreach (var line in centre.Lines)
                 {
-                    <p class="@(line.IsProblem ? "credential-summary" : "muted")" role="@(line.IsProblem ? "note" : null)" data-testid="staffing-line">@line.Text</p>
+                    <p class="@(line.IsProblem ? "to-check" : "muted")" role="@(line.IsProblem ? "note" : null)" data-testid="staffing-line">@line.Text</p>
                 }
                 @if (alerts.Count(a => a.CentreId == centre.CentreId) is var flagged and > 0)
                 {
-                    <p class="credential-summary" role="note" data-testid="credential-summary">
+                    <p class="to-check" role="note" data-testid="credential-summary">
                         @(flagged == 1 ? L["1 staff member has a credential missing, overdue or due within {0} days.", CredentialRules.DueSoonDays] : L["{0} staff members have a credential missing, overdue or due within {1} days.", flagged, CredentialRules.DueSoonDays])
                     </p>
                 }
                 @if (training.GetValueOrDefault(centre.CentreId) is { } trained)
                 {
-                    <p class="@(trained is { HasToDo: true, IsRequired: true } ? "credential-summary" : "muted")" data-testid="staff-training">
+                    <p class="@(trained is { HasToDo: true, IsRequired: true } ? "to-check" : "muted")" data-testid="staff-training">
                         <a href="@TrainingService.UrlOf(centre.CentreId)">@L["Training on policies"]</a>@L[":"] @trained.Text
                     </p>
                 }
@@ -74,46 +74,56 @@ else
         </section>
     }
 
-    <section class="staff-form">
+    <section class="card">
         <h2>@(editingId is null ? L["Add a staff member"] : L["Change {0}", editingName ?? ""])</h2>
         <EditForm Model="Input" OnValidSubmit="SaveAsync" FormName="staff" novalidate>
             <DataAnnotationsValidator />
 
             @if (centres.Count > 1)
             {
-                <label for="staff-centre">@L["Centre"]</label>
-                <InputSelect id="staff-centre" @bind-Value="Input.CentreId" @bind-Value:after="UseTheProvincesChoices">
-                    @foreach (var centre in centres)
-                    {
-                        <option value="@centre.CentreId">@centre.CentreName</option>
-                    }
-                </InputSelect>
+                <div class="field">
+                    <label for="staff-centre">@L["Centre"]</label>
+                    <InputSelect id="staff-centre" @bind-Value="Input.CentreId" @bind-Value:after="UseTheProvincesChoices">
+                        @foreach (var centre in centres)
+                        {
+                            <option value="@centre.CentreId">@centre.CentreName</option>
+                        }
+                    </InputSelect>
+                </div>
             }
 
-            <label for="staff-name">@L["Full name"]</label>
-            <InputText id="staff-name" @bind-Value="Input.FullName" autocomplete="off" />
-            <ValidationMessage For="() => Input.FullName" />
+            <div class="field">
+                <label for="staff-name">@L["Full name"]</label>
+                <InputText id="staff-name" @bind-Value="Input.FullName" autocomplete="off" />
+                <ValidationMessage For="() => Input.FullName" />
+            </div>
 
-            <label for="staff-kind">@L["Kind of staff"]</label>
-            <InputSelect id="staff-kind" @bind-Value="Input.Kind">
-                @foreach (var kind in StaffService.KindsIn(FormProvince))
-                {
-                    <option value="@kind">@StaffService.KindText(kind, FormProvince)</option>
-                }
-            </InputSelect>
+            <div class="field">
+                <label for="staff-kind">@L["Kind of staff"]</label>
+                <InputSelect id="staff-kind" @bind-Value="Input.Kind">
+                    @foreach (var kind in StaffService.KindsIn(FormProvince))
+                    {
+                        <option value="@kind">@StaffService.KindText(kind, FormProvince)</option>
+                    }
+                </InputSelect>
+            </div>
 
-            <label for="staff-qualification">@L["Qualification"]</label>
-            <InputSelect id="staff-qualification" @bind-Value="Input.Qualification">
-                @foreach (var qualification in StaffService.QualificationsIn(FormProvince))
-                {
-                    <option value="@qualification">@StaffService.QualificationText(qualification, FormProvince)</option>
-                }
-            </InputSelect>
+            <div class="field">
+                <label for="staff-qualification">@L["Qualification"]</label>
+                <InputSelect id="staff-qualification" @bind-Value="Input.Qualification">
+                    @foreach (var qualification in StaffService.QualificationsIn(FormProvince))
+                    {
+                        <option value="@qualification">@StaffService.QualificationText(qualification, FormProvince)</option>
+                    }
+                </InputSelect>
+            </div>
 
             @if (Input.Qualification != StaffQualification.None)
             {
-                <label for="staff-reference">@StaffService.ReferenceText(Input.Qualification) <span class="optional">@L["(optional)"]</span></label>
-                <InputText id="staff-reference" @bind-Value="Input.QualificationReference" autocomplete="off" />
+                <div class="field">
+                    <label for="staff-reference">@StaffService.ReferenceText(Input.Qualification) <span class="optional">@L["(optional)"]</span></label>
+                    <InputText id="staff-reference" @bind-Value="Input.QualificationReference" autocomplete="off" />
+                </div>
             }
 
             @if (StaffService.CanStandIn(Input.Kind, FormProvince))
@@ -121,22 +131,32 @@ else
                 <label class="check"><InputCheckbox id="staff-stands-in" @bind-Value="Input.StandsInForSupervisor" /> @L["Takes the program supervisor's place while they are away"]</label>
             }
 
-            <label for="staff-phone">@L["Phone"] <span class="optional">@L["(optional)"]</span></label>
-            <InputText id="staff-phone" type="tel" @bind-Value="Input.Phone" autocomplete="off" />
+            <div class="field">
+                <label for="staff-phone">@L["Phone"] <span class="optional">@L["(optional)"]</span></label>
+                <InputText id="staff-phone" type="tel" @bind-Value="Input.Phone" autocomplete="off" />
+            </div>
 
-            <label for="staff-email">@L["Email"] <span class="optional">@L["(optional)"]</span></label>
-            <InputText id="staff-email" type="email" @bind-Value="Input.Email" autocomplete="off" />
+            <div class="field">
+                <label for="staff-email">@L["Email"] <span class="optional">@L["(optional)"]</span></label>
+                <InputText id="staff-email" type="email" @bind-Value="Input.Email" autocomplete="off" />
+            </div>
 
-            <label for="staff-start">@L["First day"] <span class="optional">@L["(optional)"]</span></label>
-            <InputDate id="staff-start" @bind-Value="Input.StartDate" />
+            <div class="field">
+                <label for="staff-start">@L["First day"] <span class="optional">@L["(optional)"]</span></label>
+                <InputDate id="staff-start" @bind-Value="Input.StartDate" />
+            </div>
 
-            <label for="staff-end">@L["Last day"] <span class="optional">@L["(once they leave)"]</span></label>
-            <InputDate id="staff-end" @bind-Value="Input.EndDate" />
+            <div class="field">
+                <label for="staff-end">@L["Last day"] <span class="optional">@L["(once they leave)"]</span></label>
+                <InputDate id="staff-end" @bind-Value="Input.EndDate" />
+            </div>
 
             @if (StaffService.AsksWhoIsOnDuty(FormProvince))
             {
-                <label for="staff-eighteen">@L["Turns 18 on"] <span class="optional">@L["(only for someone under 18)"]</span></label>
-                <InputDate id="staff-eighteen" @bind-Value="Input.TurnsEighteenOn" />
+                <div class="field">
+                    <label for="staff-eighteen">@L["Turns 18 on"] <span class="optional">@L["(only for someone under 18)"]</span></label>
+                    <InputDate id="staff-eighteen" @bind-Value="Input.TurnsEighteenOn" />
+                </div>
             }
 
             <div class="actions">

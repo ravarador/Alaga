@@ -5,7 +5,7 @@
    so a reply waits for the server's answer. A new message from the family shows when the room
    screen loads the day again, which it does as soon as one arrives. *@
 
-<section class="messages-panel" data-testid="messages" aria-label="@Words.Of("Messages with {0}'s family", Child.Name)">
+<section class="panel" data-testid="messages" aria-label="@Words.Of("Messages with {0}'s family", Child.Name)">
     <h4>@Words.Of("Messages with {0}'s family", Child.Name)</h4>
     @if (messages is null)
     {
@@ -20,16 +20,18 @@
         <ol class="conversation">
             @foreach (var m in messages)
             {
-                <li class="@(m.FromFamily ? "from-family" : "from-centre")" data-testid="message">
-                    <span class="who">@m.SenderName@(m.FromFamily ? " " + Words.Of("(family)") : "")</span>
-                    <span class="when muted">@Dates.Format(TimeZoneInfo.ConvertTime(m.SentAtUtc, Zone), "MMM d, h:mm tt")</span>
-                    <p class="text" data-testid="message-text">@m.Text</p>
+                <li class="@(m.FromFamily ? null : "mine")" data-testid="message">
+                    <strong class="who">@m.SenderName@(m.FromFamily ? " " + Words.Of("(family)") : "")</strong>
+                    <span class="muted">@Dates.Format(TimeZoneInfo.ConvertTime(m.SentAtUtc, Zone), "MMM d, h:mm tt")</span>
+                    <p class="multiline" data-testid="message-text">@m.Text</p>
                 </li>
             }
         </ol>
     }
-    <label for="@($"reply-{Child.Id:N}")">@Words.Of("Reply to {0}'s family", Child.Name)</label>
-    <textarea id="@($"reply-{Child.Id:N}")" rows="3" maxlength="@MaxLength" @bind="reply" @bind:event="oninput" disabled="@sending"></textarea>
+    <div class="field">
+        <label for="@($"reply-{Child.Id:N}")">@Words.Of("Reply to {0}'s family", Child.Name)</label>
+        <textarea id="@($"reply-{Child.Id:N}")" rows="3" maxlength="@MaxLength" @bind="reply" @bind:event="oninput" disabled="@sending"></textarea>
+    </div>
     @if (problem is not null)
     {
         <p class="error" role="alert" data-testid="message-problem">@problem</p>

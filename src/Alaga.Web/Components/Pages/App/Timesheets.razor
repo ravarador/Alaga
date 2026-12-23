@@ -12,8 +12,8 @@
    (a correction is kept beside them, with its reason); and download the period as CSV for payroll. *@
 
 <PageTitle>@L["Timesheets"] · @Product.Name</PageTitle>
+<p class="back"><a href="/app/schedule">@L["← Schedule"]</a></p>
 <h1>@L["Timesheets"]</h1>
-<p><a href="/app/schedule">@L["← Schedule"]</a></p>
 
 @if (centres is null)
 {
@@ -25,21 +25,27 @@ else if (centres.Count == 0)
 }
 else
 {
-    <div class="timesheet-controls" data-testid="timesheets-period">
+    <div class="controls" data-testid="timesheets-period">
         @if (centres.Count > 1)
         {
-            <label for="timesheets-centre">@L["Centre"]</label>
-            <select id="timesheets-centre" value="@centreId" @onchange="e => centreId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : centreId" disabled="@busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="timesheets-centre">@L["Centre"]</label>
+                <select id="timesheets-centre" value="@centreId" @onchange="e => centreId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : centreId" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         }
-        <label for="timesheets-from">@L["First day"]</label>
-        <input id="timesheets-from" type="date" value="@DayText(from)" @onchange="e => from = ParseDay(e.Value)" disabled="@busy" />
-        <label for="timesheets-to">@L["Last day"]</label>
-        <input id="timesheets-to" type="date" value="@DayText(to)" @onchange="e => to = ParseDay(e.Value)" disabled="@busy" />
+        <div class="field">
+            <label for="timesheets-from">@L["First day"]</label>
+            <input id="timesheets-from" type="date" value="@DayText(from)" @onchange="e => from = ParseDay(e.Value)" disabled="@busy" />
+        </div>
+        <div class="field">
+            <label for="timesheets-to">@L["Last day"]</label>
+            <input id="timesheets-to" type="date" value="@DayText(to)" @onchange="e => to = ParseDay(e.Value)" disabled="@busy" />
+        </div>
         <button type="button" @onclick="ShowAsync" disabled="@busy">@L["Show"]</button>
     </div>
     @if (periodProblems.Count > 0)
@@ -58,7 +64,7 @@ else
         <section aria-labelledby="timesheets-heading" data-testid="timesheets">
             <h2 id="timesheets-heading" data-testid="timesheets-heading">@sheet.CentreName@L[":"] @TimeOffRules.Days(sheet.From, sheet.To)</h2>
             <p>
-                <a class="button" data-testid="timesheets-download" download
+                <a class="button secondary" data-testid="timesheets-download" download
                    href="@($"/app/schedule/timesheets.csv?centre={sheet.CentreId}&from={DayText(sheet.From)}&to={DayText(sheet.To)}")">@L["Download CSV for payroll"]</a>
             </p>
             @if (status is not null)
@@ -72,7 +78,7 @@ else
             else
             {
                 <div class="scroll">
-                    <table class="timesheet-table" data-testid="timesheets-table">
+                    <table data-testid="timesheets-table">
                         <thead>
                             <tr>
                                 <th scope="col">@L["Staff member"]</th>
@@ -104,7 +110,7 @@ else
 
                 @if (sheet.Staff.FirstOrDefault(m => m.Id == openStaffId) is { } open)
                 {
-                    <section class="timesheet-person" aria-labelledby="timesheet-person-heading" data-testid="timesheets-person">
+                    <section aria-labelledby="timesheet-person-heading" data-testid="timesheets-person">
                         <h3 id="timesheet-person-heading">@open.FullName</h3>
                         @if (open.Days.Count == 0)
                         {
@@ -113,10 +119,10 @@ else
                         else
                         {
                             <div class="scroll">
-                                <table class="timesheet-table">
+                                <table>
                                     <thead>
                                         <tr>
-                                            <th scope="col">@L["Day"]</th>
+                                            <th scope="col" class="words">@L["Day"]</th>
                                             <th scope="col">@L["In"]</th>
                                             <th scope="col">@L["Out"]</th>
                                             <th scope="col">@L["Break"]</th>
@@ -150,24 +156,26 @@ else
                         }
                         else
                         {
-                            <ul class="timesheet-punches">
+                            <ul class="rows">
                                 @foreach (var punch in open.Punches)
                                 {
                                     var text = Words.Of("{0}, {1}: {2}", PlannerRules.Day(TimesheetRules.LocalDay(punch.AtUtc, zone)), TimesheetRules.Time(punch.AtUtc, zone), TimeClockRules.Describe(punch.Kind));
                                     <li data-testid="timesheets-punch" class="@(punch.Voided ? "voided" : null)">
-                                        <span data-testid="timesheets-punch-text">@text</span>
-                                        @if (punch.Added)
-                                        {
-                                            <span class="muted"> @L["(added)"]</span>
-                                        }
-                                        @if (punch.Voided)
-                                        {
-                                            <span class="muted"> @L["(voided)"]</span>
-                                        }
-                                        @if (punch.Note is { } note)
-                                        {
-                                            <span class="muted"> “@note”</span>
-                                        }
+                                        <span>
+                                            <span data-testid="timesheets-punch-text">@text</span>
+                                            @if (punch.Added)
+                                            {
+                                                <span class="muted">@(" " + L["(added)"])</span>
+                                            }
+                                            @if (punch.Voided)
+                                            {
+                                                <span class="muted">@(" " + L["(voided)"])</span>
+                                            }
+                                            @if (punch.Note is { } note)
+                                            {
+                                                <span class="muted"> “@note”</span>
+                                            }
+                                        </span>
                                         @if (!punch.Voided)
                                         {
                                             <button type="button" class="link" @onclick="() => VoidAsync(punch)" disabled="@busy"
@@ -178,24 +186,32 @@ else
                             </ul>
                         }
 
-                        <div class="timesheet-correct" data-testid="timesheets-correct">
-                            <label for="timesheets-reason">@L["Reason for a correction"]</label>
-                            <input id="timesheets-reason" type="text" maxlength="@TimePunchCorrection.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
+                        <div class="card" data-testid="timesheets-correct">
+                            <div class="field wide">
+                                <label for="timesheets-reason">@L["Reason for a correction"]</label>
+                                <input id="timesheets-reason" type="text" maxlength="@TimePunchCorrection.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
+                            </div>
                             <fieldset>
                                 <legend>@L["Add a missed punch"]</legend>
-                                <label for="timesheets-kind">@L["Punch"]</label>
-                                <select id="timesheets-kind" value="@(kind?.ToString() ?? "")" @onchange="e => kind = Enum.TryParse<TimePunchKind>(e.Value?.ToString(), out var k) ? k : null" disabled="@busy">
-                                    <option value="">@L["Choose…"]</option>
-                                    @foreach (var option in Enum.GetValues<TimePunchKind>())
-                                    {
-                                        <option value="@option">@TimeClockRules.Describe(option)</option>
-                                    }
-                                </select>
-                                <label for="timesheets-day">@L["Day"]</label>
-                                <input id="timesheets-day" type="date" value="@DayText(addDay)" @onchange="e => addDay = ParseDay(e.Value)" disabled="@busy" />
-                                <label for="timesheets-time">@L["Time"]</label>
-                                <input id="timesheets-time" type="time" value="@(addAt?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "")"
-                                       @onchange="e => addAt = ParseTime(e.Value)" disabled="@busy" />
+                                <div class="field">
+                                    <label for="timesheets-kind">@L["Punch"]</label>
+                                    <select id="timesheets-kind" value="@(kind?.ToString() ?? "")" @onchange="e => kind = Enum.TryParse<TimePunchKind>(e.Value?.ToString(), out var k) ? k : null" disabled="@busy">
+                                        <option value="">@L["Choose…"]</option>
+                                        @foreach (var option in Enum.GetValues<TimePunchKind>())
+                                        {
+                                            <option value="@option">@TimeClockRules.Describe(option)</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="timesheets-day">@L["Day"]</label>
+                                    <input id="timesheets-day" type="date" value="@DayText(addDay)" @onchange="e => addDay = ParseDay(e.Value)" disabled="@busy" />
+                                </div>
+                                <div class="field">
+                                    <label for="timesheets-time">@L["Time"]</label>
+                                    <input id="timesheets-time" type="time" value="@(addAt?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "")"
+                                           @onchange="e => addAt = ParseTime(e.Value)" disabled="@busy" />
+                                </div>
                                 <button type="button" @onclick="AddAsync" disabled="@busy">@L["Add the punch"]</button>
                             </fieldset>
                             @if (correctionProblems.Count > 0)

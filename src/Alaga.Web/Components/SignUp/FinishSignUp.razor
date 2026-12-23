@@ -15,7 +15,7 @@
 
 <PageTitle>Finish creating your organisation · @Product.Name</PageTitle>
 
-<AccountPage>
+<SignedOutPage>
     <h1>Finish creating your organisation</h1>
 
     @if (link.State == SignUpLinkState.Used)
@@ -40,19 +40,23 @@
             <p>Choose a password. You'll use it with @link.Email to sign in.</p>
             <EditForm Model="Password" method="post" OnValidSubmit="FinishWithPasswordAsync" FormName="finish-password" novalidate>
                 <DataAnnotationsValidator />
-                <label for="password">Password</label>
-                <InputText id="password" type="password" @bind-Value="Password.Password" autocomplete="new-password" autofocus />
-                <ValidationMessage For="() => Password.Password" />
-                <label for="confirm">Type it again</label>
-                <InputText id="confirm" type="password" @bind-Value="Password.ConfirmPassword" autocomplete="new-password" />
-                <ValidationMessage For="() => Password.ConfirmPassword" />
+                <div class="field">
+                    <label for="password">Password</label>
+                    <InputText id="password" type="password" @bind-Value="Password.Password" autocomplete="new-password" autofocus />
+                    <ValidationMessage For="() => Password.Password" />
+                </div>
+                <div class="field">
+                    <label for="confirm">Type it again</label>
+                    <InputText id="confirm" type="password" @bind-Value="Password.ConfirmPassword" autocomplete="new-password" />
+                    <ValidationMessage For="() => Password.ConfirmPassword" />
+                </div>
                 <button type="submit">Create the organisation</button>
             </EditForm>
         }
         else if (signedInEmail is null)
         {
             <p data-testid="sign-up-has-account">You already have a @Product.Name account with @link.Email. Sign in with it, and the organisation is added to your account.</p>
-            <p class="forgot"><a href="/signin?returnUrl=@Uri.EscapeDataString(SignUpService.LinkPath(Token))">Sign in to continue</a></p>
+            <p><a class="button" href="/signin?returnUrl=@Uri.EscapeDataString(SignUpService.LinkPath(Token))">Sign in to continue</a></p>
         }
         else if (!string.Equals(signedInEmail, link.Email, StringComparison.OrdinalIgnoreCase))
         {
@@ -65,7 +69,7 @@
             </EditForm>
         }
     }
-</AccountPage>
+</SignedOutPage>
 
 @code {
     private SignUpLink link = new(SignUpLinkState.NotFound);

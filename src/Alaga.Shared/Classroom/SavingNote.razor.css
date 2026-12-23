@@ -1,9 +1,9 @@
 .saving {
     font-size: 0.9rem;
-    color: #57606a;
+    color: var(--sub);
 }
 
 .saving.late {
-    color: #82071e;
+    color: var(--bad);
     font-weight: 600;
 }

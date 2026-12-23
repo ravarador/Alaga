@@ -1,46 +1,24 @@
-h1 {
-    margin: 0 0 0.25rem;
-    font-size: 1.75rem;
+.card {
+    margin: 0 0 0.875rem;
 }
 
-.who {
-    margin: 0 0 1.5rem;
-    color: #59636e;
+.card h2 {
+    margin: 0 0 0.35rem;
 }
 
-h2 {
-    font-size: 1.1rem;
-    margin: 1.5rem 0 0.5rem;
+.card ul {
+    display: grid;
+    gap: 0.3rem;
+    max-width: none;
 }
 
 .centres {
-    list-style: none;
+    max-width: none;
     margin: 0;
     padding: 0;
+    list-style: none;
 }
 
 .centre-name {
     font-weight: 600;
-}
-
-/* Milestone 3.3, task 2: staff credentials to follow up. */
-.home-alert {
-    border-left: 4px solid #bf8700;
-    background: #fff8c5;
-    padding: 0.5rem 0.9rem;
-    margin: 1rem 0;
-}
-
-.home-alert h2 {
-    margin: 0 0 0.3rem;
-    font-size: 1.05rem;
-}
-
-.home-alert ul {
-    margin: 0;
-    padding-left: 1.1rem;
-}
-
-.muted {
-    color: #59636e;
 }

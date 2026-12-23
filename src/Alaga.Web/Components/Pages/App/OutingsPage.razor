@@ -25,13 +25,15 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="outings-centre">@L["Centre"]</label>
-            <select id="outings-centre" value="@centre.Id" @onchange="ChooseCentreAsync" disabled="@busy">
-                @foreach (var choice in centres)
-                {
-                    <option value="@choice.Id">@choice.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="outings-centre">@L["Centre"]</label>
+                <select id="outings-centre" value="@centre.Id" @onchange="ChooseCentreAsync" disabled="@busy">
+                    @foreach (var choice in centres)
+                    {
+                        <option value="@choice.Id">@choice.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
     <p class="optional" data-testid="outings-rule">@ProvinceTexts.Outings(centre.Province)</p>
@@ -64,7 +66,7 @@ else
             @Rows(list.Regular)
         </section>
 
-        <section aria-labelledby="plan-heading" data-testid="outings-plan">
+        <section class="card" aria-labelledby="plan-heading" data-testid="outings-plan">
             <h2 id="plan-heading">@L["Plan an outing"]</h2>
             @if (centre.Rooms.Count == 0)
             {
@@ -169,7 +171,7 @@ else
             <ul class="cards">
                 @foreach (var outing in outings)
                 {
-                    <li @key="outing.Id" class="card @(outing.Awaited > 0 && outing.IsOpen ? "to-do" : "")" data-testid="outing-row">
+                    <li @key="outing.Id" class="card @(outing.Awaited > 0 && outing.IsOpen ? "warn" : "")" data-testid="outing-row">
                         <span><a href="@OutingService.PathOf(outing.Id)" data-testid="outing-link">@OutingWords.Title(outing.Plan)</a></span>
                         <span class="optional">@OutingWords.When(outing.Plan). @string.Join(", ", outing.Rooms.Select(r => r.Name))</span>
                         <span data-testid="outing-counts">@outing.CountsText</span>

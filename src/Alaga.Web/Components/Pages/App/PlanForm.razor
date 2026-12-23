@@ -5,48 +5,72 @@
 @* Gaps in the plan, task 6: a child's individualized plan as a director writes it, with the parent. What
    is typed here is what the parent agrees to and what staff read, so each field says what it is for. *@
 
-<div class="plan-form" data-testid="plan-form">
+<div data-testid="plan-form">
     <fieldset disabled="@Busy">
         <legend>@L["What it is for"]</legend>
         <label class="check"><input type="checkbox" id="plan-allergy" checked="@severeAllergy" @onchange="e => severeAllergy = e.Value is true" /> @L["A severe allergy (anaphylaxis)"]</label>
         <label class="check"><input type="checkbox" id="plan-medical" checked="@medicalNeed" @onchange="e => medicalNeed = e.Value is true" /> @L["A medical need, such as asthma, diabetes or epilepsy"]</label>
     </fieldset>
 
-    <label for="plan-condition">@L["Allergy or medical need"]</label>
-    <input id="plan-condition" @bind="condition" maxlength="@IndividualPlanRules.MaxConditionLength" placeholder="@L["For example, an anaphylactic allergy to peanuts"]" disabled="@Busy" />
+    <div class="field wide">
+        <label for="plan-condition">@L["Allergy or medical need"]</label>
+        <input id="plan-condition" @bind="condition" maxlength="@IndividualPlanRules.MaxConditionLength" placeholder="@L["For example, an anaphylactic allergy to peanuts"]" disabled="@Busy" />
+    </div>
 
-    <label for="plan-prevention">@L["Prevention"] @Optional(!(IsOntario && medicalNeed))</label>
-    <textarea id="plan-prevention" rows="2" @bind="prevention" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["What staff do so that it doesn't happen: for example, no nuts in the room"]" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="plan-prevention">@L["Prevention"] @Optional(!(IsOntario && medicalNeed))</label>
+        <textarea id="plan-prevention" rows="2" @bind="prevention" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["What staff do so that it doesn't happen: for example, no nuts in the room"]" disabled="@Busy"></textarea>
+    </div>
 
-    <label for="plan-signs">@L["Signs to watch for"]</label>
-    <textarea id="plan-signs" rows="2" @bind="signs" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["For example, hives, swollen lips, trouble breathing"]" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="plan-signs">@L["Signs to watch for"]</label>
+        <textarea id="plan-signs" rows="2" @bind="signs" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["For example, hives, swollen lips, trouble breathing"]" disabled="@Busy"></textarea>
+    </div>
 
-    <label for="plan-steps">@L["What staff do"]</label>
-    <textarea id="plan-steps" rows="4" @bind="steps" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["One step on each line: for example, give the EpiPen, call 911, call the parents"]" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="plan-steps">@L["What staff do"]</label>
+        <textarea id="plan-steps" rows="4" @bind="steps" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["One step on each line: for example, give the EpiPen, call 911, call the parents"]" disabled="@Busy"></textarea>
+    </div>
 
-    <label for="plan-medication">@L["Medication"] @Optional(true)</label>
-    <textarea id="plan-medication" rows="2" @bind="medication" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["Which one, how much, when to give it, and where it is kept"]" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="plan-medication">@L["Medication"] @Optional(true)</label>
+        <textarea id="plan-medication" rows="2" @bind="medication" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["Which one, how much, when to give it, and where it is kept"]" disabled="@Busy"></textarea>
+    </div>
 
-    <label for="plan-expires">@L["The medication expires on"] @Optional(true)</label>
-    <input id="plan-expires" type="date" value="@expires" @onchange="e => expires = e.Value?.ToString()" disabled="@Busy" />
+    <div class="field">
+        <label for="plan-expires">@L["The medication expires on"] @Optional(true)</label>
+        <input id="plan-expires" type="date" value="@expires" @onchange="e => expires = e.Value?.ToString()" disabled="@Busy" />
+    </div>
 
-    <label for="plan-carried">@L["Who may carry it"] @Optional(!IsOntario)</label>
-    <input id="plan-carried" @bind="carriedBy" maxlength="@IndividualPlanRules.MaxCarriedByLength" placeholder="@L["For example, staff in the room, or nobody: it stays in the red bag"]" disabled="@Busy" />
+    <div class="field wide">
+        <label for="plan-carried">@L["Who may carry it"] @Optional(!IsOntario)</label>
+        <input id="plan-carried" @bind="carriedBy" maxlength="@IndividualPlanRules.MaxCarriedByLength" placeholder="@L["For example, staff in the room, or nobody: it stays in the red bag"]" disabled="@Busy" />
+    </div>
 
-    <label for="plan-devices">@L["Medical devices"] @Optional(true)</label>
-    <textarea id="plan-devices" rows="2" @bind="devices" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["Which ones, and how to use them"]" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="plan-devices">@L["Medical devices"] @Optional(true)</label>
+        <textarea id="plan-devices" rows="2" @bind="devices" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["Which ones, and how to use them"]" disabled="@Busy"></textarea>
+    </div>
 
-    <label for="plan-supports">@L["Help at the centre"] @Optional(!(IsOntario && medicalNeed))</label>
-    <textarea id="plan-supports" rows="2" @bind="supports" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["For example, an educator helps with the inhaler before outdoor play"]" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="plan-supports">@L["Help at the centre"] @Optional(!(IsOntario && medicalNeed))</label>
+        <textarea id="plan-supports" rows="2" @bind="supports" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["For example, an educator helps with the inhaler before outdoor play"]" disabled="@Busy"></textarea>
+    </div>
 
-    <label for="plan-away">@L["In an evacuation or on an outing"] @Optional(true)</label>
-    <textarea id="plan-away" rows="2" @bind="away" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["What staff do besides: for example, take the red bag along"]" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="plan-away">@L["In an evacuation or on an outing"] @Optional(true)</label>
+        <textarea id="plan-away" rows="2" @bind="away" maxlength="@IndividualPlanRules.MaxTextLength" placeholder="@L["What staff do besides: for example, take the red bag along"]" disabled="@Busy"></textarea>
+    </div>
 
-    <label for="plan-consulted">@L["Health professional consulted"] @Optional(true)</label>
-    <input id="plan-consulted" @bind="consulted" maxlength="@IndividualPlanRules.MaxConsultedLength" placeholder="@L["For example, the family doctor, if the parent wants one consulted"]" disabled="@Busy" />
+    <div class="field wide">
+        <label for="plan-consulted">@L["Health professional consulted"] @Optional(true)</label>
+        <input id="plan-consulted" @bind="consulted" maxlength="@IndividualPlanRules.MaxConsultedLength" placeholder="@L["For example, the family doctor, if the parent wants one consulted"]" disabled="@Busy" />
+    </div>
 
-    <label for="plan-note">@L["Good to know"] @Optional(true)</label>
-    <textarea id="plan-note" rows="2" @bind="note" maxlength="@IndividualPlanRules.MaxTextLength" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="plan-note">@L["Good to know"] @Optional(true)</label>
+        <textarea id="plan-note" rows="2" @bind="note" maxlength="@IndividualPlanRules.MaxTextLength" disabled="@Busy"></textarea>
+    </div>
 
     @if (Problem is not null)
     {

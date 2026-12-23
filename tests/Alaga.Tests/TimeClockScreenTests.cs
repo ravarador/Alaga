@@ -77,8 +77,21 @@ public partial class TimeClockScreenTests(AspireAppFixture fixture) : IAsyncLife
         await onTheClock.GetByRole(AriaRole.Button, new() { Name = "Refresh" }).ClickAsync();
         await Assertions.Expect(onTheClock.GetByTestId("schedule-nobody-in")).ToHaveTextAsync("Nobody is clocked in.");
 
+        // The bar over the room is at its fullest now. "Lock" keeps its corner, however wide the tablet is.
+        var lockButton = tablet.GetByRole(AriaRole.Button, new() { Name = "Lock", Exact = true });
+        foreach (var width in new[] { 390, 800, 1024, 1280 })
+        {
+            await tablet.SetViewportSizeAsync(width, 800);
+            var name = await tablet.GetByTestId("tablet-unlocked-as").BoundingBoxAsync();
+            var box = await lockButton.BoundingBoxAsync();
+            Assert.NotNull(name);
+            Assert.NotNull(box);
+            Assert.True(Math.Abs(box.Y - name.Y) < 1 && Math.Abs(box.X + box.Width - (width - 18)) < 1,
+                $"At {width} the name starts at {name.Y}, and Lock at {box.Y}, ending at {box.X + box.Width}.");
+        }
+
         // Another staff member unlocking the tablet sees their own clock, not Amara's.
-        await tablet.GetByRole(AriaRole.Button, new() { Name = "Lock", Exact = true }).ClickAsync();
+        await lockButton.ClickAsync();
         await tablet.WaitForURLAsync(url => new Uri(url).AbsolutePath == "/tablet");
         await UnlockAsync(tablet, "Jordan Lee", "3690");
         await Assertions.Expect(tablet.GetByTestId("time-clock").GetByTestId("time-clock-state")).ToHaveTextAsync("Clocked out");

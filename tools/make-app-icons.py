@@ -1,47 +1,53 @@
-"""Draws the family web app's home-screen icons (Milestone 1.5, task 4) into src/Alaga.Web/wwwroot/icons.
+"""Draws the app's home-screen icons (Milestone 1.5, task 4) into src/Alaga.Web/wwwroot/icons.
 
-A placeholder mark until there is a logo: a white "A" on the app's teal. Run from the repository root:
-    python3 tools/make-app-icons.py [path to a bold font, default Inter Bold]
-Needs Pillow. Inter is under the SIL Open Font License, which allows drawing it into images.
+The mark is the one beside the product's name on every page (src/Alaga.Shared/Layout/BrandMark.razor): an
+open ring on teal. The Android app has the same mark as drawings, in src/Alaga.Mobile/Resources.
+Run from the repository root:
+    python3 tools/make-app-icons.py
+Needs Pillow.
 """
 import os
-import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
-TEAL = (15, 94, 90, 255)  # #0f5e5a, the app's colour
+TEAL = (15, 118, 110, 255)  # #0f766e, --brand in src/Alaga.Shared/wwwroot/app.css
 WHITE = (255, 255, 255, 255)
-FONT = sys.argv[1] if len(sys.argv) > 1 else "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
+CLEAR = (0, 0, 0, 0)
 OUT = os.path.join("src", "Alaga.Web", "wwwroot", "icons")
 
+# As in BrandMark.razor, in shares of its 26 units: the ring is 16 wide with a line of 3, the corners 7.
+MARK = 16 / 26
+LINE = 3 / 16
+CORNER = 7 / 26
 
-def icon(size, glyph_share, rounded):
-    """A square icon: the teal fills it (with rounded corners when asked), the letter takes glyph_share of its height."""
-    scale = 4  # draw large, then shrink, for smooth edges
+
+def icon(size, ring_share=MARK, rounded=False, background=TEAL):
+    """A square icon: the teal fills it (with rounded corners when asked), the ring takes ring_share of its width."""
+    scale = 8  # draw large, then shrink, for smooth edges
     big = size * scale
-    image = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    image = Image.new("RGBA", (big, big), CLEAR)
     draw = ImageDraw.Draw(image)
-    if rounded:
-        draw.rounded_rectangle((0, 0, big - 1, big - 1), radius=int(big * 0.22), fill=TEAL)
-    else:
-        draw.rectangle((0, 0, big, big), fill=TEAL)
-    font = ImageFont.truetype(FONT, int(big * glyph_share * 1.37))
-    left, top, right, bottom = draw.textbbox((0, 0), "A", font=font)
-    draw.text(((big - (right - left)) / 2 - left, (big - (bottom - top)) / 2 - top), "A", font=font, fill=WHITE)
+    draw.rounded_rectangle((0, 0, big - 1, big - 1), radius=int(big * CORNER) if rounded else 0, fill=background)
+    ring = big * ring_share
+    edge = (big - ring) / 2
+    # Open at the top right: from three o'clock around to twelve.
+    draw.arc((edge, edge, edge + ring, edge + ring), start=0, end=270, fill=WHITE, width=round(ring * LINE))
     return image.resize((size, size), Image.LANCZOS)
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     # "any" icons: the browser shows them as they are.
-    icon(192, 0.5, rounded=True).save(os.path.join(OUT, "icon-192.png"), optimize=True)
-    icon(512, 0.5, rounded=True).save(os.path.join(OUT, "icon-512.png"), optimize=True)
-    # Maskable: full-bleed, the letter well inside the central safe zone, as Android crops it to its own shape.
-    icon(512, 0.36, rounded=False).save(os.path.join(OUT, "icon-maskable-512.png"), optimize=True)
+    icon(192, rounded=True).save(os.path.join(OUT, "icon-192.png"), optimize=True)
+    icon(512, rounded=True).save(os.path.join(OUT, "icon-512.png"), optimize=True)
+    # Maskable: full-bleed, the ring well inside the central safe zone, as Android crops it to its own shape.
+    icon(512, 0.46).save(os.path.join(OUT, "icon-maskable-512.png"), optimize=True)
     # iPhone and iPad: square and opaque; iOS rounds the corners itself.
-    icon(180, 0.5, rounded=False).convert("RGB").save(os.path.join(OUT, "apple-touch-icon.png"), optimize=True)
+    icon(180).convert("RGB").save(os.path.join(OUT, "apple-touch-icon.png"), optimize=True)
     # The browser tab.
-    icon(32, 0.6, rounded=True).save(os.path.join(OUT, "favicon-32.png"), optimize=True)
+    icon(32, rounded=True).save(os.path.join(OUT, "favicon-32.png"), optimize=True)
+    # Android's status bar shows a notification's badge from its shape alone.
+    icon(96, 0.92, background=CLEAR).save(os.path.join(OUT, "badge-96.png"), optimize=True)
 
 
 if __name__ == "__main__":

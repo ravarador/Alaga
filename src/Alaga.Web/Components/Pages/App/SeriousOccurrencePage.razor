@@ -11,7 +11,7 @@
    filing checklist records each step, and updates follow. Nothing is changed once recorded. *@
 
 <PageTitle>@L["Serious occurrence"] · @Product.Name</PageTitle>
-<p><a href="/app/safety">@L["← Safety"]</a></p>
+<p class="back"><a href="/app/safety">@L["← Safety"]</a></p>
 
 @if (loaded && detail is null)
 {
@@ -26,7 +26,7 @@ else if (detail is not null)
         @L["At {0}. Happened {1}; the licensee or supervisor became aware {2}. Started by {3}, {4}.", detail.CentreName, Alaga.Shared.DisplayTime.Format(detail.OccurredAtUtc, zone), Alaga.Shared.DisplayTime.Format(detail.AwareAtUtc, zone), detail.StartedByName, Alaga.Shared.DisplayTime.Format(detail.StartedAtUtc, zone)]
     </p>
 
-    <p class="countdown @CountdownClass(detail.Countdown.State)" role="@(detail.Countdown.State is CountdownState.Overdue ? "alert" : "status")" data-testid="occurrence-countdown">
+    <p class="@CountdownClass(detail.Countdown.State)" role="@(detail.Countdown.State is CountdownState.Overdue ? "alert" : "status")" data-testid="occurrence-countdown">
         @detail.Countdown.Text
     </p>
 
@@ -44,10 +44,10 @@ else if (detail is not null)
 
     <section aria-labelledby="checklist-heading" data-testid="occurrence-checklist">
         <h2 id="checklist-heading">@L["Filing checklist"]</h2>
-        <ol class="checklist">
+        <ol class="steps">
             @foreach (var item in detail.Checklist)
             {
-                <li class="@(item.Done is null ? "to-do" : "done")" data-testid="occurrence-item" aria-label="@item.Label">
+                <li class="@(item.Done is null ? "" : "done")" data-testid="occurrence-item" aria-label="@item.Label">
                     <strong data-testid="occurrence-item-label">@item.Label</strong>
                     <span class="muted">@Words.Of(item.Source)</span>
                     @if (item.Done is { } done)
@@ -59,18 +59,26 @@ else if (detail is not null)
                     }
                     else if (open == item.Kind)
                     {
-                        <div class="step-form" data-testid="occurrence-step-form">
-                            <label for="step-day">@L["Day it was done"]</label>
-                            <input id="step-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
-                            <label for="step-at">@L["Time it was done"]</label>
-                            <input id="step-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+                        <div data-testid="occurrence-step-form">
+                            <div class="field">
+                                <label for="step-day">@L["Day it was done"]</label>
+                                <input id="step-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
+                            </div>
+                            <div class="field">
+                                <label for="step-at">@L["Time it was done"]</label>
+                                <input id="step-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+                            </div>
                             @if (item.ReferenceLabel is { } referenceLabel)
                             {
-                                <label for="step-reference">@referenceLabel <span class="optional">@L["(optional)"]</span></label>
-                                <input id="step-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxReferenceLength" disabled="@busy" />
+                                <div class="field wide">
+                                    <label for="step-reference">@referenceLabel <span class="optional">@L["(optional)"]</span></label>
+                                    <input id="step-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxReferenceLength" disabled="@busy" />
+                                </div>
                             }
-                            <label for="step-note">@L["Step note"] <span class="optional">@L["(optional)"]</span></label>
-                            <input id="step-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxNoteLength" disabled="@busy" />
+                            <div class="field wide">
+                                <label for="step-note">@L["Step note"] <span class="optional">@L["(optional)"]</span></label>
+                                <input id="step-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxNoteLength" disabled="@busy" />
+                            </div>
                             @if (problems.Count > 0)
                             {
                                 <ul class="error" role="alert" data-testid="occurrence-step-problems">
@@ -107,7 +115,7 @@ else if (detail is not null)
         }
         @if (detail.Notice is { } notice)
         {
-            <dl class="notice-text">
+            <dl>
                 <dt>@L["Summary of the report"]</dt>
                 <dd class="multiline" data-testid="occurrence-notice-summary">@notice.Summary</dd>
                 <dt>@L["Action taken"]</dt>
@@ -129,12 +137,16 @@ else if (detail is not null)
         }
         @if (noticeOpen)
         {
-            <div class="step-form" data-testid="occurrence-notice-form">
+            <div class="card" data-testid="occurrence-notice-form">
                 <p class="optional">@L["Anyone at the centre can read it: don't name children, families or staff."]</p>
-                <label for="notice-summary">@L["Summary of the report"]</label>
-                <textarea id="notice-summary" rows="4" maxlength="@SeriousOccurrenceNotice.MaxSummaryLength" @bind="noticeSummary" disabled="@busy"></textarea>
-                <label for="notice-action">@L["Action taken"]</label>
-                <textarea id="notice-action" rows="3" maxlength="@SeriousOccurrenceNotice.MaxActionTakenLength" @bind="noticeAction" disabled="@busy"></textarea>
+                <div class="field">
+                    <label for="notice-summary">@L["Summary of the report"]</label>
+                    <textarea id="notice-summary" rows="4" maxlength="@SeriousOccurrenceNotice.MaxSummaryLength" @bind="noticeSummary" disabled="@busy"></textarea>
+                </div>
+                <div class="field">
+                    <label for="notice-action">@L["Action taken"]</label>
+                    <textarea id="notice-action" rows="3" maxlength="@SeriousOccurrenceNotice.MaxActionTakenLength" @bind="noticeAction" disabled="@busy"></textarea>
+                </div>
                 @if (noticeProblems.Count > 0)
                 {
                     <ul class="error" role="alert" data-testid="occurrence-notice-problems">
@@ -176,15 +188,23 @@ else if (detail is not null)
         }
         @if (open == SeriousOccurrenceStepKind.Update)
         {
-            <div class="step-form" data-testid="occurrence-update-form">
-                <label for="update-day">@L["Day of the update"]</label>
-                <input id="update-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
-                <label for="update-at">@L["Time of the update"]</label>
-                <input id="update-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
-                <label for="update-note">@L["What's new"]</label>
-                <textarea id="update-note" rows="3" maxlength="@SeriousOccurrenceStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
-                <label for="update-reference">@L["Reference"] <span class="optional">@L["(optional)"]</span></label>
-                <input id="update-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxReferenceLength" disabled="@busy" />
+            <div class="card" data-testid="occurrence-update-form">
+                <div class="field">
+                    <label for="update-day">@L["Day of the update"]</label>
+                    <input id="update-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
+                </div>
+                <div class="field">
+                    <label for="update-at">@L["Time of the update"]</label>
+                    <input id="update-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+                </div>
+                <div class="field">
+                    <label for="update-note">@L["What's new"]</label>
+                    <textarea id="update-note" rows="3" maxlength="@SeriousOccurrenceStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
+                </div>
+                <div class="field">
+                    <label for="update-reference">@L["Reference"] <span class="optional">@L["(optional)"]</span></label>
+                    <input id="update-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@SeriousOccurrenceStep.MaxReferenceLength" disabled="@busy" />
+                </div>
                 @if (problems.Count > 0)
                 {
                     <ul class="error" role="alert" data-testid="occurrence-step-problems">
@@ -332,10 +352,10 @@ else
 
     private static string CountdownClass(CountdownState state) => state switch
     {
-        CountdownState.Running => "running",
-        CountdownState.Overdue => "overdue",
-        CountdownState.ReportedLate => "late",
-        _ => "reported",
+        CountdownState.Running => "warning",
+        CountdownState.Overdue => "error",
+        CountdownState.ReportedLate => "error",
+        _ => "notice",
     };
 
     public void Dispose() => ticker?.Dispose();

@@ -1,118 +1,12 @@
 /* Alberta plan, task 13: how one child is billed. */
-.controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin-bottom: 0.75rem;
-}
-
-table {
-    border-collapse: collapse;
-    margin-bottom: 0.75rem;
-}
-
-th,
-td {
-    border: 1px solid #d0d7de;
-    padding: 0.4rem 0.6rem;
-    text-align: left;
-}
-
-td.number {
-    text-align: right;
-    white-space: nowrap;
-}
-
-td.total {
-    font-weight: 600;
-}
-
-.pressing,
-.to-check {
-    border-left: 4px solid #bf8700;
-    padding-left: 1.9rem;
-}
-
-.pressing {
-    border-left-color: #cf222e;
-}
-
-.muted {
-    color: #59636e;
-}
-
-fieldset {
-    margin: 0.75rem 0;
-}
-
-.fields {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.5rem 0.75rem;
-    align-items: center;
-    margin-bottom: 0.75rem;
-}
-
-.fields select,
-.fields input {
-    justify-self: start;
-    max-width: 100%;
-}
-
-.fields input[type=text] {
-    width: min(100%, 24rem);
-    box-sizing: border-box;
-}
-
-.fields input[type=number] {
-    width: 7rem;
-}
-
-.inline,
-.stop {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
+.lines {
+    max-width: 40rem;
+    margin-bottom: 1rem;
 }
 
 .stop {
-    margin: 0.25rem 0 0.75rem;
-}
-
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 44rem;
-}
-
-.error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-    max-width: 44rem;
-    box-sizing: border-box;
-}
-
-ul.error {
-    padding-left: 1.75rem;
-}
-
-@media (max-width: 34rem) {
-    .fields {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0.25rem;
-    }
-
-    .fields label {
-        margin-top: 0.4rem;
-    }
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
 }

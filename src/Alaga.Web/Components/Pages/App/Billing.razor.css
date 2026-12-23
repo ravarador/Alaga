@@ -1,0 +1,7 @@
+.card a {
+    font-size: 1.05rem;
+}
+
+.about::first-letter {
+    text-transform: uppercase;
+}

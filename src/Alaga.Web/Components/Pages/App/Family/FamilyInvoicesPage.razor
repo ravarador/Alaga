@@ -18,24 +18,24 @@
 }
 @foreach (var account in accounts)
 {
-    <section class="account" aria-labelledby="@($"centre-{account.CentreId:N}")" data-testid="family-account">
+    <section aria-labelledby="@($"centre-{account.CentreId:N}")" data-testid="family-account">
         <h2 id="@($"centre-{account.CentreId:N}")">@account.CentreName</h2>
-        <p class="balance @(account.Overdue > 0 ? "late" : null)" data-testid="family-balance">@account.Text</p>
+        <p class="balance @(account.Overdue > 0 ? "red" : null)" data-testid="family-balance">@account.Text</p>
         @if (account is { Balance: > 0, HowToPay: { } how })
         {
             <h3>@L["How to pay"]</h3>
-            <p class="how" data-testid="family-how-to-pay">@how</p>
+            <p class="multiline" data-testid="family-how-to-pay">@how</p>
         }
         @if (account.Invoices.Count > 0)
         {
             <h3>@L["Your invoices"]</h3>
-            <ul class="rows">
+            <ul class="ways">
                 @foreach (var (invoice, standing) in account.Invoices)
                 {
                     <li data-testid="family-invoice">
                         <a href="@($"{FamilyInvoiceService.Path}/{invoice.Id}".TrimStart('/'))">@L["Invoice {0}", invoice.Number], @ClaimCalendar.Name(invoice.Month)</a>
                         <span class="amount">@Money.Format(invoice.Total)</span>
-                        <span class="@(standing?.IsOverdue == true ? "late" : "muted")">@(standing?.Text ?? Words.Of("[invoice] Cancelled"))</span>
+                        <span class="standing @(standing switch { { IsOverdue: true } => "red", { Total: > 0, Owed: 0 } => "green", _ => null })">@(standing?.Text ?? Words.Of("[invoice] Cancelled"))</span>
                     </li>
                 }
             </ul>

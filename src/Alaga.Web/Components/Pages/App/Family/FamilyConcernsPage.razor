@@ -33,17 +33,17 @@ else
     {
         <section aria-labelledby="raised-heading">
             <h2 id="raised-heading">@L["What you raised"]</h2>
-            <ul class="concerns">
+            <ul class="cards">
                 @foreach (var concern in shown.Concerns)
                 {
-                    <li data-testid="family-concern">
+                    <li class="card" data-testid="family-concern">
                         <strong>@Heading(concern)</strong>
                         @if (SeveralCentres(shown))
                         {
                             <p class="muted" data-testid="family-concern-centre">@concern.CentreName</p>
                         }
-                        <p class="standing @(concern.Standing == ConcernStanding.Answered ? "answered" : "")" data-testid="family-concern-standing">@concern.StandingText</p>
-                        <p class="text" data-testid="family-concern-text">@concern.Text</p>
+                        <p class="@(concern.Standing == ConcernStanding.Answered ? "green" : null)" data-testid="family-concern-standing">@concern.StandingText</p>
+                        <p class="multiline" data-testid="family-concern-text">@concern.Text</p>
                         @if (concern.OwnerOnly)
                         {
                             <p class="muted" data-testid="family-concern-owner-only">@L["Only the owner reads this one."]</p>
@@ -51,17 +51,19 @@ else
                         @foreach (var line in concern.Lines)
                         {
                             <div class="line @(line.By is null ? "" : "from-centre")" data-testid="family-concern-line">
-                                <p class="text">@line.Text</p>
+                                <p class="multiline">@line.Text</p>
                                 <p class="muted">@(line.By is null ? Words.Of("You wrote this on {0}", Dates.Format(line.On, "MMMM d, yyyy")) : Words.Of("{0}, {1}", line.By, Dates.Format(line.On, "MMMM d, yyyy")))</p>
                             </div>
                         }
                         <details open="@(answering == concern.Id)">
                             <summary>@(concern.Lines.Any(l => l.By is not null) ? L["Write back"] : L["Add something"])</summary>
-                            <form method="post" @formname="@($"write-back-{concern.Id:N}")" @onsubmit="() => WriteBackAsync(concern.Id)" class="write" data-testid="family-concern-write-back">
+                            <form method="post" @formname="@($"write-back-{concern.Id:N}")" @onsubmit="() => WriteBackAsync(concern.Id)" data-testid="family-concern-write-back">
                                 <AntiforgeryToken />
                                 <input type="hidden" name="Id" value="@(answering == concern.Id ? form.Id : Guid.NewGuid().ToString())" />
-                                <label for="@($"back-{concern.Id:N}")">@L["What you want the centre to know"]</label>
-                                <textarea id="@($"back-{concern.Id:N}")" name="Text" rows="3" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering == concern.Id ? form.Text : "")</textarea>
+                                <div class="field">
+                                    <label for="@($"back-{concern.Id:N}")">@L["What you want the centre to know"]</label>
+                                    <textarea id="@($"back-{concern.Id:N}")" name="Text" rows="3" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering == concern.Id ? form.Text : "")</textarea>
+                                </div>
                                 @if (answering == concern.Id && problem is not null)
                                 {
                                     <p class="error" role="alert" data-testid="family-concern-problem">@problem</p>
@@ -84,27 +86,31 @@ else
                 <li data-testid="family-concern-days">@(centre.AnswerDays == 1 ? L["{0} gives you a first answer within 1 business day.", centre.Name] : L["{0} gives you a first answer within {1} business days.", centre.Name, centre.AnswerDays])</li>
             }
         </ul>
-        <form method="post" @formname="raise" @onsubmit="RaiseAsync" class="write" data-testid="family-concern-form">
+        <form method="post" @formname="raise" @onsubmit="RaiseAsync" data-testid="family-concern-form">
             <AntiforgeryToken />
             <input type="hidden" name="Id" value="@(answering is null ? form.Id : Guid.NewGuid().ToString())" />
-            <label for="concern-about">@L["What it is about"]</label>
-            <select id="concern-about" name="About" required>
-                @if (shown.Subjects.Count(s => s.ChildId is not null) > 1)
-                {
-                    @* Of several children none is chosen for them, so that it isn't sent about the wrong one. *@
-                    <option value="" selected="@(form.About.Length == 0)">@L["Choose…"]</option>
-                }
-                @foreach (var subject in shown.Subjects)
-                {
-                    <option value="@ValueOf(subject)" selected="@(ValueOf(subject) == form.About)">@NameOf(subject, shown.Centres.Count > 1)</option>
-                }
-            </select>
-            <label for="concern-text">@L["What you want the centre to know"]</label>
-            <textarea id="concern-text" name="Text" rows="5" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering is null ? form.Text : "")</textarea>
+            <div class="field">
+                <label for="concern-about">@L["What it is about"]</label>
+                <select id="concern-about" name="About" required>
+                    @if (shown.Subjects.Count(s => s.ChildId is not null) > 1)
+                    {
+                        @* Of several children none is chosen for them, so that it isn't sent about the wrong one. *@
+                        <option value="" selected="@(form.About.Length == 0)">@L["Choose…"]</option>
+                    }
+                    @foreach (var subject in shown.Subjects)
+                    {
+                        <option value="@ValueOf(subject)" selected="@(ValueOf(subject) == form.About)">@NameOf(subject, shown.Centres.Count > 1)</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="concern-text">@L["What you want the centre to know"]</label>
+                <textarea id="concern-text" name="Text" rows="5" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering is null ? form.Text : "")</textarea>
+            </div>
             <fieldset>
                 <legend>@L["Who reads it"]</legend>
-                <label class="radio"><input type="radio" name="Reader" value="centre" checked="@(!form.OwnerOnly)" /> @L["The people who run the centre"]</label>
-                <label class="radio"><input type="radio" name="Reader" value="@Owner" checked="@form.OwnerOnly" /> @L["Only the owner, because it is about someone who runs the centre"]</label>
+                <label class="check"><input type="radio" name="Reader" value="centre" checked="@(!form.OwnerOnly)" /> @L["The people who run the centre"]</label>
+                <label class="check"><input type="radio" name="Reader" value="@Owner" checked="@form.OwnerOnly" /> @L["Only the owner, because it is about someone who runs the centre"]</label>
             </fieldset>
             <p class="muted">@L["The staff in the rooms don't see it on their tablets, and no other parent does."]</p>
             @if (answering is null && problem is not null)
@@ -115,7 +121,7 @@ else
         </form>
         @foreach (var atRisk in shown.Centres.Select(c => ProvinceTexts.ChildAtRisk(c.Province)).Distinct())
         {
-            <p class="at-risk" data-testid="family-concern-at-risk">@atRisk</p>
+            <p class="to-check" data-testid="family-concern-at-risk">@atRisk</p>
         }
         @if (shown.Centres.Any(c => ProvinceTexts.ParentConcerns(c.Province) is not null))
         {

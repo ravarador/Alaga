@@ -11,7 +11,7 @@
    parent, ask the parent to agree, and see who has read it; other staff who see the child read it. *@
 
 <PageTitle>@(plans is null ? L["Individualized plan"] : L["Individualized plan: {0}", plans.ChildName]) · @Product.Name</PageTitle>
-<p><a href="@($"/app/children/{ChildId}")">@L["← The child's page"]</a></p>
+<p class="back"><a href="@($"/app/children/{ChildId}")">@L["← The child's page"]</a></p>
 
 @if (!loaded)
 {
@@ -50,16 +50,18 @@ else
             <p class="optional">@L["Written by {0} on {1}.", plan.WrittenBy, Moment(plan.WrittenAt)]</p>
             @if (plan.MedicationExpiresOn is { } expiresOn && IndividualPlanRules.IsExpiring(expiresOn, shown.Today))
             {
-                <p class="to-do-summary" data-testid="plan-expiring">@IndividualPlanWords.ExpiryText(expiresOn, shown.Today)</p>
+                <p class="to-check" data-testid="plan-expiring">@IndividualPlanWords.ExpiryText(expiresOn, shown.Today)</p>
             }
-            <p><a href="@IndividualPlanEndpoints.PdfPath(shown.ChildId)" download data-testid="plan-pdf">@(plan.Agreed is null ? L["Download the plan, with a place to sign (PDF)"] : L["Download the plan (PDF)"])</a></p>
+            <p><a href="@IndividualPlanEndpoints.PdfPath(shown.ChildId)" download class="button secondary" data-testid="plan-pdf">@(plan.Agreed is null ? L["Download the plan, with a place to sign (PDF)"] : L["Download the plan (PDF)"])</a></p>
             @if (shown.CanManage)
             {
                 @if (plan.Content.Medication is not null)
                 {
-                    <div class="line">
-                        <label for="plan-new-date">@L["A new one came? It expires on"]</label>
-                        <input id="plan-new-date" type="date" value="@newDate" @onchange="e => newDate = e.Value?.ToString()" disabled="@busy" />
+                    <div class="controls">
+                        <div class="field">
+                            <label for="plan-new-date">@L["A new one came? It expires on"]</label>
+                            <input id="plan-new-date" type="date" value="@newDate" @onchange="e => newDate = e.Value?.ToString()" disabled="@busy" />
+                        </div>
                         <button type="button" class="secondary" @onclick="SetExpiryAsync" disabled="@busy" data-testid="plan-new-date-save">@L["Save the date"]</button>
                     </div>
                 }
@@ -83,7 +85,7 @@ else
 
         <section aria-labelledby="plan-parent-heading" data-testid="plan-parent">
             <h2 id="plan-parent-heading">@L["The parent"]</h2>
-            <p class="@(IndividualPlanRules.IsAgreed(plan.Agreed, shown.Today) ? "notice" : "to-do-summary")" data-testid="plan-standing">
+            <p class="@(IndividualPlanRules.IsAgreed(plan.Agreed, shown.Today) ? "notice" : "to-check")" data-testid="plan-standing">
                 @IndividualPlanWords.Standing(plan.Agreed, shown.Today)
                 @if (plan.Agreed is { } agreed && IndividualPlanRules.IsAgreed(agreed, shown.Today))
                 {
@@ -123,17 +125,21 @@ else
                 }
                 <details class="paper" data-testid="plan-paper">
                     <summary>@L["Type in a form signed on paper"]</summary>
-                    <div class="form">
-                        <label for="paper-name">@L["Parent who signed it"]</label>
-                        <input id="paper-name" @bind="paperName" maxlength="@IndividualPlanRules.MaxNameLength" disabled="@busy" />
-                        <label for="paper-day">@L["Day it was signed"]</label>
-                        <input id="paper-day" type="date" value="@paperDay" max="@DateText(shown.Today)" @onchange="e => paperDay = e.Value?.ToString()" disabled="@busy" />
+                    <div class="card">
+                        <div class="field">
+                            <label for="paper-name">@L["Parent who signed it"]</label>
+                            <input id="paper-name" @bind="paperName" maxlength="@IndividualPlanRules.MaxNameLength" disabled="@busy" />
+                        </div>
+                        <div class="field">
+                            <label for="paper-day">@L["Day it was signed"]</label>
+                            <input id="paper-day" type="date" value="@paperDay" max="@DateText(shown.Today)" @onchange="e => paperDay = e.Value?.ToString()" disabled="@busy" />
+                        </div>
                         @if (paperProblem is not null)
                         {
                             <p class="error" role="alert" data-testid="plan-paper-problem">@paperProblem</p>
                         }
-                        <div class="actions"><button type="button" @onclick="RecordPaperAsync" disabled="@busy">@L["Save that it was signed"]</button></div>
-                        <p class="optional">@L["Keep the paper form too."]</p>
+                        <button type="button" @onclick="RecordPaperAsync" disabled="@busy">@L["Save that it was signed"]</button>
+                        <p class="hint">@L["Keep the paper form too."]</p>
                     </div>
                 </details>
             }
@@ -143,7 +149,7 @@ else
             <h2 id="plan-readers-heading">@L["Who has read it"]</h2>
             <p data-testid="plan-readers-count">@ReadersText(plan)</p>
             <p class="optional">@L["Staff read it on the classroom tablet, with the Plan button beside the child's name, and say there that they did. For someone who doesn't use a tablet, write it down here."]</p>
-            <ul class="readers">
+            <ul class="rows">
                 @foreach (var reader in plan.Readers)
                 {
                     <li @key="reader.StaffId" data-testid="plan-reader">
@@ -154,7 +160,7 @@ else
                         }
                         else
                         {
-                            <span class="not-yet">@L["Not yet"]</span>
+                            <span class="amber">@L["Not yet"]</span>
                             @if (shown.CanManage)
                             {
                                 <button type="button" class="secondary" @onclick="() => RecordReadingAsync(reader)" disabled="@busy" aria-label="@L["{0} has read it", reader.FullName]">@L["Has read it"]</button>
@@ -167,7 +173,7 @@ else
     }
     else if (shown.CanManage)
     {
-        <section aria-labelledby="plan-write-heading" data-testid="plan-write">
+        <section aria-labelledby="plan-write-heading" class="card" data-testid="plan-write">
             <h2 id="plan-write-heading">@(shown.Current is null ? L["Write the plan"] : L["Change the plan"])</h2>
             <p class="optional">
                 @(shown.Current is null

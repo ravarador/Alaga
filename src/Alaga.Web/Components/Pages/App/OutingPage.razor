@@ -10,7 +10,7 @@
    can do: remind, type in a form signed on paper, change it, call it off, and print. *@
 
 <PageTitle>@(outing is null ? L["Outing"] : OutingWords.Title(outing.Plan)) · @Product.Name</PageTitle>
-<p><a href="@OutingsUrl">@L["← Outings"]</a></p>
+<p class="back"><a href="@OutingsUrl">@L["← Outings"]</a></p>
 
 @if (!loaded)
 {
@@ -27,11 +27,11 @@ else
     <p class="optional" data-testid="outing-room-names">@Words.Of("{0}: {1}", shown.CentreName, string.Join(", ", shown.Rooms.Select(r => r.Name)))</p>
     @if (OutingText.Ended(shown) is { } ended)
     {
-        <p class="ended" data-testid="outing-ended">
+        <p class="warning" data-testid="outing-ended">
             @ended
             @if (shown.ReplacedById is { } next)
             {
-                <a href="@OutingService.PathOf(next)" data-testid="outing-next">@L["See the one that took its place"]</a>
+                @(" ")<a href="@OutingService.PathOf(next)" data-testid="outing-next">@L["See the one that took its place"]</a>
             }
         </p>
     }
@@ -43,7 +43,7 @@ else
     {
         <p class="error" role="alert" data-testid="outing-warning">@warning</p>
     }
-    <p class="@(shown.IsOpen && shown.Awaited > 0 ? "to-do-summary" : "notice")" data-testid="outing-counts">@shown.CountsText</p>
+    <p class="@(shown.IsOpen && shown.Awaited > 0 ? "warning" : "notice")" data-testid="outing-counts">@shown.CountsText</p>
 
     <section aria-labelledby="outing-children-heading" data-testid="outing-children">
         <h2 id="outing-children-heading">@L["The children"]</h2>
@@ -57,10 +57,10 @@ else
         }
         else
         {
-            <ul class="cards">
+            <ul class="cards across">
                 @foreach (var child in shown.Children)
                 {
-                    <li @key="child.ChildId" class="card @(child.IsAwaited && shown.IsOpen ? "to-do" : "")" data-testid="outing-child">
+                    <li @key="child.ChildId" class="card @(child.IsAwaited && shown.IsOpen ? "warn" : "")" data-testid="outing-child">
                         <span><strong>@child.Name</strong>@(child.RoomName is null || shown.Rooms.Count == 1 ? "" : $", {child.RoomName}")</span>
                         <span data-testid="outing-child-standing">@StandingOf(shown, child)</span>
                         @if (child.Answer is { } answer)
@@ -108,26 +108,32 @@ else
 
     @if (shown.IsOpen && shown.Children.Count > 0)
     {
-        <section aria-labelledby="outing-paper-heading" data-testid="outing-paper">
+        <section class="card" aria-labelledby="outing-paper-heading" data-testid="outing-paper">
             <h2 id="outing-paper-heading">@L["Type in a form signed on paper"]</h2>
-            <div class="form">
-                <label for="paper-child">@L["Child"]</label>
-                <select id="paper-child" value="@paperChild" @onchange="e => paperChild = e.Value?.ToString()" disabled="@busy">
-                    <option value="">@L["Choose the child"]</option>
-                    @foreach (var child in shown.Children)
-                    {
-                        <option value="@child.ChildId">@child.Name (@StandingOf(shown, child))</option>
-                    }
-                </select>
+            <div>
+                <div class="field">
+                    <label for="paper-child">@L["Child"]</label>
+                    <select id="paper-child" value="@paperChild" @onchange="e => paperChild = e.Value?.ToString()" disabled="@busy">
+                        <option value="">@L["Choose the child"]</option>
+                        @foreach (var child in shown.Children)
+                        {
+                            <option value="@child.ChildId">@child.Name (@StandingOf(shown, child))</option>
+                        }
+                    </select>
+                </div>
                 <fieldset disabled="@busy">
                     <legend>@L["What the form says"]</legend>
                     <label class="check"><input type="radio" name="paper-goes" id="paper-yes" checked="@(paperGoes == true)" @onchange="() => paperGoes = true" /> @L["May go"]</label>
                     <label class="check"><input type="radio" name="paper-goes" id="paper-no" checked="@(paperGoes == false)" @onchange="() => paperGoes = false" /> @L["Stays at the centre"]</label>
                 </fieldset>
-                <label for="paper-name">@L["Parent who signed it"]</label>
-                <input id="paper-name" @bind="paperName" maxlength="@OutingRules.MaxNameLength" disabled="@busy" />
-                <label for="paper-day">@L["Day it was signed"]</label>
-                <input id="paper-day" type="date" value="@paperDay" max="@DateText(shown.Today)" @onchange="e => paperDay = e.Value?.ToString()" disabled="@busy" />
+                <div class="field">
+                    <label for="paper-name">@L["Parent who signed it"]</label>
+                    <input id="paper-name" @bind="paperName" maxlength="@OutingRules.MaxNameLength" disabled="@busy" />
+                </div>
+                <div class="field">
+                    <label for="paper-day">@L["Day it was signed"]</label>
+                    <input id="paper-day" type="date" value="@paperDay" max="@DateText(shown.Today)" @onchange="e => paperDay = e.Value?.ToString()" disabled="@busy" />
+                </div>
                 @if (paperProblem is not null)
                 {
                     <p class="error" role="alert" data-testid="outing-paper-problem">@paperProblem</p>
@@ -163,7 +169,7 @@ else
                 <button type="button" class="secondary" @onclick="StartChangeAsync" disabled="@busy" data-testid="outing-change">@L["Change it"]</button>
                 @if (ending)
                 {
-                    <span class="confirm" role="group" aria-label="@EndQuestion(shown)">
+                    <span class="actions" role="group" aria-label="@EndQuestion(shown)">
                         <span>@EndQuestion(shown)</span>
                         <button type="button" class="danger" @onclick="EndAsync" disabled="@busy" data-testid="outing-end-confirm">@(shown.Plan.Kind == OutingKind.OneDay ? L["Yes, call it off"] : L["Yes, end it"])</button>
                         <button type="button" class="secondary" @onclick="() => ending = false" disabled="@busy">@L["Keep"]</button>

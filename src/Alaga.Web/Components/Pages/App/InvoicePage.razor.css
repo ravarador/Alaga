@@ -1,98 +1,15 @@
 /* Alberta plan, task 14: an invoice that was sent. */
-dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.25rem 1rem;
-    margin: 1rem 0;
-}
-
-dt {
-    color: #59636e;
-}
-
-dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
 .lines {
     max-width: 40rem;
 }
 
 /* The centre typed it with its own line breaks. */
 .how {
+    margin-top: 0.75rem;
     white-space: pre-line;
-    max-width: 40rem;
-}
-
-.pressing,
-.to-check {
-    border-left: 4px solid #bf8700;
-    padding-left: 0.9rem;
-}
-
-.pressing {
-    border-left-color: #cf222e;
-}
-
-.controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-}
-
-.controls input {
-    flex: 1 1 14rem;
-    max-width: 28rem;
-    min-width: 0;
-}
-
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 44rem;
-}
-
-.error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-    max-width: 44rem;
-    box-sizing: border-box;
-}
-
-ul.error {
-    padding-left: 1.75rem;
 }
 
 /* One of them has an email address in it, which can be long. */
 button {
-    font: inherit;
-    font-weight: 600;
     overflow-wrap: anywhere;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-button.secondary {
-    background: transparent;
-    color: #0f5e5a;
-}
-
-button.danger {
-    background: #cf222e;
-    border-color: #cf222e;
-    color: #fff;
 }

@@ -9,8 +9,8 @@
    in, and the record of fees the province asks a centre to keep. *@
 
 <PageTitle>@L["Payments"] · @Product.Name</PageTitle>
-<h1>@L["Payments"]</h1>
 <BillingLinks Here="@BillingLinks.Payments" Centre="@centreId" />
+<h1>@L["Payments"]</h1>
 
 @if (centres is null)
 {
@@ -25,13 +25,15 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="payments-centre">@L["Centre"]</label>
-            <select id="payments-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="payments-centre">@L["Centre"]</label>
+                <select id="payments-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
     @if (sheet is { } shown)
@@ -75,7 +77,7 @@ else
                                         @Money.Format(account.Balance)
                                         @if (account.OverdueSince is { } since)
                                         {
-                                            <span class="late band">@(account.Overdue >= account.Balance ? L["overdue since {0}", ClaimCalendar.Day(since)] : L["{0} of it overdue since {1}", Money.Format(account.Overdue), ClaimCalendar.Day(since)])</span>
+                                            <span class="red band">@(account.Overdue >= account.Balance ? L["overdue since {0}", ClaimCalendar.Day(since)] : L["{0} of it overdue since {1}", Money.Format(account.Overdue), ClaimCalendar.Day(since)])</span>
                                         }
                                     </td>
                                 </tr>
@@ -115,7 +117,7 @@ else
 
         @if (shown.CanOpenRecord)
         {
-            <section aria-labelledby="record-heading" data-testid="fee-record">
+            <section aria-labelledby="record-heading" class="card" data-testid="fee-record">
                 <h3 id="record-heading">@L["Fees charged and collected"]</h3>
                 <p class="optional">
                     @L["The province asks a centre with its grant to keep this for each child and month, with their birth date, their parents and the hours expected, until six years after the agreement ends."]
@@ -128,13 +130,17 @@ else
                 else
                 {
                     <div class="controls">
-                        <label for="record-from">@Words.Of("[month] From")</label>
-                        @MonthSelect("record-from", recordFrom, chosen => recordFrom = chosen)
-                        <label for="record-to">@Words.Of("[month] To")</label>
-                        @MonthSelect("record-to", recordTo, chosen => recordTo = chosen)
+                        <div class="field">
+                            <label for="record-from">@Words.Of("[month] From")</label>
+                            @MonthSelect("record-from", recordFrom, chosen => recordFrom = chosen)
+                        </div>
+                        <div class="field">
+                            <label for="record-to">@Words.Of("[month] To")</label>
+                            @MonthSelect("record-to", recordTo, chosen => recordTo = chosen)
+                        </div>
                         @if (FeeRecords.CanDownload(recordFrom, recordTo))
                         {
-                            <a href="@BillingEndpoints.FeeRecordUrl(shown.CentreId, recordFrom, recordTo)" download data-testid="record-download">@L["Download the record (CSV)"]</a>
+                            <a href="@BillingEndpoints.FeeRecordUrl(shown.CentreId, recordFrom, recordTo)" download class="button secondary" data-testid="record-download">@L["Download the record (CSV)"]</a>
                         }
                         else
                         {

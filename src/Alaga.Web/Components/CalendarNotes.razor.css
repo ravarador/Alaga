@@ -3,11 +3,11 @@
     margin-top: 0.15rem;
     font-size: 0.85rem;
     font-weight: 400;
-    color: #57606a;
+    color: var(--sub);
 }
 
 /* A closed day, an early closing or a day without school changes when children come. */
 .calendar-note.changes {
     font-weight: 600;
-    color: #7d4e00;
+    color: var(--warn);
 }

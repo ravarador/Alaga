@@ -4,31 +4,22 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 1.5rem 2.5rem;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    gap: 1.5rem 3rem;
     font-size: 1.2rem;
-    line-height: 1.45;
-    color: #1f2328;
 }
 
 svg {
     display: block;
     flex: none;
-    width: min(88vw, 62vh, 30rem);
+    width: min(88vw, 62vh, 28rem);
     height: auto;
-    border: 1px solid #d0d7de;
-    border-radius: 12px;
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
 }
 
 .door-how {
     flex: 1 1 20rem;
     max-width: 30rem;
-}
-
-h1 {
-    margin: 0 0 1rem;
-    font-size: 1.9rem;
-    line-height: 1.2;
 }
 
 ol {

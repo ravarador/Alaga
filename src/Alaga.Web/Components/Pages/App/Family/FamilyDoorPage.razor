@@ -30,10 +30,10 @@ else if (visit is null && Done)
 {
     <h1>@L["Done"]</h1>
     <p>@L["The staff see it now. This is what the centre has on file:"]</p>
-    <ul class="children" data-testid="door-done">
+    <ul class="cards" data-testid="door-done">
         @foreach (var child in children)
         {
-            <li><strong>@child.Name</strong> <span>@child.Status</span></li>
+            <li class="card"><strong>@child.Name</strong> <span>@child.Status</span></li>
         }
     </ul>
     <p>@L["Is something wrong? Tell the staff: they can put it right."]</p>
@@ -54,9 +54,11 @@ else if (visit is null)
     else
     {
         <p>@L["The tablet at your centre's door shows a code. Scan it with your phone's camera, or type it here."]</p>
-        <form method="get" action="door" class="type">
-            <label for="door-code">@L["The code on the tablet"]</label>
-            <input id="door-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="K7QM-4TZD" required />
+        <form method="get" action="door">
+            <div class="field">
+                <label for="door-code">@L["The code on the tablet"]</label>
+                <input id="door-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="K7QM-4TZD" required />
+            </div>
             <button type="submit">@L["Continue"]</button>
         </form>
     }
@@ -78,7 +80,7 @@ else
             {
                 continue;
             }
-            <section data-testid="@(checkIn ? "door-in" : "door-out")">
+            <section class="card" data-testid="@(checkIn ? "door-in" : "door-out")">
                 @foreach (var child in group)
                 {
                     <input type="hidden" name="@($"Event-{child.Id:N}")" value="@Guid.NewGuid()" />
@@ -112,7 +114,7 @@ else
     </form>
     @foreach (var child in visit.Children.Where(c => c.AskStaff is not null))
     {
-        <p data-testid="door-ask-staff"><strong>@child.Name</strong> <span class="muted">@child.Status</span><br />@child.AskStaff</p>
+        <p class="card" data-testid="door-ask-staff"><strong>@child.Name</strong> <span class="muted">@child.Status</span><br />@child.AskStaff</p>
     }
 }
 

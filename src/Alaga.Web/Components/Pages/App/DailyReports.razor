@@ -32,21 +32,27 @@ else
 
     @if (centres.Count > 1)
     {
-        <label for="reports-centre">@L["Centre"]</label>
-        <select id="reports-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
-            @foreach (var centre in centres)
-            {
-                <option value="@centre.Id">@centre.Name</option>
-            }
-        </select>
+        <div class="controls">
+            <div class="field">
+                <label for="reports-centre">@L["Centre"]</label>
+                <select id="reports-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
     }
 
-    <section class="send-time" aria-labelledby="send-time-heading">
+    <section class="card" aria-labelledby="send-time-heading">
         <h2 id="send-time-heading">@L["Send time"]</h2>
         <p data-testid="send-time-now">@SendTimeText</p>
-        <label for="send-time">@L["Send each day's reports at"]</label>
-        <div class="send-time-row">
+        <div class="field">
+            <label for="send-time">@L["Send each day's reports at"]</label>
             <input id="send-time" type="time" value="@sendTime" @onchange="e => sendTime = e.Value?.ToString()" disabled="@busy" />
+        </div>
+        <div class="actions">
             <button type="button" @onclick="SaveSendTimeAsync" disabled="@busy">@L["Save the send time"]</button>
             @if (Current?.SendTime is not null)
             {
@@ -68,30 +74,34 @@ else
         }
         else
         {
-            <button type="button" @onclick="() => SendAsync(null)" disabled="@(busy || !rows.Any(r => r.Entries > 0 && r.LastSentAtUtc is null))">@L["Send today's reports now"]</button>
-            <table class="reports" data-testid="reports">
-                <thead>
-                    <tr><th scope="col">@L["Child"]</th><th scope="col">@L["Entries"]</th><th scope="col">@L["Sent"]</th><th scope="col">@L["Family email"]</th><th scope="col"><span class="visually-hidden">@L["Send"]</span></th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in rows)
-                    {
-                        <tr data-testid="report-row">
-                            <th scope="row">@row.Name</th>
-                            <td>@row.Entries</td>
-                            <td data-testid="report-sent">@SentText(row)</td>
-                            <td>@(row.FamilyEmails switch { 0 => L["None on file"], 1 => L["1 guardian"], var n => L["{0} guardians", n] })</td>
-                            <td>
-                                @if (row.Entries > 0)
-                                {
-                                    <button type="button" class="secondary" aria-label="@(row.LastSentAtUtc is null ? L["Send {0}'s report", row.Name] : L["Send again {0}'s report", row.Name])"
-                                            @onclick="() => SendAsync(row.ChildId)" disabled="@busy">@(row.LastSentAtUtc is null ? L["Send"] : L["Send again"])</button>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+            <p>
+                <button type="button" @onclick="() => SendAsync(null)" disabled="@(busy || !rows.Any(r => r.Entries > 0 && r.LastSentAtUtc is null))">@L["Send today's reports now"]</button>
+            </p>
+            <div class="scroll">
+                <table data-testid="reports">
+                    <thead>
+                        <tr><th scope="col">@L["Child"]</th><th scope="col">@L["Entries"]</th><th scope="col">@L["Sent"]</th><th scope="col">@L["Family email"]</th><th scope="col"><span class="visually-hidden">@L["Send"]</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows)
+                        {
+                            <tr data-testid="report-row">
+                                <th scope="row">@row.Name</th>
+                                <td>@row.Entries</td>
+                                <td data-testid="report-sent">@SentText(row)</td>
+                                <td>@(row.FamilyEmails switch { 0 => L["None on file"], 1 => L["1 guardian"], var n => L["{0} guardians", n] })</td>
+                                <td>
+                                    @if (row.Entries > 0)
+                                    {
+                                        <button type="button" class="secondary" aria-label="@(row.LastSentAtUtc is null ? L["Send {0}'s report", row.Name] : L["Send again {0}'s report", row.Name])"
+                                                @onclick="() => SendAsync(row.ChildId)" disabled="@busy">@(row.LastSentAtUtc is null ? L["Send"] : L["Send again"])</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         }
     </section>
 }

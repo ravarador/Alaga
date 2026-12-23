@@ -10,43 +10,51 @@
 <div class="report-form" data-testid="report-form">
     @if (Existing is null)
     {
-        <label for="@Id("kind")">@Words.Of("What")</label>
-        <select id="@Id("kind")" value="@kind" @onchange="ChangeKind">
-            @foreach (var option in Kinds)
-            {
-                <option value="@option">@ReportWords.Kind(option)</option>
-            }
-        </select>
+        <div class="field">
+            <label for="@Id("kind")">@Words.Of("What")</label>
+            <select id="@Id("kind")" value="@kind" @onchange="ChangeKind">
+                @foreach (var option in Kinds)
+                {
+                    <option value="@option">@ReportWords.Kind(option)</option>
+                }
+            </select>
+        </div>
     }
 
     @switch (kind)
     {
         case ReportEntryKind.Meal:
-            <label for="@Id("meal")">@Words.Of("Which meal")</label>
-            <select id="@Id("meal")" value="@meal" @onchange="ChangeMeal">
-                @foreach (var option in Enum.GetValues<MealKind>())
+            <div class="field">
+                <label for="@Id("meal")">@Words.Of("Which meal")</label>
+                <select id="@Id("meal")" value="@meal" @onchange="ChangeMeal">
+                    @foreach (var option in Enum.GetValues<MealKind>())
+                    {
+                        <option value="@option">@ReportWords.Meal(option)</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="@Id("eaten")">@Words.Of("How much was eaten")</label>
+                <select id="@Id("eaten")" @bind="eaten">
+                    <option value="">@Words.Of("Choose")</option>
+                    @foreach (var option in Enum.GetValues<AmountEaten>())
+                    {
+                        <option value="@option">@Capital(ReportWords.Eaten(option))</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="@Id("text")">@Words.Of("Food (optional)")</label>
+                <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+                @if (prefilled is not null && text == prefilled)
                 {
-                    <option value="@option">@ReportWords.Meal(option)</option>
+                    <p class="hint" data-testid="menu-prefilled">@Words.Of("From today's menu.")</p>
                 }
-            </select>
-            <label for="@Id("eaten")">@Words.Of("How much was eaten")</label>
-            <select id="@Id("eaten")" @bind="eaten">
-                <option value="">@Words.Of("Choose")</option>
-                @foreach (var option in Enum.GetValues<AmountEaten>())
-                {
-                    <option value="@option">@Capital(ReportWords.Eaten(option))</option>
-                }
-            </select>
-            <label for="@Id("text")">@Words.Of("Food (optional)")</label>
-            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
-            @if (prefilled is not null && text == prefilled)
-            {
-                <p class="hint" data-testid="menu-prefilled">@Words.Of("From today's menu.")</p>
-            }
+            </div>
             @* Milestone 2.6, task 1: a food that may go against a child's allergy or dietary need. *@
             @foreach (var (name, conflict) in Conflicts())
             {
-                <p class="@(conflict.IsSevere ? "conflict severe" : "conflict")" role="alert" data-testid="menu-conflict-warning">
+                <p class="@(conflict.IsSevere ? "error severe" : "warning")" role="alert" data-testid="menu-conflict-warning">
                     @(conflict.IsSevere
                         ? Words.Of("Check before serving: {0} has a severe {1}, {2} (\"{3}\").", name, Words.Of(conflict.Kind).ToLowerInvariant(), conflict.AlertName, conflict.Word)
                         : Words.Of("Check before serving: {0} has a {1}, {2} (\"{3}\").", name, Words.Of(conflict.Kind).ToLowerInvariant(), conflict.AlertName, conflict.Word))
@@ -54,58 +62,80 @@
             }
             break;
         case ReportEntryKind.Drink:
-            <label for="@Id("ml")">@Words.Of("Amount (ml)")</label>
-            <input id="@Id("ml")" type="number" min="1" max="@ReportEntryRules.MaxDrinkMl" inputmode="numeric" @bind="amountMl" />
-            <label for="@Id("text")">@Words.Of("Drink (optional)")</label>
-            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            <div class="field">
+                <label for="@Id("ml")">@Words.Of("Amount (ml)")</label>
+                <input id="@Id("ml")" type="number" min="1" max="@ReportEntryRules.MaxDrinkMl" inputmode="numeric" @bind="amountMl" />
+            </div>
+            <div class="field">
+                <label for="@Id("text")">@Words.Of("Drink (optional)")</label>
+                <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            </div>
             break;
         case ReportEntryKind.Nap:
-            <label for="@Id("asleep")">@Words.Of("Fell asleep")</label>
-            <input id="@Id("asleep")" type="time" value="@asleep" @onchange="e => asleep = e.Value?.ToString()" />
-            <label for="@Id("woke")">@Words.Of("Woke (leave empty while still asleep)")</label>
-            <input id="@Id("woke")" type="time" value="@woke" @onchange="e => woke = e.Value?.ToString()" />
+            <div class="field">
+                <label for="@Id("asleep")">@Words.Of("Fell asleep")</label>
+                <input id="@Id("asleep")" type="time" value="@asleep" @onchange="e => asleep = e.Value?.ToString()" />
+            </div>
+            <div class="field">
+                <label for="@Id("woke")">@Words.Of("Woke (leave empty while still asleep)")</label>
+                <input id="@Id("woke")" type="time" value="@woke" @onchange="e => woke = e.Value?.ToString()" />
+            </div>
             break;
         case ReportEntryKind.Diaper or ReportEntryKind.Toilet:
-            <label for="@Id("bathroom")">@Words.Of("What happened")</label>
-            <select id="@Id("bathroom")" @bind="bathroom">
-                <option value="">@Words.Of("Choose")</option>
-                @foreach (var option in kind == ReportEntryKind.Diaper ? ReportEntryRules.DiaperResults : ReportEntryRules.ToiletResults)
-                {
-                    <option value="@option">@Capital(ReportWords.Bathroom(option))</option>
-                }
-            </select>
+            <div class="field">
+                <label for="@Id("bathroom")">@Words.Of("What happened")</label>
+                <select id="@Id("bathroom")" @bind="bathroom">
+                    <option value="">@Words.Of("Choose")</option>
+                    @foreach (var option in kind == ReportEntryKind.Diaper ? ReportEntryRules.DiaperResults : ReportEntryRules.ToiletResults)
+                    {
+                        <option value="@option">@Capital(ReportWords.Bathroom(option))</option>
+                    }
+                </select>
+            </div>
             break;
         case ReportEntryKind.Mood:
-            <label for="@Id("mood")">@Words.Of("Mood")</label>
-            <select id="@Id("mood")" @bind="mood">
-                <option value="">@Words.Of("Choose")</option>
-                @foreach (var option in Enum.GetValues<Mood>())
-                {
-                    <option value="@option">@Capital(ReportWords.Mood(option))</option>
-                }
-            </select>
+            <div class="field">
+                <label for="@Id("mood")">@Words.Of("Mood")</label>
+                <select id="@Id("mood")" @bind="mood">
+                    <option value="">@Words.Of("Choose")</option>
+                    @foreach (var option in Enum.GetValues<Mood>())
+                    {
+                        <option value="@option">@Capital(ReportWords.Mood(option))</option>
+                    }
+                </select>
+            </div>
             break;
         case ReportEntryKind.Health:
-            <label for="@Id("temperature")">@Words.Of("Temperature in °C (optional)")</label>
-            <input id="@Id("temperature")" type="number" step="0.1" min="@ReportEntryRules.MinTemperatureC" max="@ReportEntryRules.MaxTemperatureC" inputmode="decimal" @bind="temperature" />
-            <label for="@Id("text")">@Words.Of("Note (optional)")</label>
-            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            <div class="field">
+                <label for="@Id("temperature")">@Words.Of("Temperature in °C (optional)")</label>
+                <input id="@Id("temperature")" type="number" step="0.1" min="@ReportEntryRules.MinTemperatureC" max="@ReportEntryRules.MaxTemperatureC" inputmode="decimal" @bind="temperature" />
+            </div>
+            <div class="field">
+                <label for="@Id("text")">@Words.Of("Note (optional)")</label>
+                <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            </div>
             break;
         case ReportEntryKind.SupplyAlert:
-            <label for="@Id("supply")">@Words.Of("What to bring")</label>
-            <select id="@Id("supply")" @bind="supply">
-                <option value="">@Words.Of("Choose")</option>
-                @foreach (var option in Enum.GetValues<Supply>())
-                {
-                    <option value="@option">@Capital(ReportWords.Supply(option))</option>
-                }
-            </select>
-            <label for="@Id("text")">@(supply == Supply.Other ? Words.Of("Say what") : Words.Of("Note (optional)"))</label>
-            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            <div class="field">
+                <label for="@Id("supply")">@Words.Of("What to bring")</label>
+                <select id="@Id("supply")" @bind="supply">
+                    <option value="">@Words.Of("Choose")</option>
+                    @foreach (var option in Enum.GetValues<Supply>())
+                    {
+                        <option value="@option">@Capital(ReportWords.Supply(option))</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="@Id("text")">@(supply == Supply.Other ? Words.Of("Say what") : Words.Of("Note (optional)"))</label>
+                <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            </div>
             break;
         default:
-            <label for="@Id("text")">@(kind == ReportEntryKind.Activity ? Words.Of("What they did") : Words.Of("Note"))</label>
-            <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            <div class="field">
+                <label for="@Id("text")">@(kind == ReportEntryKind.Activity ? Words.Of("What they did") : Words.Of("Note"))</label>
+                <input id="@Id("text")" @bind="text" maxlength="@ReportEntryRules.MaxTextLength" />
+            </div>
             break;
     }
 
@@ -114,8 +144,8 @@
         <p class="error" role="alert" data-testid="report-form-error">@error</p>
     }
     @* The families' live screen (decision 2026-12-22): said where it is saved, since it can't be held back. *@
-    <p class="seen" data-testid="report-seen-at-once">@(ForCount > 1 ? Words.Of("Each family sees this as soon as it's saved.") : Words.Of("The family sees this as soon as it's saved."))</p>
-    <div class="report-form-actions">
+    <p class="hint" data-testid="report-seen-at-once">@(ForCount > 1 ? Words.Of("Each family sees this as soon as it's saved.") : Words.Of("The family sees this as soon as it's saved."))</p>
+    <div class="actions">
         <button type="button" @onclick="SaveAsync">@SaveLabel</button>
         <button type="button" class="secondary" @onclick="OnCancel">@Words.Of("Cancel")</button>
     </div>

@@ -16,8 +16,7 @@
     <meta name="referrer" content="no-referrer" />
 </HeadContent>
 
-<main class="offer">
-    <div class="language"><LanguageSwitch /></div>
+<SignedOutPage Centre="@offer?.CentreName" IsWide="true">
     @if (offer is null)
     {
         <h1>@L["Offer of a place"]</h1>
@@ -26,7 +25,7 @@
     else
     {
         <h1>@L["A place for {0} at {1}", offer.ChildFirstName, offer.CentreName]</h1>
-        <dl class="details">
+        <dl>
             <dt>@L["Room"]</dt>
             <dd>@offer.RoomName</dd>
             <dt>@L["First day"]</dt>
@@ -52,7 +51,7 @@
                 </form>
                 break;
             case OfferState.Accepted:
-                <p role="status" data-testid="offer-answer">@L["You accepted the place. Next come {0}'s enrollment forms: we've emailed you a link to your {1} account, where you fill them in and sign them.", offer.ChildFirstName, Product.Name]</p>
+                <p class="notice" role="status" data-testid="offer-answer">@L["You accepted the place. Next come {0}'s enrollment forms: we've emailed you a link to your {1} account, where you fill them in and sign them.", offer.ChildFirstName, Product.Name]</p>
                 break;
             case OfferState.Declined:
                 <p role="status" data-testid="offer-answer">@L["You declined the place. Your child is still on {0}'s waitlist.", offer.CentreName]</p>
@@ -68,7 +67,7 @@
                 break;
         }
     }
-</main>
+</SignedOutPage>
 
 @code {
     private Alaga.Web.Enrollment.FamilyOffer? offer;

@@ -16,12 +16,12 @@
         var when = Dates.Format(photo.TakenAt, ShowDay ? "dddd, MMMM d, h:mm tt" : "h:mm tt");
         var likedBy = photo.LikedBy ?? [];
         var comments = photo.Comments ?? [];
-        <li id="@($"photo-{photo.Id:N}")" data-testid="family-photo">
+        <li id="@($"photo-{photo.Id:N}")" class="card" data-testid="family-photo">
             @if (photo.Url is not null)
             {
                 <img src="@photo.Url" alt="@($"{photo.Caption ?? L["Photo"]}, {when}")" loading="lazy" />
             }
-            <span class="caption" data-testid="family-photo-caption">@(photo.Caption ?? L["Photo"])</span>
+            <strong data-testid="family-photo-caption">@(photo.Caption ?? L["Photo"])</strong>
             <span class="muted" data-testid="family-photo-time">@when</span>
 
             <form method="post" @formname="@($"like-{photo.Id:N}")" @onsubmit="() => LikeAsync(photo)" class="like">
@@ -49,8 +49,10 @@
             }
             <form method="post" @formname="@($"comment-{photo.Id:N}")" @onsubmit="() => CommentAsync(photo)" class="comment-form">
                 <AntiforgeryToken />
-                <label for="@($"comment-{photo.Id:N}")">@L["Comment"]</label>
-                <textarea id="@($"comment-{photo.Id:N}")" name="CommentText" rows="2" maxlength="@Alaga.Data.Entities.PhotoComment.MaxTextLength">@(problemFor == photo.Id ? entered : null)</textarea>
+                <div class="field">
+                    <label for="@($"comment-{photo.Id:N}")">@L["Comment"]</label>
+                    <textarea id="@($"comment-{photo.Id:N}")" name="CommentText" rows="2" maxlength="@Alaga.Data.Entities.PhotoComment.MaxTextLength">@(problemFor == photo.Id ? entered : null)</textarea>
+                </div>
                 <button type="submit" class="secondary">@L["Send the comment"]</button>
                 <span class="muted">@L["Seen by the centre's staff and {0}'s family only.", ChildName]</span>
             </form>

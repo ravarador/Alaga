@@ -17,19 +17,15 @@
 }
 else if (shown is null)
 {
+    <p class="back"><a href="/app/billing/invoices">@L["← Invoices"]</a></p>
     <h1>@L["Invoice"]</h1>
-    <p><a href="/app/billing/invoices">@L["← Invoices"]</a></p>
     <p data-testid="invoice-none">@L["This invoice isn't one of a centre whose families you bill."]</p>
 }
 else
 {
     var invoice = shown.Invoice;
+    <p class="back"><a href="@MonthLink">@L["← Invoices"]</a></p>
     <h1 data-testid="invoice-heading">@L["Invoice {0}", invoice.Number]</h1>
-    <p>
-        <a href="@MonthLink">@L["← Invoices"]</a>
-        @(" · ")
-        <a href="@BillingEndpoints.InvoiceUrl(invoice.Id)" target="_blank" rel="noopener" data-testid="invoice-pdf">@L["Open the PDF"]</a>
-    </p>
     @if (status is not null)
     {
         <p class="notice" role="status" data-testid="invoice-status">@status</p>
@@ -40,7 +36,7 @@ else
     }
     @if (invoice is { CancelledAtUtc: { } cancelledAt, CancelledByName: { } by, CancelReason: { } why })
     {
-        <p class="pressing" data-testid="invoice-cancelled">@L["Cancelled by {0} on {1}: {2}", by, DayOf(cancelledAt), why]</p>
+        <p class="card bad" data-testid="invoice-cancelled">@L["Cancelled by {0} on {1}: {2}", by, DayOf(cancelledAt), why]</p>
     }
     else if (shown.TotalNow is { } now)
     {
@@ -81,13 +77,14 @@ else
         </dd>
     </dl>
 
-    <div class="lines">
+    <div class="card lines">
         <InvoiceLines Lines="@invoice.Lines" Total="@invoice.Total" />
+        @if (invoice.HowToPay is { } how)
+        {
+            <p class="how" data-testid="invoice-how">@how</p>
+        }
     </div>
-    @if (invoice.HowToPay is { } how)
-    {
-        <p class="how" data-testid="invoice-how">@how</p>
-    }
+    <p><a href="@BillingEndpoints.InvoiceUrl(invoice.Id)" target="_blank" rel="noopener" class="button secondary" data-testid="invoice-pdf">@L["Open the PDF"]</a></p>
 
     @if (!invoice.IsCancelled)
     {
@@ -102,7 +99,7 @@ else
                 <p class="optional" data-testid="invoice-no-email">@L["{0} has no email on file, so print the PDF.", invoice.PayerName]</p>
             }
         </section>
-        <section aria-labelledby="cancel-heading" data-testid="invoice-cancel">
+        <section aria-labelledby="cancel-heading" class="card" data-testid="invoice-cancel">
             <h2 id="cancel-heading">@L["Cancel it"]</h2>
             <p class="optional">
                 @L["What is on it can then go on a new invoice. A cancelled invoice stays on file."]
@@ -117,12 +114,12 @@ else
                     @L["What was paid for it stays on their account, for their other invoices."]
                 }
             </p>
-            <div class="controls">
+            <div class="field wide">
                 <label for="cancel-reason">@L["Why"]</label>
                 <input id="cancel-reason" type="text" maxlength="@Invoice.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" aria-describedby="cancel-hint" disabled="@busy" />
-                <button type="button" class="danger" @onclick="CancelAsync" disabled="@busy">@L["Cancel invoice {0}", invoice.Number]</button>
+                <p class="hint" id="cancel-hint">@L["For your records: the family doesn't see it."]</p>
             </div>
-            <p class="optional" id="cancel-hint">@L["For your records: the family doesn't see it."]</p>
+            <button type="button" class="danger" @onclick="CancelAsync" disabled="@busy">@L["Cancel invoice {0}", invoice.Number]</button>
         </section>
     }
 }

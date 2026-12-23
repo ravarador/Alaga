@@ -5,63 +5,77 @@
 @* Gaps in the plan, task 5: an outing as a director writes it. What is typed here is what parents read
    and sign, so each field says what it is for. *@
 
-<div class="outing-form" data-testid="outing-form">
+<div data-testid="outing-form">
     <fieldset disabled="@Busy">
         <legend>@L["How often"]</legend>
         <label class="check"><input type="radio" name="outing-kind" id="outing-one-day" checked="@(kind == OutingKind.OneDay)" @onchange="() => kind = OutingKind.OneDay" /> @L["On one day"]</label>
         <label class="check"><input type="radio" name="outing-kind" id="outing-regular" checked="@(kind == OutingKind.Regular)" @onchange="() => kind = OutingKind.Regular" /> @L["Regularly, to the same place: one consent is good for a year"]</label>
     </fieldset>
 
-    <label for="outing-place">@L["Where"]</label>
-    <input id="outing-place" @bind="place" maxlength="@OutingRules.MaxPlaceLength" placeholder="@L["For example, the science centre"]" disabled="@Busy" />
+    <div class="field wide">
+        <label for="outing-place">@L["Where"]</label>
+        <input id="outing-place" @bind="place" maxlength="@OutingRules.MaxPlaceLength" placeholder="@L["For example, the science centre"]" disabled="@Busy" />
+    </div>
 
     @if (kind == OutingKind.OneDay)
     {
-        <div class="times">
-            <div>
-                <label for="outing-day">@L["Day"]</label>
-                <input id="outing-day" type="date" value="@day" @onchange="e => day = e.Value?.ToString()" disabled="@Busy" />
-            </div>
-            <div>
-                <label for="outing-leaves">@L["They leave at"]</label>
-                <input id="outing-leaves" type="time" value="@leaves" @onchange="e => leaves = e.Value?.ToString()" disabled="@Busy" />
-            </div>
-            <div>
-                <label for="outing-back">@L["They are back at"]</label>
-                <input id="outing-back" type="time" value="@back" @onchange="e => back = e.Value?.ToString()" disabled="@Busy" />
-            </div>
+        <div class="field">
+            <label for="outing-day">@L["Day"]</label>
+            <input id="outing-day" type="date" value="@day" @onchange="e => day = e.Value?.ToString()" disabled="@Busy" />
+        </div>
+        <div class="field">
+            <label for="outing-leaves">@L["They leave at"]</label>
+            <input id="outing-leaves" type="time" value="@leaves" @onchange="e => leaves = e.Value?.ToString()" disabled="@Busy" />
+        </div>
+        <div class="field">
+            <label for="outing-back">@L["They are back at"]</label>
+            <input id="outing-back" type="time" value="@back" @onchange="e => back = e.Value?.ToString()" disabled="@Busy" />
         </div>
     }
     else
     {
-        <label for="outing-how-often">@L["How often, and for how long"]</label>
-        <input id="outing-how-often" @bind="howOften" maxlength="@OutingRules.MaxHowOftenLength" placeholder="@L["For example, most mornings, for about an hour"]" disabled="@Busy" />
+        <div class="field wide">
+            <label for="outing-how-often">@L["How often, and for how long"]</label>
+            <input id="outing-how-often" @bind="howOften" maxlength="@OutingRules.MaxHowOftenLength" placeholder="@L["For example, most mornings, for about an hour"]" disabled="@Busy" />
+        </div>
     }
 
-    <label for="outing-activity">@L["What they do there"]</label>
-    <textarea id="outing-activity" rows="2" @bind="activity" maxlength="@OutingRules.MaxActivityLength" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="outing-activity">@L["What they do there"]</label>
+        <textarea id="outing-activity" rows="2" @bind="activity" maxlength="@OutingRules.MaxActivityLength" disabled="@Busy"></textarea>
+    </div>
 
-    <label for="outing-transportation">@L["How they get there"]</label>
-    <input id="outing-transportation" @bind="transportation" maxlength="@OutingRules.MaxTransportationLength" placeholder="@L["For example, on foot, 10 minutes each way"]" disabled="@Busy" />
+    <div class="field wide">
+        <label for="outing-transportation">@L["How they get there"]</label>
+        <input id="outing-transportation" @bind="transportation" maxlength="@OutingRules.MaxTransportationLength" placeholder="@L["For example, on foot, 10 minutes each way"]" disabled="@Busy" />
+    </div>
 
-    <label for="outing-supervision">@L["Who watches them"]</label>
-    <input id="outing-supervision" @bind="supervision" maxlength="@OutingRules.MaxSupervisionLength" placeholder="@L["For example, 4 staff and 2 parents for 20 children"]" disabled="@Busy" />
+    <div class="field wide">
+        <label for="outing-supervision">@L["Who watches them"]</label>
+        <input id="outing-supervision" @bind="supervision" maxlength="@OutingRules.MaxSupervisionLength" placeholder="@L["For example, 4 staff and 2 parents for 20 children"]" disabled="@Busy" />
+    </div>
 
-    <label for="outing-contact">@L["How parents reach staff while they are out"]</label>
-    <input id="outing-contact" @bind="contact" maxlength="@OutingRules.MaxContactLength" placeholder="@L["For example, the number of the phone staff take along"]" disabled="@Busy" />
+    <div class="field wide">
+        <label for="outing-contact">@L["How parents reach staff while they are out"]</label>
+        <input id="outing-contact" @bind="contact" maxlength="@OutingRules.MaxContactLength" placeholder="@L["For example, the number of the phone staff take along"]" disabled="@Busy" />
+    </div>
 
-    <label for="outing-note">@L["Good to know"] <span class="optional">@L["(optional)"]</span></label>
-    <textarea id="outing-note" rows="2" @bind="note" maxlength="@OutingRules.MaxNoteLength" placeholder="@L["For example, bring a lunch and a hat"]" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="outing-note">@L["Good to know"] <span class="optional">@L["(optional)"]</span></label>
+        <textarea id="outing-note" rows="2" @bind="note" maxlength="@OutingRules.MaxNoteLength" placeholder="@L["For example, bring a lunch and a hat"]" disabled="@Busy"></textarea>
+    </div>
 
     <fieldset disabled="@Busy" data-testid="outing-rooms">
         <legend>@L["Rooms that go"]</legend>
-        @foreach (var room in Rooms)
-        {
-            <label class="check" @key="room.Id">
-                <input type="checkbox" checked="@chosen.Contains(room.Id)" @onchange="e => Tick(room.Id, e.Value is true)" />
-                @room.Name <span class="optional">(@(room.Children == 1 ? L["1 child"] : L["{0} children", room.Children]))</span>
-            </label>
-        }
+        <div class="choices">
+            @foreach (var room in Rooms)
+            {
+                <label class="check" @key="room.Id">
+                    <input type="checkbox" checked="@chosen.Contains(room.Id)" @onchange="e => Tick(room.Id, e.Value is true)" />
+                    <span>@room.Name <span class="optional">(@(room.Children == 1 ? L["1 child"] : L["{0} children", room.Children]))</span></span>
+                </label>
+            }
+        </div>
     </fieldset>
 
     @if (Problem is not null)

@@ -32,17 +32,17 @@ else
         @if (standing is not null)
         {
             <dt>@L["Payment"]</dt>
-            <dd class="@(standing.IsOverdue ? "late" : null)" data-testid="family-invoice-standing">@standing.Text</dd>
+            <dd class="@(standing switch { { IsOverdue: true } => "red", { Total: > 0, Owed: 0 } => "green", _ => null })" data-testid="family-invoice-standing">@standing.Text</dd>
         }
     </dl>
-    <div class="lines">
+    <div class="card">
         <InvoiceLines Lines="@invoice.Lines" Total="@invoice.Total" />
     </div>
     @if (standing is not null && invoice.HowToPay is { } how)
     {
-        <p class="how">@how</p>
+        <p class="multiline">@how</p>
     }
-    <p><a href="@FamilyInvoiceService.PdfUrl(invoice.Id).TrimStart('/')" target="_blank" rel="noopener" data-testid="family-invoice-pdf">@L["Open the PDF"]</a></p>
+    <p><a class="button secondary" href="@FamilyInvoiceService.PdfUrl(invoice.Id).TrimStart('/')" target="_blank" rel="noopener" data-testid="family-invoice-pdf">@L["Open the PDF"]</a></p>
 }
 
 @code {

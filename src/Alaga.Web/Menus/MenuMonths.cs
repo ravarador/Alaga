@@ -30,7 +30,7 @@ public sealed record MenuMonthView(
 /// <summary>A published month as a family sees it: their centre's meals, and the ones that may go against their own children's alerts.</summary>
 /// <param name="Closed">Why the centre is closed on days it is, for all of their children (gaps in the plan, task 7): no meal is shown then.</param>
 public sealed record FamilyMenuMonth(
-    string CentreName, DateOnly Month, IReadOnlyList<MenuCell> Meals, IReadOnlyList<MenuConflictRow> Conflicts, IReadOnlyDictionary<DateOnly, string> Closed)
+    string CentreName, DateOnly Month, IReadOnlyList<MenuCell> Meals, IReadOnlyList<MenuConflictRow> Conflicts, IReadOnlyDictionary<DateOnly, string> Closed, DateOnly Today)
 {
     public string MonthText => MenuMonths.MonthText(Month);
 }
@@ -143,7 +143,7 @@ public sealed class MenuMonths(IDbContextFactory<AlagaDbContext> dbFactory, Curr
                 }
                 var closed = await ClosedAsync(db, centre.Id, month, [.. links.Where(l => l.Child.CentreId == centre.Id).Select(l => l.Child.RoomId)], cancellationToken);
                 var meals = (await MealsAsync(db, centre.Id, month, cancellationToken)).Where(m => !closed.ContainsKey(m.Date)).ToList();
-                result.Add(new FamilyMenuMonth(centre.Name, month, meals, await ConflictsAsync(db, centre.Id, meals, mine, cancellationToken), closed));
+                result.Add(new FamilyMenuMonth(centre.Name, month, meals, await ConflictsAsync(db, centre.Id, meals, mine, cancellationToken), closed, today));
             }
         }
         return result;

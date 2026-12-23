@@ -11,8 +11,8 @@
    first, and what was recorded as sent. Alaga doesn't send the claim. *@
 
 <PageTitle>@L["Monthly claim"] · @Product.Name</PageTitle>
+<p class="back"><a href="/app/billing">@L["← Billing"]</a></p>
 <h1>@L["Monthly claim"]</h1>
-<p><a href="/app/billing">@L["← Billing"]</a></p>
 <p class="optional">
     @L["The hours and wages to type into Alberta's Child Care Licensing Portal, for the Affordability Grant and the wage top-up. Alaga works them out from the check-ins and the time clock. It doesn't send the claim."]
 </p>
@@ -27,24 +27,28 @@ else if (centres.Count == 0)
 }
 else
 {
-    <div class="claim-controls">
+    <div class="controls">
         @if (centres.Count > 1)
         {
-            <label for="claim-centre">@L["Centre"]</label>
-            <select id="claim-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
-                @foreach (var centre in centres)
+            <div class="field">
+                <label for="claim-centre">@L["Centre"]</label>
+                <select id="claim-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="field">
+            <label for="claim-month">@L["Month"]</label>
+            <select id="claim-month" value="@MonthText(month)" @onchange="ChooseMonthAsync" disabled="@Busy">
+                @foreach (var option in months)
                 {
-                    <option value="@centre.Id">@centre.Name</option>
+                    <option value="@MonthText(option)">@ClaimCalendar.Name(option)</option>
                 }
             </select>
-        }
-        <label for="claim-month">@L["Month"]</label>
-        <select id="claim-month" value="@MonthText(month)" @onchange="ChooseMonthAsync" disabled="@Busy">
-            @foreach (var option in months)
-            {
-                <option value="@MonthText(option)">@ClaimCalendar.Name(option)</option>
-            }
-        </select>
+        </div>
     </div>
 
     @if (sheet is not null)
@@ -53,15 +57,15 @@ else
         <section aria-label="@L["Where this claim stands"]" data-testid="claim-standing">
             @if (sheet.Sent.Count > 0)
             {
-                <p class="standing sent" role="status">@SentText(sheet.Sent[0])</p>
+                <p class="notice" role="status">@SentText(sheet.Sent[0])</p>
             }
             else if (sheet.RemindersOff)
             {
-                <p class="standing" role="status">@L["Reminders are off for this centre, as it sends no monthly claims."]</p>
+                <p role="status">@L["Reminders are off for this centre, as it sends no monthly claims."]</p>
             }
             else
             {
-                <p class="standing @StandingClass(sheet)" role="status">@ClaimCalendar.Due(sheet.Month, sheet.Today)</p>
+                <p class="@StandingClass(sheet)" role="status">@ClaimCalendar.Due(sheet.Month, sheet.Today)</p>
             }
             @if (sheet.Sent.Count > 0)
             {
@@ -72,7 +76,7 @@ else
                 }
                 else
                 {
-                    <div class="changed" data-testid="claim-changes">
+                    <div class="to-check" data-testid="claim-changes">
                         <h3>@L["Changed since you sent it"]</h3>
                         <ul>
                             @foreach (var change in changes)
@@ -113,11 +117,11 @@ else
             }
             @if (checks.Count == 0)
             {
-                <p data-testid="claim-nothing-to-check">@L["Alaga found nothing to check."]</p>
+                <p class="fine" data-testid="claim-nothing-to-check">@L["Alaga found nothing to check."]</p>
             }
             else
             {
-                <ul class="checks">
+                <ul class="checks to-check">
                     @foreach (var check in checks)
                     {
                         <li data-testid="claim-check">
@@ -162,7 +166,7 @@ else
                                 <th scope="col">@L["Born"]</th>
                                 @if (bands)
                                 {
-                                    <th scope="col">@L["Usual hours"]</th>
+                                    <th scope="col" class="words">@L["Usual hours"]</th>
                                 }
                                 <th scope="col" class="number">@L["Days here"]</th>
                                 <th scope="col" class="number">@L["Hours attended"]</th>
@@ -264,11 +268,11 @@ else
             @if (sheet.NotOnClaim.Count > 0)
             {
                 <h4>@L["Not on the claim"]</h4>
-                <ul class="not-on-claim">
+                <ul class="rows not-on-claim">
                     @foreach (var person in sheet.NotOnClaim)
                     {
                         <li @key="person.Id" data-testid="claim-not-on">
-                            <strong>@person.Name</strong>@L[":"] @(person.WhyNot).
+                            <span><strong>@person.Name</strong>@L[":"] @(person.WhyNot).</span>
                             @if (ClaimEducators.WhyNot(person.Kind, person.Level, hasByHand: true) is null)
                             {
                                 @OpenButton(person.Id, L["Add hours"], L["Add hours for {0}", person.Name])
@@ -285,14 +289,18 @@ else
 
         @if (sheet.IsOver)
         {
-            <section aria-labelledby="claim-sent-heading" data-testid="claim-sent">
+            <section aria-labelledby="claim-sent-heading" class="card" data-testid="claim-sent">
                 <h3 id="claim-sent-heading">@(sheet.Sent.Count == 0 ? L["When you've sent it"] : L["If you send an adjustment"])</h3>
                 <p class="optional">@L["Alaga keeps the hours and wages as they are at that moment, and tells you if one of them changes afterwards."]</p>
-                <div class="claim-controls">
-                    <label for="claim-sent-on">@L["Day it was sent"]</label>
-                    <input id="claim-sent-on" type="date" value="@DayText(sentOn)" @onchange="e => sentOn = ParseDay(e.Value)" disabled="@Busy" />
-                    <label for="claim-reference">@L["Confirmation number"] <span class="optional">@L["(optional)"]</span></label>
-                    <input id="claim-reference" type="text" maxlength="@Alaga.Data.Entities.MonthlyClaim.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@Busy" />
+                <div class="controls">
+                    <div class="field">
+                        <label for="claim-sent-on">@L["Day it was sent"]</label>
+                        <input id="claim-sent-on" type="date" value="@DayText(sentOn)" @onchange="e => sentOn = ParseDay(e.Value)" disabled="@Busy" />
+                    </div>
+                    <div class="field">
+                        <label for="claim-reference">@L["Confirmation number"] <span class="optional">@L["(optional)"]</span></label>
+                        <input id="claim-reference" type="text" maxlength="@Alaga.Data.Entities.MonthlyClaim.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@Busy" />
+                    </div>
                     <button type="button" @onclick="MarkSentAsync" disabled="@Busy">@(sheet.Sent.Count == 0 ? L["Mark as sent"] : L["Mark the adjustment as sent"])</button>
                 </div>
                 @if (sentProblems.Count > 0)
@@ -479,11 +487,11 @@ else
             : Words.Of("The time to ask for an adjustment in the portal ended on {0}.", ClaimCalendar.Day(last));
     }
 
-    private static string StandingClass(ClaimSheet sheet) => sheet switch
+    private static string? StandingClass(ClaimSheet sheet) => sheet switch
     {
-        { IsOver: false } => "",
-        _ when sheet.Today <= ClaimCalendar.AdvanceDay(sheet.Month) => "due",
-        _ => "pressing",
+        { IsOver: false } => null,
+        _ when sheet.Today <= ClaimCalendar.AdvanceDay(sheet.Month) => "card warn",
+        _ => "card bad",
     };
 
     private static string ProgramName(CareProgram? program) => program is { } known ? AgeGroupNames.Program(known) : Words.Of("No room");

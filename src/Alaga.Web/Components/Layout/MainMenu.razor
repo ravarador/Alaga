@@ -1,0 +1,65 @@
+@implements IDisposable
+@using System.Security.Claims
+@using Alaga.Web.Identity
+@using Alaga.Web.Support
+@inject NavigationManager Navigation
+
+@* The signed-in person's menu: beside the page on a computer. On a phone a button says which part of the app this is and
+   opens the menu over the page (a popover, which the browser opens and closes; js/menus.js closes it once a link is
+   followed). A parent has two or three places to go, so those are always in sight, above the page. *@
+<nav class="@(IsShort ? "main-menu short" : "main-menu")" aria-label="@L["Main menu"]">
+    @if (!IsShort)
+    {
+        <button type="button" class="here" popovertarget="main-menu">@here</button>
+    }
+    <div id="main-menu" class="links" popover="@(IsShort ? null : "auto")" data-testid="menu">
+        @foreach (var area in areas)
+        {
+            <NavLink href="@area.PathFor(User)" Match="@(area == AppAreas.Home ? NavLinkMatch.All : NavLinkMatch.Prefix)">@L[area.LabelFor(User)]</NavLink>
+        }
+        @if (SupportClaims.IsStaff(User))
+        {
+            @* Milestone 4.5, task 1: Alaga's support staff, not a customer's role. *@
+            <NavLink href="@SupportClaims.ConsolePath" Match="NavLinkMatch.Prefix">@L["Support"]</NavLink>
+        }
+    </div>
+</nav>
+
+@code {
+    private IReadOnlyList<AppArea> areas = [];
+    private string here = "";
+
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
+
+    /// <summary>For a parent, whose menu is short: always in sight, above the page.</summary>
+    [Parameter] public bool IsShort { get; set; }
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    protected override void OnParametersSet()
+    {
+        areas = AppAreas.MenuFor(User);
+        here = Here();
+    }
+
+    /// <summary>What the menu calls the part of the app the open page is in; "Menu" for a page that isn't in the menu, such as passkeys.</summary>
+    private string Here()
+    {
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+        if (SupportClaims.IsStaff(User) && path.StartsWith(SupportClaims.ConsolePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return L["Support"];
+        }
+        var area = areas.FirstOrDefault(a => a.PathFor(User).Equals(path, StringComparison.OrdinalIgnoreCase))
+            ?? areas.FirstOrDefault(a => a != AppAreas.Home && path.StartsWith(a.PathFor(User) + "/", StringComparison.OrdinalIgnoreCase));
+        return area is null ? L["Menu"] : L[area.LabelFor(User)];
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        here = Here();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

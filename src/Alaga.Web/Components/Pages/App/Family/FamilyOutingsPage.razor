@@ -38,14 +38,14 @@ else
     }
     @foreach (var outing in outings.Outings)
     {
-        <section class="outing @(outing.IsAwaited ? "awaited" : "")" aria-labelledby="@($"outing-{outing.Id:N}")" data-testid="family-outing">
+        <section class="card @(outing.IsAwaited ? "warn" : null)" aria-labelledby="@($"outing-{outing.Id:N}")" data-testid="family-outing">
             <h2 id="@($"outing-{outing.Id:N}")">@OutingWords.Title(outing.Plan)</h2>
             <p class="state" data-testid="family-outing-state">@StateOf(outing, outings.ChildName)</p>
             @if (outing.Answer is { } answer)
             {
                 <p class="muted" data-testid="family-outing-signed">@OutingWords.Signed(answer)</p>
             }
-            <dl>
+            <dl class="multiline">
                 @foreach (var (heading, text) in OutingWords.Parts(outing.Plan))
                 {
                     <dt>@heading</dt>
@@ -114,19 +114,21 @@ else
     }
 
     private RenderFragment Form(FamilyOuting outing, string childName) =>
-        @<form method="post" @formname="@FormOf(outing.Id)" @onsubmit="AnswerAsync" class="answer" data-testid="family-outing-form">
+        @<form method="post" @formname="@FormOf(outing.Id)" @onsubmit="AnswerAsync" data-testid="family-outing-form">
             <AntiforgeryToken />
             <fieldset>
                 <legend>@L["May {0} go?", childName]</legend>
-                <label class="radio"><input type="radio" name="MayGo" value="yes" checked="@(posted == outing.Id && mayGo == "yes")" required /> @L["Yes, {0} may go", childName]</label>
-                <label class="radio"><input type="radio" name="MayGo" value="no" checked="@(posted == outing.Id && mayGo == "no")" required /> @L["No, {0} stays at the centre", childName]</label>
+                <label class="check"><input type="radio" name="MayGo" value="yes" checked="@(posted == outing.Id && mayGo == "yes")" required /> @L["Yes, {0} may go", childName]</label>
+                <label class="check"><input type="radio" name="MayGo" value="no" checked="@(posted == outing.Id && mayGo == "no")" required /> @L["No, {0} stays at the centre", childName]</label>
             </fieldset>
             @if (outing.Plan.Kind == OutingKind.Regular)
             {
                 <p class="muted">@L["A yes is good for a year. You can take it back here at any time."]</p>
             }
-            <label for="@($"signed-{outing.Id:N}")">@L["Type your full name to sign"]</label>
-            <input id="@($"signed-{outing.Id:N}")" name="SignedName" value="@(posted == outing.Id ? signedName : null)" maxlength="@OutingRules.MaxNameLength" autocomplete="name" required />
+            <div class="field">
+                <label for="@($"signed-{outing.Id:N}")">@L["Type your full name to sign"]</label>
+                <input id="@($"signed-{outing.Id:N}")" name="SignedName" value="@(posted == outing.Id ? signedName : null)" maxlength="@OutingRules.MaxNameLength" autocomplete="name" required />
+            </div>
             @if (problem is not null && posted == outing.Id)
             {
                 <p class="error" role="alert" data-testid="outing-problem">@problem</p>

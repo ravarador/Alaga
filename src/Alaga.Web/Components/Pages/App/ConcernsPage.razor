@@ -25,13 +25,15 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="concerns-centre">@L["Centre"]</label>
-            <select id="concerns-centre" value="@centre.Id" @onchange="ChooseCentreAsync" disabled="@busy">
-                @foreach (var choice in centres)
-                {
-                    <option value="@choice.Id">@choice.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="concerns-centre">@L["Centre"]</label>
+                <select id="concerns-centre" value="@centre.Id" @onchange="ChooseCentreAsync" disabled="@busy">
+                    @foreach (var choice in centres)
+                    {
+                        <option value="@choice.Id">@choice.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
     <p class="optional">@L["Parents raise a concern on their own page, and you write down here what they told you in person, by phone or by email. Only the people who run the centre see it, never the rooms' tablets."]</p>
@@ -39,7 +41,7 @@ else
     {
         <p class="optional" data-testid="concerns-rule">@rule</p>
     }
-    <p class="hint" data-testid="concerns-harm">@ProvinceTexts.ConcernOfHarm(centre.Province) <a href="/app/safety">@L["Open Safety"]</a></p>
+    <p class="to-check" data-testid="concerns-harm">@ProvinceTexts.ConcernOfHarm(centre.Province) <a href="/app/safety">@L["Open Safety"]</a></p>
 
     @if (status is not null)
     {
@@ -55,17 +57,19 @@ else
         @Rows(list.Open)
     </section>
 
-    <section aria-labelledby="write-heading" data-testid="concerns-write">
+    <section class="card" aria-labelledby="write-heading" data-testid="concerns-write">
         <h2 id="write-heading">@L["Write one down"]</h2>
         <ConcernForm @key="formId" Centre="centre" Problem="@problem" Busy="busy" OnSave="WriteDownAsync" />
     </section>
 
-    <section aria-labelledby="days-heading" data-testid="concerns-days">
+    <section class="card" aria-labelledby="days-heading" data-testid="concerns-days">
         <h2 id="days-heading">@L["When parents get a first answer"]</h2>
         <p class="optional">@L["As your own policy says. Weekends and the days your calendar has you closed don't count. Those raised before keep their day."]</p>
         <div class="controls">
-            <label for="answer-days">@L["Business days"]</label>
-            <input id="answer-days" type="number" min="1" max="@ParentConcernRules.MaxAnswerDays" value="@days" @onchange="e => days = e.Value?.ToString()" disabled="@busy" />
+            <div class="field">
+                <label for="answer-days">@L["Business days"]</label>
+                <input id="answer-days" type="number" min="1" max="@ParentConcernRules.MaxAnswerDays" value="@days" @onchange="e => days = e.Value?.ToString()" disabled="@busy" />
+            </div>
             <button type="button" class="secondary" @onclick="SaveDaysAsync" disabled="@busy" data-testid="concerns-save-days">@L["Save"]</button>
         </div>
         @if (daysProblem is not null)
@@ -189,7 +193,7 @@ else
             <ul class="cards">
                 @foreach (var concern in concerns)
                 {
-                    <li @key="concern.Id" class="card @(concern.IsLate ? "late" : ParentConcernRules.AwaitsAnswer(concern.Standing) ? "to-do" : "")" data-testid="concern-row">
+                    <li @key="concern.Id" class="card @(concern.IsLate ? "bad" : ParentConcernRules.AwaitsAnswer(concern.Standing) ? "warn" : "")" data-testid="concern-row">
                         <span>
                             <a href="@ParentConcernService.PathOf(concern.Id)" data-testid="concern-link">@(concern.Child is null ? concern.RaisedBy : L["{0}, about {1}", concern.RaisedBy, concern.Child.Name])</a>
                         </span>

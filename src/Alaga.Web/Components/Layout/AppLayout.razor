@@ -1,50 +1,55 @@
 @inherits LayoutComponentBase
+@using Alaga.Data.Entities
+@using Alaga.Shared.Children
 @using Alaga.Web.Identity
 
 @* The layout of every signed-in page: product name, organisation, the person's menu, sign out. *@
-<div class="app-shell">
-    <AuthorizeView Policy="@AppAreas.TabletsPolicy">
-        <Authorized>
-            <DemoClockBanner Link="true" />
-        </Authorized>
-        <NotAuthorized>
-            <DemoClockBanner />
-        </NotAuthorized>
-    </AuthorizeView>
-    <AuthorizeView>
-        <SupportBanner User="context.User" />
-    </AuthorizeView>
-    <header class="app-header">
-        <a class="product" href="/app">@Product.Name</a>
-        <AuthorizeView>
+<AuthorizeView>
+    <div class="@(IsFamily(context.User) ? "app-shell family" : "app-shell")">
+        <div class="banners">
+            <AuthorizeView Policy="@AppAreas.TabletsPolicy" Context="manager">
+                <Authorized>
+                    <DemoClockBanner Link="true" />
+                </Authorized>
+                <NotAuthorized>
+                    <DemoClockBanner />
+                </NotAuthorized>
+            </AuthorizeView>
+            <SupportBanner User="context.User" />
+        </div>
+        <header class="app-header">
+            <a class="product" href="/app"><Alaga.Shared.Layout.BrandMark />@Product.Name</a>
             <OrganisationSwitcher User="context.User" />
-        </AuthorizeView>
-        <LanguageSwitch />
-        <a class="account" href="@SignInEndpoints.PasskeysPath">@L["Passkeys"]</a>
-        <SignOutButton />
-    </header>
-
-    <AuthorizeView>
-        <nav class="app-menu" aria-label="@L["Main menu"]" data-testid="menu">
-            @foreach (var area in AppAreas.MenuFor(context.User))
-            {
-                <NavLink href="@area.PathFor(context.User)" Match="@(area == AppAreas.Home ? NavLinkMatch.All : NavLinkMatch.Prefix)">@L[area.LabelFor(context.User)]</NavLink>
-            }
-            @if (Alaga.Web.Support.SupportClaims.IsStaff(context.User))
-            {
-                @* Milestone 4.5, task 1: Alaga's support staff, not a customer's role. *@
-                <NavLink href="@Alaga.Web.Support.SupportClaims.ConsolePath" Match="NavLinkMatch.Prefix">@L["Support"]</NavLink>
-            }
-        </nav>
-    </AuthorizeView>
-
-    <main class="app-main" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
-        @Body
-    </main>
-</div>
+            @* On a phone the person's initials open the rest: a popover, like the menu. *@
+            <button type="button" class="me" popovertarget="account">
+                <Avatar Name="@AlagaClaims.DisplayNameOf(context.User)" />
+                <span class="visually-hidden">@AlagaClaims.DisplayNameOf(context.User)</span>
+            </button>
+            <div id="account" class="account" popover="auto">
+                <LanguageSwitch />
+                <a href="@SignInEndpoints.PasskeysPath">@L["Passkeys"]</a>
+                <SignOutButton />
+                <span class="person">
+                    <Avatar Name="@AlagaClaims.DisplayNameOf(context.User)" />
+                    @AlagaClaims.DisplayNameOf(context.User)
+                </span>
+            </div>
+        </header>
+        <MainMenu User="context.User" IsShort="IsFamily(context.User)" />
+        <main class="app-main" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
+            @Body
+        </main>
+    </div>
+</AuthorizeView>
 
 <div id="blazor-error-ui" data-nosnippet>
     @L["An unhandled error has occurred."]
     <a href="." class="reload">@L["Reload"]</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    /// <summary>Whether they are a parent and nothing else here: their pages are made for a phone, with a short menu above them.</summary>
+    private static bool IsFamily(System.Security.Claims.ClaimsPrincipal user) =>
+        AlagaClaims.RolesOf(user) is { Count: > 0 } roles && roles.All(r => r.Role == Role.Parent);
+}

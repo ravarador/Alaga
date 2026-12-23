@@ -22,14 +22,16 @@ else if (rooms.Count == 0)
 }
 else
 {
-    <div class="evidence-controls">
-        <label for="evidence-room">@L["Room"]</label>
-        <select id="evidence-room" value="@roomId" @onchange="e => ChooseRoomAsync(e.Value?.ToString())">
-            @foreach (var room in rooms)
-            {
-                <option value="@room.Id">@room.CentreName · @room.Name</option>
-            }
-        </select>
+    <div class="controls">
+        <div class="field">
+            <label for="evidence-room">@L["Room"]</label>
+            <select id="evidence-room" value="@roomId" @onchange="e => ChooseRoomAsync(e.Value?.ToString())">
+                @foreach (var room in rooms)
+                {
+                    <option value="@room.Id">@room.CentreName · @room.Name</option>
+                }
+            </select>
+        </div>
     </div>
 
     @if (report is not null)
@@ -38,7 +40,7 @@ else
         var next = report.Month.AddMonths(1);
         <section aria-labelledby="evidence-heading" data-testid="evidence-report">
             <h2 id="evidence-heading" data-testid="evidence-heading">@L["{0}, {1}", report.RoomName, ObservationRules.Month(report.Month)]</h2>
-            <div class="evidence-months">
+            <div class="controls">
                 <button type="button" class="secondary" @onclick="() => ChooseMonthAsync(previous)">← @ObservationRules.Month(previous)</button>
                 @if (next <= RoomEvidence.MonthOf(report.Today))
                 {
@@ -55,20 +57,23 @@ else
                 })
             </p>
 
-            <table class="evidence-foundations" data-testid="evidence-foundations">
-                <thead>
-                    <tr><th scope="col">@ObservationRules.One(report.Province)</th><th scope="col">@L["Observations"]</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var foundation in report.Foundations)
-                    {
-                        <tr data-testid="evidence-foundation" class="@(foundation.Observations == 0 ? "none" : null)">
-                            <th scope="row">@foundation.Name</th>
-                            <td>@foundation.Observations</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+            <div class="scroll">
+                <table data-testid="evidence-foundations">
+                    <thead>
+                        <tr><th scope="col">@ObservationRules.One(report.Province)</th><th scope="col" colspan="2">@L["Observations"]</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var foundation in report.Foundations)
+                        {
+                            <tr data-testid="evidence-foundation" class="@(foundation.Observations == 0 ? "none" : null)">
+                                <th scope="row">@foundation.Name</th>
+                                <td class="bar"><progress value="@foundation.Observations" max="@Math.Max(1, report.Foundations.Max(f => f.Observations))" aria-hidden="true"></progress></td>
+                                <td class="number">@foundation.Observations</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
 
             <h3>@L["Children"]</h3>
             @if (report.Children.Count == 0)
@@ -81,11 +86,11 @@ else
             }
             else
             {
-                <p class="evidence-none" data-testid="evidence-with-none">
+                <p class="to-check" data-testid="evidence-with-none">
                     @L["No observation yet: {0}.", string.Join(", ", report.WithNone.Select(c => c.Name))]
                 </p>
             }
-            <ul class="evidence-children">
+            <ul class="rows">
                 @foreach (var child in report.Children)
                 {
                     <li data-testid="evidence-child">

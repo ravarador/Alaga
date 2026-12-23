@@ -13,7 +13,7 @@
    they stand on each of the centre's policies. Managers only, as for the rest of the Staff area. *@
 
 <PageTitle>@(member?.FullName ?? L["Staff member"]) · @Product.Name</PageTitle>
-<p><a href="/app/staff">@L["← Staff"]</a></p>
+<p class="back"><a href="/app/staff">@L["← Staff"]</a></p>
 
 @if (loaded && member is null)
 {
@@ -33,10 +33,10 @@ else if (member is not null)
         {
             <p class="notice" role="status" data-testid="credential-status">@status</p>
         }
-        <ul class="credentials">
+        <ul class="cards">
             @foreach (var state in member.States)
             {
-                <li class="credential @(state.Alert is CredentialAlert.None ? "" : "credential-alert") @(state.Needed ? "" : "not-needed")" data-testid="credential"
+                <li class="card @(state.Alert is CredentialAlert.None ? "" : "warn credential-alert") @(state.Needed ? "" : "muted")" data-testid="credential"
                     aria-label="@CredentialRules.Describe(state.Kind, member.Province)">
                     <strong data-testid="credential-kind">@CredentialRules.Describe(state.Kind, member.Province)</strong>
                     <span data-testid="credential-state" role="@(state.Alert is CredentialAlert.None ? null : "note")">@state.Text</span>
@@ -68,36 +68,46 @@ else if (member is not null)
 
         <h3>@L["Record a credential"]</h3>
         <p class="optional">@L["A renewal is recorded as a new credential; earlier ones stay in the list above."]</p>
-        <div class="record-form" data-testid="credential-form">
-            <label for="credential-kind">@L["Credential"]</label>
-            <select id="credential-kind" value="@kind" @onchange="ChangeKind" disabled="@busy">
-                @foreach (var option in CredentialRules.KindsIn(member.Province))
-                {
-                    <option value="@option">@CredentialRules.Describe(option, member.Province)</option>
-                }
-            </select>
-            <label for="credential-issued">@CredentialRules.IssuedLabel(kind)</label>
-            <input id="credential-issued" type="date" value="@DateText(issuedOn)" @onchange="e => issuedOn = ParseDate(e.Value)" disabled="@busy" />
+        <div data-testid="credential-form">
+            <div class="field">
+                <label for="credential-kind">@L["Credential"]</label>
+                <select id="credential-kind" value="@kind" @onchange="ChangeKind" disabled="@busy">
+                    @foreach (var option in CredentialRules.KindsIn(member.Province))
+                    {
+                        <option value="@option">@CredentialRules.Describe(option, member.Province)</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="credential-issued">@CredentialRules.IssuedLabel(kind)</label>
+                <input id="credential-issued" type="date" value="@DateText(issuedOn)" @onchange="e => issuedOn = ParseDate(e.Value)" disabled="@busy" />
+            </div>
             @if (CredentialRules.HasExpiry(kind))
             {
-                @if (CredentialRules.ExpiryIsOptional(kind))
-                {
-                    <label for="credential-expires">@CredentialRules.ExpiresLabel(kind) <span class="optional">@L["(if it has one)"]</span></label>
-                }
-                else
-                {
-                    <label for="credential-expires">@CredentialRules.ExpiresLabel(kind)</label>
-                }
-                <input id="credential-expires" type="date" value="@DateText(expiresOn)" @onchange="e => expiresOn = ParseDate(e.Value)" disabled="@busy" />
+                <div class="field">
+                    @if (CredentialRules.ExpiryIsOptional(kind))
+                    {
+                        <label for="credential-expires">@CredentialRules.ExpiresLabel(kind) <span class="optional">@L["(if it has one)"]</span></label>
+                    }
+                    else
+                    {
+                        <label for="credential-expires">@CredentialRules.ExpiresLabel(kind)</label>
+                    }
+                    <input id="credential-expires" type="date" value="@DateText(expiresOn)" @onchange="e => expiresOn = ParseDate(e.Value)" disabled="@busy" />
+                </div>
             }
             else if (issuedOn is { } day && CredentialRules.NextDueText(kind, day, member.StartDate, member.Province) is { } nextDue)
             {
                 <p class="optional" data-testid="credential-next-due">@nextDue</p>
             }
-            <label for="credential-reference">@ReferenceLabel <span class="optional">@L["(optional)"]</span></label>
-            <input id="credential-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@StaffCredential.MaxReferenceLength" disabled="@busy" />
-            <label for="credential-note">@L["Credential note"] <span class="optional">@L["(optional)"]</span></label>
-            <input id="credential-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@StaffCredential.MaxNoteLength" disabled="@busy" />
+            <div class="field">
+                <label for="credential-reference">@ReferenceLabel <span class="optional">@L["(optional)"]</span></label>
+                <input id="credential-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@StaffCredential.MaxReferenceLength" disabled="@busy" />
+            </div>
+            <div class="field">
+                <label for="credential-note">@L["Credential note"] <span class="optional">@L["(optional)"]</span></label>
+                <input id="credential-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@StaffCredential.MaxNoteLength" disabled="@busy" />
+            </div>
             @if (problems.Count > 0)
             {
                 <ul class="error" role="alert" data-testid="credential-problems">

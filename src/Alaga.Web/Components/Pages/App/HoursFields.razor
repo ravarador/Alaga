@@ -4,22 +4,28 @@
 
 @if (OpeningHours.TimeZonesIn(Province) is { Count: > 0 } zones)
 {
-    <label for="hours-zone">@L["Time zone"]</label>
-    <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
-        @foreach (var zone in zones)
-        {
-            <option value="@zone.Id">@Words.Of(zone.Name)</option>
-        }
-    </InputSelect>
+    <div class="field">
+        <label for="hours-zone">@L["Time zone"]</label>
+        <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
+            @foreach (var zone in zones)
+            {
+                <option value="@zone.Id">@Words.Of(zone.Name)</option>
+            }
+        </InputSelect>
+    </div>
 }
 <label class="check"><InputCheckbox id="hours-24" @bind-Value="Hours.IsOpen24Hours" /> @L["Open 24 hours"]</label>
 @if (!Hours.IsOpen24Hours)
 {
-    <label for="hours-opens">@L["Opens"]</label>
-    <InputDate id="hours-opens" Type="InputDateType.Time" @bind-Value="Hours.OpensAt" />
-    <label for="hours-closes">@L["Closes"]</label>
-    <InputDate id="hours-closes" Type="InputDateType.Time" @bind-Value="Hours.ClosesAt" />
-    <p class="hint">@L["The same hours every day the centre is open."]</p>
+    <div class="field">
+        <label for="hours-opens">@L["Opens"]</label>
+        <InputDate id="hours-opens" Type="InputDateType.Time" @bind-Value="Hours.OpensAt" />
+    </div>
+    <div class="field">
+        <label for="hours-closes">@L["Closes"]</label>
+        <InputDate id="hours-closes" Type="InputDateType.Time" @bind-Value="Hours.ClosesAt" />
+        <p class="hint">@L["The same hours every day the centre is open."]</p>
+    </div>
 }
 
 @code {

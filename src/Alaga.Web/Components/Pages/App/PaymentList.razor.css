@@ -1,37 +1,3 @@
-/* A reference such as CA3x7 as it was typed: the font would draw an x between two digits as a times sign. */
-table {
-    border-collapse: collapse;
-    margin-bottom: 1rem;
-    font-variant-ligatures: no-contextual;
-}
-
-th,
-td {
-    border: 1px solid #d0d7de;
-    padding: 0.4rem 0.6rem;
-    text-align: left;
-    vertical-align: top;
-}
-
-th.number,
-td.number {
-    text-align: right;
-}
-
-/* An amount stays on one line, in French with its dollar sign after it. */
-td.number {
-    white-space: nowrap;
-}
-
-.muted {
-    color: #59636e;
-}
-
-.band {
-    display: block;
-    white-space: normal;
-}
-
 /* The button beside the rest, and under it on a phone. */
 .details {
     display: flex;

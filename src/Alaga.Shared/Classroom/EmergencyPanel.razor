@@ -3,15 +3,18 @@
 @* Alberta plan, task 8: the emergency records on the tablet, for an evacuation or an outing. It shows
    what the tablet already holds, so it opens without a connection. *@
 
-<section class="emergency" aria-labelledby="emergency-heading" data-testid="emergency-panel">
-    <h3 id="emergency-heading">@Words.Of("Emergency records: {0}", Name)</h3>
+<section class="card" aria-labelledby="emergency-heading" data-testid="emergency-panel">
+    <div class="panel-head">
+        <h3 id="emergency-heading">@Words.Of("Emergency records: {0}", Name)</h3>
+        <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close")</button>
+    </div>
     <ul class="numbers" data-testid="emergency-numbers">
         @foreach (var number in EmergencyRecordRules.Numbers(Province))
         {
             <li>@number.Name <strong>@number.Number</strong></li>
         }
     </ul>
-    <p class="as-of" data-testid="emergency-as-of">@AsOf</p>
+    <p class="muted" data-testid="emergency-as-of">@AsOf</p>
 
     @foreach (var group in Groups)
     {
@@ -63,8 +66,6 @@
             }
         </ul>
     }
-
-    <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close")</button>
 </section>
 
 @code {

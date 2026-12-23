@@ -1,41 +1,12 @@
 /* Gaps in the plan, task 2: what a family said about a child's coming days. */
-.notices {
-    list-style: none;
-    padding: 0;
-    display: grid;
-    gap: 0.5rem;
-    max-width: 44rem;
+.cards {
+    max-width: 48rem;
 }
 
-.notices > li {
-    padding: 0.6rem 0.8rem;
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
-}
-
-.notices p {
+.cards p {
     margin: 0.25rem 0;
 }
 
-.notice-form {
-    display: grid;
-    gap: 0.4rem;
-    max-width: 28rem;
-}
-
-.radios {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-}
-
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.muted {
-    color: #59636e;
-    font-weight: normal;
+.cards .actions {
+    margin-top: 0.6rem;
 }

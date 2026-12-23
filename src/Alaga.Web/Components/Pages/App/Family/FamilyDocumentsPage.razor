@@ -26,10 +26,10 @@
 {
     <p data-testid="family-no-documents">@ProvinceTexts.NoFamilyDocuments(children.Select(c => c.Province))</p>
 }
-<ul class="documents">
+<ul class="cards">
     @foreach (var document in documents)
     {
-        <li class="document @(document.SignedAt is null ? "to-sign" : "")" data-testid="family-document">
+        <li class="card" data-testid="family-document">
             <h2>@DocumentService.Describe(document.Kind)@L[":"] @document.Title</h2>
             <p class="muted">
                 @L["{0}, version {1}, published {2}.", document.CentreName, document.Version, Dates.Format(document.PublishedAt, "MMMM d, yyyy")]
@@ -38,23 +38,25 @@
             {
                 <p>@L["What changed:"] @document.Note</p>
             }
-            <p><a href="@DocumentEndpoints.PdfPath(document.Id).TrimStart('/')" target="_blank" data-testid="family-document-pdf">@L["Read the {0} (PDF)", document.Title]</a></p>
+            <p><a class="button secondary" href="@DocumentEndpoints.PdfPath(document.Id).TrimStart('/')" target="_blank" data-testid="family-document-pdf">@L["Read the {0} (PDF)", document.Title]</a></p>
             @if (document.SignedAt is { } at)
             {
-                <p data-testid="family-document-signed">✓ @L["Signed by {0} on {1}.", document.SignedByName, Dates.Format(at, "MMMM d, yyyy")]</p>
+                <p class="green" data-testid="family-document-signed">✓ @L["Signed by {0} on {1}.", document.SignedByName, Dates.Format(at, "MMMM d, yyyy")]</p>
             }
             else
             {
                 var id = document.Id;
-                <form method="post" @formname="@($"sign-{id:N}")" @onsubmit="() => SignAsync(id)" class="sign" data-testid="family-document-sign">
+                <form method="post" @formname="@($"sign-{id:N}")" @onsubmit="() => SignAsync(id)" data-testid="family-document-sign">
                     <AntiforgeryToken />
                     <label class="check">
                         <input type="checkbox" name="Read" value="true" checked="@(posted == id && read)" />
                         @L["I have read the {0} of {1}.", document.Title, document.CentreName]
                     </label>
-                    <label for="@($"name-{id:N}")">@L["Type your full name to sign"]</label>
-                    <input id="@($"name-{id:N}")" name="SignedName" value="@(posted == id ? typedName : "")"
-                           maxlength="@Alaga.Data.Entities.DocumentAcknowledgement.MaxNameLength" autocomplete="name" />
+                    <div class="field">
+                        <label for="@($"name-{id:N}")">@L["Type your full name to sign"]</label>
+                        <input id="@($"name-{id:N}")" name="SignedName" value="@(posted == id ? typedName : "")"
+                               maxlength="@Alaga.Data.Entities.DocumentAcknowledgement.MaxNameLength" autocomplete="name" />
+                    </div>
                     @if (posted == id && problems.Count > 0)
                     {
                         <ul class="error" role="alert" data-testid="family-document-problems">

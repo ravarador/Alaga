@@ -10,18 +10,36 @@
 @* Alberta plan, tasks 11 to 15: only for someone with a centre in Alberta. *@
 @if (hasFees || hasClaim)
 {
-    <ul>
+    <ul class="cards across">
         @if (hasFees)
         {
-            <li><a href="/app/billing/invoices" data-testid="billing-invoices">@L["Invoices"]</a>@L[":"] @L["make each family's invoice for the month, and send it"]</li>
-            <li><a href="/app/billing/payments" data-testid="billing-payments">@L["Payments"]</a>@L[":"] @L["what families paid, and what they still owe"]</li>
-            <li><a href="/app/billing/children" data-testid="billing-children">@L["Children's fees"]</a>@L[":"] @L["what each family pays this month, and who pays"]</li>
-            <li><a href="/app/billing/charges" data-testid="billing-charges">@L["One-time charges"]</a>@L[":"] @L["a field trip, a late pick-up, or an amount to give back"]</li>
-            <li><a href="/app/billing/fees" data-testid="billing-fees">@L["Price list"]</a>@L[":"] @L["what a month of care costs, and the optional services"]</li>
+            <li class="card">
+                <a href="/app/billing/invoices" data-testid="billing-invoices">@L["Invoices"]</a>
+                <span class="about">@L["make each family's invoice for the month, and send it"]</span>
+            </li>
+            <li class="card">
+                <a href="/app/billing/payments" data-testid="billing-payments">@L["Payments"]</a>
+                <span class="about">@L["what families paid, and what they still owe"]</span>
+            </li>
+            <li class="card">
+                <a href="/app/billing/children" data-testid="billing-children">@L["Children's fees"]</a>
+                <span class="about">@L["what each family pays this month, and who pays"]</span>
+            </li>
+            <li class="card">
+                <a href="/app/billing/charges" data-testid="billing-charges">@L["One-time charges"]</a>
+                <span class="about">@L["a field trip, a late pick-up, or an amount to give back"]</span>
+            </li>
+            <li class="card">
+                <a href="/app/billing/fees" data-testid="billing-fees">@L["Price list"]</a>
+                <span class="about">@L["what a month of care costs, and the optional services"]</span>
+            </li>
         }
         @if (hasClaim)
         {
-            <li><a href="/app/billing/claim" data-testid="billing-claim">@L["Monthly claim for Alberta"]</a>@L[":"] @L["the hours and wages to type into the province's portal"]</li>
+            <li class="card">
+                <a href="/app/billing/claim" data-testid="billing-claim">@L["Monthly claim for Alberta"]</a>
+                <span class="about">@L["the hours and wages to type into the province's portal"]</span>
+            </li>
         }
     </ul>
 }

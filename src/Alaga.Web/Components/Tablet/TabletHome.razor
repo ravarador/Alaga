@@ -16,27 +16,31 @@
 
 <AuthorizeView Policy="@TabletAuthentication.Policy">
     <Authorized>
-        <DemoClockBanner />
-        <header class="tablet-header">
-            <div>
-                <h1 data-testid="tablet-unlocked-as">@AlagaClaims.DisplayNameOf(context.User)</h1>
-                <p class="muted" data-testid="tablet-name">@L["Unlocked on {0}", TabletClaims.TabletNameOf(context.User) ?? ""]</p>
-            </div>
-            <TimeClock />
-            @if (parentsCheckIn)
-            {
-                @* That page locks the tablet: parents are in front of it then. *@
-                <a class="door-link" href="@TabletAuthentication.DoorPath" data-testid="open-door">@L["Parents: check in or out"]</a>
-            }
-            <form method="post" action="/tablet/lock">
-                <AntiforgeryToken />
-                <button type="submit">@L["Lock"]</button>
-            </form>
-        </header>
-        <TimeOff />
-        <main class="tablet-main" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
-            <RoomScreen LockedUrl="@TabletAuthentication.UnlockPath" />
-        </main>
+        <div class="tablet">
+            <DemoClockBanner />
+            <header class="tablet-bar">
+                <div>
+                    <h1 data-testid="tablet-unlocked-as">@AlagaClaims.DisplayNameOf(context.User)</h1>
+                    <p class="muted" data-testid="tablet-name">@L["Unlocked on {0}", TabletClaims.TabletNameOf(context.User) ?? ""]</p>
+                </div>
+                <div class="tablet-tools">
+                    <TimeClock />
+                    <TimeOff />
+                </div>
+                @if (parentsCheckIn)
+                {
+                    @* That page locks the tablet: parents are in front of it then. *@
+                    <a class="button secondary" href="@TabletAuthentication.DoorPath" data-testid="open-door">@L["Parents: check in or out"]</a>
+                }
+                <form method="post" action="/tablet/lock">
+                    <AntiforgeryToken />
+                    <button type="submit" class="secondary">@L["Lock"]</button>
+                </form>
+            </header>
+            <main data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
+                <RoomScreen LockedUrl="@TabletAuthentication.UnlockPath" />
+            </main>
+        </div>
     </Authorized>
 </AuthorizeView>
 

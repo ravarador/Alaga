@@ -26,7 +26,7 @@ else
     {
         <p class="notice" role="status" data-testid="family-incident-signed-now">@L["Thank you. Your signature is saved, and a copy of the signed report is kept in {0}'s file.", incident.ChildName]</p>
     }
-    <dl class="details" data-testid="family-incident-details">
+    <dl class="multiline" data-testid="family-incident-details">
         <dt>@L["When"]</dt><dd>@Dates.Format(incident.OccurredAt, "dddd, MMMM d, yyyy 'at' h:mm tt")</dd>
         <dt>@L["Where"]</dt><dd>@incident.Location</dd>
         <dt>@L["What happened"]</dt><dd>@incident.WhatHappened</dd>
@@ -44,18 +44,20 @@ else
         <p data-testid="family-incident-signature">@L["Signed by {0} on {1}.", incident.SignedByName, Dates.Format(signedAt, "MMMM d, yyyy 'at' h:mm tt")]</p>
         @if (incident.HasPdf)
         {
-            <p><a href="@IncidentService.FamilyPdfPath(ChildId, incident.Id).TrimStart('/')" data-testid="family-incident-pdf">@L["Download the signed report (PDF)"]</a></p>
+            <p><a class="button secondary" href="@IncidentService.FamilyPdfPath(ChildId, incident.Id).TrimStart('/')" data-testid="family-incident-pdf">@L["Download the signed report (PDF)"]</a></p>
         }
     }
     else
     {
-        <form method="post" @formname="sign-incident" @onsubmit="SignAsync" class="sign" data-testid="sign-incident">
+        <form method="post" @formname="sign-incident" @onsubmit="SignAsync" class="card" data-testid="sign-incident">
             <AntiforgeryToken />
             <h2>@L["Sign the report"]</h2>
             <p class="muted">@L["Signing says you have read this report. It doesn't say you agree with it: if something is wrong, tell the centre's director."]</p>
             <label class="check"><input type="checkbox" id="have-read" name="HaveRead" value="true" checked="@haveRead" /> @L["I have read this incident report"]</label>
-            <label for="signed-name">@L["Type your full name to sign"]</label>
-            <input id="signed-name" name="SignedName" value="@typedName" maxlength="@Alaga.Data.Entities.Incident.MaxNameLength" autocomplete="name" />
+            <div class="field">
+                <label for="signed-name">@L["Type your full name to sign"]</label>
+                <input id="signed-name" name="SignedName" value="@typedName" maxlength="@Alaga.Data.Entities.Incident.MaxNameLength" autocomplete="name" />
+            </div>
             @if (problem is not null)
             {
                 <p class="error" role="alert" data-testid="sign-problem">@problem</p>

@@ -13,7 +13,7 @@
 
 <PageTitle>@L["Accept your invitation"] · @Product.Name</PageTitle>
 
-<AccountPage>
+<SignedOutPage>
     <h1>@L["Welcome to {0}", Product.Name]</h1>
 
     @if (Email is null || Code is null)
@@ -31,16 +31,20 @@
 
         <EditForm Model="Input" method="post" OnValidSubmit="AcceptAsync" FormName="accept-invitation" novalidate>
             <DataAnnotationsValidator />
-            <label for="password">@L["Password"]</label>
-            <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" autofocus />
-            <ValidationMessage For="() => Input.Password" />
-            <label for="confirm">@L["Type it again"]</label>
-            <InputText id="confirm" type="password" @bind-Value="Input.ConfirmPassword" autocomplete="new-password" />
-            <ValidationMessage For="() => Input.ConfirmPassword" />
+            <div class="field">
+                <label for="password">@L["Password"]</label>
+                <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" autofocus />
+                <ValidationMessage For="() => Input.Password" />
+            </div>
+            <div class="field">
+                <label for="confirm">@L["Type it again"]</label>
+                <InputText id="confirm" type="password" @bind-Value="Input.ConfirmPassword" autocomplete="new-password" />
+                <ValidationMessage For="() => Input.ConfirmPassword" />
+            </div>
             <button type="submit">@L["Choose password and sign in"]</button>
         </EditForm>
     }
-</AccountPage>
+</SignedOutPage>
 
 @code {
     private List<string> problems = [];

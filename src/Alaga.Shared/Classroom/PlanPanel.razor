@@ -5,11 +5,11 @@
    holds, so it opens without a connection. That someone read it is kept for the office, so saying so
    needs one: the room screen sends it and the panel waits for the answer. *@
 
-<section class="plan" aria-label="@Words.Of("Plan for {0}", Child.Name)" data-testid="plan-panel">
+<section class="panel plan" aria-label="@Words.Of("Plan for {0}", Child.Name)" data-testid="plan-panel">
     <h4 tabindex="-1" @ref="heading">@Words.Of("Plan for {0}", Child.Name)</h4>
     @if (Plan.MedicationExpiresOn is { } expiresOn && IndividualPlanRules.IsExpiring(expiresOn, Today))
     {
-        <p class="@(IndividualPlanRules.IsExpired(expiresOn, Today) ? "warning expired" : "warning")" data-testid="plan-panel-expiring">@IndividualPlanWords.ExpiryText(expiresOn, Today)</p>
+        <p class="@(IndividualPlanRules.IsExpired(expiresOn, Today) ? "error" : "warning")" data-testid="plan-panel-expiring">@IndividualPlanWords.ExpiryText(expiresOn, Today)</p>
     }
     <dl class="first" data-testid="plan-panel-first">
         @foreach (var (heading, text) in IndividualPlanWords.WhenItHappens(Plan.Content, Plan.MedicationExpiresOn))
@@ -58,7 +58,7 @@
         {
             @if (Plan.ReadBy.Contains(reader.Id))
             {
-                <p class="read" data-testid="plan-panel-read"><span aria-hidden="true">✓ </span>@Words.Of("{0} has read this plan.", reader.Name)</p>
+                <p class="read green" data-testid="plan-panel-read"><span aria-hidden="true">✓ </span>@Words.Of("{0} has read this plan.", reader.Name)</p>
             }
             else
             {

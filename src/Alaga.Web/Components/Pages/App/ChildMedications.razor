@@ -26,16 +26,16 @@
     }
     else
     {
-        <ul class="medications">
+        <ul class="cards">
             @foreach (var m in list.Authorizations)
             {
                 var state = m.StateOn(list.Today);
-                <li class="@(state is MedicationState.Current or MedicationState.Upcoming ? "medication" : "medication past")" data-testid="medication">
+                <li class="@(state is MedicationState.Current or MedicationState.Upcoming ? "card" : "card past")" data-testid="medication">
                     <p class="medication-heading">
                         <strong data-testid="medication-name">@m.Medication</strong>
-                        <span class="state" data-testid="medication-state">@MedicationView.StateText(state)</span>
+                        <span class="chip @(state is MedicationState.Current ? "ok" : "")" data-testid="medication-state">@MedicationView.StateText(state)</span>
                     </p>
-                    <dl class="details">
+                    <dl>
                         <dt>@L["How much and when"]</dt><dd data-testid="medication-schedule">@m.ScheduleText</dd>
                         <dt>@L["Dates"]</dt><dd data-testid="medication-dates">@m.DatesText</dd>
                         @if (m.Instructions is not null)

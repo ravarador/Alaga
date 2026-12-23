@@ -1,22 +1,30 @@
 .photo-picker {
+    position: relative;
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
     align-items: center;
+    gap: 0.625rem;
 }
 
+/* Looks like the other outlined buttons. */
 .choose {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.05rem;
+    border: 1px solid var(--line2);
+    border-radius: 0.6875rem;
+    background: var(--panel);
     font-weight: 600;
-    padding: 0.45rem 0.9rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    color: #0f5e5a;
-    background: #fff;
+    line-height: 1.25;
     cursor: pointer;
 }
 
+.choose:hover {
+    background: var(--soft);
+}
+
 .photo-picker:focus-within .choose {
-    outline: 3px solid #1f6feb;
+    outline: 3px solid #148f84;
     outline-offset: 2px;
 }
