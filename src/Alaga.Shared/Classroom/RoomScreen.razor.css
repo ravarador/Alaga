@@ -282,3 +282,14 @@ input[type=checkbox] {
     flex-wrap: wrap;
     gap: 0.35rem;
 }
+
+/* Drawn: Android's letters show the character for an envelope only a few pixels wide. */
+.envelope {
+    width: 1.5rem;
+    height: 1.125rem;
+    vertical-align: -0.15rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}

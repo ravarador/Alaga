@@ -14,8 +14,9 @@ namespace Alaga.Tests;
 /// Milestone 1.7, task 4, server side: the Android app's classroom store (<see cref="ApiClassroomStore"/>)
 /// against the running site and SQL Server. An unlocked app tablet loads the day; a check-in made
 /// twenty minutes earlier, as one queued while offline, is stored with its original time, once
-/// even when sent twice; a report entry is stored; the server's refusals come back as on the web
-/// tablet; an observation is stored with its foundations; a revoked tablet is locked out of every call.
+/// even when sent twice, and a second app tablet hears of it; a report entry is stored; the server's
+/// refusals come back as on the web tablet; an observation is stored with its foundations; a revoked
+/// tablet is locked out of every call.
 /// </summary>
 /// <remarks>
 /// It uses Ethan Singh in Little Explorers at the real time, whom no other test checks in on the
@@ -51,6 +52,36 @@ public class AppClassroomTests(AspireAppFixture fixture)
         return (new ApiClassroomStore.Credentials(registered.Credential, session), registered.TabletId);
     }
 
+    /// <summary>A clock whose timers ring when the test says so, rather than every fifteen seconds.</summary>
+    private sealed class RungByHand : TimeProvider
+    {
+        private readonly List<Bell> bells = [];
+
+        public void Ring() => bells.ToList().ForEach(b => b.Ring());
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var bell = new Bell(bells, () => callback(state));
+            bells.Add(bell);
+            return bell;
+        }
+
+        private sealed class Bell(List<Bell> bells, Action ring) : ITimer
+        {
+            public void Ring() => ring();
+
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+            public void Dispose() => bells.Remove(this);
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+
     private static DateTimeOffset ToTheSecond(DateTimeOffset at) => at.AddTicks(-(at.Ticks % TimeSpan.TicksPerSecond));
 
     [Fact]
@@ -66,11 +97,27 @@ public class AppClassroomTests(AspireAppFixture fixture)
         var ethan = day.Children.Single(c => c.Name == "Ethan Singh");
         Assert.Equal(explorers.Id, ethan.RoomId);
 
+        // Another app tablet at the centre has the day open too.
+        var time = new RungByHand();
+        var next = new ApiClassroomStore(http, (await UnlockedTabletAsync(http)).Credentials, time);
+        await next.LoadDayAsync();
+        var heard = new TaskCompletionSource();
+        using var open = next.WatchChanges(() =>
+        {
+            heard.TrySetResult();
+            return Task.CompletedTask;
+        });
+
         // Made twenty minutes ago while offline (earlier today, just after midnight), and sent twice
         // when the connection came back.
         var checkIn = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, ToTheSecond(RecentTimes.MinutesAgo(20)), ChildId: ethan.Id, RoomId: explorers.Id);
         Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(checkIn));
         Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(checkIn));
+        // The other tablet hears of it the next time it asks, and finds the check-in in the day.
+        time.Ring();
+        await heard.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Contains((await next.LoadDayAsync()).Events, e => e.Id == checkIn.Id);
+
         var note = new ReportEntryRecord(Guid.NewGuid(), ethan.Id, ReportEntryKind.Note, ToTheSecond(RecentTimes.MinutesAgo(15)), default, Text: "Built a tall tower");
         Assert.Equal(ClassroomSaveResult.Ok, await store.SaveReportAsync(note));
 
@@ -149,5 +196,9 @@ public class AppClassroomTests(AspireAppFixture fixture)
         var locked = await Assert.ThrowsAsync<ClassroomLockedException>(() => store.LoadDayAsync());
         Assert.Equal(AppEndpoints.UnknownTablet, locked.Message);
         await Assert.ThrowsAsync<ClassroomLockedException>(() => store.SaveAsync(checkIn));
+        var question = new HttpRequestMessage(HttpMethod.Get, AppEndpoints.Prefix + "/changes");
+        question.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credentials.SessionToken);
+        question.Headers.Add(AppEndpoints.DeviceHeader, credentials.DeviceCredential);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.SendAsync(question)).StatusCode);
     }
 }

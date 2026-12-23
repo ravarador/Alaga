@@ -92,7 +92,8 @@ arrive only when both are online, so an offline tablet shows "ratio based on thi
 Built in 1.7, task 4: the room screen keeps the day from each load and the unsent entries on the
 device through `IClassroomDeviceCopy` (`FileClassroomDeviceCopy` in the app), takes them back
 when it starts, and works from today's copy with no connection. The copy is refreshed at every
-load (every 10 minutes and after each send), not only at the start of a shift. Staff PIN hashes
+load (every 10 minutes, after each send, and within 15 seconds of a change elsewhere at the
+centre), not only at the start of a shift. Staff PIN hashes
 join it in task 5.
 
 ## 4. Sign-in in the app

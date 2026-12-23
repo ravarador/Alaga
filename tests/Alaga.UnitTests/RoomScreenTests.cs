@@ -1323,9 +1323,12 @@ public class RoomScreenTests : BunitContext
         var screen = Render<RoomScreen>();
 
         var button = screen.Find("button[aria-label='Messages for Toddler 1 (2 new)']");
-        Assert.Equal("✉ 2", button.TextContent.Trim());
+        Assert.Equal("2", button.TextContent.Trim());
+        Assert.NotNull(button.QuerySelector("svg.envelope"));
         Assert.Contains("unread", button.ClassList);
-        Assert.Equal("✉", screen.Find("button[aria-label='Messages for Toddler 2']").TextContent.Trim());
+        var none = screen.Find("button[aria-label='Messages for Toddler 2']");
+        Assert.Equal("", none.TextContent);
+        Assert.NotNull(none.QuerySelector("svg.envelope"));
 
         button.Click();
         screen.WaitForAssertion(() => Assert.Equal(2, screen.FindAll("[data-testid=message]").Count));
@@ -1337,7 +1340,7 @@ public class RoomScreenTests : BunitContext
 
         // The server marks them read and tells the screens: the count goes.
         store.Watchers.Single()().GetAwaiter().GetResult();
-        screen.WaitForAssertion(() => Assert.Equal("✉", screen.Find("button[aria-label='Messages for Toddler 1']").TextContent.Trim()));
+        screen.WaitForAssertion(() => Assert.Equal("", screen.Find("button[aria-label='Messages for Toddler 1']").TextContent));
         // The conversation stays open, loaded again with the day.
         Assert.Equal(2, screen.FindAll("[data-testid=message]").Count);
 
