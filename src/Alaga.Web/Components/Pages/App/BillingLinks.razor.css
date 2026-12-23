@@ -1,0 +1,35 @@
+/* As many beside one another as fit, and the others under them. */
+.tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    max-width: 48rem;
+    margin: 0.25rem 0 1.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round-note);
+    background: var(--soft);
+}
+
+.tabs a {
+    display: grid;
+    place-items: center;
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 0.5625rem;
+    color: var(--ink);
+    font-weight: 500;
+    text-align: center;
+    text-decoration: none;
+}
+
+.tabs a:hover {
+    background: var(--chip);
+}
+
+.tabs a[aria-current] {
+    background: var(--brand);
+    color: #fff;
+    font-weight: 600;
+}

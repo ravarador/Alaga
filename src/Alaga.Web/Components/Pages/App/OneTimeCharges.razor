@@ -10,8 +10,8 @@
    credits. Each goes on the next invoice of whoever pays for the child. *@
 
 <PageTitle>@L["One-time charges"] · @Product.Name</PageTitle>
-<h1>@L["One-time charges"]</h1>
 <BillingLinks Here="@BillingLinks.Charges" Centre="@centreId" />
+<h1>@L["One-time charges"]</h1>
 
 @if (centres is null)
 {
@@ -26,17 +26,15 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <span class="pair">
-                <div class="field">
-                    <label for="charges-centre">@L["Centre"]</label>
-                    <select id="charges-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
-                        @foreach (var centre in centres)
-                        {
-                            <option value="@centre.Id">@centre.Name</option>
-                        }
-                    </select>
-                </div>
-            </span>
+            <div class="field">
+                <label for="charges-centre">@L["Centre"]</label>
+                <select id="charges-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
     @if (sheet is { } shown)
@@ -47,64 +45,62 @@ else
             <p class="notice" role="status" data-testid="charges-status">@status</p>
         }
 
-        <fieldset data-testid="charge-form">
-            <legend>@L["Add a charge or a credit"]</legend>
-            <div class="fields">
-                <div class="field">
-                    <label for="charge-for">@L["For"]</label>
-                    <select id="charge-for" value="@What" @onchange="ChooseWhat" disabled="@Busy">
-                        <option value="">@L["Choose"]</option>
-                        @if (shown.Services.Count > 0)
-                        {
-                            <optgroup label="@L["Optional services"]">
-                                @foreach (var service in shown.Services)
-                                {
-                                    <option value="@service.Id">@ServiceText(service)</option>
-                                }
-                            </optgroup>
-                        }
-                        <optgroup label="@L["Other charges"]">
-                            @foreach (var other in ChargeKinds.Others)
+        <section aria-labelledby="charge-form-heading" class="card" data-testid="charge-form">
+            <h3 id="charge-form-heading">@L["Add a charge or a credit"]</h3>
+            <div class="field">
+                <label for="charge-for">@L["For"]</label>
+                <select id="charge-for" value="@What" @onchange="ChooseWhat" disabled="@Busy">
+                    <option value="">@L["Choose"]</option>
+                    @if (shown.Services.Count > 0)
+                    {
+                        <optgroup label="@L["Optional services"]">
+                            @foreach (var service in shown.Services)
                             {
-                                <option value="@other">@ChargeKinds.Describe(other)</option>
+                                <option value="@service.Id">@ServiceText(service)</option>
                             }
                         </optgroup>
-                    </select>
-                </div>
-
-                <div class="field">
-                    <label for="charge-on">@L["Day it is for"]</label>
-                    <input id="charge-on" type="date" value="@DayText(on)" @onchange="ChooseDayAsync" disabled="@Busy" />
-                </div>
-
-                @if (kind is not (null or ChargeKind.Service))
-                {
-                    <div class="field">
-                        <label for="charge-amount">@(kind == ChargeKind.Credit ? L["Dollars to give back"] : L["Dollars"])</label>
-                        <input id="charge-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@Busy" />
-                    </div>
-                }
-
-                <div class="field">
-                    <label for="charge-note">
-                        @L["What the invoice says about it"]
-                        @if (kind != ChargeKind.Credit)
+                    }
+                    <optgroup label="@L["Other charges"]">
+                        @foreach (var other in ChargeKinds.Others)
                         {
-                            @(" ")
-                            <span class="optional">@L["(optional)"]</span>
+                            <option value="@other">@ChargeKinds.Describe(other)</option>
                         }
-                    </label>
-                    <input id="charge-note" type="text" maxlength="@ChildCharge.MaxNoteLength" value="@note" @onchange="e => note = e.Value?.ToString()" disabled="@Busy" />
-                </div>
-
-                @if (kind == ChargeKind.Service)
-                {
-                    <div class="field">
-                        <label for="charge-agreed-on">@L["Day they agreed"]</label>
-                        <input id="charge-agreed-on" type="date" value="@DayText(agreedOn)" @onchange="e => agreedOn = ParseDay(e.Value)" disabled="@Busy" />
-                    </div>
-                }
+                    </optgroup>
+                </select>
             </div>
+
+            <div class="field">
+                <label for="charge-on">@L["Day it is for"]</label>
+                <input id="charge-on" type="date" value="@DayText(on)" @onchange="ChooseDayAsync" disabled="@Busy" />
+            </div>
+
+            @if (kind is not (null or ChargeKind.Service))
+            {
+                <div class="field">
+                    <label for="charge-amount">@(kind == ChargeKind.Credit ? L["Dollars to give back"] : L["Dollars"])</label>
+                    <input id="charge-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@Busy" />
+                </div>
+            }
+
+            <div class="field">
+                <label for="charge-note">
+                    @L["What the invoice says about it"]
+                    @if (kind != ChargeKind.Credit)
+                    {
+                        @(" ")
+                        <span class="optional">@L["(optional)"]</span>
+                    }
+                </label>
+                <input id="charge-note" type="text" maxlength="@ChildCharge.MaxNoteLength" value="@note" @onchange="e => note = e.Value?.ToString()" disabled="@Busy" />
+            </div>
+
+            @if (kind == ChargeKind.Service)
+            {
+                <div class="field">
+                    <label for="charge-agreed-on">@L["Day they agreed"]</label>
+                    <input id="charge-agreed-on" type="date" value="@DayText(agreedOn)" @onchange="e => agreedOn = ParseDay(e.Value)" disabled="@Busy" />
+                </div>
+            }
 
             <fieldset class="children" data-testid="charge-children">
                 <legend>@L["Who it is for"]</legend>
@@ -148,7 +144,7 @@ else
 
             <button type="button" @onclick="AddAsync" disabled="@Busy">@(agreedBy.Count > 1 ? L["Add it for {0} children", agreedBy.Count] : L["Add it"])</button>
             @Problems(problems, "charge-problems")
-        </fieldset>
+        </section>
 
         <section aria-labelledby="waiting-heading" data-testid="charges-waiting">
             <h3 id="waiting-heading">@L["For the next invoice"]</h3>
@@ -158,12 +154,14 @@ else
             }
             else
             {
-                <ul class="charges">
+                <ul class="rows">
                     @foreach (var charge in Waiting)
                     {
                         <li @key="charge.Id" data-testid="charge">
-                            <span>@ChargeText(charge)</span>
-                            <span class="muted">@RecordedText(charge)</span>
+                            <span>
+                                @ChargeText(charge)
+                                <span class="muted">@RecordedText(charge)</span>
+                            </span>
                             <ConfirmRemove What="@ChargeText(charge)" OnConfirmed="() => TakeBackAsync(charge)" />
                         </li>
                     }
@@ -175,7 +173,7 @@ else
         {
             <section aria-labelledby="billed-heading" data-testid="charges-billed">
                 <h3 id="billed-heading">@L["On an invoice"]</h3>
-                <ul class="charges">
+                <ul class="rows">
                     @foreach (var charge in Billed)
                     {
                         <li @key="charge.Id" data-testid="billed-charge">

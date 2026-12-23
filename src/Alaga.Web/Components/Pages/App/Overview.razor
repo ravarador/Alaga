@@ -19,9 +19,9 @@ else if (centres.Count == 0)
 }
 else
 {
-    <p class="lead">@L["Each centre you manage, side by side. Ratios are this month's, checked every 15 minutes through the opening hours from the attendance kept; records to follow up are the inspection dashboard's, for the 30 days to today."]</p>
+    <p class="muted">@L["Each centre you manage, side by side. Ratios are this month's, checked every 15 minutes through the opening hours from the attendance kept; records to follow up are the inspection dashboard's, for the 30 days to today."]</p>
     <div class="scroll">
-        <table class="overview" data-testid="overview">
+        <table data-testid="overview">
             <thead>
                 <tr>
                     <th scope="col">@L["Centre"]</th>
@@ -44,8 +44,8 @@ else
                                 <span class="muted">@L[", {0} to start", centre.StartingLater]</span>
                             }
                         </td>
-                        <td data-testid="overview-ratio" class="@(centre.Ratio.Over > 0 ? "warn" : "")">@centre.Ratio.Text</td>
-                        <td data-testid="overview-staff-checks" class="@(centre.StaffChecks > 0 ? "warn" : "")">@centre.StaffChecks</td>
+                        <td data-testid="overview-ratio" class="@(centre.Ratio.Over > 0 ? "amber" : "")">@centre.Ratio.Text</td>
+                        <td data-testid="overview-staff-checks" class="@(centre.StaffChecks > 0 ? "amber" : "")">@centre.StaffChecks</td>
                         <td data-testid="overview-gaps">
                             @if (centre.InspectionGaps == 0)
                             {
@@ -53,7 +53,7 @@ else
                             }
                             else
                             {
-                                <a href="@($"/app/inspection?centre={centre.CentreId}")" class="warn">@centre.InspectionGaps</a>
+                                <a href="@($"/app/inspection?centre={centre.CentreId}")" class="amber">@centre.InspectionGaps</a>
                             }
                         </td>
                         <td data-testid="overview-balance">
@@ -63,11 +63,11 @@ else
                             }
                             else if (balance.Owed > 0 && centre.CanOpenPayments)
                             {
-                                <a href="@($"/app/billing/payments?centre={centre.CentreId}")" class="@(balance.Overdue > 0 ? "warn" : "")">@balance.Text</a>
+                                <a href="@($"/app/billing/payments?centre={centre.CentreId}")" class="@(balance.Overdue > 0 ? "amber" : "")">@balance.Text</a>
                             }
                             else
                             {
-                                <span class="@(balance.Overdue > 0 ? "warn" : "")">@balance.Text</span>
+                                <span class="@(balance.Overdue > 0 ? "amber" : "")">@balance.Text</span>
                             }
                         </td>
                     </tr>

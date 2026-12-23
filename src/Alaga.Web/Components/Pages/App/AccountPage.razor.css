@@ -1,35 +1,5 @@
 /* Alberta plan, task 15: one person's account. */
-dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.25rem 1rem;
-    margin: 1rem 0;
-}
-
-dt {
-    color: var(--sub);
-}
-
-dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
-th.number,
-td.number {
-    text-align: right;
-}
-
-/* An amount stays on one line, in French with its dollar sign after it. */
-td.number {
-    white-space: nowrap;
-}
-
-.late {
-    color: var(--bad);
-}
-
-.band {
-    display: block;
-    white-space: normal;
+.balance {
+    font-size: 1.1rem;
+    font-weight: 600;
 }

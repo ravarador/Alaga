@@ -1,36 +1,4 @@
 /* Alberta plan, task 15: what families owe and paid. */
-.controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 0.75rem;
-    align-items: center;
-    margin-bottom: 1rem;
-}
-
-.controls select {
-    min-width: 0;
-    max-width: 100%;
-}
-
-th.number,
-td.number {
-    text-align: right;
-}
-
-/* An amount stays on one line, in French with its dollar sign after it. */
-td.number {
-    white-space: nowrap;
-}
-
-.late {
-    color: var(--bad);
-}
-
-.band {
-    display: block;
-    white-space: normal;
-}
-
 details ul {
     display: grid;
     gap: 0.25rem;

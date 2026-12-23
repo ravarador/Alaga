@@ -25,13 +25,6 @@ dd {
     margin: 0 0 0.4rem;
 }
 
-.confirm {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.625rem;
-}
-
 .doses {
     margin: 0 0 0.4rem;
 }

@@ -1,56 +1,10 @@
 /* Alberta plan, task 14: charges and credits that aren't by the month. */
-.controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    align-items: center;
-    margin-bottom: 1rem;
-}
-
-.pair {
-    display: inline-flex;
-    gap: 0.5rem;
-    align-items: center;
-    max-width: 100%;
-}
-
-.pair select {
-    min-width: 0;
-}
-
-fieldset {
-    margin: 0.75rem 0;
-}
-
-.fields {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.5rem 0.75rem;
-    align-items: center;
-    margin-bottom: 0.75rem;
-}
-
-.fields select,
-.fields input {
-    justify-self: start;
-    max-width: 100%;
-}
-
-.fields input[type=text] {
-    width: min(100%, 24rem);
-    box-sizing: border-box;
-}
-
-.fields input[type=number] {
-    width: 7rem;
-}
 
 /* The rooms side by side where there is space, each with its children under one another. */
 .children {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-    gap: 0.5rem 1.25rem;
-    min-width: 0;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    gap: 0.75rem 1.25rem;
 }
 
 .children > p {
@@ -59,40 +13,17 @@ fieldset {
 }
 
 .room h4 {
-    margin: 0 0 0.25rem;
+    margin: 0;
 }
 
-.room ul,
-.charges {
-    list-style: none;
+.room ul {
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 0.35rem;
+    list-style: none;
 }
 
 .room select {
     display: block;
-    max-width: 100%;
-    margin: 0.2rem 0 0.4rem 1.6rem;
-}
-
-.charges li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-    align-items: baseline;
-    padding-bottom: 0.35rem;
-    border-bottom: 1px solid var(--line);
-}
-
-@media (max-width: 34rem) {
-    .fields {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0.25rem;
-    }
-
-    .fields label {
-        margin-top: 0.4rem;
-    }
+    width: calc(100% - 1.9rem);
+    margin: 0.1rem 0 0.5rem 1.9rem;
 }

@@ -1,68 +1,4 @@
 /* Alberta plan, task 14: a month's invoices. */
-.controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    align-items: center;
-    margin-bottom: 1rem;
-}
-
-/* A label stays beside its field when the line is too short for the next one. */
-.pair {
-    display: inline-flex;
-    gap: 0.5rem;
-    align-items: center;
-    max-width: 100%;
-}
-
-.pair input,
-.pair select {
-    min-width: 0;
-}
-
-.pressing,
-.to-check {
-    border-left: 4px solid var(--warn-line);
-    padding-left: 0.9rem;
-    margin-bottom: 1rem;
-}
-
-.pressing {
-    border-left-color: var(--bad-line);
-}
-
-.pressing h3,
-.to-check h3 {
-    margin: 0;
-}
-
-.pressing ul,
-.to-check ul {
-    display: grid;
-    gap: 0.25rem;
-    margin: 0.25rem 0 0;
-}
-
-.drafts {
-    list-style: none;
-    margin: 0 0 1rem;
-    padding: 0;
-    display: grid;
-    gap: 0.75rem;
-    max-width: 44rem;
-}
-
-.drafts > li {
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-}
-
-.drafts p {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
 .draft-head {
     display: flex;
     justify-content: space-between;
@@ -71,39 +7,16 @@
 
 .draft-head h4 {
     margin: 0;
-    overflow-wrap: anywhere;
 }
 
 .total {
-    font-weight: 600;
+    font: 700 1.2rem/1.2 var(--disp);
     white-space: nowrap;
 }
 
-.confirm {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-}
-
-/* So that four columns fit on a phone. */
-th.number,
-td.number {
-    text-align: right;
-}
-
-/* An amount stays on one line, in French with its dollar sign after it. */
-td.number {
-    white-space: nowrap;
-}
-
-.late {
-    color: var(--bad);
-}
-
-.band {
-    display: block;
-    white-space: normal;
+.drafts p {
+    margin: 0;
+    font-size: 0.9rem;
 }
 
 tr.cancelled td {
@@ -112,10 +25,4 @@ tr.cancelled td {
 
 tr.cancelled .amount {
     text-decoration: line-through;
-}
-
-textarea {
-    display: block;
-    width: min(100%, 36rem);
-    margin-bottom: 0.5rem;
 }

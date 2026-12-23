@@ -10,8 +10,8 @@
    listed first. *@
 
 <PageTitle>@L["Children's fees"] · @Product.Name</PageTitle>
-<h1>@L["Children's fees"]</h1>
 <BillingLinks Here="@BillingLinks.Children" Centre="@centreId" Month="@(shown?.Month)" />
+<h1>@L["Children's fees"]</h1>
 
 @if (centres is null)
 {
@@ -58,7 +58,7 @@ else
         }
         @if (toSettle.Count > 0)
         {
-            <section aria-labelledby="to-settle-heading" class="pressing" data-testid="to-settle">
+            <section aria-labelledby="to-settle-heading" class="to-check" data-testid="to-settle">
                 <h3 id="to-settle-heading">@(toSettle.Count == 1 ? L["1 child can't be billed yet"] : L["{0} children can't be billed yet", toSettle.Count])</h3>
                 @People(toSettle, b => b.Problems)
             </section>

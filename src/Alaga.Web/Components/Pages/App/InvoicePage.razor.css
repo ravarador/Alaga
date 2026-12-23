@@ -1,51 +1,12 @@
 /* Alberta plan, task 14: an invoice that was sent. */
-dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.25rem 1rem;
-    margin: 1rem 0;
-}
-
-dt {
-    color: var(--sub);
-}
-
-dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
 .lines {
     max-width: 40rem;
 }
 
 /* The centre typed it with its own line breaks. */
 .how {
+    margin-top: 0.75rem;
     white-space: pre-line;
-    max-width: 40rem;
-}
-
-.pressing,
-.to-check {
-    border-left: 4px solid var(--warn-line);
-    padding-left: 0.9rem;
-}
-
-.pressing {
-    border-left-color: var(--bad-line);
-}
-
-.controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-}
-
-.controls input {
-    flex: 1 1 14rem;
-    max-width: 28rem;
-    min-width: 0;
 }
 
 /* One of them has an email address in it, which can be long. */

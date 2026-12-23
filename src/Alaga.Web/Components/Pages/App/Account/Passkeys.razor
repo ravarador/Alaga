@@ -25,26 +25,28 @@
 
 @if (passkeys is { Count: > 0 })
 {
-    <table data-testid="passkeys">
-        <thead><tr><th>@L["Name"]</th><th>@L["Added"]</th><th></th></tr></thead>
-        <tbody>
-            @foreach (var passkey in passkeys)
-            {
-                var credentialId = Base64Url.EncodeToString(passkey.CredentialId);
-                <tr>
-                    <td>@(passkey.Name ?? L["Unnamed passkey"])</td>
-                    <td>@Languages.ShortDate(passkey.CreatedAt)</td>
-                    <td>
-                        <form @formname="@($"remove-passkey-{credentialId}")" @onsubmit="RemoveAsync" method="post">
-                            <AntiforgeryToken />
-                            <input type="hidden" name="CredentialId" value="@credentialId" />
-                            <button type="submit" class="secondary">@L["Remove"]</button>
-                        </form>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <div class="scroll">
+        <table data-testid="passkeys">
+            <thead><tr><th>@L["Name"]</th><th>@L["Added"]</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var passkey in passkeys)
+                {
+                    var credentialId = Base64Url.EncodeToString(passkey.CredentialId);
+                    <tr>
+                        <td>@(passkey.Name ?? L["Unnamed passkey"])</td>
+                        <td>@Languages.ShortDate(passkey.CreatedAt)</td>
+                        <td>
+                            <form @formname="@($"remove-passkey-{credentialId}")" @onsubmit="RemoveAsync" method="post">
+                                <AntiforgeryToken />
+                                <input type="hidden" name="CredentialId" value="@credentialId" />
+                                <button type="submit" class="secondary">@L["Remove"]</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 }
 else if (passkeys is not null)
 {
@@ -57,9 +59,9 @@ else if (passkeys is not null)
 }
 else
 {
-    <form @formname="add-passkey" @onsubmit="AddAsync" method="post" class="add">
+    <form @formname="add-passkey" @onsubmit="AddAsync" method="post" class="card">
         <AntiforgeryToken />
-        <div class="field">
+        <div class="field wide">
             <label for="passkey-name">@L["Name it, so you can tell it apart later"]</label>
             <input id="passkey-name" name="PasskeyName" value="@PasskeyName" maxlength="@MaxNameLength" placeholder="@L["For example, Work laptop"]" />
         </div>

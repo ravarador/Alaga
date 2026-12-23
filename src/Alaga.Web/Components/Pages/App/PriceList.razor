@@ -11,8 +11,8 @@
    before it keep theirs. *@
 
 <PageTitle>@L["Price list"] · @Product.Name</PageTitle>
-<h1>@L["Price list"]</h1>
 <BillingLinks Here="@BillingLinks.Fees" Centre="@centreId" />
+<h1>@L["Price list"]</h1>
 
 @if (centres is null)
 {
@@ -150,57 +150,49 @@ else
             </details>
         </section>
 
-        <fieldset data-testid="fee-form">
-            <legend>@L["Add to the price list"]</legend>
-            <span class="pair">
-                <div class="field">
-                    <label for="fee-kind">@L["For"]</label>
-                    <select id="fee-kind" value="@newKind" @onchange="ChooseKind" disabled="@Busy">
-                        <option value="">@L["Choose"]</option>
-                        <optgroup label="@L["Care by the month"]">
-                            <option value="@FeeKind.OutOfSchool">@FeeKinds.Describe(FeeKind.OutOfSchool)</option>
-                            <option value="@FeeKind.Preschool">@FeeKinds.Describe(FeeKind.Preschool)</option>
-                        </optgroup>
-                        <optgroup label="@L["Optional services"]">
-                            @foreach (var kind in FeeKinds.Services)
-                            {
-                                <option value="@kind">@FeeKinds.Describe(kind)</option>
-                            }
-                        </optgroup>
-                    </select>
-                </div>
-            </span>
-            <span class="pair">
-                <div class="field">
-                    <label for="fee-name">@L["Name on the invoice"]</label>
-                    <input id="fee-name" type="text" maxlength="@CentreFee.MaxNameLength" value="@newName" @onchange="e => newName = e.Value?.ToString()" disabled="@Busy" />
-                </div>
-            </span>
+        <section aria-labelledby="fee-form-heading" class="card" data-testid="fee-form">
+            <h3 id="fee-form-heading">@L["Add to the price list"]</h3>
+            <div class="field">
+                <label for="fee-kind">@L["For"]</label>
+                <select id="fee-kind" value="@newKind" @onchange="ChooseKind" disabled="@Busy">
+                    <option value="">@L["Choose"]</option>
+                    <optgroup label="@L["Care by the month"]">
+                        <option value="@FeeKind.OutOfSchool">@FeeKinds.Describe(FeeKind.OutOfSchool)</option>
+                        <option value="@FeeKind.Preschool">@FeeKinds.Describe(FeeKind.Preschool)</option>
+                    </optgroup>
+                    <optgroup label="@L["Optional services"]">
+                        @foreach (var kind in FeeKinds.Services)
+                        {
+                            <option value="@kind">@FeeKinds.Describe(kind)</option>
+                        }
+                    </optgroup>
+                </select>
+            </div>
+            <div class="field">
+                <label for="fee-name">@L["Name on the invoice"]</label>
+                <input id="fee-name" type="text" maxlength="@CentreFee.MaxNameLength" value="@newName" @onchange="e => newName = e.Value?.ToString()" disabled="@Busy" />
+            </div>
             @if (newKind is { } chosen && FeeKinds.IsService(chosen))
             {
-                <span class="pair">
-                    <div class="field">
-                        <label for="fee-each-time">@L["Charged"]</label>
-                        <select id="fee-each-time" value="@(newIsEachTime ? "time" : "month")" @onchange="@(e => newIsEachTime = e.Value?.ToString() == "time")" disabled="@Busy">
-                            <option value="month">@L["Each month"]</option>
-                            <option value="time">@L["Each time"]</option>
-                        </select>
-                    </div>
-                </span>
-            }
-            <span class="pair">
                 <div class="field">
-                    <label for="fee-amount">@L["Dollars"]</label>
-                    <input id="fee-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(newAmount)" @onchange="e => newAmount = Money.Parse(e.Value)" disabled="@Busy" />
+                    <label for="fee-each-time">@L["Charged"]</label>
+                    <select id="fee-each-time" value="@(newIsEachTime ? "time" : "month")" @onchange="@(e => newIsEachTime = e.Value?.ToString() == "time")" disabled="@Busy">
+                        <option value="month">@L["Each month"]</option>
+                        <option value="time">@L["Each time"]</option>
+                    </select>
                 </div>
-            </span>
-            <span class="pair">
+            }
+            <div class="field">
+                <label for="fee-amount">@L["Dollars"]</label>
+                <input id="fee-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(newAmount)" @onchange="e => newAmount = Money.Parse(e.Value)" disabled="@Busy" />
+            </div>
+            <div class="field">
                 <label for="fee-from">@Words.Of("[month] From")</label>
                 @MonthSelect("fee-from", newFrom, m => newFrom = m)
-            </span>
+            </div>
             <button type="button" @onclick="AddAsync" disabled="@Busy">@L["Add"]</button>
             @Problems(newProblems, "fee-form-problems")
-        </fieldset>
+        </section>
     }
 }
 
@@ -395,16 +387,14 @@ else
 
     private RenderFragment PriceForm(FeeKind kind, FeeRow? fee, string title) => @<div class="price-form" data-testid="price-form">
         <div class="controls">
-            <span class="pair">
-                <div class="field">
-                    <label for="price-amount">@L["Dollars"]</label>
-                    <input id="price-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@Busy" />
-                </div>
-            </span>
-            <span class="pair">
+            <div class="field">
+                <label for="price-amount">@L["Dollars"]</label>
+                <input id="price-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@Busy" />
+            </div>
+            <div class="field">
                 <label for="price-from">@Words.Of("[month] From")</label>
                 @MonthSelect("price-from", from, m => from = m)
-            </span>
+            </div>
             <button type="button" @onclick="() => RecordAsync(kind, fee, title)" disabled="@Busy">@L["Record the price"]</button>
         </div>
         @if (fee is not null && !FeeKinds.IsByHours(kind))
@@ -412,10 +402,10 @@ else
             <div class="controls">
                 @if (fee.LastMonth is null)
                 {
-                    <span class="pair">
+                    <div class="field">
                         <label for="price-last">@L["Stop offering it after"]</label>
                         @MonthSelect("price-last", lastMonth, m => lastMonth = m)
-                    </span>
+                    </div>
                     <button type="button" class="secondary" @onclick="() => EndAsync(fee, lastMonth)" disabled="@Busy">@L["Stop offering it"]</button>
                 }
                 else

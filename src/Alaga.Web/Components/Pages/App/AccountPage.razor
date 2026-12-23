@@ -9,8 +9,8 @@
    with how it stands, and every payment. *@
 
 <PageTitle>@(sheet?.Account.Name ?? L["Payments"]) · @Product.Name</PageTitle>
-<h1 data-testid="account-name">@(sheet?.Account.Name ?? L["Payments"])</h1>
 <p class="back"><a href="@($"/app/billing/payments{(sheet is null ? "" : $"?centre={sheet.CentreId}")}")">@L["← Payments"]</a></p>
+<h1 data-testid="account-name">@(sheet?.Account.Name ?? L["Payments"])</h1>
 
 @if (!loaded)
 {
@@ -30,7 +30,7 @@ else
     {
         <p class="error" role="alert" data-testid="account-problem">@problem</p>
     }
-    <p data-testid="account-balance">@shown.Account.Text</p>
+    <p class="balance" data-testid="account-balance">@shown.Account.Text</p>
     <dl>
         <dt>@L["Centre"]</dt>
         <dd>@shown.CentreName</dd>
@@ -67,7 +67,7 @@ else
                                 <td>@ClaimCalendar.Name(invoice.Month)</td>
                                 <td class="number">
                                     @Money.Format(invoice.Standing.Total)
-                                    <span class="band @(invoice.Standing.IsOverdue ? "late" : "muted")">@invoice.Standing.Text</span>
+                                    <span class="band @(invoice.Standing.IsOverdue ? "red" : "muted")">@invoice.Standing.Text</span>
                                 </td>
                             </tr>
                         }

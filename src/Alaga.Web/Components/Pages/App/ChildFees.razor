@@ -20,22 +20,19 @@
 }
 else if (sheet is null)
 {
-    <h1>@L["Children's fees"]</h1>
     <p class="back"><a href="/app/billing/children">@L["← Children's fees"]</a></p>
+    <h1>@L["Children's fees"]</h1>
     <p data-testid="child-billing-none">@L["This child isn't at an Alberta centre whose fees you set."]</p>
 }
 else
 {
     var bill = sheet.Bill;
+    <p class="back"><a href="/app/billing/children?centre=@sheet.CentreId&month=@BillingCalendar.Text(sheet.Month)">@L["← Children's fees"]</a></p>
     <h1 data-testid="child-billing-name">@bill.Name</h1>
-    <p>
-        <a href="/app/billing/children?centre=@sheet.CentreId&month=@BillingCalendar.Text(sheet.Month)">@L["← Children's fees"]</a>
-        @if (sheet.CanSeeChild)
-        {
-            @(" · ")
-            <a href="/app/children/@ChildId">@L["{0}'s page", bill.Name]</a>
-        }
-    </p>
+    @if (sheet.CanSeeChild)
+    {
+        <p><a href="/app/children/@ChildId">@L["{0}'s page", bill.Name]</a></p>
+    }
     @if (status is not null)
     {
         <p class="notice" role="status" data-testid="child-billing-status">@status</p>
@@ -62,7 +59,7 @@ else
         {
             @if (bill.Problems.Count > 0)
             {
-                <ul class="pressing" data-testid="bill-problems">
+                <ul class="to-check" data-testid="bill-problems">
                     @foreach (var problem in bill.Problems)
                     {
                         <li>@problem</li>
@@ -71,26 +68,28 @@ else
             }
             @if (bill.Lines.Count > 0)
             {
-                <table data-testid="bill-lines">
-                    <tbody>
-                        @foreach (var line in bill.Lines)
+                <div class="card lines">
+                    <table class="sum" data-testid="bill-lines">
+                        <tbody>
+                            @foreach (var line in bill.Lines)
+                            {
+                                <tr data-testid="bill-line">
+                                    <td>@line.Text</td>
+                                    <td class="number">@Money.Format(line.Amount)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        @if (bill.Problems.Count == 0)
                         {
-                            <tr data-testid="bill-line">
-                                <td>@line.Text</td>
-                                <td class="number">@Money.Format(line.Amount)</td>
-                            </tr>
+                            <tfoot>
+                                <tr>
+                                    <th scope="row">@L["Family pays"]</th>
+                                    <td class="number total" data-testid="bill-total">@Money.Format(bill.Total)</td>
+                                </tr>
+                            </tfoot>
                         }
-                    </tbody>
-                    @if (bill.Problems.Count == 0)
-                    {
-                        <tfoot>
-                            <tr>
-                                <th scope="row">@L["Family pays"]</th>
-                                <td class="number total" data-testid="bill-total">@Money.Format(bill.Total)</td>
-                            </tr>
-                        </tfoot>
-                    }
-                </table>
+                    </table>
+                </div>
             }
             @if (bill.UsualMinutes is { } usual)
             {
@@ -114,66 +113,66 @@ else
         }
     </section>
 
-    <section aria-labelledby="change-heading" data-testid="billing-change">
+    <section aria-labelledby="change-heading" class="card" data-testid="billing-change">
         <h2 id="change-heading">@L["Who pays, and which fee"]</h2>
         <fieldset>
             <legend>@L["Change it from a month"]</legend>
-            <div class="fields">
+            <div class="field">
                 <label for="billing-from">@Words.Of("[month] From")</label>
                 @MonthSelect("billing-from", BillingCalendar.MonthsToStart(sheet.Today), from, m => from = m)
+            </div>
 
+            <div class="field">
+                <label for="billing-none">@L["Invoice"]</label>
+                <select id="billing-none" value="@(noInvoice ? "no" : "yes")" @onchange="@(e => noInvoice = e.Value?.ToString() == "no")" disabled="@busy">
+                    <option value="yes">@L["Each month"]</option>
+                    <option value="no">@L["None: somebody else pays the whole fee"]</option>
+                </select>
+            </div>
+
+            @if (!noInvoice)
+            {
                 <div class="field">
-                    <label for="billing-none">@L["Invoice"]</label>
-                    <select id="billing-none" value="@(noInvoice ? "no" : "yes")" @onchange="@(e => noInvoice = e.Value?.ToString() == "no")" disabled="@busy">
-                        <option value="yes">@L["Each month"]</option>
-                        <option value="no">@L["None: somebody else pays the whole fee"]</option>
+                    <label for="billing-payer">@L["Who pays"]</label>
+                    <select id="billing-payer" value="@payerId" @onchange="e => payerId = ParseId(e.Value)" disabled="@busy">
+                        <option value="">@(DefaultPayer is { } usually ? L["{0} (Alaga's choice)", usually.Name] : L["Nobody yet"])</option>
+                        @foreach (var person in sheet.People)
+                        {
+                            <option value="@person.ContactId">@person.Label</option>
+                        }
                     </select>
                 </div>
 
-                @if (!noInvoice)
-                {
-                    <div class="field">
-                        <label for="billing-payer">@L["Who pays"]</label>
-                        <select id="billing-payer" value="@payerId" @onchange="e => payerId = ParseId(e.Value)" disabled="@busy">
-                            <option value="">@(DefaultPayer is { } usually ? L["{0} (Alaga's choice)", usually.Name] : L["Nobody yet"])</option>
-                            @foreach (var person in sheet.People)
-                            {
-                                <option value="@person.ContactId">@person.Label</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="field">
-                        <label for="billing-fee">@L["Fee"]</label>
-                        <select id="billing-fee" value="@feeId" @onchange="e => feeId = ParseId(e.Value)" disabled="@busy">
-                            <option value="">@(bill.Program is CareProgram.DayCare or null ? L["From their usual week"] : L["The one for their program"])</option>
-                            @foreach (var fee in CareFees)
-                            {
-                                <option value="@fee.Id">@FeeText(fee)</option>
-                            }
-                        </select>
-                    </div>
-
-                    <label for="billing-amount">@L["Another amount"] <span class="optional">@L["(optional)"]</span></label>
-                    <span class="inline">
-                        <input id="billing-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(ownAmount)" @onchange="e => ownAmount = Money.Parse(e.Value)" disabled="@busy" />
-                        <span class="muted">@L["dollars a month, for example with a staff discount"]</span>
-                    </span>
-                }
-                @if (noInvoice || ownAmount is not null)
-                {
-                    <div class="field">
-                        <label for="billing-reason">@L["Why"]</label>
-                        <input id="billing-reason" type="text" maxlength="@ChildBilling.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
-                    </div>
-                }
+                <div class="field">
+                    <label for="billing-fee">@L["Fee"]</label>
+                    <select id="billing-fee" value="@feeId" @onchange="e => feeId = ParseId(e.Value)" disabled="@busy">
+                        <option value="">@(bill.Program is CareProgram.DayCare or null ? L["From their usual week"] : L["The one for their program"])</option>
+                        @foreach (var fee in CareFees)
+                        {
+                            <option value="@fee.Id">@FeeText(fee)</option>
+                        }
+                    </select>
+                </div>
 
                 <div class="field">
-                    <label for="billing-last-day">@L["Last day at the centre"] <span class="optional">@L["(if they are leaving)"]</span></label>
-                    <input id="billing-last-day" type="date" value="@DayText(lastDay)" @onchange="e => lastDay = ParseDay(e.Value)" disabled="@busy" />
+                    <label for="billing-amount">@L["Another amount"] <span class="optional">@L["(optional)"]</span></label>
+                    <input id="billing-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(ownAmount)" @onchange="e => ownAmount = Money.Parse(e.Value)" disabled="@busy" />
+                    <span class="hint">@L["dollars a month, for example with a staff discount"]</span>
                 </div>
+            }
+            @if (noInvoice || ownAmount is not null)
+            {
+                <div class="field">
+                    <label for="billing-reason">@L["Why"]</label>
+                    <input id="billing-reason" type="text" maxlength="@ChildBilling.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
+                </div>
+            }
+
+            <div class="field">
+                <label for="billing-last-day">@L["Last day at the centre"] <span class="optional">@L["(if they are leaving)"]</span></label>
+                <input id="billing-last-day" type="date" value="@DayText(lastDay)" @onchange="e => lastDay = ParseDay(e.Value)" disabled="@busy" />
             </div>
-            <p class="optional">@L["The last day also ends their hours on the monthly claim."]</p>
+            <p class="hint">@L["The last day also ends their hours on the monthly claim."]</p>
             <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Record it"]</button>
             @Problems(problems, "billing-problems")
         </fieldset>
@@ -202,25 +201,25 @@ else
         }
         else
         {
-            <ul data-testid="services">
+            <ul class="rows" data-testid="services">
                 @foreach (var service in sheet.Services.OrderBy(s => s.LastMonth is not null).ThenBy(s => s.FirstMonth))
                 {
                     var title = sheet.Prices.Find(service.FeeId)!.Title;
                     <li @key="service.Id" data-testid="service">
-                        <strong>@title</strong>@L[":"] @ServiceText(service)
-                        <span class="muted">@L["{0} agreed on {1}.", service.AgreedByName, ClaimCalendar.Day(service.AgreedOn)]</span>
+                        <span>
+                            <strong>@title</strong>@L[":"] @ServiceText(service)
+                            <span class="muted">@L["{0} agreed on {1}.", service.AgreedByName, ClaimCalendar.Day(service.AgreedOn)]</span>
+                        </span>
                         @if (service.LastMonth is null)
                         {
                             <span class="stop">
-                                <div class="field">
-                                    <label for="stop-@service.Id" class="visually-hidden">@L["Last month of {0}", title]</label>
-                                    <select id="stop-@service.Id" value="@StopText(service)" @onchange="e => stopWith[service.Id] = e.Value?.ToString()" disabled="@busy">
-                                        @foreach (var option in ChildBillingRules.MonthsToStop(service, sheet.Today))
-                                        {
-                                            <option value="@BillingCalendar.Text(option)">@(option < service.FirstMonth ? L["Never charge it"] : L["Last month: {0}", ClaimCalendar.Name(option)])</option>
-                                        }
-                                    </select>
-                                </div>
+                                <label for="stop-@service.Id" class="visually-hidden">@L["Last month of {0}", title]</label>
+                                <select id="stop-@service.Id" value="@StopText(service)" @onchange="e => stopWith[service.Id] = e.Value?.ToString()" disabled="@busy">
+                                    @foreach (var option in ChildBillingRules.MonthsToStop(service, sheet.Today))
+                                    {
+                                        <option value="@BillingCalendar.Text(option)">@(option < service.FirstMonth ? L["Never charge it"] : L["Last month: {0}", ClaimCalendar.Name(option)])</option>
+                                    }
+                                </select>
                                 <button type="button" class="secondary" @onclick="() => StopAsync(service, title)" aria-label="@L["Stop {0}", title]" disabled="@busy">@L["Stop"]</button>
                             </span>
                         }
@@ -234,40 +233,40 @@ else
         }
         else
         {
-            <fieldset data-testid="service-form">
-                <legend>@L["Add a service the family chose"]</legend>
+            <section aria-labelledby="service-form-heading" class="card" data-testid="service-form">
+                <h3 id="service-form-heading">@L["Add a service the family chose"]</h3>
                 <p class="optional">@L["The province asks that a parent chooses each service. Keep what they signed or wrote."]</p>
-                <div class="fields">
-                    <div class="field">
-                        <label for="service-fee">@L["Service"]</label>
-                        <select id="service-fee" value="@serviceFeeId" @onchange="e => serviceFeeId = ParseId(e.Value)" disabled="@busy">
-                            <option value="">@L["Choose"]</option>
-                            @foreach (var fee in MonthlyServices)
-                            {
-                                <option value="@fee.Id">@FeeText(fee)</option>
-                            }
-                        </select>
-                    </div>
+                <div class="field">
+                    <label for="service-fee">@L["Service"]</label>
+                    <select id="service-fee" value="@serviceFeeId" @onchange="e => serviceFeeId = ParseId(e.Value)" disabled="@busy">
+                        <option value="">@L["Choose"]</option>
+                        @foreach (var fee in MonthlyServices)
+                        {
+                            <option value="@fee.Id">@FeeText(fee)</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
                     <label for="service-from">@L["First month"]</label>
                     @MonthSelect("service-from", BillingCalendar.MonthsToStart(sheet.Today), serviceFrom, m => serviceFrom = m)
-                    <div class="field">
-                        <label for="service-agreed-by">@L["Who agreed"]</label>
-                        <select id="service-agreed-by" value="@agreedById" @onchange="e => agreedById = ParseId(e.Value)" disabled="@busy">
-                            <option value="">@L["Choose"]</option>
-                            @foreach (var person in sheet.People.Where(p => p.IsGuardian))
-                            {
-                                <option value="@person.ContactId">@person.Name</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="service-agreed-on">@L["Day they agreed"]</label>
-                        <input id="service-agreed-on" type="date" value="@DayText(agreedOn)" @onchange="e => agreedOn = ParseDay(e.Value)" disabled="@busy" />
-                    </div>
+                </div>
+                <div class="field">
+                    <label for="service-agreed-by">@L["Who agreed"]</label>
+                    <select id="service-agreed-by" value="@agreedById" @onchange="e => agreedById = ParseId(e.Value)" disabled="@busy">
+                        <option value="">@L["Choose"]</option>
+                        @foreach (var person in sheet.People.Where(p => p.IsGuardian))
+                        {
+                            <option value="@person.ContactId">@person.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="service-agreed-on">@L["Day they agreed"]</label>
+                    <input id="service-agreed-on" type="date" value="@DayText(agreedOn)" @onchange="e => agreedOn = ParseDay(e.Value)" disabled="@busy" />
                 </div>
                 <button type="button" @onclick="ChooseServiceAsync" disabled="@busy">@L["Add the service"]</button>
                 @Problems(serviceProblems, "service-problems")
-            </fieldset>
+            </section>
         }
     </section>
 
@@ -296,36 +295,40 @@ else
             </p>
             @if (sheet.Subsidies.Count > 0)
             {
-                <ul data-testid="subsidies">
+                <ul class="rows" data-testid="subsidies">
                     @foreach (var subsidy in sheet.Subsidies)
                     {
                         <li @key="subsidy.Id" data-testid="subsidy">
-                            @SubsidyText(subsidy)
-                            <span class="muted">@RecordedText(subsidy.RecordedByName, subsidy.RecordedAtUtc)</span>
+                            <span>
+                                @SubsidyText(subsidy)
+                                <span class="muted">@RecordedText(subsidy.RecordedByName, subsidy.RecordedAtUtc)</span>
+                            </span>
                             <ConfirmRemove What="@SubsidyText(subsidy).TrimEnd('.')" OnConfirmed="() => TakeBackAsync(subsidy)" />
                         </li>
                     }
                 </ul>
             }
-            <fieldset data-testid="subsidy-form">
-                <legend>@L["Add an approval"]</legend>
-                <div class="fields">
+            <section aria-labelledby="subsidy-form-heading" class="card" data-testid="subsidy-form">
+                <h3 id="subsidy-form-heading">@L["Add an approval"]</h3>
+                <div class="field">
                     <label for="subsidy-from">@L["First month"]</label>
                     @MonthSelect("subsidy-from", ChildBillingRules.SubsidyMonths(sheet.Today), subsidyFrom, m => subsidyFrom = m)
+                </div>
+                <div class="field">
                     <label for="subsidy-to">@L["Last month"]</label>
                     @MonthSelect("subsidy-to", ChildBillingRules.SubsidyMonths(sheet.Today), subsidyTo, m => subsidyTo = m)
-                    <div class="field">
-                        <label for="subsidy-amount">@L["Dollars a month"]</label>
-                        <input id="subsidy-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(subsidyAmount)" @onchange="e => subsidyAmount = Money.Parse(e.Value)" disabled="@busy" />
-                    </div>
-                    <div class="field">
-                        <label for="subsidy-reference">@L["Number on the letter"] <span class="optional">@L["(optional)"]</span></label>
-                        <input id="subsidy-reference" type="text" maxlength="@ChildSubsidy.MaxReferenceLength" value="@subsidyReference" @onchange="e => subsidyReference = e.Value?.ToString()" disabled="@busy" />
-                    </div>
+                </div>
+                <div class="field">
+                    <label for="subsidy-amount">@L["Dollars a month"]</label>
+                    <input id="subsidy-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(subsidyAmount)" @onchange="e => subsidyAmount = Money.Parse(e.Value)" disabled="@busy" />
+                </div>
+                <div class="field">
+                    <label for="subsidy-reference">@L["Number on the letter"] <span class="optional">@L["(optional)"]</span></label>
+                    <input id="subsidy-reference" type="text" maxlength="@ChildSubsidy.MaxReferenceLength" value="@subsidyReference" @onchange="e => subsidyReference = e.Value?.ToString()" disabled="@busy" />
                 </div>
                 <button type="button" @onclick="AddSubsidyAsync" disabled="@busy">@L["Add the approval"]</button>
                 @Problems(subsidyProblems, "subsidy-problems")
-            </fieldset>
+            </section>
         </section>
     }
 

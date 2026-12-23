@@ -2,14 +2,13 @@
 
 @* The way from one billing page to the others, at the same centre and in the same month. *@
 
-<p>
-    <a href="/app/billing">@L["← Billing"]</a>
-    @foreach (var (page, title) in Pages.Where(p => p.Page != Here))
+<p class="back"><a href="/app/billing">@L["← Billing"]</a></p>
+<nav class="tabs" aria-label="@L["Billing"]">
+    @foreach (var (page, title) in Pages)
     {
-        @(" · ")
-        <a @key="page" href="@Link(page)">@title</a>
+        <a @key="page" href="@Link(page)" aria-current="@(page == Here ? "page" : null)">@title</a>
     }
-</p>
+</nav>
 
 @code {
     public const string Invoices = "invoices";
@@ -22,7 +21,7 @@
 
     public const string Fees = "fees";
 
-    /// <summary>The page it is on, to leave out.</summary>
+    /// <summary>The page it is on, which stands out.</summary>
     [Parameter] public string? Here { get; set; }
 
     [Parameter] public Guid? Centre { get; set; }

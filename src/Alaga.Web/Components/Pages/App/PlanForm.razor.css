@@ -1,49 +1,9 @@
-/* Gaps in the plan, task 6. */
-.plan-form {
-    display: grid;
-    gap: 0.35rem;
-    max-width: 40rem;
-    margin: 0.5rem 0;
-}
-
-.plan-form > label {
-    font-weight: 600;
-    margin-top: 0.35rem;
-}
-
-.plan-form input:not([type=checkbox]),
-.plan-form textarea {
-    width: 100%;
-    box-sizing: border-box;
-    font: inherit;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line2);
-    border-radius: var(--round);
-}
-
-/* As tall as what is written in it, where the browser can. */
-.plan-form textarea {
+/* Gaps in the plan, task 6. As tall as what is written in it, where the browser can. */
+textarea {
     field-sizing: content;
-    min-height: 3.75rem;
+    min-height: 4.25rem;
 }
 
-.plan-form #plan-steps {
-    min-height: 6.5rem;
-}
-
-.plan-form input[type=date] {
-    max-width: 14rem;
-}
-
-fieldset {
-    min-width: 0;
-    margin: 0.35rem 0;
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    display: grid;
-    gap: 0.35rem;
-}
-
-.actions {
-    margin-top: 0.5rem;
+#plan-steps {
+    min-height: 7rem;
 }

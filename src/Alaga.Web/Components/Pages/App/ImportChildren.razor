@@ -34,9 +34,11 @@ else
 
     <ol class="steps">
         <li>
-            <a href="@ChildImportEndpoints.TemplatePath.TrimStart('/')" download="@ChildImportEndpoints.TemplateFileName" target="_blank" data-testid="template-link">@L["Download the template"]</a>
-            @L["and fill in one row per child. Only first name, last name and date of birth are required."]
-            @L["Write dates as year-month-day, for example 2025-02-04, and separate several allergies with a semicolon. The room must match one of the centre's rooms by name."]
+            <span>
+                <a href="@ChildImportEndpoints.TemplatePath.TrimStart('/')" download="@ChildImportEndpoints.TemplateFileName" target="_blank" data-testid="template-link">@L["Download the template"]</a>
+                @L["and fill in one row per child. Only first name, last name and date of birth are required."]
+                @L["Write dates as year-month-day, for example 2025-02-04, and separate several allergies with a semicolon. The room must match one of the centre's rooms by name."]
+            </span>
         </li>
         <li>@L["Save it as CSV. In Excel: File, Save As, \"CSV UTF-8\"."]</li>
         <li>
@@ -76,43 +78,45 @@ else
                 </button>
             </div>
 
-            <table data-testid="import-rows">
-                <thead>
-                    <tr><th>@L["Line"]</th><th>@L["Child"]</th><th>@L["Date of birth"]</th><th>@L["Room"]</th><th>@L["Guardians and contacts"]</th><th>@L["Health"]</th><th>@L["What happens"]</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var row in preview.Rows)
-                    {
-                        <tr class="@RowClass(row.State)" data-testid="import-row">
-                            <td>@row.Row.Line</td>
-                            <td>@row.Row.DisplayName</td>
-                            <td class="date">@(row.Row.DateOfBirth?.ToString("yyyy-MM-dd") ?? "")</td>
-                            <td>@(row.RoomName ?? row.Row.RoomName ?? L["No room yet"])</td>
-                            <td>@string.Join(", ", row.Row.Contacts.Select(c => $"{c.FullName} ({c.Relationship})"))</td>
-                            <td>@string.Join(", ", row.Row.Alerts.Select(a => a.IsSevere ? Words.Of("{0} (severe)", a.Name) : a.Name))</td>
-                            <td data-testid="import-row-state">
-                                @switch (row.State)
-                                {
-                                    case RowState.Ready:
-                                        <span>@L["Will be added"]</span>
-                                        break;
-                                    case RowState.AlreadyHere:
-                                        <span>@L["Already here, skipped"]</span>
-                                        break;
-                                    default:
-                                        <ul class="problems">
-                                            @foreach (var problem in row.Problems)
-                                            {
-                                                <li>@problem</li>
-                                            }
-                                        </ul>
-                                        break;
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+            <div class="scroll">
+                <table data-testid="import-rows">
+                    <thead>
+                        <tr><th>@L["Line"]</th><th>@L["Child"]</th><th>@L["Date of birth"]</th><th>@L["Room"]</th><th>@L["Guardians and contacts"]</th><th>@L["Health"]</th><th>@L["What happens"]</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in preview.Rows)
+                        {
+                            <tr class="@RowClass(row.State)" data-testid="import-row">
+                                <td>@row.Row.Line</td>
+                                <td>@row.Row.DisplayName</td>
+                                <td class="date">@(row.Row.DateOfBirth?.ToString("yyyy-MM-dd") ?? "")</td>
+                                <td>@(row.RoomName ?? row.Row.RoomName ?? L["No room yet"])</td>
+                                <td>@string.Join(", ", row.Row.Contacts.Select(c => $"{c.FullName} ({c.Relationship})"))</td>
+                                <td>@string.Join(", ", row.Row.Alerts.Select(a => a.IsSevere ? Words.Of("{0} (severe)", a.Name) : a.Name))</td>
+                                <td data-testid="import-row-state">
+                                    @switch (row.State)
+                                    {
+                                        case RowState.Ready:
+                                            <span>@L["Will be added"]</span>
+                                            break;
+                                        case RowState.AlreadyHere:
+                                            <span>@L["Already here, skipped"]</span>
+                                            break;
+                                        default:
+                                            <ul class="problems">
+                                                @foreach (var problem in row.Problems)
+                                                {
+                                                    <li>@problem</li>
+                                                }
+                                            </ul>
+                                            break;
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </section>
     }
 }

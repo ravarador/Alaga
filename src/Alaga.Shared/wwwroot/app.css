@@ -241,15 +241,15 @@ h1:focus {
     cursor: default;
 }
 
-/* In a table a button is as low as its row allows, where a mouse points; a finger needs the full height. */
+/* In a table a button is as low as its row allows, where a mouse points; a finger needs the full height.
+   Not in a form that opened there: its button stands beside fields. */
 @media (pointer: fine) {
-    :where(td button:not(.link)) {
+    :where(td button:not(.link, td :is(.controls, .card, form) *)) {
         min-height: 2.25rem;
         padding: 0.3rem 0.75rem;
         border-radius: 0.5625rem;
         font-size: 0.9rem;
     }
-
 }
 
 :where(.actions) {
@@ -261,6 +261,19 @@ h1:focus {
 
 :where(div.actions) + :where(p) {
     margin-top: 0.75rem;
+}
+
+/* A question before something is removed or ended, with its answers beside it. */
+:where(.confirm) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+/* It only listens for the passkey button beside it. */
+passkey-submit {
+    display: none;
 }
 
 /* ---------- fields ---------- */
@@ -530,10 +543,32 @@ h1:focus {
     font-weight: 600;
 }
 
-/* A button at the end of a row sits level with the row's words, and doesn't make the row taller. */
+/* A button at the end of a row stands at the right, level with the row's words, and doesn't make the row taller. */
 :where(td:has(> button:only-child)) {
     padding-block: 0.3rem;
     vertical-align: middle;
+}
+
+:where(td:last-child:has(> button:only-child)) {
+    text-align: right;
+}
+
+@media (min-width: 45rem) {
+    :where(td:last-child:has(> button:only-child)) {
+        width: 1%;
+        white-space: nowrap;
+    }
+}
+
+/* On a phone more of a table fits. */
+@media (max-width: 34rem) {
+    :where(th, td) {
+        padding-inline: 0.55rem;
+    }
+
+    :where(td button:not(.link)) {
+        padding-inline: 0.7rem;
+    }
 }
 
 :where(caption) {
@@ -776,6 +811,19 @@ main dd {
     border-top: 1px solid var(--line);
 }
 
+:where(.rows > li > :first-child) {
+    margin-right: auto;
+}
+
+/* One button stays beside the words, however long they are. */
+:where(.rows > li:has(> button:only-of-type)) {
+    flex-wrap: nowrap;
+}
+
+:where(.rows > li > button) {
+    flex: none;
+}
+
 /* A word about someone or something, such as "Overdue". What it means is in the word, never only in the colour. */
 :where(.chip) {
     display: inline-block;
@@ -959,11 +1007,51 @@ progress::-moz-progress-bar {
     font-variant-numeric: tabular-nums;
 }
 
+/* An amount stays on one line, in French with its dollar sign after it. */
+:where(td.number) {
+    white-space: nowrap;
+}
+
+/* What a row comes to. */
+:where(td.total) {
+    font-weight: 600;
+}
+
+/* Amounts under one another and what they come to, as on an invoice. */
+:where(.sum th, .sum td) {
+    padding: 0.5rem 0;
+    overflow-wrap: anywhere;
+}
+
+:where(.sum tbody th, .sum tbody:first-child > tr:first-child > td) {
+    border-top: 0;
+}
+
+:where(.sum tbody + tbody th) {
+    padding-top: 0.9rem;
+}
+
+:where(.sum td.number) {
+    padding-left: 1rem;
+    font-weight: 600;
+}
+
+:where(.sum tfoot th, .sum tfoot td, .sum tfoot td.number) {
+    border-top-color: var(--ink);
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
 /* A second, quieter line in a table's cell. */
 :where(td .band, th .band) {
     display: block;
     font-size: 0.875rem;
     font-weight: 400;
+    white-space: normal;
+}
+
+:where(div.card) + :where(div.card, .cards, .scroll, p) {
+    margin-top: 1rem;
 }
 
 /* What is first or last in a box has the box's own space around it. */

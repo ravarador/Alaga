@@ -30,10 +30,10 @@
     <p class="error" role="alert" data-testid="support-error">@error</p>
 }
 
-<section aria-labelledby="open-heading">
+<section aria-labelledby="open-heading" class="card">
     <h2 id="open-heading">@L["Open a support session"]</h2>
-    <p class="lead">@L["While the session is open you work in the centre as its director would, for {0} at most. Its owners, regional managers and directors are emailed at once with your reason, see the session on their pages, and find everything you change in their audit log under your name.", Words.Of(SupportRules.SessionLengthText)]</p>
-    <form method="post" @formname="open" @onsubmit="OpenAsync" class="support-open" data-testid="support-open">
+    <p class="muted">@L["While the session is open you work in the centre as its director would, for {0} at most. Its owners, regional managers and directors are emailed at once with your reason, see the session on their pages, and find everything you change in their audit log under your name.", Words.Of(SupportRules.SessionLengthText)]</p>
+    <form method="post" @formname="open" @onsubmit="OpenAsync" data-testid="support-open">
         <AntiforgeryToken />
         <div class="field">
             <label for="support-centre">@L["Centre"]</label>
@@ -66,29 +66,31 @@
     }
     else
     {
-        <table class="support-sessions" data-testid="support-sessions">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Opened"]</th>
-                    <th scope="col">@L["Centre"]</th>
-                    <th scope="col">@L["By"]</th>
-                    <th scope="col">@L["Reason"]</th>
-                    <th scope="col">@L["State"]</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var session in sessions)
-                {
-                    <tr data-testid="support-session">
-                        <td>@DisplayTime.Format(session.OpenedAtUtc, CentreTime.Zone(session.TimeZoneId))</td>
-                        <td>@session.OrganisationName, @session.CentreName</td>
-                        <td>@session.SupportName</td>
-                        <td>@session.Reason</td>
-                        <td>@State(session)</td>
+        <div class="scroll">
+            <table data-testid="support-sessions">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Opened"]</th>
+                        <th scope="col">@L["Centre"]</th>
+                        <th scope="col">@L["By"]</th>
+                        <th scope="col">@L["Reason"]</th>
+                        <th scope="col">@L["State"]</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @foreach (var session in sessions)
+                    {
+                        <tr data-testid="support-session">
+                            <td>@DisplayTime.Format(session.OpenedAtUtc, CentreTime.Zone(session.TimeZoneId))</td>
+                            <td>@session.OrganisationName, @session.CentreName</td>
+                            <td>@session.SupportName</td>
+                            <td>@session.Reason</td>
+                            <td>@State(session)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 </section>
 

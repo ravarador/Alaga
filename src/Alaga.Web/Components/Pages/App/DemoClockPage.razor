@@ -21,7 +21,7 @@
 else
 {
     <h1>Demo clock</h1>
-    <p class="lead">
+    <p class="muted">
         Move this site's clock to try rules that depend on the time of day, such as the reduced ratio
         at 7:15 am, without waiting. Development and staging sites only. Everyone using this site sees
         the moved time, on every page and classroom tablet, and records made meanwhile carry it.
@@ -36,7 +36,7 @@ else
         <p class="error" role="alert" data-testid="demo-clock-error">@error</p>
     }
 
-    <dl class="demo-clock-now">
+    <dl>
         <dt>The site's time</dt>
         <dd data-testid="demo-clock-shows">@Alaga.Shared.DisplayTime.Format(clock.GetUtcNow(), DemoClock.Zone)</dd>
         <dt>Real time</dt>
@@ -48,14 +48,14 @@ else
         }
     </dl>
 
-    <section aria-labelledby="set-heading">
+    <section aria-labelledby="set-heading" class="card">
         <h2 id="set-heading">Set the clock</h2>
         <p>
             Eastern time. The clock runs on from the time you set. Entries made earlier on that day
             still count, so to start an empty day choose a date with no entries yet, such as tomorrow.
             A classroom tablet unlocked more than 12 hours before the new time locks.
         </p>
-        <form method="post" @formname="set" @onsubmit="SetAsync" class="demo-clock-form">
+        <form method="post" @formname="set" @onsubmit="SetAsync" class="controls">
             <AntiforgeryToken />
             <div class="field">
                 <label for="demo-date">Date</label>

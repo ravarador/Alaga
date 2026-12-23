@@ -1,41 +1,4 @@
 /* Alberta plan, task 11: the monthly claim. */
-.claim-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin-bottom: 1rem;
-}
-
-.standing {
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    font-weight: 600;
-    max-width: 48rem;
-}
-
-.standing.due {
-    border-color: var(--warn-line);
-    background: var(--warn-bg);
-}
-
-.standing.pressing {
-    border-color: var(--bad-line);
-    background: var(--bad-bg);
-}
-
-.standing.sent {
-    border-color: var(--ok-line);
-    background: var(--ok-bg);
-}
-
-.changed,
-p.to-check {
-    border-left: 4px solid var(--warn-line);
-    padding-left: 0.9rem;
-}
-
 .checks {
     display: grid;
     gap: 0.5rem;
@@ -47,42 +10,15 @@ p.to-check {
     gap: 0.25rem 1rem;
 }
 
-.checks .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--brand-d);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
-}
-
-th.number,
-td.number {
-    text-align: right;
-}
-
-td.number {
-    white-space: nowrap;
-}
-
-td.total {
-    font-weight: 600;
-}
-
-td.none,
-.muted {
+td.none {
     color: var(--sub);
-}
-
-.band {
-    display: block;
 }
 
 tr.open > td {
     background: var(--soft);
 }
 
-.not-on-claim li {
-    margin-bottom: 0.5rem;
+/* What is behind a name opens under its whole row. */
+.not-on-claim ::deep .claim-person {
+    flex-basis: 100%;
 }

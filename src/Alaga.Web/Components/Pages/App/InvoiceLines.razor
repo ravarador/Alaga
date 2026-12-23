@@ -2,7 +2,7 @@
 
 @* The lines of an invoice, a child at a time, with the amounts under one another. *@
 
-<table class="invoice-lines" data-testid="invoice-lines">
+<table class="sum" data-testid="invoice-lines">
     @foreach (var child in Lines.GroupBy(l => (l.ChildId, l.ChildName)))
     {
         <tbody @key="child.Key.ChildId">

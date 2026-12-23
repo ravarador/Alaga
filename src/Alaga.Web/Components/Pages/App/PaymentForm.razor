@@ -7,64 +7,63 @@
 @* Alberta plan, task 15: a payment to record, as the bank's list or the cash box has it, or money given
    back. The day and the way it was paid stay for the next one, since they are often recorded in a row. *@
 
-<fieldset data-testid="payment-form">
-    <legend>@(Chosen?.Credit > 0 ? L["Record a payment, or money given back"] : L["Record a payment"])</legend>
-    <div class="fields">
-        @if (!IsForOne)
-        {
-            <div class="field">
-                <label for="payment-from">@L["Who paid"]</label>
-                <select id="payment-from" value="@payer" @onchange="ChoosePayer" disabled="@busy">
-                    <option value="">@L["Choose"]</option>
-                    @foreach (var account in Accounts.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
-                    {
-                        <option value="@account.ContactId">@account.Label</option>
-                    }
-                </select>
-            </div>
-            @if (Chosen is { } chosen)
-            {
-                <span></span>
-                <span class="muted" data-testid="payment-owes">@chosen.Text</span>
-            }
-        }
-
-        @if (Chosen?.Credit > 0)
-        {
-            <div class="field">
-                <label for="payment-what">@L["What it is"]</label>
-                <select id="payment-what" value="@(isGivenBack ? "back" : "paid")" @onchange="ChooseWhat" disabled="@busy">
-                    <option value="paid">@L["A payment"]</option>
-                    <option value="back">@L["Money given back"]</option>
-                </select>
-            </div>
-        }
-
+<section aria-labelledby="payment-heading" class="card" data-testid="payment-form">
+    @if (IsForOne)
+    {
+        <h2 id="payment-heading">@Title</h2>
+    }
+    else
+    {
+        <h3 id="payment-heading">@Title</h3>
+    }
+    @if (!IsForOne)
+    {
         <div class="field">
-            <label for="payment-amount">@L["Dollars"]</label>
-            <input id="payment-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@busy" />
-        </div>
-
-        <div class="field">
-            <label for="payment-on">@L["Day"]</label>
-            <input id="payment-on" type="date" max="@DayText(Today)" value="@DayText(on)" @onchange="e => on = ParseDay(e.Value)" disabled="@busy" />
-        </div>
-
-        <div class="field">
-            <label for="payment-method">@L["How"]</label>
-            <select id="payment-method" value="@method" @onchange="ChooseMethod" disabled="@busy">
+            <label for="payment-from">@L["Who paid"]</label>
+            <select id="payment-from" value="@payer" @onchange="ChoosePayer" disabled="@busy">
                 <option value="">@L["Choose"]</option>
-                @foreach (var option in PaymentMethods.All)
+                @foreach (var account in Accounts.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
                 {
-                    <option value="@option">@PaymentMethods.Describe(option)</option>
+                    <option value="@account.ContactId">@account.Label</option>
                 }
             </select>
+            @if (Chosen is { } chosen)
+            {
+                <span class="hint" data-testid="payment-owes">@chosen.Text</span>
+            }
         </div>
-
+    }
+    @if (Chosen?.Credit > 0)
+    {
         <div class="field">
-            <label for="payment-reference">@L["Reference"] <span class="optional">@L["(optional, such as a cheque's number; the family sees it)"]</span></label>
-            <input id="payment-reference" type="text" maxlength="@FamilyPayment.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@busy" />
+            <label for="payment-what">@L["What it is"]</label>
+            <select id="payment-what" value="@(isGivenBack ? "back" : "paid")" @onchange="ChooseWhat" disabled="@busy">
+                <option value="paid">@L["A payment"]</option>
+                <option value="back">@L["Money given back"]</option>
+            </select>
         </div>
+    }
+    <div class="field">
+        <label for="payment-amount">@L["Dollars"]</label>
+        <input id="payment-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@busy" />
+    </div>
+    <div class="field">
+        <label for="payment-on">@L["Day"]</label>
+        <input id="payment-on" type="date" max="@DayText(Today)" value="@DayText(on)" @onchange="e => on = ParseDay(e.Value)" disabled="@busy" />
+    </div>
+    <div class="field">
+        <label for="payment-method">@L["How"]</label>
+        <select id="payment-method" value="@method" @onchange="ChooseMethod" disabled="@busy">
+            <option value="">@L["Choose"]</option>
+            @foreach (var option in PaymentMethods.All)
+            {
+                <option value="@option">@PaymentMethods.Describe(option)</option>
+            }
+        </select>
+    </div>
+    <div class="field wide">
+        <label for="payment-reference">@L["Reference"] <span class="optional">@L["(optional, such as a cheque's number; the family sees it)"]</span></label>
+        <input id="payment-reference" type="text" maxlength="@FamilyPayment.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@busy" />
     </div>
     <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Record it"]</button>
     @if (problems.Count > 0)
@@ -76,7 +75,7 @@
             }
         </ul>
     }
-</fieldset>
+</section>
 
 @code {
     /// <summary>What was recorded, and whose account it is on.</summary>
@@ -104,6 +103,8 @@
     private bool busy;
 
     private FamilyAccount? Chosen => Accounts.FirstOrDefault(a => a.ContactId == payer);
+
+    private string Title => Chosen?.Credit > 0 ? Words.Of("Record a payment, or money given back") : Words.Of("Record a payment");
 
     protected override void OnInitialized()
     {
