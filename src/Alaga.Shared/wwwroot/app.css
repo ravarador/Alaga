@@ -45,6 +45,62 @@ h1:focus {
     text-align: start;
 }
 
+/* How buttons, fields and links look on every page and on the tablet, so that none is the browser's own grey button
+   or blue link. In :where() a selector weighs nothing: whatever a page says about its own wins over this. */
+:where(button) {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+:where(button.secondary) {
+    background: transparent;
+    color: #0f5e5a;
+}
+
+:where(button.danger) {
+    border-color: #a40e26;
+    background: #a40e26;
+}
+
+/* A button that reads as a link, inside a line of text or a table. */
+:where(button.link) {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #0f5e5a;
+    font-weight: inherit;
+    text-decoration: underline;
+}
+
+:where(button:disabled) {
+    opacity: 0.6;
+    cursor: default;
+}
+
+:where(input:not([type=checkbox], [type=radio], [type=file]), select, textarea) {
+    box-sizing: border-box;
+    font: inherit;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+    background: #fff;
+    color: inherit;
+}
+
+:where(input) {
+    accent-color: #0f5e5a;
+}
+
+:where(a) {
+    color: #0f5e5a;
+}
+
 /* A live page is drawn first and answers once its connection to the server is there: a moment later, or
    seconds later on a slow network. Until then its buttons and fields can't be used, and look it when that
    takes a while: a press would do nothing, and what was typed would be gone. Links work from the start. */

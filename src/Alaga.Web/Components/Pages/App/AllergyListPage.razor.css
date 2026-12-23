@@ -107,11 +107,6 @@ button.secondary {
     color: #0f5e5a;
 }
 
-button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
 @media (max-width: 34rem) {
     .room li {
         grid-template-columns: minmax(0, 1fr);

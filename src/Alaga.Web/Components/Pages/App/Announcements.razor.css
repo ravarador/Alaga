@@ -108,13 +108,6 @@ button.secondary {
     border: 1px solid #0f5e5a;
 }
 
-button:disabled {
-    background: #8c959f;
-    color: #fff;
-    border-color: #8c959f;
-    cursor: default;
-}
-
 .muted {
     color: #57606a;
 }

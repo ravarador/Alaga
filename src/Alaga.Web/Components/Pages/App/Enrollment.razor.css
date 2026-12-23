@@ -117,13 +117,6 @@ button.secondary {
     border: 1px solid #0f5e5a;
 }
 
-button:disabled {
-    background: #8c959f;
-    color: #fff;
-    border-color: #8c959f;
-    cursor: default;
-}
-
 .offer-state {
     margin: 0.75rem 0 0;
     padding: 0.5rem 0.75rem;

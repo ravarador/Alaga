@@ -26,11 +26,6 @@ button {
     cursor: pointer;
 }
 
-button:disabled {
-    background: #8c959f;
-    cursor: not-allowed;
-}
-
 .actions {
     margin: 1rem 0;
 }

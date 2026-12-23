@@ -21,6 +21,7 @@ button {
     border-radius: 0.5rem;
     background: #fff;
     color: #1f2328;
+    font-weight: normal;
 }
 
 .room-tab[aria-pressed=true] {
