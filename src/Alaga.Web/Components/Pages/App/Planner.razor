@@ -63,7 +63,7 @@ else
                             @foreach (var activity in day.Activities)
                             {
                                 <li data-testid="planned-activity">
-                                    <span>
+                                    <span class="what">
                                         <strong data-testid="planned-activity-title">@activity.Title</strong>
                                         @foreach (var foundation in ObservationRules.In(activity.Foundations))
                                         {

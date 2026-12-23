@@ -1,3 +1,7 @@
 .up {
     background: var(--ok-bg);
 }
+
+.no-hurry {
+    background: var(--soft);
+}

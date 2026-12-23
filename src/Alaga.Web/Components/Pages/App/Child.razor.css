@@ -104,6 +104,10 @@
     gap: 0.5rem 1rem;
 }
 
+.photo-choice {
+    align-items: center;
+}
+
 .photo-choice img {
     width: 6rem;
     height: 6rem;

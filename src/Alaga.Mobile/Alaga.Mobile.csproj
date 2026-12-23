@@ -50,11 +50,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- App Icon: the website's placeholder, a white "A" on the app's teal, until there is a logo (tools/make-app-icons.py) -->
-    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0F5E5A" />
+    <!-- App Icon: Alaga's mark, an open ring on the app's teal, as in the website's icons (tools/make-app-icons.py) -->
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0F766E" />
 
     <!-- Splash Screen -->
-    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0F5E5A" BaseSize="128,128" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0F766E" BaseSize="128,128" />
 
     <!-- Images -->
     <MauiImage Include="Resources\Images\*" />

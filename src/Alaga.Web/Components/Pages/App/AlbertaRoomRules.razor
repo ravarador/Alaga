@@ -14,7 +14,7 @@
                 <thead>
                     <tr>
                         <th scope="col">@L["Age group"]</th><th scope="col">@L["Ratio"]</th><th scope="col">@L["At rest"]</th>
-                        <th scope="col">@L["Maximum group"]</th><th scope="col">@L["At Level 2 or higher"]</th><th scope="col">@L["Section"]</th>
+                        <th scope="col">@L["Maximum group"]</th><th scope="col" class="words">@L["At Level 2 or higher"]</th><th scope="col">@L["Section"]</th>
                     </tr>
                 </thead>
                 @foreach (var program in Rules.GroupBy(r => AgeGroups.ProgramOf(r.AgeGroup)))

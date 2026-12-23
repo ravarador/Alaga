@@ -10,8 +10,8 @@
    told when that one is out of date. *@
 
 <PageTitle>@L["Allergy list"] · @Product.Name</PageTitle>
-<h1>@L["Allergy list"]</h1>
 <p class="back"><a href="/app/menus">@L["← Menus"]</a></p>
+<h1>@L["Allergy list"]</h1>
 
 @if (centres is null)
 {
@@ -49,7 +49,7 @@ else
         <p class="error" role="alert" data-testid="allergies-problem">@problem</p>
     }
 
-    <div class="@(list.IsToDo ? "to-check" : "to-check up")" role="status" data-testid="allergies-standing">
+    <div class="to-check @(list.IsToDo ? null : list.Standing is AllergyListStanding.UpToDate ? "up" : "no-hurry")" role="status" data-testid="allergies-standing">
         <p>@list.StandingText</p>
         @if (list.Children.Count > 0)
         {

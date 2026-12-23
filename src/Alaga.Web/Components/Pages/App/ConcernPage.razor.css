@@ -9,6 +9,10 @@ blockquote {
     overflow-wrap: anywhere;
 }
 
+.card {
+    max-width: 48rem;
+}
+
 .card p {
     margin: 0;
 }

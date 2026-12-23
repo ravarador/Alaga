@@ -384,7 +384,7 @@ else
                     @Alaga.Shared.Observations.ObservationRules.ShowsLabel(observations.Province)
                     @if (!Alaga.Shared.Observations.ObservationRules.NeedsOne(observations.Province))
                     {
-                        <span class="optional">@L["(optional)"]</span>
+                        @(" ")<span class="optional">@L["(optional)"]</span>
                     }
                 </span>
                 <div class="radios">

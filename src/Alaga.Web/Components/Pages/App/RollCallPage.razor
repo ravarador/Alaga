@@ -26,7 +26,7 @@ else if (view is not null)
         @L["At {0}. Started by {1}, {2}.", view.CentreName, view.StartedByName, Alaga.Shared.DisplayTime.Format(view.StartedAtUtc, zone)]
         @if (view.EndedAtUtc is { } ended)
         {
-            <span data-testid="roll-call-ended">@L["Ended by {0}, {1}.", view.EndedByName, Alaga.Shared.DisplayTime.Format(ended, zone)]</span>
+            @(" ")<span data-testid="roll-call-ended">@L["Ended by {0}, {1}.", view.EndedByName, Alaga.Shared.DisplayTime.Format(ended, zone)]</span>
         }
     </p>
     <p class="@(view.Total > 0 && view.Accounted == view.Total ? "notice" : "warning")" role="status" data-testid="roll-call-progress">
@@ -84,7 +84,7 @@ else if (view is not null)
         }
         else
         {
-            <button type="button" class="secondary" @onclick="() => confirmEnd = true" disabled="@busy">@L["End the roll call"]</button>
+            <button type="button" class="secondary end" @onclick="() => confirmEnd = true" disabled="@busy">@L["End the roll call"]</button>
         }
     }
 }
