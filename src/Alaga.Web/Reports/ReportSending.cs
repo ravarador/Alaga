@@ -5,6 +5,7 @@ using Alaga.Ratios;
 using Alaga.Shared.Reports;
 using Alaga.Web.Attendance;
 using Alaga.Web.Email;
+using Alaga.Web.Push;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
 using Alaga.Web.Localization;
@@ -41,9 +42,10 @@ public static class ReportSending
     /// </param>
     /// <param name="scheduled">Sent by the scheduled send rather than by a person.</param>
     /// <param name="linkBase">The app's address for the link in the email, or null to leave the link out.</param>
+    /// <param name="push">Where notifications to families' phones wait to go (gaps in the plan, task 4).</param>
     public static async Task<ReportSendResult> SendAsync(
         AlagaDbContext db, IEmailSender email, Centre centre, DateOnly date, IReadOnlyCollection<Guid>? onlyChildren,
-        bool scheduled, Guid? sentByUserId, string? linkBase, DateTimeOffset now, CancellationToken cancellationToken = default)
+        bool scheduled, Guid? sentByUserId, string? linkBase, DateTimeOffset now, FamilyPushQueue? push = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(email);
@@ -69,10 +71,11 @@ public static class ReportSending
             .Where(c => childIds.Contains(c.Id))
             .Select(c => new { c.Id, c.FirstName, c.PreferredName, c.LastName })
             .ToListAsync(cancellationToken);
-        var guardians = await FamilyEmailsAsync(db, childIds, FamilyEmail.DailyReport, cancellationToken);
+        var guardians = await FamilyEmailsAsync(db, childIds, FamilyNews.DailyReport, cancellationToken);
 
         int empty = 0, skipped = 0, noEmail = 0;
         var emails = new List<EmailMessage>();
+        var pushes = new List<FamilyPush>();
         foreach (var child in children.OrderBy(c => c.FirstName, StringComparer.CurrentCultureIgnoreCase).ThenBy(c => c.LastName, StringComparer.CurrentCultureIgnoreCase))
         {
             if (alreadySent.Contains(child.Id))
@@ -100,8 +103,11 @@ public static class ReportSending
             var name = string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName;
             var link = linkBase is null ? null : linkBase.TrimEnd('/') + FamilyReportPath(child.Id, date);
             emails.AddRange(to.Select(r => Languages.In(r.Language, () => Email(r.Email, name, centre.Name, date, report, zone, link))));
+            pushes.Add(FamilyPush.About(centre.OrganisationId, FamilyNews.DailyReport, child.Id, () =>
+                new FamilyNote(centre.Name, Subject(name, date), FamilyReportPath(child.Id, date), $"report-{child.Id:N}-{date:yyyyMMdd}")));
         }
         await db.SaveChangesAsync(cancellationToken);
+        pushes.ForEach(p => push?.Enqueue(p));
 
         var sent = 0;
         var problems = new List<string>();
@@ -130,15 +136,15 @@ public static class ReportSending
     /// email is written in it.
     /// </summary>
     internal static async Task<ILookup<Guid, FamilyRecipient>> FamilyEmailsAsync(
-        AlagaDbContext db, IReadOnlyCollection<Guid> childIds, FamilyEmail kind, CancellationToken cancellationToken) =>
+        AlagaDbContext db, IReadOnlyCollection<Guid> childIds, FamilyNews kind, CancellationToken cancellationToken) =>
         (await db.ChildContacts.AsNoTracking()
             .Where(l => childIds.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
                 && l.Contact.Email != null && l.Contact.Email != "")
-            .Where(l => kind == FamilyEmail.SupplyAlert || kind == FamilyEmail.Incident
-                || (kind == FamilyEmail.DailyReport && !l.Contact.ReportEmailsOff)
-                || (kind == FamilyEmail.Message && !l.Contact.MessageEmailsOff)
-                || (kind == FamilyEmail.Announcement && !l.Contact.AnnouncementEmailsOff)
-                || (kind == FamilyEmail.Photos && !l.Contact.PhotoEmailsOff))
+            .Where(l => kind == FamilyNews.SupplyAlert || kind == FamilyNews.Incident
+                || (kind == FamilyNews.DailyReport && !l.Contact.ReportEmailsOff)
+                || (kind == FamilyNews.Message && !l.Contact.MessageEmailsOff)
+                || (kind == FamilyNews.Announcement && !l.Contact.AnnouncementEmailsOff)
+                || (kind == FamilyNews.Photos && !l.Contact.PhotoEmailsOff))
             .Select(l => new { l.ChildId, l.Contact.Email, Language = l.Contact.User == null ? null : l.Contact.User.Language })
             .ToListAsync(cancellationToken))
         .ToLookup(l => l.ChildId, l => new FamilyRecipient(l.Email!.Trim(), l.Language));
@@ -147,7 +153,6 @@ public static class ReportSending
     public static EmailMessage Email(
         string to, string childName, string centreName, DateOnly date, IReadOnlyList<ReportEntryRecord> report, TimeZoneInfo zone, string? link)
     {
-        var day = Dates.Format(date, "dddd, MMMM d");
         var lines = new List<string>
         {
             Words.Of("Here is {0}'s day at {1} on {2}.", childName, centreName, Dates.Format(date, "dddd, MMMM d, yyyy")),
@@ -158,8 +163,11 @@ public static class ReportSending
         lines.Add(link is null
             ? Words.Of("You can also read it in Alaga, under My children.")
             : Words.Of("You can also read it in Alaga:"));
-        return new EmailMessage(to, Words.Of("{0}'s daily report for {1}", childName, day), string.Join("\n", lines), link);
+        return new EmailMessage(to, Subject(childName, date), string.Join("\n", lines), link);
     }
+
+    private static string Subject(string childName, DateOnly date) =>
+        Words.Of("{0}'s daily report for {1}", childName, Dates.Format(date, "dddd, MMMM d"));
 }
 
 /// <summary>A guardian an email goes to, and the language they chose (Milestone 4.4): null for none, so English.</summary>
@@ -170,8 +178,11 @@ public sealed record FamilyRecipient(string Email, string? Language)
         recipients.DistinctBy(r => r.Email, StringComparer.OrdinalIgnoreCase).ToList();
 }
 
-/// <summary>The kinds of email families get, for their email settings (Milestone 1.5, task 3).</summary>
-public enum FamilyEmail
+/// <summary>
+/// What a family hears about, for their settings: by email (Milestone 1.5, task 3) and as a notification
+/// on their phone (gaps in the plan, task 4).
+/// </summary>
+public enum FamilyNews
 {
     DailyReport,
 
@@ -186,4 +197,10 @@ public enum FamilyEmail
 
     /// <summary>Always sent: the family is told of an incident and asked to sign the report (Milestone 1.6, task 2).</summary>
     Incident,
+
+    /// <summary>Always sent, to whoever pays: an invoice, or that one is cancelled (Alberta plan, tasks 14 and 16).</summary>
+    Invoice,
+
+    /// <summary>Always sent, to the parent who named someone to pick their child up: if it wasn't them, they learn of it.</summary>
+    Pickup,
 }

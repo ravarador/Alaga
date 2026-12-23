@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223050232_ParentsCheckIn";
+    public override string LastMigrationId => "20261223061004_FamilyNotifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1438,6 +1438,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("AnnouncementEmailsOff")
                     .HasColumnType("bit");
 
+                b.Property<bool>("AnnouncementNotificationsOff")
+                    .HasColumnType("bit");
+
                 b.Property<DateTimeOffset>("CreatedAtUtc")
                     .HasColumnType("datetimeoffset");
 
@@ -1453,6 +1456,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("MessageEmailsOff")
                     .HasColumnType("bit");
 
+                b.Property<bool>("MessageNotificationsOff")
+                    .HasColumnType("bit");
+
                 b.Property<Guid>("OrganisationId")
                     .HasColumnType("uniqueidentifier");
 
@@ -1463,10 +1469,16 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("PhotoEmailsOff")
                     .HasColumnType("bit");
 
+                b.Property<bool>("PhotoNotificationsOff")
+                    .HasColumnType("bit");
+
                 b.Property<Guid?>("ProfilePhotoId")
                     .HasColumnType("uniqueidentifier");
 
                 b.Property<bool>("ReportEmailsOff")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("ReportNotificationsOff")
                     .HasColumnType("bit");
 
                 b.Property<Guid?>("UserId")
@@ -2973,6 +2985,63 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.NotificationDevice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<byte[]>("Address")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("varbinary(1000)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<byte[]>("PublicKey")
+                    .IsRequired()
+                    .HasMaxLength(65)
+                    .HasColumnType("binary(65)")
+                    .IsFixedLength();
+
+                b.Property<byte[]>("Secret")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("binary(16)")
+                    .IsFixedLength();
+
+                b.Property<string>("Site")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<DateTimeOffset>("TurnedOnAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("OrganisationId", "Address")
+                    .IsUnique();
+
+                b.HasIndex("OrganisationId", "UserId");
+
+                b.ToTable("NotificationDevices", t =>
+                    {
+                        t.HasCheckConstraint("CK_NotificationDevices_Name", "LEN([Name]) > 0");
+                    });
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Observation", b =>
@@ -5500,6 +5569,27 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UptimeBeats");
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.WebPushKey", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("int");
+
+                b.Property<DateTimeOffset>("MadeAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<byte[]>("ProtectedPrivateKey")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("varbinary(2000)");
+
+                b.HasKey("Id");
+
+                b.ToTable("WebPushKeys", t =>
+                    {
+                        t.HasCheckConstraint("CK_WebPushKeys_SingleRow", "[Id] = 1");
+                    });
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
             {
                 var id = b.Property<int>("Id")
@@ -6541,6 +6631,23 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("OrganisationId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.NotificationDevice", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.AlagaUser", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Observation", b =>

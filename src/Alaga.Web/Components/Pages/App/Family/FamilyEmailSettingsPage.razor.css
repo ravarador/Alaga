@@ -2,31 +2,61 @@
     margin: 0 0 1rem;
 }
 
+section {
+    max-width: 36rem;
+    margin-bottom: 2rem;
+}
+
+h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.25rem;
+}
+
+h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1rem;
+}
+
 .settings {
     display: grid;
     gap: 0.75rem;
-    max-width: 36rem;
 }
 
-fieldset {
-    display: grid;
-    gap: 0.6rem;
-    margin: 0;
-    padding: 0.75rem 1rem;
+table {
+    border-collapse: collapse;
     border: 1px solid #d0d7de;
     border-radius: 10px;
 }
 
-legend {
-    font-weight: 600;
-    padding: 0 0.25rem;
+th, td {
+    padding: 0 0.75rem;
+    text-align: left;
 }
 
-label {
-    display: flex;
-    gap: 0.6rem;
-    align-items: center;
-    min-height: 2.5rem;
+thead th {
+    padding-block: 0.6rem;
+}
+
+tbody tr {
+    border-top: 1px solid #d0d7de;
+}
+
+tbody th {
+    padding-block: 0.6rem;
+    font-weight: 400;
+}
+
+thead th, tbody td {
+    width: 1%;
+    text-align: center;
+}
+
+/* The whole cell takes the tap, not only the box. */
+td label {
+    display: grid;
+    place-items: center;
+    min-width: 3rem;
+    min-height: 2.75rem;
 }
 
 input[type=checkbox] {
@@ -35,13 +65,38 @@ input[type=checkbox] {
     accent-color: #0f5e5a;
 }
 
+.devices {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #d0d7de;
+    border-radius: 10px;
+    list-style: none;
+}
+
+.devices li {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.75rem;
+}
+
+.devices li + li {
+    border-top: 1px solid #d0d7de;
+}
+
+.devices .muted {
+    display: block;
+}
+
 .muted {
     color: #59636e;
     margin: 0;
 }
 
 .status {
-    margin: 0;
+    margin: 0 0 0.75rem;
     padding: 0.5rem 0.75rem;
     border-radius: 6px;
     background: #dafbe1;
@@ -49,7 +104,7 @@ input[type=checkbox] {
 }
 
 .error {
-    margin: 0;
+    margin: 0 0 0.75rem;
     padding: 0.5rem 0.75rem;
     border-radius: 6px;
     background: #ffebe9;
@@ -66,4 +121,11 @@ button {
     background: #0f5e5a;
     color: #fff;
     cursor: pointer;
+}
+
+button.secondary {
+    flex: none;
+    border: 1px solid #0f5e5a;
+    background: #fff;
+    color: #0f5e5a;
 }

@@ -317,13 +317,46 @@ public class AuditWordsTests
         Assert.Equal("Changed contact Demo Parent", summary);
         Assert.Equal(["Photo emails: on → off", "Daily report emails: off → on"], details);
 
+        // And the same for notifications on their phone.
+        var phone = """
+            {"ReportNotificationsOff":{"old":false,"new":true},"MessageNotificationsOff":{"old":true,"new":false},
+             "AnnouncementNotificationsOff":{"old":false,"new":true},"PhotoNotificationsOff":{"old":false,"new":true}}
+            """;
+        (summary, details) = AuditWords.Describe("Contact", AuditAction.Modified, phone, currentName: "Demo Parent");
+        Assert.Equal("Changed contact Demo Parent", summary);
+        Assert.Equal(
+            ["Daily report notifications: on → off", "Message notifications: off → on", "Announcement notifications: on → off", "Photo notifications: on → off"], details);
+
         var added = """
             {"FullName":{"new":"Ana Santos"},"Email":{"new":"ana@example.com"},"ReportEmailsOff":{"new":false},"MessageEmailsOff":{"new":false},
-             "AnnouncementEmailsOff":{"new":false},"PhotoEmailsOff":{"new":false}}
+             "AnnouncementEmailsOff":{"new":false},"PhotoEmailsOff":{"new":false},"ReportNotificationsOff":{"new":false},
+             "MessageNotificationsOff":{"new":false},"AnnouncementNotificationsOff":{"new":false},"PhotoNotificationsOff":{"new":false}}
             """;
         (summary, details) = AuditWords.Describe("Contact", AuditAction.Added, added, currentName: null);
         Assert.Equal("Added contact Ana Santos", summary);
         Assert.Equal(["Email: ana@example.com"], details);
+    }
+
+    [Fact]
+    public void ABrowserTurnedOnForNotifications_IsNamed_AndItsAddressIsNot()
+    {
+        var added = """
+            {"Name":{"new":"iPhone"},"Address":{"new":"SHA-256 00ff, 180 bytes"},"PublicKey":{"new":"SHA-256 00ff, 65 bytes"},
+             "Secret":{"new":"SHA-256 00ff, 16 bytes"},"UserId":{"new":"aaaaaaaa-0000-4000-8000-000000000007"}}
+            """;
+        Assert.Equal(("Notifications turned on: iPhone", 0), Said(AuditAction.Added, added, "iPhone"));
+        Assert.Equal(("Notifications turned off: iPhone", 0), Said(AuditAction.Deleted, """{"Name":{"old":"iPhone"}}""", null));
+
+        // A change keeps no name of its own, so once the browser is off the list nothing says which it was.
+        var changed = """{"Secret":{"old":"SHA-256 00ff, 16 bytes","new":"SHA-256 11ff, 16 bytes"}}""";
+        Assert.Equal(("Notifications turned on again: iPhone", 0), Said(AuditAction.Modified, changed, "iPhone"));
+        Assert.Equal(("Notifications turned on again: Browser", 0), Said(AuditAction.Modified, changed, null));
+
+        static (string, int) Said(AuditAction action, string changes, string? name)
+        {
+            var (summary, details) = AuditWords.Describe("NotificationDevice", action, changes, name);
+            return (summary, details.Count);
+        }
     }
 
     [Fact]

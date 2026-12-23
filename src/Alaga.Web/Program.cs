@@ -120,6 +120,7 @@ builder.Services.AddScoped<Alaga.Web.Staff.StaffService>();
 builder.Services.AddScoped<Alaga.Web.Family.FamilyService>();
 builder.Services.AddScoped<Alaga.Web.Family.FamilyTodayWatch>();
 builder.Services.AddScoped<Alaga.Web.Family.FamilyEmailSettingsService>();
+builder.Services.AddScoped<Alaga.Web.Family.FamilyNotificationService>();
 builder.Services.AddScoped<Alaga.Web.Messages.MessageService>();
 builder.Services.AddScoped<Alaga.Web.Incidents.IncidentService>();
 builder.Services.AddScoped<Alaga.Web.Medications.MedicationService>();
@@ -216,7 +217,8 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(options => option
 builder.Services.AddAlagaEmail(builder.Configuration, builder.Environment);
 
 // Push notifications to the app tablets: through Firebase when "Push:Firebase:CredentialsFile" is
-// set; otherwise kept at /dev/pushes.json in development and skipped elsewhere (PushSetup).
+// set; otherwise kept at /dev/pushes.json in development and skipped elsewhere (PushSetup). Those to
+// families' phones and browsers need no setup.
 builder.Services.AddAlagaPush(builder.Configuration, builder.Environment);
 
 var app = builder.Build();
@@ -275,6 +277,11 @@ if (app.Environment.IsDevelopment() && app.Services.GetService<DevelopmentOutbox
 if (app.Environment.IsDevelopment() && app.Services.GetService<DevelopmentPushOutbox>() is not null)
 {
     app.MapDevelopmentPushes();
+}
+
+if (app.Environment.IsDevelopment())
+{
+    DevelopmentPushService.Map(app);
 }
 
 app.MapRazorComponents<App>()

@@ -24,7 +24,7 @@ public class FamilyEmailSettingsScreenTests(AspireAppFixture fixture) : IAsyncLi
 
     private const string ParentEmail = "parent@demo.alaga.test";
 
-    private const string PhotosChoice = "New photos of my child (at most one email an hour)";
+    private const string PhotosChoice = "New photos of my child (at most once an hour)";
 
     private static readonly Regex PhotoEmail = new("^(A new photo|\\d+ new photos) of Maya$");
 
@@ -62,16 +62,16 @@ public class FamilyEmailSettingsScreenTests(AspireAppFixture fixture) : IAsyncLi
             await Assertions.Expect(parent.GetByTestId("email-settings-address")).ToContainTextAsync($"Emails go to {ParentEmail}.");
             foreach (var choice in new[] { "Daily reports", "Replies from the centre to my messages", "Announcements", PhotosChoice })
             {
-                await Assertions.Expect(parent.GetByLabel(choice, new() { Exact = true })).ToBeCheckedAsync();
+                await Assertions.Expect(EmailChoice(parent, choice)).ToBeCheckedAsync();
             }
-            await Assertions.Expect(parent.GetByTestId("email-settings-always")).ToContainTextAsync("Supply alerts");
+            await Assertions.Expect(parent.GetByTestId("email-settings-always")).ToContainTextAsync("a supply alert");
 
             // Photo emails off.
-            await parent.GetByLabel(PhotosChoice, new() { Exact = true }).UncheckAsync();
+            await EmailChoice(parent, PhotosChoice).UncheckAsync();
             await parent.GetByRole(AriaRole.Button, new() { Name = "Save the settings" }).ClickAsync();
-            await Assertions.Expect(parent.GetByTestId("email-settings-status")).ToHaveTextAsync("Your email settings are saved.");
-            await Assertions.Expect(parent.GetByLabel(PhotosChoice, new() { Exact = true })).Not.ToBeCheckedAsync();
-            await Assertions.Expect(parent.GetByLabel("Daily reports", new() { Exact = true })).ToBeCheckedAsync();
+            await Assertions.Expect(parent.GetByTestId("email-settings-status")).ToHaveTextAsync("Your settings are saved.");
+            await Assertions.Expect(EmailChoice(parent, PhotosChoice)).Not.ToBeCheckedAsync();
+            await Assertions.Expect(EmailChoice(parent, "Daily reports")).ToBeCheckedAsync();
 
             // A photo of Maya on the tablet; ten minutes on, the send has told her family, without an email.
             var tablet = await RegisteredTabletAsync();
@@ -100,10 +100,10 @@ public class FamilyEmailSettingsScreenTests(AspireAppFixture fixture) : IAsyncLi
             await Assertions.Expect(office.GetByTestId("audit-line").Filter(new() { HasText = "Photo emails: on → off" }).First).ToBeVisibleAsync();
 
             // Back on: the next photo, an hour after the last send, comes by email.
-            await parent.GetByLabel(PhotosChoice, new() { Exact = true }).CheckAsync();
+            await EmailChoice(parent, PhotosChoice).CheckAsync();
             await parent.GetByRole(AriaRole.Button, new() { Name = "Save the settings" }).ClickAsync();
-            await Assertions.Expect(parent.GetByTestId("email-settings-status")).ToHaveTextAsync("Your email settings are saved.");
-            await Assertions.Expect(parent.GetByLabel(PhotosChoice, new() { Exact = true })).ToBeCheckedAsync();
+            await Assertions.Expect(parent.GetByTestId("email-settings-status")).ToHaveTextAsync("Your settings are saved.");
+            await Assertions.Expect(EmailChoice(parent, PhotosChoice)).ToBeCheckedAsync();
             await TakePhotoAsync(tablet, "Story time");
             await SetClockAsync(office, day, "11:20");
             List<OutboxMessage> emailed = [];
@@ -119,7 +119,7 @@ public class FamilyEmailSettingsScreenTests(AspireAppFixture fixture) : IAsyncLi
             Assert.Equal(emailsBefore + 1, emailed.Count);
             var email = emailed[0];
             Assert.Contains("Sunrise Main Street shared", email.Body, StringComparison.Ordinal);
-            Assert.Contains("open Email settings from My children", email.Body, StringComparison.Ordinal);
+            Assert.Contains("open Emails and notifications from My children", email.Body, StringComparison.Ordinal);
             // The test app has no public address set, so the email names the page instead of linking it
             // (the link is checked in FamilyEmailSettingsDatabaseTests).
             Assert.Contains("on Maya's page in Alaga", email.Body, StringComparison.Ordinal);
@@ -135,6 +135,10 @@ public class FamilyEmailSettingsScreenTests(AspireAppFixture fixture) : IAsyncLi
             }
         }
     }
+
+    /// <summary>The box that turns one kind of email on or off.</summary>
+    private static ILocator EmailChoice(IPage parent, string kind) =>
+        parent.GetByRole(AriaRole.Checkbox, new() { Name = $"{kind} Email", Exact = true });
 
     /// <summary>Takes a photo of Maya alone.</summary>
     private static async Task TakePhotoAsync(IPage tablet, string caption)

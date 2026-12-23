@@ -109,6 +109,10 @@ public static class AuditWords
         ["MessageEmailsOff"] = "Message emails",
         ["AnnouncementEmailsOff"] = "Announcement emails",
         ["PhotoEmailsOff"] = "Photo emails",
+        ["ReportNotificationsOff"] = "Daily report notifications",
+        ["MessageNotificationsOff"] = "Message notifications",
+        ["AnnouncementNotificationsOff"] = "Announcement notifications",
+        ["PhotoNotificationsOff"] = "Photo notifications",
         ["WaitlistPolicy"] = "Waitlist policy",
         ["ClaimRemindersOff"] = "Monthly claim reminders",
         ["HasNoGrant"] = "No agreement for the province's grant",
@@ -116,12 +120,13 @@ public static class AuditWords
         ["ParentsCheckIn"] = "Parents check children in and out",
     };
 
-    // A guardian's email settings (Milestone 1.5, task 3) and a centre's reminders of its monthly
-    // claim (Alberta plan, task 11): shown as "on" or "off", and not at all on a new row that has them
-    // on, as every new one does.
+    // A guardian's email settings (Milestone 1.5, task 3), what they want no notifications of (gaps in the
+    // plan, task 4), and a centre's reminders of its monthly claim (Alberta plan, task 11): shown as "on"
+    // or "off", and not at all on a new row that has them on, as every new one does.
     private static readonly HashSet<string> EmailSettings = new(StringComparer.Ordinal)
     {
         "ReportEmailsOff", "MessageEmailsOff", "AnnouncementEmailsOff", "PhotoEmailsOff", "ClaimRemindersOff",
+        "ReportNotificationsOff", "MessageNotificationsOff", "AnnouncementNotificationsOff", "PhotoNotificationsOff",
     };
 
     /// <summary>
@@ -136,6 +141,7 @@ public static class AuditWords
         Alaga.Web.Enrollment.EnrollmentStarting.ActorName,
         Alaga.Web.Enrollment.InquiryService.ActorName,
         Alaga.Web.Push.TabletPushing.ActorName,
+        Alaga.Web.Push.FamilyPushing.ActorName,
         Alaga.Web.Children.ChildMoving.ActorName,
         Alaga.Web.Photos.PhotoEmailSending.ActorName,
         Alaga.Web.Announcements.AnnouncementSending.ActorName,
@@ -175,6 +181,17 @@ public static class AuditWords
         if (entityType == "TabletUnlock")
         {
             return DescribeUnlock(changes, currentName);
+        }
+        if (entityType == "NotificationDevice")
+        {
+            // What the browser gave the site to reach it by says nothing to a reader.
+            var device = Alaga.Web.Push.DeviceNames.InWords(Value(changes, "Name", "new") ?? Value(changes, "Name", "old") ?? currentName ?? "Browser");
+            return (action switch
+            {
+                AuditAction.Added => Words.Of("Notifications turned on: {0}", device),
+                AuditAction.Deleted => Words.Of("Notifications turned off: {0}", device),
+                _ => Words.Of("Notifications turned on again: {0}", device),
+            }, []);
         }
         if (entityType == "ReportEntry")
         {
@@ -1800,6 +1817,11 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             names[("ClassroomTablet", t.Id.ToString())] = t.Name;
         }
 
+        foreach (var d in await db.NotificationDevices.Where(d => ids.Contains(d.Id)).Select(d => new { d.Id, d.Name }).ToListAsync(cancellationToken))
+        {
+            names[("NotificationDevice", d.Id.ToString())] = d.Name;
+        }
+
         // A PIN try is named by its staff member and tablet.
         var unlocks = batch.Where(e => e.EntityType == "TabletUnlock")
             .Select(e => (e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId"), Tablet: AuditWords.IdIn(e.Changes, "TabletId")))
@@ -2145,6 +2167,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "Message" => await db.MessageThreads.Where(t => t.Id == AuditWords.IdIn(entry.Changes, "ThreadId")).Select(t => (Guid?)t.CentreId).SingleOrDefaultAsync(cancellationToken),
             "HealthAlert" => await CentreOfChildAsync(db, AuditWords.IdIn(entry.Changes, "ChildId")
                 ?? await db.HealthAlerts.Where(a => a.Id == id).Select(a => (Guid?)a.ChildId).SingleOrDefaultAsync(cancellationToken), cancellationToken),
+            // A parent's own phone or browser, with the centres of their children.
+            "NotificationDevice" => await CentreOfParentAsync(db, AuditWords.IdIn(entry.Changes, "UserId")
+                ?? await db.NotificationDevices.Where(d => d.Id == id).Select(d => (Guid?)d.UserId).SingleOrDefaultAsync(cancellationToken), centres, cancellationToken),
             // A contact can be linked to children at several centres; a director sees the changes
             // to a contact of any child at one of their centres.
             "Contact" => (await db.ChildContacts.Where(l => l.ContactId == id).Select(l => l.Child.CentreId).Distinct().ToListAsync(cancellationToken))
@@ -2152,6 +2177,12 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             _ => null,
         };
     }
+
+    private static async Task<Guid?> CentreOfParentAsync(AlagaDbContext db, Guid? userId, IReadOnlySet<Guid> centres, CancellationToken cancellationToken) =>
+        userId is null
+            ? null
+            : (await db.ChildContacts.Where(l => l.Contact.UserId == userId).Select(l => l.Child.CentreId).Distinct().ToListAsync(cancellationToken))
+                .Select(c => (Guid?)c).FirstOrDefault(c => centres.Contains(c!.Value));
 
     private static async Task<Guid?> CentreOfChildAsync(AlagaDbContext db, Guid? childId, CancellationToken cancellationToken) =>
         childId is null

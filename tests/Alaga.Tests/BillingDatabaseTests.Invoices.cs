@@ -8,6 +8,7 @@ using Alaga.Web.Children;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
 using Alaga.Web.Photos;
+using Alaga.Web.Push;
 using Alaga.Web.Reports;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -48,8 +49,23 @@ public partial class BillingDatabaseTests
         }
     }
 
+    /// <summary>The notifications that wait to go to families' phones (gaps in the plan, task 4).</summary>
+    private readonly FamilyPushQueue toPhones = new();
+
     private InvoiceService Invoices(ClaimsPrincipal user, IEmailSender? email = null, DateOnly? today = null) =>
-        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, email ?? new DevelopmentOutbox(), Address, new SteppingTime(today), NullLogger<InvoiceService>.Instance);
+        new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, email ?? new DevelopmentOutbox(), Address, new SteppingTime(today), NullLogger<InvoiceService>.Instance, toPhones);
+
+    /// <summary>What waits there: for whom, and what it says. Each opens the family's invoices.</summary>
+    private List<(Guid Contact, string Text)> ToPhones()
+    {
+        var waiting = new List<(Guid, string)>();
+        while (toPhones.Reader.TryRead(out var push))
+        {
+            Assert.Equal((FamilyNews.Invoice, FamilyInvoiceService.Path), (push.Kind, push.Note().Path));
+            waiting.Add((push.ContactId!.Value, push.Note().Text));
+        }
+        return waiting;
+    }
 
     private ChargeService Charges(ClaimsPrincipal user) => new(new SignedInDatabase(fixture, user), new CurrentUser { User = user }, new SteppingTime());
 
@@ -100,6 +116,10 @@ public partial class BillingDatabaseTests
         var message = Assert.Single(outbox.Newest());
         Assert.Equal(("ana@example.test", "Invoice 1 from Invoices sent main: $736.25 by January 1"), (message.To, message.Subject));
         Assert.EndsWith("To pay: $736.25 by January 1, 2027.\n\nE-transfer to pay@bowvalley.test", message.Body, StringComparison.Ordinal);
+
+        // On both payers' phones, whether or not they have an email address, and never how much: others may see the screen.
+        var ravis = january.Drafts[1].Payer.ContactId;
+        Assert.Equal([(anas, "Your invoice for January 2027 is here"), (ravis, "Your invoice for January 2027 is here")], ToPhones());
 
         // They are kept as sent, and there is nothing more to send.
         january = (await invoices.MonthAsync(place.Main.Id, January))!;
@@ -172,6 +192,7 @@ public partial class BillingDatabaseTests
 
         // Only the family that had the invoice by email is told.
         Assert.Equal(["Invoice 1 from Invoices cancelled main is cancelled", "Invoice 1 from Invoices cancelled main: $346.25 by January 1"], outbox.Newest().Select(m => m.Subject));
+        Assert.Equal(["Invoice 1 from Invoices cancelled main is cancelled", "Invoice 2 from Invoices cancelled main is cancelled"], ToPhones().Skip(2).Select(p => p.Text));
         var cancelled = (await invoices.InvoiceAsync(sent[0].Id))!;
         Assert.Equal((true, "Dana Director", "Wrong fee", null, 2), (cancelled.Invoice.IsCancelled, cancelled.Invoice.CancelledByName, cancelled.Invoice.CancelReason, cancelled.TotalNow, cancelled.Invoice.Lines.Count));
         Assert.Contains("Cancelled. There is nothing to pay on this invoice.", TextOf(await invoices.PdfAsync(sent[0].Id)), StringComparison.Ordinal);

@@ -16,7 +16,7 @@ public class PrivacyAssessmentTests
     private static readonly string[] NothingPersonal =
     [
         "Organisations", "Centres", "Rooms", "RulePacks", "RatioRules", "ParentFeeRules", "MenuItems",
-        "PlatformStarts", "UptimeBeats", "DemoClock",
+        "PlatformStarts", "UptimeBeats", "DemoClock", "WebPushKeys",
     ];
 
     [Fact]

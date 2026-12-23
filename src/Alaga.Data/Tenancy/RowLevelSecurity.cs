@@ -103,5 +103,6 @@ public static class RowLevelSecurity
         ("StaffTrainings", "OrganisationId"),
         ("StaffTrainingPeople", "OrganisationId"),
         ("AttendanceNotices", "OrganisationId"),
+        ("NotificationDevices", "OrganisationId"),
     ];
 }

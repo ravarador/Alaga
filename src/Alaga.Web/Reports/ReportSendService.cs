@@ -4,6 +4,7 @@ using Alaga.Ratios;
 using Alaga.Web.Attendance;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
+using Alaga.Web.Push;
 using Alaga.Web.Setup;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
@@ -26,7 +27,7 @@ public sealed record ReportRow(
 /// </summary>
 public sealed class ReportSendService(
     IDbContextFactory<AlagaDbContext> dbFactory, CurrentUser currentUser, TimeProvider time, IEmailSender email,
-    ReportSendSchedule? schedule = null)
+    ReportSendSchedule? schedule = null, FamilyPushQueue? toFamilies = null)
 {
     public const string NotAllowed = "You can't send daily reports at this centre.";
 
@@ -119,7 +120,7 @@ public sealed class ReportSendService(
             ?? throw new SetupRefusedException(Words.Of(NotAllowed));
         return await ReportSending.SendAsync(
             db, email, centre, TodayAt(centre.TimeZoneId), childId is { } one ? [one] : null, scheduled: false,
-            AlagaClaims.UserIdOf(currentUser.User), linkBase, time.GetUtcNow(), cancellationToken);
+            AlagaClaims.UserIdOf(currentUser.User), linkBase, time.GetUtcNow(), toFamilies, cancellationToken);
     }
 
     private DateOnly TodayAt(string timeZoneId) =>

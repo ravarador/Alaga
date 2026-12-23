@@ -27,7 +27,7 @@ public class FamilyAppChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
 
     private const string ParentEmail = "parent@demo.alaga.test";
 
-    private const string PhotosChoice = "New photos of my child (at most one email an hour)";
+    private const string PhotosChoice = "New photos of my child (at most once an hour) Email";
 
     private IPlaywright playwright = null!;
     private IBrowser browser = null!;
@@ -184,20 +184,20 @@ public class FamilyAppChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         }
     }
 
-    /// <summary>The parent turns photo emails on or off on their email settings page.</summary>
+    /// <summary>The parent turns photo emails on or off on "Emails and notifications".</summary>
     private async Task SetPhotoEmailsAsync(IPage parent, bool on)
     {
         await parent.GotoAsync(WebUrl("/app/family/email"));
-        await parent.GetByLabel(PhotosChoice, new() { Exact = true }).SetCheckedAsync(on);
+        await parent.GetByRole(AriaRole.Checkbox, new() { Name = PhotosChoice, Exact = true }).SetCheckedAsync(on);
         await parent.GetByRole(AriaRole.Button, new() { Name = "Save the settings" }).ClickAsync();
-        await Assertions.Expect(parent.GetByTestId("email-settings-status")).ToHaveTextAsync("Your email settings are saved.");
+        await Assertions.Expect(parent.GetByTestId("email-settings-status")).ToHaveTextAsync("Your settings are saved.");
         if (on)
         {
-            await Assertions.Expect(parent.GetByLabel(PhotosChoice, new() { Exact = true })).ToBeCheckedAsync();
+            await Assertions.Expect(parent.GetByRole(AriaRole.Checkbox, new() { Name = PhotosChoice, Exact = true })).ToBeCheckedAsync();
         }
         else
         {
-            await Assertions.Expect(parent.GetByLabel(PhotosChoice, new() { Exact = true })).Not.ToBeCheckedAsync();
+            await Assertions.Expect(parent.GetByRole(AriaRole.Checkbox, new() { Name = PhotosChoice, Exact = true })).Not.ToBeCheckedAsync();
         }
     }
 

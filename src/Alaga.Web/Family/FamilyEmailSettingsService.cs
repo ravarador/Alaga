@@ -6,15 +6,16 @@ using Alaga.Ratios.Localization;
 
 namespace Alaga.Web.Family;
 
-/// <summary>Which emails a guardian gets: true is on. Supply alerts always go, so they aren't here.</summary>
-public sealed record FamilyEmailChoices(bool DailyReports, bool Messages, bool Announcements, bool Photos);
+/// <summary>What a guardian hears about by email, or as a notification: true is on. What always comes isn't here.</summary>
+public sealed record FamilyNewsChoices(bool DailyReports, bool Messages, bool Announcements, bool Photos);
 
-/// <summary>A guardian's email settings as their page shows them: the choices, and the addresses the emails go to.</summary>
-public sealed record FamilyEmailSettings(FamilyEmailChoices Choices, IReadOnlyList<string> Addresses);
+/// <summary>A guardian's settings as their page shows them: what they get by email and as a notification, and the addresses the emails go to.</summary>
+public sealed record FamilyEmailSettings(FamilyNewsChoices Choices, FamilyNewsChoices Notifications, IReadOnlyList<string> Addresses);
 
 /// <summary>
-/// A guardian's email settings (Milestone 1.5, task 3): they turn email off or on for daily
-/// reports, messages from the centre, announcements and photo updates. The settings are kept on
+/// A guardian's settings (Milestone 1.5, task 3): they turn email off or on for daily reports,
+/// messages from the centre, announcements and photo updates, and the notifications on their phone
+/// (gaps in the plan, task 4) apart from it. The settings are kept on
 /// their contact in the organisation they are signed in to, so they hold for each of their
 /// children there; a parent with two contact records here (one per family, say) has both changed
 /// together. Only a guardian who may see a child's records (<see cref="FamilyService"/>) has
@@ -34,20 +35,25 @@ public sealed class FamilyEmailSettingsService(
         }
         // With two contact records, an email is shown on only when both have it on, as the senders
         // would still email the one that has it on.
-        var choices = new FamilyEmailChoices(
+        var choices = new FamilyNewsChoices(
             contacts.All(c => !c.ReportEmailsOff), contacts.All(c => !c.MessageEmailsOff),
             contacts.All(c => !c.AnnouncementEmailsOff), contacts.All(c => !c.PhotoEmailsOff));
+        var notifications = new FamilyNewsChoices(
+            contacts.All(c => !c.ReportNotificationsOff), contacts.All(c => !c.MessageNotificationsOff),
+            contacts.All(c => !c.AnnouncementNotificationsOff), contacts.All(c => !c.PhotoNotificationsOff));
         var addresses = contacts
             .Where(c => !string.IsNullOrWhiteSpace(c.Email))
             .Select(c => c.Email!.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        return new FamilyEmailSettings(choices, addresses);
+        return new FamilyEmailSettings(choices, notifications, addresses);
     }
 
     /// <summary>Saves the signed-in guardian's choices. Null when saved; otherwise why not.</summary>
-    public async Task<string?> SaveAsync(FamilyEmailChoices choices, CancellationToken cancellationToken = default)
+    /// <param name="choices">What they get by email.</param>
+    /// <param name="notifications">What they get as a notification, or null to leave that as it is.</param>
+    public async Task<string?> SaveAsync(FamilyNewsChoices choices, FamilyNewsChoices? notifications = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(choices);
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
@@ -62,12 +68,19 @@ public sealed class FamilyEmailSettingsService(
             contact.MessageEmailsOff = !choices.Messages;
             contact.AnnouncementEmailsOff = !choices.Announcements;
             contact.PhotoEmailsOff = !choices.Photos;
+            if (notifications is not null)
+            {
+                contact.ReportNotificationsOff = !notifications.DailyReports;
+                contact.MessageNotificationsOff = !notifications.Messages;
+                contact.AnnouncementNotificationsOff = !notifications.Announcements;
+                contact.PhotoNotificationsOff = !notifications.Photos;
+            }
         }
         await db.SaveChangesAsync(cancellationToken);
         return null;
     }
 
-    public const string NotAGuardian = "Only a child's guardian has email settings here.";
+    public const string NotAGuardian = "Only a child's guardian has these settings here.";
 
     /// <summary>
     /// The signed-in parent's contacts in this organisation that are a guardian of a child whose

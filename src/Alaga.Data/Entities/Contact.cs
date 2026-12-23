@@ -51,5 +51,20 @@ public class Contact : ITenantOwned
     /// <summary>The guardian turned off emails about new photos of their child.</summary>
     public bool PhotoEmailsOff { get; set; }
 
+    /// <summary>
+    /// The guardian wants no notification of daily reports on the devices where they turned notifications
+    /// on (gaps in the plan, task 4). As with emails, what the centre needs an answer to always comes.
+    /// </summary>
+    public bool ReportNotificationsOff { get; set; }
+
+    /// <summary>No notification of the centre's replies to their messages.</summary>
+    public bool MessageNotificationsOff { get; set; }
+
+    /// <summary>No notification of announcements.</summary>
+    public bool AnnouncementNotificationsOff { get; set; }
+
+    /// <summary>No notification of new photos of their child.</summary>
+    public bool PhotoNotificationsOff { get; set; }
+
     public List<ChildContact> Children { get; } = [];
 }

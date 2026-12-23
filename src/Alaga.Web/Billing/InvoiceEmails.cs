@@ -50,10 +50,16 @@ public static class InvoiceEmails
     public static EmailMessage Cancelled(InvoiceRow invoice, string to)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        return new EmailMessage(to, Words.Of("Invoice {0} from {1} is cancelled", invoice.Number, invoice.CentreName), string.Join("\n",
+        return new EmailMessage(to, CancelledSubject(invoice), string.Join("\n",
             Words.Of("{0} cancelled invoice {1} for {2}, which was {3}.", invoice.CentreName, invoice.Number, ClaimCalendar.Name(invoice.Month), Money.Format(invoice.Total)),
             "",
             Words.Of("There is nothing to pay on it. If another invoice comes for that month, it takes its place.")));
+    }
+
+    public static string CancelledSubject(InvoiceRow invoice)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+        return Words.Of("Invoice {0} from {1} is cancelled", invoice.Number, invoice.CentreName);
     }
 
     /// <summary>"To pay: $371.25 by January 1, 2027."</summary>
