@@ -131,7 +131,15 @@ public static class WebPushMessage
         {
             throw new CryptographicException("Not an uncompressed point on P-256.");
         }
-        return ECDiffieHellman.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = point[1..33], Y = point[33..] } });
+        try
+        {
+            return ECDiffieHellman.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = point[1..33], Y = point[33..] } });
+        }
+        catch (PlatformNotSupportedException e)
+        {
+            // Windows says this of a point that isn't on the curve; Linux throws a CryptographicException itself.
+            throw new CryptographicException("Not a point on P-256.", e);
+        }
     }
 
     /// <summary>A key as browsers and push services write it: 4, then both coordinates.</summary>
