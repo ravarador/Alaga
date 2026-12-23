@@ -1,6 +1,6 @@
 <!--title: Alaga Website-->
 <style>
-/* Layout: the hero shows the whole centre on one screen, with the family app beside it, and a short run of live updates across modules. The six tools follow, then the live ratio dashboard, the province's rules, the three apps wired together around one tap, links into the rest of the site, the roadmap and the pilot form.
+/* Layout: the hero shows the whole centre on one screen, with the family app beside it, and a short run of live updates across modules. The nine tools follow, then the live ratio dashboard, the province's rules, the three apps wired together around one tap, links into the rest of the site, the roadmap and the pilot form.
    The page shows one sample centre at a time, in Ontario or in Alberta. The same switch stands above the hero's screen, the ratio dashboard and the rules, and changes all of them: .p-on is Ontario's, .p-ab is Alberta's. */
 html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!important}
 .pick{display:none;align-items:center;gap:8px 14px;flex-wrap:wrap;font-size:16px;color:var(--sub);margin-bottom:16px}
@@ -89,7 +89,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .ctl button:disabled,.ctlrow button:disabled{opacity:.5;cursor:default;border-color:var(--line)}
 .ctl .mode{margin-left:auto}
 
-/* six tools */
+/* nine tools */
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px}
 .tile h3{font-size:20px;display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap}
@@ -131,8 +131,10 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .wire{position:relative;height:2px;background:repeating-linear-gradient(90deg,#c3ccd9 0 6px,transparent 6px 11px)}
 .wire i{position:absolute;top:-5px;width:12px;height:12px;border-radius:50%;background:var(--pulse);opacity:0;box-shadow:0 0 0 4px rgba(245,158,11,.22)}
 .wire.l i{right:0}.wire.r i{left:0}
+.wire.go.r.back i{animation:goBack .7s ease-in forwards}
 .wire.go.l i{animation:goL .7s ease-in forwards}.wire.go.r i{animation:goR .7s ease-in forwards}
 @keyframes goL{0%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(-44px)}}
+@keyframes goBack{0%{opacity:1;transform:translateX(44px)}100%{opacity:1;transform:translateX(0)}}
 @keyframes goR{0%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(44px)}}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 12px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
@@ -160,6 +162,9 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 .tnote{margin:10px 12px 0;padding:8px 10px;border-radius:8px;font-size:13px;min-height:36px;background:#fff;border:1px solid var(--line);color:var(--sub)}
 .tnote.warn{background:var(--warn-bg);border-color:#f0d39b;color:#7a4e0e}
 .tnote.ok{background:var(--ok-bg);border-color:#a7dbb7;color:#14532d}
+.pact{margin:auto 12px 14px;font-size:13px;padding:10px 8px}
+.psaid{margin:8px 12px 0;padding:7px 9px;border-radius:8px;font-size:12.5px;line-height:1.35;background:var(--ok-bg);color:#14532d}
+.kid small.w{color:var(--warn);font-weight:700}
 .dtop{padding:12px 14px 4px;display:grid;gap:8px}
 .dev .ttl{font-size:17px}.dev .ttl small{font-size:12.5px}
 .tl{margin:10px 14px 0 26px;font-size:13px}
@@ -352,24 +357,30 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 
 <section id="features">
   <div class="wrap">
-    <div class="sh"><h2>Everything a director signs off on, in one place.</h2><p>Six tools that share one record of each child, so nothing is typed twice and nothing is missing at inspection.</p></div>
+    <div class="sh"><h2>Everything a director signs off on, in one place.</h2><p>Nine tools that share one record of each child, so nothing is typed twice and you see a gap before an inspector does.</p></div>
     <div class="tiles">
-      <article class="tile rv"><h3>Attendance</h3><p>Check-in for one child or a group, room moves and absences, from a shared tablet unlocked by a staff PIN.</p>
+      <article class="tile rv"><h3>Attendance</h3><p>Check-in for one child or a group, from a shared tablet unlocked by a staff PIN. Or parents check in at the door with their own phone.</p>
         <div class="snip p-on" aria-hidden="true"><div class="r"><span>Aanya S. · Preschool</span><span class="tag ok">In 8:05</span></div><div class="r"><span>Eli W. · Preschool</span><span class="tag">Absent · sick</span></div></div>
-        <div class="snip p-ab" aria-hidden="true"><div class="r"><span>Nina V. · Bears</span><span class="tag ok">In 8:05</span></div><div class="r"><span>Jasper L. · Bears</span><span class="tag">Absent · sick</span></div></div></article>
+        <div class="snip p-ab" aria-hidden="true"><div class="r"><span>Nina V. · Bears</span><span class="tag ok">In 8:05</span></div><div class="r"><span>Dylan P. · Homework Club</span><span class="tag">Left for school 8:25</span></div></div></article>
       <article class="tile rv"><h3>Live ratio guard</h3><p>Every check-in and room move is counted against your province's rules. The tablet says when a room is full, and warns when it's over.</p>
         <div class="snip p-on" aria-hidden="true"><div class="r"><span>Toddler 2 · <span class="num">10 / 2</span></span><span class="tag w">At the limit</span></div><div class="r"><span>Next check-in</span><span class="tag b">Needs 1 educator</span></div></div>
         <div class="snip p-ab" aria-hidden="true"><div class="r"><span>Foxes · <span class="num">6 / 1</span></span><span class="tag w">At the limit</span></div><div class="r"><span>Next check-in</span><span class="tag b">Needs 1 educator</span></div></div></article>
       <article class="tile rv"><h3>Daily reports</h3><p>Naps, meals, diapers, mood and photos, logged for one child or the whole room. Families see each one as it's saved, and get the day's report at the time you choose.</p>
         <div class="snip" aria-hidden="true"><div class="r"><span>Nap · 5 children</span><span class="num">12:10–1:25</span></div><div class="r"><span>Lunch from menu</span><span class="tag ok">All eaten</span></div></div></article>
-      <article class="tile rv"><h3>Family messaging</h3><p>Two-way messages, notices that go out when you choose, and an email to the family when something is new.</p>
-        <div class="snip" aria-hidden="true"><span class="bub">Running 10 min late today</span><span class="bub me p-on">Thanks, we'll let Leo know</span><span class="bub me p-ab">Thanks, we'll let Poppy know</span></div></article>
+      <article class="tile rv"><h3>Family messaging</h3><p>Two-way messages, and a notification on the family's phone when something is new. Parents say in a few taps that a child is away, late or going home with someone else.</p>
+        <div class="snip" aria-hidden="true"><span class="bub">Running 10 min late today</span><span class="bub me p-on">Thanks, we'll let Leo know</span><span class="bub me p-ab">Thanks, we'll let Poppy know</span><div class="r"><span class="p-on">Maya R. · Uncle picks up</span><span class="p-ab">Theo B. · Aunt picks up</span><span class="tag w">Check photo ID</span></div></div></article>
+      <article class="tile rv"><h3>Outings and consent</h3><p>Write an outing once. Each parent says yes or no on their phone, and the classroom tablet lists who goes and who stays.</p>
+        <div class="snip" aria-hidden="true"><div class="r"><span>Public library · Thursday</span><span class="tag ok">11 may go</span></div><div class="r"><span class="p-on">Noah B.</span><span class="p-ab">Kofi A.</span><span class="tag w">No answer yet</span></div></div></article>
+      <article class="tile rv"><h3>Closed days and events</h3><p>Add a year of holidays in one go, or a snow day at 6 am. Families are told, and attendance and the staff schedule go by it.</p>
+        <div class="snip" aria-hidden="true"><div class="r"><span>Fri, Jan 15 · Staff training</span><span class="tag">Closed</span></div><div class="r"><span class="p-on">62 families</span><span class="p-ab">24 families</span><span class="tag ok">Told</span></div></div></article>
+      <article class="tile rv"><h3>Allergy and medical plans</h3><p>Each child with a severe allergy has a plan their parent agreed to. It opens beside the child's name on the tablet, and you see which staff have read it.</p>
+        <div class="snip" aria-hidden="true"><div class="r"><span class="p-on">Leo M. · Peanuts</span><span class="p-ab">Anika B. · Peanuts</span><span class="tag b">Severe</span></div><div class="r"><span>Plan read by</span><span class="tag ok">9 of 9 staff</span></div></div></article>
+      <article class="tile rv"><h3>Safe records</h3><p>Pickup lists with photos, incidents signed by parents, medication logs and sleep checks. When the Wi-Fi drops, check-ins and sleep checks wait on the tablet.</p>
+        <div class="snip" aria-hidden="true"><div class="r"><span class="p-on">Pickup · Leo M.</span><span class="p-ab">Pickup · Theo B.</span><span class="tag b">Not authorized</span></div><div class="r"><span>Saved on this tablet</span><span class="tag">Syncs when online</span></div></div></article>
       <article class="tile rv p-on"><h3>CWELCC billing <span class="pill g">Late summer 2027</span></h3><p>Recurring fees with the CWELCC reduction and subsidies applied, paid by pre-authorized debit or card.</p>
         <div class="snip" aria-hidden="true"><div class="r"><span>Base fee</span><span class="num">$1,680.00</span></div><div class="r"><span>CWELCC reduction</span><span class="tag ok">Applied</span></div><div class="r"><span>Autopay · PAD</span><span class="tag">Scheduled</span></div></div></article>
       <article class="tile rv p-ab"><h3>Claim and invoices</h3><p>The hours the province asks for each month, and each family's invoice within the grant's limits, with who still owes.</p>
         <div class="snip" aria-hidden="true"><div class="r"><span>Claim for November</span><span class="tag w">2 to look at</span></div><div class="r"><span>Full time, December</span><span class="num">$326.25</span></div><div class="r"><span>Paid by e-transfer</span><span class="tag ok">Recorded</span></div></div></article>
-      <article class="tile rv"><h3>Safe records</h3><p>Pickup lists with photos, incidents signed by parents, medication logs and sleep checks. When the Wi-Fi drops, check-ins and sleep checks wait on the tablet.</p>
-        <div class="snip" aria-hidden="true"><div class="r"><span class="p-on">Pickup · Leo M.</span><span class="p-ab">Pickup · Theo B.</span><span class="tag b">Not authorized</span></div><div class="r"><span>Saved on this tablet</span><span class="tag">Syncs when online</span></div></div></article>
     </div>
   </div>
 </section>
@@ -436,7 +447,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
       <div class="p-ab"><b>Rest time and mixed ages</b>One educator may have twice as many children while they all lie down. In a mixed group, the age most of them are decides.</div>
       <div class="p-ab"><b>A supervisor, every hour</b>The schedule shows each hour without a supervisor, or with too few educators at Level 2 or higher, before the week starts.</div>
       <div class="p-ab"><b>Incidents and emergency records</b>A checklist for each kind of incident, and a sheet for each room to take outside, on paper or on the tablet.</div>
-      <div class="p-on"><b>CWELCC fees, next</b>The fee reduction and subsidies worked out on every invoice. Planned for late summer 2027.</div>
+      <div class="p-on"><b>Training on every policy</b>From January 1, 2027, staff are trained on each policy the regulation asks for. The app lists who still has to be.</div>
       <div class="p-ab"><b>The monthly claim and invoices</b>Hours come from your check-ins and time clock. A daycare fee can't go over the Affordability Grant's limits by mistake.</div>
       <div><b>Records in Canada</b>Your centre's records are stored on servers in Canada.</div>
       <div><b>Support access you can see</b>If we ever open your centre's data to help you, it's logged with a reason you can read.</div>
@@ -448,7 +459,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
 
 <section id="apps">
   <div class="wrap">
-    <div class="sh"><h2>Three apps, one record.</h2><p>An educator logs a nap on the classroom tablet. A moment later the family sees it on their phone, and the director's screen has counted it. Tap the tablet to try it.</p></div>
+    <div class="sh"><h2>Three apps, one record.</h2><p>An educator logs a nap on the classroom tablet. A moment later the family sees it on their phone, and the director's screen has counted it. It works the other way too. Tap the tablet or the phone to try it.</p></div>
     <div class="stage" id="stage">
       <div class="dev laptop" aria-label="Director's laptop, sample screen"><div class="scr">
         <div class="ab"><span class="mk" aria-hidden="true"></span><b class="p-on">Maple Street</b><b class="p-ab">Prairie Sky</b><span class="end"><span class="atag app-dir">Director web app</span></span></div>
@@ -468,7 +479,9 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
       <div class="wire r" id="wr" aria-hidden="true"><i></i></div>
       <div class="dev phone dvp" aria-label="Family's phone, sample screen"><div class="scr">
         <div class="dtop"><div class="sbar"><span class="atag app-fam">Family app</span><span class="tm" id="pclk">12:08 pm</span></div><div class="ttl"><span id="phd">Leo</span><small id="phs">At the centre since 8:05 am</small></div></div>
+        <p class="psaid" id="psaid" hidden></p>
         <ol class="tline tl" id="tl"></ol>
+        <button class="act alt pact" type="button" id="sayBtn">Someone else picks up today</button>
         <span class="lbl">Family</span>
       </div></div>
     </div>
@@ -477,7 +490,7 @@ html:not([data-prov="ab"]) .p-ab,html[data-prov="ab"] .p-on{display:none!importa
     <div class="apps">
       <article class="app"><span class="who">Web app</span><h3>Owners and directors</h3><p>Enrolment, rooms, staff, billing and licensing records, with every room live on one screen.</p></article>
       <article class="app"><span class="who">Tablet and phone</span><h3>Educators</h3><p>Attendance and daily reports in the room, on a shared tablet unlocked by a staff PIN.</p></article>
-      <article class="app"><span class="who">Family app</span><h3>Families</h3><p>Their own child's day as it happens, photos, messages, invoices and payments, in an app that stays signed in.</p></article>
+      <article class="app"><span class="who">Family app</span><h3>Families</h3><p>Their own child's day as it happens, photos, messages and invoices, in an app that stays signed in. They answer outings and check in at the door there too.</p></article>
     </div>
   </div>
 </section>
@@ -647,21 +660,21 @@ var Province=(function(){
 })();
 
 // Three apps: one tap on the tablet reaches the family's phone and the director's laptop. Each shows what the app does, in
-// the app's words: a family sees what was logged, not who logged it or who picked up.
+// the app's words: a family sees what was logged, not who logged it or who picked up. And one tap on the phone reaches the tablet.
 (function(){
   var P={
     on:{room:'Toddler 2',lunch:'pasta',per:5,max:15,staff:2,here:9,children:66,entries:212,
       log:[['9:37','Chloe D. checked in to Preschool'],['9:43','Grace T. checked in to Preschool']],kids:[
-      {n:'Leo',l:'M.',c:'#e4572e',fam:'Dad',consent:true,day:[['8:05','Checked in.'],['9:30','Morning snack: apple slices. Ate all.']]},
-      {n:'Maya',l:'R.',c:'#7a5cd6',fam:'Mom',consent:true,day:[['7:55','Checked in.'],['10:15','Activity: digging in the sandbox']]},
-      {n:'Noah',l:'B.',c:'#2a8a6a',fam:'Grandma',consent:true,day:[['8:20','Checked in.'],['11:00','Diaper: wet.']]},
-      {n:'Ivy',l:'L.',c:'#c27c0e',fam:'Dad',consent:false,day:[['8:40','Checked in.'],['9:45','Mood: happy.']]}]},
+      {n:'Leo',l:'M.',c:'#e4572e',fam:'Dad',by:['Nora Mills','Aunt'],consent:true,day:[['8:05','Checked in.'],['9:30','Morning snack: apple slices. Ate all.']]},
+      {n:'Maya',l:'R.',c:'#7a5cd6',fam:'Mom',by:['Bob Reyes','Uncle'],consent:true,day:[['7:55','Checked in.'],['10:15','Activity: digging in the sandbox']]},
+      {n:'Noah',l:'B.',c:'#2a8a6a',fam:'Grandma',by:['Ruth Baker','Aunt'],consent:true,day:[['8:20','Checked in.'],['11:00','Diaper: wet.']]},
+      {n:'Ivy',l:'L.',c:'#c27c0e',fam:'Dad',by:['Ben Lee','Uncle'],consent:false,day:[['8:40','Checked in.'],['9:45','Mood: happy.']]}]},
     ab:{room:'Foxes',lunch:'vegetable soup',per:6,max:12,staff:2,here:7,children:20,entries:71,
       log:[['9:05','Ruby M. checked in to Owls'],['9:43','Elsie N. checked in to Foxes']],kids:[
-      {n:'Poppy',l:'L.',c:'#7a5cd6',fam:'Mom',consent:true,day:[['8:02','Checked in.'],['9:44','Morning snack: apple slices. Ate all.']]},
-      {n:'Theo',l:'B.',c:'#e4572e',fam:'Mom',consent:true,day:[['8:14','Checked in.'],['10:15','Activity: sliding on the snow hill']]},
-      {n:'Anika',l:'B.',c:'#2a8a6a',fam:'Grandpa',consent:true,day:[['7:41','Checked in.'],['11:00','Diaper: wet.']]},
-      {n:'Kofi',l:'A.',c:'#c27c0e',fam:'Mom',consent:false,day:[['8:30','Checked in.'],['9:45','Mood: happy.']]}]}};
+      {n:'Poppy',l:'L.',c:'#7a5cd6',fam:'Mom',by:['Nils Lund','Uncle'],consent:true,day:[['8:02','Checked in.'],['9:44','Morning snack: apple slices. Ate all.']]},
+      {n:'Theo',l:'B.',c:'#e4572e',fam:'Mom',by:['Carla Berg','Aunt'],consent:true,day:[['8:14','Checked in.'],['10:15','Activity: sliding on the snow hill']]},
+      {n:'Anika',l:'B.',c:'#2a8a6a',fam:'Grandpa',by:['Meera Bhatt','Aunt'],consent:true,day:[['7:41','Checked in.'],['11:00','Diaper: wet.']]},
+      {n:'Kofi',l:'A.',c:'#c27c0e',fam:'Mom',by:['Esi Addo','Aunt'],consent:false,day:[['8:30','Checked in.'],['9:45','Mood: happy.']]}]}};
   var D,K,sel=0,mins=728,children,here,entries,step=0,timer=null,touched=false,seen=null,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var $=function(id){return document.getElementById(id);};
   var kids=$('kids'),tl=$('tl'),tnote=$('tnote'),dlog=$('dlog'),mode=$('smode');
@@ -670,17 +683,24 @@ var Province=(function(){
   function note(txt,cls){tnote.className='tnote'+(cls?' '+cls:'');tnote.textContent=txt;}
   function drawKids(){
     kids.innerHTML='';
-    K.forEach(function(k,i){var b=document.createElement('button');b.type='button';b.className='kid'+(k.gone?' out':'');b.setAttribute('aria-pressed',i===sel);b.innerHTML='<i style="--c:'+k.c+'">'+k.n[0]+'</i>'+k.n+'<small>'+(k.gone?'Gone home':k.asleep?'Asleep':k.consent?'In':'In · no photos')+'</small>';b.addEventListener('click',function(){takeOver();pick(i);});kids.appendChild(b);});
+    K.forEach(function(k,i){var b=document.createElement('button');b.type='button';b.className='kid'+(k.gone?' out':'');b.setAttribute('aria-pressed',i===sel);b.innerHTML='<i style="--c:'+k.c+'">'+k.n[0]+'</i>'+k.n+(k.named&&!k.gone?'<small class="w">'+k.by[1]+' picks up</small>':'<small>'+(k.gone?'Gone home':k.asleep?'Asleep':k.consent?'In':'In · no photos')+'</small>');b.addEventListener('click',function(){takeOver();pick(i);});kids.appendChild(b);});
     $('outBtn').textContent=K[sel].gone?'Check in':'Check out';$('napBtn').textContent=K[sel].asleep?'Nap ended':'Nap started';
   }
   function drawPhone(fresh){
-    var k=K[sel];$('phd').textContent=k.n;$('phs').textContent=k.where;tl.innerHTML='';
+    var k=K[sel],said=k.named&&!k.gone;$('phd').textContent=k.n;$('phs').textContent=k.where;tl.innerHTML='';
+    $('psaid').hidden=!said;$('psaid').textContent=said?'The staff see it now: '+who(k)+' picks up today.':'';$('sayBtn').textContent=said?'Take it back':'Someone else picks up today';$('sayBtn').disabled=!!k.gone;
     k.day.slice().reverse().forEach(function(e){var li=document.createElement('li');if(e===fresh)li.className='new';li.innerHTML='<small>'+e[0]+'</small>'+e[1]+(e[2]?'<span class="aphoto" aria-hidden="true"></span>':'');tl.appendChild(li);});
   }
   function pick(i){sel=i;drawKids();drawPhone();note('Logging for '+K[i].n+'. Tap what happened.');}
   function kpi(id,v){$('v'+id).textContent=v;var e=$('k'+id);e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');}
   function dl(txt,at){var li=document.createElement('li');li.innerHTML='<time>'+(at||time())+'</time>'+txt;dlog.insertBefore(li,dlog.firstChild);while(dlog.children.length>4)dlog.removeChild(dlog.lastChild);}
-  function send(id){var w=$(id);w.classList.remove('go');void w.offsetWidth;w.classList.add('go');}
+  function send(id,back){var w=$(id);w.classList.remove('go','back');void w.offsetWidth;if(back)w.classList.add('back');w.classList.add('go');}
+  function who(k){return k.by[0]+' ('+k.by[1]+')';}
+  // The other way: a parent names someone on their phone, and the tablet says so beside the child's name.
+  function say(){
+    var k=K[sel];mins+=3;clocks();k.named=!k.named;drawPhone();send('wr',true);
+    setTimeout(function(){drawKids();if(k.named)note(k.n+': '+who(k)+' picks up today. Check their photo ID.','warn');else note(k.n+"'s family took it back.");},650);
+  }
   function ratio(){$('ratio').textContent=D.room+': within ratio, room for '+(Math.min(D.max,D.staff*D.per)-here)+' more';}
   // A line on the family's page: a new one, or one whose words changed.
   function tell(k,line){send('wr');setTimeout(function(){if(K[sel]===k)drawPhone(line);},650);}
@@ -697,7 +717,7 @@ var Province=(function(){
       k.gone=!k.gone;k.asleep=null;here+=k.gone?-1:1;children+=k.gone?-1:1;send('wl');kpi('Children',children);ratio();
       dl(k.n+' '+k.l+(k.gone?' checked out':' checked in to '+D.room));k.where=(k.gone?'Left the centre at ':'At the centre since ')+time()+' pm';
       add(k,k.gone?'Checked out.':'Checked in.');drawKids();
-      note(k.gone?k.n+' went home with '+k.fam+'. The family and the director have it already.':k.n+' is back in.','ok');return;
+      note(k.gone?k.n+' went home with '+(k.named?who(k):k.fam)+'. The family and the director have it already.':k.n+' is back in.','ok');return;
     }
     if(a==='lunch'){
       if(k.lunch){note("Lunch is in "+k.n+"'s report already.",'warn');return;}
@@ -710,20 +730,21 @@ var Province=(function(){
     }
     note('Saved. '+k.n+"'s family can see it now.",'ok');
   }
-  document.querySelectorAll('.act').forEach(function(b){b.addEventListener('click',function(){takeOver();act(b.getAttribute('data-a'));});});
-  var S=[[0,'nap'],[1,'lunch'],[3,'photo'],[1,'photo'],[2,'out']];
+  document.querySelectorAll('.act[data-a]').forEach(function(b){b.addEventListener('click',function(){takeOver();act(b.getAttribute('data-a'));});});
+  $('sayBtn').addEventListener('click',function(){takeOver('phone');say();});
+  var S=[[0,'nap'],[1,'lunch'],[3,'photo'],[1,'photo'],[2,'say'],[2,'out']];
   function stop(){clearInterval(timer);timer=null;}
   function reset(){
     D=P[Province.now()];K=JSON.parse(JSON.stringify(D.kids));K.forEach(function(k){k.where='At the centre since '+k.day[0][0]+' am';});
     mins=728;children=D.children;here=D.here;entries=D.entries;dlog.innerHTML='';clocks();$('vChildren').textContent=children;$('vEntries').textContent=entries;ratio();D.log.forEach(function(e){dl(e[1],e[0]);});pick(0);
   }
-  function run(){stop();step=0;touched=false;mode.textContent='Playing a short demo.';timer=setInterval(function(){if(step>=S.length){stop();mode.textContent='Demo finished. Tap the tablet to try it.';return;}pick(S[step][0]);act(S[step][1]);step++;},2600);}
-  function takeOver(){touched=true;stop();mode.textContent='You have the tablet.';}
+  function run(){stop();step=0;touched=false;mode.textContent='Playing a short demo.';timer=setInterval(function(){if(step>=S.length){stop();mode.textContent='Demo finished. Tap the tablet or the phone to try it.';return;}var s=S[step++];if(sel!==s[0]||s[1]!=='out')pick(s[0]);if(s[1]==='say')say();else act(s[1]);},2600);}
+  function takeOver(what){touched=true;stop();mode.textContent='You have the '+(what||'tablet')+'.';}
   // The demo starts when the stage comes into view, so nobody misses it.
   function ready(){
     stop();reset();touched=false;
     if(seen)seen.disconnect();
-    if(reduce){mode.textContent='Tap the tablet to try it.';return;}
+    if(reduce){mode.textContent='Tap the tablet or the phone to try it.';return;}
     if(!('IntersectionObserver' in window)){run();return;}
     mode.textContent='The demo plays when you scroll here.';
     seen=new IntersectionObserver(function(en){if(en[0].isIntersecting){seen.disconnect();if(!touched)run();}},{threshold:.45});seen.observe($('stage'));

@@ -41,6 +41,8 @@ mark{background:linear-gradient(transparent 10%,var(--hl) 10%,var(--hl) 90%,tran
 /* ratios and the mixed group */
 .cfg .prog td,.cfg .prog th{border-top:2px solid var(--line)}
 .cfg td.num{white-space:nowrap}
+.osc{margin:18px 0 0;max-width:62em;color:#c6cfdc;font-size:16px}
+.osc b{color:#fff}
 .mixed{margin-top:28px;background:var(--dk-panel);border:1px solid var(--dk-line);border-radius:16px;padding:22px}
 .mixed h3{font-size:22px;margin-bottom:6px;color:#fff}
 .mixed p{margin:0 0 16px;color:var(--dk-sub);font-size:16px}
@@ -117,7 +119,7 @@ mark{background:linear-gradient(transparent 10%,var(--hl) 10%,var(--hl) 90%,tran
 <section id="features" style="padding-top:clamp(32px,4vw,56px)">
   <div class="wrap">
     <div class="sh"><h2>The annotated copy.</h2><p>Plain-language summaries of what a licensing officer looks at, with what the app does about each one.</p></div>
-    <div class="filters" role="group" aria-label="Filter sections"><button type="button" aria-pressed="true" data-f="all">All</button><button type="button" aria-pressed="false" data-f="ratio">Ratios</button><button type="button" aria-pressed="false" data-f="staff">Staff</button><button type="button" aria-pressed="false" data-f="safety">Safety</button><span class="cnt" id="cnt" aria-live="polite">10 sections</span></div>
+    <div class="filters" role="group" aria-label="Filter sections"><button type="button" aria-pressed="true" data-f="all">All</button><button type="button" aria-pressed="false" data-f="ratio">Ratios</button><button type="button" aria-pressed="false" data-f="staff">Staff</button><button type="button" aria-pressed="false" data-f="safety">Safety</button><span class="cnt" id="cnt" aria-live="polite">12 sections</span></div>
     <div class="doc" id="doc">
       <article class="sec" data-a="ratio" data-seen><span class="s">s. 27(1)</span><div><h3>Ratios and group sizes</h3><p>In daycare, one staff member looks after <mark>3 babies, or up to 10 four-year-olds</mark>. Every age has a largest group.</p><span class="area pill g">Ratios</span></div>
         <div class="mn"><b>What the app does</b>The classroom tablet checks every check-in and room move, and warns when a room goes over.<div class="ui" aria-hidden="true"><div class="r"><span>Foxes · 7 children, 1 educator</span><span class="pill b">1 more needed</span></div></div></div></article>
@@ -135,6 +137,10 @@ mark{background:linear-gradient(transparent 10%,var(--hl) 10%,var(--hl) 90%,tran
         <div class="mn"><b>What the app does</b>Keeps each person's dates and lists what is due 30 days ahead.<div class="ui" aria-hidden="true"><div class="r"><span>H. Weiss · first aid</span><span class="pill w">Due January 11</span></div></div></div></article>
       <article class="sec" data-a="safety" data-seen><span class="s">ss. 4(2) · 24</span><div><h3>Emergency records</h3><p>Staff take <mark>a portable record of every child</mark> on outings and in an evacuation: parents, emergency contacts, allergies and health information.</p><span class="area pill g">Safety</span></div>
         <div class="mn"><b>What the app does</b>Prints one sheet for each room from the children's files, shows the same records on the tablet, and lists what a file lacks.<div class="ui" aria-hidden="true"><div class="r"><span>Owls · 5 children</span><span class="pill w">1 contact missing</span></div></div></div></article>
+      <article class="sec" data-a="safety" data-seen><span class="s">s. 4(1)</span><div><h3>Outings</h3><p>A parent hears where the children go, how they get there and who watches them, and <mark>consents in writing before their child goes</mark>.</p><span class="area pill g">Safety</span></div>
+        <div class="mn"><b>What the app does</b>You write an outing once, and each parent says yes or no on their phone. The tablet lists who may go. For a place you go to often, one consent holds for a year.<div class="ui" aria-hidden="true"><div class="r"><span>Public library · Thursday</span><span class="pill">11 may go</span></div><div class="r"><span>Kofi A.</span><span class="pill w">No answer yet</span></div></div></div></article>
+      <article class="sec" data-a="safety" data-seen><span class="s">s. 10(3)</span><div><h3>EpiPens and other emergency medication</h3><p>Medication for an emergency may be kept where staff can reach it <mark>under a plan the centre and the parent agreed on</mark>.</p><span class="area pill g">Safety</span></div>
+        <div class="mn"><b>What the app does</b>Each plan says what to do and where the medication is. It opens beside the child's name on the tablet, and you see which staff have read it.<div class="ui" aria-hidden="true"><div class="r"><span>Anika B. · peanuts</span><span class="pill">Read by 9 of 9 staff</span></div></div></div></article>
       <article class="sec" data-a="safety" data-seen><span class="s">s. 7(2)</span><div><h3>Incidents</h3><p>An incident is <mark>reported to the province at once</mark>. The licensing handbook asks for the written report within two working days.</p><span class="area pill g">Safety</span></div>
         <div class="mn"><b>What the app does</b>A checklist for each kind of incident, with the day the written report is due. The steps the province has announced for March 1, 2027 are already in it.<div class="ui" aria-hidden="true"><div class="r"><span>Reported Monday</span><span class="pill w">Written report due Wed</span></div></div></div></article>
       <article class="sec" data-a="safety" data-seen><span class="s">Fire code</span><div><h3>Fire drills</h3><p>Alberta's edition of the National Fire Code asks daycares for <mark>a fire drill every month</mark>.</p><span class="area pill g">Safety</span></div>
@@ -163,6 +169,7 @@ mark{background:linear-gradient(transparent 10%,var(--hl) 10%,var(--hl) 90%,tran
         </tbody>
       </table></div>
     </div>
+    <p class="osc"><b>Before and after school.</b> A child in out-of-school care has two visits a day. They leave for school, or go home on their own, only when a parent has allowed it. On a day without school, they are expected for the whole day.</p>
     <div class="mixed">
       <h3>Try a mixed group</h3>
       <p>Two-year-olds and three-year-olds in one daycare room. The age most of them are decides the ratio for everyone.</p>
