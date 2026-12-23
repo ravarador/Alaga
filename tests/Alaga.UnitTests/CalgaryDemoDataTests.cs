@@ -177,6 +177,25 @@ public class CalgaryDemoDataTests
             Assert.Equal(AttendanceKind.ChildAbsent, Assert.Single(Demo.AttendanceOn(d, madeOn), e => e.Child == Demo.Jasper).Kind));
     }
 
+    [Theory]
+    [MemberData(nameof(DaysMade))]
+    public void ChildrenWhoLeaveForSchool_OrOnTheirOwn_HaveTheirParentsPermission(DateOnly madeOn)
+    {
+        var recorded = At(madeOn, new(6, 0));
+        var permissions = Demo.Permissions
+            .Select(p => new LeavingRow(p.Id, p.Child.Id, p.LeavesFor, true, p.LeavesAt, p.How, p.Child.Guardian.Name, recorded, "Demo data"))
+            .ToLookup(p => p.ChildId);
+        Assert.All(Demo.Permissions, p => Assert.Empty(LeavingRules.Check(p.LeavesAt, p.How, p.Child.Guardian.Name, DemoData.OpensAt, DemoData.ClosesAt)));
+        Assert.Equal(Demo.Permissions.Count, Demo.Permissions.Select(p => p.Id).Distinct().Count());
+
+        var left = Filled(madeOn).SelectMany(d => Demo.AttendanceOn(d, madeOn).Where(e => e.LeftFor is not null).Select(e => (Day: d, Event: e))).ToList();
+        Assert.Equal([Demo.Aiden, Demo.Dylan, Demo.Zainab], left.Select(l => l.Event.Child!).Distinct().OrderBy(c => c.FirstName));
+        Assert.All(left, l => Assert.Equal(AttendanceKind.ChildCheckedOut, l.Event.Kind));
+        Assert.All(left, l => Assert.Null(LeavingRules.Refuse([.. permissions[l.Event.Child!.Id]], l.Event.LeftFor!.Value, l.Event.Child.FirstName, At(l.Day, l.Event.At), Zone)));
+        // In the morning they leave for school, and Dylan goes home at the end of the day.
+        Assert.All(left, l => Assert.Equal(l.Event.Child == Demo.Dylan ? LeavingFor.Home : LeavingFor.School, l.Event.LeftFor));
+    }
+
     [Fact]
     public void NothingHappens_WhenTheCentreIsClosed()
     {
@@ -195,7 +214,7 @@ public class CalgaryDemoDataTests
         var monday = new DateOnly(2027, 1, 18);
         var rooms = Demo.Rooms.Select(r => new CheckRoom(r.Id, r.Name, r.AgeGroup, r.LicensedCapacity, Rest(r))).ToList();
         var children = Demo.Children.Select(c => new CheckChild(c.FirstName, c.Room.Id, made.AddMonths(-c.AgeInMonths), made.AddMonths(-c.StartedMonthsAgo),
-            [new UsualWeekRow(Demo.UsualWeekId(c), made.AddMonths(-c.StartedMonthsAgo), [.. Enum.GetValues<DayOfWeek>().Where(c.ComesOn).Select(d => new ScheduleDay(d, c.Arrives, c.Leaves))], DateTimeOffset.UnixEpoch, "Demo data")])).ToList();
+            [new UsualWeekRow(Demo.UsualWeekId(c), made.AddMonths(-c.StartedMonthsAgo), UsualDays(c), DateTimeOffset.UnixEpoch, "Demo data")])).ToList();
         DayCheck On(DateOnly day) => ScheduleCheck.Check(day, Hours, rooms, children,
             [.. Demo.PlannedOn(day, made).Select(p => p.Shift).Select(s => new CheckShift(
                 s.Staff.FullName, s.Staff.Kind, StaffQualifications.LevelOf(s.Staff.Qualification) >= 2, s.Room?.Id, day, s.StartsAt, s.EndsAt,
@@ -298,6 +317,12 @@ public class CalgaryDemoDataTests
         Assert.Contains(claim.Educators.Single(e => e.Name == "Mehdi Karimi").Notes, n => n.Text.StartsWith("Their wage changed on ", StringComparison.Ordinal));
     }
 
+    /// <summary>A demo child's usual week, with a visit before school for one who has it.</summary>
+    internal static IReadOnlyList<ScheduleDay> UsualDays(Demo.CalgaryChild child) =>
+        [.. UsualWeekRules.Week.Where(child.ComesOn).Select(d => child.Visits is [var first, var second]
+            ? new ScheduleDay(d, first.From, first.Until, second.From, second.Until)
+            : new ScheduleDay(d, child.Visits[0].From, child.Visits[0].Until))];
+
     /// <summary>Last month's claim, worked out from the demo data the way the page does from the database.</summary>
     private static ClaimSheet ClaimOf(DateOnly madeOn)
     {
@@ -313,7 +338,7 @@ public class CalgaryDemoDataTests
         {
             var started = madeOn.AddMonths(-child.StartedMonthsAgo);
             var week = new UsualWeekRow(Demo.UsualWeekId(child), started,
-                [.. UsualWeekRules.Week.Where(child.ComesOn).Select(d => new ScheduleDay(d, child.Arrives, child.Leaves))], now, "Demo");
+                UsualDays(child), now, "Demo");
             return ClaimChildren.Line(
                 new(child.Id, $"{child.FirstName} {child.LastName}", null, madeOn.AddMonths(-child.AgeInMonths), AgeGroups.ProgramOf(child.Room.AgeGroup), started, null, [week]),
                 [.. attendance.Stays.Where(s => s.ChildId == child.Id)], attendance.Absences.Where(a => a.ChildId == child.Id).Select(a => a.Day).ToHashSet(), [],

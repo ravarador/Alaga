@@ -1,6 +1,7 @@
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
+using Alaga.Ratios.Localization;
 using Alaga.Web.Children;
 using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
@@ -15,10 +16,11 @@ namespace Alaga.Web.Attendance;
 /// <paramref name="EventId"/> and keeps it while it retries, so sending twice is safe.
 /// </summary>
 /// <param name="OccurredAtUtc">When it happened, by the device's clock.</param>
+/// <param name="LeftFor">For a check-out with nobody from the pickup list, where the child went (Alberta plan, task 18).</param>
 public sealed record AttendanceInput(
     Guid EventId, Guid CentreId, AttendanceKind Kind, DateTimeOffset OccurredAtUtc,
     Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null,
-    string? Note = null, Guid? UndoesEventId = null, Guid? PickedUpByContactId = null);
+    string? Note = null, Guid? UndoesEventId = null, Guid? PickedUpByContactId = null, LeavingFor? LeftFor = null);
 
 public enum AttendanceOutcome
 {
@@ -97,6 +99,7 @@ public sealed class AttendanceService(
             Note = input.Kind == AttendanceKind.ChildAbsent && !string.IsNullOrWhiteSpace(input.Note) ? input.Note.Trim() : null,
             UndoesEventId = input.UndoesEventId,
             PickedUpByContactId = input.PickedUpByContactId,
+            LeftFor = input.LeftFor,
             OccurredAtUtc = input.OccurredAtUtc.ToUniversalTime(),
             ReceivedAtUtc = time.GetUtcNow(),
             RecordedByUserId = AlagaClaims.UserIdOf(currentUser.User),
@@ -195,6 +198,7 @@ public sealed class AttendanceService(
         && stored.RoomId == input.RoomId
         && stored.UndoesEventId == input.UndoesEventId
         && stored.PickedUpByContactId == input.PickedUpByContactId
+        && stored.LeftFor == input.LeftFor
         && stored.OccurredAtUtc == input.OccurredAtUtc;
 
     /// <summary>What is wrong with an event, in words, or null when it can be stored.</summary>
@@ -263,6 +267,28 @@ public sealed class AttendanceService(
                     return $"{link.Contact} may not pick up {link.Child}.";
                 case PickupPermission.NotOnPickupList:
                     return $"{link.Contact} isn't on {link.Child}'s pickup list.";
+            }
+        }
+        if (input.LeftFor is { } leftFor)
+        {
+            if (input.Kind != AttendanceKind.ChildCheckedOut)
+            {
+                return Words.Of("Only a check-out says where the child went.");
+            }
+            if (input.PickedUpByContactId is not null)
+            {
+                return Words.Of("A child leaves with someone from the pickup list, or for school or on their own, not both.");
+            }
+            // The parent's permission is checked here too, so no device can let a child go without one
+            // (Alberta plan, task 18).
+            var who = await db.Children.AsNoTracking()
+                .Where(c => c.Id == input.ChildId)
+                .Select(c => new { Name = (string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName) + " " + c.LastName, c.Centre.TimeZoneId })
+                .SingleAsync(cancellationToken);
+            var said = await LeavingPermissionService.OfChildAsync(db, input.CentreId, input.ChildId!.Value, cancellationToken);
+            if (LeavingRules.Refuse(said, leftFor, who.Name, input.OccurredAtUtc, CentreTime.Zone(who.TimeZoneId)) is { } refused)
+            {
+                return refused;
             }
         }
         if (input.UndoesEventId is { } undoneId)

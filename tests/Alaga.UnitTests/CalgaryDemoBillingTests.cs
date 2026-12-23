@@ -39,7 +39,7 @@ public class CalgaryDemoBillingTests
         var subsidy = Subsidy(madeOn);
         return new BilledChild(
             child.Id, $"{child.FirstName} {child.LastName}", AgeGroups.ProgramOf(child.Room.AgeGroup), started, LastDay: null,
-            [new UsualWeekRow(Demo.UsualWeekId(child), started, [.. Enum.GetValues<DayOfWeek>().Where(child.ComesOn).Select(d => new ScheduleDay(d, child.Arrives, child.Leaves))], Recorded, "Demo data")],
+            [new UsualWeekRow(Demo.UsualWeekId(child), started, CalgaryDemoDataTests.UsualDays(child), Recorded, "Demo data")],
             Billing.Billings.Where(b => b.Child == child).Select(b => new BillingRow(b.Id, month, null, b.Fee?.Id, b.OwnAmount, false, b.Reason, null, Recorded, "Demo data")).SingleOrDefault(),
             Guardian(child),
             Billing.HotLunches.Contains(child) ? [new ServiceRow(Billing.HotLunchId(child), Billing.HotLunch.Id, month, null, child.Guardian.Name, month, Recorded, "Demo data")] : [],

@@ -576,6 +576,105 @@ public class RoomScreenTests : BunitContext
         Assert.StartsWith("Here since", screen.FindAll("[data-testid=child-status]")[0].TextContent);
     }
 
+    /// <summary>The children named may leave as their parents allowed (Alberta plan, task 18).</summary>
+    private void Allow(params (int Toddler, MayLeave Permission)[] permissions) => store.Day = store.Day with
+    {
+        Children = [.. Toddlers.Select((c, i) => c with { Leaving = [.. permissions.Where(p => p.Toddler == i + 1).Select(p => p.Permission)] })],
+    };
+
+    private static readonly MayLeave ForSchool = new(LeavingFor.School, new(8, 20), "Walks with Grace to the school next door", "Ana Santos, on the enrolment form");
+
+    [Fact]
+    public void AChildWhoGoesToSchool_LeavesWithNobodyFromThePickupList_AndCanComeBack()
+    {
+        Allow((1, ForSchool));
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check out Toddler 1']").Click();
+
+        var offered = screen.Find("[data-testid=may-leave]");
+        Assert.Equal("Leaves for school at about 8:20 AM", offered.QuerySelector("[data-testid=may-leave-text]")!.TextContent);
+        Assert.Equal("Walks with Grace to the school next door", offered.QuerySelector("[data-testid=may-leave-how]")!.TextContent);
+        Assert.Contains("Allowed by Ana Santos, on the enrolment form", offered.TextContent);
+        // The pickup list is there too, for the days somebody comes for the child.
+        Assert.Equal(3, screen.FindAll("[data-testid=pickup-person]").Count);
+
+        // Tapped twice, it is one entry.
+        var left = screen.Find("button[aria-label='Toddler 1 left for school']");
+        Assert.False(left.HasAttribute("disabled"));
+        left.Click();
+        screen.WaitForAssertion(() => Assert.Equal("Toddler 1 left for school.", screen.Find("[data-testid=room-message]").TextContent));
+        Assert.Empty(screen.FindAll("[data-testid=check-out]"));
+        Assert.Equal("Left for school at 10:00 AM", screen.FindAll("[data-testid=child-status]")[0].TextContent);
+        var entry = Assert.Single(store.Saved, e => e.Kind == AttendanceKind.ChildCheckedOut);
+        Assert.Equal((Toddlers[0].Id, (Guid?)null, LeavingFor.School), (entry.ChildId!.Value, entry.PickedUpBy, entry.LeftFor));
+
+        // After school.
+        time.Advance(TimeSpan.FromHours(5));
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Here since 3:00 PM", screen.FindAll("[data-testid=child-status]")[0].TextContent));
+    }
+
+    [Fact]
+    public void AChildWhoMayLeaveOnTheirOwn_WaitsForTheTime_WhichComesWhileThePanelIsOpen()
+    {
+        // It is 10:00. Nobody is on Toddler 2's pickup list, so the panel says that too, without telling staff to keep them.
+        Allow((2, new(LeavingFor.Home, new(10, 1), null, "Rosa Lind, by email")));
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.Find("button[aria-label='Check out Toddler 2']").Click();
+
+        Assert.Equal("May leave on their own from 10:01 AM", screen.Find("[data-testid=may-leave-text]").TextContent);
+        Assert.Equal(
+            "No one is on Toddler 2's pickup list, so don't give Toddler 2 to anyone until a director or a guardian confirms who may.",
+            Squash(screen.Find("[data-testid=no-pickup]").TextContent, keepSpaces: true));
+        Assert.True(screen.Find("button[aria-label='Toddler 2 left on their own']").HasAttribute("disabled"));
+
+        time.Advance(TimeSpan.FromMinutes(1));
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.False(screen.Find("button[aria-label='Toddler 2 left on their own']").HasAttribute("disabled")));
+        screen.Find("button[aria-label='Toddler 2 left on their own']").Click();
+        screen.WaitForAssertion(() => Assert.Equal("Toddler 2 left on their own.", screen.Find("[data-testid=room-message]").TextContent));
+        Assert.Equal("Left on their own at 10:01 AM", screen.FindAll("[data-testid=child-status]")[1].TextContent);
+        Assert.Equal(LeavingFor.Home, Assert.Single(store.Saved, e => e.Kind == AttendanceKind.ChildCheckedOut).LeftFor);
+    }
+
+    [Fact]
+    public void TheChildrenWhoGoToSchool_LeaveTogether_AndOneWithoutPermissionStays()
+    {
+        Allow((1, ForSchool), (2, ForSchool), (3, ForSchool), (5, new(LeavingFor.Home, new(9, 0), null, "Rosa Lind")));
+        var screen = Render<RoomScreen>();
+        foreach (var i in new[] { 1, 2, 4, 5 })
+        {
+            screen.Find($"button[aria-label='Check in Toddler {i}']").Click();
+        }
+        foreach (var i in new[] { 1, 2, 3, 4, 5 })
+        {
+            screen.Find($"input[aria-label='Select Toddler {i}']").Change(true);
+        }
+
+        screen.Find("[data-testid=selected-left-for-school]").Click();
+        screen.Find("[data-testid=selected-left-for-school]").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal([Toddlers[0].Id, Toddlers[1].Id], store.Saved.Where(e => e.LeftFor == LeavingFor.School).Select(e => e.ChildId!.Value)));
+        Assert.Equal(
+            "Left for school: 2 children. 1 child was not checked in. Still checked in, because no parent allowed it: Toddler 4, Toddler 5.",
+            screen.Find("[data-testid=room-message]").TextContent);
+        Assert.Equal(
+            ["Left for school at 10:00 AM", "Left for school at 10:00 AM", "Not here yet", "Here since 10:00 AM", "Here since 10:00 AM"],
+            screen.FindAll("[data-testid=child-status]").Take(5).Select(s => s.TextContent));
+    }
+
+    [Fact]
+    public void ARoomWithNobodyWhoGoesToSchool_IsNotAskedAboutIt()
+    {
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("[data-testid=selected-left-for-school]"));
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check out Toddler 1']").Click();
+        Assert.Empty(screen.FindAll("[data-testid=may-leave]"));
+    }
+
     [Fact]
     public void AChildWithNobodyOnThePickupList_CantBeReleasedFromTheTablet()
     {

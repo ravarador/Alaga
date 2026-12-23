@@ -177,14 +177,31 @@ public sealed record ClassroomRoom(
 /// <param name="RoomId">The child's own room, or null when none is set.</param>
 /// <param name="Pickup">The people linked to the child for pickup: who may, who isn't on the list, and who may not.</param>
 /// <param name="NoPhotos">The family hasn't agreed to photos being shared (Milestone 1.4, task 1).</param>
+/// <param name="Leaving">The parent's permissions to leave with nobody from the pickup list (Alberta plan, task 18); null in a copy made before that.</param>
 public sealed record ClassroomChild(
     Guid Id, string Name, Guid? RoomId, DateOnly DateOfBirth, IReadOnlyList<HealthBadge> Badges, string? PhotoUrl = null,
-    IReadOnlyList<PickupPerson>? Pickup = null, bool NoPhotos = false)
+    IReadOnlyList<PickupPerson>? Pickup = null, bool NoPhotos = false, IReadOnlyList<MayLeave>? Leaving = null)
 {
+    /// <summary>The parent's permission to leave for school, or on their own; null when there is none.</summary>
+    public MayLeave? MayLeaveFor(LeavingFor leavesFor) => Leaving?.FirstOrDefault(l => l.LeavesFor == leavesFor);
+
     public IReadOnlyList<PickupPerson> PickupList => Pickup ?? [];
 
     /// <summary>The names of anyone who must never be given the child, for the red flag.</summary>
     public IReadOnlyList<string> MayNotPickUp => PickupList.Where(p => p.Status == PickupStatus.MayNotPickUp).Select(p => p.Name).ToList();
+}
+
+/// <summary>
+/// A parent's permission for a child to leave with nobody from the pickup list (Alberta plan, task
+/// 18): for school, or on their own.
+/// </summary>
+/// <param name="At">The centre's local time: for school, about when they leave; on their own, the earliest they may.</param>
+/// <param name="How">What staff should know: which school and bus, or who walks with them.</param>
+/// <param name="AllowedBy">Who in the family allowed it, and how.</param>
+public sealed record MayLeave(LeavingFor LeavesFor, TimeOnly At, string? How, string AllowedBy)
+{
+    /// <summary>Whether the child may go at a local time. The time for school says about when, so it holds nobody back.</summary>
+    public bool Allows(TimeOnly local) => LeavesFor == LeavingFor.School || local >= At;
 }
 
 /// <summary>Whether a person may collect a child (Milestone 1.1's pickup list).</summary>
@@ -219,12 +236,14 @@ public sealed record ClassroomStaff(Guid Id, string Name, AdultKind Kind, bool I
 /// happened (phase-1 spike, section 2, rule 2).
 /// </summary>
 /// <param name="PickedUpBy">For a check-out, the contact the child was released to.</param>
+/// <param name="LeftFor">For a check-out with nobody from the pickup list, where the child went (Alberta plan, task 18).</param>
 public sealed record ClassroomEntry(
     Guid Id, AttendanceKind Kind, DateTimeOffset OccurredAtUtc,
-    Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null, string? Note = null, Guid? PickedUpBy = null)
+    Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null, string? Note = null, Guid? PickedUpBy = null,
+    LeavingFor? LeftFor = null)
 {
     public AttendanceRecord ToRecord(DateTimeOffset receivedAtUtc) =>
-        new(Id, Kind, OccurredAtUtc, receivedAtUtc, ChildId, StaffMemberId, RoomId);
+        new(Id, Kind, OccurredAtUtc, receivedAtUtc, ChildId, StaffMemberId, RoomId, LeftFor: LeftFor);
 }
 
 /// <summary>The store's answer: saved (now or before), or refused for a reason that sending again won't fix.</summary>

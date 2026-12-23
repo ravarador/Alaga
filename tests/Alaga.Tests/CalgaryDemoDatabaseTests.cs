@@ -5,6 +5,7 @@ using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Ratios;
 using Alaga.Web.Billing;
+using Alaga.Web.Children;
 using Alaga.Web.Claims;
 using Alaga.Web.Email;
 using Alaga.Web.Identity;
@@ -97,6 +98,11 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         Assert.InRange(reports, 15, 45);
         Assert.Equal(reports, await db.ReportSends.CountAsync(s => s.ChildId == Demo.Poppy.Id && s.IsScheduled && s.Date >= FirstOfLastMonth(made) && s.Date < made));
 
+        // Two children come before school and after it, and leave for school in between as their parents allowed (tasks 18 and 19).
+        var twice = await db.ChildSchedules.Where(s => s.OrganisationId == Demo.OrganisationId && s.MondayReturns != null).Select(s => s.ChildId).ToListAsync();
+        Assert.Equal(Demo.Children.Where(c => c.BeforeSchool).Select(c => c.Id).Order(), twice.Order());
+        Assert.Equal(Demo.Permissions.Select(p => p.Id).Order(), (await db.LeavingPermissions.Where(p => p.CentreId == Demo.CentreId).Select(p => p.Id).ToListAsync()).Order());
+
         // For last month's claim: the staff's wages, and a meeting its director added by hand.
         var wages = Demo.Wages.Select(w => w.Id).ToList();
         Assert.Equal(Demo.Wages.Count, await db.StaffWages.CountAsync(w => wages.Contains(w.Id)));
@@ -154,6 +160,48 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         var planned = (await db.StaffShifts.Where(s => s.CentreId == Demo.CentreId && s.Day > made && s.Day <= lastFriday).Select(s => s.Day).ToListAsync()).GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
         Assert.All(OpenDays(made.AddDays(1), lastFriday.AddDays(1)), d => Assert.Equal(Demo.Shifts.Count, planned.GetValueOrDefault(d)));
         Assert.False(await db.StaffShifts.AnyAsync(s => s.CentreId == Demo.CentreId && s.Day > lastFriday));
+        await transaction.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task ACentreFromBeforeSecondVisits_GetsThem_UnlessItsWeekHasChangedSince()
+    {
+        await using var services = await CreateServicesAsync(TimeProvider.System);
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        // As it was: the afternoon alone in the week recorded, and nothing about leaving. Rolled back below.
+        var days = Enum.GetNames<DayOfWeek>();
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE [ChildSchedules] DISABLE TRIGGER ALL; UPDATE [ChildSchedules] SET "
+            + string.Join(", ", days.Select(d => $"[{d}Arrives] = [{d}Returns], [{d}Leaves] = [{d}LeavesAgain], [{d}Returns] = NULL, [{d}LeavesAgain] = NULL"))
+            + " WHERE [OrganisationId] = {0} AND [MondayReturns] IS NOT NULL; ALTER TABLE [ChildSchedules] ENABLE TRIGGER ALL;"
+            + " ALTER TABLE [LeavingPermissions] DISABLE TRIGGER ALL; DELETE FROM [LeavingPermissions] WHERE [OrganisationId] = {0}; ALTER TABLE [LeavingPermissions] ENABLE TRIGGER ALL;",
+            Demo.OrganisationId);
+        // Someone has tried the form on Zainab's page since.
+        var own = new ChildSchedule
+        {
+            Id = Guid.NewGuid(), OrganisationId = Demo.OrganisationId, ChildId = Demo.Zainab.Id, StartsOn = CentreTime.DayAt(DateTimeOffset.UtcNow, Demo.TimeZoneId),
+            RecordedAtUtc = DateTimeOffset.UtcNow, RecordedByName = "Calgary Director",
+        };
+        own.Set(DayOfWeek.Monday, (new(15, 0), new(17, 0)));
+        db.ChildSchedules.Add(own);
+        await db.SaveChangesAsync();
+
+        for (var start = 0; start < 2; start++)
+        {
+            db.ChangeTracker.Clear();
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+        }
+
+        async Task<List<UsualWeekRow>> WeeksAsync(Demo.CalgaryChild child) =>
+            [.. (await db.ChildSchedules.AsNoTracking().Where(s => s.ChildId == child.Id).ToListAsync()).Select(ChildScheduleService.RowOf).OrderBy(w => w.RecordedAtUtc)];
+        var aidens = await WeeksAsync(Demo.Aiden);
+        Assert.Equal(
+            ["Monday to Friday, 3:15 PM to 5:20 PM", "Monday to Friday, 7:15 AM to 8:30 AM and 3:15 PM to 5:20 PM"],
+            aidens.Select(w => UsualWeekRules.Describe(w.Days)));
+        Assert.Equal(["Monday to Friday, 3:20 PM to 5:30 PM", "Monday, 3:00 PM to 5:00 PM"], (await WeeksAsync(Demo.Zainab)).Select(w => UsualWeekRules.Describe(w.Days)));
+        Assert.Equal(Demo.Permissions.Count, await db.LeavingPermissions.CountAsync(p => p.CentreId == Demo.CentreId));
         await transaction.RollbackAsync();
     }
 

@@ -49,6 +49,19 @@ public class AttendanceTests
     }
 
     [Fact]
+    public void ACheckOut_KeepsWhereTheChildWent_UntilTheyComeBack()
+    {
+        // Alberta plan, task 18: to school in the morning, and back after it.
+        var toSchool = Event(AttendanceKind.ChildCheckedOut, 80, Maya) with { LeftFor = LeavingFor.School };
+        AttendanceRecord[] morning = [Event(AttendanceKind.ChildCheckedIn, 0, Maya, room: BusyBees), toSchool];
+
+        Assert.Equal(new ChildPresence(ChildStatus.CheckedOut, null, Morning.AddMinutes(80), LeavingFor.School), AttendanceReplay.Replay(morning).Children[Maya]);
+        Assert.Equal(
+            new ChildPresence(ChildStatus.Present, BusyBees, Morning.AddMinutes(500)),
+            AttendanceReplay.Replay([.. morning, Event(AttendanceKind.ChildCheckedIn, 500, Maya, room: BusyBees)]).Children[Maya]);
+    }
+
+    [Fact]
     public void ALateEvent_FromAnOfflineTablet_LandsWhereItHappened()
     {
         // The check-out reached the server first; the check-in, made earlier offline, arrives later.

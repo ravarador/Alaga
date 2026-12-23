@@ -101,7 +101,7 @@ else
                                         {
                                             <li @key="child.Id" data-testid="attendance-child">
                                                 <a href="@($"/app/children/{child.Id}")">@child.Name</a>
-                                                <span class="muted">@StatusText(child, room)</span>
+                                                <span class="muted" data-testid="attendance-child-status">@today.StatusOf(child, room)</span>
                                             </li>
                                         }
                                     </ul>
@@ -198,16 +198,6 @@ else
     };
 
     private static string Count(int count, string one, string more) => string.Format(System.Globalization.CultureInfo.CurrentCulture, count == 1 ? one : more, count);
-
-    private string StatusText(ChildToday child, RoomToday room) => child.Where switch
-    {
-        Whereabouts.Here when child.RoomId == room.Id => L["Here since {0}", LocalTime(child.SinceUtc!.Value)],
-        Whereabouts.Here => L["In {0} since {1}", today!.Rooms.FirstOrDefault(r => r.Id == child.RoomId)?.Name ?? L["another room"], LocalTime(child.SinceUtc!.Value)],
-        Whereabouts.Absent => L["Absent today"],
-        Whereabouts.GoneHome => L["Gone home at {0}", LocalTime(child.SinceUtc!.Value)],
-        _ when child.DueAt is { } due => L["Not here yet, usually comes at {0}", Dates.Format(due, "h:mm tt")],
-        _ => L["Not here yet"],
-    };
 
     public void Dispose() => watch?.Dispose();
 }

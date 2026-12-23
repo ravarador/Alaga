@@ -5,6 +5,7 @@ using Alaga.Ratios;
 using Alaga.Shared.Children;
 using Alaga.Shared.Classroom;
 using Alaga.Web.Attendance;
+using Alaga.Web.Children;
 using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
 using Alaga.Web.Photos;
@@ -183,6 +184,43 @@ public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
 
         await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
         Assert.Equal(family.Ana.Id, (await db.AttendanceEvents.SingleAsync(e => e.Id == release.Id)).PickedUpByContactId);
+    }
+
+    [Fact]
+    public async Task WhatAParentAllowed_ReachesTheTablet_AndSoDoesItsEnd()
+    {
+        // Alberta plan, task 18: Maya goes to school from here. The office records it while the tablet is open.
+        var place = await SavedPlaceAsync("Classroom leaving");
+        var (_, _, grace) = await UnlockedAsync(place);
+        var changes = new ClassroomChanges();
+        var store = await StoreForAsync(grace, changes);
+        using var told = new SemaphoreSlim(0);
+        using var watching = store.WatchChanges(() =>
+        {
+            told.Release();
+            return Task.CompletedTask;
+        });
+        var person = SignedInDatabase.Person(place.Organisation.Id, Role.Director, place.Centre.Id, "Dana Director");
+        var director = new LeavingPermissionService(new SignedInDatabase(fixture, person), new CurrentUser { User = person }, TimeProvider.System, changes);
+        async Task<ClassroomChild> MayaAsync() => (await store.LoadDayAsync()).Children.Single(c => c.Id == place.Maya.Id);
+        Assert.Empty((await MayaAsync()).Leaving!);
+
+        Assert.Empty(await director.AllowAsync(place.Maya.Id, LeavingFor.School, new TimeOnly(8, 20), "On the yellow bus", "Ana Santos, by email"));
+        Assert.True(await told.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Empty(await director.AllowAsync(place.Maya.Id, LeavingFor.Home, new TimeOnly(7, 0), null, "Ana Santos, by email"));
+        Assert.True(await told.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(
+            [new MayLeave(LeavingFor.School, new TimeOnly(8, 20), "On the yellow bus", "Ana Santos, by email"), new MayLeave(LeavingFor.Home, new TimeOnly(7, 0), null, "Ana Santos, by email")],
+            (await MayaAsync()).Leaving);
+        Assert.Empty((await store.LoadDayAsync()).Children.Single(c => c.Id == place.Leo.Id).Leaving!);
+
+        await store.SaveAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, RecentTimes.MinutesAgo(2), ChildId: place.Maya.Id, RoomId: place.BusyBees.Id));
+        var left = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedOut, RecentTimes.MinutesAgo(1), ChildId: place.Maya.Id, LeftFor: LeavingFor.School);
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(left));
+        Assert.Equal(LeavingFor.School, new ClassroomState(await store.LoadDayAsync()).Day.Events.Single(e => e.Id == left.Id).LeftFor);
+
+        Assert.Empty(await director.EndAsync(place.Maya.Id, LeavingFor.Home, "Ana Santos, at the door"));
+        Assert.Equal([LeavingFor.School], (await MayaAsync()).Leaving!.Select(l => l.LeavesFor));
     }
 
     [Fact]

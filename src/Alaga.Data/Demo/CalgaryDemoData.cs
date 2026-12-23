@@ -34,7 +34,7 @@ public static class CalgaryDemoData
         new("parent@calgary.alaga.test", "Calgary Parent", Role.Parent, WholeOrganisation: false),
     ];
 
-    // Ids are fixed, so a row is added once: what it is, then its number. CalgaryDemoBilling goes on from 21, and from 8 for the days.
+    // Ids are fixed, so a row is added once: what it is, then its number. CalgaryDemoBilling has 21 to 26, and goes on from 8 for the days.
     internal static Guid Id(int what, int number) => new($"0a1a6a00-0000-4000-8001-{what:D4}{number:D8}");
 
     // Something on one day: the day, whose it is, and which of theirs that day.
@@ -65,7 +65,7 @@ public static class CalgaryDemoData
     /// <param name="Guardian">Their parent, and what they are to the child. The parent may pick the child up.</param>
     /// <param name="Emergency">Whom to call when no parent can be reached, so not a parent.</param>
     /// <param name="Days">The days they come; null for every weekday.</param>
-    /// <param name="BeforeSchool">They also come from 7:15 to 8:30, before school.</param>
+    /// <param name="BeforeSchool">They also come before school, from <see cref="BeforeSchoolFrom"/> to <see cref="BeforeSchoolUntil"/>.</param>
     public sealed record CalgaryChild(
         int Number, string FirstName, string LastName, int AgeInMonths, DemoData.DemoRoom Room, TimeOnly Arrives, TimeOnly Leaves,
         (string Name, string Is) Guardian, (string Name, string Is)? Emergency, IReadOnlyList<DayOfWeek>? Days = null, bool BeforeSchool = false)
@@ -81,7 +81,14 @@ public static class CalgaryDemoData
 
         public bool ComesOn(DayOfWeek day) =>
             Days?.Contains(day) ?? day is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
+
+        /// <summary>Their usual visits on a day they come, in order.</summary>
+        public IReadOnlyList<(TimeOnly From, TimeOnly Until)> Visits =>
+            BeforeSchool ? [(BeforeSchoolFrom, BeforeSchoolUntil), (Arrives, Leaves)] : [(Arrives, Leaves)];
     }
+
+    public static readonly TimeOnly BeforeSchoolFrom = new(7, 15);
+    public static readonly TimeOnly BeforeSchoolUntil = new(8, 30);
 
     /// <summary>The demo parent's child.</summary>
     public static readonly CalgaryChild Poppy = new(4, "Poppy", "Lindgren", 22, Foxes, new(8, 0), new(16, 30), ("Calgary Parent", "Mother"), ("Ingrid Lindgren", "Grandmother"));
@@ -185,6 +192,26 @@ public static class CalgaryDemoData
 
     /// <summary>The id of the usual week, immunization record or photo consent of a child.</summary>
     public static Guid UsualWeekId(CalgaryChild child) => Id(8, child.Number);
+
+    /// <summary>The usual week of a child who comes before school, for a demo made when a day could hold one visit only.</summary>
+    public static Guid UsualWeekWithBothVisitsId(CalgaryChild child) => Id(28, child.Number);
+
+    /// <summary>
+    /// What parents allowed (Alberta plan, task 18): Aiden and Zainab leave for school in the morning, and
+    /// Dylan may go home on his own.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoPermission> Permissions =
+    [
+        new(Aiden, LeavingFor.School, new(8, 25), "Ben walks him to the school next door"),
+        new(Zainab, LeavingFor.School, new(8, 25), "Ben walks her to the school next door"),
+        new(Dylan, LeavingFor.Home, new(17, 30), "Lives across the street; his mother watches from her door"),
+    ];
+
+    /// <summary>A parent's permission for a child to leave with nobody from the pickup list.</summary>
+    public sealed record DemoPermission(CalgaryChild Child, LeavingFor LeavesFor, TimeOnly LeavesAt, string How)
+    {
+        public Guid Id => CalgaryDemoData.Id(27, Child.Number);
+    }
 
     /// <summary>See <see cref="UsualWeekId"/>.</summary>
     public static Guid ImmunizationId(CalgaryChild child) => Id(9, child.Number);
@@ -362,7 +389,9 @@ public static class CalgaryDemoData
     }
 
     /// <summary>Something that happened at the door or in a room, at a local time.</summary>
-    public sealed record DemoEvent(Guid Id, AttendanceKind Kind, CalgaryChild? Child, CalgaryStaff? Staff, DemoData.DemoRoom? Room, TimeOnly At, string? Note = null);
+    /// <param name="LeftFor">For a child who left as their parent allowed (<see cref="Permissions"/>); the others go home with their parent.</param>
+    public sealed record DemoEvent(
+        Guid Id, AttendanceKind Kind, CalgaryChild? Child, CalgaryStaff? Staff, DemoData.DemoRoom? Room, TimeOnly At, string? Note = null, LeavingFor? LeftFor = null);
 
     /// <summary>A punch on the time clock, at a local time.</summary>
     public sealed record DemoPunch(Guid Id, CalgaryStaff Staff, TimePunchKind Kind, TimeOnly At);
@@ -409,13 +438,14 @@ public static class CalgaryDemoData
             }
             if (child.BeforeSchool)
             {
-                yield return new(DayId(2, day, child.Number, 1), AttendanceKind.ChildCheckedIn, child, null, child.Room, new TimeOnly(7, 15).AddMinutes(Minutes(day, child.Number + 1)));
-                yield return new(DayId(2, day, child.Number, 2), AttendanceKind.ChildCheckedOut, child, null, null, new TimeOnly(8, 30).AddMinutes(-Minutes(day, child.Number + 2)));
+                yield return new(DayId(2, day, child.Number, 1), AttendanceKind.ChildCheckedIn, child, null, child.Room, BeforeSchoolFrom.AddMinutes(Minutes(day, child.Number + 1)));
+                yield return new(DayId(2, day, child.Number, 2), AttendanceKind.ChildCheckedOut, child, null, null, BeforeSchoolUntil.AddMinutes(-Minutes(day, child.Number + 2)), LeftFor: LeavingFor.School);
             }
             yield return new(DayId(2, day, child.Number, 3), AttendanceKind.ChildCheckedIn, child, null, child.Room, child.Arrives.AddMinutes(Minutes(day, child.Number)));
             if (!(child == Kofi && IsKofisDay(day)))
             {
-                yield return new(DayId(2, day, child.Number, 4), AttendanceKind.ChildCheckedOut, child, null, null, child.Leaves.AddMinutes(-Minutes(day, child.Number + 3)));
+                yield return new(DayId(2, day, child.Number, 4), AttendanceKind.ChildCheckedOut, child, null, null, child.Leaves.AddMinutes(-Minutes(day, child.Number + 3)),
+                    LeftFor: child == Dylan ? LeavingFor.Home : null);
             }
         }
     }

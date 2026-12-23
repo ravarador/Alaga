@@ -1,8 +1,11 @@
+@using Alaga.Ratios
 @* Milestone 1.2, task 7: checking a child out. The pickup list shows with photos; the educator taps
    the person who has come. Someone on the list is released to; anyone else is not, and the panel
    says why in an alert. A person who must never be given the child, for example under a court
    order, is shown in red at the top before anyone is chosen. The server checks the list again, so
-   a release to someone who may not pick up is refused there too. *@
+   a release to someone who may not pick up is refused there too.
+   Alberta plan, task 18: a child whose parent allowed it can also leave for school, or on their own
+   from the time the parent set. The server checks that too. *@
 
 <section class="check-out" aria-label="@Words.Of("Check out {0}", Child.Name)" data-testid="check-out">
     <h3>@Words.Of("Check out {0}", Child.Name)</h3>
@@ -20,10 +23,34 @@
         <div class="@(alertIsBlock ? "pickup-alert blocked" : "pickup-alert")" role="alert" data-testid="pickup-alert">@alert</div>
     }
 
+    @if (Child.Leaving is { Count: > 0 } leaving)
+    {
+        <ul class="pickup-list">
+            @foreach (var permission in leaving)
+            {
+                <li class="pickup-person may" data-testid="may-leave">
+                    <div class="who">
+                        <span class="name" data-testid="may-leave-text">@LeavingWords.Allowed(permission.LeavesFor, permission.At)</span>
+                        @if (permission.How is { } how)
+                        {
+                            <span class="relationship" data-testid="may-leave-how">@how</span>
+                        }
+                        <span class="pickup-status">@Words.Of("Allowed by {0}", permission.AllowedBy)</span>
+                    </div>
+                    <button type="button" disabled="@(!permission.Allows(LocalNow))" aria-label="@RatioWords.Event(AttendanceKind.ChildCheckedOut, Child.Name, null, permission.LeavesFor)" @onclick="() => OnLeave.InvokeAsync(permission.LeavesFor)">
+                        @(permission.LeavesFor == LeavingFor.School ? Words.Of("Left for school") : Words.Of("Left on their own"))
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+
     @if (Child.PickupList.All(p => p.Status != PickupStatus.MayPickUp))
     {
         <p class="no-pickup" data-testid="no-pickup">
-            @Words.Of("No one is on {0}'s pickup list. Don't release {0} until a director or a guardian confirms who may.", Child.Name)
+            @(Child.Leaving is { Count: > 0 }
+                ? Words.Of("No one is on {0}'s pickup list, so don't give {0} to anyone until a director or a guardian confirms who may.", Child.Name)
+                : Words.Of("No one is on {0}'s pickup list. Don't release {0} until a director or a guardian confirms who may.", Child.Name))
         </p>
     }
 
@@ -65,7 +92,12 @@
 @code {
     [Parameter, EditorRequired] public ClassroomChild Child { get; set; } = null!;
 
+    /// <summary>The time at the centre: a child who may leave on their own may not go before the parent's time.</summary>
+    [Parameter] public TimeOnly LocalNow { get; set; }
+
     [Parameter] public EventCallback<PickupPerson> OnRelease { get; set; }
+
+    [Parameter] public EventCallback<LeavingFor> OnLeave { get; set; }
 
     [Parameter] public EventCallback OnCancel { get; set; }
 

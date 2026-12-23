@@ -1,0 +1,35 @@
+/* Alberta plan, task 18: a child leaving for school or on their own. */
+.permissions {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+    max-width: 44rem;
+}
+
+.permissions > li {
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+}
+
+.permissions p {
+    margin: 0.25rem 0;
+}
+
+.leaving-form {
+    display: grid;
+    gap: 0.4rem;
+    max-width: 28rem;
+}
+
+.radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+}
+
+.muted {
+    color: #59636e;
+    font-weight: normal;
+}

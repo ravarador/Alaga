@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
+using Alaga.Shared.Classroom;
 using Alaga.Shared.Reports;
 
 namespace Alaga.Web.Family;
@@ -46,9 +47,10 @@ public sealed record FamilyDose(Guid Id, DateTimeOffset GivenAtUtc, string Medic
 /// Names what the line shows. Nothing it shows is ever edited: a correction is a new entry, so a
 /// line with other words has another key, and a line with the same key can stay on the page as it is.
 /// </param>
+/// <param name="LeftFor">Where a child went who was checked out with nobody from their pickup list.</param>
 public sealed record FamilyMoment(
     string Key, FamilyMomentKind Kind, DateTimeOffset AtUtc,
-    ReportEntryRecord? Entry = null, FamilyDose? Dose = null, FamilyPhoto? Photo = null)
+    ReportEntryRecord? Entry = null, FamilyDose? Dose = null, FamilyPhoto? Photo = null, LeavingFor? LeftFor = null)
 {
     /// <summary>The line in words, with times in the centre's time zone.</summary>
     public string Text(TimeZoneInfo zone) => this switch
@@ -56,6 +58,8 @@ public sealed record FamilyMoment(
         { Entry: { } entry } => ReportWords.Describe(entry, zone),
         { Dose: { } dose } => Words.Of("Medication given: {0}, {1}.", dose.Medication, dose.Amount),
         { Photo: { } photo } => photo.Caption ?? Words.Of("Photo"),
+        { LeftFor: LeavingFor.School } => Words.Of("Left for school."),
+        { LeftFor: LeavingFor.Home } => Words.Of("Left on their own."),
         { Kind: FamilyMomentKind.CheckedOut } => Words.Of("Checked out."),
         _ => Words.Of("Checked in."),
     };
@@ -70,9 +74,10 @@ public sealed record FamilyMoment(
 /// </summary>
 /// <param name="Date">Today, at the centre.</param>
 /// <param name="SinceUtc">When the child came or left; null when they are neither here nor gone home.</param>
+/// <param name="LeftFor">Where a child went who left with nobody from their pickup list (Alberta plan, task 18).</param>
 public sealed record FamilyToday(
     Guid ChildId, Guid CentreId, DateOnly Date, TimeZoneInfo TimeZone,
-    FamilyTodayStatus Status, DateTimeOffset? SinceUtc, IReadOnlyList<FamilyMoment> Moments)
+    FamilyTodayStatus Status, DateTimeOffset? SinceUtc, IReadOnlyList<FamilyMoment> Moments, LeavingFor? LeftFor = null)
 {
     /// <summary>
     /// Tells two states of the day apart: the same as long as the page would show the same. A
@@ -84,6 +89,7 @@ public sealed record FamilyToday(
     public string StatusText => Status switch
     {
         FamilyTodayStatus.AtTheCentre => Words.Of("At the centre since {0}", ReportWords.Time(SinceUtc!.Value, TimeZone)),
+        FamilyTodayStatus.Left when LeftFor is not null => LeavingWords.LeftAt(LeftFor, ReportWords.Time(SinceUtc!.Value, TimeZone)),
         FamilyTodayStatus.Left => Words.Of("Left the centre at {0}", ReportWords.Time(SinceUtc!.Value, TimeZone)),
         FamilyTodayStatus.Absent => Words.Of("Marked absent today"),
         _ => Words.Of("Not checked in today"),
@@ -105,6 +111,7 @@ public sealed record FamilyToday(
         var moments = new List<FamilyMoment>();
         var status = FamilyTodayStatus.NotIn;
         DateTimeOffset? since = null;
+        LeavingFor? leftFor = null;
         // A line only when the child comes or goes: a room move, or a second tablet that checked the
         // same child in, isn't news to the family.
         foreach (var e in attendance.OrderBy(e => e.OccurredAtUtc).ThenBy(e => e.ReceivedAtUtc).ThenBy(e => e.Id))
@@ -116,8 +123,8 @@ public sealed record FamilyToday(
                     moments.Add(new FamilyMoment($"a-{e.Id:N}", FamilyMomentKind.CheckedIn, e.OccurredAtUtc));
                     break;
                 case AttendanceKind.ChildCheckedOut when status != FamilyTodayStatus.Left:
-                    (status, since) = (FamilyTodayStatus.Left, e.OccurredAtUtc);
-                    moments.Add(new FamilyMoment($"a-{e.Id:N}", FamilyMomentKind.CheckedOut, e.OccurredAtUtc));
+                    (status, since, leftFor) = (FamilyTodayStatus.Left, e.OccurredAtUtc, e.LeftFor);
+                    moments.Add(new FamilyMoment($"a-{e.Id:N}", FamilyMomentKind.CheckedOut, e.OccurredAtUtc, LeftFor: e.LeftFor));
                     break;
                 case AttendanceKind.ChildAbsent:
                     (status, since) = (FamilyTodayStatus.Absent, null);
@@ -131,7 +138,7 @@ public sealed record FamilyToday(
         // The sort is stable, so entries with the same time keep the report's order.
         var ordered = moments.OrderBy(m => m.AtUtc).ThenBy(m => m.Kind).ToList();
         ordered.Reverse();
-        return new FamilyToday(childId, centreId, date, zone, status, since, ordered);
+        return new FamilyToday(childId, centreId, date, zone, status, since, ordered, status == FamilyTodayStatus.Left ? leftFor : null);
     }
 
     private static string VersionOf(Guid centreId, DateOnly date, FamilyTodayStatus status, DateTimeOffset? since, IReadOnlyList<FamilyMoment> moments)

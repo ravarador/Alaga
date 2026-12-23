@@ -118,6 +118,38 @@ public class ChildScheduleDatabaseTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task AWeekWithTwoVisitsADay_IsKeptWhole_AndTheDatabaseRefusesOneOutOfOrder()
+    {
+        // Alberta plan, task 19: before school and after it.
+        var place = await SavedPlaceAsync("Usual week twice");
+        var (school, after, home) = (new TimeOnly(8, 45), new TimeOnly(15, 15), new TimeOnly(17, 30));
+        var days = Weekdays(Eight, school, DayOfWeek.Friday).ToDictionary(d => d.Key, d => d.Value.Comes ? d.Value with { Returns = after, LeavesAgain = home } : d.Value);
+        Assert.Equal(["On Tuesday, enter both times of the second visit, or neither."],
+            await Schedules(Director(place)).RecordAsync(place.Ava.Id, Today, new Dictionary<DayOfWeek, DayInput>(days) { [DayOfWeek.Tuesday] = new(true, Eight, school, after) }));
+        Assert.Empty(await Schedules(Director(place)).RecordAsync(place.Ava.Id, Today, days));
+
+        var week = (await Schedules(Director(place)).ForAsync(place.Ava.Id))!.Current!;
+        Assert.Equal("Monday to Thursday, 8:00 AM to 8:45 AM and 3:15 PM to 5:30 PM", UsualWeekRules.Describe(week.Days));
+        Assert.Equal(new ScheduleDay(DayOfWeek.Monday, Eight, school, after, home), week.On(DayOfWeek.Monday));
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
+        var audit = await db.AuditLog.SingleAsync(e => e.EntityType == "ChildSchedule");
+        Assert.Equal("Monday to Thursday, 8:00 AM to 8:45 AM and 3:15 PM to 5:30 PM", AuditWords.Describe(audit.EntityType, audit.Action, audit.Changes, "Ava Test").Details[0]);
+
+        // A second visit has both its times, after a first one.
+        foreach (var (leaves, returns, again) in new (TimeOnly?, TimeOnly?, TimeOnly?)[] { (school, after, null), (school, null, home), (school, home, after), (home, after, home), (null, after, home) })
+        {
+            await using var other = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
+            other.ChildSchedules.Add(new ChildSchedule
+            {
+                Id = Guid.NewGuid(), OrganisationId = place.Organisation.Id, ChildId = place.Ava.Id, StartsOn = Today, RecordedAtUtc = DateTimeOffset.UtcNow, RecordedByName = "Test",
+                TuesdayArrives = leaves is null ? null : Eight, TuesdayLeaves = leaves, TuesdayReturns = returns, TuesdayLeavesAgain = again,
+            });
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => other.SaveChangesAsync());
+            Assert.Contains("CK_ChildSchedules_TuesdayAgain", error.InnerException!.Message);
+        }
+    }
+
+    [Fact]
     public async Task AnotherOrganisation_SeesNoWeeks_AndCantRecordOneHere()
     {
         var place = await SavedPlaceAsync("Usual week guarded");

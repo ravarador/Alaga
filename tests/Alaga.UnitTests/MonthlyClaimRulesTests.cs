@@ -167,6 +167,9 @@ public class MonthlyClaimRulesTests
         Assert.Null(ClaimChildren.UsualMinutes([], November, November.AddDays(29)));
         // A week recorded later stands for the days before it too, as nothing older is on file.
         Assert.Equal(20 * 480, ClaimChildren.UsualMinutes([week with { StartsOn = new(2026, 11, 16) }], November, November.AddDays(29)));
+        // Two visits a day count without the time between them (task 19).
+        var twice = week with { Days = [.. week.Days.Select(d => d with { Leaves = new(9, 0), Returns = new(15, 30), LeavesAgain = new(17, 0) })] };
+        Assert.Equal(20 * 150, ClaimChildren.UsualMinutes([twice], November, November.AddDays(29)));
     }
 
     [Fact]

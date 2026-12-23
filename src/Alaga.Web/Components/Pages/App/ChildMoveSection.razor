@@ -34,7 +34,7 @@
         }
         else if (moves.Pending is null)
         {
-            <p class="muted" data-testid="move-none">@moves.ChildName has always been at @moves.CentreName.</p>
+            <p class="muted" data-testid="move-none">@L["{0} has always been at {1}.", moves.ChildName, moves.CentreName]</p>
         }
         @if (status is not null)
         {

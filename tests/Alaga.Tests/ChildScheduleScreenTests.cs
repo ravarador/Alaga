@@ -10,7 +10,8 @@ namespace Alaga.Tests;
 /// Milestone 3.4, task 1, in a real browser, in an organisation of its own: the director opens
 /// Ava's page, which has no usual week, ticks Monday to Thursday with times, and is told about a
 /// day ticked without times; once saved, the page reads the week. The Audit log names it. An
-/// educator of the centre reads the week and has no form.
+/// educator of the centre reads the week and has no form. Then Ava comes before school and after it:
+/// two visits a day (Alberta plan, task 19).
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class ChildScheduleScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -91,6 +92,31 @@ public class ChildScheduleScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await educator.GotoAsync(WebUrl($"/app/children/{avaId}"));
         await Assertions.Expect(educator.GetByTestId("usual-week-current")).ToHaveTextAsync("Monday to Thursday, 8:00 AM to 4:30 PM.");
         await Assertions.Expect(educator.GetByTestId("usual-week-form")).ToHaveCountAsync(0);
+
+        await page.GotoAsync(WebUrl($"/app/children/{avaId}"));
+        await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+        var twice = form.GetByLabel("Comes twice a day, before and after school");
+        await Assertions.Expect(form.GetByLabel("Monday: comes back")).ToHaveCountAsync(0);
+        await twice.CheckAsync();
+        foreach (var day in new[] { "Monday", "Tuesday", "Wednesday", "Thursday" })
+        {
+            await form.GetByLabel($"{day}: leaves", new() { Exact = true }).FillAsync("08:45");
+            await form.GetByLabel($"{day}: comes back").FillAsync("15:15");
+            await form.GetByLabel($"{day}: leaves again").FillAsync(day == "Wednesday" ? "" : "17:30");
+        }
+        await form.GetByRole(AriaRole.Button, new() { Name = "Save the usual week" }).ClickAsync();
+        await Assertions.Expect(form.GetByTestId("usual-week-problems")).ToHaveTextAsync("On Wednesday, enter both times of the second visit, or neither.");
+        await form.GetByLabel("Wednesday: leaves again").FillAsync("17:30");
+        await form.GetByRole(AriaRole.Button, new() { Name = "Save the usual week" }).ClickAsync();
+        await Assertions.Expect(section.GetByTestId("usual-week-current")).ToHaveTextAsync("Monday to Thursday, 8:00 AM to 8:45 AM and 3:15 PM to 5:30 PM.");
+        await Assertions.Expect(twice).ToBeCheckedAsync();
+        await Assertions.Expect(form.GetByLabel("Tuesday: comes back")).ToHaveValueAsync("15:15");
+
+        // Unticked, the second visit goes with its columns.
+        await twice.UncheckAsync();
+        await form.GetByRole(AriaRole.Button, new() { Name = "Save the usual week" }).ClickAsync();
+        await Assertions.Expect(section.GetByTestId("usual-week-current")).ToHaveTextAsync("Monday to Thursday, 8:00 AM to 8:45 AM.");
+        await Assertions.Expect(section.GetByTestId("usual-week-history")).ToContainTextAsync("Everything recorded (3)");
     }
 
     private static string Day(DateOnly day) => day.ToString("MMMM d, yyyy", CultureInfo.InvariantCulture);

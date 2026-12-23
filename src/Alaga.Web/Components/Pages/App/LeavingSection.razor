@@ -1,0 +1,170 @@
+@using Alaga.Data.Entities
+@using Alaga.Web.Children
+@inject LeavingPermissionService Permissions
+
+@* Alberta plan, task 18: whether the child may leave with nobody from the pickup list, for school or
+   on their own, as a parent allowed. Everyone who sees the child reads it; the centre's managers
+   record what a parent said, and when it ends. The classroom tablet offers what stands here. *@
+
+@if (leaving is { } shown && (shown.IsOffered || shown.History.Count > 0))
+{
+    <section aria-labelledby="leaving-heading" data-testid="child-leaving">
+        <h2 id="leaving-heading">@L["Leaving for school or on their own"]</h2>
+        @if (shown.Standing.Count == 0)
+        {
+            <p data-testid="leaving-none">@L["{0} leaves only with someone on their pickup list.", shown.ChildName]</p>
+        }
+        else
+        {
+            <ul class="permissions">
+                @foreach (var permission in shown.Standing)
+                {
+                    <li @key="permission.Id" data-testid="leaving-permission">
+                        <strong>@LeavingRules.Describe(permission)</strong>
+                        @if (permission.How is { } how)
+                        {
+                            <p>@how</p>
+                        }
+                        <p class="muted">@L["Allowed by {0}. Recorded {1} by {2}.", permission.GivenBy, When(permission, shown), permission.RecordedByName]</p>
+                        @if (shown.CanManage && ending == permission.LeavesFor)
+                        {
+                            <div class="leaving-form" data-testid="leaving-ending">
+                                <label for="leaving-ended-by">@L["Who in the family said it has ended, and how"]</label>
+                                <input id="leaving-ended-by" value="@endedBy" @onchange="e => endedBy = e.Value?.ToString()" maxlength="@LeavingPermission.MaxNameLength" autocomplete="off" disabled="@busy" />
+                                <div class="actions">
+                                    <button type="button" class="danger" @onclick="() => EndAsync(permission.LeavesFor)" disabled="@busy">@L["End it"]</button>
+                                    <button type="button" class="secondary" @onclick="() => ending = null" disabled="@busy">@L["Keep it"]</button>
+                                </div>
+                            </div>
+                        }
+                        else if (shown.CanManage)
+                        {
+                            <button type="button" class="secondary" @onclick="() => StartEnding(permission.LeavesFor)" disabled="@busy">@L["End this permission"]</button>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (shown.History.Count > shown.Standing.Count)
+        {
+            <details data-testid="leaving-history">
+                <summary>@L["Everything recorded ({0})", shown.History.Count]</summary>
+                <ul>
+                    @foreach (var row in shown.History)
+                    {
+                        <li @key="row.Id">@LeavingRules.Describe(row). @L["Said by {0}. Recorded {1} by {2}.", row.GivenBy, When(row, shown), row.RecordedByName]</li>
+                    }
+                </ul>
+            </details>
+        }
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="leaving-status">@status</p>
+        }
+        @if (problems.Count > 0)
+        {
+            <ul class="error" role="alert" data-testid="leaving-problems">
+                @foreach (var problem in problems)
+                {
+                    <li>@problem</li>
+                }
+            </ul>
+        }
+        @if (shown.CanManage)
+        {
+            <h3>@L["Record what a parent allowed"]</h3>
+            <div class="leaving-form" data-testid="leaving-form">
+                <div class="radios" role="radiogroup" aria-label="@L["How {0} leaves", shown.ChildName]">
+                    <label><input type="radio" name="leaving-for" checked="@(leavesFor == LeavingFor.School)" @onchange="() => leavesFor = LeavingFor.School" disabled="@busy" /> @L["For school"]</label>
+                    <label><input type="radio" name="leaving-for" checked="@(leavesFor == LeavingFor.Home)" @onchange="() => leavesFor = LeavingFor.Home" disabled="@busy" /> @L["On their own"]</label>
+                </div>
+                <label for="leaving-at">@(leavesFor == LeavingFor.School ? L["About when they leave"] : L["Not before"])</label>
+                <input id="leaving-at" type="time" value="@TimeText(leavesAt)" @onchange="e => leavesAt = ParseTime(e.Value)" disabled="@busy" />
+                <label for="leaving-how">@L["What staff should know"] <span class="muted">@L["(optional)"]</span></label>
+                <input id="leaving-how" value="@how" @onchange="e => how = e.Value?.ToString()" maxlength="@LeavingPermission.MaxHowLength" autocomplete="off"
+                       placeholder="@(leavesFor == LeavingFor.School ? L["Which school, and who goes with them"] : L["For example, only on Tuesdays"])" disabled="@busy" />
+                <label for="leaving-by">@L["Who in the family allowed it, and how"]</label>
+                <input id="leaving-by" value="@givenBy" @onchange="e => givenBy = e.Value?.ToString()" maxlength="@LeavingPermission.MaxNameLength" autocomplete="off"
+                       placeholder="@L["For example, Ana Santos, on the enrolment form"]" disabled="@busy" />
+                <div class="actions">
+                    <button type="button" @onclick="AllowAsync" disabled="@busy">@L["Record the permission"]</button>
+                </div>
+            </div>
+            <p class="muted">@L["Keep what the parent signed in {0}'s file. The classroom tablet then offers this at check-out.", shown.ChildName]</p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid ChildId { get; set; }
+
+    private ChildLeaving? leaving;
+    private LeavingFor leavesFor;
+    private TimeOnly? leavesAt;
+    private string? how;
+    private string? givenBy;
+    private LeavingFor? ending;
+    private string? endedBy;
+    private IReadOnlyList<string> problems = [];
+    private string? status;
+    private bool busy;
+
+    protected override async Task OnParametersSetAsync() => leaving = await Permissions.ForAsync(ChildId);
+
+    private void StartEnding(LeavingFor permission)
+    {
+        ending = permission;
+        endedBy = null;
+        problems = [];
+        status = null;
+    }
+
+    private Task AllowAsync() => SaveAsync(async () =>
+    {
+        problems = await Permissions.AllowAsync(ChildId, leavesFor, leavesAt, how, givenBy);
+        if (problems.Count == 0)
+        {
+            status = Words.Of("The permission is recorded.");
+            (leavesAt, how, givenBy) = (null, null, null);
+        }
+    });
+
+    private Task EndAsync(LeavingFor permission) => SaveAsync(async () =>
+    {
+        problems = await Permissions.EndAsync(ChildId, permission, endedBy);
+        if (problems.Count == 0)
+        {
+            status = Words.Of("The permission has ended.");
+            ending = null;
+        }
+    });
+
+    private async Task SaveAsync(Func<Task> save)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        status = null;
+        try
+        {
+            await save();
+            if (problems.Count == 0)
+            {
+                leaving = await Permissions.ForAsync(ChildId);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string When(LeavingRow row, ChildLeaving shown) => Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc, CentreTime.Zone(shown.TimeZoneId));
+
+    private static string TimeText(TimeOnly? time) => time?.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+    private static TimeOnly? ParseTime(object? value) =>
+        TimeOnly.TryParseExact(value?.ToString(), ["HH:mm", "HH:mm:ss"], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var time) ? time : null;
+}

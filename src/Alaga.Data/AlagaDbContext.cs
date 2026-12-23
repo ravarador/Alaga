@@ -96,6 +96,8 @@ public class AlagaDbContext(
 
     public DbSet<PhotoConsent> PhotoConsents => Set<PhotoConsent>();
 
+    public DbSet<LeavingPermission> LeavingPermissions => Set<LeavingPermission>();
+
     public DbSet<ImmunizationRecord> ImmunizationRecords => Set<ImmunizationRecord>();
 
     public DbSet<Observation> Observations => Set<Observation>();
@@ -708,9 +710,12 @@ public class AlagaDbContext(
                     " OR ([Kind] = 'Undone' AND [ChildId] IS NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NOT NULL)");
                 t.HasCheckConstraint("CK_AttendanceEvents_Note", "[Note] IS NULL OR [Kind] = 'ChildAbsent'");
                 t.HasCheckConstraint("CK_AttendanceEvents_PickedUpBy", "[PickedUpByContactId] IS NULL OR [Kind] = 'ChildCheckedOut'");
+                // A child leaves with someone, or without (Alberta plan, task 18): never both.
+                t.HasCheckConstraint("CK_AttendanceEvents_LeftFor", "[LeftFor] IS NULL OR ([Kind] = 'ChildCheckedOut' AND [PickedUpByContactId] IS NULL)");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.LeftFor).HasConversion<string>().HasMaxLength(20);
             entity.Property(e => e.Note).HasMaxLength(AttendanceEvent.MaxNoteLength);
             entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
 
@@ -1086,6 +1091,14 @@ public class AlagaDbContext(
                     "([SaturdayArrives] IS NULL AND [SaturdayLeaves] IS NULL) OR ([SaturdayArrives] IS NOT NULL AND [SaturdayLeaves] IS NOT NULL AND [SaturdayArrives] < [SaturdayLeaves])");
                 t.HasCheckConstraint("CK_ChildSchedules_Sunday",
                     "([SundayArrives] IS NULL AND [SundayLeaves] IS NULL) OR ([SundayArrives] IS NOT NULL AND [SundayLeaves] IS NOT NULL AND [SundayArrives] < [SundayLeaves])");
+                // The second visit of a day, for a child who also comes after school: not at all, or after the first.
+                foreach (var day in Enum.GetNames<DayOfWeek>())
+                {
+                    t.HasCheckConstraint($"CK_ChildSchedules_{day}Again",
+                        $"([{day}Returns] IS NULL AND [{day}LeavesAgain] IS NULL)"
+                        + $" OR ([{day}Leaves] IS NOT NULL AND [{day}Returns] IS NOT NULL AND [{day}LeavesAgain] IS NOT NULL"
+                        + $" AND [{day}Leaves] < [{day}Returns] AND [{day}Returns] < [{day}LeavesAgain])");
+                }
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.RecordedByName).HasMaxLength(ChildSchedule.MaxNameLength);
@@ -2232,6 +2245,45 @@ public class AlagaDbContext(
 
             // A child's answers, latest last.
             entity.HasIndex(e => new { e.ChildId, e.RecordedAtUtc });
+        });
+
+        modelBuilder.Entity<LeavingPermission>(entity =>
+        {
+            // Append-only: what a parent says next is a new row, so the history is kept (Alberta plan, task 18).
+            entity.ToTable("LeavingPermissions", t =>
+            {
+                t.HasTrigger("TR_LeavingPermissions_Stays");
+                t.HasCheckConstraint("CK_LeavingPermissions_GivenBy", "LEN([GivenBy]) > 0");
+                t.HasCheckConstraint("CK_LeavingPermissions_RecordedByName", "LEN([RecordedByName]) > 0");
+                // A permission has its time, and one that has ended says nothing else.
+                t.HasCheckConstraint("CK_LeavingPermissions_Shape",
+                    "([IsGiven] = 1 AND [LeavesAt] IS NOT NULL AND ([How] IS NULL OR LEN([How]) > 0)) OR ([IsGiven] = 0 AND [LeavesAt] IS NULL AND [How] IS NULL)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.LeavesFor).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.How).HasMaxLength(LeavingPermission.MaxHowLength);
+            entity.Property(e => e.GivenBy).HasMaxLength(LeavingPermission.MaxNameLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(LeavingPermission.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the child must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // What was said about a child at a centre, latest last.
+            entity.HasIndex(e => new { e.CentreId, e.ChildId, e.RecordedAtUtc });
         });
 
         modelBuilder.Entity<Photo>(entity =>

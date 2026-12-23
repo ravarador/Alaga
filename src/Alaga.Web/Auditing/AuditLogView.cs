@@ -460,14 +460,39 @@ public static class AuditWords
             }
             return (Words.Of("Immunization recorded: {0}", currentName ?? Words.Of("a child")), immunizationDetails);
         }
+        if (entityType == "LeavingPermission")
+        {
+            // Alberta plan, task 18: "Leaving without a pickup person: Zainab Osman", with what the
+            // parent allowed, or that it ended, and who said so.
+            var leavesFor = Enum.TryParse<Alaga.Ratios.LeavingFor>(Value(changes, "LeavesFor", "new"), out var goes) ? goes : Alaga.Ratios.LeavingFor.School;
+            var isGiven = Value(changes, "IsGiven", "new") == "true";
+            var leavesAt = TimeOnly.TryParse(Value(changes, "LeavesAt", "new"), System.Globalization.CultureInfo.InvariantCulture, out var leaves) ? leaves : (TimeOnly?)null;
+            var leavingDetails = new List<string>
+            {
+                Alaga.Web.Children.LeavingRules.Describe(new Alaga.Web.Children.LeavingRow(
+                    Guid.Empty, Guid.Empty, leavesFor, isGiven, leavesAt, null, "", default, "")),
+            };
+            if (Value(changes, "How", "new") is { } how)
+            {
+                leavingDetails.Add(Words.Of("What staff should know: {0}", how));
+            }
+            if (Value(changes, "GivenBy", "new") is { } saidBy)
+            {
+                leavingDetails.Add(Words.Of("Said by: {0}", saidBy));
+            }
+            return (isGiven
+                ? Words.Of("Leaving without a pickup person allowed: {0}", currentName ?? Words.Of("a child"))
+                : Words.Of("Leaving without a pickup person ended: {0}", currentName ?? Words.Of("a child")), leavingDetails);
+        }
         if (entityType == "ChildSchedule")
         {
             // Milestone 3.4, task 1: "Usual week recorded: Maya Santos", with the days and from when.
+            TimeOnly? Recorded(string field) =>
+                TimeOnly.TryParse(Value(changes, field, "new"), System.Globalization.CultureInfo.InvariantCulture, out var time) ? time : null;
             var days = Alaga.Web.Children.UsualWeekRules.Week
-                .Select(d => TimeOnly.TryParse(Value(changes, $"{d}Arrives", "new"), System.Globalization.CultureInfo.InvariantCulture, out var arrives)
-                    && TimeOnly.TryParse(Value(changes, $"{d}Leaves", "new"), System.Globalization.CultureInfo.InvariantCulture, out var leaves)
-                        ? new Alaga.Web.Children.ScheduleDay(d, arrives, leaves)
-                        : null)
+                .Select(d => Recorded($"{d}Arrives") is { } arrives && Recorded($"{d}Leaves") is { } leaves
+                    ? new Alaga.Web.Children.ScheduleDay(d, arrives, leaves, Recorded($"{d}Returns"), Recorded($"{d}LeavesAgain"))
+                    : null)
                 .OfType<Alaga.Web.Children.ScheduleDay>()
                 .ToList();
             var weekDetails = new List<string> { Alaga.Web.Children.UsualWeekRules.Describe(days) };
@@ -902,9 +927,12 @@ public static class AuditWords
         Dictionary<string, Dictionary<string, string?>> changes, string? person, TimeZoneInfo zone)
     {
         var kind = Enum.TryParse<Alaga.Ratios.AttendanceKind>(Value(changes, "Kind", "new"), out var k) ? k : (Alaga.Ratios.AttendanceKind?)null;
+        var leftFor = Enum.TryParse<Alaga.Ratios.LeavingFor>(Value(changes, "LeftFor", "new"), out var l) ? l : (Alaga.Ratios.LeavingFor?)null;
         var what = kind switch
         {
             Alaga.Ratios.AttendanceKind.ChildCheckedIn => Words.Of("[attendance log] checked in"),
+            Alaga.Ratios.AttendanceKind.ChildCheckedOut when leftFor == Alaga.Ratios.LeavingFor.School => Words.Of("[attendance log] left for school"),
+            Alaga.Ratios.AttendanceKind.ChildCheckedOut when leftFor == Alaga.Ratios.LeavingFor.Home => Words.Of("[attendance log] left on their own"),
             Alaga.Ratios.AttendanceKind.ChildCheckedOut => Words.Of("[attendance log] checked out"),
             Alaga.Ratios.AttendanceKind.ChildAbsent => Words.Of("[attendance log] marked absent"),
             Alaga.Ratios.AttendanceKind.ChildMoved => Words.Of("[attendance log] moved to another room"),
@@ -1698,7 +1726,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
-        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend" or "ImmunizationRecord" or "ObservationChild" or "ChildSchedule")
+        var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend" or "ImmunizationRecord" or "ObservationChild" or "ChildSchedule" or "LeavingPermission")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
             .ToList();
         // A change to an incident report records only what changed, so its child is the row's
@@ -1888,6 +1916,7 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 ?? await db.RoleAssignments.Where(r => r.Id == id).Select(r => r.CentreId).SingleOrDefaultAsync(cancellationToken),
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
             "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
+            "LeavingPermission" => AuditWords.CentreIn(entry.Changes),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "Incident" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),

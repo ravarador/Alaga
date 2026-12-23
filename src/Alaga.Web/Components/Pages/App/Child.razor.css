@@ -136,18 +136,35 @@
     font-weight: 700;
 }
 
-.notice {
+/* The usual week, moves and leaving are components of their own: inside .parts, these styles and the ones above reach them. */
+.notice,
+.parts ::deep .notice {
     padding: 0.6rem 0.8rem;
     border-radius: 6px;
     background: #dafbe1;
     color: #116329;
 }
 
-.error {
+.error,
+.parts ::deep .error {
     padding: 0.6rem 0.8rem;
     border-radius: 6px;
     background: #ffebe9;
     color: #a40e26;
+}
+
+.parts ::deep ul.error {
+    padding-left: 2rem;
+    max-width: 44rem;
+}
+
+.parts ::deep button.danger {
+    background: #a40e26;
+}
+
+.parts ::deep button:disabled {
+    opacity: 0.6;
+    cursor: default;
 }
 
 .heading {
@@ -259,4 +276,20 @@ button.link {
 .portfolio-month {
     margin: 1rem 0 0.25rem;
     font-size: 1rem;
+}
+
+/* On a phone each label goes above its field: beside it, the longer ones push the page past the screen. */
+@media (max-width: 45rem) {
+    ::deep form.grid,
+    .record-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    ::deep form.grid .validation-message,
+    ::deep form.grid .actions,
+    .record-form > p,
+    .record-form > ul,
+    .record-form > .actions {
+        grid-column: 1;
+    }
 }
