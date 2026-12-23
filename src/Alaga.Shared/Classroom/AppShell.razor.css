@@ -1,0 +1,7 @@
+/* Over the room, the notice of a wrong clock goes from edge to edge, under the bar with the name. */
+.tablet main > .warning {
+    max-width: none;
+    margin: 0;
+    padding-inline: 1.125rem;
+    border-radius: 0;
+}
