@@ -174,7 +174,7 @@ public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.Locator("#send-time")).ToHaveValueAsync("");
 
         await OpenAsync(page, "/app/menus");
-        var lunch = page.GetByTestId("menu-table").Locator("input").First;
+        var lunch = page.GetByTestId("menu-table").GetByRole(AriaRole.Textbox).First;
         await lunch.FillAsync("Lentil soup");
         await LeaveTheFieldAsync(page);
         await Assertions.Expect(page.GetByTestId("menu-unsaved")).ToBeVisibleAsync();

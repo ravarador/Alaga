@@ -273,6 +273,8 @@ public class FamilyTodayScreenTests(AspireAppFixture fixture) : IAsyncLifetime
 
         var otherTab = await phone.Context.NewPageAsync();
         await otherTab.GotoAsync(WebUrl("/app/family"));
+        // On a phone "Sign out" is behind their initials.
+        await otherTab.GetByRole(AriaRole.Button, new() { Name = "Test LiveSignedOut-parent" }).ClickAsync();
         await otherTab.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
         await otherTab.WaitForURLAsync(url => !url.Contains("/app"));
 

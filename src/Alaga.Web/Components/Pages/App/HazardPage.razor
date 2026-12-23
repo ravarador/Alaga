@@ -25,7 +25,7 @@ else if (detail is not null)
         @L["At {0}. Found {1}; recorded by {2}, {3}.", detail.CentreName, HazardRules.Day(detail.FoundOn), detail.RecordedByName, Alaga.Shared.DisplayTime.Format(detail.RecordedAtUtc, zone)]
         @if (detail.Removed)
         {
-            <strong data-testid="hazard-removed"> @L["Removed."]</strong>
+            <strong data-testid="hazard-removed">@(" " + L["Removed."])</strong>
         }
     </p>
 

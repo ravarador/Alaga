@@ -165,11 +165,11 @@ else
                                             <span data-testid="timesheets-punch-text">@text</span>
                                             @if (punch.Added)
                                             {
-                                                <span class="muted"> @L["(added)"]</span>
+                                                <span class="muted">@(" " + L["(added)"])</span>
                                             }
                                             @if (punch.Voided)
                                             {
-                                                <span class="muted"> @L["(voided)"]</span>
+                                                <span class="muted">@(" " + L["(voided)"])</span>
                                             }
                                             @if (punch.Note is { } note)
                                             {

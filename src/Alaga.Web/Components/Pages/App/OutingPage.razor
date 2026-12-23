@@ -31,7 +31,7 @@ else
             @ended
             @if (shown.ReplacedById is { } next)
             {
-                <a href="@OutingService.PathOf(next)" data-testid="outing-next">@L["See the one that took its place"]</a>
+                @(" ")<a href="@OutingService.PathOf(next)" data-testid="outing-next">@L["See the one that took its place"]</a>
             }
         </p>
     }

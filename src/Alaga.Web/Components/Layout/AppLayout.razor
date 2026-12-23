@@ -21,8 +21,9 @@
             <a class="product" href="/app"><Alaga.Shared.Layout.BrandMark />@Product.Name</a>
             <OrganisationSwitcher User="context.User" />
             @* On a phone the person's initials open the rest: a popover, like the menu. *@
-            <button type="button" class="me" popovertarget="account" aria-label="@AlagaClaims.DisplayNameOf(context.User)">
+            <button type="button" class="me" popovertarget="account">
                 <Avatar Name="@AlagaClaims.DisplayNameOf(context.User)" />
+                <span class="visually-hidden">@AlagaClaims.DisplayNameOf(context.User)</span>
             </button>
             <div id="account" class="account" popover="auto">
                 <LanguageSwitch />

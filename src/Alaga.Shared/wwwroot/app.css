@@ -871,8 +871,10 @@ main dd {
     min-width: 0;
 }
 
+/* minmax(0, 1fr) keeps a list as wide as the page: a wide table in one of its cards scrolls instead. */
 :where(.cards) {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     max-width: 48rem;
     margin: 0 0 1rem;
@@ -897,6 +899,7 @@ main dd {
 /* Days one under the other: when, and beside it what happens then. On a phone the one is over the other. */
 :where(.days) {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.625rem;
     max-width: none;
     margin: 0 0 1.25rem;
@@ -1031,6 +1034,7 @@ main dd {
 /* Numbered steps: the next one stands out, those done are ticked. */
 :where(.steps) {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
     max-width: 48rem;
     margin: 0 0 1rem;

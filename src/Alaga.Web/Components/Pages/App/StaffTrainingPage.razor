@@ -203,7 +203,7 @@ else
                             @L["Recorded {0} by {1}", Alaga.Shared.DisplayTime.Format(row.RecordedAtUtc, CentreTime.Zone(shown.TimeZoneId)), row.RecordedByName].
                             @if (row is { TakenBackAtUtc: { } at, TakenBackByName: { } by })
                             {
-                                <span data-testid="training-removed">@L["Removed {0} by {1}: it no longer counts.", Alaga.Shared.DisplayTime.Format(at, CentreTime.Zone(shown.TimeZoneId)), by]</span>
+                                @(" ")<span data-testid="training-removed">@L["Removed {0} by {1}: it no longer counts.", Alaga.Shared.DisplayTime.Format(at, CentreTime.Zone(shown.TimeZoneId)), by]</span>
                             }
                         </span>
                         @if (row.TakenBackAtUtc is null)

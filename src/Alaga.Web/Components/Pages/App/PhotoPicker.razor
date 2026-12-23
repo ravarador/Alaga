@@ -7,7 +7,7 @@
 <span class="photo-picker">
     <label class="choose" for="@Id">
         @(HasPhoto ? L["Change photo"] : L["Add a photo"])
-        <span class="visually-hidden"> @L["for {0}", Name]</span>
+        <span class="visually-hidden">@(" " + L["for {0}", Name])</span>
     </label>
     <InputFile id="@Id" class="visually-hidden" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" data-testid="photo-input" />
     @if (HasPhoto)

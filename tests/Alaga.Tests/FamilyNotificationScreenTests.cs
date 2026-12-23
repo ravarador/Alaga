@@ -124,7 +124,8 @@ public class FamilyNotificationScreenTests(AspireAppFixture fixture) : IAsyncLif
         var third = (await ReceivedAsync($"{name}-1", 3))[2];
         Assert.Equal("Closed on Monday", keys.Read(third.Body).GetProperty("notification").GetProperty("body").GetString());
 
-        // Signed out, this phone hears nothing more, and says so when they are back.
+        // Signed out, this phone hears nothing more, and says so when they are back. On a phone "Sign out" is behind their initials.
+        await phone.GetByRole(AriaRole.Button, new() { Name = "Test PushAll-parent" }).ClickAsync();
         await phone.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
         await phone.WaitForURLAsync(new Regex("/signin"));
         await SignInAsync(phone, place.ParentEmail);

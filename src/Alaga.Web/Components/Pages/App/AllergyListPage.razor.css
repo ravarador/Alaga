@@ -2,6 +2,12 @@
     background: var(--ok-bg);
 }
 
+.items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.4rem;
+}
+
 .no-hurry {
     background: var(--soft);
 }
