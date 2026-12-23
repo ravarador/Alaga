@@ -72,23 +72,33 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
                         SevereAllergy: true, MedicalNeed: true, "Allergy to peanuts, and asthma", "Hives", "1. Give the EpiPen Jr.\n2. Call 911.", "EpiPen Jr, in the red bag",
                         "Staff", "No nuts in the room", "Spacer with a mask", "Help before outdoor play", "The red bag comes along", "Dr. Lee", "She likes to carry the bag"),
                     new DateOnly(2027, 3, 31), new IndividualPlanAgreed(new DateOnly(2026, 12, 1), Now, "Ana Santos", "Mother", null), [staff.Id]),
+            ],
+            Calendar:
+            [
+                new CalendarEntry(
+                    Guid.NewGuid(), CalendarKind.ClosesEarly, new DateOnly(2026, 12, 4), new DateOnly(2026, 12, 4), "Storm", null, new TimeOnly(14, 0), "Roads are closed", [room.Id],
+                    IsUnplanned: true),
+                new CalendarEntry(Guid.NewGuid(), CalendarKind.Closed, new DateOnly(2026, 12, 11), new DateOnly(2026, 12, 11), "Staff training"),
             ]);
     }
 
     [Fact]
-    public void ADayKeptByAnOlderVersionOfTheApp_HasNoEmergencyRecordsOutingsOrPlans()
+    public void ADayKeptByAnOlderVersionOfTheApp_HasNoEmergencyRecordsOutingsPlansOrCalendar()
     {
-        // Alberta plan, task 8, and gaps in the plan, tasks 5 and 6: the room screen then shows no button for them until the next day is fetched.
+        // Alberta plan, task 8, and gaps in the plan, tasks 5 to 7: the room screen then shows nothing of them until the next day is fetched.
         var day = JsonSerializer.SerializeToNode(FullDay(), Json)!.AsObject();
         Assert.True(day.Remove("emergencyRecords"));
         Assert.True(day.Remove("outings"));
         Assert.True(day.Remove("plans"));
+        Assert.True(day.Remove("calendar"));
 
         var read = day.Deserialize<ClassroomDay>(Json)!;
 
         Assert.Null(read.EmergencyRecords);
         Assert.Empty(read.OutingsOf(read.Rooms[0].Id));
         Assert.Null(read.PlanOf(read.Children[0].Id));
+        Assert.Empty(read.CalendarLines());
+        Assert.Empty(read.ComingClosings(read.Rooms[0].Id));
     }
 
     [Fact]

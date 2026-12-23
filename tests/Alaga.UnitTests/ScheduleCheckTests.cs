@@ -90,6 +90,38 @@ public class ScheduleCheckTests
     }
 
     [Fact]
+    public void ADayInTheCalendar_ChangesWhoIsExpected()
+    {
+        // Gaps in the plan, task 7.
+        var children = Enumerable.Range(1, 6).Select(i => Toddler($"Toddler {i}", "10:00", "14:00")).ToList();
+        CentreCalendar Calendar(CalendarKind kind, TimeOnly? endsAt = null, CheckRoom? room = null) =>
+            new([new(Guid.NewGuid(), kind, Monday, Monday, "Why", EndsAt: endsAt, RoomIds: room is null ? null : [room.Id])]);
+        DayCheck Check(CentreCalendar? calendar, IReadOnlyList<CheckChild>? who = null) => ScheduleCheck.Check(Monday, SevenToSix, [Bees], who ?? children, [], Ontario, calendar);
+        static IEnumerable<int> Hours(DayCheck day) => day.Rooms.Single().Hours.Select(h => h.Children);
+
+        Assert.True(Check(null).Breaks);
+        // Nobody comes, so nobody has to be there.
+        var closed = Check(Calendar(CalendarKind.Closed));
+        Assert.All(Hours(closed), children => Assert.Equal(0, children));
+        Assert.False(closed.Breaks);
+        Assert.All(Hours(Check(Calendar(CalendarKind.Closed, room: Bees))), children => Assert.Equal(0, children));
+        Assert.Equal([0, 0, 0, 6, 6, 6, 6, 0, 0, 0, 0], Hours(Check(Calendar(CalendarKind.Closed, room: Steps))));
+        Assert.Equal([0, 0, 0, 6, 6, 0, 0, 0, 0, 0, 0], Hours(Check(Calendar(CalendarKind.ClosesEarly, new(12, 0)))));
+
+        // Without school, those who come before and after it are there in between too.
+        var aroundSchool = children.Select(c => c with
+        {
+            Weeks = [c.Weeks[0] with { Days = [.. c.Weeks[0].Days.Select(d => new ScheduleDay(d.Day, new(7, 0), new(9, 0), new(15, 0), new(17, 0)))] }],
+        }).ToList();
+        Assert.Equal([6, 6, 0, 0, 0, 0, 0, 0, 6, 6, 0], Hours(Check(Calendar(CalendarKind.Event), aroundSchool)));
+        Assert.Equal([6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 0], Hours(Check(Calendar(CalendarKind.NoSchool), aroundSchool)));
+
+        // A child whose family said they're away isn't named for a day nobody comes.
+        var away = children[0] with { Away = new HashSet<DateOnly> { Monday, Monday.AddDays(1) } };
+        Assert.Equal([Monday.AddDays(1)], away.AwayOn([Monday, Monday.AddDays(1)], Calendar(CalendarKind.Closed)));
+    }
+
+    [Fact]
     public void ChildrenNotStartedOrWithoutAWeek_AreNotCounted_AndAWeekendDayIsEmpty()
     {
         var noWeek = new CheckChild("No week", Bees.Id, Monday.AddMonths(-24), null, []);

@@ -224,6 +224,15 @@ public static class OutingWords
         return plan.Day is { } day ? Words.Of("{0}, {1}", plan.Place, Dates.Format(day, "dddd, MMMM d")) : plan.Place;
     }
 
+    /// <summary>"Calgary Zoo, 9:30 AM to 2:00 PM", where the day is said already, as in a calendar.</summary>
+    public static string PlaceAndTimes(OutingPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return plan is { LeavesAt: { } leaves, BackAt: { } back }
+            ? Words.Of("{0}, {1} to {2}", plan.Place, Dates.Format(leaves, "h:mm tt"), Dates.Format(back, "h:mm tt"))
+            : plan.Place;
+    }
+
     /// <summary>"Tuesday, January 5, 2027, 9:30 AM to 2:00 PM", or how often they go.</summary>
     public static string When(OutingPlan plan)
     {

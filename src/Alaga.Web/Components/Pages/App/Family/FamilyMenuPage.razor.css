@@ -30,6 +30,10 @@
     padding-left: 1.25rem;
 }
 
+.closed {
+    margin: 0.25rem 0 0;
+}
+
 .flagged {
     color: #9a4b00;
     font-weight: 600;

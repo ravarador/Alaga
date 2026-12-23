@@ -52,6 +52,7 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
 
         await SeedChildrenAsync(madeOn, today, now, cancellationToken);
         await SeedStaffAsync(madeOn, now, cancellationToken);
+        await SeedCalendarAsync(today, now, cancellationToken);
         await SeedProgramAsync(madeOn, now, At, cancellationToken);
         await SeedSafetyAsync(madeOn, today, At, cancellationToken);
         await SeedScheduleAsync(madeOn, today, now, cancellationToken);
@@ -293,9 +294,9 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
 
     /// <summary>
     /// The schedule from the first of last month, for the timesheets to compare with, to the end of next
-    /// week, and Joy's request for a day off. A week with a shift in it is left alone. A holiday ahead is
-    /// planned like any other weekday: Alaga doesn't know which days a centre is closed, so it would list
-    /// every room as short of staff on one.
+    /// week, and Joy's request for a day off. A week with a shift in it is left alone, and nobody works on a day
+    /// the calendar has the centre closed. A holiday ahead that isn't in the calendar is planned like any other
+    /// weekday, or the schedule would list every room as short of staff on it.
     /// </summary>
     private async Task SeedScheduleAsync(DateOnly madeOn, DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -303,13 +304,14 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         var last = CalgaryDemoData.Monday(today).AddDays(7);
         var planned = (await db.StaffShifts.Where(s => s.CentreId == Centre && s.Day >= first).Select(s => s.Day).Distinct().ToListAsync(cancellationToken))
             .Select(CalgaryDemoData.Monday).ToHashSet();
+        var closed = await ClosedDaysAsync(first, cancellationToken);
         for (var monday = first; monday <= last; monday = monday.AddDays(7))
         {
             if (planned.Contains(monday))
             {
                 continue;
             }
-            foreach (var day in Enumerable.Range(0, 7).Select(monday.AddDays).Where(d => d >= today || CalgaryDemoData.IsOpen(d)))
+            foreach (var day in Enumerable.Range(0, 7).Select(monday.AddDays).Where(d => (d >= today || CalgaryDemoData.IsOpen(d)) && !closed.Contains(d)))
             {
                 db.StaffShifts.AddRange(CalgaryDemoData.PlannedOn(day, madeOn).Select(p => new StaffShift
                 {
@@ -342,6 +344,7 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         var attended = await db.AttendanceEvents.Where(e => e.CentreId == Centre && e.OccurredAtUtc >= from).Select(e => e.OccurredAtUtc).ToListAsync(cancellationToken);
         var punched = await db.TimePunches.Where(p => p.CentreId == Centre && p.AtUtc >= from).Select(p => p.AtUtc).ToListAsync(cancellationToken);
         var used = attended.Concat(punched).Select(t => CentreTime.DayAt(t, CalgaryDemoData.TimeZoneId)).ToHashSet();
+        used.UnionWith(await ClosedDaysAsync(first, cancellationToken));
         for (var day = first; day < today; day = day.AddDays(1))
         {
             if (used.Contains(day))
@@ -523,6 +526,41 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         }
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// The calendar's days, when nothing in it is to come, not even something taken out (gaps in the plan, task
+    /// 7). Families know of them, but not yet of the day without school, which the director still has to tell them.
+    /// </summary>
+    private async Task SeedCalendarAsync(DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (await db.CalendarDays.AnyAsync(d => d.CentreId == Centre && d.LastDay >= today, cancellationToken))
+        {
+            return;
+        }
+        foreach (var entry in CalgaryDemoData.Calendar(today))
+        {
+            var day = DemoData.CalendarDayOf(entry, Organisation, Centre, now, Director);
+            day.Rooms.AddRange((entry.RoomIds ?? []).Select(room => new CalendarDayRoom
+            {
+                Id = CalgaryDemoData.CalendarRoomId(entry), OrganisationId = Organisation, CentreId = Centre, CalendarDayId = day.Id, RoomId = room,
+            }));
+            if (entry.Kind != CalendarKind.NoSchool)
+            {
+                day.Tell(now);
+            }
+            db.CalendarDays.Add(day);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>The days from one on that the calendar has the whole centre closed.</summary>
+    private async Task<HashSet<DateOnly>> ClosedDaysAsync(DateOnly from, CancellationToken cancellationToken) =>
+        (await db.CalendarDays.AsNoTracking()
+            .Where(d => d.CentreId == Centre && d.Kind == CalendarKind.Closed && d.RemovedAtUtc == null && d.LastDay >= from && d.Rooms.Count == 0)
+            .Select(d => new { d.FirstDay, d.LastDay })
+            .ToListAsync(cancellationToken))
+        .SelectMany(d => Enumerable.Range(0, d.LastDay.DayNumber - d.FirstDay.DayNumber + 1).Select(d.FirstDay.AddDays))
+        .ToHashSet();
 
     /// <summary>
     /// Anika's plan, with her mother's agreement and who read it, when she never had one: a plan that somebody

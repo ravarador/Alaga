@@ -89,7 +89,10 @@ else
                                 <th scope="col">@L["Staff member"]</th>
                                 @foreach (var day in week.Days)
                                 {
-                                    <th scope="col" class="@(day == week.Today ? "today" : null)">@PlannerRules.Day(day)</th>
+                                    <th scope="col" class="@(day == week.Today ? "today" : null)">
+                                        @PlannerRules.Day(day)
+                                        <CalendarNotes Calendar="week.Calendar" Day="day" Rooms="week.Rooms.Select(r => (r.Id, r.Name)).ToList()" />
+                                    </th>
                                 }
                                 <th scope="col">@L["Hours"]</th>
                             </tr>
@@ -550,10 +553,14 @@ else
             status = copied switch
             {
                 null => Words.Of(ScheduleService.CentreNotFound),
-                0 => Words.Of("Nothing to copy: the week before has no shifts for days still to come that aren't planned already."),
-                1 => Words.Of("Copied 1 shift from the week before."),
-                _ => Words.Of("Copied {0} shifts from the week before.", copied),
+                { Count: 0 } => Words.Of("Nothing to copy: the week before has no shifts for days still to come that aren't planned already."),
+                { Count: 1 } => Words.Of("Copied 1 shift from the week before."),
+                _ => Words.Of("Copied {0} shifts from the week before.", copied.Count),
             };
+            if (copied is { ClosedDays.Count: > 0 })
+            {
+                status += " " + Words.Of("None for a day the centre is closed: {0}.", string.Join("; ", copied.ClosedDays.Select(PlannerRules.Day)));
+            }
             await LoadWeekAsync();
         }
         finally

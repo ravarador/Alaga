@@ -65,6 +65,16 @@ else
         }
     </nav>
 
+    @* Gaps in the plan, task 7: what makes today different, and the next days that are. *@
+    @foreach (var line in state.Day.CalendarLines(room.Id))
+    {
+        <p class="calendar-today" data-testid="room-calendar">@line</p>
+    }
+    @if (state.Day.ComingClosings(room.Id) is { Count: > 0 } coming)
+    {
+        <p class="calendar-coming" data-testid="room-calendar-coming">@Words.Of("Coming up: {0}", string.Join("; ", coming))</p>
+    }
+
     @if (state.Day.EmergencyRecords is not null)
     {
         @* Alberta plan, task 8: what staff take outside. It is in the day the tablet already holds, so it needs no connection. *@

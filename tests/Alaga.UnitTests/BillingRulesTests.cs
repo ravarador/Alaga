@@ -197,7 +197,26 @@ public class BillingRulesTests
         var bill = ChildBills.Make(Child(week: Week(10, DayOfWeek.Friday)), Prices, January);
 
         Assert.Equal(180m, bill.Total);
-        Assert.Equal(["Their usual hours come to 40.00 h without the general holidays and 50.00 h with them. This is the fee without them: charge by the same hours as on the monthly claim."], bill.Notes);
+        Assert.Equal(["Their usual hours come to 40.00 h without the time the centre is closed, general holidays included, and 50.00 h with it. This is the fee without it: charge by the same hours as on the monthly claim."], bill.Notes);
+    }
+
+    [Fact]
+    public void ADayTheCentreIsClosed_LeavesTheHours_AsOnTheClaim()
+    {
+        // Gaps in the plan, task 7. 20 weekdays of 5 hours are 100, without New Year's Day.
+        var room = Guid.NewGuid();
+        CentreCalendar Closed(bool isUnplanned = false, params Guid[] rooms) =>
+            new([new(Guid.NewGuid(), CalendarKind.Closed, new(2027, 1, 15), new(2027, 1, 15), "Staff training", RoomIds: rooms, IsUnplanned: isUnplanned)]);
+        ChildBill With(CentreCalendar? calendar) => ChildBills.Make(Child(week: Week(5, Weekdays)) with { Calendar = calendar, RoomId = room }, Prices, January);
+
+        Assert.Equal((100 * 60, 326.25m), (With(null).UsualMinutes, With(null).Total));
+        var trained = With(Closed());
+        Assert.Equal((95 * 60, 230m), (trained.UsualMinutes, trained.Total));
+        Assert.Equal(["Their usual hours come to 95.00 h without the time the centre is closed, general holidays included, and 105.00 h with it. This is the fee without it: charge by the same hours as on the monthly claim."], trained.Notes);
+        Assert.Equal(95 * 60, With(Closed(rooms: room)).UsualMinutes);
+        // Another room's, and a closing nobody saw coming, change nothing.
+        Assert.Equal(100 * 60, With(Closed(rooms: Guid.NewGuid())).UsualMinutes);
+        Assert.Equal(100 * 60, With(Closed(isUnplanned: true)).UsualMinutes);
     }
 
     [Fact]

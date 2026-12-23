@@ -85,6 +85,10 @@ public class LocalizationTests
                 Alaga.Web.IndividualPlans.IndividualPlanService.NotFound,
                 Alaga.Web.IndividualPlans.IndividualPlanService.NotAllowed,
                 Alaga.Web.IndividualPlans.IndividualPlanService.ChangedMeanwhile,
+                // Gaps in the plan, task 7: why a day wasn't put in the calendar, changed or taken out.
+                Alaga.Web.CentreCalendars.CalendarService.NotAllowed,
+                Alaga.Web.CentreCalendars.CalendarService.NotFound,
+                Alaga.Web.CentreCalendars.CalendarService.ChangedMeanwhile,
                 Alaga.Web.App.AppEndpoints.UnknownTablet,
                 Alaga.Web.App.AppEndpoints.WrongPassword,
                 Alaga.Web.Schedule.TimeOffService.Locked,
@@ -158,7 +162,11 @@ public class LocalizationTests
             // Milestone 4.4, task 4: kept in English in the database, translated as shown.
             .Concat(Alaga.Web.Safety.SeriousOccurrenceRules.Categories.SelectMany(Alaga.Web.Safety.SeriousOccurrenceRules.Subcategories))
             .Concat(Enumerable.Range(2026, 10).SelectMany(year => Alaga.Web.Safety.OntarioBusinessDays.Holidays(year).Values).Distinct())
-            .Concat(Enumerable.Range(2026, 10).SelectMany(year => Alaga.Web.Safety.AlbertaWorkingDays.Holidays(year).Values).Distinct());
+            .Concat(Enumerable.Range(2026, 10).SelectMany(year => Alaga.Web.Safety.AlbertaWorkingDays.Holidays(year).Values).Distinct())
+            // Gaps in the plan, task 7: the holidays a director can put in the calendar, kept in English and shown in the reader's language.
+            .Concat(Enumerable.Range(2026, 10)
+                .SelectMany(year => new[] { Alaga.Data.Entities.Provinces.Ontario, Alaga.Data.Entities.Provinces.Alberta }.SelectMany(p => Alaga.Web.CentreCalendars.HolidayList.Of(p, year)))
+                .Select(h => h.Name).Distinct());
         var missing = keys.Where(k => !French.ContainsKey(k)).ToList();
         Assert.True(missing.Count == 0, "No French for:\n" + string.Join("\n", missing));
     }

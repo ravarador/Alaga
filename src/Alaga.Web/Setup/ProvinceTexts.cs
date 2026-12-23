@@ -65,6 +65,29 @@ public static class ProvinceTexts
     };
 
     /// <summary>
+    /// What a province asks about a centre's closed days, or null when Alaga knows of nothing. The sources
+    /// are in <see cref="Alaga.Ratios.CalendarRules"/>.
+    /// </summary>
+    public static string? ClosedDays(string province) => province switch
+    {
+        Provinces.Ontario => Words.Of("Ontario asks that your parent handbook names the holidays you observe (O. Reg. 137/15, s. 45)."),
+        Provinces.Alberta => Words.Of("Alberta gives the monthly advance on the Affordability Grant only when the centre has no planned closure that month (Funding Guide, June 2026)."),
+        _ => null,
+    };
+
+    /// <summary>
+    /// What else a closing nobody saw coming can ask for, or null. Alberta: an "unexpected program closure"
+    /// must be reported (Child Care Licensing Handbook, September 2025). Ontario: an unplanned disruption that
+    /// puts children at risk is a serious occurrence (<see cref="Alaga.Web.Safety.SeriousOccurrenceRules"/>).
+    /// </summary>
+    public static string? UnplannedClosing(string province) => province switch
+    {
+        Provinces.Ontario => Words.Of("If it put the children at risk, it is a serious occurrence too: report it under Safety."),
+        Provinces.Alberta => Words.Of("In Alberta an unexpected closure is a reportable incident: record it under Safety as well."),
+        _ => null,
+    };
+
+    /// <summary>
     /// Why a child has an individualized plan, with the province's rule when there is one. The sources are in
     /// <see cref="Alaga.Ratios.IndividualPlanRules"/>.
     /// </summary>

@@ -3,6 +3,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Shared.Children;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Children;
 using Alaga.Web.Family;
 using Alaga.Web.Identity;
@@ -27,7 +28,9 @@ public sealed record MenuMonthView(
 }
 
 /// <summary>A published month as a family sees it: their centre's meals, and the ones that may go against their own children's alerts.</summary>
-public sealed record FamilyMenuMonth(string CentreName, DateOnly Month, IReadOnlyList<MenuCell> Meals, IReadOnlyList<MenuConflictRow> Conflicts)
+/// <param name="Closed">Why the centre is closed on days it is, for all of their children (gaps in the plan, task 7): no meal is shown then.</param>
+public sealed record FamilyMenuMonth(
+    string CentreName, DateOnly Month, IReadOnlyList<MenuCell> Meals, IReadOnlyList<MenuConflictRow> Conflicts, IReadOnlyDictionary<DateOnly, string> Closed)
 {
     public string MonthText => MenuMonths.MonthText(Month);
 }
@@ -138,11 +141,23 @@ public sealed class MenuMonths(IDbContextFactory<AlagaDbContext> dbFactory, Curr
                 {
                     continue;
                 }
-                var meals = await MealsAsync(db, centre.Id, month, cancellationToken);
-                result.Add(new FamilyMenuMonth(centre.Name, month, meals, await ConflictsAsync(db, centre.Id, meals, mine, cancellationToken)));
+                var closed = await ClosedAsync(db, centre.Id, month, [.. links.Where(l => l.Child.CentreId == centre.Id).Select(l => l.Child.RoomId)], cancellationToken);
+                var meals = (await MealsAsync(db, centre.Id, month, cancellationToken)).Where(m => !closed.ContainsKey(m.Date)).ToList();
+                result.Add(new FamilyMenuMonth(centre.Name, month, meals, await ConflictsAsync(db, centre.Id, meals, mine, cancellationToken), closed));
             }
         }
         return result;
+    }
+
+    /// <summary>The days of a month on which every one of some children's rooms is closed, with why.</summary>
+    private static async Task<IReadOnlyDictionary<DateOnly, string>> ClosedAsync(
+        AlagaDbContext db, Guid centreId, DateOnly month, IReadOnlyList<Guid?> roomIds, CancellationToken cancellationToken)
+    {
+        var last = month.AddMonths(1).AddDays(-1);
+        var calendar = await CalendarService.OfAsync(db, centreId, month, last, cancellationToken);
+        return Enumerable.Range(0, last.Day).Select(month.AddDays)
+            .Where(day => roomIds.All(room => calendar.IsClosed(day, room)))
+            .ToDictionary(day => day, day => CalendarWords.What(calendar.Closing(day, roomIds[0])!));
     }
 
     private static async Task<IReadOnlyList<MenuCell>> MealsAsync(AlagaDbContext db, Guid centreId, DateOnly month, CancellationToken cancellationToken)

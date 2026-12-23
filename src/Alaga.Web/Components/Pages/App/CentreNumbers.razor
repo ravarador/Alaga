@@ -1,5 +1,6 @@
 @implements IDisposable
 @using Alaga.Web.Attendance
+@using Alaga.Web.CentreCalendars
 @using Alaga.Web.Classroom
 @inject CentreTodayService Days
 @inject ClassroomChanges Changes
@@ -15,6 +16,11 @@
 }
 else
 {
+    @* Gaps in the plan, task 7. *@
+    @foreach (var line in today.Calendar)
+    {
+        <p class="calendar" data-testid="centre-calendar"><a href="@CalendarService.PathFor(CentreId)">@line</a></p>
+    }
     <ul class="numbers" data-testid="centre-numbers">
         <li>
             <a href="@CentreTodayService.PathFor(CentreId)" data-testid="number-children">@today.InText</a>

@@ -248,6 +248,12 @@ public class AlagaDbContext(
 
     public DbSet<IndividualPlanReading> IndividualPlanReadings => Set<IndividualPlanReading>();
 
+    /// <summary>A centre's closed days, early closings, days without school and events (gaps in the plan, task 7).</summary>
+    public DbSet<CalendarDay> CalendarDays => Set<CalendarDay>();
+
+    /// <summary>The rooms a day in the calendar is about, when it isn't about the whole centre.</summary>
+    public DbSet<CalendarDayRoom> CalendarDayRooms => Set<CalendarDayRoom>();
+
     /// <summary>Who this context's saves are recorded as in the audit log.</summary>
     public IAuditActor AuditActor { get; } = auditActor ?? FixedAuditActor.Unknown;
 
@@ -2727,6 +2733,80 @@ public class AlagaDbContext(
                 .HasPrincipalKey(s => new { s.OrganisationId, s.Id })
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(e => new { e.PlanId, e.StaffMemberId }).IsUnique();
+        });
+
+        modelBuilder.Entity<CalendarDay>(entity =>
+        {
+            entity.ToTable("CalendarDays", t =>
+            {
+                t.HasCheckConstraint("CK_CalendarDays_Days", "[LastDay] >= [FirstDay]");
+                // Only an early closing and an event have times, and only a closing can be one nobody saw coming.
+                t.HasCheckConstraint("CK_CalendarDays_Shape",
+                    "([Kind] = 'Closed' AND [StartsAt] IS NULL AND [EndsAt] IS NULL)" +
+                    " OR ([Kind] = 'ClosesEarly' AND [StartsAt] IS NULL AND [EndsAt] IS NOT NULL)" +
+                    " OR ([Kind] = 'NoSchool' AND [StartsAt] IS NULL AND [EndsAt] IS NULL AND [IsUnplanned] = 0)" +
+                    " OR ([Kind] = 'Event' AND ([EndsAt] IS NULL OR ([StartsAt] IS NOT NULL AND [EndsAt] > [StartsAt])) AND [IsUnplanned] = 0)");
+                t.HasCheckConstraint("CK_CalendarDays_Words", "LEN([Title]) > 0 AND ([Note] IS NULL OR LEN([Note]) > 0)");
+                t.HasCheckConstraint("CK_CalendarDays_CreatedByName", "LEN([CreatedByName]) > 0");
+                t.HasCheckConstraint("CK_CalendarDays_Changed",
+                    "([ChangedAtUtc] IS NULL AND [ChangedByName] IS NULL) OR ([ChangedAtUtc] IS NOT NULL AND [ChangedByName] IS NOT NULL AND LEN([ChangedByName]) > 0)");
+                t.HasCheckConstraint("CK_CalendarDays_Removed",
+                    "([RemovedAtUtc] IS NULL AND [RemovedByName] IS NULL) OR ([RemovedAtUtc] IS NOT NULL AND [RemovedByName] IS NOT NULL AND LEN([RemovedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Title).HasMaxLength(CalendarRules.MaxTitleLength);
+            entity.Property(e => e.Note).HasMaxLength(CalendarRules.MaxNoteLength);
+            entity.Property(e => e.CreatedByName).HasMaxLength(CalendarRules.MaxNameLength);
+            entity.Property(e => e.ChangedByName).HasMaxLength(CalendarRules.MaxNameLength);
+            entity.Property(e => e.RemovedByName).HasMaxLength(CalendarRules.MaxNameLength);
+            // Two directors at once: only one of them changes it, takes it out or tells the families.
+            entity.Property(e => e.ChangedAtUtc).IsConcurrencyToken();
+            entity.Property(e => e.ToldAtUtc).IsConcurrencyToken();
+            entity.Property(e => e.RemovedAtUtc).IsConcurrencyToken();
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // What a centre has from a day on.
+            entity.HasIndex(e => new { e.CentreId, e.LastDay });
+        });
+
+        modelBuilder.Entity<CalendarDayRoom>(entity =>
+        {
+            entity.ToTable("CalendarDayRooms");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The day and the room must be the same centre's, and the centre the organisation's.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<CalendarDay>()
+                .WithMany(d => d.Rooms)
+                .HasForeignKey(e => new { e.CentreId, e.CalendarDayId })
+                .HasPrincipalKey(d => new { d.CentreId, d.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Room>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.CalendarDayId, e.RoomId }).IsUnique();
         });
 
         modelBuilder.Entity<LeavingPermission>(entity =>

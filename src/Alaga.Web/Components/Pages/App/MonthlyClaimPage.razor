@@ -96,6 +96,21 @@ else
             {
                 <p class="to-check" data-testid="claim-no-hours">@L["The centre's opening hours aren't set, so Alaga can't leave out time worked outside them. The owner sets them under Organisation."]</p>
             }
+            @* Gaps in the plan, task 7. *@
+            @if (sheet.Closings.Count > 0)
+            {
+                <p data-testid="claim-closings">@L["By the calendar, the centre was closed at these times, so nobody is expected then:"]</p>
+                <ul>
+                    @foreach (var closing in sheet.Closings)
+                    {
+                        <li data-testid="claim-closing">@closing</li>
+                    }
+                </ul>
+            }
+            @if (sheet.ClosedUnplanned)
+            {
+                <p class="to-check" data-testid="claim-closed-unplanned">@L["If it had to close for an evacuation or a public health order, the Affordability Grant can still be claimed on the registered hours, for up to six weeks. The Child Care Claims Unit says how: {0}.", ClaimCalendar.ClaimsUnitPhone]</p>
+            }
             @if (checks.Count == 0)
             {
                 <p data-testid="claim-nothing-to-check">@L["Alaga found nothing to check."]</p>

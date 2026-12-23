@@ -5,6 +5,7 @@ using Alaga.Ratios;
 using Alaga.Ratios.Localization;
 using Alaga.Web.Attendance;
 using Alaga.Web.Billing;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Schedule;
@@ -67,9 +68,11 @@ public sealed class ClaimService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
                 .ToListAsync(cancellationToken))
             .ToLookup(h => h.ChildId ?? h.StaffMemberId!.Value, h => new ClaimAdjustment(h.Id, h.Kind, h.Minutes, h.Reason, h.RecordedAtUtc, h.RecordedByName));
 
-        var children = await ChildrenAsync(db, centreId, first, last, today, zone, attendance, byHand, cancellationToken);
+        // With the month before, which the usual hours are compared with.
+        var calendar = await CalendarService.OfAsync(db, centreId, first.AddMonths(-1), last.AddDays(1), cancellationToken);
+        var children = await ChildrenAsync(db, centreId, first, last, today, zone, attendance, byHand, calendar, cancellationToken);
         var opening = new ClaimOpening(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours,
-            ClaimChildren.Holidays(first.AddDays(-1), last.AddDays(1)), attendance.DaysWithChildren(zone));
+            ClaimChildren.Holidays(first.AddDays(-1), last.AddDays(1)), attendance.DaysWithChildren(zone), calendar);
         var staff = await StaffAsync(db, [.. sheet.Staff.Select(s => s.Id)], first, last, cancellationToken);
         var inRooms = attendance.InRooms
             .Where(r => TimesheetRules.LocalDay(r.FromUtc, zone) is var day && day >= first && day <= last)
@@ -78,11 +81,17 @@ public sealed class ClaimService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             .Select(s => (Line: ClaimEducators.Line(staff[s.Id], s.Days, [.. inRooms[s.Id]], [.. byHand[s.Id]], opening, first, today, zone),
                 WasHere: s.WorkedMinutes > 0 || inRooms[s.Id].Any() || staff[s.Id].Level is not null))
             .ToList();
+        var closings = calendar.Entries
+            .Where(e => e.Kind is CalendarKind.Closed or CalendarKind.ClosesEarly && e.FirstDay <= last && e.LastDay >= first)
+            .ToList();
+        var rooms = await db.Rooms.AsNoTracking().Where(r => r.CentreId == centreId).OrderBy(r => r.Name).Select(r => new { r.Id, r.Name }).ToListAsync(cancellationToken);
         return new ClaimSheet(
             centre.Id, centre.Name, centre.TimeZoneId, first, today, opening.HasHours, centre.RemindersOff, children,
             [.. lines.Where(l => l.Line.WhyNot is null).Select(l => l.Line)],
             [.. lines.Where(l => l.Line.WhyNot is not null && l.WasHere).Select(l => l.Line)],
-            await SentAsync(db, centreId, first, cancellationToken));
+            await SentAsync(db, centreId, first, cancellationToken),
+            [.. closings.Select(e => CalendarWords.WithRooms(CalendarWords.Line(e, first), e, rooms.Select(r => (r.Id, r.Name))))],
+            closings.Any(e => e is { IsUnplanned: true, IsForWholeCentre: true }));
     }
 
     /// <summary>Records an educator's wage from a day. Nothing when saved; otherwise what is wrong.</summary>
@@ -313,7 +322,7 @@ public sealed class ClaimService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
     /// </summary>
     private static async Task<IReadOnlyList<ClaimChild>> ChildrenAsync(
         AlagaDbContext db, Guid centreId, DateOnly first, DateOnly last, DateOnly today, TimeZoneInfo zone,
-        ClaimAttendance attendance, ILookup<Guid, ClaimAdjustment> byHand, CancellationToken cancellationToken)
+        ClaimAttendance attendance, ILookup<Guid, ClaimAdjustment> byHand, CentreCalendar calendar, CancellationToken cancellationToken)
     {
         var stays = attendance.Stays.Where(s => s.Day >= first && s.Day <= last).ToLookup(s => s.ChildId);
         var absences = attendance.Absences.Where(a => a.Day >= first && a.Day <= last).ToLookup(a => a.ChildId, a => a.Day);
@@ -343,20 +352,22 @@ public sealed class ClaimService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             // Whoever first came to this centre by a move after the month wasn't here in it.
             var cameLater = movedIn is null && theirs.Count > 0 && theirs[0].FromCentreId != centreId;
             var goesBy = child.PreferredName?.Trim();
+            // The room they were checked in to that month, as a child may have moved up since.
+            var mainRoom = attendance.MainRooms.TryGetValue(child.Id, out var room) ? room : (Guid?)null;
             var facts = new ClaimChildFacts(
                 child.Id, $"{child.FirstName} {child.LastName}",
                 string.IsNullOrEmpty(goesBy) || string.Equals(goesBy, child.FirstName, StringComparison.CurrentCultureIgnoreCase) ? null : goesBy, child.DateOfBirth,
-                // The room they were checked in to that month, as a child may have moved up since.
-                ProgramOf(attendance.MainRooms.TryGetValue(child.Id, out var room) ? room : null) ?? ProgramOf(child.RoomId),
+                ProgramOf(mainRoom) ?? ProgramOf(child.RoomId),
                 movedIn ?? child.StartDate, BillingData.Earlier(movedOut?.AddDays(-1), leaving.TryGetValue(child.Id, out var leaves) ? leaves : null),
-                weeks.GetValueOrDefault(child.Id) ?? []);
+                weeks.GetValueOrDefault(child.Id) ?? [], mainRoom ?? child.RoomId);
             var isHere = !cameLater && (facts.FirstDay is null || facts.FirstDay <= last) && (facts.LastDay is null || facts.LastDay >= first)
                 && (child.CentreId == centreId || movedOut is not null);
             if (isHere || stays[child.Id].Any() || byHand[child.Id].Any())
             {
                 var upTo = BillingData.Earlier(facts.LastDay, today < last ? today : last) ?? last;
-                var away = ClaimChildren.AwayDays([.. notices[child.Id]], facts.Weeks, facts.FirstDay is { } started && started > first ? started : first, upTo);
-                lines.Add(ClaimChildren.Line(facts, [.. stays[child.Id]], absences[child.Id].Concat(away).ToHashSet(), [.. byHand[child.Id]], first, today, zone));
+                var away = ClaimChildren.AwayDays(
+                    [.. notices[child.Id]], facts.Weeks, facts.FirstDay is { } started && started > first ? started : first, upTo, calendar, facts.RoomId);
+                lines.Add(ClaimChildren.Line(facts, [.. stays[child.Id]], absences[child.Id].Concat(away).ToHashSet(), [.. byHand[child.Id]], first, today, zone, calendar));
             }
         }
         return [.. lines.OrderBy(c => c.Program is null).ThenBy(c => c.Program).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)];

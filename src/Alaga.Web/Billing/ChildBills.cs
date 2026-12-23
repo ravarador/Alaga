@@ -40,9 +40,12 @@ public sealed record SubsidyRow(Guid Id, DateOnly FirstMonth, DateOnly LastMonth
 /// <param name="Billing">What was recorded about their billing and applies that month, if anything.</param>
 /// <param name="Payer">Who pays: the person recorded, or the guardian Alaga picks. Null when there is nobody, or the person recorded was taken off the child's record since.</param>
 /// <param name="IsHere">Whether they are at the centre at all that month.</param>
+/// <param name="Calendar">The centre's calendar for the month: the hours are counted without the time it is closed, as on the claim (gaps in the plan, task 7).</param>
+/// <param name="RoomId">Their room, for that.</param>
 public sealed record BilledChild(
     Guid Id, string Name, CareProgram? Program, DateOnly? FirstDay, DateOnly? LastDay, IReadOnlyList<UsualWeekRow> Weeks,
-    BillingRow? Billing, PayerRow? Payer, IReadOnlyList<ServiceRow> Services, IReadOnlyList<SubsidyRow> Subsidies, bool IsHere = true);
+    BillingRow? Billing, PayerRow? Payer, IReadOnlyList<ServiceRow> Services, IReadOnlyList<SubsidyRow> Subsidies, bool IsHere = true,
+    CentreCalendar? Calendar = null, Guid? RoomId = null);
 
 /// <summary>A line of a child's bill. An amount below zero comes off it.</summary>
 /// <param name="Fee">The kind of fee, for care or a service.</param>
@@ -97,8 +100,8 @@ public sealed record ChildBill(
 /// guide has no fee for out-of-school care of school-age children, which is the centre's own too; the
 /// subsidy comes off that one. Optional services are charged only to a family that chose them, each on its
 /// own line. What the province pays comes last.
-/// UNVERIFIED (docs/STATUS.md): the guide doesn't say whether general holidays count in the hours, and here
-/// they don't, as on the claim; nor whether a preschool's services count towards the $100 the grant pays,
+/// UNVERIFIED (docs/STATUS.md): the guide doesn't say whether general holidays, and other days the centre is
+/// closed, count in the hours, and here they don't, as on the claim; nor whether a preschool's services count towards the $100 the grant pays,
 /// and here they do; nor what the subsidy may come off, which here is the care fee and never a service.
 /// </summary>
 public static class ChildBills
@@ -120,7 +123,9 @@ public static class ChildBills
         ArgumentNullException.ThrowIfNull(child);
         ArgumentNullException.ThrowIfNull(prices);
         var (from, to) = Here(child, month);
-        var usual = ClaimChildren.HasBands(child.Program) && from <= to ? ClaimChildren.UsualMinutes(child.Weeks, from, to) : null;
+        var usual = ClaimChildren.HasBands(child.Program) && from <= to
+            ? ClaimChildren.UsualMinutes(child.Weeks, from, to, ClaimChildren.ClosedTimes(child.Calendar, from, to), child.RoomId)
+            : null;
         var bill = new ChildBill(child.Id, child.Name, child.Program, usual, null, [], child.Payer, null, [], []);
         if (!child.IsHere)
         {
@@ -265,10 +270,10 @@ public static class ChildBills
             {
                 return;
             }
-            if (ClaimChildren.UsualMinutes(child.Weeks, from, to, withHolidays: true) is { } withHolidays && ClaimChildren.BandOf(withHolidays) != ClaimChildren.BandOf(minutes))
+            if (ClaimChildren.UsualMinutes(child.Weeks, from, to, CentreCalendar.Empty) is { } allTheTime && ClaimChildren.BandOf(allTheTime) != ClaimChildren.BandOf(minutes))
             {
-                notes.Add(Words.Of("Their usual hours come to {0} without the general holidays and {1} with them. This is the fee without them: charge by the same hours as on the monthly claim.",
-                    ClaimCalendar.Hours(minutes), ClaimCalendar.Hours(withHolidays)));
+                notes.Add(Words.Of("Their usual hours come to {0} without the time the centre is closed, general holidays included, and {1} with it. This is the fee without it: charge by the same hours as on the monthly claim.",
+                    ClaimCalendar.Hours(minutes), ClaimCalendar.Hours(allTheTime)));
             }
             else if (isPart)
             {

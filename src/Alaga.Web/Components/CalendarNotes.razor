@@ -1,0 +1,24 @@
+@* Gaps in the plan, task 7: what the centre's calendar has for a day, under the day's name on the pages
+   that plan it: the staff schedule, the planner and the menus. With a room, what is about that room;
+   without one, all of it, naming the rooms of what isn't about the whole centre. *@
+
+@foreach (var entry in Entries)
+{
+    <span class="calendar-note @(entry.Kind == CalendarKind.Event ? "" : "changes")" data-testid="calendar-note">@TextOf(entry)</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public CentreCalendar Calendar { get; set; } = CentreCalendar.Empty;
+
+    [Parameter, EditorRequired] public DateOnly Day { get; set; }
+
+    [Parameter] public Guid? RoomId { get; set; }
+
+    /// <summary>The centre's rooms, to name those a day is about; not needed with a <see cref="RoomId"/>.</summary>
+    [Parameter] public IReadOnlyList<(Guid Id, string Name)> Rooms { get; set; } = [];
+
+    private IEnumerable<CalendarEntry> Entries => Calendar.Entries.Where(e => e.IsOn(Day) && (RoomId is null || e.IsAbout(RoomId)));
+
+    private string TextOf(CalendarEntry entry) =>
+        RoomId is null ? CalendarWords.WithRooms(CalendarWords.What(entry), entry, Rooms) : CalendarWords.What(entry);
+}

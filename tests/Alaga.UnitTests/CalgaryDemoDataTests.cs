@@ -362,7 +362,7 @@ public class CalgaryDemoDataTests
 
         var staff = Demo.Staff.Select(Educator).ToList();
         return new ClaimSheet(Demo.CentreId, Demo.CentreName, Demo.TimeZoneId, month, madeOn, opening.HasHours, false, [.. Demo.Children.Select(Child)],
-            [.. staff.Where(s => s.WhyNot is null)], [.. staff.Where(s => s.WhyNot is not null)], []);
+            [.. staff.Where(s => s.WhyNot is null)], [.. staff.Where(s => s.WhyNot is not null)], [], [], false);
     }
 
     [Fact]
@@ -400,6 +400,35 @@ public class CalgaryDemoDataTests
         Assert.Equal(12, Demo.Children.Count(c => library.Rooms.Any(r => r.Room == c.Room)));
         Assert.Equal((7, 1), (library.Consents.Count(c => c.MayGo), library.Consents.Count(c => !c.MayGo)));
         Assert.DoesNotContain(library.Consents, c => c.Child == Demo.Poppy);
+    }
+
+    [Theory]
+    [InlineData("2026-12-22")]
+    [InlineData("2026-12-23")]
+    [InlineData("2026-12-04")]
+    [InlineData("2027-02-27")]
+    public void ItsCalendar_HasNothingThisWeekOrNext_SoTheDemosDaysStayAsTheyAre(string addedOn)
+    {
+        // Gaps in the plan, task 7.
+        var today = DateOnly.ParseExact(addedOn, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var (entries, isOpen) in new (IReadOnlyList<CalendarEntry>, Func<DateOnly, bool>)[]
+        {
+            (Demo.Calendar(today), Demo.IsOpen), (DemoData.Calendar(today), d => d.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)),
+        })
+        {
+            Assert.Equal(entries.Count, entries.Select(e => e.Id).Distinct().Count());
+            Assert.All(entries, e =>
+            {
+                var input = new CalendarInput(e.Kind, e.FirstDay, e.LastDay, e.Title, e.StartsAt, e.EndsAt, e.Note, e.IsUnplanned);
+                Assert.Equal(input, CalendarRules.Tidy(input));
+                Assert.Null(CalendarRules.Check(input, today, DemoData.OpensAt, DemoData.ClosesAt));
+                Assert.True(isOpen(e.FirstDay), $"{e.FirstDay}");
+                Assert.True(e.Kind == CalendarKind.Event ? e.FirstDay >= today.AddDays(14) : e.FirstDay >= today.AddDays(21) && e.FirstDay.DayOfWeek == DayOfWeek.Friday, $"{e.FirstDay}");
+            });
+            Assert.Single(entries, e => e.Kind == CalendarKind.Closed);
+        }
+        Assert.Equal([CalendarKind.Event, CalendarKind.Closed, CalendarKind.NoSchool], Demo.Calendar(today).Select(e => e.Kind));
+        Assert.Equal([Demo.HomeworkClub.Id], Demo.Calendar(today)[2].RoomIds);
     }
 
     [Fact]

@@ -19,8 +19,12 @@ public sealed record CheckChild(
     string Name, Guid? RoomId, DateOnly DateOfBirth, DateOnly? StartDate, IReadOnlyList<UsualWeekRow> Weeks, IReadOnlySet<DateOnly>? Away = null)
 {
     /// <summary>The days, of some, they would come but for their family saying they're away.</summary>
-    public IReadOnlyList<DateOnly> AwayOn(IEnumerable<DateOnly> days) =>
-        [.. days.Where(d => Away?.Contains(d) == true && (StartDate is null || StartDate <= d) && UsualWeekRules.InForce(Weeks, d)?.On(d.DayOfWeek) is not null)];
+    public IReadOnlyList<DateOnly> AwayOn(IEnumerable<DateOnly> days, CentreCalendar? calendar = null) =>
+        [.. days.Where(d => Away?.Contains(d) == true && TimesOn(d, calendar) is not null)];
+
+    /// <summary>When they come on a day, whatever their family said: null when their usual week or the centre's calendar has them away, or it isn't known.</summary>
+    internal ScheduleDay? TimesOn(DateOnly day, CentreCalendar? calendar) =>
+        !(StartDate > day) && UsualWeekRules.InForce(Weeks, day) is { } week ? UsualWeekRules.On(week, day, calendar ?? CentreCalendar.Empty, RoomId) : null;
 }
 
 /// <summary>
@@ -128,9 +132,10 @@ public static class ScheduleCheck
     /// <summary>How often within an hour the check looks.</summary>
     public const int StepMinutes = 15;
 
+    /// <param name="calendar">The centre's closed days, early closings and days without school, which change when children come (gaps in the plan, task 7).</param>
     public static DayCheck Check(
         DateOnly day, ProgramDay programDay, IReadOnlyList<CheckRoom> rooms, IReadOnlyList<CheckChild> children,
-        IReadOnlyList<CheckShift> shifts, GuardRules rules)
+        IReadOnlyList<CheckShift> shifts, GuardRules rules, CentreCalendar? calendar = null)
     {
         ArgumentNullException.ThrowIfNull(programDay);
         ArgumentNullException.ThrowIfNull(rooms);
@@ -139,9 +144,9 @@ public static class ScheduleCheck
         ArgumentNullException.ThrowIfNull(rules);
         var (opens, closes) = Hours(programDay);
         var expected = children
-            .Where(c => (c.StartDate is null || c.StartDate <= day) && c.Away?.Contains(day) != true)
-            .Select(c => (Child: c, Week: UsualWeekRules.InForce(c.Weeks, day)))
-            .Where(x => x.Week is not null)
+            .Where(c => c.Away?.Contains(day) != true)
+            .Select(c => (Child: c, Times: c.TimesOn(day, calendar)))
+            .Where(x => x.Times is not null)
             .ToList();
         var today = shifts.Where(s => s.Day == day).ToList();
         var sizes = rooms.Select(r => (r.AgeGroup, r.LicensedCapacity)).ToList();
@@ -161,7 +166,7 @@ public static class ScheduleCheck
                 foreach (var at in Points(from, to))
                 {
                     var here = expected
-                        .Where(x => x.Child.RoomId == room.Id && UsualWeekRules.ExpectedAt(x.Week!, day, at))
+                        .Where(x => x.Child.RoomId == room.Id && UsualWeekRules.ExpectedAt(x.Times, at))
                         .Select(x => new ChildInRoom(x.Child.Name, ClassroomState.AgeInMonths(x.Child.DateOfBirth, day)))
                         .ToList();
                     var adults = today
@@ -194,7 +199,7 @@ public static class ScheduleCheck
             (int Children, int Adults, int Required) most = (0, int.MaxValue, 0);
             foreach (var at in Points(from, to))
             {
-                var present = expected.Where(x => x.Child.RoomId is not null && UsualWeekRules.ExpectedAt(x.Week!, day, at)).ToList();
+                var present = expected.Where(x => x.Child.RoomId is not null && UsualWeekRules.ExpectedAt(x.Times, at)).ToList();
                 var infants = present.Count(x => infantRooms.Contains(x.Child.RoomId!.Value));
                 var parentsCount = present.All(x => parentRooms.Contains(x.Child.RoomId!.Value));
                 var adults = RatioGuard.AdultsOnPremises(today.Where(s => s.Covers(day, at)).Select(s => (s.CountsAs, s.IsAdult)), parentsCount, rules);
@@ -217,7 +222,7 @@ public static class ScheduleCheck
     /// </summary>
     private static List<StaffingDayCheck> Staffing(
         DateOnly day, TimeOnly opens, TimeOnly closes, IReadOnlyList<CheckRoom> rooms,
-        IReadOnlyList<(CheckChild Child, UsualWeekRow? Week)> expected, IReadOnlyList<CheckShift> today, GuardRules rules)
+        IReadOnlyList<(CheckChild Child, ScheduleDay? Times)> expected, IReadOnlyList<CheckShift> today, GuardRules rules)
     {
         var programOf = rooms.ToDictionary(r => r.Id, r => AgeGroups.ProgramOf(r.AgeGroup));
         var ruleOf = rooms.ToDictionary(r => r.Id, r => rules.For(r.AgeGroup));
@@ -230,7 +235,7 @@ public static class ScheduleCheck
         // Everyone at the centre at a moment: the children expected, by program, and the people on shift.
         (Dictionary<CareProgram, int> Children, List<CheckShift> Shifts) Now(TimeOnly at) =>
             (expected
-                .Where(x => x.Child.RoomId is { } room && programOf.GetValueOrDefault(room) is not null && UsualWeekRules.ExpectedAt(x.Week!, day, at))
+                .Where(x => x.Child.RoomId is { } room && programOf.GetValueOrDefault(room) is not null && UsualWeekRules.ExpectedAt(x.Times, at))
                 .GroupBy(x => programOf[x.Child.RoomId!.Value]!.Value)
                 .ToDictionary(g => g.Key, g => g.Count()),
              today.Where(s => s.Covers(day, at)).ToList());

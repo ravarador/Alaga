@@ -3,6 +3,7 @@ using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
 using Alaga.Shared.Classroom;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Children;
 using Alaga.Web.Classroom;
 using Alaga.Web.Email;
@@ -94,12 +95,14 @@ public sealed class AttendanceNoticeService(
             .ToListAsync(cancellationToken);
         var mine = rows.Where(r => me is not null && r.RecordedByUserId == me && r.Heard == HeardBy.FamilyPage).Select(r => r.Id).ToHashSet();
         var presence = await PresenceAsync(db, link.Child.CentreId, childId, today, zone, cancellationToken);
-        var isOver = presence is { Status: ChildStatus.CheckedOut, LeftFor: not LeavingFor.School } || (!centre.IsOpen24Hours && now >= centre.ClosesAt);
+        var calendar = await CalendarService.OfAsync(db, centre.Id, today, today.AddDays(CalendarRules.MaxDays + 7), cancellationToken);
+        var closesAt = calendar.ClosesEarlyAt(today, link.Child.RoomId) ?? (centre.IsOpen24Hours ? null : centre.ClosesAt);
+        var isOver = presence is { Status: ChildStatus.CheckedOut, LeftFor: not LeavingFor.School } || now >= closesAt;
         var weeks = await ChildScheduleService.AllAsync(db, [childId], cancellationToken);
         return new FamilyNotices(
             childId, GoesBy(link.Child), centre.Name, today, zone, link.Pickup == PickupPermission.MayPickUp,
             // Whoever writes in the evening mostly means tomorrow, and on a Friday evening the Monday.
-            UsualWeekRules.NextDay(weeks.GetValueOrDefault(childId) ?? [], isOver ? today.AddDays(1) : today),
+            UsualWeekRules.NextDay(weeks.GetValueOrDefault(childId) ?? [], isOver ? today.AddDays(1) : today, calendar, link.Child.RoomId),
             [.. AttendanceNoticeRules.StandingFrom([.. rows.Select(r => r.ToRecord())], today)
                 .Select(n => new FamilyNotice(n, mine.Contains(n.Id), n.Kind == AttendanceNoticeKind.Away && n.FirstDay < today))]);
     }
@@ -121,11 +124,11 @@ public sealed class AttendanceNoticeService(
             return Words.Of(CallTheCentre);
         }
         var (zone, today, now) = Now(child.Centre.TimeZoneId);
-        if (Check(notice, today, now, today, child.Centre) is { } problem)
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        if (await CheckAsync(db, notice, today, now, today, child, cancellationToken) is { } problem)
         {
             return problem;
         }
-        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         switch (await StoredAsync(db, child.CentreId, notice, cancellationToken))
         {
             case { IsSame: true }:
@@ -233,7 +236,7 @@ public sealed class AttendanceNoticeService(
             return Words.Of(NotFound);
         }
         var (zone, today, now) = Now(child.Centre.TimeZoneId);
-        if (Check(notice, today, now, manages ? today.AddDays(-DaysBack) : today, child.Centre) is { } problem)
+        if (await CheckAsync(db, notice, today, now, manages ? today.AddDays(-DaysBack) : today, child, cancellationToken) is { } problem)
         {
             return problem;
         }
@@ -336,8 +339,21 @@ public sealed class AttendanceNoticeService(
     public static string? Restricted(IEnumerable<(string Name, string? Phone)> mayNotPickUp, NamedPerson person) =>
         mayNotPickUp.Where(c => AttendanceNoticeRules.IsSamePerson(person, c.Name, c.Phone)).Select(c => c.Name).FirstOrDefault();
 
-    private static string? Check(AttendanceNoticeRecord notice, DateOnly today, TimeOnly now, DateOnly earliest, Centre centre) =>
-        AttendanceNoticeRules.Check(notice, today, now, earliest, centre.IsOpen24Hours ? null : centre.OpensAt, centre.IsOpen24Hours ? null : centre.ClosesAt);
+    /// <summary>
+    /// What is wrong with a word about a child's day, or null: the rules, with the hours the centre has that
+    /// day, and that nobody comes late or is picked up on a day their room is closed.
+    /// </summary>
+    private static async Task<string?> CheckAsync(
+        AlagaDbContext db, AttendanceNoticeRecord notice, DateOnly today, TimeOnly now, DateOnly earliest, Child child, CancellationToken cancellationToken)
+    {
+        var centre = child.Centre;
+        var calendar = await CalendarService.OfAsync(db, centre.Id, notice.FirstDay, notice.FirstDay, cancellationToken);
+        var closesAt = centre.IsOpen24Hours ? null : calendar.ClosesEarlyAt(notice.FirstDay, child.RoomId) ?? centre.ClosesAt;
+        return AttendanceNoticeRules.Check(notice, today, now, earliest, centre.IsOpen24Hours ? null : centre.OpensAt, closesAt)
+            ?? (notice.Kind is AttendanceNoticeKind.Late or AttendanceNoticeKind.Pickup && calendar.Closing(notice.FirstDay, child.RoomId) is { } closing
+                ? Words.Of("The centre is closed that day: {0}.", CalendarWords.Title(closing))
+                : null);
+    }
 
     /// <summary>Why a word about today can't be right with where the child is, or null.</summary>
     private static string? WhereItCannotBe(AttendanceNoticeRecord notice, string child, ChildPresence? presence, DateOnly today) => (notice.Kind, presence) switch

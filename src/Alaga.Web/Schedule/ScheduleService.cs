@@ -4,6 +4,7 @@ using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
 using Alaga.Web.Attendance;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Planner;
@@ -56,11 +57,12 @@ public sealed record ChildAway(string Name, IReadOnlyList<DateOnly> Days);
 /// week; the time off requests waiting for a decision, and the approved time off in the week (task 5).
 /// </summary>
 /// <param name="ChildrenAway">The children it doesn't expect on some days of the week, as their family said (gaps in the plan, task 2).</param>
+/// <param name="Calendar">What the centre's calendar has for the week (gaps in the plan, task 7).</param>
 public sealed record ScheduleWeek(
     Guid CentreId, string CentreName, string Province, DateOnly Monday, DateOnly Today, IReadOnlyList<DateOnly> Days,
     IReadOnlyList<ScheduleRoom> Rooms, IReadOnlyList<ScheduleStaff> Staff,
     IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted,
-    IReadOnlyList<TimeOffRow> Waiting, IReadOnlyList<TimeOffRow> TimeOff, IReadOnlyList<ChildAway> ChildrenAway)
+    IReadOnlyList<TimeOffRow> Waiting, IReadOnlyList<TimeOffRow> TimeOff, IReadOnlyList<ChildAway> ChildrenAway, CentreCalendar Calendar)
 {
     public IEnumerable<ShiftRow> Shifts => Staff.SelectMany(s => s.Shifts);
 
@@ -80,6 +82,10 @@ public sealed record ScheduleWeek(
     /// <summary>The shifts on days the staff member doesn't work at the centre: to remove.</summary>
     public IEnumerable<ShiftRow> Away => Shifts.Where(s => IsAway(s.StaffId, s.Day));
 }
+
+/// <summary>What copying a week's shifts gave.</summary>
+/// <param name="ClosedDays">The days the centre is closed, which got none: whoever works then, on a training day say, is planned by hand.</param>
+public sealed record CopiedShifts(int Count, IReadOnlyList<DateOnly> ClosedDays);
 
 /// <summary>A shift to plan. A null room is a shift in no room.</summary>
 public sealed record ShiftInput(Guid? StaffId, DateOnly? Day, Guid? RoomId, TimeOnly? StartsAt, TimeOnly? EndsAt, int? BreakMinutes);
@@ -226,22 +232,23 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Where(s => !timeOff.Any(t => t.StaffId == s.StaffId && t.Covers(s.Day)))
             .Where(s => !dates.TryGetValue(s.StaffId, out var d) || !(d.StartDate > s.Day || d.EndDate < s.Day))
             .ToList();
-        var (checks, uncounted, away) = await CheckAsync(db, centre, days, worked, cancellationToken);
+        var calendar = await CalendarService.OfAsync(db, centreId, monday, friday, cancellationToken);
+        var (checks, uncounted, away) = await CheckAsync(db, centre, days, worked, calendar, cancellationToken);
         return new ScheduleWeek(centreId, centre.Name, centre.Province, monday, today, days,
             rooms,
             staff.OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
                 .Select(s => new ScheduleStaff(s.Id, s.FullName, s.Kind, shifts.Where(x => x.StaffId == s.Id).OrderBy(x => x.Day).ThenBy(x => x.StartsAt).ToList(), s.StartDate, s.EndDate))
                 .ToList(),
-            checks, uncounted, waiting, timeOff, away);
+            checks, uncounted, waiting, timeOff, away, calendar);
     }
 
     /// <summary>
-    /// Task 3: each day's ratio check, from the children's usual weeks and the shifts, with the rule
-    /// pack in force on the Monday; and the children with a room who have no usual week, or whose family
+    /// Task 3: each day's ratio check, from the children's usual weeks, the centre's calendar and the
+    /// shifts, with the rule pack in force on the Monday; and the children with a room who have no usual week, or whose family
     /// said they're away on a day they usually come, by name.
     /// </summary>
     private static async Task<(IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted, IReadOnlyList<ChildAway> Away)> CheckAsync(
-        AlagaDbContext db, CentreRow centre, IReadOnlyList<DateOnly> days, IReadOnlyList<ShiftRow> shifts, CancellationToken cancellationToken)
+        AlagaDbContext db, CentreRow centre, IReadOnlyList<DateOnly> days, IReadOnlyList<ShiftRow> shifts, CentreCalendar calendar, CancellationToken cancellationToken)
     {
         var rooms = (await db.Rooms.AsNoTracking().Where(r => r.CentreId == centre.Id).OrderBy(r => r.Name).ToListAsync(cancellationToken))
             .Select(r => new CheckRoom(r.Id, r.Name, r.AgeGroup, r.LicensedCapacity,
@@ -257,7 +264,7 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Select(c => new CheckChild($"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}",
                 c.RoomId, c.DateOfBirth, c.StartDate, weeks.GetValueOrDefault(c.Id) ?? [], AttendanceNoticeRules.AwayDays([.. notices[c.Id]], days[0], days[^1])))
             .ToList();
-        var away = checkChildren.Select(c => new ChildAway(c.Name, c.AwayOn(days))).Where(c => c.Days.Count > 0).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var away = checkChildren.Select(c => new ChildAway(c.Name, c.AwayOn(days, calendar))).Where(c => c.Days.Count > 0).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         var uncounted = checkChildren.Where(c => c.Weeks.Count == 0).Select(c => c.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
         var staffIds = shifts.Select(s => s.StaffId).Distinct().ToList();
         var staff = await db.Staff.AsNoTracking().Where(s => staffIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, cancellationToken);
@@ -289,7 +296,7 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
         }
         var rules = GuardRuleBook.ToGuardRules(pack, pack.RatioRules);
         var programDay = new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours);
-        return (days.Select(d => ScheduleCheck.Check(d, programDay, rooms, checkChildren, checkShifts, rules)).ToList(), uncounted, away);
+        return (days.Select(d => ScheduleCheck.Check(d, programDay, rooms, checkChildren, checkShifts, rules, calendar)).ToList(), uncounted, away);
     }
 
     /// <summary>Plans a shift at a centre. Nothing when saved; otherwise what is wrong.</summary>
@@ -362,10 +369,10 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
 
     /// <summary>
     /// Copies the week before's shifts into the week <paramref name="monday"/> starts, for the days
-    /// from today on, for staff still working there that day with no shift that day yet and not on approved time off. The
-    /// number of shifts copied, or null when the centre isn't the person's to schedule.
+    /// from today on, for staff still working there that day with no shift that day yet and not on approved time off. None
+    /// for a day the centre is closed. Null when the centre isn't the person's to schedule.
     /// </summary>
-    public async Task<int?> CopyWeekBeforeAsync(Guid centreId, DateOnly monday, CancellationToken cancellationToken = default)
+    public async Task<CopiedShifts?> CopyWeekBeforeAsync(Guid centreId, DateOnly monday, CancellationToken cancellationToken = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
         var centre = await CentreAsync(db, centreId, cancellationToken);
@@ -392,12 +399,19 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Where(r => r.CentreId == centreId && r.State == TimeOffState.Approved && r.FirstDay <= friday && r.LastDay >= monday)
             .Select(r => new { r.StaffMemberId, r.FirstDay, r.LastDay })
             .ToListAsync(cancellationToken);
+        var calendar = await CalendarService.OfAsync(db, centreId, monday, friday, cancellationToken);
         var now = time.GetUtcNow();
         var name = NameOf();
         var copied = 0;
+        var closed = new SortedSet<DateOnly>();
         foreach (var shift in before)
         {
             var day = shift.Day.AddDays(7);
+            if (day >= today && calendar.IsClosed(day))
+            {
+                closed.Add(day);
+                continue;
+            }
             if (day < today || taken.Contains((shift.StaffMemberId, day))
                 || !staff.TryGetValue(shift.StaffMemberId, out var dates) || dates.StartDate > day || dates.EndDate < day
                 || timeOff.Any(t => t.StaffMemberId == shift.StaffMemberId && t.FirstDay <= day && day <= t.LastDay))
@@ -421,7 +435,7 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             copied++;
         }
         await db.SaveChangesAsync(cancellationToken);
-        return copied;
+        return new CopiedShifts(copied, [.. closed]);
     }
 
     /// <summary>A centre's shifts from one day to another, with their rooms' names.</summary>

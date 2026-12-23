@@ -1,0 +1,393 @@
+@page "/app/calendar"
+@attribute [Authorize(Policy = AppAreas.CalendarPolicy)]
+@using Alaga.Web.Attendance
+@using Alaga.Web.CentreCalendars
+@using Alaga.Web.Outings
+@using Alaga.Web.Setup
+@inject CalendarService CalendarData
+@inject NavigationManager Navigation
+
+@* Gaps in the plan, task 7: a centre's closed days, early closings, days without school and events. A
+   director puts them in, then tells the families of the rooms concerned, all in one email. Attendance,
+   the tablets, the staff schedule and Alberta's claim follow the calendar whether or not families were told. *@
+
+<PageTitle>@L["Calendar"] · @Product.Name</PageTitle>
+<h1>@L["Calendar"]</h1>
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (view is null)
+{
+    <p data-testid="calendar-no-centres">@L["There are no centres whose calendar you keep."]</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="controls">
+            <label for="calendar-centre">@L["Centre"]</label>
+            <select id="calendar-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        </div>
+    }
+    <p class="optional" data-testid="calendar-intro">@L["Families see these days on their page, and Attendance, the classroom tablets and the staff schedule follow them at once. An email goes out when you tell the families."] @ProvinceTexts.ClosedDays(view.Centre.Province)</p>
+    @Answer(Part.ToTell)
+
+    @if (view.ToTell.Count > 0)
+    {
+        <section class="to-tell" aria-labelledby="tell-heading" data-testid="calendar-to-tell">
+            <h2 id="tell-heading">@L["Families haven't heard of this yet"]</h2>
+            <ul>
+                @foreach (var row in view.ToTell)
+                {
+                    <li @key="row.Entry.Id" data-testid="calendar-to-tell-row">
+                        <label class="check">
+                            <input type="checkbox" checked="@(!leftOut.Contains(row.Entry.Id))" @onchange="e => Tick(row.Entry.Id, e.Value is true)" disabled="@busy" />
+                            <span>
+                                @CalendarEmails.Line(row.ToTell!, view.Centre.Rooms, view.Centre.Today)
+                                @if (CalendarEmails.BeforeLine(row.ToTell!, view.Centre.Rooms, view.Centre.Today) is { } before)
+                                {
+                                    <span class="before optional">@before</span>
+                                }
+                            </span>
+                        </label>
+                    </li>
+                }
+            </ul>
+            <label for="calendar-words">@L["Anything to add?"] <span class="optional">@L["(optional)"]</span></label>
+            <textarea id="calendar-words" rows="2" maxlength="@CalendarRules.MaxNoteLength" @bind="words" disabled="@busy"></textarea>
+            <div class="actions">
+                <button type="button" @onclick="TellAsync" disabled="@(busy || !Ticked.Any())" data-testid="calendar-tell">@L["Tell the families"]</button>
+                <button type="button" class="secondary" @onclick="KnownAsync" disabled="@(busy || !Ticked.Any())" data-testid="calendar-known">@L["They know already"]</button>
+            </div>
+            <p class="optional">@L["Each parent gets one email with what is about their children, and a notification if they turned those on."]</p>
+        </section>
+    }
+
+    <section aria-labelledby="coming-heading" data-testid="calendar-coming">
+        <h2 id="coming-heading">@L["Coming up"]</h2>
+        @Answer(Part.Coming)
+        @if (view.Coming.Count == 0 && view.Outings.Count == 0)
+        {
+            <p data-testid="calendar-empty">@L["Nothing is in the calendar yet."]</p>
+        }
+        @foreach (var month in Months(view))
+        {
+            <h3>@Dates.Format(month.Key, "MMMM yyyy")</h3>
+            <ul class="cards">
+                @foreach (var item in month)
+                {
+                    @if (item.Outing is { } outing)
+                    {
+                        <li @key="outing.Id" class="card" data-testid="calendar-outing">
+                            <strong>@CalendarWords.DayOf(outing.Day, view.Centre.Today)</strong>
+                            <span>@L["Outing:"] <a href="@OutingService.PathOf(outing.Id)">@outing.What</a></span>
+                            <span class="optional">@CalendarWords.OnlyFor(outing.RoomNames)</span>
+                        </li>
+                    }
+                    else if (item.Row is { } row)
+                    {
+                        <li @key="row.Entry.Id" class="@($"card {ClassOf(row.Entry.Kind)}")" data-testid="calendar-row">
+                            @if (changing == row.Entry.Id)
+                            {
+                                <CalendarDayForm Centre="view.Centre" Start="row.Entry" SaveText="@L["Save the change"]" Problem="@ProblemIn(Part.Coming)" Busy="busy"
+                                                 OnSave="input => ChangeAsync(Part.Coming, row, input)" OnCancel="() => Change(null)" />
+                            }
+                            else
+                            {
+                                <strong data-testid="calendar-when">@CalendarWords.When(row.Entry, view.Centre.Today)</strong>
+                                <span data-testid="calendar-what">@CalendarWords.What(row.Entry)</span>
+                                @Details(row)
+                                <span class="actions">
+                                    <button type="button" class="secondary" @onclick="() => Change(row.Entry.Id)" disabled="@busy"
+                                            aria-label="@L["Change {0}", Described(row)]">@L["Change"]</button>
+                                    <ConfirmRemove What="@Described(row)" OnConfirmed="() => RemoveAsync(Part.Coming, row)" />
+                                </span>
+                            }
+                        </li>
+                    }
+                }
+            </ul>
+        }
+    </section>
+
+    @Answer(Part.Holidays)
+    @if (view.Holidays.Count > 0)
+    {
+        <section aria-labelledby="holidays-heading" data-testid="calendar-holidays">
+            <h2 id="holidays-heading">@L["Holidays"]</h2>
+            <details open="@(view.Coming.Count == 0)">
+                <summary>@(view.Holidays.Count == 1 ? L["1 holiday in the next year on which the centre isn't closed yet"] : L["{0} holidays in the next year on which the centre isn't closed yet", view.Holidays.Count])</summary>
+                <p class="optional">@L["The province's public holidays are ticked. The others are up to you."]</p>
+                <ul class="holidays">
+                    @foreach (var holiday in view.Holidays)
+                    {
+                        <li @key="holiday.Day">
+                            <label class="check">
+                                <input type="checkbox" checked="@IsChosen(holiday)" @onchange="e => holidays[holiday.Day] = e.Value is true" disabled="@busy" data-testid="calendar-holiday" />
+                                <span>@Words.Of("{0}: {1}", CalendarWords.DayOf(holiday.Day, view.Centre.Today), Words.Of(holiday.Name))</span>
+                            </label>
+                        </li>
+                    }
+                </ul>
+                <div class="actions">
+                    <button type="button" @onclick="AddHolidaysAsync" disabled="@(busy || !view.Holidays.Any(IsChosen))" data-testid="calendar-add-holidays">@L["Close on the ones ticked"]</button>
+                </div>
+            </details>
+        </section>
+    }
+
+    <section aria-labelledby="add-heading" data-testid="calendar-add">
+        <h2 id="add-heading">@L["Add a day"]</h2>
+        <CalendarDayForm @key="formId" Centre="view.Centre" SaveText="@L["Add it"]" Problem="@ProblemIn(Part.Add)" Busy="busy" OnSave="AddAsync" />
+        @Answer(Part.Add)
+    </section>
+
+    @Answer(Part.Past)
+    @if (view.Past.Count > 0)
+    {
+        <section aria-labelledby="past-heading" data-testid="calendar-past">
+            <h2 id="past-heading">@L["Past days"]</h2>
+            <details>
+                <summary>@(view.Past.Count == 1 ? L["1 day"] : view.Past.Count == CalendarService.PastShown ? L["The last {0} days", view.Past.Count] : L["{0} days", view.Past.Count])</summary>
+                <ul class="cards">
+                    @foreach (var row in view.Past)
+                    {
+                        <li @key="row.Entry.Id" class="card" data-testid="calendar-past-row">
+                            @if (changing == row.Entry.Id)
+                            {
+                                <CalendarDayForm Centre="view.Centre" Start="row.Entry" SaveText="@L["Save the change"]" Problem="@ProblemIn(Part.Past)" Busy="busy"
+                                                 OnSave="input => ChangeAsync(Part.Past, row, input)" OnCancel="() => Change(null)" />
+                            }
+                            else
+                            {
+                                <strong>@CalendarWords.When(row.Entry, view.Centre.Today)</strong>
+                                <span>@CalendarWords.What(row.Entry)</span>
+                                @Details(row)
+                                <span class="actions">
+                                    <button type="button" class="secondary" @onclick="() => Change(row.Entry.Id)" disabled="@busy"
+                                            aria-label="@L["Change {0}", Described(row)]">@L["Change"]</button>
+                                    <ConfirmRemove What="@Described(row)" OnConfirmed="() => RemoveAsync(Part.Past, row)" />
+                                </span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </details>
+        </section>
+    }
+}
+
+@code {
+    private IReadOnlyList<ManagedCentre>? centres;
+    private Guid centreId;
+    private CentreCalendarView? view;
+
+    // The page is long, so what came of a button shows in the part of the page it is in.
+    private enum Part { ToTell, Coming, Holidays, Add, Past }
+
+    private Part answered;
+    private string? status;
+    private string? warning;
+    private string? problem;
+    private string? words;
+    private bool busy;
+    private int formId;
+    private Guid? changing;
+    private readonly NewestLoad loads = new();
+
+    // What isn't to be told now; everything else is ticked, also what was added since.
+    private readonly HashSet<Guid> leftOut = [];
+
+    // The holidays ticked or not by hand; the others are ticked when they are public ones.
+    private readonly Dictionary<DateOnly, bool> holidays = [];
+
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
+    private IEnumerable<Guid> Ticked => view!.ToTell.Select(r => r.Entry.Id).Where(id => !leftOut.Contains(id));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await CalendarData.CentresAsync();
+        centreId = (open.FirstOrDefault(c => c.Id == AskedCentre) ?? open.FirstOrDefault())?.Id ?? Guid.Empty;
+        await LoadAsync();
+        centres = open;
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var loaded = centreId == Guid.Empty ? null : await CalendarData.LoadAsync(centreId);
+        if (isNewest())
+        {
+            view = loaded;
+        }
+    }
+
+    private async Task ChooseCentreAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var chosen))
+        {
+            (centreId, words, changing) = (chosen, null, null);
+            Clear();
+            leftOut.Clear();
+            holidays.Clear();
+            await LoadAsync();
+            formId++;
+        }
+    }
+
+    private void Clear() => (status, warning, problem) = (null, null, null);
+
+    private void Tick(Guid id, bool tell)
+    {
+        if (tell)
+        {
+            leftOut.Remove(id);
+        }
+        else
+        {
+            leftOut.Add(id);
+        }
+    }
+
+    private bool IsChosen(Holiday holiday) => holidays.GetValueOrDefault(holiday.Day, holiday.IsPublic);
+
+    private void Change(Guid? id)
+    {
+        Clear();
+        changing = id;
+    }
+
+    private Task AddAsync(CalendarDayInput input) => DoAsync(Part.Add, async () =>
+    {
+        problem = await CalendarData.AddAsync(centreId, input.Day, input.RoomIds);
+        if (problem is null)
+        {
+            status = Words.Of("It's in the calendar.");
+            formId++;
+        }
+    });
+
+    private Task ChangeAsync(Part part, CalendarRow row, CalendarDayInput input) => DoAsync(part, async () =>
+    {
+        problem = await CalendarData.ChangeAsync(row.Entry.Id, row.Version, input.Day, input.RoomIds);
+        if (problem is null)
+        {
+            (status, changing) = (Words.Of("Changed."), null);
+        }
+    });
+
+    private Task RemoveAsync(Part part, CalendarRow row) => DoAsync(part, async () =>
+    {
+        warning = await CalendarData.RemoveAsync(row.Entry.Id, row.Version);
+        status = warning is null ? Words.Of("Taken out of the calendar: {0}.", Described(row)) : null;
+    });
+
+    private Task AddHolidaysAsync() => DoAsync(Part.Holidays, async () =>
+    {
+        warning = await CalendarData.AddHolidaysAsync(centreId, view!.Holidays.Where(IsChosen).Select(h => h.Day).ToList());
+        status = warning is null ? Words.Of("The holidays are in the calendar.") : null;
+        holidays.Clear();
+    });
+
+    private Task TellAsync() => DoAsync(Part.ToTell, async () =>
+    {
+        var (told, refused) = await CalendarData.TellAsync(centreId, Ticked.ToList(), words, Navigation.BaseUri);
+        warning = refused;
+        if (told is not null)
+        {
+            words = null;
+            status = told.Children == 0 ? Words.Of("No child is in those rooms, so nobody was told.") : OutingText.Told(told.Children, told.Emails);
+            List<string> toDo = [.. told.Problems];
+            if (told.WithoutEmail.Count > 0)
+            {
+                toDo.Add(Words.Of("No parent with an email address, so tell them another way: {0}.", string.Join(", ", told.WithoutEmail)));
+            }
+            warning = toDo.Count == 0 ? null : string.Join(" ", toDo);
+        }
+    });
+
+    private Task KnownAsync() => DoAsync(Part.ToTell, async () =>
+    {
+        warning = await CalendarData.KnownAlreadyAsync(centreId, Ticked.ToList());
+        status = warning is null ? Words.Of("Noted. Nothing was sent.") : null;
+    });
+
+    /// <summary>One thing at a time, then the page again as it is now.</summary>
+    private async Task DoAsync(Part part, Func<Task> work)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        Clear();
+        answered = part;
+        try
+        {
+            await work();
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Why what was typed in a part's form wasn't saved, for that form alone.</summary>
+    private string? ProblemIn(Part part) => answered == part ? problem : null;
+
+    private RenderFragment Answer(Part part) => @<text>
+        @if (answered == part && status is not null)
+        {
+            <p class="notice" role="status" data-testid="calendar-status">@status</p>
+        }
+        @if (answered == part && warning is not null)
+        {
+            <p class="error" role="alert" data-testid="calendar-warning">@warning</p>
+        }
+    </text>;
+
+    /// <summary>What is still to come, outings included, by the month it begins in: what began before shows under this month.</summary>
+    private static IEnumerable<IGrouping<DateOnly, (DateOnly Day, CalendarRow? Row, CalendarOuting? Outing)>> Months(CentreCalendarView view) =>
+        view.Coming.Select(r => (Day: r.Entry.FirstDay < view.Centre.Today ? view.Centre.Today : r.Entry.FirstDay, Row: (CalendarRow?)r, Outing: (CalendarOuting?)null))
+            .Concat(view.Outings.Select(o => (o.Day, (CalendarRow?)null, (CalendarOuting?)o)))
+            .OrderBy(i => i.Day)
+            .GroupBy(i => new DateOnly(i.Day.Year, i.Day.Month, 1));
+
+    /// <summary>In one line, to name it when it can be changed or removed.</summary>
+    private string Described(CalendarRow row) => CalendarWords.Line(row.Entry, view!.Centre.Today);
+
+    private static string ClassOf(CalendarKind kind) => kind switch
+    {
+        CalendarKind.Closed => "closed",
+        CalendarKind.ClosesEarly => "early",
+        _ => "",
+    };
+
+    private RenderFragment Details(CalendarRow row) => @<text>
+        @if (row.RoomNames.Count > 0)
+        {
+            <span class="optional" data-testid="calendar-rooms">@CalendarWords.OnlyFor(row.RoomNames)</span>
+        }
+        @if (row.Entry.Note is { } note)
+        {
+            <span data-testid="calendar-note-text">@note</span>
+        }
+        @if (row.Entry.IsUnplanned)
+        {
+            <span class="optional">@L["Nobody saw it coming."] @ProvinceTexts.UnplannedClosing(view!.Centre.Province)</span>
+        }
+        <span class="optional" data-testid="calendar-told">
+            @(row.ToldAt is { } told ? L["Families were told on {0}.", Dates.Format(told, "MMMM d, yyyy")] : L["Families weren't told."])
+            @(row.ToTell is { Change: CalendarChange.Changed } ? L["It has changed since."] : "")
+        </span>
+    </text>;
+}

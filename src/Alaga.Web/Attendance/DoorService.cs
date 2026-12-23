@@ -3,6 +3,7 @@ using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
 using Alaga.Shared.Classroom;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Children;
 using Alaga.Web.Family;
 using Microsoft.EntityFrameworkCore;
@@ -192,7 +193,8 @@ public sealed class DoorService(
                 child.Id, child.DisplayName, AttendanceNoticeService.GoesBy(child), child.RoomId, child.Centre.Name, zone,
                 AttendanceReplay.Replay(events).Children.GetValueOrDefault(child.Id),
                 DayNotices.On(said[child.Id], today).IsAway,
-                CentreToday.Expected([(child.Id, child.StartDate)], weeks, today).ContainsKey(child.Id),
+                CentreToday.Expected(
+                    [(child.Id, child.StartDate, child.RoomId)], weeks, today, await CalendarService.OfAsync(db, child.CentreId, today, today, cancellationToken)).ContainsKey(child.Id),
                 link.ContactId, link.Pickup == PickupPermission.MayPickUp));
         }
         return children.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();

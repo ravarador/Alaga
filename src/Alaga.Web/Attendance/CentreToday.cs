@@ -3,6 +3,7 @@ using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
 using Alaga.Shared.Classroom;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Children;
 using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
@@ -99,10 +100,12 @@ public sealed record UnreadFrom(Guid ChildId, string ChildName, int Count);
 /// <param name="NotInARoom">Staff on the clock who aren't signed in to a room: who could go to one.</param>
 /// <param name="Latest">The last things that happened, the newest first.</param>
 /// <param name="ReportEntries">How many entries the day's reports hold, corrections counted once.</param>
+/// <param name="Calendar">What the centre's calendar has for today, a line each (gaps in the plan, task 7).</param>
 public sealed record CentreToday(
     Guid CentreId, string Name, TimeZoneInfo Zone, DateTimeOffset AsOfUtc,
     IReadOnlyList<RoomToday> Rooms, IReadOnlyList<ChildToday> Children, IReadOnlyList<Finding> CentreFindings,
-    IReadOnlyList<OnTheClock> NotInARoom, IReadOnlyList<AttendanceLine> Latest, int ReportEntries, IReadOnlyList<UnreadFrom> Unread)
+    IReadOnlyList<OnTheClock> NotInARoom, IReadOnlyList<AttendanceLine> Latest, int ReportEntries, IReadOnlyList<UnreadFrom> Unread,
+    IReadOnlyList<string> Calendar)
 {
     /// <summary>How many lines of what happened the page shows.</summary>
     public const int LatestLines = 10;
@@ -214,7 +217,8 @@ public sealed record CentreToday(
                 .Where(u => u.Child is not null)
                 .Select(u => new UnreadFrom(u.Child!.Id, u.Child.Name, u.Value))
                 .OrderBy(u => u.ChildName, StringComparer.CurrentCultureIgnoreCase)
-                .ToList());
+                .ToList(),
+            day.CalendarLines());
     }
 
     /// <summary>A child's usual visits today, as the tablet takes them: none for one not expected, and null when their times aren't known.</summary>
@@ -254,23 +258,25 @@ public sealed record CentreToday(
     /// The children expected on a day, each with their usual times, or null when they aren't known.
     /// A child with a usual week is expected on its days. One without is expected Monday
     /// to Friday: Alaga's choice, so that a centre that keeps no usual weeks isn't told on a Saturday
-    /// that nobody has come. A child who hasn't started yet isn't expected.
+    /// that nobody has come. A child who hasn't started yet isn't expected, nor one whose room is closed
+    /// that day by the centre's calendar.
     /// </summary>
     public static IReadOnlyDictionary<Guid, ScheduleDay?> Expected(
-        IEnumerable<(Guid Id, DateOnly? StartDate)> children, IReadOnlyDictionary<Guid, List<UsualWeekRow>> weeks, DateOnly day)
+        IEnumerable<(Guid Id, DateOnly? StartDate, Guid? RoomId)> children, IReadOnlyDictionary<Guid, List<UsualWeekRow>> weeks, DateOnly day, CentreCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(children);
         ArgumentNullException.ThrowIfNull(weeks);
+        ArgumentNullException.ThrowIfNull(calendar);
         var expected = new Dictionary<Guid, ScheduleDay?>();
-        foreach (var (id, starts) in children)
+        foreach (var (id, starts, room) in children)
         {
-            if (starts > day)
+            if (starts > day || calendar.IsClosed(day, room))
             {
                 continue;
             }
             if (UsualWeekRules.InForce(weeks.GetValueOrDefault(id) ?? [], day) is { } week)
             {
-                if (week.On(day.DayOfWeek) is { } times)
+                if (UsualWeekRules.On(week, day, calendar, room) is { } times)
                 {
                     expected[id] = times;
                 }
@@ -342,6 +348,7 @@ public sealed class CentreTodayService(
             .Select(c => new { c.Id, c.FirstName, c.PreferredName, c.LastName, c.RoomId, c.DateOfBirth, c.StartDate })
             .ToListAsync(cancellationToken);
         var weeks = await ChildScheduleService.AllAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
+        var calendar = await CalendarService.OfAsync(db, centreId, today, today, cancellationToken);
         var day = new ClassroomDay(
             centre.Id, centre.Name, today, centre.TimeZoneId,
             new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours),
@@ -356,12 +363,13 @@ public sealed class CentreTodayService(
             (await attendance.DayAsync(centreId, today, cancellationToken)).Events,
             await reports.EntriesAsync(centreId, today, cancellationToken),
             Unread: await MessageService.UnreadAsync(db, centreId, cancellationToken),
-            Notices: (await AttendanceNoticeService.StandingAsync(db, centreId, today, today, cancellationToken)).SelectMany(s => s).ToList());
+            Notices: (await AttendanceNoticeService.StandingAsync(db, centreId, today, today, cancellationToken)).SelectMany(s => s).ToList(),
+            Calendar: calendar.Entries);
         // Someone who forgot to clock out yesterday isn't here this morning.
         var (morning, _) = AttendanceService.DayInUtc(today, CentreTime.Zone(centre.TimeZoneId));
         var onTheClock = (await TimeClockService.OnTheClockAsync(db, centreId, cancellationToken))
             .Where(s => centre.IsOpen24Hours || s.SinceUtc >= morning)
             .ToList();
-        return CentreToday.Of(day, CentreToday.Expected(children.Select(c => (c.Id, c.StartDate)), weeks, today), onTheClock, time.GetUtcNow());
+        return CentreToday.Of(day, CentreToday.Expected(children.Select(c => (c.Id, c.StartDate, c.RoomId)), weeks, today, calendar), onTheClock, time.GetUtcNow());
     }
 }

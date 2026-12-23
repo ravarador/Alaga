@@ -154,6 +154,7 @@ builder.Services.AddScoped<Alaga.Web.Children.LeavingPermissionService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.AttendanceNoticeService>();
 builder.Services.AddScoped<Alaga.Web.Outings.OutingService>();
 builder.Services.AddScoped<Alaga.Web.IndividualPlans.IndividualPlanService>();
+builder.Services.AddScoped<Alaga.Web.CentreCalendars.CalendarService>();
 builder.Services.AddScoped<Alaga.Web.Attendance.DoorService>();
 builder.Services.AddScoped<Alaga.Web.Children.ChildMoveService>();
 builder.Services.AddScoped<Alaga.Web.Schedule.ScheduleService>();

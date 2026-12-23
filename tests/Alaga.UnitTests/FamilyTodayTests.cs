@@ -33,8 +33,8 @@ public class FamilyTodayTests
     private static FamilyToday Day(
         IEnumerable<AttendanceRecord>? attendance = null, IEnumerable<ReportEntryRecord>? entries = null,
         IEnumerable<FamilyDose>? doses = null, IEnumerable<FamilyPhoto>? photos = null, DateOnly? date = null, Guid? centre = null,
-        IEnumerable<AttendanceNoticeRecord>? notices = null) =>
-        FamilyToday.Of(Maya, centre ?? Centre, date ?? Today, Calgary, attendance ?? [], entries ?? [], doses ?? [], photos ?? [], notices);
+        IEnumerable<AttendanceNoticeRecord>? notices = null, IEnumerable<CalendarEntry>? calendar = null) =>
+        FamilyToday.Of(Maya, centre ?? Centre, date ?? Today, Calgary, attendance ?? [], entries ?? [], doses ?? [], photos ?? [], notices, calendar);
 
     private static AttendanceNoticeRecord Said(AttendanceNoticeKind kind, DateTimeOffset at, TimeOnly? about = null) => new(Guid.NewGuid(), Maya, kind, Today, Today, about)
     {
@@ -153,6 +153,34 @@ public class FamilyTodayTests
         Assert.NotEqual(Day(notices: [away]).Version, Day(notices: [away, late]).Version);
         var takenBack = away with { TakenBackAtUtc = At(7, 30), TakenBackBy = "Ana Santos", TakenBackFrom = Today };
         Assert.Equal(Day().Version, Day(notices: [takenBack]).Version);
+    }
+
+    [Fact]
+    public void AClosedDay_SaysWhy_AndAnEarlyClosingIsBesideWhereTheChildIs()
+    {
+        // Gaps in the plan, task 7.
+        var training = new CalendarEntry(Guid.NewGuid(), CalendarKind.Closed, Today, Today, "Staff training");
+        var potluck = new CalendarEntry(Guid.NewGuid(), CalendarKind.Event, Today, Today, "Potluck", new(17, 0));
+        var closed = Day(calendar: [training, potluck]);
+        Assert.Equal((FamilyTodayStatus.NotIn, "Closed today: Staff training"), (closed.Status, closed.StatusText));
+        Assert.Equal(["Today: Potluck, 5:00 PM"], closed.CalendarLines);
+        // That the family said they were away on it says nothing more.
+        var away = Said(AttendanceNoticeKind.Away, At(7));
+        Assert.Equal("Closed today: Staff training", Day(calendar: [training], notices: [away]).StatusText);
+
+        // Someone came after all, before the calendar was changed.
+        var came = Attended(AttendanceKind.ChildCheckedIn, At(8, 5));
+        var here = Day([came], calendar: [training]);
+        Assert.Equal(("At the centre since 8:05 AM", "Closed today: Staff training"), (here.StatusText, Assert.Single(here.CalendarLines)));
+
+        var storm = new CalendarEntry(Guid.NewGuid(), CalendarKind.ClosesEarly, Today, Today, "Storm", EndsAt: new(14, 0), IsUnplanned: true);
+        var early = Day([came], calendar: [storm]);
+        Assert.Equal(("At the centre since 8:05 AM", "Closes at 2:00 PM today: Storm"), (early.StatusText, Assert.Single(early.CalendarLines)));
+        Assert.Equal("Not checked in today", Day(calendar: [storm]).StatusText);
+
+        // An open page changes with it.
+        string[] versions = [Day([came]).Version, early.Version, Day([came], calendar: [storm with { EndsAt = new(13, 0) }]).Version, here.Version];
+        Assert.Equal(versions.Length, versions.Distinct().Count());
     }
 
     [Fact]

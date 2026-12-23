@@ -30,6 +30,15 @@
     margin-top: 0.2rem;
 }
 
+.calendar {
+    margin: 0.4rem 0 0;
+    font-weight: 600;
+}
+
+.calendar a {
+    color: #7d4e00;
+}
+
 .numbers .over {
     border: 2px solid #cf222e;
     color: #82071e;

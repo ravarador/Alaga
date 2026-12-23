@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Ratios.Localization;
 using Alaga.Web.Schedule;
 
@@ -17,17 +18,24 @@ public sealed record ClaimStaffFacts(
 
 /// <summary>When the centre is open, which decides the hours that can be claimed.</summary>
 /// <param name="DaysWithChildren">The days at least one child was checked in.</param>
+/// <param name="Calendar">The centre's own closed days and early closings (gaps in the plan, task 7).</param>
 public sealed record ClaimOpening(
-    TimeOnly? OpensAt, TimeOnly? ClosesAt, bool IsOpen24Hours, IReadOnlyDictionary<DateOnly, string> Holidays, IReadOnlySet<DateOnly> DaysWithChildren)
+    TimeOnly? OpensAt, TimeOnly? ClosesAt, bool IsOpen24Hours, IReadOnlyDictionary<DateOnly, string> Holidays, IReadOnlySet<DateOnly> DaysWithChildren,
+    CentreCalendar? Calendar = null)
 {
     /// <summary>With no hours set, Alaga can't tell what falls outside them, so nothing does.</summary>
     public bool HasHours => IsOpen24Hours || (OpensAt is not null && ClosesAt is not null);
 
-    /// <summary>From opening to closing on a day, or null when every hour counts.</summary>
-    internal ClaimSpan? On(DateOnly day, TimeZoneInfo zone) =>
-        !IsOpen24Hours && OpensAt is { } opens && ClosesAt is { } closes
-            ? new ClaimSpan(TimesheetRules.UtcOf(day, opens, zone), TimesheetRules.UtcOf(day, closes, zone))
-            : null;
+    /// <summary>From opening to closing on a day, which can be earlier than usual, or null when every hour counts.</summary>
+    internal ClaimSpan? On(DateOnly day, TimeZoneInfo zone)
+    {
+        var (opens, closes) = IsOpen24Hours ? (null, null) : (OpensAt, ClosesAt);
+        if (Calendar?.ClosesEarlyAt(day) is { } early)
+        {
+            (opens, closes) = (opens ?? TimeOnly.MinValue, early);
+        }
+        return opens is { } from && closes is { } until ? new ClaimSpan(TimesheetRules.UtcOf(day, from, zone), TimesheetRules.UtcOf(day, until, zone)) : null;
+    }
 }
 
 /// <summary>A day behind an educator's hours: what the time clock says, and how much of it goes on the claim.</summary>
@@ -99,8 +107,8 @@ internal readonly record struct ClaimSpan(DateTimeOffset From, DateTimeOffset To
 /// Alaga leaves out what it can see doesn't count and says so on the day; the director adds what it can't
 /// see, such as a paid staff meeting, by hand. Three readings are Claude's, listed for Ravni: a
 /// supervisor's time signed in to a room is childcare and the rest administrative; a day no child was
-/// checked in counts as closed; and hours over the monthly limit come off vacation first, then
-/// administration, as the top-up is the same for all three.
+/// checked in counts as closed, whether or not the centre's calendar has it so; and hours over the monthly
+/// limit come off vacation first, then administration, as the top-up is the same for all three.
 /// </para>
 /// </summary>
 public static class ClaimEducators
@@ -211,7 +219,10 @@ public static class ClaimEducators
             }
             else if (!opening.DaysWithChildren.Contains(day))
             {
-                leftOut.Add((Words.Of("No child was checked in that day"), true, 1, span));
+                // With the closing in the calendar there is nothing to look into.
+                leftOut.Add(opening.Calendar?.Closing(day) is { } closing
+                    ? (CalendarWords.What(closing), false, 1, span)
+                    : (Words.Of("No child was checked in that day"), true, 1, span));
             }
             else if (opening.On(day, zone) is { } open)
             {

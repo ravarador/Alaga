@@ -41,9 +41,12 @@ public sealed record ClaimCheckPerson(Guid Id, string Name, string? Days);
 /// <summary>A month's claim for a centre, as far as Alaga can tell now.</summary>
 /// <param name="NotOnClaim">Staff who worked, or hold a certificate, and still aren't on the claim.</param>
 /// <param name="Sent">What was recorded as sent and not taken back, the latest first.</param>
+/// <param name="Closings">When the centre or some of its rooms were closed that month by its calendar, a line each (gaps in the plan, task 7).</param>
+/// <param name="ClosedUnplanned">Whether the whole centre closed at a time nobody saw coming.</param>
 public sealed record ClaimSheet(
     Guid CentreId, string CentreName, string TimeZoneId, DateOnly Month, DateOnly Today, bool HasOpeningHours, bool RemindersOff,
-    IReadOnlyList<ClaimChild> Children, IReadOnlyList<ClaimEducator> Educators, IReadOnlyList<ClaimEducator> NotOnClaim, IReadOnlyList<SentClaim> Sent)
+    IReadOnlyList<ClaimChild> Children, IReadOnlyList<ClaimEducator> Educators, IReadOnlyList<ClaimEducator> NotOnClaim, IReadOnlyList<SentClaim> Sent,
+    IReadOnlyList<string> Closings, bool ClosedUnplanned)
 {
     public bool IsOver => Today >= ClaimCalendar.OpensOn(Month);
 

@@ -1,0 +1,64 @@
+@page "/app/family/calendar"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Web.CentreCalendars
+@inject CalendarService CalendarData
+
+@* Gaps in the plan, task 7: a parent's calendar: when their children's centres are closed or close
+   early, days without school, events, and the outings of their children's rooms. Server-rendered. *@
+
+<PageTitle>@L["Calendar"] · @Product.Name</PageTitle>
+<p class="back"><a href="app/family">← @L["My children"]</a></p>
+<h1>@L["Calendar"]</h1>
+
+@if (calendars.All(c => c.Lines.Count == 0))
+{
+    <p data-testid="family-calendar-empty">@L["Nothing is planned. The centre's closed days, events and outings show here."]</p>
+}
+@foreach (var calendar in calendars.Where(c => c.Lines.Count > 0))
+{
+    <section aria-label="@calendar.CentreName" data-testid="family-calendar">
+        @if (calendars.Count > 1)
+        {
+            <h2 data-testid="family-calendar-centre">@calendar.CentreName</h2>
+        }
+        @foreach (var month in calendar.Lines.GroupBy(l => MonthOf(l, calendar.Today)))
+        {
+            <h3>@Dates.Format(month.Key, "MMMM yyyy")</h3>
+            <ul class="days">
+                @foreach (var line in month)
+                {
+                    <li data-testid="family-calendar-day">
+                        <strong>@line.When</strong>
+                        @if (line.Path is { } path)
+                        {
+                            <a href="@path.TrimStart('/')">@line.What</a>
+                        }
+                        else
+                        {
+                            <span>@line.What</span>
+                        }
+                        @if (line.Note is { } note)
+                        {
+                            <span class="note" data-testid="family-calendar-note">@note</span>
+                        }
+                        @if (line.For is { } about)
+                        {
+                            <span class="muted" data-testid="family-calendar-for">@about</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<FamilyCalendar> calendars = [];
+
+    protected override async Task OnInitializedAsync() => calendars = await CalendarData.ForFamilyAsync();
+
+    /// <summary>The month a line shows under: this one, for what began before it.</summary>
+    private static DateOnly MonthOf(FamilyCalendarLine line, DateOnly today) =>
+        line.FirstDay < today ? new DateOnly(today.Year, today.Month, 1) : new DateOnly(line.FirstDay.Year, line.FirstDay.Month, 1);
+}

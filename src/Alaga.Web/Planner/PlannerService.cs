@@ -3,6 +3,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Shared.Observations;
 using Alaga.Web.Attendance;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Children;
 using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
@@ -35,7 +36,7 @@ public sealed record PlannerDay(DateOnly Day, IReadOnlyList<PlannedActivityRow> 
 
 /// <summary>A room's week, Monday to Friday, the centre's province and the day today there.</summary>
 public sealed record PlannerWeek(
-    Guid RoomId, string RoomName, string CentreName, string Province, DateOnly Monday, DateOnly Today, IReadOnlyList<PlannerDay> Days);
+    Guid RoomId, string RoomName, string CentreName, string Province, DateOnly Monday, DateOnly Today, IReadOnlyList<PlannerDay> Days, CentreCalendar Calendar);
 
 /// <summary>An activity to plan.</summary>
 public sealed record PlannedActivityInput(DateOnly? Day, string? Title, string? Description, LearningFoundation Foundations);
@@ -159,7 +160,8 @@ public sealed class PlannerService(
                     a.DoneAtUtc is null ? null : doneFor[a.Id].Order(StringComparer.CurrentCultureIgnoreCase).ToList()))
                 .ToList()))
             .ToList();
-        return new PlannerWeek(room.Id, room.Name, room.CentreName, room.Province, monday, today, days);
+        return new PlannerWeek(
+            room.Id, room.Name, room.CentreName, room.Province, monday, today, days, await CalendarService.OfAsync(db, room.CentreId, monday, friday, cancellationToken));
     }
 
     /// <summary>Plans an activity for a room. Nothing when saved; otherwise what is wrong.</summary>

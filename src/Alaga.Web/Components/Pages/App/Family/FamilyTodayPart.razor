@@ -12,6 +12,10 @@
             <strong data-testid="family-today-status">@Today.StatusText</strong>
             <span class="muted">@Dates.Format(Today.Date, "dddd, MMMM d")</span>
         </p>
+        @foreach (var line in Today.CalendarLines)
+        {
+            <p class="said" data-testid="family-today-calendar">@line</p>
+        }
         @foreach (var (what, who) in Today.SaidLines)
         {
             <p class="said" data-testid="family-today-said">@what <span class="muted">@who</span></p>
@@ -42,7 +46,7 @@
                 }
             </ul>
         }
-        else if (Today.Status == FamilyTodayStatus.NotIn && Today.Away is null)
+        else if (Today.Status == FamilyTodayStatus.NotIn && Today.Away is null && Today.Closing is null)
         {
             <p class="muted" data-testid="family-today-nothing">@L["Meals, naps, photos and the rest of the day show here as soon as the staff note them."]</p>
         }

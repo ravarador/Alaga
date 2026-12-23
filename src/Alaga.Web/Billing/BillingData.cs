@@ -2,6 +2,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Children;
 using Alaga.Web.Claims;
 using Alaga.Web.Identity;
@@ -72,6 +73,7 @@ internal static class BillingData
             .ToListAsync(cancellationToken);
         var ids = children.Select(c => c.Id).ToList();
         var weeks = await ChildScheduleService.AllAsync(db, ids, cancellationToken);
+        var calendar = await CalendarService.OfAsync(db, centreId, month, last, cancellationToken);
         var programs = (await db.Rooms.AsNoTracking().Select(r => new { r.Id, r.AgeGroup }).ToListAsync(cancellationToken))
             .ToDictionary(r => r.Id, r => AgeGroups.ProgramOf(r.AgeGroup));
         var lastRooms = await LastRoomsAsync(db, centreId, [.. children.Where(c => c.RoomId is null).Select(c => c.Id)], cancellationToken);
@@ -107,12 +109,12 @@ internal static class BillingData
                 continue;
             }
             var people = contacts.GetValueOrDefault(child.Id) ?? [];
+            var room = roomId ?? lastRooms.GetValueOrDefault(child.Id);
             billed.Add(new BilledChild(
-                child.Id, $"{child.FirstName} {child.LastName}",
-                (roomId ?? lastRooms.GetValueOrDefault(child.Id)) is { } room ? programs.GetValueOrDefault(room) : null, firstDay, lastDay,
+                child.Id, $"{child.FirstName} {child.LastName}", room is { } theRoom ? programs.GetValueOrDefault(theRoom) : null, firstDay, lastDay,
                 weeks.GetValueOrDefault(child.Id) ?? [], billing,
                 billing?.PayerContactId is { } payer ? people.FirstOrDefault(p => p.ContactId == payer) : ChildBills.DefaultPayer(people),
-                [.. services[child.Id]], [.. subsidies[child.Id]], isHere));
+                [.. services[child.Id]], [.. subsidies[child.Id]], isHere, calendar, room));
         }
         return [.. billed.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
