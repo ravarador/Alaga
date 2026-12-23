@@ -8,6 +8,7 @@
 @using Alaga.Web.Staff
 @inject IDbContextFactory<AlagaDbContext> DbFactory
 @inject StaffCredentialService CredentialData
+@inject TrainingService TrainingData
 @inject Alaga.Web.Setup.GetStartedService GetStarted
 @inject ClaimService Claims
 @inject CurrentUser CurrentUser
@@ -29,7 +30,7 @@
     else if (setup is { AllDone: false })
     {
         @* Milestone 4.1, task 2: until the first centre is set up, its owner is sent to the setup wizard. *@
-        <p class="home-alert" data-testid="home-get-started">Finish setting up @setup.OrganisationName: @setup.DoneText. <a href="@GetStartedService.Path">Continue setting up</a></p>
+        <p class="home-alert" data-testid="home-get-started">@L["Finish setting up {0}: {1}.", setup.OrganisationName, setup.DoneText] <a href="@GetStartedService.Path">@L["Continue setting up"]</a></p>
     }
 </AuthorizeView>
 
@@ -38,7 +39,7 @@
     @* Milestone 3.3, task 2: the director's alert for staff credentials missing, overdue or due
        within 30 days. Only those who manage staff get any. *@
     <section class="home-alert" aria-labelledby="credential-alerts-heading" data-testid="home-credential-alerts">
-        <h2 id="credential-alerts-heading">Staff credentials to follow up</h2>
+        <h2 id="credential-alerts-heading">@L["Staff credentials to follow up"]</h2>
         <ul>
             @foreach (var alert in credentialAlerts)
             {
@@ -46,6 +47,23 @@
                     <a href="@($"/app/staff/{alert.StaffId}")">@alert.FullName</a>
                     <span class="muted">(@alert.CentreName)</span>:
                     @string.Join("; ", alert.Flagged.Select(f => f.Flag))
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@if (trainingToDo.Count > 0)
+{
+    @* Gaps in the plan, task 1: centres whose province asks that everyone on staff is trained on every
+       policy, and someone isn't. *@
+    <section class="home-alert" aria-labelledby="training-alerts-heading" data-testid="home-training">
+        <h2 id="training-alerts-heading">@L["Staff training on policies to do"]</h2>
+        <ul>
+            @foreach (var centre in trainingToDo)
+            {
+                <li data-testid="home-training-centre">
+                    <a href="@TrainingService.UrlOf(centre.CentreId)">@centre.CentreName</a>: @centre.Text
                 </li>
             }
         </ul>
@@ -92,6 +110,7 @@
     private List<ManagedCentre>? centres;
     private IReadOnlyList<StaffCredentialAlert> credentialAlerts = [];
     private IReadOnlyList<ClaimReminder> claimReminders = [];
+    private IReadOnlyList<TrainingSummary> trainingToDo = [];
     private GetStartedProgress? setup;
 
     protected override async Task OnInitializedAsync()
@@ -107,5 +126,6 @@
         setup = await GetStarted.ProgressAsync();
         credentialAlerts = await CredentialData.AlertsAsync();
         claimReminders = await Claims.RemindersAsync();
+        trainingToDo = (await TrainingData.SummariesAsync()).Where(s => s is { IsRequired: true, HasToDo: true }).ToList();
     }
 }

@@ -311,6 +311,42 @@ public static class DemoData
     ];
 
     /// <summary>
+    /// A training of the demo staff on the centre's policies (gaps in the plan, task 1). Days count from
+    /// the day it is added, as for <see cref="DemoCredential"/>.
+    /// </summary>
+    public sealed record DemoTraining(int Number, int DaysAgo, string How, IReadOnlyList<string> PolicyKeys, IReadOnlyList<DemoStaff> People)
+    {
+        public Guid Id => new($"0a1a6a00-0000-4000-8000-00000000f0{Number:D2}");
+
+        public Guid PersonId(DemoStaff member) => new($"0a1a6a00-0000-4000-8000-00000000f1{Number}{Staff.ToList().IndexOf(member)}");
+    }
+
+    /// <summary>The policies on Ontario's list that a centre had to have before 2027, as <c>TrainingRules</c> names them.</summary>
+    private static readonly IReadOnlyList<string> PoliciesUntil2027 =
+    [
+        "safe-arrival", "anaphylaxis", "medication", "sleep", "playground", "serious-occurrences", "fire", "emergencies", "program-statement",
+        "volunteers", "parents-concerns", "record-checks", "staff-training", "monitoring", "waiting-list",
+    ];
+
+    /// <summary>
+    /// Who was trained on what. Everyone but Jordan was at the staff meeting; Jordan went through the
+    /// policies later, all but severe allergies and medication. After Leo walked through the north gate the
+    /// playground policy changed, and Rosa, who was off that day, was trained on it only before that. Nobody
+    /// is trained yet on the two policies Ontario asks for from January 1, 2027.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoTraining> Trainings =
+    [
+        new(1, 75, "Staff meeting, each policy read and discussed", PoliciesUntil2027, [Staff[0], Staff[1], Staff[2], Staff[5]]),
+        new(2, 60, "Read, then talked through with Grace", [.. PoliciesUntil2027.Except(["anaphylaxis", "medication"])], [Staff[3]]),
+        new(3, 45, "At the north gate, before outdoor play", ["playground"], [Staff[0], Staff[1], Staff[2], Staff[3]]),
+    ];
+
+    /// <summary>The change of the playground policy, two days after the gate was found not to latch.</summary>
+    public static readonly Guid PlaygroundPolicyId = new("0a1a6a00-0000-4000-8000-00000000f201");
+
+    public const string PlaygroundPolicyNote = "A staff member stays at the north gate whenever children are outside";
+
+    /// <summary>
     /// A child on the demo centre's waitlist (Milestone 2.5, task 6), so the waitlist has something
     /// to rank before anyone sends an inquiry. Ages and dates count from the day the demo data is
     /// added, so they drift as time passes, like the demo children's. The parents' addresses are

@@ -4,12 +4,13 @@
 @using Alaga.Data.Entities
 @using Alaga.Web.Staff
 @inject StaffCredentialService Credentials
+@inject TrainingService Training
 
 @* Milestone 3.3, task 1: a staff member's credentials. RECE registration, first aid with infant
    and child CPR, the vulnerable sector check and offence declarations, with where each stands
    under O. Reg. 137/15 (ss. 54, 58, 60 and 62). In an Alberta centre, their certificate, first aid
-   and record check, under Alta. Reg. 143/2008 (AlbertaStaffRules). Managers only, as for the rest
-   of the Staff area. *@
+   and record check, under Alta. Reg. 143/2008 (AlbertaStaffRules). Gaps in the plan, task 1: where
+   they stand on each of the centre's policies. Managers only, as for the rest of the Staff area. *@
 
 <PageTitle>@(member?.FullName ?? L["Staff member"]) · @Product.Name</PageTitle>
 <p><a href="/app/staff">@L["← Staff"]</a></p>
@@ -111,6 +112,16 @@ else if (member is not null)
             </div>
         </div>
     </section>
+
+    @if (training is { } centre && centre.People.FirstOrDefault(p => p.StaffId == StaffId) is { } trained)
+    {
+        <section aria-labelledby="member-training-heading" data-testid="staff-member-training">
+            <h2 id="member-training-heading">@L["Training on policies"]</h2>
+            <p data-testid="staff-member-training-text">@L["{0}: {1}", trained.FullName, TrainingRules.Text(trained)]</p>
+            <TrainingStates Person="@trained" />
+            <p><a href="@TrainingService.UrlOf(centre.CentreId)">@L["Record a training"]</a></p>
+        </section>
+    }
 }
 else
 {
@@ -121,6 +132,7 @@ else
     [Parameter] public Guid StaffId { get; set; }
 
     private StaffMemberCredentials? member;
+    private CentreTraining? training;
     private bool loaded;
     private bool busy;
     private string? status;
@@ -142,6 +154,7 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        training = await Training.ForStaffAsync(StaffId);
         member = await Credentials.ForAsync(StaffId);
         loaded = true;
     }

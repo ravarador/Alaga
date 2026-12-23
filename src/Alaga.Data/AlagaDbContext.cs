@@ -109,6 +109,13 @@ public class AlagaDbContext(
     /// <summary>Staff members' credentials (Milestone 3.3, task 1).</summary>
     public DbSet<StaffCredential> StaffCredentials => Set<StaffCredential>();
 
+    /// <summary>What centres say about the policies their staff are trained on (gaps in the plan, task 1).</summary>
+    public DbSet<CentrePolicy> CentrePolicies => Set<CentrePolicy>();
+
+    public DbSet<StaffTraining> StaffTrainings => Set<StaffTraining>();
+
+    public DbSet<StaffTrainingPerson> StaffTrainingPeople => Set<StaffTrainingPerson>();
+
     public DbSet<ChildSchedule> ChildSchedules => Set<ChildSchedule>();
 
     public DbSet<ChildMove> ChildMoves => Set<ChildMove>();
@@ -2245,6 +2252,103 @@ public class AlagaDbContext(
 
             // A child's answers, latest last.
             entity.HasIndex(e => new { e.ChildId, e.RecordedAtUtc });
+        });
+
+        modelBuilder.Entity<CentrePolicy>(entity =>
+        {
+            // Append-only: what the centre says next about a policy is a new row (gaps in the plan, task 1).
+            entity.ToTable("CentrePolicies", t =>
+            {
+                t.HasTrigger("TR_CentrePolicies_Stays");
+                t.HasCheckConstraint("CK_CentrePolicies_PolicyKey", "LEN([PolicyKey]) > 0 AND CHARINDEX(' ', [PolicyKey]) = 0");
+                t.HasCheckConstraint("CK_CentrePolicies_Title", "[Title] IS NULL OR LEN([Title]) > 0");
+                t.HasCheckConstraint("CK_CentrePolicies_Note", "[Note] IS NULL OR LEN([Note]) > 0");
+                t.HasCheckConstraint("CK_CentrePolicies_RecordedByName", "LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_CentrePolicies_RepeatMonths", "[RepeatMonths] IS NULL OR [RepeatMonths] BETWEEN 1 AND 60");
+                // A policy the centre doesn't have says nothing about training.
+                t.HasCheckConstraint("CK_CentrePolicies_Unused", "[IsUsed] = 1 OR ([ChangedOn] IS NULL AND [TrainedSince] IS NULL AND [RepeatMonths] IS NULL)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.PolicyKey).HasMaxLength(CentrePolicy.MaxKeyLength);
+            entity.Property(e => e.Title).HasMaxLength(CentrePolicy.MaxTitleLength);
+            entity.Property(e => e.Note).HasMaxLength(CentrePolicy.MaxNoteLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(CentrePolicy.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // What was said about a centre's policies, latest last.
+            entity.HasIndex(e => new { e.CentreId, e.PolicyKey, e.RecordedAtUtc });
+        });
+
+        modelBuilder.Entity<StaffTraining>(entity =>
+        {
+            // Never changed or deleted, only taken back once (gaps in the plan, task 1).
+            entity.ToTable("StaffTrainings", t =>
+            {
+                t.HasTrigger("TR_StaffTrainings_TakenBackOnce");
+                t.HasCheckConstraint("CK_StaffTrainings_Policies", "LEN([Policies]) > 0");
+                t.HasCheckConstraint("CK_StaffTrainings_How", "[How] IS NULL OR LEN([How]) > 0");
+                t.HasCheckConstraint("CK_StaffTrainings_RecordedByName", "LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_StaffTrainings_TakenBack",
+                    "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND [TakenBackByName] IS NOT NULL AND LEN([TakenBackByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.How).HasMaxLength(StaffTraining.MaxHowLength);
+            entity.Property(e => e.Policies).HasMaxLength(StaffTraining.MaxPoliciesLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(StaffTraining.MaxNameLength);
+            entity.Property(e => e.TakenBackByName).HasMaxLength(StaffTraining.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The people in it point at the training with its centre, so they stay at the same one.
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+            entity.HasIndex(e => new { e.CentreId, e.HeldOn });
+        });
+
+        modelBuilder.Entity<StaffTrainingPerson>(entity =>
+        {
+            entity.ToTable("StaffTrainingPeople", t => t.HasTrigger("TR_StaffTrainingPeople_Stays"));
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffTraining>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.TrainingId })
+                .HasPrincipalKey(t => new { t.CentreId, t.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // Each person once in a training.
+            entity.HasIndex(e => new { e.TrainingId, e.StaffMemberId }).IsUnique();
         });
 
         modelBuilder.Entity<LeavingPermission>(entity =>

@@ -3,6 +3,7 @@ using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
 using Alaga.Ratios;
 using Alaga.Web.Schedule;
+using Alaga.Web.Staff;
 using Microsoft.Playwright;
 
 namespace Alaga.Tests;
@@ -68,9 +69,19 @@ public class InspectionScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = organisation.CentreId, FullName = "Grace Lee",
             Kind = StaffKind.Employee, Qualification = StaffQualification.None, StartDate = day.AddYears(-1), CreatedAtUtc = now,
         };
+        // Trained on every policy, which Ontario asks from January 1, 2027, so that the count below is the same before and after.
+        var orientation = new StaffTraining
+        {
+            Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = organisation.CentreId, HeldOn = day,
+            Policies = string.Join(' ', TrainingRules.ListedIn(Provinces.Ontario).Select(p => p.Key)), RecordedAtUtc = now, RecordedByName = "Inspection Director",
+        };
         await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
         {
-            db.AddRange(tinySteps, busyBees, isla, grace);
+            db.AddRange(tinySteps, busyBees, isla, grace, orientation);
+            db.Add(new StaffTrainingPerson
+            {
+                Id = Guid.NewGuid(), OrganisationId = organisation.Id, CentreId = organisation.CentreId, TrainingId = orientation.Id, StaffMemberId = grace.Id,
+            });
             db.AddRange(
                 new Incident
                 {

@@ -69,7 +69,7 @@ public class CalgaryDemoDataTests
             }))
             .Concat([Demo.RestrictedContactId, Demo.AnikaAllergyId, Demo.OscarAsthmaId, Demo.JoyTimeOffId])
             .Concat(Demo.Staff.Select(s => s.Id)).Concat(Demo.Credentials.Select(c => c.Id)).Concat(Demo.Observations.Select(o => o.Id))
-            .Concat(Demo.Wages.Select(w => w.Id)).Append(Demo.TalaMeetingId)
+            .Concat(Demo.Wages.Select(w => w.Id)).Append(Demo.TalaMeetingId).Concat(Demo.Trainings.SelectMany(t => t.People.Select(t.PersonId).Append(t.Id)))
             .Concat(Demo.PlannedActivities.Select(a => a.Id)).Concat(Demo.Waitlist.Select(i => i.Id))
             .Concat(Demo.Incidents.SelectMany(i => i.Done.Select(d => i.StepId(d.Kind)).Append(i.Id)))
             .Concat(days.SelectMany(d => Demo.AttendanceOn(d, made).Select(e => e.Id)))

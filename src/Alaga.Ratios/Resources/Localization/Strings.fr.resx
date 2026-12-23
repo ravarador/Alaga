@@ -550,8 +550,20 @@
   <data name="1 child was not checked in." xml:space="preserve">
     <value>1 enfant n'était pas arrivé.</value>
   </data>
+  <data name="1 of {0} policies to do" xml:space="preserve">
+    <value>1 politique sur {0} à faire</value>
+  </data>
+  <data name="1 of {0} staff members has training to do." xml:space="preserve">
+    <value>1 membre du personnel sur {0} a une formation à faire.</value>
+  </data>
+  <data name="1 policy to do: {0}." xml:space="preserve">
+    <value>1 politique à faire : {0}.</value>
+  </data>
   <data name="A 24-hour centre has no opening or closing time." xml:space="preserve">
     <value>Un centre ouvert 24 heures n'a ni heure d'ouverture ni heure de fermeture.</value>
+  </data>
+  <data name="A centre can add at most {0} policies of its own." xml:space="preserve">
+    <value>Un centre peut ajouter au plus {0} politiques qui lui sont propres.</value>
   </data>
   <data name="a change of clothes" xml:space="preserve">
     <value>des vêtements de rechange</value>
@@ -594,6 +606,9 @@
   </data>
   <data name="A correction must be the same kind of entry as the one it changes." xml:space="preserve">
     <value>Une correction doit être du même type que l'entrée qu'elle modifie.</value>
+  </data>
+  <data name="a day no longer on file" xml:space="preserve">
+    <value>un jour qui n'est plus au dossier</value>
   </data>
   <data name="A declaration is due by {0}." xml:space="preserve">
     <value>Une déclaration est due au plus tard le {0}.</value>
@@ -789,6 +804,9 @@
   </data>
   <data name="About when they leave" xml:space="preserve">
     <value>Vers quelle heure l'enfant part</value>
+  </data>
+  <data name="About: {0}" xml:space="preserve">
+    <value>Sujet : {0}</value>
   </data>
   <data name="Absent" xml:space="preserve">
     <value>Absence</value>
@@ -1030,6 +1048,9 @@
   <data name="Added: {0}, {1}." xml:space="preserve">
     <value>Ajouté : {0}, {1}.</value>
   </data>
+  <data name="Added: {0}." xml:space="preserve">
+    <value>Ajoutée : {0}.</value>
+  </data>
   <data name="Administrative hours" xml:space="preserve">
     <value>Heures administratives</value>
   </data>
@@ -1069,6 +1090,9 @@
   <data name="Alaga keeps every record, and they can't be changed: correct a mistake with a note on a new record." xml:space="preserve">
     <value>Alaga conserve tous les dossiers, et ils ne peuvent pas être modifiés : corrigez une erreur par une note sur un nouveau dossier.</value>
   </data>
+  <data name="Alaga keeps no copy of a policy, only when you last changed it, so that it can say who was trained before that." xml:space="preserve">
+    <value>Alaga ne garde pas de copie des politiques, seulement la date de leur dernière modification, pour pouvoir dire qui a été formé avant.</value>
+  </data>
   <data name="Alaga keeps the hours and wages as they are at that moment, and tells you if one of them changes afterwards." xml:space="preserve">
     <value>Alaga garde les heures et les salaires tels qu'ils sont à ce moment, et vous avertit si l'un d'eux change ensuite.</value>
   </data>
@@ -1089,6 +1113,9 @@
   </data>
   <data name="Alberta time (East Kootenay and Golden)" xml:space="preserve">
     <value>Heure de l'Alberta (East Kootenay et Golden)</value>
+  </data>
+  <data name="Alberta's licensing handbook has your program plan describe how staff get to know your policies and procedures (page 19). It asks for no record of it; this is your own." xml:space="preserve">
+    <value>Le guide de délivrance de permis de l'Alberta demande que votre plan de programme décrive comment le personnel prend connaissance de vos politiques et procédures (page 19). Il ne demande pas d'en garder une trace : ce registre est le vôtre.</value>
   </data>
   <data name="Alberta's rules for each age group" xml:space="preserve">
     <value>Règles de l'Alberta pour chaque groupe d'âge</value>
@@ -1252,6 +1279,9 @@
   <data name="Another optional service" xml:space="preserve">
     <value>Autre service facultatif</value>
   </data>
+  <data name="Another policy or procedure of your own" xml:space="preserve">
+    <value>Une autre politique ou procédure à vous</value>
+  </data>
   <data name="another room" xml:space="preserve">
     <value>une autre salle</value>
   </data>
@@ -1302,6 +1332,9 @@
   </data>
   <data name="Arrives" xml:space="preserve">
     <value>Arrive</value>
+  </data>
+  <data name="As of today, whatever the period (O. Reg. 137/15, s. 58(1.1))." xml:space="preserve">
+    <value>En date d'aujourd'hui, quelle que soit la période (Règl. de l'Ont. 137/15, par. 58(1.1)).</value>
   </data>
   <data name="As of today, whatever the period. Credentials due soon are on the Staff page." xml:space="preserve">
     <value>À ce jour, quelle que soit la période. Les titres bientôt dus sont à la page Personnel.</value>
@@ -1795,6 +1828,9 @@
   <data name="Check the wage: it is over {0} an hour." xml:space="preserve">
     <value>Vérifiez le salaire : il dépasse {0} l'heure.</value>
   </data>
+  <data name="Check the year: that day is too long ago." xml:space="preserve">
+    <value>Vérifiez l'année : ce jour est trop ancien.</value>
+  </data>
   <data name="Check your child's date of birth." xml:space="preserve">
     <value>Vérifiez la date de naissance de votre enfant.</value>
   </data>
@@ -1815,6 +1851,9 @@
   </data>
   <data name="Checked out." xml:space="preserve">
     <value>Départ.</value>
+  </data>
+  <data name="Checking that policies are followed" xml:space="preserve">
+    <value>Vérification du respect des politiques</value>
   </data>
   <data name="Checklist done." xml:space="preserve">
     <value>Liste terminée.</value>
@@ -1837,6 +1876,9 @@
   <data name="Child care is for children under {0}. Check the date of birth." xml:space="preserve">
     <value>La garde d'enfants est pour les enfants de moins de {0} ans. Vérifiez la date de naissance.</value>
   </data>
+  <data name="Child Care Licensing Handbook, September 2025, page 19" xml:space="preserve">
+    <value>Child Care Licensing Handbook, septembre 2025, page 19</value>
+  </data>
   <data name="Child Care Licensing Portal" xml:space="preserve">
     <value>Child Care Licensing Portal</value>
   </data>
@@ -1845,6 +1887,9 @@
   </data>
   <data name="Child Care Subsidy (alberta.ca)" xml:space="preserve">
     <value>Child Care Subsidy (alberta.ca, en anglais)</value>
+  </data>
+  <data name="Child guidance" xml:space="preserve">
+    <value>Encadrement des enfants</value>
   </data>
   <data name="Child left at the centre outside its hours" xml:space="preserve">
     <value>Enfant laissé au centre en dehors des heures d'ouverture</value>
@@ -1968,6 +2013,9 @@
   </data>
   <data name="Choose how it was paid." xml:space="preserve">
     <value>Choisissez le moyen de paiement.</value>
+  </data>
+  <data name="Choose how often training is repeated from the list." xml:space="preserve">
+    <value>Choisissez dans la liste la fréquence de la formation.</value>
   </data>
   <data name="Choose one of this centre's rooms." xml:space="preserve">
     <value>Choisissez une des salles de ce centre.</value>
@@ -2242,6 +2290,9 @@
   <data name="Contact" xml:space="preserve">
     <value>Coordonnées</value>
   </data>
+  <data name="Continue setting up" xml:space="preserve">
+    <value>Continuer la configuration</value>
+  </data>
   <data name="Contract, nap, supply, technology, toy and “value-add” fees, equipment, curriculum and day-to-day programming, and yearly registration or membership: the province counts them as part of the monthly fee." xml:space="preserve">
     <value>Les frais de contrat, de sieste, de fournitures, de technologie, de jouets et de « valeur ajoutée », l'équipement, le programme éducatif et les activités de tous les jours, et l'inscription ou l'adhésion annuelle : la province considère qu'ils font partie du tarif mensuel.</value>
   </data>
@@ -2391,6 +2442,9 @@
   </data>
   <data name="Day it was sent" xml:space="preserve">
     <value>Jour de l'envoi</value>
+  </data>
+  <data name="Day of the training" xml:space="preserve">
+    <value>Jour de la formation</value>
   </data>
   <data name="Day of the update" xml:space="preserve">
     <value>Jour de la mise à jour</value>
@@ -2599,6 +2653,9 @@
   <data name="Download the record (CSV)" xml:space="preserve">
     <value>Télécharger le registre (CSV)</value>
   </data>
+  <data name="Download the record for an inspector (PDF)" xml:space="preserve">
+    <value>Télécharger le registre pour un inspecteur (PDF)</value>
+  </data>
   <data name="Download the room's records (PDF)" xml:space="preserve">
     <value>Télécharger les dossiers de la salle (PDF)</value>
   </data>
@@ -2685,6 +2742,9 @@
   </data>
   <data name="Each part of the report must be {0} characters or fewer." xml:space="preserve">
     <value>Chaque partie du rapport doit compter {0} caractères ou moins.</value>
+  </data>
+  <data name="Each policy" xml:space="preserve">
+    <value>Chaque politique</value>
   </data>
   <data name="Each room's interval is the one set now in Rooms, from the centre's sleep policy (O. Reg. 137/15, s. 33.1)." xml:space="preserve">
     <value>L'intervalle de chaque salle est celui défini actuellement dans Salles, selon la politique de sommeil du centre (Règl. de l'Ont. 137/15, art. 33.1).</value>
@@ -2790,6 +2850,9 @@
   </data>
   <data name="Emails: {0}" xml:space="preserve">
     <value>Courriels : {0}</value>
+  </data>
+  <data name="Emergencies" xml:space="preserve">
+    <value>Situations d'urgence</value>
   </data>
   <data name="Emergency contact" xml:space="preserve">
     <value>Personne à joindre en cas d'urgence</value>
@@ -2953,6 +3016,9 @@
   <data name="Enter the date you'd like care to start." xml:space="preserve">
     <value>Entrez la date à laquelle vous souhaitez que la garde commence.</value>
   </data>
+  <data name="Enter the day of the training." xml:space="preserve">
+    <value>Entrez le jour de la formation.</value>
+  </data>
   <data name="Enter the day the centre received it." xml:space="preserve">
     <value>Entrez le jour où le centre l'a reçu.</value>
   </data>
@@ -3103,6 +3169,9 @@
   <data name="Even" xml:space="preserve">
     <value>Égal</value>
   </data>
+  <data name="Every 6 months" xml:space="preserve">
+    <value>Tous les 6 mois</value>
+  </data>
   <data name="Every change to your organisation's records, with who made it and when. Times are in the time zone of the centre each change is about." xml:space="preserve">
     <value>Chaque modification des dossiers de votre organisation, avec qui l'a faite et quand. Les heures sont dans le fuseau horaire du centre concerné par chaque modification.</value>
   </data>
@@ -3145,17 +3214,32 @@
   <data name="Every room's sheet (PDF)" xml:space="preserve">
     <value>La fiche de chaque salle (PDF)</value>
   </data>
+  <data name="Every year" xml:space="preserve">
+    <value>Chaque année</value>
+  </data>
   <data name="Every {0} minutes" xml:space="preserve">
     <value>Toutes les {0} minutes</value>
   </data>
+  <data name="Every {0} months" xml:space="preserve">
+    <value>Tous les {0} mois</value>
+  </data>
+  <data name="Every {0} years" xml:space="preserve">
+    <value>Tous les {0} ans</value>
+  </data>
   <data name="Everyone is accounted for: {0} of {1}." xml:space="preserve">
     <value>Tout le monde est présent : {0} sur {1}.</value>
+  </data>
+  <data name="Everyone is trained on every policy." xml:space="preserve">
+    <value>Tout le monde a suivi la formation sur chaque politique.</value>
   </data>
   <data name="Everyone who works with the children, with their qualifications, so the ratios count them and they can sign in on the classroom tablet." xml:space="preserve">
     <value>Toutes les personnes qui travaillent avec les enfants, avec leurs qualifications, pour que les ratios les comptent et qu'elles puissent entrer sur la tablette de salle.</value>
   </data>
   <data name="Everyone with a role here" xml:space="preserve">
     <value>Toutes les personnes qui ont un rôle ici</value>
+  </data>
+  <data name="Everyone you tick was trained on every policy you tick. If somebody was there for part of it, record that as another training." xml:space="preserve">
+    <value>Chaque personne cochée a été formée sur chaque politique cochée. Si quelqu'un n'en a suivi qu'une partie, enregistrez-la comme une autre formation.</value>
   </data>
   <data name="Everything recorded ({0})" xml:space="preserve">
     <value>Tout ce qui est enregistré ({0})</value>
@@ -3259,6 +3343,9 @@
   <data name="Finish creating your organisation on {0}" xml:space="preserve">
     <value>Terminez la création de votre organisation sur {0}</value>
   </data>
+  <data name="Finish setting up {0}: {1}." xml:space="preserve">
+    <value>Terminez la configuration de {0} : {1}.</value>
+  </data>
   <data name="Finished" xml:space="preserve">
     <value>Terminé</value>
   </data>
@@ -3276,6 +3363,9 @@
   </data>
   <data name="Fire protection equipment test" xml:space="preserve">
     <value>Essai du matériel de protection contre l'incendie</value>
+  </data>
+  <data name="Fire safety and evacuation" xml:space="preserve">
+    <value>Sécurité incendie et évacuation</value>
   </data>
   <data name="First aid" xml:space="preserve">
     <value>Secourisme</value>
@@ -3348,6 +3438,9 @@
   </data>
   <data name="For a child in full-time kindergarten to grade 6 whose family was approved. The province pays it to you, so it comes off their fee." xml:space="preserve">
     <value>Pour un enfant de la maternelle à temps plein à la 6e année dont la famille a été approuvée. La province vous la verse : elle est donc déduite du tarif.</value>
+  </data>
+  <data name="For example, a staff meeting: read and discussed" xml:space="preserve">
+    <value>Par exemple, une réunion du personnel : lecture et discussion</value>
   </data>
   <data name="For example, Ana Santos, on the enrolment form" xml:space="preserve">
     <value>Par exemple, Ana Santos, sur le formulaire d'inscription</value>
@@ -3433,6 +3526,9 @@
   <data name="From January 1, 2027, a centre makes best efforts to remove or reduce the risk of hazards, and tells the families of enrolled children about a hazard and the steps taken, unless it is a common one managed by standard safety measures (O. Reg. 137/15, s. 24.3)." xml:space="preserve">
     <value>À partir du 1er janvier 2027, un centre fait de son mieux pour éliminer ou réduire le risque des dangers, et informe les familles des enfants inscrits d'un danger et des mesures prises, sauf s'il s'agit d'un danger courant géré par des mesures de sécurité habituelles (Règl. de l'Ont. 137/15, art. 24.3).</value>
   </data>
+  <data name="From January 1, 2027, Ontario asks that your staff be trained on every policy and procedure the regulation has you keep (O. Reg. 137/15, s. 58(1.1)). It doesn't say how often, so your own training policy sets that." xml:space="preserve">
+    <value>À partir du 1er janvier 2027, l'Ontario demande que votre personnel soit formé sur chaque politique et procédure que le règlement vous oblige à avoir (Règl. de l'Ont. 137/15, par. 58(1.1)). Il ne dit pas à quelle fréquence : c'est votre propre politique de formation qui la fixe.</value>
+  </data>
   <data name="From the province's guides:" xml:space="preserve">
     <value>D'après les guides de la province :</value>
   </data>
@@ -3508,6 +3604,9 @@
   <data name='Give the tablet a name staff will recognise, like "Busy Bees tablet".' xml:space="preserve">
     <value>Donnez à la tablette un nom que le personnel reconnaîtra, comme « Tablette Busy Bees ».</value>
   </data>
+  <data name="Give the policy a name." xml:space="preserve">
+    <value>Donnez un nom à la politique.</value>
+  </data>
   <data name="Given" xml:space="preserve">
     <value>Donné</value>
   </data>
@@ -3540,6 +3639,9 @@
   </data>
   <data name="Given: {0}" xml:space="preserve">
     <value>Administré : {0}</value>
+  </data>
+  <data name="Giving medication" xml:space="preserve">
+    <value>Administration des médicaments</value>
   </data>
   <data name="Goes by" xml:space="preserve">
     <value>Prénom usuel</value>
@@ -3648,6 +3750,12 @@
   </data>
   <data name="How is {0} lying?" xml:space="preserve">
     <value>Comment {0} est-il couché?</value>
+  </data>
+  <data name="How it was done" xml:space="preserve">
+    <value>Comment elle s'est faite</value>
+  </data>
+  <data name="How it was done can be at most {0} characters." xml:space="preserve">
+    <value>La façon dont elle s'est faite peut compter au plus {0} caractères.</value>
   </data>
   <data name="How long everyone took to get out or be accounted for" xml:space="preserve">
     <value>Temps nécessaire pour que tout le monde sorte ou soit compté</value>
@@ -4045,6 +4153,9 @@
   <data name="Keep" xml:space="preserve">
     <value>Garder</value>
   </data>
+  <data name="Keep a record of who was trained on which of your policies, and when." xml:space="preserve">
+    <value>Notez qui a été formé sur chacune de vos politiques, et quand.</value>
+  </data>
   <data name="Keep going" xml:space="preserve">
     <value>Continuer</value>
   </data>
@@ -4140,6 +4251,21 @@
   </data>
   <data name="Lapsed: not answered in time" xml:space="preserve">
     <value>Expirée : sans réponse à temps</value>
+  </data>
+  <data name="Last changed on" xml:space="preserve">
+    <value>Dernière modification le</value>
+  </data>
+  <data name="Last changed {0}" xml:space="preserve">
+    <value>Modifiée le {0}</value>
+  </data>
+  <data name="Last changed {0}." xml:space="preserve">
+    <value>Modifiée le {0}.</value>
+  </data>
+  <data name="Last changed {0}: {1}" xml:space="preserve">
+    <value>Modifiée le {0} : {1}</value>
+  </data>
+  <data name="Last changed {0}: {1}." xml:space="preserve">
+    <value>Modifiée le {0} : {1}.</value>
   </data>
   <data name="Last corrected by" xml:space="preserve">
     <value>Dernière correction par</value>
@@ -4969,6 +5095,9 @@
   <data name="No longer leaves for school" xml:space="preserve">
     <value>Ne part plus à l'école</value>
   </data>
+  <data name="No longer on the list" xml:space="preserve">
+    <value>N'est plus dans la liste</value>
+  </data>
   <data name="No maximum" xml:space="preserve">
     <value>Aucun maximum</value>
   </data>
@@ -5050,6 +5179,9 @@
   <data name="no PIN" xml:space="preserve">
     <value>aucun NIP</value>
   </data>
+  <data name="no policies on the list yet" xml:space="preserve">
+    <value>aucune politique dans la liste pour l'instant</value>
+  </data>
   <data name="No price for {0} in {1}." xml:space="preserve">
     <value>Aucun prix pour « {0} » en {1}.</value>
   </data>
@@ -5106,6 +5238,9 @@
   </data>
   <data name="No skin products" xml:space="preserve">
     <value>Pas de produits pour la peau</value>
+  </data>
+  <data name="no sleep check interval is set, so its sleeping children's checks can't be judged." xml:space="preserve">
+    <value>aucun intervalle de vérification du sommeil n'est défini, on ne peut donc pas juger les vérifications des enfants endormis.</value>
   </data>
   <data name="No sleeping child went unchecked for longer than their room's interval." xml:space="preserve">
     <value>Aucun enfant endormi n'est resté sans vérification plus longtemps que l'intervalle de sa salle.</value>
@@ -5173,6 +5308,9 @@
   <data name="Nobody is signed in to this room." xml:space="preserve">
     <value>Personne n'est entré dans cette salle.</value>
   </data>
+  <data name="Nobody on staff has to be trained yet." xml:space="preserve">
+    <value>Personne parmi le personnel n'a encore de formation à faire.</value>
+  </data>
   <data name="Nobody owes anything." xml:space="preserve">
     <value>Personne ne doit rien.</value>
   </data>
@@ -5214,6 +5352,9 @@
   </data>
   <data name="none recorded yet" xml:space="preserve">
     <value>aucun enregistré pour l'instant</value>
+  </data>
+  <data name="None recorded yet." xml:space="preserve">
+    <value>Aucune pour l'instant.</value>
   </data>
   <data name="None recorded." xml:space="preserve">
     <value>Aucun enregistré.</value>
@@ -5320,11 +5461,20 @@
   <data name="Not in the room now ({0})" xml:space="preserve">
     <value>Pas dans la salle en ce moment ({0})</value>
   </data>
+  <data name="Not kept at this centre" xml:space="preserve">
+    <value>Politiques que ce centre n'a pas</value>
+  </data>
+  <data name="Not kept at this centre: {0}" xml:space="preserve">
+    <value>Ce centre n'a pas cette politique : {0}</value>
+  </data>
   <data name="Not known" xml:space="preserve">
     <value>Non précisé</value>
   </data>
   <data name="Not needed before the new check, due by {0}: none is needed in a year with a check (s. 62(1)(b))." xml:space="preserve">
     <value>Non requise avant la nouvelle vérification, due au plus tard le {0} : aucune n'est requise l'année d'une vérification (alinéa 62(1)b)).</value>
+  </data>
+  <data name="not needed for their kind of staff" xml:space="preserve">
+    <value>non exigée pour ce type de personnel</value>
   </data>
   <data name="Not needed for their kind of staff (s. 58(2))." xml:space="preserve">
     <value>Non requis pour ce type de personnel (par. 58(2)).</value>
@@ -5397,6 +5547,9 @@
   </data>
   <data name="Not signed: {0}" xml:space="preserve">
     <value>Pas signé : {0}</value>
+  </data>
+  <data name="not trained yet" xml:space="preserve">
+    <value>pas encore de formation</value>
   </data>
   <data name="Not written yet." xml:space="preserve">
     <value>Pas encore rédigé.</value>
@@ -5493,6 +5646,9 @@
   </data>
   <data name="O. Reg. 137/15, s. 60(1) asks for one before they start." xml:space="preserve">
     <value>Le par. 60(1) du Règl. de l'Ont. 137/15 en exige une avant l'entrée en fonction.</value>
+  </data>
+  <data name="O. Reg. 137/15, s. {0}" xml:space="preserve">
+    <value>Règl. de l'Ont. 137/15, art. {0}</value>
   </data>
   <data name="Observation changed" xml:space="preserve">
     <value>Observation modifiée</value>
@@ -5680,8 +5836,14 @@
   <data name="Only toddler and preschool rooms can have a rest period with a reduced ratio, not {0} rooms (O. Reg. 137/15, s. 8(4))." xml:space="preserve">
     <value>Seules les salles de tout-petits et d'âge préscolaire peuvent avoir une période de repos à ratio réduit, pas les salles « {0} » (Règl. de l'Ont. 137/15, par. 8(4)).</value>
   </data>
+  <data name="Only when the policy changes" xml:space="preserve">
+    <value>Seulement quand la politique change</value>
+  </data>
   <data name="Ontario" xml:space="preserve">
     <value>Ontario</value>
+  </data>
+  <data name="Ontario asks that your staff be trained on every policy and procedure the regulation has you keep (O. Reg. 137/15, s. 58(1.1)). It doesn't say how often, so your own training policy sets that." xml:space="preserve">
+    <value>L'Ontario demande que votre personnel soit formé sur chaque politique et procédure que le règlement vous oblige à avoir (Règl. de l'Ont. 137/15, par. 58(1.1)). Il ne dit pas à quelle fréquence : c'est votre propre politique de formation qui la fixe.</value>
   </data>
   <data name="Ontario certified teacher (school age groups)" xml:space="preserve">
     <value>Enseignant agréé de l'Ontario (groupes d'âge scolaire)</value>
@@ -5853,6 +6015,9 @@
   </data>
   <data name="Parents told" xml:space="preserve">
     <value>Parents ou tuteurs informés</value>
+  </data>
+  <data name="Parents' issues and concerns" xml:space="preserve">
+    <value>Questions et préoccupations des parents</value>
   </data>
   <data name="Part time: 50 to 99 hours a month" xml:space="preserve">
     <value>Temps partiel : 50 à 99 heures par mois</value>
@@ -6076,6 +6241,9 @@
   <data name="Play and playfulness" xml:space="preserve">
     <value>Jeu et esprit ludique</value>
   </data>
+  <data name="Playground safety" xml:space="preserve">
+    <value>Sécurité du terrain de jeu</value>
+  </data>
   <data name="Please accept or decline by the end of {0}: {1}" xml:space="preserve">
     <value>Veuillez accepter ou refuser d'ici la fin du {0} : {1}</value>
   </data>
@@ -6106,8 +6274,14 @@
   <data name="Police involvement with a child or the program" xml:space="preserve">
     <value>Intervention de la police auprès d'un enfant ou du programme</value>
   </data>
+  <data name="Police record checks" xml:space="preserve">
+    <value>Vérifications de dossier de police</value>
+  </data>
   <data name="Policy" xml:space="preserve">
     <value>Politique</value>
+  </data>
+  <data name="Policy, for staff training: {0}" xml:space="preserve">
+    <value>Politique, pour la formation du personnel : {0}</value>
   </data>
   <data name="Portfolio" xml:space="preserve">
     <value>Portfolio</value>
@@ -6198,6 +6372,9 @@
   </data>
   <data name="Program statement" xml:space="preserve">
     <value>Énoncé de programme</value>
+  </data>
+  <data name="Program statement and prohibited practices" xml:space="preserve">
+    <value>Énoncé de programme et pratiques interdites</value>
   </data>
   <data name="Program supervisor" xml:space="preserve">
     <value>Personne superviseure du programme</value>
@@ -6328,6 +6505,9 @@
   <data name="Record a payment, or money given back" xml:space="preserve">
     <value>Enregistrer un paiement ou un remboursement</value>
   </data>
+  <data name="Record a training" xml:space="preserve">
+    <value>Enregistrer une formation</value>
+  </data>
   <data name="Record a usual week" xml:space="preserve">
     <value>Enregistrer une semaine habituelle</value>
   </data>
@@ -6370,6 +6550,9 @@
   <data name="Record the price" xml:space="preserve">
     <value>Enregistrer le prix</value>
   </data>
+  <data name="Record the training" xml:space="preserve">
+    <value>Enregistrer la formation</value>
+  </data>
   <data name="Record the wage" xml:space="preserve">
     <value>Enregistrer le salaire</value>
   </data>
@@ -6393,6 +6576,12 @@
   </data>
   <data name="Recorded by {0}." xml:space="preserve">
     <value>Enregistré par {0}.</value>
+  </data>
+  <data name="Recorded for 1 person." xml:space="preserve">
+    <value>Enregistrée pour 1 personne.</value>
+  </data>
+  <data name="Recorded for {0} people." xml:space="preserve">
+    <value>Enregistrée pour {0} personnes.</value>
   </data>
   <data name="Recorded for {0}: {1}." xml:space="preserve">
     <value>Enregistré pour {0} : {1}.</value>
@@ -6546,6 +6735,9 @@
   </data>
   <data name="Removed {0}" xml:space="preserve">
     <value>Suppression : {0}</value>
+  </data>
+  <data name="Removed {0} by {1}: it no longer counts." xml:space="preserve">
+    <value>Retirée le {0} par {1} : elle ne compte plus.</value>
   </data>
   <data name="Removed {0} from this child." xml:space="preserve">
     <value>{0} retiré de cet enfant.</value>
@@ -6724,6 +6916,9 @@
   <data name="Rule" xml:space="preserve">
     <value>Règle</value>
   </data>
+  <data name="Safe arrival and dismissal" xml:space="preserve">
+    <value>Arrivée et départ en toute sécurité</value>
+  </data>
   <data name="Safety" xml:space="preserve">
     <value>Sécurité</value>
   </data>
@@ -6853,6 +7048,9 @@
   <data name="Saved. You can finish later from My children." xml:space="preserve">
     <value>Enregistré. Vous pourrez terminer plus tard à partir de Mes enfants.</value>
   </data>
+  <data name="Saved: {0}." xml:space="preserve">
+    <value>Enregistrée : {0}.</value>
+  </data>
   <data name="Saving the observation…" xml:space="preserve">
     <value>Enregistrement de l'observation…</value>
   </data>
@@ -6925,6 +7123,9 @@
   <data name="Say which medication, as on its label." xml:space="preserve">
     <value>Indiquez quel médicament, comme sur son étiquette.</value>
   </data>
+  <data name="Say why the centre has no such policy." xml:space="preserve">
+    <value>Indiquez pourquoi le centre n'a pas cette politique.</value>
+  </data>
   <data name="Say why the child is coming off the waitlist." xml:space="preserve">
     <value>Indiquez pourquoi l'enfant est retiré de la liste d'attente.</value>
   </data>
@@ -6951,6 +7152,9 @@
   </data>
   <data name="Scheduled report send" xml:space="preserve">
     <value>Envoi programmé des rapports</value>
+  </data>
+  <data name="Screening staff and volunteers" xml:space="preserve">
+    <value>Vérification du personnel et des bénévoles</value>
   </data>
   <data name="Seconds taken" xml:space="preserve">
     <value>Secondes</value>
@@ -7132,6 +7336,9 @@
   <data name="Serious occurrence: {0}" xml:space="preserve">
     <value>Incident grave : {0}</value>
   </data>
+  <data name="Serious occurrences" xml:space="preserve">
+    <value>Incidents graves</value>
+  </data>
   <data name="Serious occurrences and hazards as they stand today; drills missed in the period's months." xml:space="preserve">
     <value>Incidents graves et dangers tels qu'ils sont aujourd'hui; exercices manqués pendant les mois de la période.</value>
   </data>
@@ -7173,6 +7380,9 @@
   </data>
   <data name="Severe" xml:space="preserve">
     <value>Grave</value>
+  </data>
+  <data name="Severe allergies (anaphylaxis)" xml:space="preserve">
+    <value>Allergies graves (anaphylaxie)</value>
   </data>
   <data name="severe {0}" xml:space="preserve">
     <value>{0} grave</value>
@@ -7321,6 +7531,9 @@
   <data name="Sleep checks every (minutes)" xml:space="preserve">
     <value>Vérification du sommeil toutes les (minutes)</value>
   </data>
+  <data name="Sleep supervision" xml:space="preserve">
+    <value>Supervision du sommeil</value>
+  </data>
   <data name="Society or fundraising fee" xml:space="preserve">
     <value>Cotisation de la société ou collecte de fonds</value>
   </data>
@@ -7375,6 +7588,9 @@
   <data name="Staff checks missing or expired ({0})" xml:space="preserve">
     <value>Vérifications du personnel manquantes ou expirées ({0})</value>
   </data>
+  <data name="Staff credentials to follow up" xml:space="preserve">
+    <value>Titres du personnel à suivre</value>
+  </data>
   <data name="Staff in the room" xml:space="preserve">
     <value>Personnel dans la salle</value>
   </data>
@@ -7396,14 +7612,32 @@
   <data name="Staff member's child" xml:space="preserve">
     <value>Enfant d'un membre du personnel</value>
   </data>
+  <data name="Staff need training on what changed" xml:space="preserve">
+    <value>Le personnel doit être formé sur ce qui a changé</value>
+  </data>
   <data name="Staff not in a room" xml:space="preserve">
     <value>Personnel hors salle</value>
+  </data>
+  <data name="Staff not trained on every policy ({0})" xml:space="preserve">
+    <value>Personnel non formé sur chaque politique ({0})</value>
   </data>
   <data name="Staff PINs" xml:space="preserve">
     <value>NIP du personnel</value>
   </data>
+  <data name="Staff training and development" xml:space="preserve">
+    <value>Formation et perfectionnement du personnel</value>
+  </data>
+  <data name="Staff training on policies and procedures" xml:space="preserve">
+    <value>Formation du personnel sur les politiques et procédures</value>
+  </data>
+  <data name="Staff training on policies to do" xml:space="preserve">
+    <value>Formation du personnel à faire sur les politiques</value>
+  </data>
   <data name="Staff unlock a classroom tablet with their own PIN. A PIN works only on a registered tablet at the staff member's centre. Five wrong PINs lock that person out on that tablet for {0} minutes, or until you clear it here." xml:space="preserve">
     <value>Le personnel déverrouille une tablette de salle avec son propre NIP. Un NIP ne fonctionne que sur une tablette enregistrée au centre du membre du personnel. Cinq NIP erronés bloquent cette personne sur cette tablette pendant {0} minutes, ou jusqu'à ce que vous leviez le blocage ici.</value>
+  </data>
+  <data name="Staff who are 16 or 17" xml:space="preserve">
+    <value>Personnel de 16 ou 17 ans</value>
   </data>
   <data name="Staff who took part" xml:space="preserve">
     <value>Personnel qui a participé</value>
@@ -7473,6 +7707,9 @@
   </data>
   <data name="Starts {0}" xml:space="preserve">
     <value>Commence le {0}</value>
+  </data>
+  <data name="starts {0}; trained on {1} of {2} policies" xml:space="preserve">
+    <value>commence le {0}; formation sur {1} politiques sur {2}</value>
   </data>
   <data name="State" xml:space="preserve">
     <value>État</value>
@@ -7557,6 +7794,9 @@
   </data>
   <data name="Sunscreen and other skin products" xml:space="preserve">
     <value>Écran solaire et autres produits pour la peau</value>
+  </data>
+  <data name="Supervising children" xml:space="preserve">
+    <value>Supervision des enfants</value>
   </data>
   <data name="Supervisor" xml:space="preserve">
     <value>Personne superviseure</value>
@@ -7840,6 +8080,9 @@
   <data name="That PIN isn't right. Try again." xml:space="preserve">
     <value>Ce NIP n'est pas le bon. Réessayez.</value>
   </data>
+  <data name="That policy is no longer on the list. Open the page again." xml:space="preserve">
+    <value>Cette politique n'est plus dans la liste. Ouvrez la page de nouveau.</value>
+  </data>
   <data name="That punch is already voided." xml:space="preserve">
     <value>Ce pointage est déjà annulé.</value>
   </data>
@@ -7887,6 +8130,9 @@
   </data>
   <data name="That time is later than now. Choose when it was given." xml:space="preserve">
     <value>Cette heure est plus tard que maintenant. Choisissez quand il a été donné.</value>
+  </data>
+  <data name="That training wasn't found." xml:space="preserve">
+    <value>Cette formation est introuvable.</value>
   </data>
   <data name="That's already recorded." xml:space="preserve">
     <value>C'est déjà enregistré.</value>
@@ -8014,8 +8260,14 @@
   <data name="The day can't be in the future." xml:space="preserve">
     <value>Le jour ne peut pas être dans le futur.</value>
   </data>
+  <data name="The day it last changed can't be in the future." xml:space="preserve">
+    <value>Le jour de la dernière modification ne peut pas être dans le futur.</value>
+  </data>
   <data name="The day it was sent can't be in the future." xml:space="preserve">
     <value>Le jour de l'envoi ne peut pas être dans le futur.</value>
+  </data>
+  <data name="The day of the training can't be in the future." xml:space="preserve">
+    <value>Le jour de la formation ne peut pas être dans le futur.</value>
   </data>
   <data name="The day on the credential can't be in the future." xml:space="preserve">
     <value>La date du titre ne peut pas être dans le futur.</value>
@@ -8365,6 +8617,9 @@
   <data name="The police became involved" xml:space="preserve">
     <value>La police est intervenue</value>
   </data>
+  <data name="The policies" xml:space="preserve">
+    <value>Les politiques</value>
+  </data>
   <data name="The policy can be at most {0} characters." xml:space="preserve">
     <value>La politique peut compter au plus {0} caractères.</value>
   </data>
@@ -8470,6 +8725,9 @@
   <data name="The shift must start before it ends." xml:space="preserve">
     <value>Le quart doit commencer avant de finir.</value>
   </data>
+  <data name="The staff or the policies have changed since you opened the page. Open it again." xml:space="preserve">
+    <value>Le personnel ou les politiques ont changé depuis que vous avez ouvert la page. Ouvrez-la de nouveau.</value>
+  </data>
   <data name="The start date can't be before the date of birth." xml:space="preserve">
     <value>La date de début ne peut pas être avant la date de naissance.</value>
   </data>
@@ -8511,6 +8769,15 @@
   </data>
   <data name="The title is too long. Keep it under {0} characters." xml:space="preserve">
     <value>Le titre est trop long. Gardez-le sous {0} caractères.</value>
+  </data>
+  <data name="the training of {0}" xml:space="preserve">
+    <value>la formation du {0}</value>
+  </data>
+  <data name="The training of {0} is removed. It no longer counts." xml:space="preserve">
+    <value>La formation du {0} est retirée. Elle ne compte plus.</value>
+  </data>
+  <data name="The trainings" xml:space="preserve">
+    <value>Les formations</value>
   </data>
   <data name="The two passwords don't match." xml:space="preserve">
     <value>Les deux mots de passe ne correspondent pas.</value>
@@ -8616,6 +8883,9 @@
   </data>
   <data name="There are no children at {0} yet." xml:space="preserve">
     <value>Il n'y a encore aucun enfant à {0}.</value>
+  </data>
+  <data name="There are no policies on the list yet." xml:space="preserve">
+    <value>Il n'y a encore aucune politique dans la liste.</value>
   </data>
   <data name="There are no rooms to check yet." xml:space="preserve">
     <value>Il n'y a pas encore de salle à vérifier.</value>
@@ -8734,6 +9004,9 @@
   <data name="This centre has no rooms yet." xml:space="preserve">
     <value>Ce centre n'a pas encore de salle.</value>
   </data>
+  <data name="This centre has this policy" xml:space="preserve">
+    <value>Ce centre a cette politique</value>
+  </data>
   <data name="This child already has an offer waiting for an answer. Withdraw it first to offer another." xml:space="preserve">
     <value>Cet enfant a déjà une offre en attente de réponse. Retirez-la d'abord pour en faire une autre.</value>
   </data>
@@ -8833,6 +9106,12 @@
   <data name="Tick each child it is for." xml:space="preserve">
     <value>Cochez chaque enfant visé.</value>
   </data>
+  <data name="Tick every policy" xml:space="preserve">
+    <value>Cocher toutes les politiques</value>
+  </data>
+  <data name="Tick everyone" xml:space="preserve">
+    <value>Cocher tout le monde</value>
+  </data>
   <data name="Tick only a child whose parent agreed, and check who that was. The province asks that a parent chooses each service: keep what they signed or wrote." xml:space="preserve">
     <value>Cochez seulement un enfant dont un parent a accepté, et vérifiez lequel. La province demande qu'un parent choisisse chaque service : gardez ce qu'il a signé ou écrit.</value>
   </data>
@@ -8850,6 +9129,12 @@
   </data>
   <data name="Tick the box to say you read the {0}." xml:space="preserve">
     <value>Cochez la case pour indiquer que vous avez lu « {0} ».</value>
+  </data>
+  <data name="Tick the policies it was about." xml:space="preserve">
+    <value>Cochez les politiques sur lesquelles elle portait.</value>
+  </data>
+  <data name="Tick who was trained." xml:space="preserve">
+    <value>Cochez les personnes formées.</value>
   </data>
   <data name="Time" xml:space="preserve">
     <value>Heure</value>
@@ -8997,6 +9282,48 @@
   </data>
   <data name="Total" xml:space="preserve">
     <value>Total</value>
+  </data>
+  <data name="trained on every policy" xml:space="preserve">
+    <value>formation faite sur chaque politique</value>
+  </data>
+  <data name="Trained on policies: {0}" xml:space="preserve">
+    <value>Formation sur les politiques suivie par : {0}</value>
+  </data>
+  <data name="trained on {0} of {1} policies; not needed for their kind of staff" xml:space="preserve">
+    <value>formation sur {0} politiques sur {1}; non exigée pour ce type de personnel</value>
+  </data>
+  <data name="trained {0}" xml:space="preserve">
+    <value>formation du {0}</value>
+  </data>
+  <data name="trained {0}, before the change of {1}" xml:space="preserve">
+    <value>formation du {0}, avant la modification du {1}</value>
+  </data>
+  <data name="trained {0}; again by {1}" xml:space="preserve">
+    <value>formation du {0}; à refaire d'ici le {1}</value>
+  </data>
+  <data name="trained {0}; it was due again by {1}" xml:space="preserve">
+    <value>formation du {0}; elle devait être refaite au plus tard le {1}</value>
+  </data>
+  <data name="Training again: {0}" xml:space="preserve">
+    <value>Formation à refaire : {0}</value>
+  </data>
+  <data name="Training again: {0}." xml:space="preserve">
+    <value>Formation à refaire : {0}.</value>
+  </data>
+  <data name="Training counts from {0}" xml:space="preserve">
+    <value>La formation compte à partir du {0}</value>
+  </data>
+  <data name="Training is needed again" xml:space="preserve">
+    <value>La formation est à refaire</value>
+  </data>
+  <data name="Training on policies" xml:space="preserve">
+    <value>Formation sur les politiques</value>
+  </data>
+  <data name="Training on policies recorded: {0}" xml:space="preserve">
+    <value>Formation sur les politiques enregistrée : {0}</value>
+  </data>
+  <data name="Training on policies removed: {0}" xml:space="preserve">
+    <value>Formation sur les politiques retirée : {0}</value>
   </data>
   <data name="Training, sick time and hours worked from home, if they were on the time clock." xml:space="preserve">
     <value>La formation, les congés de maladie et les heures travaillées à la maison, s'ils figurent dans la pointeuse.</value>
@@ -9154,6 +9481,9 @@
   <data name="Voided the punch." xml:space="preserve">
     <value>Pointage annulé.</value>
   </data>
+  <data name="Volunteers and students" xml:space="preserve">
+    <value>Bénévoles et étudiants</value>
+  </data>
   <data name="Vulnerable sector check" xml:space="preserve">
     <value>Vérification des antécédents en vue d'un travail auprès de personnes vulnérables</value>
   </data>
@@ -9168,6 +9498,9 @@
   </data>
   <data name="Waiting for the family to set up their account ({0})" xml:space="preserve">
     <value>En attente de la création du compte de la famille ({0})</value>
+  </data>
+  <data name="Waiting list" xml:space="preserve">
+    <value>Liste d'attente</value>
   </data>
   <data name="Waitlist" xml:space="preserve">
     <value>Liste d'attente</value>
@@ -9279,6 +9612,9 @@
   </data>
   <data name="What it is: {0}" xml:space="preserve">
     <value>Ce que c'est : {0}</value>
+  </data>
+  <data name="What it was about" xml:space="preserve">
+    <value>Sujet de la formation</value>
   </data>
   <data name="What kind of incident it is" xml:space="preserve">
     <value>Type d'incident</value>
@@ -9397,6 +9733,9 @@
   <data name="When" xml:space="preserve">
     <value>Quand</value>
   </data>
+  <data name="When a child goes missing" xml:space="preserve">
+    <value>Disparition d'un enfant</value>
+  </data>
   <data name="When it happened" xml:space="preserve">
     <value>Quand c'est arrivé</value>
   </data>
@@ -9487,6 +9826,9 @@
   <data name="Who in the family said it has ended, and how" xml:space="preserve">
     <value>Qui dans la famille a dit que c'est terminé, et comment</value>
   </data>
+  <data name="Who is trained" xml:space="preserve">
+    <value>Qui a suivi la formation</value>
+  </data>
   <data name="Who it is for" xml:space="preserve">
     <value>Pour qui</value>
   </data>
@@ -9514,8 +9856,14 @@
   <data name="Who was told is longer than {0} characters." xml:space="preserve">
     <value>La personne avisée dépasse {0} caractères.</value>
   </data>
+  <data name="Who was trained" xml:space="preserve">
+    <value>Personnes formées</value>
+  </data>
   <data name="Who you spoke to, or the file number" xml:space="preserve">
     <value>Personne à qui vous avez parlé, ou numéro du dossier</value>
+  </data>
+  <data name="Who: {0}" xml:space="preserve">
+    <value>Qui : {0}</value>
   </data>
   <data name="Whoever paid for them was taken off their record. Choose who pays." xml:space="preserve">
     <value>La personne qui payait a été retirée du dossier de l'enfant. Choisissez qui paie.</value>
@@ -9531,6 +9879,9 @@
   </data>
   <data name="Why is {0} coming off the waitlist?" xml:space="preserve">
     <value>Pourquoi {0} est-il retiré de la liste d'attente?</value>
+  </data>
+  <data name="Why the centre has none" xml:space="preserve">
+    <value>Pourquoi le centre n'en a pas</value>
   </data>
   <data name="Why: {0}" xml:space="preserve">
     <value>Raison : {0}</value>
@@ -10309,6 +10660,9 @@
   <data name="{0} is added to {1} on the first day, with the people on the forms" xml:space="preserve">
     <value>{0} sera ajouté à {1} le premier jour, avec les personnes inscrites sur les formulaires</value>
   </data>
+  <data name="{0} is already on the list." xml:space="preserve">
+    <value>{0} est déjà dans la liste.</value>
+  </data>
   <data name="{0} is already published." xml:space="preserve">
     <value>{0} est déjà publié.</value>
   </data>
@@ -10486,11 +10840,23 @@
   <data name="{0} of {1} places ({2}%)" xml:space="preserve">
     <value>{0} places sur {1} ({2} %)</value>
   </data>
+  <data name="{0} of {1} policies to do" xml:space="preserve">
+    <value>{0} politiques sur {1} à faire</value>
+  </data>
   <data name="{0} of {1} rooms over ratio" xml:space="preserve">
     <value>Salles au ratio dépassé : {0} sur {1}</value>
   </data>
   <data name="{0} of {1} staff" xml:space="preserve">
     <value>{0} sur {1} membres du personnel</value>
+  </data>
+  <data name="{0} of {1} staff members have training to do." xml:space="preserve">
+    <value>{0} membres du personnel sur {1} ont une formation à faire.</value>
+  </data>
+  <data name="{0} of {1} steps done" xml:space="preserve">
+    <value>{0} étapes sur {1} terminées</value>
+  </data>
+  <data name="{0} of {1} trained." xml:space="preserve">
+    <value>Personnes formées : {0} sur {1}.</value>
   </data>
   <data name="{0} on {1}" xml:space="preserve">
     <value>{0} le {1}</value>
@@ -10545,6 +10911,9 @@
   </data>
   <data name="{0} people under 18 are on duty, and each needs their own adult at Level 2 or higher to supervise them: {1} on duty." xml:space="preserve">
     <value>{0} personnes de moins de 18 ans sont en service, et chacune doit avoir son propre adulte de niveau 2 ou plus pour la superviser : {1} en service.</value>
+  </data>
+  <data name="{0} policies to do: {1}." xml:space="preserve">
+    <value>{0} politiques à faire : {1}.</value>
   </data>
   <data name="{0} problems" xml:space="preserve">
     <value>{0} problèmes</value>
@@ -10752,6 +11121,9 @@
   </data>
   <data name="{0}, invoice {1}" xml:space="preserve">
     <value>{0}, facture {1}</value>
+  </data>
+  <data name="{0}, last changed {1}" xml:space="preserve">
+    <value>{0}, modifiée le {1}</value>
   </data>
   <data name="{0}, may not pick up" xml:space="preserve">
     <value>{0}, ne peut pas venir chercher l'enfant</value>
