@@ -47,7 +47,7 @@ public class FamilyScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(children.GetByTestId("health-badge")).ToContainTextAsync("Peanuts");
         await Assertions.Expect(page.Locator("main")).Not.ToContainTextAsync("Leo");
 
-        await children.GetByRole(AriaRole.Link).ClickAsync();
+        await children.GetByRole(AriaRole.Link, new() { Name = "Maya Santos" }).ClickAsync();
         await page.WaitForURLAsync(WebUrl($"/app/family/{DemoData.Maya.Id}"));
         await Assertions.Expect(page.GetByTestId("child-name")).ToHaveTextAsync("Maya Santos");
         await Assertions.Expect(page.GetByTestId("child-room")).ToHaveTextAsync("Busy Bees");
