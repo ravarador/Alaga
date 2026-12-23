@@ -94,6 +94,7 @@ public class FamilyPhotoScreenTests(AspireAppFixture fixture) : IAsyncLifetime
 
             // The director sends Maya's report by hand: the parent's report has the entry and the same photo.
             await office.GotoAsync(WebUrl("/app/reports"));
+            await Assertions.Expect(office.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
             await office.GetByRole(AriaRole.Button, new() { Name = "Send Maya Santos's report" }).ClickAsync();
             await Assertions.Expect(office.GetByTestId("report-row").Filter(new() { HasText = "Maya Santos" }).GetByTestId("report-sent"))
                 .ToHaveTextAsync("11:00 AM");

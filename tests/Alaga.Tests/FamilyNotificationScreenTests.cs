@@ -311,7 +311,7 @@ public class FamilyNotificationScreenTests(AspireAppFixture fixture) : IAsyncLif
         }
     }
 
-    /// <summary>Hands the browser a notification, as its push service does.</summary>
+    /// <summary>Hands the browser a notification, as its push service does, and waits until it shows.</summary>
     private static async Task DeliverAsync(IPage page, string text)
     {
         var browserItself = await page.Context.NewCDPSessionAsync(page);
@@ -330,9 +330,14 @@ public class FamilyNotificationScreenTests(AspireAppFixture fixture) : IAsyncLif
             ["registrationId"] = await registration.Task.WaitAsync(TimeSpan.FromSeconds(10)),
             ["data"] = text,
         });
-        await page.WaitForFunctionAsync(
-            "async tag => (await (await navigator.serviceWorker.getRegistration('/app/family')).getNotifications()).some(n => n.tag === tag)",
-            JsonSerializer.Deserialize<JsonElement>(text).GetProperty("notification").GetProperty("tag").GetString());
+        // Asked again from here: WaitForFunctionAsync doesn't wait for an async function's answer, but takes its promise for a yes.
+        var tag = JsonSerializer.Deserialize<JsonElement>(text).GetProperty("notification").GetProperty("tag").GetString();
+        for (var i = 0; !await page.EvaluateAsync<bool>(
+            "async tag => (await (await navigator.serviceWorker.getRegistration('/app/family')).getNotifications()).some(n => n.tag === tag)", tag); i++)
+        {
+            Assert.True(i < 100, $"The browser didn't show \"{tag}\".");
+            await Task.Delay(100);
+        }
         await browserItself.DetachAsync();
     }
 
