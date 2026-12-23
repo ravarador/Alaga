@@ -80,7 +80,10 @@ public class AllergyListScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await office.GotoAsync(WebUrl("/app/inspection"));
         await Assertions.Expect(office.GetByTestId("inspection-allergy-list")).ToContainTextAsync("Print it again and replace every copy.");
         await office.GetByTestId("inspection-allergy-list").GetByRole(AriaRole.Link).ClickAsync();
+        // Inspection is live too, until the list opens: so first the new page, then whether it is live, then what it read.
+        await Assertions.Expect(office.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync("Allergy list");
         await IsReadyAsync(office);
+        await Assertions.Expect(office.GetByTestId("allergies-child")).ToHaveCountAsync(2);
 
         // Changed by somebody else while this page was open: the list printed from it isn't the one to put up.
         await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
