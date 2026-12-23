@@ -71,6 +71,25 @@ public class ScheduleCheckTests
     }
 
     [Fact]
+    public void AChildWhoseFamilySaysTheyreAway_IsNotExpectedThatDay()
+    {
+        // Gaps in the plan, task 2.
+        var children = Enumerable.Range(1, 6).Select(i => Toddler($"Toddler {i}", "10:00", "14:00")).ToList();
+        children[0] = children[0] with { Away = new HashSet<DateOnly> { Monday, Monday.AddDays(-1) } };
+        CheckShift[] shifts = [Shift("Grace", Bees, "07:00", "15:00")];
+
+        var hours = ScheduleCheck.Check(Monday, SevenToSix, [Bees], children, shifts, Ontario).Rooms.Single().Hours;
+        Assert.Equal((5, false), (hours[3].Children, hours[3].Breaks));
+        Assert.Equal(6, ScheduleCheck.Check(Monday.AddDays(1), SevenToSix, [Bees], children, [], Ontario).Rooms.Single().Hours[3].Children);
+
+        // The page names the child with the days they would have come: not the Sunday, nor a day before their first.
+        var week = Enumerable.Range(-1, 7).Select(Monday.AddDays).ToList();
+        Assert.Equal([Monday], children[0].AwayOn(week));
+        Assert.Empty((children[0] with { StartDate = Monday.AddDays(1) }).AwayOn(week));
+        Assert.Empty(children[1].AwayOn(week));
+    }
+
+    [Fact]
     public void ChildrenNotStartedOrWithoutAWeek_AreNotCounted_AndAWeekendDayIsEmpty()
     {
         var noWeek = new CheckChild("No week", Bees.Id, Monday.AddMonths(-24), null, []);

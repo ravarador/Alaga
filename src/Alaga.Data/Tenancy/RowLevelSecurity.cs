@@ -102,5 +102,6 @@ public static class RowLevelSecurity
         ("CentrePolicies", "OrganisationId"),
         ("StaffTrainings", "OrganisationId"),
         ("StaffTrainingPeople", "OrganisationId"),
+        ("AttendanceNotices", "OrganisationId"),
     ];
 }

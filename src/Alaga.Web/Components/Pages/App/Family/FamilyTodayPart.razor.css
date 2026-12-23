@@ -14,6 +14,10 @@ family-today {
     font-size: 1.1rem;
 }
 
+.said {
+    margin: 0.3rem 0 0;
+}
+
 .day {
     list-style: none;
     margin: 0.5rem 0 0;

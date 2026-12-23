@@ -228,6 +228,51 @@ public class CentreTodayTests
     }
 
     [Fact]
+    public void WhatFamiliesSaid_MakesAChildAbsentOrDueLater_AndTheOthersAreListedToFindOutAbout()
+    {
+        // Gaps in the plan, task 2. At 9:10, five of the twos should have been here since 8:30.
+        AttendanceNoticeRecord Said(int two, AttendanceNoticeKind kind, int hour = 7) => new(Guid.NewGuid(), Twos[two].Id, kind, Today, Today)
+        {
+            ToldBy = "Ana Santos", Heard = HeardBy.FamilyPage, RecordedAtUtc = InCalgary(hour), RecordedBy = "Ana Santos",
+        };
+        var due = Due([.. Enumerable.Range(0, 6).Select(i => (Twos[i], (TimeOnly?)new TimeOnly(8, 30)))]);
+        var day = Calgary([In(Hannah, Foxes, InCalgary(8)), In(Twos[5], Foxes, InCalgary(8, 20)), Child(AttendanceKind.ChildAbsent, Twos[4], InCalgary(8, 15))]) with
+        {
+            Notices =
+            [
+                Said(0, AttendanceNoticeKind.Away) with { Reason = AwayReason.Vacation },
+                Said(1, AttendanceNoticeKind.Late) with { At = new(10, 0) },
+                Said(2, AttendanceNoticeKind.NoAnswer, 9) with { At = new(9, 2), ToldBy = null, Heard = null },
+                Said(4, AttendanceNoticeKind.Late, 9) with { At = new(11, 0) },
+                Said(5, AttendanceNoticeKind.Pickup) with { At = new(15, 0) },
+                // Someone who isn't expected today, and one who comes although it isn't her usual day.
+                Said(6, AttendanceNoticeKind.Away) with { Reason = AwayReason.Sick },
+                Said(7, AttendanceNoticeKind.Late) with { At = new(9, 30) },
+            ],
+        };
+
+        var today = CentreToday.Of(day, due, [], InCalgary(9, 10));
+
+        Assert.Equal(("1 of 7 children in", "2 not here yet, 3 due later, 1 absent"), (today.InText, today.OthersText));
+        var foxes = today.Rooms[0];
+        Assert.Equal(
+            ["Away today", "Not here yet, coming at about 10:00 AM", "Not here yet, usually comes at 8:30 AM", "Not here yet, usually comes at 8:30 AM", "Not here yet, coming at about 11:00 AM", "Here since 8:20 AM",
+                "Not here yet, coming at about 9:30 AM"],
+            foxes.Here.Concat(foxes.Others).OrderBy(c => c.Name).Select(c => today.StatusOf(c, foxes)));
+        // One was called about at 9:02, so only the other is to find out about now.
+        Assert.Equal([("Foxes 04", "No word yet: usually comes at 8:30 AM")], today.ToFindOut.Select(c => (c.Name, c.ToFindOut!)));
+        Assert.Equal([AttendanceNoticeKind.Pickup], foxes.Here.Single().Said.Select(n => n.Kind));
+
+        // Later in the day, the one who said 10:00 hasn't come either, and nobody has come for the one who was to go at 3:00.
+        var later = CentreToday.Of(day, due, [], InCalgary(15, 40));
+        Assert.Equal(
+            [("Foxes 02", "Not here yet: should have come at about 10:00 AM"), ("Foxes 03", "No word yet: usually comes at 8:30 AM"), ("Foxes 04", "No word yet: usually comes at 8:30 AM"),
+                ("Foxes 05", "Not here yet: should have come at about 11:00 AM"), ("Foxes 06", "Still here: should have been picked up at about 3:00 PM"),
+                ("Foxes 08", "Not here yet: should have come at about 9:30 AM")],
+            later.ToFindOut.Select(c => (c.Name, c.ToFindOut!)));
+    }
+
+    [Fact]
     public void AChildWhoLeftForSchool_AndIsNotDueBack_StaysLeftForSchool()
     {
         var left = Child(AttendanceKind.ChildCheckedOut, Fours[0], InCalgary(8, 21)) with { LeftFor = LeavingFor.School };

@@ -62,6 +62,12 @@ public class AttendanceEvent : ITenantOwned
     public Guid? PickedUpByContactId { get; set; }
 
     /// <summary>
+    /// For a check-out, the parent's word that named who the child was released to, when it was someone
+    /// for that day only (gaps in the plan, task 2).
+    /// </summary>
+    public Guid? PickedUpByNoticeId { get; set; }
+
+    /// <summary>
     /// For a check-out with nobody from the pickup list, where the child went, as their parent allowed
     /// at the time (<see cref="LeavingPermission"/>).
     /// </summary>

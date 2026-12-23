@@ -2,8 +2,10 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
+using Alaga.Shared.Classroom;
 using Alaga.Shared.Observations;
 using Alaga.Shared.Reports;
+using Alaga.Web.Attendance;
 using Alaga.Web.Identity;
 using Alaga.Web.Incidents;
 using Alaga.Web.Reports;
@@ -20,11 +22,13 @@ public sealed record PackRoom(Guid Id, string Name);
 public sealed record PackReport(string ChildName, IReadOnlyList<string> Entries);
 
 /// <summary>A day of a room's records.</summary>
+/// <param name="Said">What families said about the day, and when staff called and nobody answered (gaps in the plan, task 2).</param>
 public sealed record RoomPackDay(
     DateOnly Day, IReadOnlyList<string> Attendance, IReadOnlyList<string> Staff, IReadOnlyList<PackReport> Reports,
-    IReadOnlyList<string> Incidents, IReadOnlyList<string> Medication, IReadOnlyList<string> Observations)
+    IReadOnlyList<string> Incidents, IReadOnlyList<string> Medication, IReadOnlyList<string> Observations, IReadOnlyList<string>? Said = null)
 {
-    public bool IsEmpty => Attendance.Count + Staff.Count + Reports.Count + Incidents.Count + Medication.Count + Observations.Count == 0;
+    public bool IsEmpty =>
+        Attendance.Count + Staff.Count + Reports.Count + Incidents.Count + Medication.Count + Observations.Count + (Said?.Count ?? 0) == 0;
 }
 
 /// <summary>A room's records for a period, day by day (Milestone 3.6, task 3).</summary>
@@ -149,6 +153,14 @@ public static class RoomPackRules
         return (children, staff, inRoom);
     }
 
+    /// <summary>
+    /// What was said about a child on a day, a line each, as it stands: that they were away, came late or
+    /// were picked up by someone new, who said so and when; and the calls nobody answered.
+    /// </summary>
+    public static IEnumerable<string> Said(string childName, IEnumerable<AttendanceNoticeRecord> notices, DateOnly day, TimeZoneInfo zone) =>
+        DayNotices.On(notices, day).All.Select(n => string.Join(" ",
+            new[] { Words.Of("{0}: {1}.", childName, NoticeWords.WithDay(n)), NoticeWords.More(n), NoticeWords.Source(n, day, zone) + "." }.OfType<string>()));
+
     public static string Title(RoomPack pack)
     {
         ArgumentNullException.ThrowIfNull(pack);
@@ -175,7 +187,7 @@ public static class RoomPackRules
             (IncidentPdfMaker.Style.Title, Title(pack)),
             (IncidentPdfMaker.Style.Subtitle, pack.CentreName),
             (IncidentPdfMaker.Style.Small, Words.Of(
-                "Each day: children's attendance, staff signed in to the room, each child's daily report as it stands (sleep checks included), incidents, medication given and observations. Times are the centre's local time.")),
+                "Each day: children's attendance and what their families said about it, staff signed in to the room, each child's daily report as it stands (sleep checks included), incidents, medication given and observations. Times are the centre's local time.")),
         };
         foreach (var day in pack.Days)
         {
@@ -186,6 +198,7 @@ public static class RoomPackRules
                 continue;
             }
             Section(parts, Words.Of("Attendance"), day.Attendance);
+            Section(parts, Words.Of("Word from families"), day.Said ?? []);
             Section(parts, Words.Of("Staff in the room"), day.Staff);
             if (day.Reports.Count > 0)
             {
@@ -295,12 +308,18 @@ public sealed class RoomPackService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Select(o => new { o.Id, o.ObservedOn, o.Text, o.Foundations, o.RecordedByName, o.RecordedAtUtc, Children = o.Children.Select(c => c.ChildId).ToList() })
             .ToListAsync(cancellationToken);
 
+        var notices = await AttendanceNoticeService.StandingAsync(db, centreId, from, to, cancellationToken);
+
         var days = new List<RoomPackDay>();
         for (var day = from; day <= to; day = day.AddDays(1))
         {
             var (attendance, staffLines, inRoom) = RoomPackRules.Attendance(
                 roomId, id => children.GetValueOrDefault(id)?.RoomId, events[day], ChildName, StaffName, RoomName, zone);
             var ordered = inRoom.OrderBy(ChildName, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var said = notices.Select(n => n.Key).Where(id => inRoom.Contains(id) || children.GetValueOrDefault(id)?.RoomId == roomId)
+                .OrderBy(ChildName, StringComparer.CurrentCultureIgnoreCase)
+                .SelectMany(id => RoomPackRules.Said(ChildName(id), notices[id], day, zone))
+                .ToList();
             var dayReports = ordered
                 .Select(child => new PackReport(ChildName(child), reports[(child, day)].Select(e => $"{ReportWords.Time(e.ShownAtUtc, zone)} {ReportWords.Describe(e, zone)}").ToList()))
                 .Where(r => r.Entries.Count > 0)
@@ -320,7 +339,7 @@ public sealed class RoomPackService(IDbContextFactory<AlagaDbContext> dbFactory,
                     ? Words.Of("{0}: {1} (by {2})", o.Of, o.Text, o.RecordedByName)
                     : Words.Of("{0}: {1} ({2}; by {3})", o.Of, o.Text, o.Shows, o.RecordedByName))
                 .ToList();
-            days.Add(new RoomPackDay(day, attendance, staffLines, dayReports, dayIncidents, dayDoses, dayObservations));
+            days.Add(new RoomPackDay(day, attendance, staffLines, dayReports, dayIncidents, dayDoses, dayObservations, said));
         }
         return new RoomPack(room.Id, room.Name, room.CentreName, from, to, days);
     }

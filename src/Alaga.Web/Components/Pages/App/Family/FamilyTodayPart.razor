@@ -7,10 +7,16 @@
    without scripts, reloading the page does. *@
 
 <family-today data-from="@FamilyTodayEndpoints.PathFor(Today.ChildId)" data-version="@Today.Version" data-testid="family-today">
-    <p class="status" data-part="status">
-        <strong data-testid="family-today-status">@Today.StatusText</strong>
-        <span class="muted">@Dates.Format(Today.Date, "dddd, MMMM d")</span>
-    </p>
+    <div data-part="status">
+        <p class="status">
+            <strong data-testid="family-today-status">@Today.StatusText</strong>
+            <span class="muted">@Dates.Format(Today.Date, "dddd, MMMM d")</span>
+        </p>
+        @foreach (var (what, who) in Today.SaidLines)
+        {
+            <p class="said" data-testid="family-today-said">@what <span class="muted">@who</span></p>
+        }
+    </div>
 
     <div data-part="day" aria-live="polite">
         @if (Today.Moments.Count > 0)
@@ -36,7 +42,7 @@
                 }
             </ul>
         }
-        else if (Today.Status == FamilyTodayStatus.NotIn)
+        else if (Today.Status == FamilyTodayStatus.NotIn && Today.Away is null)
         {
             <p class="muted" data-testid="family-today-nothing">@L["Meals, naps, photos and the rest of the day show here as soon as the staff note them."]</p>
         }

@@ -75,6 +75,13 @@ public interface IClassroomStore
     Task<ClassroomSaveResult> SaveObservationAsync(ClassroomObservation observation, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sends what staff found out about a child who isn't here, or still is: what the family said, or that
+    /// nobody answered (gaps in the plan, task 2). It needs a connection, as the office and the other
+    /// tablets are waiting for it: the screen waits for the answer. Sending the same one again is safe.
+    /// </summary>
+    Task<ClassroomSaveResult> SaveNoticeAsync(AttendanceNoticeRecord notice, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Calls <paramref name="onChanged"/> when the centre's attendance changes on another device,
     /// until the result is disposed (Milestone 1.2, task 6). The screen then loads the day again.
     /// A store that can't tell returns a watcher that never calls.
@@ -98,6 +105,7 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="DayMedications">Each child's medication authorizations that cover the day and aren't ended (Milestone 1.6, task 5).</param>
 /// <param name="DayDoses">The doses given that day, in the order they were given (Milestone 1.6, task 5).</param>
 /// <param name="EmergencyRecords">Every child's emergency record, where the centre's province asks for a portable one (Alberta plan, task 8); null elsewhere, and in a copy made before that.</param>
+/// <param name="Notices">What families said about the day, and the calls nobody answered (gaps in the plan, task 2); null in a copy made before that.</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
@@ -105,8 +113,12 @@ public sealed record ClassroomDay(
     IReadOnlyList<ReportEntryRecord>? Reports = null, IReadOnlyList<MenuMeal>? Menu = null,
     IReadOnlyList<ClassroomPhoto>? DayPhotos = null, IReadOnlyDictionary<Guid, int>? Unread = null,
     IReadOnlyList<IncidentRecord>? DayIncidents = null, IReadOnlyList<ClassroomMedication>? DayMedications = null,
-    IReadOnlyList<MedicationDoseRecord>? DayDoses = null, IReadOnlyList<EmergencyRecord>? EmergencyRecords = null)
+    IReadOnlyList<MedicationDoseRecord>? DayDoses = null, IReadOnlyList<EmergencyRecord>? EmergencyRecords = null,
+    IReadOnlyList<AttendanceNoticeRecord>? Notices = null)
 {
+    /// <summary>What stands about a child today.</summary>
+    public DayNotices NoticesOf(Guid childId) => Notices is null ? DayNotices.None : DayNotices.On(Notices.Where(n => n.ChildId == childId), Date);
+
     public IReadOnlyList<IncidentRecord> Incidents => DayIncidents ?? [];
 
     public IReadOnlyList<ClassroomMedication> Medications => DayMedications ?? [];
@@ -178,10 +190,15 @@ public sealed record ClassroomRoom(
 /// <param name="Pickup">The people linked to the child for pickup: who may, who isn't on the list, and who may not.</param>
 /// <param name="NoPhotos">The family hasn't agreed to photos being shared (Milestone 1.4, task 1).</param>
 /// <param name="Leaving">The parent's permissions to leave with nobody from the pickup list (Alberta plan, task 18); null in a copy made before that.</param>
+/// <param name="Usual">The visits the child usually makes today: none on a day they don't come, and null when nobody recorded their usual week.</param>
 public sealed record ClassroomChild(
     Guid Id, string Name, Guid? RoomId, DateOnly DateOfBirth, IReadOnlyList<HealthBadge> Badges, string? PhotoUrl = null,
-    IReadOnlyList<PickupPerson>? Pickup = null, bool NoPhotos = false, IReadOnlyList<MayLeave>? Leaving = null)
+    IReadOnlyList<PickupPerson>? Pickup = null, bool NoPhotos = false, IReadOnlyList<MayLeave>? Leaving = null,
+    IReadOnlyList<DayVisit>? Usual = null)
 {
+    /// <summary>Whether the child isn't expected today at all, by their usual week.</summary>
+    public bool IsNotDueToday => Usual is { Count: 0 };
+
     /// <summary>The parent's permission to leave for school, or on their own; null when there is none.</summary>
     public MayLeave? MayLeaveFor(LeavingFor leavesFor) => Leaving?.FirstOrDefault(l => l.LeavesFor == leavesFor);
 
@@ -217,12 +234,14 @@ public enum PickupStatus
     MayNotPickUp,
 }
 
-/// <summary>One person on a child's pickup list, as the check-out panel shows them.</summary>
+/// <summary>One person on a child's pickup list, or whom a parent named for today only, as the check-out panel shows them.</summary>
+/// <param name="ContactId">What a check-out carries: the contact's id, or for someone named for today the id of the parent's word.</param>
 /// <param name="Note">Why, for a restriction: for example "Court order of March 3, 2026".</param>
 /// <param name="PhotoUrl">A short-lived link to their photo, made for this tablet, or null.</param>
+/// <param name="NamedBy">The parent who named them, for someone who isn't on the pickup list and may pick the child up today only (gaps in the plan, task 2).</param>
 public sealed record PickupPerson(
     Guid ContactId, string Name, string Relationship, PickupStatus Status,
-    string? Note = null, string? Phone = null, string? PhotoUrl = null);
+    string? Note = null, string? Phone = null, string? PhotoUrl = null, string? NamedBy = null);
 
 /// <param name="Kind">What the person is for counting (ratio-spec R3).</param>
 /// <param name="IsQualified">Whether they count toward the share of qualified staff: in Alberta, Level 2 or higher.</param>
@@ -235,7 +254,7 @@ public sealed record ClassroomStaff(Guid Id, string Name, AdultKind Kind, bool I
 /// keeps it while it retries, and <paramref name="OccurredAtUtc"/> is the tablet's clock when it
 /// happened (phase-1 spike, section 2, rule 2).
 /// </summary>
-/// <param name="PickedUpBy">For a check-out, the contact the child was released to.</param>
+/// <param name="PickedUpBy">For a check-out, who the child was released to (<see cref="PickupPerson.ContactId"/>).</param>
 /// <param name="LeftFor">For a check-out with nobody from the pickup list, where the child went (Alberta plan, task 18).</param>
 public sealed record ClassroomEntry(
     Guid Id, AttendanceKind Kind, DateTimeOffset OccurredAtUtc,

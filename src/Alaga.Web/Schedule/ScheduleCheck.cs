@@ -11,8 +11,17 @@ namespace Alaga.Web.Schedule;
 /// <summary>A room, for the schedule's ratio check.</summary>
 public sealed record CheckRoom(Guid Id, string Name, AgeGroup AgeGroup, int LicensedCapacity, RestPeriod? RestPeriod);
 
-/// <summary>A child expected at the centre, for the schedule's ratio check: their room, age and usual week.</summary>
-public sealed record CheckChild(string Name, Guid? RoomId, DateOnly DateOfBirth, DateOnly? StartDate, IReadOnlyList<UsualWeekRow> Weeks);
+/// <summary>
+/// A child expected at the centre, for the schedule's ratio check: their room, age and usual week, and
+/// the days their family said they're away, when they aren't expected.
+/// </summary>
+public sealed record CheckChild(
+    string Name, Guid? RoomId, DateOnly DateOfBirth, DateOnly? StartDate, IReadOnlyList<UsualWeekRow> Weeks, IReadOnlySet<DateOnly>? Away = null)
+{
+    /// <summary>The days, of some, they would come but for their family saying they're away.</summary>
+    public IReadOnlyList<DateOnly> AwayOn(IEnumerable<DateOnly> days) =>
+        [.. days.Where(d => Away?.Contains(d) == true && (StartDate is null || StartDate <= d) && UsualWeekRules.InForce(Weeks, d)?.On(d.DayOfWeek) is not null)];
+}
 
 /// <summary>
 /// A planned shift, for the schedule's ratio check, with what the staff member is for counting and,
@@ -130,7 +139,7 @@ public static class ScheduleCheck
         ArgumentNullException.ThrowIfNull(rules);
         var (opens, closes) = Hours(programDay);
         var expected = children
-            .Where(c => c.StartDate is null || c.StartDate <= day)
+            .Where(c => (c.StartDate is null || c.StartDate <= day) && c.Away?.Contains(day) != true)
             .Select(c => (Child: c, Week: UsualWeekRules.InForce(c.Weeks, day)))
             .Where(x => x.Week is not null)
             .ToList();

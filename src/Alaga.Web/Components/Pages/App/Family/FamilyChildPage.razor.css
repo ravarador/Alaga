@@ -122,6 +122,24 @@
     font-size: 1.1rem;
 }
 
+.tell {
+    margin: 0.75rem 0 0.2rem;
+}
+
+.tell a {
+    display: inline-block;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    font-weight: 600;
+    color: #0f5e5a;
+    text-decoration: none;
+}
+
+.tell a:hover {
+    background: #e6f2f1;
+}
+
 .to-sign {
     color: #953800;
     font-weight: 600;

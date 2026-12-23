@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223030240_StaffTraining";
+    public override string LastMigrationId => "20261223035125_AttendanceNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -249,6 +249,9 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("PickedUpByContactId")
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<Guid?>("PickedUpByNoticeId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.Property<DateTimeOffset>("ReceivedAtUtc")
                     .HasColumnType("datetimeoffset");
 
@@ -280,6 +283,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CentreId", "UndoesEventId");
 
+                b.HasIndex("ChildId", "PickedUpByNoticeId");
+
                 b.HasIndex("OrganisationId", "CentreId");
 
                 b.HasIndex("OrganisationId", "ChildId");
@@ -300,7 +305,126 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_AttendanceEvents_PickedUpBy", "[PickedUpByContactId] IS NULL OR [Kind] = 'ChildCheckedOut'");
 
+                        t.HasCheckConstraint("CK_AttendanceEvents_PickedUpByNotice", "[PickedUpByNoticeId] IS NULL OR ([Kind] = 'ChildCheckedOut' AND [PickedUpByContactId] IS NULL AND [LeftFor] IS NULL)");
+
                         t.HasCheckConstraint("CK_AttendanceEvents_Shape", "([Kind] IN ('ChildCheckedIn', 'ChildMoved') AND [ChildId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NOT NULL AND [UndoesEventId] IS NULL) OR ([Kind] IN ('ChildCheckedOut', 'ChildAbsent') AND [ChildId] IS NOT NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NULL) OR ([Kind] = 'StaffSignedIn' AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL AND [RoomId] IS NOT NULL AND [UndoesEventId] IS NULL) OR ([Kind] = 'StaffSignedOut' AND [ChildId] IS NULL AND [StaffMemberId] IS NOT NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NULL) OR ([Kind] = 'Undone' AND [ChildId] IS NULL AND [StaffMemberId] IS NULL AND [RoomId] IS NULL AND [UndoesEventId] IS NOT NULL)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.AttendanceNotice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<TimeOnly?>("At")
+                    .HasColumnType("time");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("FirstDay")
+                    .HasColumnType("date");
+
+                b.Property<string>("Heard")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<DateOnly>("LastDay")
+                    .HasColumnType("date");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("PersonName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("PersonPhone")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<string>("PersonRelationship")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("RecordedByStaffMemberId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("RecordedByUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("TabletId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("TakenBackAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("TakenBackByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateOnly?>("TakenBackFrom")
+                    .HasColumnType("date");
+
+                b.Property<string>("ToldBy")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "TabletId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.HasIndex("OrganisationId", "RecordedByStaffMemberId");
+
+                b.HasIndex("CentreId", "LastDay", "FirstDay");
+
+                b.ToTable("AttendanceNotices", t =>
+                    {
+                        t.HasTrigger("TR_AttendanceNotices_TakenBackOnce");
+
+                        t.HasCheckConstraint("CK_AttendanceNotices_Days", "[LastDay] = [FirstDay] OR ([Kind] = 'Away' AND [LastDay] > [FirstDay])");
+
+                        t.HasCheckConstraint("CK_AttendanceNotices_Note", "[Note] IS NULL OR LEN([Note]) > 0");
+
+                        t.HasCheckConstraint("CK_AttendanceNotices_Person", "([PersonName] IS NULL AND [PersonRelationship] IS NULL AND [PersonPhone] IS NULL) OR ([PersonName] IS NOT NULL AND LEN([PersonName]) > 0 AND [PersonRelationship] IS NOT NULL AND LEN([PersonRelationship]) > 0 AND ([PersonPhone] IS NULL OR LEN([PersonPhone]) > 0))");
+
+                        t.HasCheckConstraint("CK_AttendanceNotices_RecordedByName", "LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_AttendanceNotices_Shape", "([Kind] = 'Away' AND [Reason] IS NOT NULL AND [At] IS NULL AND [PersonName] IS NULL) OR ([Kind] = 'Late' AND [Reason] IS NULL AND [At] IS NOT NULL AND [PersonName] IS NULL) OR ([Kind] = 'Pickup' AND [Reason] IS NULL AND ([At] IS NOT NULL OR [PersonName] IS NOT NULL)) OR ([Kind] = 'NoAnswer' AND [Reason] IS NULL AND [At] IS NOT NULL AND [PersonName] IS NULL)");
+
+                        t.HasCheckConstraint("CK_AttendanceNotices_TakenBack", "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL AND [TakenBackFrom] IS NULL) OR ([TakenBackAtUtc] IS NOT NULL AND [TakenBackByName] IS NOT NULL AND LEN([TakenBackByName]) > 0 AND [TakenBackFrom] IS NOT NULL AND [TakenBackFrom] >= [FirstDay] AND [TakenBackFrom] <= [LastDay])");
+
+                        t.HasCheckConstraint("CK_AttendanceNotices_ToldBy", "([Kind] = 'NoAnswer' AND [ToldBy] IS NULL AND [Heard] IS NULL) OR ([Kind] <> 'NoAnswer' AND [ToldBy] IS NOT NULL AND LEN([ToldBy]) > 0 AND [Heard] IS NOT NULL)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -5551,6 +5675,12 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("CentreId", "Id")
                     .OnDelete(DeleteBehavior.Restrict);
 
+                b.HasOne("Alaga.Data.Entities.AttendanceNotice", null)
+                    .WithMany()
+                    .HasForeignKey("ChildId", "PickedUpByNoticeId")
+                    .HasPrincipalKey("ChildId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("Alaga.Data.Entities.Centre", null)
                     .WithMany()
                     .HasForeignKey("OrganisationId", "CentreId")
@@ -5579,6 +5709,41 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Alaga.Data.Entities.StaffMember", null)
                     .WithMany()
                     .HasForeignKey("OrganisationId", "StaffMemberId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.AttendanceNotice", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.ClassroomTablet", null)
+                    .WithMany()
+                    .HasForeignKey("CentreId", "TabletId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.StaffMember", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "RecordedByStaffMemberId")
                     .HasPrincipalKey("OrganisationId", "Id")
                     .OnDelete(DeleteBehavior.Restrict);
             });

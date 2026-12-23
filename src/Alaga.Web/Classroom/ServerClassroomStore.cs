@@ -34,7 +34,8 @@ public sealed class ServerClassroomStore(
     Messages.MessageService? messages = null,
     Incidents.IncidentService? incidents = null,
     Medications.MedicationService? medications = null,
-    Observations.ObservationService? observations = null) : IClassroomStore
+    Observations.ObservationService? observations = null,
+    AttendanceNoticeService? notices = null) : IClassroomStore
 {
     private static string LockedMessage => Words.Of("This tablet was locked or is no longer registered.");
 
@@ -51,7 +52,7 @@ public sealed class ServerClassroomStore(
             .Where(c => c.CentreId == centreId)
             .Select(c => new
             {
-                c.Id, c.FirstName, c.LastName, c.PreferredName, c.RoomId, c.DateOfBirth, c.ProfilePhotoId,
+                c.Id, c.FirstName, c.LastName, c.PreferredName, c.RoomId, c.DateOfBirth, c.StartDate, c.ProfilePhotoId,
                 Alerts = c.HealthAlerts.Select(a => new { a.Name, a.IsSevere, a.Kind }).ToList(),
             })
             .ToListAsync(cancellationToken);
@@ -66,6 +67,10 @@ public sealed class ServerClassroomStore(
             .ToListAsync(cancellationToken))
             .ToLookup(l => l.ChildId);
         var mayLeave = await LeavingPermissionService.StandingAtAsync(db, centreId, cancellationToken);
+        // What families said about today, and when each child usually comes (gaps in the plan, task 2).
+        var said = await AttendanceNoticeService.StandingAsync(db, centreId, today, today, cancellationToken);
+        var expected = CentreToday.Expected(
+            children.Select(c => (c.Id, c.StartDate)), await ChildScheduleService.AllAsync(db, children.Select(c => c.Id).ToList(), cancellationToken), today);
         var staff = await CentreDay.StaffAsync(db, centre, today, cancellationToken);
         var rules = await CentreDay.RulesAsync(db, centre.Province, today, cancellationToken);
 
@@ -94,16 +99,19 @@ public sealed class ServerClassroomStore(
                     c.RoomId, c.DateOfBirth,
                     ChildrenService.BadgesFor(c.Alerts.Select(a => (a.Name, a.IsSevere, a.Kind))),
                     PhotoFor(centre.OrganisationId, c.ProfilePhotoId),
-                    pickup[c.Id]
-                        .OrderBy(l => l.Pickup)
-                        .ThenByDescending(l => l.IsGuardian)
-                        .ThenBy(l => l.FullName, StringComparer.CurrentCultureIgnoreCase)
-                        .Select(l => new PickupPerson(
-                            l.ContactId, l.FullName, l.Relationship, StatusOf(l.Pickup), l.PickupNote, l.Phone,
-                            PhotoFor(centre.OrganisationId, l.ProfilePhotoId)))
-                        .ToList(),
+                    NamedPickups.With(
+                        pickup[c.Id]
+                            .OrderBy(l => l.Pickup)
+                            .ThenByDescending(l => l.IsGuardian)
+                            .ThenBy(l => l.FullName, StringComparer.CurrentCultureIgnoreCase)
+                            .Select(l => new PickupPerson(
+                                l.ContactId, l.FullName, l.Relationship, StatusOf(l.Pickup), l.PickupNote, l.Phone,
+                                PhotoFor(centre.OrganisationId, l.ProfilePhotoId)))
+                            .ToList(),
+                        DayNotices.On(said[c.Id], today)),
                     NoPhotos: !withConsent.Contains(c.Id),
-                    Leaving: mayLeave[c.Id].Select(l => new MayLeave(l.LeavesFor, l.LeavesAt!.Value, l.How, l.GivenBy)).ToList()))
+                    Leaving: mayLeave[c.Id].Select(l => new MayLeave(l.LeavesFor, l.LeavesAt!.Value, l.How, l.GivenBy)).ToList(),
+                    Usual: CentreToday.VisitsOf(expected, c.Id)))
                 .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList(),
             staff,
@@ -119,7 +127,8 @@ public sealed class ServerClassroomStore(
             dayDoses,
             EmergencyRecordRules.AppliesIn(centre.Province)
                 ? (await Safety.EmergencyRecordService.RecordsAsync(db, centreId, today, cancellationToken)).Select(r => r.Record).ToList()
-                : null);
+                : null,
+            said.SelectMany(s => s).ToList());
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
@@ -129,7 +138,7 @@ public sealed class ServerClassroomStore(
         var result = await attendance.RecordAsync(
             new AttendanceInput(
                 entry.Id, centreId, entry.Kind, entry.OccurredAtUtc,
-                entry.ChildId, entry.StaffMemberId, entry.RoomId, entry.Note, PickedUpByContactId: entry.PickedUpBy, LeftFor: entry.LeftFor),
+                entry.ChildId, entry.StaffMemberId, entry.RoomId, entry.Note, PickedUpBy: entry.PickedUpBy, LeftFor: entry.LeftFor),
             cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
             ? ClassroomSaveResult.Refuse(result.Reason ?? Words.Of("The server refused it."))
@@ -241,6 +250,20 @@ public sealed class ServerClassroomStore(
             return ClassroomSaveResult.Refuse(Words.Of("Observations aren't available here."));
         }
         return await observations.RecordAsync(centreId, observation, classroomPhotos, cancellationToken) is { } problem
+            ? ClassroomSaveResult.Refuse(problem)
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>What staff found out about a child who isn't here, or still is (gaps in the plan, task 2), through <see cref="AttendanceNoticeService"/>.</summary>
+    public async Task<ClassroomSaveResult> SaveNoticeAsync(AttendanceNoticeRecord notice, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (notices is null)
+        {
+            return ClassroomSaveResult.Refuse(Words.Of("This can't be written down here."));
+        }
+        return await notices.RecordAsync(centreId, notice, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)
             : ClassroomSaveResult.Ok;
     }

@@ -103,6 +103,12 @@ public static class UsualWeekRules
             .OrderByDescending(w => w.StartsOn).ThenByDescending(w => w.RecordedAtUtc)
             .FirstOrDefault();
 
+    /// <summary>The first day, from one on, that the child usually comes; a weekday when their usual week isn't known.</summary>
+    public static DateOnly NextDay(IReadOnlyCollection<UsualWeekRow> weeks, DateOnly from) =>
+        Enumerable.Range(0, 14).Select(from.AddDays).FirstOrDefault(
+            day => InForce(weeks, day) is { } week ? week.On(day.DayOfWeek) is not null : day.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday),
+            from);
+
     /// <summary>The next week recorded to start after a day, if any.</summary>
     public static UsualWeekRow? Next(IEnumerable<UsualWeekRow> weeks, DateOnly day) =>
         weeks.Where(w => w.StartsOn > day)

@@ -42,7 +42,12 @@ public class MessageScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         var tablet = await RegisteredTabletAsync();
         await UnlockAsync(tablet, "Liam Fraser", "1357");
         await Tab(tablet, "Busy Bees").ClickAsync();
+        // Opened and closed first: that reads what another test may have left unread.
+        var messagesForMaya = tablet.GetByRole(AriaRole.Button, new() { NameRegex = new Regex("^Messages for Maya Santos") });
+        await messagesForMaya.ClickAsync();
         await Assertions.Expect(tablet.GetByRole(AriaRole.Button, new() { Name = "Messages for Maya Santos", Exact = true })).ToBeVisibleAsync();
+        await messagesForMaya.ClickAsync();
+        await Assertions.Expect(tablet.GetByTestId("messages")).ToHaveCountAsync(0);
 
         // The parent finds Messages on Maya's page; an empty message is refused; then one is sent.
         var parent = await SignedInAsync(ParentEmail);

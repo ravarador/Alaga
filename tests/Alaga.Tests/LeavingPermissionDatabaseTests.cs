@@ -71,7 +71,7 @@ public class LeavingPermissionDatabaseTests(AspireAppFixture fixture)
         new(new SignedInDatabase(fixture, place.Educator), new CurrentUser { User = place.Educator }, place.Clock);
 
     private static AttendanceInput Left(Place place, DateTimeOffset at, LeavingFor? leftFor, Guid? pickedUpBy = null) =>
-        new(Guid.NewGuid(), place.Centre, AttendanceKind.ChildCheckedOut, at, ChildId: place.Aiden, PickedUpByContactId: pickedUpBy, LeftFor: leftFor);
+        new(Guid.NewGuid(), place.Centre, AttendanceKind.ChildCheckedOut, at, ChildId: place.Aiden, PickedUpBy: pickedUpBy, LeftFor: leftFor);
 
     private static AttendanceInput Came(Place place, DateTimeOffset at) =>
         new(Guid.NewGuid(), place.Centre, AttendanceKind.ChildCheckedIn, at, ChildId: place.Aiden, RoomId: place.Room);

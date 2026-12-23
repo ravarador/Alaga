@@ -1,0 +1,254 @@
+@page "/app/family/{ChildId:guid}/tell"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Globalization
+@using Alaga.Ratios
+@using Alaga.Shared.Classroom
+@using Alaga.Web.Attendance
+@inject AttendanceNoticeService Notices
+@inject NavigationManager Navigation
+
+@* Gaps in the plan, task 2: a guardian tells the centre that their child is away, comes late, or goes
+   home with someone else or at another time. The classroom tablets and the office show it at once. What
+   they said themselves they can take back. The page is static, so each form posts and the page loads
+   again. *@
+
+<PageTitle>@L["Tell the centre"] · @(told?.ChildName ?? L["Child"]) · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(told?.ChildName ?? L["Back"])</a></p>
+
+@if (told is null)
+{
+    <h1>@L["Child not found"]</h1>
+    <p data-testid="tell-not-found">@L["There's no child here that you can see."]</p>
+}
+else
+{
+    <h1>@L["Tell the centre about {0}", told.ChildName]</h1>
+    @if (problem is null && Done == Told && told.LastTold is { } last)
+    {
+        <p class="notice" role="status" data-testid="tell-done">@L["Thank you. The staff at {0} see it now: {1}.", told.CentreName, NoticeWords.WithDay(last)]</p>
+    }
+    else if (problem is null && Done == TakenBack)
+    {
+        <p class="notice" role="status" data-testid="tell-done">@L["It's taken back. The staff at {0} see that now.", told.CentreName]</p>
+    }
+
+    @if (told.Told.Count > 0)
+    {
+        <section aria-labelledby="told-heading">
+            <h2 id="told-heading">@L["What the centre knows"]</h2>
+            <ul class="told">
+                @foreach (var (notice, mayTakeBack, hasBegun) in told.Told)
+                {
+                    <li data-testid="family-told">
+                        <strong>@NoticeWords.WithDay(notice)</strong>
+                        @if (NoticeWords.ForFamily(notice) is { } more)
+                        {
+                            <p>@more</p>
+                        }
+                        <p class="muted">@NoticeWords.Source(notice, told.Today, told.TimeZone)</p>
+                        @if (mayTakeBack)
+                        {
+                            <form method="post" @formname="@($"take-back-{notice.Id:N}")" @onsubmit="() => TakeBackAsync(notice.Id)">
+                                <AntiforgeryToken />
+                                <button type="submit" class="secondary" aria-label="@L["{0}: take it back", NoticeWords.WithDay(notice)]">@(hasBegun ? L["{0} is back today", told.ChildName] : L["Take it back"])</button>
+                            </form>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <nav class="choices" aria-label="@L["What do you want to tell the centre?"]">
+        @foreach (var choice in Choices)
+        {
+            <a href="@($"{AttendanceNoticeService.FamilyPath(ChildId).TrimStart('/')}?what={choice.ToString().ToLowerInvariant()}")" aria-current="@(choice == Kind ? "true" : null)" data-enhance-nav="false">@Text(choice)</a>
+        }
+    </nav>
+
+    <form method="post" @formname="tell" @onsubmit="TellAsync" class="tell" aria-label="@Text(Kind)" data-testid="tell-form">
+        <AntiforgeryToken />
+        <input type="hidden" name="Id" value="@form.Id" />
+        @if (Kind == AttendanceNoticeKind.Away)
+        {
+            <label for="tell-first-day">@L["First day away"]</label>
+            <input id="tell-first-day" name="FirstDay" type="date" value="@form.FirstDay" min="@Day(told.Today)" required />
+            <label for="tell-last-day">@L["Last day away"] <span class="optional">@L["(only if it's more than one day)"]</span></label>
+            <input id="tell-last-day" name="LastDay" type="date" value="@form.LastDay" min="@Day(told.Today)" />
+            <fieldset>
+                <legend>@L["Why {0} is away", told.ChildName]</legend>
+                @foreach (var reason in Enum.GetValues<AwayReason>())
+                {
+                    <label class="radio"><input type="radio" name="Reason" value="@reason" checked="@(form.Reason == reason.ToString())" required /> @NoticeWords.Reason(reason)</label>
+                }
+            </fieldset>
+        }
+        else
+        {
+            <label for="tell-day">@L["Day"]</label>
+            <input id="tell-day" name="FirstDay" type="date" value="@form.FirstDay" min="@Day(told.Today)" required />
+        }
+        @if (Kind == AttendanceNoticeKind.Late)
+        {
+            <label for="tell-time">@L["About when {0} arrives", told.ChildName]</label>
+            <input id="tell-time" name="At" type="time" value="@form.At" required />
+        }
+        @if (Kind == AttendanceNoticeKind.Pickup)
+        {
+            @if (told.MayNameSomeone)
+            {
+                <fieldset data-testid="tell-person">
+                    <legend>@L["Who picks {0} up", told.ChildName]</legend>
+                    <p class="muted">@L["Leave this empty if only the time changes."]</p>
+                    <label for="tell-person-name">@L["Their full name"]</label>
+                    <input id="tell-person-name" name="PersonName" value="@form.PersonName" maxlength="@AttendanceNoticeRules.MaxNameLength" autocomplete="off" />
+                    <label for="tell-person-relationship">@L["Who they are to {0}, such as an aunt or a neighbour", told.ChildName]</label>
+                    <input id="tell-person-relationship" name="PersonRelationship" value="@form.PersonRelationship" maxlength="@AttendanceNoticeRules.MaxRelationshipLength" autocomplete="off" />
+                    <label for="tell-person-phone">@L["Their phone number"] <span class="optional">@L["(optional)"]</span></label>
+                    <input id="tell-person-phone" name="PersonPhone" type="tel" value="@form.PersonPhone" maxlength="@AttendanceNoticeRules.MaxPhoneLength" autocomplete="off" />
+                    <p class="muted">@L["They can pick {0} up on that day only. Ask them to bring photo ID: the staff check it.", told.ChildName]</p>
+                </fieldset>
+            }
+            else
+            {
+                <p class="muted" data-testid="tell-nobody-new">@L["To have someone else pick {0} up, call the centre.", told.ChildName]</p>
+            }
+            <label for="tell-time">@L["About when {0} is picked up", told.ChildName] <span class="optional">@(told.MayNameSomeone ? L["(optional)"] : "")</span></label>
+            <input id="tell-time" name="At" type="time" value="@form.At" required="@(!told.MayNameSomeone)" />
+        }
+        <label for="tell-note">@L["Anything the staff should know"] <span class="optional">@L["(optional)"]</span></label>
+        <textarea id="tell-note" name="Note" rows="2" maxlength="@AttendanceNoticeRules.MaxNoteLength">@form.Note</textarea>
+        @if (problem is not null)
+        {
+            <p class="error" role="alert" data-testid="tell-problem">@problem</p>
+        }
+        <button type="submit">@L["Tell the centre"]</button>
+    </form>
+    <p class="muted">@L["For anything urgent, call the centre."]</p>
+}
+
+@code {
+    private const string Told = "told";
+    private const string TakenBack = "back";
+
+    private static readonly IReadOnlyList<AttendanceNoticeKind> Choices = [AttendanceNoticeKind.Away, AttendanceNoticeKind.Late, AttendanceNoticeKind.Pickup];
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [Parameter] public Guid ChildId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "what")] public string? What { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")] public string? Done { get; set; }
+
+    private FamilyNotices? told;
+    private string? problem;
+    private FormValues form = new();
+
+    private AttendanceNoticeKind Kind => Choices.FirstOrDefault(c => string.Equals(c.ToString(), What, StringComparison.OrdinalIgnoreCase), AttendanceNoticeKind.Away);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        told = await Notices.ForFamilyAsync(ChildId);
+        // One id for what is said now, kept when the same form is sent twice.
+        form = new FormValues { Id = Guid.NewGuid().ToString(), FirstDay = told is null ? "" : Day(told.NextDay) };
+    }
+
+    private async Task TellAsync()
+    {
+        var posted = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form : null;
+        string Value(string key) => posted?[key].ToString() ?? "";
+        form = new FormValues
+        {
+            Id = Value("Id"),
+            FirstDay = Value("FirstDay"),
+            LastDay = Value("LastDay"),
+            Reason = Value("Reason"),
+            At = Value("At"),
+            PersonName = Value("PersonName"),
+            PersonRelationship = Value("PersonRelationship"),
+            PersonPhone = Value("PersonPhone"),
+            Note = Value("Note"),
+        };
+        problem = Read(form, Kind, ChildId, out var said) ?? await Notices.TellAsync(ChildId, said!);
+        Finish(Told);
+    }
+
+    private async Task TakeBackAsync(Guid noticeId)
+    {
+        problem = await Notices.TakeBackAsFamilyAsync(ChildId, noticeId);
+        Finish(TakenBack);
+    }
+
+    /// <summary>Loads the page again, or stays to show why not. Outside any try/catch: in a static page the redirect ends the request.</summary>
+    private void Finish(string done)
+    {
+        if (problem is null)
+        {
+            Navigation.NavigateTo($"{AttendanceNoticeService.FamilyPath(ChildId).TrimStart('/')}?done={done}");
+        }
+    }
+
+    /// <summary>What the form says, or what is wrong with a day or a time as typed.</summary>
+    private static string? Read(FormValues form, AttendanceNoticeKind kind, Guid childId, out AttendanceNoticeRecord? said)
+    {
+        said = null;
+        if (ReadDay(form.FirstDay) is not { } first)
+        {
+            return kind == AttendanceNoticeKind.Away ? Words.Of("Choose the first day away.") : Words.Of("Choose the day.");
+        }
+        DateOnly? last = null;
+        if (!string.IsNullOrWhiteSpace(form.LastDay) && (last = ReadDay(form.LastDay)) is null)
+        {
+            return Words.Of("Choose the last day away, or leave it empty.");
+        }
+        TimeOnly? at = null;
+        if (!string.IsNullOrWhiteSpace(form.At))
+        {
+            if (!TimeOnly.TryParseExact(form.At, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            {
+                return Words.Of("\"{0}\" isn't a time of day.", form.At);
+            }
+            at = time;
+        }
+        said = new AttendanceNoticeRecord(
+            Guid.TryParse(form.Id, out var id) && id != Guid.Empty ? id : Guid.NewGuid(), childId, kind, first, last ?? first, at,
+            Enum.TryParse<AwayReason>(form.Reason, out var reason) && Enum.IsDefined(reason) ? reason : null,
+            new NamedPerson(form.PersonName, form.PersonRelationship, form.PersonPhone), form.Note);
+        return null;
+    }
+
+    private static DateOnly? ReadDay(string text) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Text(AttendanceNoticeKind choice) => choice switch
+    {
+        AttendanceNoticeKind.Away => Words.Of("[tell the centre] Not coming"),
+        AttendanceNoticeKind.Late => Words.Of("[tell the centre] Coming late"),
+        _ => Words.Of("[tell the centre] Another pickup"),
+    };
+
+    private sealed class FormValues
+    {
+        public string Id { get; init; } = "";
+
+        public string FirstDay { get; init; } = "";
+
+        public string LastDay { get; init; } = "";
+
+        public string Reason { get; init; } = "";
+
+        public string At { get; init; } = "";
+
+        public string PersonName { get; init; } = "";
+
+        public string PersonRelationship { get; init; } = "";
+
+        public string PersonPhone { get; init; } = "";
+
+        public string Note { get; init; } = "";
+    }
+}

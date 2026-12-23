@@ -98,6 +98,9 @@ public class AlagaDbContext(
 
     public DbSet<LeavingPermission> LeavingPermissions => Set<LeavingPermission>();
 
+    /// <summary>What families said about a day: away, late, or who picks up (gaps in the plan, task 2).</summary>
+    public DbSet<AttendanceNotice> AttendanceNotices => Set<AttendanceNotice>();
+
     public DbSet<ImmunizationRecord> ImmunizationRecords => Set<ImmunizationRecord>();
 
     public DbSet<Observation> Observations => Set<Observation>();
@@ -719,6 +722,9 @@ public class AlagaDbContext(
                 t.HasCheckConstraint("CK_AttendanceEvents_PickedUpBy", "[PickedUpByContactId] IS NULL OR [Kind] = 'ChildCheckedOut'");
                 // A child leaves with someone, or without (Alberta plan, task 18): never both.
                 t.HasCheckConstraint("CK_AttendanceEvents_LeftFor", "[LeftFor] IS NULL OR ([Kind] = 'ChildCheckedOut' AND [PickedUpByContactId] IS NULL)");
+                // Someone a parent named for the day isn't on the pickup list (gaps in the plan, task 2).
+                t.HasCheckConstraint("CK_AttendanceEvents_PickedUpByNotice",
+                    "[PickedUpByNoticeId] IS NULL OR ([Kind] = 'ChildCheckedOut' AND [PickedUpByContactId] IS NULL AND [LeftFor] IS NULL)");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
@@ -773,6 +779,12 @@ public class AlagaDbContext(
                 .WithMany()
                 .HasForeignKey(e => new { e.OrganisationId, e.PickedUpByContactId })
                 .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // The word must be about this same child.
+            entity.HasOne<AttendanceNotice>()
+                .WithMany()
+                .HasForeignKey(e => new { e.ChildId, e.PickedUpByNoticeId })
+                .HasPrincipalKey(n => new { n.ChildId, n.Id })
                 .OnDelete(DeleteBehavior.Restrict);
 
             // A day's events for a centre, read in the order they happened.
@@ -2349,6 +2361,74 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
             // Each person once in a training.
             entity.HasIndex(e => new { e.TrainingId, e.StaffMemberId }).IsUnique();
+        });
+
+        modelBuilder.Entity<AttendanceNotice>(entity =>
+        {
+            // Never changed or deleted, only taken back once (gaps in the plan, task 2).
+            entity.ToTable("AttendanceNotices", t =>
+            {
+                t.HasTrigger("TR_AttendanceNotices_TakenBackOnce");
+                // Each kind carries what it needs and nothing it doesn't.
+                t.HasCheckConstraint("CK_AttendanceNotices_Shape",
+                    "([Kind] = 'Away' AND [Reason] IS NOT NULL AND [At] IS NULL AND [PersonName] IS NULL)" +
+                    " OR ([Kind] = 'Late' AND [Reason] IS NULL AND [At] IS NOT NULL AND [PersonName] IS NULL)" +
+                    " OR ([Kind] = 'Pickup' AND [Reason] IS NULL AND ([At] IS NOT NULL OR [PersonName] IS NOT NULL))" +
+                    " OR ([Kind] = 'NoAnswer' AND [Reason] IS NULL AND [At] IS NOT NULL AND [PersonName] IS NULL)");
+                t.HasCheckConstraint("CK_AttendanceNotices_Days", "[LastDay] = [FirstDay] OR ([Kind] = 'Away' AND [LastDay] > [FirstDay])");
+                t.HasCheckConstraint("CK_AttendanceNotices_Person",
+                    "([PersonName] IS NULL AND [PersonRelationship] IS NULL AND [PersonPhone] IS NULL)" +
+                    " OR ([PersonName] IS NOT NULL AND LEN([PersonName]) > 0 AND [PersonRelationship] IS NOT NULL AND LEN([PersonRelationship]) > 0 AND ([PersonPhone] IS NULL OR LEN([PersonPhone]) > 0))");
+                // Somebody said it, or nobody answered.
+                t.HasCheckConstraint("CK_AttendanceNotices_ToldBy",
+                    "([Kind] = 'NoAnswer' AND [ToldBy] IS NULL AND [Heard] IS NULL) OR ([Kind] <> 'NoAnswer' AND [ToldBy] IS NOT NULL AND LEN([ToldBy]) > 0 AND [Heard] IS NOT NULL)");
+                t.HasCheckConstraint("CK_AttendanceNotices_Note", "[Note] IS NULL OR LEN([Note]) > 0");
+                t.HasCheckConstraint("CK_AttendanceNotices_RecordedByName", "LEN([RecordedByName]) > 0");
+                t.HasCheckConstraint("CK_AttendanceNotices_TakenBack",
+                    "([TakenBackAtUtc] IS NULL AND [TakenBackByName] IS NULL AND [TakenBackFrom] IS NULL)" +
+                    " OR ([TakenBackAtUtc] IS NOT NULL AND [TakenBackByName] IS NOT NULL AND LEN([TakenBackByName]) > 0" +
+                    " AND [TakenBackFrom] IS NOT NULL AND [TakenBackFrom] >= [FirstDay] AND [TakenBackFrom] <= [LastDay])");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Reason).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Heard).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.PersonName).HasMaxLength(AttendanceNoticeRules.MaxNameLength);
+            entity.Property(e => e.PersonRelationship).HasMaxLength(AttendanceNoticeRules.MaxRelationshipLength);
+            entity.Property(e => e.PersonPhone).HasMaxLength(AttendanceNoticeRules.MaxPhoneLength);
+            entity.Property(e => e.Note).HasMaxLength(AttendanceNoticeRules.MaxNoteLength);
+            entity.Property(e => e.ToldBy).HasMaxLength(AttendanceNoticeRules.MaxNameLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(AttendanceNoticeRules.MaxNameLength);
+            entity.Property(e => e.TakenBackByName).HasMaxLength(AttendanceNoticeRules.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the child must belong to the row's organisation, and the tablet to its centre.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ClassroomTablet>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.TabletId })
+                .HasPrincipalKey(t => new { t.CentreId, t.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<StaffMember>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.RecordedByStaffMemberId })
+                .HasPrincipalKey(m => new { m.OrganisationId, m.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // What stands at a centre on a day.
+            entity.HasIndex(e => new { e.CentreId, e.LastDay, e.FirstDay });
         });
 
         modelBuilder.Entity<LeavingPermission>(entity =>

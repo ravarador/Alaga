@@ -665,6 +665,210 @@ public class RoomScreenTests : BunitContext
             screen.FindAll("[data-testid=child-status]").Take(5).Select(s => s.TextContent));
     }
 
+    // Gaps in the plan, task 2: what families said about today, and finding out about a child nobody told about.
+
+    /// <summary>It is 10:00: each toddler's usual visits today, as the test says (none given: not known), and what was said.</summary>
+    private void Expect(IReadOnlyDictionary<int, DayVisit[]> usual, params AttendanceNoticeRecord[] said)
+    {
+        store.Now = time.GetUtcNow;
+        store.Day = store.Day with { Children = [.. Toddlers.Select((c, i) => c with { Usual = usual.GetValueOrDefault(i + 1) })], Notices = said };
+    }
+
+    private static readonly DayVisit[] FromHalfPastEight = [new(new(8, 30), new(17, 0))];
+
+    private static AttendanceNoticeRecord SaidOf(int toddler, AttendanceNoticeKind kind) => new(Guid.NewGuid(), Toddlers[toddler - 1].Id, kind, new(2026, 12, 4), new(2026, 12, 4))
+    {
+        ToldBy = "Ana Santos", Heard = HeardBy.FamilyPage, RecordedAtUtc = new(2026, 12, 4, 12, 5, 0, TimeSpan.Zero), RecordedBy = "Ana Santos",
+    };
+
+    private static string[] LinesOf(IRenderedComponent<RoomScreen> screen, int toddler) =>
+        [.. screen.FindAll("[data-testid=child-row]")[toddler - 1].QuerySelectorAll("[data-testid=child-expected], [data-testid=child-notice]").Select(l => Squash(l.TextContent, keepSpaces: true))];
+
+    private static string StatusOf(IRenderedComponent<RoomScreen> screen, int toddler) => screen.FindAll("[data-testid=child-status]")[toddler - 1].TextContent;
+
+    [Fact]
+    public void WhatAFamilySaid_ShowsUnderTheChild_AndOnlyAChildNobodyToldAboutIsAskedAfter()
+    {
+        Expect(
+            new Dictionary<int, DayVisit[]> { [1] = FromHalfPastEight, [2] = FromHalfPastEight, [3] = FromHalfPastEight, [4] = [new(new(9, 45), new(17, 0))], [5] = [] },
+            SaidOf(2, AttendanceNoticeKind.Away) with { LastDay = new(2026, 12, 7), Reason = AwayReason.Sick, Note = "Fever since last night" },
+            SaidOf(3, AttendanceNoticeKind.Late) with { At = new(11, 0) },
+            SaidOf(6, AttendanceNoticeKind.Pickup) with { Person = new("Bob Reyes", "Uncle", "416-555-0142"), At = new(15, 0) });
+        var screen = Render<RoomScreen>();
+
+        Assert.Equal(["Not here yet", "Away today", "Not here yet", "Not here yet", "Not here yet", "Not here yet", "Not here yet"], Enumerable.Range(1, 7).Select(i => StatusOf(screen, i)));
+        Assert.Equal(["No word yet: usually comes at 8:30 AM"], LinesOf(screen, 1));
+        Assert.Equal(["Away until December 7. Sick. Fever since last night. Ana Santos on their page, 7:05 AM"], LinesOf(screen, 2));
+        Assert.Equal(["Coming at about 11:00 AM. Ana Santos on their page, 7:05 AM"], LinesOf(screen, 3));
+        Assert.Equal(["Usually comes at 9:45 AM"], LinesOf(screen, 4));
+        Assert.Equal(["Doesn't usually come today"], LinesOf(screen, 5));
+        Assert.Equal(["Bob Reyes (Uncle) picks up today, at about 3:00 PM. 416-555-0142. Ana Santos on their page, 7:05 AM"], LinesOf(screen, 6));
+        Assert.Empty(LinesOf(screen, 7));
+
+        // Nothing to find out about the one who is away, nor the one who doesn't come today. The first stands out.
+        Assert.Equal(new[] { 1, 3, 4, 6, 7 }.Select(i => $"Find out about Toddler {i}"), screen.FindAll("[data-testid=follow-up-button]").Select(b => b.GetAttribute("aria-label")));
+        Assert.Contains("ask", screen.FindAll("[data-testid=follow-up-button]")[0].ClassList);
+        Assert.Single(screen.FindAll(".expected.ask"));
+
+        // Half an hour after the fourth usually comes, with nobody touching the screen.
+        time.Advance(TimeSpan.FromMinutes(5));
+        time.Advance(TimeSpan.FromMinutes(10));
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal(["No word yet: usually comes at 9:45 AM"], LinesOf(screen, 4)));
+
+        // Once she is here, what was said about her arrival is over.
+        screen.Find("button[aria-label='Check in Toddler 3']").Click();
+        screen.WaitForAssertion(() => Assert.Empty(LinesOf(screen, 3)));
+        Assert.Equal("Here since 10:15 AM", StatusOf(screen, 3));
+    }
+
+    [Fact]
+    public void StaffFindOut_ThatAChildIsAway_AndWriteDownWhoSaidSo()
+    {
+        Expect(new Dictionary<int, DayVisit[]> { [1] = FromHalfPastEight });
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Find out about Toddler 1']").Click();
+
+        // Who to call: never the parent who may not pick him up.
+        Assert.Equal(
+            ["Ana Santos Mother 416-555-0101", "Ben Okafor Neighbour No phone number on file"],
+            screen.FindAll("[data-testid=follow-up-person]").Select(p => Squash(p.TextContent, keepSpaces: true)));
+        Assert.True(Button(screen, "Save").HasAttribute("disabled"));
+        Assert.Equal(["Not coming today", "Coming later", "Nobody answered"], screen.FindAll(".choice").Select(c => c.TextContent.Trim()));
+
+        screen.FindAll(".choice input")[0].Change("on");
+        Button(screen, "Save").Click();
+        Assert.Equal("Choose why the child is away.", screen.Find("[data-testid=follow-up-problem]").TextContent);
+        screen.Find("select[id$=reason]").Change("Sick");
+        Button(screen, "Save").Click();
+        Assert.Equal("Enter who in the family said so.", screen.Find("[data-testid=follow-up-problem]").TextContent);
+        screen.Find("select[id$=who]").Change("-");
+        screen.Find("input[id$=other]").Change(" Rosa Lind ");
+        screen.Find("input[id$=until]").Change("2026-12-07");
+        screen.Find("input[id$=note]").Change("Stomach bug");
+        Assert.Empty(store.SavedNotices);
+
+        // The connection drops: what was typed stays, and the second try stores it once.
+        store.NextNotice = _ => throw new HttpRequestException("No route");
+        Button(screen, "Save").Click();
+        screen.WaitForAssertion(() => Assert.StartsWith("This wasn't saved: no connection to the server.", screen.Find("[data-testid=follow-up-problem]").TextContent));
+        store.NextNotice = null;
+        Button(screen, "Save").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal("Saved for Toddler 1: Away until December 7.", screen.Find("[data-testid=room-message]").TextContent));
+        var saved = Assert.Single(store.SavedNotices);
+        Assert.Equal(
+            new AttendanceNoticeRecord(
+                saved.Id, Toddlers[0].Id, AttendanceNoticeKind.Away, new(2026, 12, 4), new(2026, 12, 7), null, AwayReason.Sick, null, "Stomach bug", "Rosa Lind", HeardBy.Phone),
+            saved);
+        Assert.Empty(screen.FindAll("[data-testid=follow-up]"));
+        screen.WaitForAssertion(() => Assert.Equal("Away today", StatusOf(screen, 1)));
+        Assert.Equal(["Away until December 7. Sick. Stomach bug. Rosa Lind by phone, 10:00 AM, written down by Grace Mensah"], LinesOf(screen, 1));
+        Assert.Empty(screen.FindAll("button[aria-label='Find out about Toddler 1']"));
+    }
+
+    [Fact]
+    public void ACallNobodyAnswered_IsWrittenDown_AndTheScreenAsksAgainHalfAnHourLater()
+    {
+        Expect(new Dictionary<int, DayVisit[]> { [1] = FromHalfPastEight });
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Find out about Toddler 1']").Click();
+        screen.FindAll(".choice input")[2].Change("on");
+        Assert.Equal("10:00", screen.Find("input[id$=time]").GetAttribute("value"));
+        screen.Find("input[id$=time]").Change("10:05");
+        Button(screen, "Save").Click();
+        Assert.Equal("That time is later than now.", screen.Find("[data-testid=follow-up-problem]").TextContent);
+        screen.Find("input[id$=time]").Change("09:58");
+        Button(screen, "Save").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(["Usually comes at 8:30 AM", "Nobody answered at 9:58 AM. Written down by Grace Mensah, 10:00 AM"], LinesOf(screen, 1)));
+        Assert.Empty(screen.FindAll(".expected.ask"));
+        Assert.Single(screen.FindAll("button[aria-label='Find out about Toddler 1']"));
+
+        time.Advance(TimeSpan.FromMinutes(28));
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal("No word yet: usually comes at 8:30 AM", LinesOf(screen, 1)[0]));
+
+        // The server knows better: the child is here on another tablet.
+        screen.Find("button[aria-label='Find out about Toddler 1']").Click();
+        screen.FindAll(".choice input")[1].Change("on");
+        screen.Find("input[id$=time]").Change("11:30");
+        screen.Find("select[id$=who]").Change("Ana Santos");
+        store.NextNotice = _ => Task.FromResult(ClassroomSaveResult.Refuse("Toddler is at the centre now."));
+        Button(screen, "Save").Click();
+        screen.WaitForAssertion(() => Assert.Equal("This wasn't saved: Toddler is at the centre now.", screen.Find("[data-testid=follow-up-problem]").TextContent));
+        Assert.Single(store.SavedNotices);
+    }
+
+    [Fact]
+    public void AChildStillHere_AfterTheTimeTheyGoHome_IsAskedAfterToo()
+    {
+        Expect(new Dictionary<int, DayVisit[]> { [1] = [new(new(8, 0), new(9, 45))] });
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.WaitForAssertion(() => Assert.StartsWith("Here since", StatusOf(screen, 1)));
+        Assert.Empty(LinesOf(screen, 1));
+        Assert.Empty(screen.FindAll("button[aria-label='Find out about Toddler 1']"));
+
+        time.Advance(TimeSpan.FromMinutes(15));
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal(["Still here: usually picked up by 9:45 AM"], LinesOf(screen, 1)));
+        screen.Find("button[aria-label='Find out about Toddler 1']").Click();
+        Assert.Equal("Nobody has come for Toddler 1 yet", screen.Find("[data-testid=follow-up] h4").TextContent);
+        Assert.Equal(["Someone is on their way", "Nobody answered"], screen.FindAll(".choice").Select(c => c.TextContent.Trim()));
+        screen.FindAll(".choice input")[0].Change("on");
+        screen.Find("input[id$=time]").Change("10:40");
+        screen.Find("select[id$=who]").Change("Ana Santos");
+        Button(screen, "Save").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(["Picked up today at about 10:40 AM. Ana Santos by phone, 10:15 AM, written down by Grace Mensah"], LinesOf(screen, 1)));
+        Assert.Empty(screen.FindAll("button[aria-label='Find out about Toddler 1']"));
+        time.Advance(TimeSpan.FromMinutes(55));
+        time.Tick();
+        screen.WaitForAssertion(() => Assert.Equal("Still here: should have been picked up at about 10:40 AM", LinesOf(screen, 1)[0]));
+    }
+
+    [Fact]
+    public void SomeoneAParentNamedForToday_IsFirstOnTheList_AndTheReleaseCarriesTheParentsWord()
+    {
+        var word = SaidOf(1, AttendanceNoticeKind.Pickup) with { Person = new("Bob Reyes", "Uncle", "416-555-0142") };
+        Expect(new Dictionary<int, DayVisit[]>(), word);
+        store.Day = store.Day with
+        {
+            Children = [Toddlers[0] with { Pickup = NamedPickups.With(Toddlers[0].PickupList, store.Day.NoticesOf(Toddlers[0].Id)) }, .. Toddlers.Skip(1)],
+        };
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check out Toddler 1']").Click();
+
+        Assert.Equal(["Bob Reyes", "Ana Santos", "Ben Okafor", "Daniel Santos"], screen.FindAll("[data-testid=pickup-name]").Select(n => n.TextContent));
+        Assert.Equal("May pick up today only, as Ana Santos said", screen.FindAll("[data-testid=pickup-status]")[0].TextContent);
+        Assert.Equal("Check their photo ID", Assert.Single(screen.FindAll("[data-testid=pickup-check-id]")).TextContent);
+        screen.Find("button[aria-label='Release Toddler 1 to Bob Reyes']").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal("Toddler 1 released to Bob Reyes.", screen.Find("[data-testid=room-message]").TextContent));
+        Assert.Equal(word.Id, Assert.Single(store.Saved, e => e.Kind == AttendanceKind.ChildCheckedOut).PickedUpBy);
+        // Gone home, there is nothing more to say about who picks her up.
+        Assert.Empty(LinesOf(screen, 1));
+    }
+
+    [Fact]
+    public void ThePickupListOfADay_LeavesOutWhoMayNever_AndShowsEveryoneOnce()
+    {
+        PickupPerson[] list = [Ana, Ben, Daniel with { Phone = "416-555-0199" }];
+        IReadOnlyList<PickupPerson> With(string name, string? phone = null) =>
+            NamedPickups.With(list, DayNotices.On([SaidOf(1, AttendanceNoticeKind.Pickup) with { Person = new(name, "Friend", phone) }], new(2026, 12, 4)));
+
+        Assert.Same(list, NamedPickups.With(list, DayNotices.None));
+        Assert.Equal(["Bob Reyes", "Ana Santos", "Ben Okafor", "Daniel Santos"], With("Bob Reyes").Select(p => p.Name));
+        // The father, by his name or his phone number.
+        Assert.Same(list, With("daniel santos"));
+        Assert.Same(list, With("Dan S.", "(416) 555-0199"));
+        // The mother is on the list anyway; the neighbour isn't, so today he shows as named.
+        Assert.Same(list, With("Ana Santos"));
+        Assert.Equal([("Ben Okafor", PickupStatus.MayPickUp), ("Ana Santos", PickupStatus.MayPickUp), ("Daniel Santos", PickupStatus.MayNotPickUp)], With("Ben Okafor").Select(p => (p.Name, p.Status)));
+    }
+
     [Fact]
     public void ARoomWithNobodyWhoGoesToSchool_IsNotAskedAboutIt()
     {
@@ -1202,11 +1406,11 @@ public class RoomScreenTests : BunitContext
                 "Red mark on the forehead", "Cold pack for ten minutes", "Sam, the room lead"),
             (saved.ChildId, saved.OccurredAtUtc, saved.Location, saved.WhatHappened, saved.Injury, saved.FirstAid, saved.WhoWasTold));
 
-        // Opened again, the form shows what is already logged today, to not log it twice.
+        // Opened again, the form shows what is already logged today, to not log it twice: once the day is loaded again.
         screen.Find("button[aria-label='Log an incident for Toddler 1']").Click();
-        Assert.Equal(
+        screen.WaitForAssertion(() => Assert.Equal(
             "9:40 AM Busy Bees: Bumped heads with a friend at the block table. (Grace Mensah)",
-            Squash(screen.Find("[data-testid=incident-today]").TextContent, keepSpaces: true));
+            Squash(screen.Find("[data-testid=incident-today]").TextContent, keepSpaces: true)));
         Button(screen, "Cancel").Click();
         Assert.Empty(screen.FindAll("[data-testid=incident-form]"));
     }
@@ -1688,6 +1892,26 @@ public class RoomScreenTests : BunitContext
             {
                 SavedIncidents.Add(incident);
                 Day = Day with { DayIncidents = [.. Day.Incidents, incident with { RecordedBy = "Grace Mensah" }] };
+            }
+            return result;
+        }
+
+        /// <summary>What staff found out, each once.</summary>
+        public List<AttendanceNoticeRecord> SavedNotices { get; } = [];
+
+        /// <summary>How the next one answers; null stores it, and the day then shows it as the server would.</summary>
+        public Func<AttendanceNoticeRecord, Task<ClassroomSaveResult>>? NextNotice { get; set; }
+
+        /// <summary>The time the server stores one at.</summary>
+        public Func<DateTimeOffset> Now { get; set; } = () => DateTimeOffset.UtcNow;
+
+        public async Task<ClassroomSaveResult> SaveNoticeAsync(AttendanceNoticeRecord notice, CancellationToken cancellationToken = default)
+        {
+            var result = NextNotice is null ? ClassroomSaveResult.Ok : await NextNotice(notice);
+            if (result.Saved && SavedNotices.All(n => n.Id != notice.Id))
+            {
+                SavedNotices.Add(notice);
+                Day = Day with { Notices = [.. Day.Notices ?? [], notice with { RecordedAtUtc = Now(), RecordedBy = "Grace Mensah" }] };
             }
             return result;
         }

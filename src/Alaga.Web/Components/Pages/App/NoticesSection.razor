@@ -1,0 +1,251 @@
+@using System.Globalization
+@using Alaga.Shared.Classroom
+@using Alaga.Web.Attendance
+@using Alaga.Web.Children
+@inject AttendanceNoticeService Notices
+
+@* Gaps in the plan, task 2: what the family said about the child's coming days, away, late or another
+   pickup, and the times staff called and nobody answered. Everyone who sees the child reads it; the
+   centre's managers write down what they heard, let someone new pick the child up on one day, and take
+   back what no longer holds. Parents do the same on their own page, and the classroom tablet shows it. *@
+
+@if (notices is { } shown)
+{
+    <section aria-labelledby="notices-heading" data-testid="child-notices">
+        <h2 id="notices-heading">@L["Away, late or another pickup"]</h2>
+        @if (shown.Standing.Count == 0)
+        {
+            <p data-testid="notices-none">@L["Nobody said anything about today or the days to come."]</p>
+        }
+        else
+        {
+            <ul class="notices">
+                @foreach (var notice in shown.Standing)
+                {
+                    <li @key="notice.Id" data-testid="child-notice">
+                        <strong>@NoticeWords.WithDay(notice)</strong>
+                        @if (NoticeWords.More(notice) is { } more)
+                        {
+                            <p>@more</p>
+                        }
+                        <p class="muted">@NoticeWords.Source(notice, shown.Today, shown.TimeZone)</p>
+                        @if (shown.CanManage)
+                        {
+                            <div class="actions">
+                                @if (notice.Kind == AttendanceNoticeKind.Away && notice.FirstDay < shown.Today)
+                                {
+                                    <button type="button" class="secondary" @onclick="() => TakeBackAsync(notice, isBack: true)" disabled="@busy" aria-label="@L["{0}: back today", NoticeWords.WithDay(notice)]">@L["Back today"]</button>
+                                }
+                                <button type="button" class="secondary" @onclick="() => TakeBackAsync(notice, isBack: false)" disabled="@busy" aria-label="@L["{0}: take it back", NoticeWords.WithDay(notice)]">@L["Take it back"]</button>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (status is not null)
+        {
+            <p class="notice" role="status" data-testid="notices-status">@status</p>
+        }
+        @if (problem is not null)
+        {
+            <p class="error" role="alert" data-testid="notices-problem">@problem</p>
+        }
+        @if (shown.History.Any(n => !shown.Standing.Contains(n)))
+        {
+            <details data-testid="notices-history">
+                <summary>@L["Everything recorded ({0})", shown.History.Count]</summary>
+                <ul>
+                    @foreach (var row in shown.History)
+                    {
+                        <li @key="row.Id">@NoticeWords.WithDay(row). @NoticeWords.More(row) @NoticeWords.Source(row, shown.Today, shown.TimeZone). @NoticeWords.TakenBack(row, shown.Today, shown.TimeZone)</li>
+                    }
+                </ul>
+            </details>
+        }
+        @if (shown.CanManage)
+        {
+            <h3>@L["Write down what the family told you"]</h3>
+            <div class="notice-form" data-testid="notice-form">
+                <div class="radios" role="radiogroup" aria-label="@L["What it is about"]">
+                    @foreach (var choice in Enum.GetValues<AttendanceNoticeKind>())
+                    {
+                        <label><input type="radio" name="notice-kind" checked="@(kind == choice)" @onchange="() => Choose(choice, shown)" disabled="@busy" /> @Text(choice)</label>
+                    }
+                </div>
+                <label for="notice-first-day">@(kind == AttendanceNoticeKind.Away ? L["First day away"] : L["Day"])</label>
+                <input id="notice-first-day" type="date" value="@Day(firstDay)" @onchange="e => firstDay = ParseDay(e.Value)" disabled="@busy" />
+                @if (kind == AttendanceNoticeKind.Away)
+                {
+                    <label for="notice-last-day">@L["Last day away"] <span class="muted">@L["(only if it's more than one day)"]</span></label>
+                    <input id="notice-last-day" type="date" value="@Day(lastDay)" @onchange="e => lastDay = ParseDay(e.Value)" disabled="@busy" />
+                    <label for="notice-reason">@L["Why"]</label>
+                    <select id="notice-reason" value="@reason?.ToString()" @onchange="e => reason = Enum.TryParse<AwayReason>(e.Value?.ToString(), out var chosen) ? chosen : null" disabled="@busy">
+                        <option value="">@L["Choose a reason"]</option>
+                        @foreach (var option in Enum.GetValues<AwayReason>())
+                        {
+                            <option value="@option">@NoticeWords.Reason(option)</option>
+                        }
+                    </select>
+                }
+                else
+                {
+                    @if (kind == AttendanceNoticeKind.Pickup)
+                    {
+                        <p class="muted">@L["To let someone who isn't on the pickup list pick {0} up on that day, enter their name and who they are. The tablet then asks for their photo ID.", shown.ChildName]</p>
+                        <label for="notice-person">@L["Who picks {0} up", shown.ChildName] <span class="muted">@L["(full name)"]</span></label>
+                        <input id="notice-person" value="@personName" @onchange="e => personName = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxNameLength" autocomplete="off" disabled="@busy" />
+                        <label for="notice-relationship">@L["Who they are to {0}, such as an aunt or a neighbour", shown.ChildName]</label>
+                        <input id="notice-relationship" value="@personRelationship" @onchange="e => personRelationship = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxRelationshipLength" autocomplete="off" disabled="@busy" />
+                        <label for="notice-phone">@L["Their phone number"] <span class="muted">@L["(optional)"]</span></label>
+                        <input id="notice-phone" type="tel" value="@personPhone" @onchange="e => personPhone = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxPhoneLength" autocomplete="off" disabled="@busy" />
+                    }
+                    <label for="notice-time">@TimeLabel</label>
+                    <input id="notice-time" type="time" value="@TimeText(at)" @onchange="e => at = ParseTime(e.Value)" disabled="@busy" />
+                }
+                @if (kind != AttendanceNoticeKind.NoAnswer)
+                {
+                    <label for="notice-who">@L["Who said so"]</label>
+                    <select id="notice-who" value="@who" @onchange="e => who = e.Value?.ToString()" disabled="@busy">
+                        <option value="">@L["Choose a person"]</option>
+                        @foreach (var person in shown.People)
+                        {
+                            <option value="@person">@person</option>
+                        }
+                        <option value="@SomeoneElse">@L["Someone else"]</option>
+                    </select>
+                    @if (who == SomeoneElse)
+                    {
+                        <label for="notice-other">@L["Their full name"]</label>
+                        <input id="notice-other" value="@other" @onchange="e => other = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxNameLength" autocomplete="off" disabled="@busy" />
+                    }
+                    <label for="notice-how">@L["How they told you"]</label>
+                    <select id="notice-how" value="@how" @onchange="e => how = Enum.TryParse<HeardBy>(e.Value?.ToString(), out var chosen) ? chosen : how" disabled="@busy">
+                        @foreach (var option in Enum.GetValues<HeardBy>().Where(h => h != HeardBy.FamilyPage))
+                        {
+                            <option value="@option">@NoticeWords.How(option)</option>
+                        }
+                    </select>
+                }
+                <label for="notice-note">@L["Anything else, for staff only (optional)"]</label>
+                <input id="notice-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@AttendanceNoticeRules.MaxNoteLength" autocomplete="off" disabled="@busy" />
+                <div class="actions">
+                    <button type="button" @onclick="RecordAsync" disabled="@busy">@L["Write it down"]</button>
+                </div>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private const string SomeoneElse = "-";
+
+    [Parameter, EditorRequired] public Guid ChildId { get; set; }
+
+    private ChildNotices? notices;
+    private AttendanceNoticeKind kind;
+    private DateOnly? firstDay;
+    private DateOnly? lastDay;
+    private AwayReason? reason;
+    private TimeOnly? at;
+    private string? personName;
+    private string? personRelationship;
+    private string? personPhone;
+    private string? who;
+    private string? other;
+    private HeardBy how = HeardBy.Phone;
+    private string? note;
+    private string? problem;
+    private string? status;
+    private bool busy;
+
+    /// <summary>One id for what is written down, kept while it is sent again.</summary>
+    private Guid id = Guid.NewGuid();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        notices = await Notices.ForCentreAsync(ChildId);
+        firstDay ??= notices?.Today;
+    }
+
+    private string TimeLabel => kind switch
+    {
+        AttendanceNoticeKind.Late => Words.Of("About when they arrive"),
+        AttendanceNoticeKind.Pickup => Words.Of("About when they are picked up"),
+        _ => Words.Of("When you tried"),
+    };
+
+    private static string Text(AttendanceNoticeKind choice) => choice switch
+    {
+        AttendanceNoticeKind.Away => Words.Of("[family said] Away"),
+        AttendanceNoticeKind.Late => Words.Of("[family said] Late"),
+        AttendanceNoticeKind.Pickup => Words.Of("[family said] Another pickup"),
+        _ => Words.Of("[find out] Nobody answered"),
+    };
+
+    private void Choose(AttendanceNoticeKind choice, ChildNotices shown)
+    {
+        kind = choice;
+        (problem, status) = (null, null);
+        at = choice == AttendanceNoticeKind.NoAnswer ? shown.Now : null;
+    }
+
+    private Task RecordAsync() => SaveAsync(async shown =>
+    {
+        if (firstDay is not { } first)
+        {
+            return Words.Of("Choose the day.");
+        }
+        var said = new AttendanceNoticeRecord(
+            id, ChildId, kind, first, lastDay ?? first, at, reason, new NamedPerson(personName ?? "", personRelationship ?? "", personPhone), note,
+            who == SomeoneElse ? other : who, how);
+        if (await Notices.RecordAsync(shown.CentreId, said) is { } refused)
+        {
+            return refused;
+        }
+        status = Words.Of("Written down: {0}.", NoticeWords.WithDay(said));
+        id = Guid.NewGuid();
+        (firstDay, lastDay, reason, at) = (shown.Today, null, null, null);
+        (personName, personRelationship, personPhone, who, other, note) = (null, null, null, null, null, null);
+        return null;
+    });
+
+    private Task TakeBackAsync(AttendanceNoticeRecord notice, bool isBack) => SaveAsync(async _ =>
+    {
+        var refused = await Notices.TakeBackAsync(ChildId, notice.Id, isBack);
+        status = refused is null ? Words.Of("Taken back: {0}.", NoticeWords.WithDay(notice)) : null;
+        return refused;
+    });
+
+    private async Task SaveAsync(Func<ChildNotices, Task<string?>> save)
+    {
+        if (busy || notices is not { } shown)
+        {
+            return;
+        }
+        busy = true;
+        status = null;
+        try
+        {
+            problem = await save(shown);
+            if (problem is null)
+            {
+                notices = await Notices.ForCentreAsync(ChildId);
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string Day(DateOnly? day) => day?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+
+    private static DateOnly? ParseDay(object? value) =>
+        DateOnly.TryParseExact(value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+
+    private static string TimeText(TimeOnly? time) => time?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "";
+
+    private static TimeOnly? ParseTime(object? value) =>
+        TimeOnly.TryParseExact(value?.ToString(), ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
+}

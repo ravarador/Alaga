@@ -213,6 +213,25 @@ public static class CalgaryDemoData
         public Guid Id => CalgaryDemoData.Id(27, Child.Number);
     }
 
+    /// <summary>
+    /// What two families said about the week after the demo data is added (gaps in the plan, task 2): Nina is
+    /// away all week, as her mother said on the phone, and on Wednesday a friend picks Poppy up, as the demo
+    /// parent wrote on their own page, where they can take it back.
+    /// </summary>
+    public static readonly IReadOnlyList<DemoNotice> Notices =
+    [
+        new(Nina, AttendanceNoticeKind.Away, HeardBy.Phone, Weekday: 0, Days: 5, Reason: AwayReason.Vacation),
+        new(Poppy, AttendanceNoticeKind.Pickup, HeardBy.FamilyPage, Weekday: 2, At: new(15, 30), Person: new("Annika Berg", "Family friend", "403-555-0130")),
+    ];
+
+    /// <summary>What a child's parent said about a day of the next week, or several.</summary>
+    /// <param name="Weekday">The first day: 0 is Monday.</param>
+    public sealed record DemoNotice(
+        CalgaryChild Child, AttendanceNoticeKind Kind, HeardBy Heard, int Weekday, int Days = 1, TimeOnly? At = null, AwayReason? Reason = null, NamedPerson? Person = null)
+    {
+        public Guid Id => CalgaryDemoData.Id(31, Child.Number);
+    }
+
     /// <summary>See <see cref="UsualWeekId"/>.</summary>
     public static Guid ImmunizationId(CalgaryChild child) => Id(9, child.Number);
 

@@ -79,6 +79,33 @@ public class RoomPackRulesTests
     }
 
     [Fact]
+    public void WhatFamiliesSaidAboutADay_IsInThePack_WithWhoSaidItAndWhen()
+    {
+        // Gaps in the plan, task 2: Wednesday, November 18, 2026.
+        static DateTimeOffset At(int hour, int minute) => TimesheetRules.UtcOf(Day, new TimeOnly(hour, minute), Toronto);
+        var maya = Guid.NewGuid();
+        AttendanceNoticeRecord away = new(Guid.NewGuid(), maya, AttendanceNoticeKind.Away, Day.AddDays(-1), Day.AddDays(1), Reason: AwayReason.Sick, Note: "Fever")
+        {
+            ToldBy = "Ana Santos", Heard = HeardBy.Phone, RecordedAtUtc = At(8, 0).AddDays(-1), RecordedBy = "Grace Lee",
+        };
+        AttendanceNoticeRecord called = new(Guid.NewGuid(), maya, AttendanceNoticeKind.NoAnswer, Day, Day, new(9, 20)) { RecordedAtUtc = At(9, 21), RecordedBy = "Grace Lee" };
+        var said = RoomPackRules.Said("Maya Santos", [called, away], Day, Toronto).ToList();
+        Assert.Equal(
+            [
+                "Maya Santos: Away from Tuesday, November 17 to Thursday, November 19. Sick. Fever. Ana Santos by phone, Nov 17, 8:00 AM, written down by Grace Lee.",
+                "Maya Santos: Nobody answered at 9:20 AM on Wednesday, November 18. Written down by Grace Lee, 9:21 AM.",
+            ],
+            said);
+        Assert.Empty(RoomPackRules.Said("Maya Santos", [called, away], Day.AddDays(2), Toronto));
+
+        var day = new RoomPackDay(Day, [], [], [], [], [], [], said);
+        Assert.False(day.IsEmpty);
+        Assert.Equal(
+            [(IncidentPdfMaker.Style.Label, "Word from families"), (IncidentPdfMaker.Style.Text, string.Join("\n", said))],
+            RoomPackRules.Parts(new RoomPack(Guid.NewGuid(), "Busy Bees", "Maple Street", Day, Day, [day])).Skip(4));
+    }
+
+    [Fact]
     public void ThePack_HasAHeadingForEveryDay_AndSaysWhenNothingWasRecorded()
     {
         var empty = new RoomPackDay(Day, [], [], [], [], [], []);

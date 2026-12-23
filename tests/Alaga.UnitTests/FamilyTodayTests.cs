@@ -32,8 +32,14 @@ public class FamilyTodayTests
 
     private static FamilyToday Day(
         IEnumerable<AttendanceRecord>? attendance = null, IEnumerable<ReportEntryRecord>? entries = null,
-        IEnumerable<FamilyDose>? doses = null, IEnumerable<FamilyPhoto>? photos = null, DateOnly? date = null, Guid? centre = null) =>
-        FamilyToday.Of(Maya, centre ?? Centre, date ?? Today, Calgary, attendance ?? [], entries ?? [], doses ?? [], photos ?? []);
+        IEnumerable<FamilyDose>? doses = null, IEnumerable<FamilyPhoto>? photos = null, DateOnly? date = null, Guid? centre = null,
+        IEnumerable<AttendanceNoticeRecord>? notices = null) =>
+        FamilyToday.Of(Maya, centre ?? Centre, date ?? Today, Calgary, attendance ?? [], entries ?? [], doses ?? [], photos ?? [], notices);
+
+    private static AttendanceNoticeRecord Said(AttendanceNoticeKind kind, DateTimeOffset at, TimeOnly? about = null) => new(Guid.NewGuid(), Maya, kind, Today, Today, about)
+    {
+        ToldBy = "Ana Santos", Heard = HeardBy.FamilyPage, RecordedAtUtc = at, RecordedBy = "Ana Santos",
+    };
 
     private static string[] Lines(FamilyToday day) => day.Moments.Select(m => m.Text(Calgary)).ToArray();
 
@@ -108,6 +114,45 @@ public class FamilyTodayTests
         Assert.Equal((FamilyTodayStatus.AtTheCentre, "At the centre since 9:40 AM"), State(Day([absent, Attended(AttendanceKind.ChildCheckedIn, At(9, 40))])));
 
         static (FamilyTodayStatus, string) State(FamilyToday day) => (day.Status, day.StatusText);
+    }
+
+    [Fact]
+    public void WhatWasSaid_ShowsWithWhoSaidIt_ForAsLongAsItCounts()
+    {
+        // Gaps in the plan, task 2.
+        static (string, string)[] Words(FamilyToday day) => [.. day.SaidLines.Select(l => (l.What ?? "", l.Who))];
+
+        var away = Said(AttendanceNoticeKind.Away, At(7, 5)) with { LastDay = Today.AddDays(2), Reason = AwayReason.Sick, Note = "Fever since last night" };
+        var day = Day(notices: [away]);
+        Assert.Equal("Away until January 14", day.StatusText);
+        Assert.Equal([("Sick. Fever since last night.", "Ana Santos on their page, 7:05 AM")], Words(day));
+        // The staff's own note isn't the family's to read, and staff marking the child absent says so too.
+        var byPhone = away with { Heard = HeardBy.Phone, RecordedBy = "Priya Nair", Note = "Sounded worried" };
+        var marked = Day([Attended(AttendanceKind.ChildAbsent, At(9))], notices: [byPhone]);
+        Assert.Equal("Marked absent today", marked.StatusText);
+        Assert.Equal([("Away until January 14. Sick.", "Ana Santos by phone, 7:05 AM, written down by Priya Nair")], Words(marked));
+
+        // Nobody told the centre, and it called.
+        var called = Said(AttendanceNoticeKind.NoAnswer, At(9, 21), new(9, 20)) with { ToldBy = null, Heard = null, RecordedBy = "Priya Nair", Note = "Left a voicemail" };
+        Assert.Equal("Not checked in today", Day(notices: [called]).StatusText);
+        Assert.Equal([("The centre tried to reach you at 9:20 AM, and nobody answered.", "")], Words(Day(notices: [called])));
+
+        // Once she is there, only who picks her up still counts; once she has gone home, nothing does.
+        var late = Said(AttendanceNoticeKind.Late, At(8, 40), new(10, 0));
+        var pickup = Said(AttendanceNoticeKind.Pickup, At(8, 41), new(15, 0)) with { Person = new("Bob Reyes", "Uncle", "403-555-0142") };
+        var came = Attended(AttendanceKind.ChildCheckedIn, At(9, 50));
+        Assert.Equal(["Coming at about 10:00 AM.", "Bob Reyes (Uncle) picks up today, at about 3:00 PM. 403-555-0142."], Words(Day(notices: [late, pickup])).Select(w => w.Item1));
+        Assert.Equal(["Bob Reyes (Uncle) picks up today, at about 3:00 PM. 403-555-0142."], Words(Day([came], notices: [called, late, pickup])).Select(w => w.Item1));
+        Assert.Empty(Words(Day([came, Attended(AttendanceKind.ChildCheckedOut, At(15, 5))], notices: [late, pickup])));
+        // To school and back, she is still to be picked up.
+        var school = Attended(AttendanceKind.ChildCheckedOut, At(10, 5)) with { LeftFor = LeavingFor.School };
+        Assert.Equal(["Bob Reyes (Uncle) picks up today, at about 3:00 PM. 403-555-0142."], Words(Day([came, school], notices: [late, pickup])).Select(w => w.Item1));
+
+        // An open page changes when it is said, and when it is taken back.
+        Assert.NotEqual(Day().Version, Day(notices: [away]).Version);
+        Assert.NotEqual(Day(notices: [away]).Version, Day(notices: [away, late]).Version);
+        var takenBack = away with { TakenBackAtUtc = At(7, 30), TakenBackBy = "Ana Santos", TakenBackFrom = Today };
+        Assert.Equal(Day().Version, Day(notices: [takenBack]).Version);
     }
 
     [Fact]
