@@ -19,7 +19,15 @@ public sealed class ApiClassroomStore : IClassroomStore
     /// <summary>The header that carries the tablet's device credential.</summary>
     public const string DeviceHeader = "Alaga-Device";
 
-    /// <summary>What the website says of a tablet it doesn't know or that was revoked (a unit test holds it equal to the website's).</summary>
+    /// <summary>
+    /// The header a loaded day comes with: the centre's mark from just before the day was read. The
+    /// next change at the centre gives another one (the website's <c>ClassroomChanges.MarkOf</c>).
+    /// </summary>
+    public const string ChangesHeader = "Alaga-Changes";
+
+    /// <summary>How often an open room screen asks the website whether anything changed at the centre.</summary>
+    public static readonly TimeSpan AskEvery = TimeSpan.FromSeconds(15);
+
     /// <summary>
     /// The header that carries the language the tablet shows (Milestone 4.4, task 5), so the
     /// server's messages come back in it. The website's own pages follow the language cookie.
@@ -33,6 +41,7 @@ public sealed class ApiClassroomStore : IClassroomStore
     public static bool IsUnknownTablet(string? message) =>
         message == UnknownTablet || message == Alaga.Ratios.Localization.Words.Of(UnknownTablet);
 
+    /// <summary>What the website says of a tablet it doesn't know or that was revoked (a unit test holds it equal to the website's).</summary>
     public const string UnknownTablet = "This tablet isn't registered, or it was removed. A director needs to register it again.";
 
     /// <summary>What the app keeps: the device credential (in <c>SecureStorage</c>) and the session's token.</summary>
@@ -61,21 +70,26 @@ public sealed class ApiClassroomStore : IClassroomStore
     private readonly HttpClient http;
     private readonly ISession session;
     private readonly ClassroomPushes? pushes;
+    private readonly TimeProvider time;
+
+    // The mark the loaded day came with. Null until a day came from the website, and with a website from before the marks.
+    private string? loadedMark;
 
     /// <summary>A store with fixed credentials: an online session only.</summary>
-    public ApiClassroomStore(HttpClient http, Credentials credentials)
-        : this(http, new FixedSession(credentials ?? throw new ArgumentNullException(nameof(credentials))))
+    public ApiClassroomStore(HttpClient http, Credentials credentials, TimeProvider? time = null)
+        : this(http, new FixedSession(credentials ?? throw new ArgumentNullException(nameof(credentials))), time: time)
     {
     }
 
     /// <param name="pushes">Push notifications reaching the app, which tell the room screen to load again (task 6).</param>
-    public ApiClassroomStore(HttpClient http, ISession session, ClassroomPushes? pushes = null)
+    public ApiClassroomStore(HttpClient http, ISession session, ClassroomPushes? pushes = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(session);
         this.http = http;
         this.session = session;
         this.pushes = pushes;
+        this.time = time ?? TimeProvider.System;
     }
 
     private sealed record Problem(string Message);
@@ -84,9 +98,14 @@ public sealed class ApiClassroomStore : IClassroomStore
 
     private sealed record PlanReader(Guid StaffMemberId);
 
+    private sealed record Changes(string Mark);
+
     public async Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default)
     {
-        var day = (await ReadAsync<ClassroomDay>(HttpMethod.Get, "/day", null, cancellationToken))!;
+        string? mark = null;
+        var day = (await ReadAsync<ClassroomDay>(HttpMethod.Get, "/day", null, cancellationToken,
+            headers => mark = headers.TryGetValues(ChangesHeader, out var marks) ? marks.First() : null))!;
+        loadedMark = mark;
         await session.DayLoadedAsync(cancellationToken);
         return day;
     }
@@ -125,25 +144,84 @@ public sealed class ApiClassroomStore : IClassroomStore
         SaveAsync(HttpMethod.Post, $"/plans/{planId}/read", new PlanReader(staffMemberId), cancellationToken);
 
     /// <summary>
-    /// Calls when a push notification reaches the app (task 6): a family's message, or their word about
-    /// today. Other tablets' check-ins send no push, so the room screen also loads the day again after each send
-    /// and every ten minutes. Without <see cref="ClassroomPushes"/> it never calls.
+    /// Calls when something changed at the centre since the day was loaded, such as a check-in on another
+    /// tablet or a family's word about today. The website can't call the app, so this asks it every
+    /// <see cref="AskEvery"/>. It also calls when there is no answer, so that the room screen, whose own
+    /// load then fails too, says that its ratio counts this tablet's entries only. A push notification
+    /// that reaches the app (task 6) calls at once.
     /// </summary>
-    public IDisposable WatchChanges(Func<Task> onChanged) => pushes?.Watch(onChanged) ?? NoWatcher.Instance;
-
-    private sealed class NoWatcher : IDisposable
+    public IDisposable WatchChanges(Func<Task> onChanged)
     {
-        public static readonly NoWatcher Instance = new();
+        ArgumentNullException.ThrowIfNull(onChanged);
+        return new Watcher(this, onChanged, pushes?.Watch(onChanged));
+    }
+
+    private sealed class Watcher : IDisposable
+    {
+        private readonly CancellationTokenSource closed = new();
+        private readonly IDisposable? pushed;
+
+        public Watcher(ApiClassroomStore store, Func<Task> onChanged, IDisposable? pushed)
+        {
+            this.pushed = pushed;
+            _ = store.AskAsync(onChanged, closed.Token);
+        }
 
         public void Dispose()
         {
+            closed.Cancel();
+            pushed?.Dispose();
+        }
+    }
+
+    private async Task AskAsync(Func<Task> onChanged, CancellationToken closed)
+    {
+        using var timer = new PeriodicTimer(AskEvery, time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(closed))
+            {
+                try
+                {
+                    if (await IsOutOfDateAsync(closed))
+                    {
+                        await onChanged();
+                    }
+                }
+                catch (Exception)
+                {
+                    // Nothing to do here: the next question comes soon, or the room screen is closing.
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The room screen closed.
+        }
+    }
+
+    private async Task<bool> IsOutOfDateAsync(CancellationToken closed)
+    {
+        if (loadedMark is not { } mark)
+        {
+            return false;
+        }
+        try
+        {
+            return (await ReadAsync<Changes>(HttpMethod.Get, "/changes", null, closed))!.Mark != mark;
+        }
+        catch (Exception) when (!closed.IsCancellationRequested)
+        {
+            // No connection, or a tablet that a director revoked: loading the day finds the same, and the screen says so.
+            return true;
         }
     }
 
     private async Task<ClassroomSaveResult> SaveAsync(HttpMethod method, string path, object? body, CancellationToken cancellationToken) =>
         (await ReadAsync<ClassroomSaveResult>(method, path, body, cancellationToken))!;
 
-    private async Task<T?> ReadAsync<T>(HttpMethod method, string path, object? body, CancellationToken cancellationToken)
+    private async Task<T?> ReadAsync<T>(
+        HttpMethod method, string path, object? body, CancellationToken cancellationToken, Action<HttpResponseHeaders>? onHeaders = null)
     {
         var credentials = await session.CredentialsAsync(cancellationToken);
         using var request = new HttpRequestMessage(method, Prefix + path);
@@ -164,6 +242,7 @@ public sealed class ApiClassroomStore : IClassroomStore
         }
         // Anything else that isn't an answer is the connection's or the server's trouble: try again later.
         response.EnsureSuccessStatusCode();
+        onHeaders?.Invoke(response.Headers);
         return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
     }
 }

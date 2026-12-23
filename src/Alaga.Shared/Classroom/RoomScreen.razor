@@ -378,7 +378,7 @@ else
                                     aria-label="@(unread > 0 ? Words.Of("Messages for {0} ({1} new)", child.Name, unread) : Words.Of("Messages for {0}", child.Name))"
                                     aria-expanded="@(messagesFor == child.Id ? "true" : "false")"
                                     data-testid="messages-button"
-                                    @onclick="() => ToggleMessages(child.Id)">✉@(unread > 0 ? $" {unread}" : "")</button>
+                                    @onclick="() => ToggleMessages(child.Id)"><svg class="envelope" viewBox="0 0 24 18" aria-hidden="true"><path d="M2 2h20v14H2zM2 3l10 7 10-7" /></svg>@(unread > 0 ? $" {unread}" : "")</button>
                         </div>
                         @if (expected.Text is not null || expected.Said.Count > 0)
                         {

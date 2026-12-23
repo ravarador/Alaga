@@ -69,4 +69,30 @@ public class ClassroomChangesTests
         changes.Publish(centre);
         changes.Publish(Guid.NewGuid());
     }
+
+    [Fact]
+    public void TheMark_IsAnotherOne_AfterEachChangeAtTheCentre_AndOnlyThere()
+    {
+        // The Android app compares marks to know whether to load the day again; nobody needs to watch for them to change.
+        var changes = new ClassroomChanges();
+        var (centre, other) = (Guid.NewGuid(), Guid.NewGuid());
+        var before = (Here: changes.MarkOf(centre), There: changes.MarkOf(other));
+        Assert.Equal(before.Here, changes.MarkOf(centre));
+
+        changes.Publish(centre);
+        var afterOne = changes.MarkOf(centre);
+        changes.Publish(centre);
+        var afterTwo = changes.MarkOf(centre);
+
+        Assert.Equal(3, new HashSet<string> { before.Here, afterOne, afterTwo }.Count);
+        Assert.Equal(before.There, changes.MarkOf(other));
+
+        // The demo clock moving is a change everywhere.
+        changes.PublishAll();
+        Assert.NotEqual(afterTwo, changes.MarkOf(centre));
+        Assert.NotEqual(before.There, changes.MarkOf(other));
+
+        // A server that started again counts from the start, but its marks never match those from before.
+        Assert.NotEqual(before.Here, new ClassroomChanges().MarkOf(centre));
+    }
 }
