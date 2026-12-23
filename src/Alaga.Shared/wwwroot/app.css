@@ -175,8 +175,8 @@ h1:focus {
 
 /* ---------- buttons ---------- */
 
-/* The main button of a form is solid; the others are outlined. */
-:where(button) {
+/* The main button of a form is solid; the others are outlined. A link that downloads or opens something can look like one. */
+:where(button, a.button) {
     min-height: 2.75rem;
     padding: 0.5rem 1.05rem;
     border: 1px solid var(--brand);
@@ -189,18 +189,24 @@ h1:focus {
     cursor: pointer;
 }
 
-:where(button:hover:enabled) {
+:where(a.button) {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}
+
+:where(button:hover:enabled, a.button:hover) {
     border-color: var(--brand-d);
     background: var(--brand-d);
 }
 
-:where(button.secondary) {
+:where(button.secondary, a.button.secondary) {
     border-color: var(--line2);
     background: var(--panel);
     color: var(--ink);
 }
 
-:where(button.secondary:hover:enabled) {
+:where(button.secondary:hover:enabled, a.button.secondary:hover) {
     border-color: #8f9dae;
     background: var(--soft);
 }
@@ -251,6 +257,10 @@ h1:focus {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.625rem;
+}
+
+:where(div.actions) + :where(p) {
+    margin-top: 0.75rem;
 }
 
 /* ---------- fields ---------- */
@@ -541,20 +551,42 @@ h1:focus {
     vertical-align: bottom;
 }
 
+/* What there is to know about someone or something, a line for each. */
 :where(dl) {
     display: grid;
-    grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+    grid-template-columns: minmax(7rem, 32%) minmax(0, 1fr);
+    max-width: 48rem;
     margin: 0 0 0.75rem;
 }
 
+:where(dt, dd) {
+    margin: 0;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--line);
+}
+
 :where(dt) {
-    padding: 0.45rem 1.25rem 0.45rem 0;
+    padding-right: 1rem;
     color: var(--sub);
 }
 
-:where(dd) {
-    margin: 0;
-    padding: 0.45rem 0;
+:where(dt:first-child, dt:first-child + dd) {
+    border-top: 0;
+}
+
+@media (max-width: 34rem) {
+    :where(dl) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    :where(dt) {
+        padding-bottom: 0;
+    }
+
+    :where(dd) {
+        padding-top: 0;
+        border-top: 0;
+    }
 }
 
 /* A long e-mail address in a list of details breaks rather than sticking out of its box. */
@@ -657,7 +689,6 @@ main dd {
 :where(.cards > .card) {
     display: grid;
     align-content: start;
-    justify-items: start;
     gap: 0.25rem;
     overflow-wrap: anywhere;
 }
@@ -674,7 +705,6 @@ main dd {
 
 :where(.days > *) {
     display: grid;
-    justify-items: start;
     gap: 0.25rem;
     padding: 0.8rem 1rem;
     border: 1px solid var(--line);
@@ -700,6 +730,10 @@ main dd {
 :where(.days > * > :is(h3, p)) {
     margin: 0;
     font-size: 1rem;
+}
+
+:where(.cards > .card, .days > *, .steps > li) > :where(button, a, .chip) {
+    justify-self: start;
 }
 
 @media (min-width: 40rem) {
@@ -910,8 +944,14 @@ progress::-moz-progress-bar {
     color: var(--warn);
 }
 
-:where(.green) {
+:where(.green, .fine) {
     color: var(--ok);
+}
+
+/* Nothing to do here. */
+.fine::before {
+    content: "\2713\00a0\00a0";
+    font-weight: 700;
 }
 
 :where(.number) {

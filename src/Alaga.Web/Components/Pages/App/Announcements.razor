@@ -33,20 +33,22 @@ else
 
     @if (centres.Count > 1)
     {
-        <div class="field">
-            <label for="announcement-centre">@L["Centre"]</label>
-            <select id="announcement-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+        <div class="controls">
+            <div class="field">
+                <label for="announcement-centre">@L["Centre"]</label>
+                <select id="announcement-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
 
-    <section class="write" aria-labelledby="write-heading">
+    <section class="card" aria-labelledby="write-heading">
         <h2 id="write-heading">@L["Write an announcement"]</h2>
-        <div class="field">
+        <div class="field wide">
             <label for="announcement-to">@L["To"]</label>
             <select id="announcement-to" value="@(roomId?.ToString() ?? "")" @onchange="e => roomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@busy">
                 <option value="">@L["Every family at {0}", Current!.Name]</option>
@@ -57,7 +59,7 @@ else
             </select>
         </div>
 
-        <div class="field">
+        <div class="field wide">
             <label for="announcement-title">@L["Title"]</label>
             <input id="announcement-title" maxlength="@Alaga.Data.Entities.Announcement.MaxTitleLength" @bind="title" @bind:event="oninput" disabled="@busy" placeholder="@L["For example, Closed on Monday for the holiday"]" />
         </div>
@@ -73,15 +75,13 @@ else
             <label class="check"><input type="radio" name="announcement-when" id="when-later" checked="@later" @onchange="() => later = true" disabled="@busy" /> @L["At a set time"]</label>
             @if (later)
             {
-                <div class="when-row">
-                    <div class="field">
-                        <label for="announcement-date">@L["Day"]</label>
-                        <input id="announcement-date" type="date" value="@date" @onchange="e => date = e.Value?.ToString()" disabled="@busy" />
-                    </div>
-                    <div class="field">
-                        <label for="announcement-time">@L["Time"]</label>
-                        <input id="announcement-time" type="time" value="@sendTime" @onchange="e => sendTime = e.Value?.ToString()" disabled="@busy" />
-                    </div>
+                <div class="field">
+                    <label for="announcement-date">@L["Day"]</label>
+                    <input id="announcement-date" type="date" value="@date" @onchange="e => date = e.Value?.ToString()" disabled="@busy" />
+                </div>
+                <div class="field">
+                    <label for="announcement-time">@L["Time"]</label>
+                    <input id="announcement-time" type="time" value="@sendTime" @onchange="e => sendTime = e.Value?.ToString()" disabled="@busy" />
                 </div>
                 <p class="hint">@L["Local time at {0} ({1}). It goes within a minute of that time.", Current.Name, ZoneName]</p>
             }
@@ -105,13 +105,13 @@ else
         }
         else
         {
-            <ul class="announcements" data-testid="announcements">
+            <ul class="cards" data-testid="announcements">
                 @foreach (var row in rows)
                 {
-                    <li data-testid="announcement" class="@(row.SentAtUtc is null && row.CancelledAtUtc is null ? "waiting" : "")">
+                    <li data-testid="announcement" class="card @(row.SentAtUtc is null && row.CancelledAtUtc is null ? "waiting" : "")">
                         <strong data-testid="announcement-title">@row.Title</strong>
                         <span class="muted" data-testid="announcement-state">@StateText(row)</span>
-                        <p>@row.Text</p>
+                        <p class="multiline">@row.Text</p>
                         @if (row.SentAtUtc is null && row.CancelledAtUtc is null)
                         {
                             <button type="button" class="secondary" aria-label="@L["Cancel {0}", row.Title]" @onclick="() => CancelAsync(row)" disabled="@busy">@L["Cancel"]</button>

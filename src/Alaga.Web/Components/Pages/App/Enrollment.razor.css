@@ -1,127 +1,40 @@
-.link .form-link {
-    word-break: break-all;
-    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+/* The address to put on the centre's website, to copy or to open. */
+.form-link {
+    padding: 0.6rem 0.9rem;
+    border-radius: var(--round-field);
     background: var(--soft);
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
+    word-break: break-all;
 }
 
-.inquiries {
-    list-style: none;
-    padding: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-}
-
-.inquiries li {
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-}
-
-.inquiries h4 {
-    margin: 0 0 0.5rem;
-    font-size: 1.1rem;
-}
-
-.inquiries dl {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.25rem 1rem;
+.card h4 {
     margin: 0;
 }
 
-.inquiries dt {
-    font-weight: 600;
-}
-
-.inquiries dd {
-    margin: 0;
-}
-
-.inquiries .notes {
-    white-space: pre-wrap;
-}
-
-.group {
-    margin: 1.25rem 0 0.25rem;
-    font-size: 1.1rem;
-}
-
-.group .count {
-    font-weight: 400;
-    color: var(--sub);
-}
-
-.position {
-    color: var(--brand-d);
-}
-
-.actions {
-    margin-top: 0.75rem;
-}
-
-.actions input {
-    flex: 1 1 16rem;
-}
-
-.buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-textarea {
-    width: 100%;
-    max-width: 48rem;
-    display: block;
+.card .controls {
+    margin: 0.25rem 0 0;
 }
 
 .offer-state {
-    margin: 0.75rem 0 0;
-    padding: 0.5rem 0.75rem;
-    background: var(--soft);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.6rem;
+    margin: 0 0 0.5rem;
+    padding: 0.6rem 0.9rem;
     border-radius: var(--round-note);
+    background: var(--soft);
 }
 
 .offer-form {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    margin: 0.75rem 0 0;
-    padding: 0.75rem 1rem 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    max-width: 32rem;
+    max-width: none;
+    margin: 0 0 0.5rem;
+    padding: 1rem;
+    border-radius: var(--round-note);
+    background: var(--soft);
 }
 
 .offer-form legend {
+    float: left;
+    width: 100%;
     font-weight: 700;
-    padding: 0 0.25rem;
-}
-
-.offer-form label,
-.offer-form .label {
-    font-weight: 600;
-    margin: 0.5rem 0 0;
-}
-
-.offer-form .days {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-}
-
-.offer-form .day {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-weight: 400;
-    margin: 0;
-}
-
-.offer-form .buttons {
-    margin-top: 0.75rem;
 }

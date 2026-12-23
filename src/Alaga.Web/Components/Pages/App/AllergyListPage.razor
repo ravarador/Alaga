@@ -49,7 +49,7 @@ else
         <p class="error" role="alert" data-testid="allergies-problem">@problem</p>
     }
 
-    <div class="standing @(list.IsToDo ? "to-do" : "")" role="status" data-testid="allergies-standing">
+    <div class="@(list.IsToDo ? "to-check" : "to-check up")" role="status" data-testid="allergies-standing">
         <p>@list.StandingText</p>
         @if (list.Children.Count > 0)
         {
@@ -71,7 +71,7 @@ else
 
     @if (list.NotOnList.Count > 0)
     {
-        <div class="standing to-do" data-testid="allergies-not-listed">
+        <div class="to-check" data-testid="allergies-not-listed">
             <p>@L["These children have a plan for a severe allergy, but no severe allergy in their record. Add it there, so that the list has it:"]</p>
             <ul>
                 @foreach (var child in list.NotOnList)
@@ -86,21 +86,21 @@ else
     {
         <section class="room" data-testid="allergies-room">
             <h2>@(room.Key ?? L["No room yet"])</h2>
-            <ul>
+            <ul class="rows">
                 @foreach (var child in room)
                 {
                     <li data-testid="allergies-child">
-                        <span class="child">
+                        <span>
                             <a href="/app/children/@child.ChildId">@child.Name</a>
                             @if (AllergyListWords.Starts(child) is { } starts)
                             {
                                 <span class="optional">@starts</span>
                             }
                         </span>
-                        <span class="items">
+                        <span>
                             @foreach (var item in child.Items)
                             {
-                                <span class="@(item.IsSevere ? "severe" : "")">@AllergyListWords.Describe(item)</span>
+                                <span class="chip @(item.IsSevere ? "bad" : "warn")">@AllergyListWords.Describe(item)</span>
                             }
                         </span>
                     </li>

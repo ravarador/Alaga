@@ -1,153 +1,20 @@
-/* Gaps in the plan, task 11: one concern of a parent. */
-.notice,
-.error,
-.standing {
-    padding: 0.6rem 0.8rem;
-    border-radius: var(--round-note);
-    background: var(--ok-bg);
-    max-width: 44rem;
-    box-sizing: border-box;
-}
-
-.standing {
-    border: 1px solid var(--line);
-    background: var(--soft);
-    font-weight: 600;
-}
-
-.standing.to-do {
-    border-color: var(--warn-line);
-    background: var(--warn-bg);
-}
-
-.standing.late {
-    border-color: var(--bad-line);
-    background: var(--bad-bg);
-}
-
-dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.3rem 1rem;
-    max-width: 44rem;
-}
-
-dt {
-    color: var(--sub);
-}
-
-dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
-@media (max-width: 30rem) {
-    dl {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0;
-    }
-
-    dd {
-        margin-bottom: 0.5rem;
-    }
-}
-
+/* What the parent said, word for word. */
 blockquote {
-    margin: 0;
+    max-width: 48rem;
+    margin: 0 0 1rem;
     padding: 0.8rem 1rem;
     border-radius: var(--round-note);
     background: var(--soft);
-    max-width: 44rem;
-    box-sizing: border-box;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 
-.hint {
-    max-width: 44rem;
-    box-sizing: border-box;
-    padding: 0.8rem 1rem;
-    border-radius: var(--round-note);
-    background: var(--warn-bg);
-}
-
-.entries {
-    list-style: none;
+.card p {
     margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.75rem;
-    max-width: 44rem;
 }
 
-.entries li {
-    display: grid;
-    gap: 0.25rem;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    overflow-wrap: anywhere;
-}
-
-.entries .from-parent {
-    border-radius: var(--round-note);
+.from-parent {
     background: var(--soft);
-}
-
-.entries .text {
-    margin: 0;
-    white-space: pre-wrap;
-}
-
-.form {
-    display: grid;
-    gap: 0.35rem;
-    max-width: 40rem;
-}
-
-.form > label {
-    font-weight: 600;
-    margin-top: 0.35rem;
-}
-
-.form textarea,
-.form input[type=date] {
-    box-sizing: border-box;
-    font: inherit;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line2);
-    border-radius: var(--round);
-    background: var(--panel);
-}
-
-.form textarea {
-    width: 100%;
-}
-
-.form input[type=date] {
-    justify-self: start;
-}
-
-.form p {
-    margin: 0;
-}
-
-fieldset {
-    min-width: 0;
-    margin: 0.35rem 0;
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    display: grid;
-    gap: 0.35rem;
-}
-
-.actions,
-.confirm {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin-top: 0.35rem;
 }
 
 .mistake {

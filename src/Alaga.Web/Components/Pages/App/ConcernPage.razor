@@ -34,7 +34,7 @@ else
     {
         <p class="error" role="alert" data-testid="concern-warning">@warning</p>
     }
-    <p class="standing @(shown.IsLate ? "late" : ParentConcernRules.AwaitsAnswer(shown.Standing) ? "to-do" : "")" data-testid="concern-standing">@shown.StandingText</p>
+    <p class="@(shown.IsLate ? "error" : ParentConcernRules.AwaitsAnswer(shown.Standing) ? "warning" : "notice")" data-testid="concern-standing">@shown.StandingText</p>
     <dl data-testid="concern-facts">
         <dt>@L["About"]</dt>
         <dd>
@@ -70,7 +70,7 @@ else
         <blockquote data-testid="concern-text">@shown.Text</blockquote>
         @if (shown.IsOpen)
         {
-            <p class="hint">@ProvinceTexts.ConcernOfHarm(shown.Province) <a href="/app/safety">@L["Open Safety"]</a></p>
+            <p class="to-check">@ProvinceTexts.ConcernOfHarm(shown.Province) <a href="/app/safety">@L["Open Safety"]</a></p>
         }
     </section>
 
@@ -82,14 +82,14 @@ else
         }
         else
         {
-            <ol class="entries">
+            <ol class="cards">
                 @foreach (var entry in shown.Entries)
                 {
-                    <li class="@(entry.Kind == ConcernEntryKind.Reply ? "from-parent" : "")" data-testid="concern-entry">
+                    <li class="card @(entry.Kind == ConcernEntryKind.Reply ? "from-parent" : "")" data-testid="concern-entry">
                         <strong>@ParentConcernWords.Entry(entry.Kind, entry.Way)</strong>
                         @if (entry.Text is not null)
                         {
-                            <p class="text">@entry.Text</p>
+                            <p class="multiline">@entry.Text</p>
                         }
                         <span class="optional">@(IsLaterWritten(entry) ? Words.Of("On {0}, written down by {1} on {2}", Dates.Format(entry.On, "MMMM d, yyyy"), entry.ByName, Dates.Format(entry.RecordedAt, "MMMM d, yyyy 'at' h:mm tt")) : By(entry.ByName, entry.RecordedAt))</span>
                     </li>
@@ -100,12 +100,12 @@ else
 
     @if (shown.IsOpen)
     {
-        <section aria-labelledby="answer-heading" data-testid="concern-answer">
+        <section class="card" aria-labelledby="answer-heading" data-testid="concern-answer">
             <h2 id="answer-heading">@L["Answer the parent"]</h2>
-            <div class="form">
+            <div>
                 @if (shown.Way == ConcernWay.InAlaga && !shown.ReachesThem)
                 {
-                    <p class="hint" data-testid="concern-not-reached">@L["They can no longer sign in to this centre's page, so answer them another way and write it down here."]</p>
+                    <p class="to-check" data-testid="concern-not-reached">@L["They can no longer sign in to this centre's page, so answer them another way and write it down here."]</p>
                 }
                 <fieldset disabled="@busy">
                     <legend>@L["How"]</legend>
@@ -144,9 +144,9 @@ else
             </div>
         </section>
 
-        <section aria-labelledby="step-heading" data-testid="concern-step">
+        <section class="card" aria-labelledby="step-heading" data-testid="concern-step">
             <h2 id="step-heading">@L["Write down what you did"]</h2>
-            <div class="form">
+            <div>
                 <div class="field">
                     <label for="step-text">@L["Whom you spoke with, what you found, what you changed"] <span class="optional">@L["(the parent doesn't see it)"]</span></label>
                     <textarea id="step-text" rows="3" maxlength="@ParentConcernRules.MaxTextLength" @bind="stepText" disabled="@busy"></textarea>
@@ -161,7 +161,7 @@ else
             </div>
         </section>
 
-        <section aria-labelledby="close-heading" data-testid="concern-close">
+        <section class="card" aria-labelledby="close-heading" data-testid="concern-close">
             <h2 id="close-heading">@L["Close it"]</h2>
             @if (!shown.IsAnswered)
             {
@@ -169,7 +169,7 @@ else
             }
             else
             {
-                <div class="form">
+                <div>
                     <div class="field">
                         <label for="close-note">@L["How it ended"] <span class="optional">@L["(optional, and the parent doesn't see it)"]</span></label>
                         <textarea id="close-note" rows="2" maxlength="@ParentConcernRules.MaxTextLength" @bind="closeNote" disabled="@busy"></textarea>
@@ -195,7 +195,7 @@ else
         <p class="mistake">
             @if (takingBack)
             {
-                <span class="confirm" role="group" aria-label="@L["Take it back?"]">
+                <span class="actions" role="group" aria-label="@L["Take it back?"]">
                     <span>@L["Take it back? It stays in the log, marked as a mistake."]</span>
                     <button type="button" class="danger" @onclick="TakeBackAsync" disabled="@busy" data-testid="concern-take-back-confirm">@L["Yes, take it back"]</button>
                     <button type="button" class="secondary" @onclick="() => takingBack = false" disabled="@busy">@L["Keep"]</button>

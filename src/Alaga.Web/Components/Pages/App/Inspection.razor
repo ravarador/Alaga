@@ -31,7 +31,7 @@ else if (centres.Count == 0)
 else
 {
     <p class="optional">@L["What an inspector would find missing in the centre's records. Each line links to the record to fix."]</p>
-    <div class="inspection-controls" data-testid="inspection-controls">
+    <div class="controls" data-testid="inspection-controls">
         @if (centres.Count > 1)
         {
             <div class="field">
@@ -62,19 +62,19 @@ else
     @if (dashboard is not null)
     {
         var zone = CentreTime.Zone(dashboard.TimeZoneId);
-        <p class="@(dashboard.Count == 0 ? "notice" : "inspection-summary")" data-testid="inspection-summary">
+        <p class="@(dashboard.Count == 0 ? "notice" : "warning")" data-testid="inspection-summary">
             @L["{0}, {1}: {2}", dashboard.CentreName, InspectionRules.Period(dashboard.From, dashboard.To), InspectionRules.Summary(dashboard.Count)]
         </p>
 
-        <section aria-labelledby="inspection-incidents-heading" data-testid="inspection-incidents">
+        <section class="card" aria-labelledby="inspection-incidents-heading" data-testid="inspection-incidents">
             <h2 id="inspection-incidents-heading">@L["Incident reports not signed ({0})", dashboard.UnsignedIncidents.Count]</h2>
             @if (dashboard.UnsignedIncidents.Count == 0)
             {
-                <p data-testid="inspection-incidents-none">@L["Every incident report in the period is signed by the family."]</p>
+                <p class="fine" data-testid="inspection-incidents-none">@L["Every incident report in the period is signed by the family."]</p>
             }
             else
             {
-                <ul class="inspection-list">
+                <ul>
                     @foreach (var incident in dashboard.UnsignedIncidents)
                     {
                         <li data-testid="inspection-incident">
@@ -88,11 +88,11 @@ else
             <p class="optional">@L["A report from today isn't listed: families usually sign at pick-up."]</p>
         </section>
 
-        <section aria-labelledby="inspection-credentials-heading" data-testid="inspection-credentials">
+        <section class="card" aria-labelledby="inspection-credentials-heading" data-testid="inspection-credentials">
             <h2 id="inspection-credentials-heading">@L["Staff checks missing or expired ({0})", dashboard.Credentials.Sum(c => c.Flagged.Count) + dashboard.Staffing.Count]</h2>
             @if (dashboard.Staffing.Count > 0)
             {
-                <ul class="inspection-list">
+                <ul>
                     @foreach (var line in dashboard.Staffing)
                     {
                         <li data-testid="inspection-staffing">@line.Text</li>
@@ -101,11 +101,11 @@ else
             }
             @if (dashboard.Credentials.Count == 0)
             {
-                <p data-testid="inspection-credentials-none">@L["No staff member's credentials are missing or expired today."]</p>
+                <p class="fine" data-testid="inspection-credentials-none">@L["No staff member's credentials are missing or expired today."]</p>
             }
             else
             {
-                <ul class="inspection-list">
+                <ul>
                     @foreach (var member in dashboard.Credentials)
                     {
                         <li data-testid="inspection-credential">
@@ -120,15 +120,15 @@ else
 
         @if (dashboard.Training is { } training)
         {
-            <section aria-labelledby="inspection-training-heading" data-testid="inspection-training">
+            <section class="card" aria-labelledby="inspection-training-heading" data-testid="inspection-training">
                 <h2 id="inspection-training-heading">@L["Staff not trained on every policy ({0})", training.Count]</h2>
                 @if (training.Count == 0)
                 {
-                    <p data-testid="inspection-training-none">@L["Everyone is trained on every policy."]</p>
+                    <p class="fine" data-testid="inspection-training-none">@L["Everyone is trained on every policy."]</p>
                 }
                 else
                 {
-                    <ul class="inspection-list">
+                    <ul>
                         @foreach (var person in training)
                         {
                             <li data-testid="inspection-training-gap">
@@ -141,11 +141,11 @@ else
             </section>
         }
 
-        <section aria-labelledby="inspection-sleep-heading" data-testid="inspection-sleep">
+        <section class="card" aria-labelledby="inspection-sleep-heading" data-testid="inspection-sleep">
             <h2 id="inspection-sleep-heading">@L["Gaps in sleep checks ({0})", dashboard.SleepGaps.Count + dashboard.RoomsWithoutInterval.Count]</h2>
             @if (dashboard.RoomsWithoutInterval.Count > 0)
             {
-                <ul class="inspection-list">
+                <ul>
                     @foreach (var room in dashboard.RoomsWithoutInterval)
                     {
                         <li data-testid="inspection-room-without-interval">
@@ -156,11 +156,11 @@ else
             }
             @if (dashboard.SleepGaps.Count == 0)
             {
-                <p data-testid="inspection-sleep-none">@L["No sleeping child went unchecked for longer than their room's interval."]</p>
+                <p class="fine" data-testid="inspection-sleep-none">@L["No sleeping child went unchecked for longer than their room's interval."]</p>
             }
             else
             {
-                <ul class="inspection-list">
+                <ul>
                     @foreach (var gap in dashboard.SleepGaps)
                     {
                         <li data-testid="inspection-sleep-gap">
@@ -173,15 +173,15 @@ else
         </section>
 
         @* Task 2: the other records an inspector looks at. *@
-        <section aria-labelledby="inspection-attendance-heading" data-testid="inspection-attendance">
+        <section class="card" aria-labelledby="inspection-attendance-heading" data-testid="inspection-attendance">
             <h2 id="inspection-attendance-heading">@L["Children never checked out ({0})", dashboard.NotCheckedOut.Count]</h2>
             @if (dashboard.NotCheckedOut.Count == 0)
             {
-                <p data-testid="inspection-attendance-none">@L["Every child checked in during the period was checked out."]</p>
+                <p class="fine" data-testid="inspection-attendance-none">@L["Every child checked in during the period was checked out."]</p>
             }
             else
             {
-                <ul class="inspection-list">
+                <ul>
                     @foreach (var gap in dashboard.NotCheckedOut)
                     {
                         <li data-testid="inspection-not-checked-out">
@@ -196,15 +196,15 @@ else
         @if (dashboard.EmergencyRecords is { } emergencyGaps)
         {
             @* Alberta plan, task 8. *@
-            <section aria-labelledby="inspection-emergency-heading" data-testid="inspection-emergency">
+            <section class="card" aria-labelledby="inspection-emergency-heading" data-testid="inspection-emergency">
                 <h2 id="inspection-emergency-heading">@L["Emergency records with something missing ({0})", emergencyGaps.Count]</h2>
                 @if (emergencyGaps.Count == 0)
                 {
-                    <p data-testid="inspection-emergency-none">@L["Every child's emergency record has a parent and an emergency contact, each with a phone number."]</p>
+                    <p class="fine" data-testid="inspection-emergency-none">@L["Every child's emergency record has a parent and an emergency contact, each with a phone number."]</p>
                 }
                 else
                 {
-                    <ul class="inspection-list">
+                    <ul>
                         @foreach (var gap in emergencyGaps)
                         {
                             <li data-testid="inspection-emergency-gap">
@@ -218,15 +218,15 @@ else
         }
 
         @* Gaps in the plan, task 6. *@
-        <section aria-labelledby="inspection-plans-heading" data-testid="inspection-plans">
+        <section class="card" aria-labelledby="inspection-plans-heading" data-testid="inspection-plans">
             <h2 id="inspection-plans-heading">@L["Plans for severe allergies and medical needs ({0})", dashboard.Plans.Count]</h2>
             @if (dashboard.Plans.Count == 0)
             {
-                <p data-testid="inspection-plans-none">@L["Every child with a severe alert has a plan that a parent agreed to, and everyone who works here has read each plan."]</p>
+                <p class="fine" data-testid="inspection-plans-none">@L["Every child with a severe alert has a plan that a parent agreed to, and everyone who works here has read each plan."]</p>
             }
             else
             {
-                <ul class="inspection-list">
+                <ul>
                     @foreach (var gap in dashboard.Plans)
                     {
                         <li data-testid="inspection-plan-gap">
@@ -241,15 +241,15 @@ else
         @if (dashboard.AllergyList is { } allergyList)
         {
             @* Gaps in the plan, task 10. *@
-            <section aria-labelledby="inspection-allergies-heading" data-testid="inspection-allergies">
+            <section class="card" aria-labelledby="inspection-allergies-heading" data-testid="inspection-allergies">
                 <h2 id="inspection-allergies-heading">@L["List of allergies and food restrictions ({0})", dashboard.AllergyListCount]</h2>
                 @if (dashboard.AllergyListCount == 0)
                 {
-                    <p data-testid="inspection-allergies-none">@allergyList.StandingText</p>
+                    <p class="fine" data-testid="inspection-allergies-none">@allergyList.StandingText</p>
                 }
                 else
                 {
-                    <ul class="inspection-list">
+                    <ul>
                         @if (allergyList.IsToDo)
                         {
                             <li data-testid="inspection-allergy-list"><a href="@AllergyListService.PathOf(dashboard.CentreId)">@allergyList.StandingText</a></li>
@@ -271,9 +271,9 @@ else
         @if (dashboard.LateConcerns.Count > 0)
         {
             @* Gaps in the plan, task 11. *@
-            <section aria-labelledby="inspection-concerns-heading" data-testid="inspection-concerns">
+            <section class="card" aria-labelledby="inspection-concerns-heading" data-testid="inspection-concerns">
                 <h2 id="inspection-concerns-heading">@L["Parents' concerns without a first answer ({0})", dashboard.LateConcerns.Count]</h2>
-                <ul class="inspection-list">
+                <ul>
                     @foreach (var concern in dashboard.LateConcerns)
                     {
                         <li data-testid="inspection-concern">
@@ -287,15 +287,15 @@ else
 
         @if (ImmunizationRules.IsRequired(dashboard.Province))
         {
-            <section aria-labelledby="inspection-children-heading" data-testid="inspection-children">
+            <section class="card" aria-labelledby="inspection-children-heading" data-testid="inspection-children">
                 <h2 id="inspection-children-heading">@L["Immunization records ({0})", dashboard.Immunizations.Count]</h2>
                 @if (dashboard.Immunizations.Count == 0)
                 {
-                    <p data-testid="inspection-immunizations-none">@L["No child's immunization record is missing or overdue today."]</p>
+                    <p class="fine" data-testid="inspection-immunizations-none">@L["No child's immunization record is missing or overdue today."]</p>
                 }
                 else
                 {
-                    <ul class="inspection-list">
+                    <ul>
                         @foreach (var gap in dashboard.Immunizations)
                         {
                             <li data-testid="inspection-immunization">
@@ -309,15 +309,15 @@ else
 
         @if (InspectionRules.LooksAtDocuments(dashboard.Province))
         {
-            <section aria-labelledby="inspection-documents-heading" data-testid="inspection-documents">
+            <section class="card" aria-labelledby="inspection-documents-heading" data-testid="inspection-documents">
                 <h2 id="inspection-documents-heading">@L["Parent handbook and program statement ({0})", dashboard.DocumentsMissing.Count + dashboard.DocumentsUnsigned.Count]</h2>
                 @if (dashboard.DocumentsMissing.Count + dashboard.DocumentsUnsigned.Count == 0)
                 {
-                    <p data-testid="inspection-documents-none">@L["Every family has signed the current handbook and program statement."]</p>
+                    <p class="fine" data-testid="inspection-documents-none">@L["Every family has signed the current handbook and program statement."]</p>
                 }
                 else
                 {
-                    <ul class="inspection-list">
+                    <ul>
                         @foreach (var kind in dashboard.DocumentsMissing)
                         {
                             <li data-testid="inspection-document-missing"><a href="/app/documents">@InspectionRules.DocumentMissingText(kind)</a></li>
@@ -333,15 +333,15 @@ else
             </section>
         }
 
-        <section aria-labelledby="inspection-safety-heading" data-testid="inspection-safety">
+        <section class="card" aria-labelledby="inspection-safety-heading" data-testid="inspection-safety">
             <h2 id="inspection-safety-heading">@InspectionRules.SafetyHeading(dashboard.Province, dashboard.SafetyCount)</h2>
             @if (dashboard.SafetyCount == 0)
             {
-                <p data-testid="inspection-safety-none">@InspectionRules.SafetyNoneText(dashboard.Province)</p>
+                <p class="fine" data-testid="inspection-safety-none">@InspectionRules.SafetyNoneText(dashboard.Province)</p>
             }
             else
             {
-                <ul class="inspection-list">
+                <ul>
                     @foreach (var gap in dashboard.Occurrences)
                     {
                         <li data-testid="inspection-occurrence">
@@ -371,7 +371,7 @@ else
     }
 
     @* Task 3: a room's records for a month as one PDF. *@
-    <section aria-labelledby="inspection-pack-heading" data-testid="inspection-pack">
+    <section class="card" aria-labelledby="inspection-pack-heading" data-testid="inspection-pack">
         <h2 id="inspection-pack-heading">@L["Room records pack"]</h2>
         @if (rooms.Count == 0)
         {
@@ -379,7 +379,7 @@ else
         }
         else
         {
-            <div class="inspection-controls">
+            <div class="controls">
                 <div class="field">
                     <label for="inspection-pack-room">@L["Room"]</label>
                     <select id="inspection-pack-room" value="@packRoomId" @onchange="e => packRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null">

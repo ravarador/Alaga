@@ -43,7 +43,7 @@ else
         <p class="notice" role="status" data-testid="documents-status">@status</p>
     }
 
-    <section class="publish" aria-labelledby="publish-heading" data-testid="document-publish">
+    <section class="card" aria-labelledby="publish-heading" data-testid="document-publish">
         <h2 id="publish-heading">@L["Publish a document"]</h2>
         <p class="muted">
             @L["Families of children at {0} are asked to read it and sign that they did.", view?.CentreName ?? L["the centre"]]
@@ -95,7 +95,7 @@ else
         @foreach (var document in view.Current)
         {
             var current = document.Current;
-            <section class="document" data-testid="document-current" aria-labelledby="@($"doc-{current.Id}")">
+            <section data-testid="document-current" aria-labelledby="@($"doc-{current.Id}")">
                 <h2 id="@($"doc-{current.Id}")">@L["{0}: {1}", DocumentService.Describe(current.Kind), current.Title]</h2>
                 <p>
                     @L["Version {0}, published {1} by {2}.", current.Version, Dates.Format(current.PublishedAt, "MMMM d, yyyy"), current.PublishedByName]
@@ -112,40 +112,42 @@ else
                 else
                 {
                     <p data-testid="document-signed-count"><strong>@L["{0} of {1}", document.Signed, document.Families.Count]</strong> @(document.Families.Count == 1 ? L["family has signed."] : L["families have signed."])</p>
-                    <table class="families">
-                        <thead>
-                            <tr><th scope="col">@L["Child"]</th><th scope="col">@L["Room"]</th><th scope="col">@Words.Of("[document column] Signed")</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var family in document.Families)
-                            {
-                                <tr data-testid="document-family" class="@(family.SignedAt is null ? "unsigned" : "")">
-                                    <th scope="row">@family.ChildName@(family.StartsOn is { } starts ? " " + L["(starts {0})", Dates.Format(starts, "MMM d")] : "")</th>
-                                    <td>@(family.RoomName ?? L["No room"])</td>
-                                    <td>
-                                        @if (family.SignedAt is { } at)
-                                        {
-                                            @($"{family.SignedByName}, {Dates.Format(at, "MMM d, yyyy, h:mm tt")}")
-                                        }
-                                        else if (family.Unsigned.Count == 0)
-                                        {
-                                            @L["Not signed: no guardian has a family account yet"]
-                                        }
-                                        else
-                                        {
-                                            @L["Not signed: {0}", string.Join(", ", family.Unsigned)]
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
+                    <div class="scroll">
+                        <table>
+                            <thead>
+                                <tr><th scope="col">@L["Child"]</th><th scope="col">@L["Room"]</th><th scope="col">@Words.Of("[document column] Signed")</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var family in document.Families)
+                                {
+                                    <tr data-testid="document-family" class="@(family.SignedAt is null ? "unsigned" : "")">
+                                        <th scope="row">@family.ChildName@(family.StartsOn is { } starts ? " " + L["(starts {0})", Dates.Format(starts, "MMM d")] : "")</th>
+                                        <td>@(family.RoomName ?? L["No room"])</td>
+                                        <td>
+                                            @if (family.SignedAt is { } at)
+                                            {
+                                                @($"{family.SignedByName}, {Dates.Format(at, "MMM d, yyyy, h:mm tt")}")
+                                            }
+                                            else if (family.Unsigned.Count == 0)
+                                            {
+                                                @L["Not signed: no guardian has a family account yet"]
+                                            }
+                                            else
+                                            {
+                                                @L["Not signed: {0}", string.Join(", ", family.Unsigned)]
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
                 }
             </section>
         }
         @if (view.Earlier.Count > 0)
         {
-            <section class="earlier" aria-labelledby="earlier-heading">
+            <section aria-labelledby="earlier-heading">
                 <h2 id="earlier-heading">@L["Earlier versions"]</h2>
                 <ul>
                     @foreach (var version in view.Earlier)

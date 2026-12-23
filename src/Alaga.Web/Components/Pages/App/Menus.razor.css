@@ -1,89 +1,37 @@
-.menu-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-}
-
-.upload {
-    margin: 1rem 0;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    background: var(--soft);
-}
-
-.upload h3 {
-    margin: 0 0 0.5rem;
-    font-size: 1.05rem;
-}
-
-.upload label {
+.to-do {
     display: block;
-    margin: 0.5rem 0 0.25rem;
-    font-weight: 600;
+    max-width: 48rem;
+    margin-top: 0.35rem;
 }
 
-.menu {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.menu th,
-.menu td {
+/* A week of meals to type in. A field grows with what is in it. */
+.menu :is(th, td) {
     padding: 0.35rem;
-    border-bottom: 1px solid var(--line);
-    text-align: left;
+}
+
+.menu :is(th, td):first-child {
+    padding-left: 0.8rem;
     vertical-align: middle;
 }
 
 .menu th[scope=row] {
-    white-space: nowrap;
-}
-
-.menu input {
-    width: 100%;
     min-width: 8rem;
-    box-sizing: border-box;
-    font: inherit;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line2);
-    border-radius: var(--round);
 }
 
-.menu-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 1rem;
-}
-
-/* Gaps in the plan, task 10: the list to put up isn't up, or not the one that should be. */
-.to-do {
+.menu textarea {
     display: block;
-    max-width: 44rem;
-    margin-top: 0.35rem;
-    font-weight: 600;
-    color: var(--warn);
+    field-sizing: content;
+    width: 100%;
+    min-width: 8.5rem;
+    min-height: 2.75rem;
+    resize: none;
 }
 
-/* Milestone 2.6, task 1: the month's conflicts and publishing. */
-.month {
-    margin-top: 2rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--line);
+/* What may go against a child's allergy. */
+.to-check li + li {
+    margin-top: 0.4rem;
 }
 
-.conflicts {
-    padding-left: 1.25rem;
-}
-
-.conflicts li {
-    margin: 0.35rem 0;
-}
-
-.conflicts li.severe {
+.severe {
     color: var(--bad);
 }

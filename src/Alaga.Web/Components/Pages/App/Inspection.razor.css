@@ -1,34 +1,13 @@
-/* Milestone 3.6, task 1: the inspection dashboard. */
-.inspection-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-    margin-bottom: 1rem;
+/* What there is to look at, a card for each kind of record. */
+.card {
+    max-width: 60rem;
+    margin: 0.75rem 0;
 }
 
-.inspection-summary {
-    border: 1px solid var(--bad-line);
-    background: var(--bad-bg);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    font-weight: 600;
+.card li {
+    margin-block: 0.3rem;
 }
 
-.inspection-list {
-    list-style: none;
-    padding: 0;
-    display: grid;
-    gap: 0.5rem;
-}
-
-.inspection-list li {
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-    padding: 0.9rem 1.1rem;
-    background: var(--panel);
-}
-
-.inspection-list span {
+.card li span {
     display: block;
 }

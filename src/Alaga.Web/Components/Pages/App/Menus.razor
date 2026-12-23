@@ -49,7 +49,7 @@ else
         </div>
     }
 
-    <div class="menu-controls">
+    <div class="controls">
         @if (centres.Count > 1)
         {
             <div class="field">
@@ -72,13 +72,13 @@ else
         <a href="@AllergyListService.PathOf(centreId)">@L["Allergy list to put up in the kitchen and the rooms"]</a>
         @if (allergyList is { IsToDo: true })
         {
-            <span class="to-do" data-testid="menu-allergy-list-to-do">@allergyList.StandingText</span>
+            <span class="to-do amber" data-testid="menu-allergy-list-to-do">@allergyList.StandingText</span>
         }
     </p>
 
     <h2 data-testid="menu-week">@L["Week of Monday, {0}", MenuFile.Week(monday)]@(monday == MenuFile.MondayOf(Today) ? " " + L["(this week)"] : "")</h2>
 
-    <section class="upload" aria-labelledby="upload-heading">
+    <section class="card" aria-labelledby="upload-heading">
         <h3 id="upload-heading">@L["Upload the week from a spreadsheet"]</h3>
         <p>
             <a href="@MenuEndpoints.TemplatePath.TrimStart('/')" download="@MenuEndpoints.TemplateFileName" target="_blank" data-testid="menu-template-link">@L["Download the template"]</a>,
@@ -116,9 +116,9 @@ else
                         {
                             var key = (date, meal);
                             <td>
-                                <input aria-label="@L["{0} on {1}", ReportWords.Meal(meal), Dates.Format(date, "dddd, MMMM d")]"
-                                       value="@foods.GetValueOrDefault(key)" maxlength="@Alaga.Data.Entities.MenuItem.MaxFoodLength"
-                                       @onchange="e => Edit(key, e.Value?.ToString())" disabled="@busy" />
+                                <textarea rows="1" aria-label="@L["{0} on {1}", ReportWords.Meal(meal), Dates.Format(date, "dddd, MMMM d")]"
+                                          value="@foods.GetValueOrDefault(key)" maxlength="@Alaga.Data.Entities.MenuItem.MaxFoodLength"
+                                          @onchange="e => Edit(key, e.Value?.ToString())" disabled="@busy"></textarea>
                             </td>
                         }
                     </tr>
@@ -127,7 +127,7 @@ else
         </table>
     </div>
 
-    <div class="menu-actions">
+    <div class="actions">
         <button type="button" @onclick="SaveAsync" disabled="@(busy || !changed)">@L["Save the menu"]</button>
         @if (changed)
         {
@@ -147,9 +147,9 @@ else
 
     @if (month is not null)
     {
-        <section class="month" aria-labelledby="month-heading" data-testid="menu-month">
+        <section class="card" aria-labelledby="month-heading" data-testid="menu-month">
             <h2 id="month-heading">@L["{0}: allergies and families", month.MonthText]</h2>
-            <div class="menu-controls">
+            <div class="controls">
                 <button type="button" class="secondary" @onclick="() => MoveMonthAsync(-1)" disabled="@busy">@L["← Previous month"]</button>
                 <button type="button" class="secondary" @onclick="() => MoveMonthAsync(1)" disabled="@busy">@L["Next month →"]</button>
             </div>
@@ -164,11 +164,11 @@ else
             }
             else if (month.Conflicts.Count == 0)
             {
-                <p data-testid="menu-no-conflicts">@L["No meal in {0} matches a child's allergy or dietary need.", month.MonthText]</p>
+                <p class="fine" data-testid="menu-no-conflicts">@L["No meal in {0} matches a child's allergy or dietary need.", month.MonthText]</p>
             }
             else
             {
-                <ul class="conflicts">
+                <ul class="to-check">
                     @foreach (var row in month.Conflicts)
                     {
                         <li class="@(row.Conflict.IsSevere ? "severe" : "")" data-testid="menu-conflict">
@@ -184,7 +184,7 @@ else
             <h3>@L["Families"]</h3>
             @if (month.Published is { } published)
             {
-                <p data-testid="menu-published">
+                <p class="fine" data-testid="menu-published">
                     @L["Published to families on {0} by {1}.", Dates.Format(published.At, "MMMM d, yyyy"), published.ByName]
                     @L["Changes to its meals reach them at once."]
                 </p>
@@ -321,7 +321,8 @@ else
 
     private void Edit((DateOnly, MealKind) key, string? food)
     {
-        foods[key] = string.IsNullOrWhiteSpace(food) ? null : food.Trim();
+        // One line, as on the tablet and the printed menu: the field only wraps what is long.
+        foods[key] = string.IsNullOrWhiteSpace(food) ? null : string.Join(' ', food.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         changed = true;
         status = null;
     }

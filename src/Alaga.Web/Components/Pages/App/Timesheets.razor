@@ -64,7 +64,7 @@ else
         <section aria-labelledby="timesheets-heading" data-testid="timesheets">
             <h2 id="timesheets-heading" data-testid="timesheets-heading">@sheet.CentreName@L[":"] @TimeOffRules.Days(sheet.From, sheet.To)</h2>
             <p>
-                <a class="button" data-testid="timesheets-download" download
+                <a class="button secondary" data-testid="timesheets-download" download
                    href="@($"/app/schedule/timesheets.csv?centre={sheet.CentreId}&from={DayText(sheet.From)}&to={DayText(sheet.To)}")">@L["Download CSV for payroll"]</a>
             </p>
             @if (status is not null)

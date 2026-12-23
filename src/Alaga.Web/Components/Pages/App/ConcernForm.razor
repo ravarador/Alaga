@@ -5,7 +5,7 @@
 @* Gaps in the plan, task 11: a concern that a parent raised in person, by phone, by email or in a letter, as
    whoever heard it writes it down. *@
 
-<div class="concern-form" data-testid="concern-form">
+<div data-testid="concern-form">
     <div class="field">
         <label for="concern-who">@L["Who raised it"]</label>
         <select id="concern-who" value="@who" @onchange="ChooseWho" disabled="@Busy">
@@ -46,19 +46,13 @@
         }
     </fieldset>
 
-    <div class="times">
-        <div>
-            <div class="field">
-                <label for="concern-day">@L["Day"]</label>
-                <input id="concern-day" type="date" value="@day" @onchange="e => day = e.Value?.ToString()" disabled="@Busy" />
-            </div>
-        </div>
-        <div>
-            <div class="field">
-                <label for="concern-at">@L["About what time"]</label>
-                <input id="concern-at" type="time" value="@at" @onchange="e => at = e.Value?.ToString()" disabled="@Busy" />
-            </div>
-        </div>
+    <div class="field">
+        <label for="concern-day">@L["Day"]</label>
+        <input id="concern-day" type="date" value="@day" @onchange="e => day = e.Value?.ToString()" disabled="@Busy" />
+    </div>
+    <div class="field">
+        <label for="concern-at">@L["About what time"]</label>
+        <input id="concern-at" type="time" value="@at" @onchange="e => at = e.Value?.ToString()" disabled="@Busy" />
     </div>
 
     <div class="field">
