@@ -50,9 +50,8 @@ public class ReportSendingTests
         schedule.Nudge();
         schedule.Nudge();
 
-        await schedule.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(1));
-        var second = schedule.WaitAsync(TimeSpan.FromMilliseconds(200), CancellationToken.None);
-        Assert.False(second.IsCompleted);
-        await second;
+        Assert.True(await schedule.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None));
+        // The next wait runs out by itself: no second nudge was kept for it.
+        Assert.False(await schedule.WaitAsync(TimeSpan.FromMilliseconds(50), CancellationToken.None));
     }
 }

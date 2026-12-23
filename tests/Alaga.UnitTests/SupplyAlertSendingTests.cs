@@ -54,9 +54,7 @@ public class SupplyAlertSendingTests
         var reports = new ReportSendSchedule();
         alerts.Nudge();
 
-        await alerts.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(1));
-        var report = reports.WaitAsync(TimeSpan.FromMilliseconds(200), CancellationToken.None);
-        Assert.False(report.IsCompleted);
-        await report;
+        Assert.True(await alerts.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None));
+        Assert.False(await reports.WaitAsync(TimeSpan.FromMilliseconds(50), CancellationToken.None));
     }
 }

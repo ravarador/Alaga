@@ -461,7 +461,14 @@ public class CentreWatchTests
     {
         var (changes, centre, page) = (new ClassroomChanges(), Guid.NewGuid(), new Page());
         var (started, finish, count) = (new SemaphoreSlim(0), new SemaphoreSlim(0), 0);
-        using var watch = new CentreWatch(changes, new HandTimers(), centre, page.Run, async () =>
+        var heard = new SemaphoreSlim(0);
+        Task OnPage(Func<Task> work) => page.Run(() =>
+        {
+            var run = work();
+            heard.Release();
+            return run;
+        });
+        using var watch = new CentreWatch(changes, new HandTimers(), centre, OnPage, async () =>
         {
             Interlocked.Increment(ref count);
             started.Release();
@@ -475,7 +482,11 @@ public class CentreWatchTests
         {
             changes.Publish(centre);
         }
-        await Task.Delay(100);
+        // The page has heard of all twenty before its load ends, however slow this machine is.
+        for (var i = 0; i < 20; i++)
+        {
+            Assert.True(await heard.WaitAsync(Wait));
+        }
         Assert.Equal(1, count);
 
         finish.Release();
