@@ -1,0 +1,122 @@
+@page "/app/family/{ChildId:guid}/plan"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Ratios
+@using Alaga.Web.IndividualPlans
+@inject IndividualPlanService PlanData
+@inject NavigationManager Navigation
+
+@* Gaps in the plan, task 6: a guardian reads what staff watch for and do for their child, and agrees to it
+   by typing their name. The page is static, so the form posts and the page loads again. *@
+
+<PageTitle>@L["Individualized plan"] · @(plan?.ChildName ?? L["Child"]) · @Product.Name</PageTitle>
+<p class="back"><a href="@($"app/family/{ChildId}")">← @(plan?.ChildName ?? L["Back"])</a></p>
+
+@if (plan is not { } shown)
+{
+    <h1>@L["Child not found"]</h1>
+    <p data-testid="plan-not-found">@Words.Of(IndividualPlanService.NotFound)</p>
+}
+else
+{
+    <h1>@L["Individualized plan for {0}", shown.ChildName]</h1>
+    @if (Agreed && shown is { IsAwaited: false, Agreed: not null })
+    {
+        <p class="notice" role="status" data-testid="plan-thanks">@L["Thank you. The staff at {0} see that you agreed.", shown.CentreName]</p>
+    }
+    @if (shown.Content is not { } content)
+    {
+        @if (problem is not null)
+        {
+            @* Sent from a page opened before the centre ended the plan: its form isn't here any more, and the parent still learns why. *@
+            <p class="error" role="alert" data-testid="plan-problem">@problem</p>
+        }
+        <form method="post" @formname="agree-to-plan" @onsubmit="AgreeAsync" hidden></form>
+        <p data-testid="no-plan">@L["{0} has no plan now.", shown.ChildName]</p>
+    }
+    else
+    {
+        <p>@L["This is what the staff at {0} watch for, and what they do.", shown.CentreName]</p>
+        <section class="plan" aria-label="@L["What the plan says"]" data-testid="family-plan">
+            <p class="for">@IndividualPlanWords.For(content)</p>
+            <dl>
+                @foreach (var (heading, text) in IndividualPlanWords.Parts(content, shown.MedicationExpiresOn))
+                {
+                    <dt>@heading</dt>
+                    <dd>@text</dd>
+                }
+            </dl>
+            <p class="muted">@L["Written by {0} on {1}.", shown.WrittenBy ?? "", Dates.Format(shown.WrittenAt!.Value, "MMMM d, yyyy 'at' h:mm tt")]</p>
+        </section>
+
+        @if (shown.MedicationExpiresOn is { } expires && IndividualPlanRules.IsExpiring(expires, shown.Today))
+        {
+            <p class="to-do" role="note" data-testid="family-plan-expiring">
+                @(IndividualPlanRules.IsExpired(expires, shown.Today)
+                    ? L["The medication at the centre expired on {0}. Please bring a new one.", Dates.Format(expires, "MMMM d, yyyy")]
+                    : L["The medication at the centre expires on {0}. Please bring a new one before then.", Dates.Format(expires, "MMMM d, yyyy")])
+            </p>
+        }
+
+        <section aria-labelledby="agree-heading" data-testid="family-plan-agreement">
+            <h2 id="agree-heading">@(shown.IsAwaited ? L["Do you agree?"] : L["Agreed"])</h2>
+            @if (shown.Agreed is { } agreed)
+            {
+                <p data-testid="family-plan-signed">
+                    @IndividualPlanWords.Standing(agreed, shown.Today)
+                    @(" " + (shown.IsAwaited ? L["Please go through it again, and sign if it is still right."] : L["The centre goes through it with you again by {0}.", Dates.Format(IndividualPlanRules.AgreedUntil(agreed.SignedOn), "MMMM d, yyyy")]))
+                </p>
+            }
+            <p>
+                @(shown.IsAwaited ? L["If something isn't right or is missing, don't sign yet:"] : L["If something has changed, for example the dose:"])
+                <a href="@Alaga.Web.Messages.MessageService.FamilyMessagesPath(ChildId).TrimStart('/')" data-testid="family-plan-message">@Words.Of("[after a colon] tell the centre")</a>.
+            </p>
+            @if (shown.IsAwaited)
+            {
+                <form method="post" @formname="agree-to-plan" @onsubmit="AgreeAsync" class="agree" data-testid="family-plan-form">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="PlanId" value="@shown.PlanId" />
+                    <p class="statement">@IndividualPlanWords.Statement(shown.ChildName, content.Medication is not null)</p>
+                    <label for="plan-signed">@L["Type your full name to sign"]</label>
+                    <input id="plan-signed" name="SignedName" value="@signedName" maxlength="@IndividualPlanRules.MaxNameLength" autocomplete="name" required />
+                    @if (problem is not null)
+                    {
+                        <p class="error" role="alert" data-testid="plan-problem">@problem</p>
+                    }
+                    <button type="submit">@L["I agree"]</button>
+                </form>
+            }
+            else
+            {
+                @* The other parent agreed, or this one did in another window, since the page was opened: nothing is left to sign. *@
+                <form method="post" @formname="agree-to-plan" @onsubmit="AgreeAsync" hidden></form>
+            }
+        </section>
+    }
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [Parameter] public Guid ChildId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "agreed")] public bool Agreed { get; set; }
+
+    private FamilyPlan? plan;
+    private string? problem;
+    private string? signedName;
+
+    protected override async Task OnParametersSetAsync() => plan = await PlanData.ForFamilyAsync(ChildId);
+
+    private async Task AgreeAsync()
+    {
+        var form = HttpContext.Request.Form;
+        signedName = form["SignedName"].ToString();
+        problem = await PlanData.AgreeAsync(ChildId, Guid.TryParse(form["PlanId"].ToString(), out var planId) ? planId : Guid.Empty, signedName);
+        if (problem is null)
+        {
+            // Outside any try/catch: in a static page the redirect ends the request.
+            Navigation.NavigateTo($"{IndividualPlanService.FamilyPathOf(ChildId).TrimStart('/')}?agreed=true");
+        }
+    }
+}

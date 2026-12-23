@@ -1,4 +1,5 @@
 ﻿using Alaga.Data.Entities;
+using Alaga.Ratios;
 
 namespace Alaga.Data.Demo;
 
@@ -340,6 +341,32 @@ public static class DemoData
         new(2, 60, "Read, then talked through with Grace", [.. PoliciesUntil2027.Except(["anaphylaxis", "medication"])], [Staff[3]]),
         new(3, 45, "At the north gate, before outdoor play", ["playground"], [Staff[0], Staff[1], Staff[2], Staff[3]]),
     ];
+
+    /// <summary>
+    /// Maya's plan for her peanut allergy (gaps in the plan, task 6). Her mother, the demo parent, is still to
+    /// read it and agree, and Jordan and Sam haven't read it yet. What staff do follows the anaphylaxis
+    /// emergency plan on allergyaware.ca (January 2025).
+    /// </summary>
+    public static readonly IndividualPlanContent MayaPlan = new(
+        SevereAllergy: true, MedicalNeed: false,
+        "Anaphylactic allergy to peanuts",
+        "Hives, or swelling of the face, lips or tongue\nCoughing, wheezing or trouble breathing\nVomiting or belly pain\nPale skin, weakness or passing out",
+        "1. Give the EpiPen Jr at the first sign, in the outer thigh, and write down the time.\n2. Call 911 and say it is a life-threatening allergic reaction.\n3. If she is no better after 5 minutes, give the second EpiPen Jr.\n4. She goes to the hospital by ambulance, even if she feels better.\n5. Call her mother.",
+        "Two EpiPen Jr, in the red bag on the Busy Bees coat hook",
+        "The Busy Bees educators, in the red bag",
+        "No peanuts in the room, in snacks or in crafts. Children and staff wash their hands after eating.",
+        Away: "The red bag goes wherever Maya goes: outdoors, on outings and in an evacuation.",
+        Consulted: "Her allergist, whose written plan her mother brought");
+
+    public static readonly Guid MayaPlanId = new("0a1a6a00-0000-4000-8000-00000000f301");
+
+    /// <summary>How long Maya's EpiPens are good for, from the day the demo data is added.</summary>
+    public const int MayaMedicationDays = 200;
+
+    /// <summary>Who has read Maya's plan: Grace, Liam and Amara on the tablet, and Rosa, who has no PIN, on paper.</summary>
+    public static readonly IReadOnlyList<DemoStaff> MayaPlanReaders = [Staff[0], Staff[1], Staff[2], Staff[5]];
+
+    public static Guid MayaPlanReadingId(DemoStaff reader) => new($"0a1a6a00-0000-4000-8000-00000000f31{Staff.ToList().IndexOf(reader)}");
 
     /// <summary>The change of the playground policy, two days after the gate was found not to latch.</summary>
     public static readonly Guid PlaygroundPolicyId = new("0a1a6a00-0000-4000-8000-00000000f201");

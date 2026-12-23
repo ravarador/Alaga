@@ -606,6 +606,55 @@ public static class AuditWords
                 ? Words.Of("May go on an outing: {0}", outingWho ?? Words.Of("a child"))
                 : Words.Of("Stays behind on an outing: {0}", outingWho ?? Words.Of("a child")), consentDetails);
         }
+        if (entityType == "IndividualPlan")
+        {
+            // Gaps in the plan, task 6: "Individualized plan written: Maya Santos", with all it says; then the
+            // medication's new date, "Family reminded" and "Individualized plan ended".
+            var planChild = currentName ?? Words.Of("a child");
+            string? Said(string field) => Value(changes, field, "new");
+            var planExpires = DateOnly.TryParse(Said("MedicationExpiresOn"), System.Globalization.CultureInfo.InvariantCulture, out var planDay) ? planDay : (DateOnly?)null;
+            if (action == AuditAction.Added)
+            {
+                var plan = new Alaga.Ratios.IndividualPlanContent(
+                    Said("SevereAllergy") == "true", Said("MedicalNeed") == "true", Said("Condition") ?? "", Said("Signs") ?? "", Said("Steps") ?? "",
+                    Said("Medication"), Said("CarriedBy"), Said("Prevention"), Said("Devices"), Said("Supports"), Said("Away"), Said("Consulted"), Said("Note"));
+                return (Said("ReplacesId") is null ? Words.Of("Individualized plan written: {0}", planChild) : Words.Of("Individualized plan changed: {0}", planChild),
+                [
+                    Words.Of("What it is for: {0}", Alaga.Ratios.IndividualPlanWords.For(plan)),
+                    .. Alaga.Ratios.IndividualPlanWords.Parts(plan, planExpires).Select(p => Words.Of("{0}: {1}", p.Heading, p.Text)),
+                ]);
+            }
+            if (Said("EndedAtUtc") is not null)
+            {
+                return (Words.Of("Individualized plan ended: {0}", planChild), Said("EndedByName") is { } planEndedBy ? [Words.Of("By: {0}", planEndedBy)] : []);
+            }
+            return changes.ContainsKey("MedicationExpiresOn")
+                ? (Words.Of("New date for the medication in an individualized plan: {0}", planChild),
+                    [planExpires is { } newDay ? Alaga.Ratios.IndividualPlanWords.ExpiresText(newDay) : Words.Of("No date is kept any more.")])
+                : (Words.Of("Family reminded about an individualized plan: {0}", planChild), []);
+        }
+        if (entityType is "IndividualPlanAgreement" or "IndividualPlanReading")
+        {
+            // The name comes as "Maya Santos", and for a reading as "Maya Santos|Grace Mensah".
+            var (agreedFor, readBy) = currentName?.Split('|', 2) is [var forChild, var staffName] ? (forChild, staffName) : (currentName ?? Words.Of("a child"), null);
+            var agreedDetails = new List<string>();
+            foreach (var (value, words) in new (string?, Func<string, string>)[]
+            {
+                (readBy, v => Words.Of("By: {0}", v)),
+                (Value(changes, "SignedByName", "new"), v => Words.Of("Signed by: {0}", v)),
+                (Value(changes, "SignedOn", "new"), v => Words.Of("Signed on: {0}", v)),
+                (Value(changes, "RecordedByName", "new"), v => entityType == "IndividualPlanReading" ? Words.Of("Written down by: {0}", v) : Words.Of("On paper, typed in by: {0}", v)),
+            })
+            {
+                if (value is not null)
+                {
+                    agreedDetails.Add(words(value));
+                }
+            }
+            return (entityType == "IndividualPlanReading"
+                ? Words.Of("Individualized plan read: {0}", agreedFor)
+                : Words.Of("A parent agreed to an individualized plan: {0}", agreedFor), agreedDetails);
+        }
         if (entityType == "ChildSchedule")
         {
             // Milestone 3.4, task 1: "Usual week recorded: Maya Santos", with the days and from when.
@@ -1964,6 +2013,27 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 }
             }
         }
+        // A plan, what a parent agreed to and who read it are named by the plan's child, from the row.
+        var planEntries = batch.Where(e => e.EntityType is "IndividualPlan" or "IndividualPlanAgreement" or "IndividualPlanReading")
+            .Select(e => (e.EntityType, e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId"),
+                Plan: e.EntityType != "IndividualPlan" ? AuditWords.IdIn(e.Changes, "PlanId") : Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null))
+            .ToList();
+        var planIds = planEntries.Select(e => e.Plan).OfType<Guid>().Distinct().ToList();
+        if (planIds.Count > 0)
+        {
+            var planChildren = await db.IndividualPlans.Where(p => planIds.Contains(p.Id))
+                .Select(p => new { p.Id, Name = p.Child.FirstName + " " + p.Child.LastName })
+                .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
+            var readerIds = planEntries.Select(e => e.Staff).OfType<Guid>().Distinct().ToList();
+            var readers = await db.Staff.Where(s => readerIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.FullName, cancellationToken);
+            foreach (var (entityType, entityId, staff, plan) in planEntries)
+            {
+                if (plan is { } key && planChildren.TryGetValue(key, out var child))
+                {
+                    names[(entityType, entityId)] = staff is { } reader && readers.TryGetValue(reader, out var readBy) ? $"{child}|{readBy}" : child;
+                }
+            }
+        }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
         var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend" or "ImmunizationRecord" or "ObservationChild" or "ChildSchedule" or "LeavingPermission")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
@@ -2163,6 +2233,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "OutingRoom" => AuditWords.CentreIn(entry.Changes),
             "OutingConsent" => await db.Outings.Where(o => o.Id == AuditWords.IdIn(entry.Changes, "OutingId"))
                 .Select(o => (Guid?)o.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "IndividualPlan" => await db.IndividualPlans.Where(p => p.Id == id).Select(p => (Guid?)p.Child.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "IndividualPlanAgreement" or "IndividualPlanReading" => await db.IndividualPlans.Where(p => p.Id == AuditWords.IdIn(entry.Changes, "PlanId"))
+                .Select(p => (Guid?)p.Child.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "Incident" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),

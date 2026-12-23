@@ -300,6 +300,11 @@ public sealed class AppTablet : ApiClassroomStore.ISession
             {
                 await copy.ForgetAsync(cancellationToken);
             }
+            if (check.Outcome == OfflineUnlockOutcome.Unlocked && saved is { Day: { } day, LoadedAtUtc: { } loadedAtUtc } && day.UnlockedBy != staffMember)
+            {
+                // The screen opens with the kept day, which still names whoever unlocked the tablet before.
+                await copy.SaveDayAsync(day with { UnlockedBy = staffMember }, loadedAtUtc, cancellationToken);
+            }
         }
         finally
         {

@@ -5,6 +5,7 @@ using Alaga.Ratios;
 using Alaga.Web.Children;
 using Alaga.Web.Documents;
 using Alaga.Web.Identity;
+using Alaga.Web.IndividualPlans;
 using Alaga.Web.Safety;
 using Alaga.Web.Schedule;
 using Alaga.Web.Staff;
@@ -92,10 +93,16 @@ public sealed record InspectionDashboard(
     /// </summary>
     public IReadOnlyList<TrainingGap>? Training { get; init; }
 
+    /// <summary>
+    /// Children with a severe alert and no individualized plan, and plans something is missing about
+    /// (<see cref="PlanNeeds"/>).
+    /// </summary>
+    public IReadOnlyList<PlanGap> Plans { get; init; } = [];
+
     /// <summary>Everything found: each line the page lists, and each flag of a staff member.</summary>
     public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + Staffing.Count + RoomsWithoutInterval.Count + SleepGaps.Count
         + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + SafetyCount + NotCheckedOut.Count
-        + (EmergencyRecords?.Count ?? 0) + (Training?.Count ?? 0);
+        + (EmergencyRecords?.Count ?? 0) + (Training?.Count ?? 0) + Plans.Count;
 
     /// <summary>The safety records' part of <see cref="Count"/>.</summary>
     public int SafetyCount => Occurrences.Count + ReportableIncidents.Count + Drills.Count + Hazards.Count;
@@ -135,6 +142,12 @@ public sealed record InspectionDashboard(
 /// <para>
 /// From January 1, 2027, an Ontario centre's staff who aren't trained on each policy it has to have are
 /// listed too, one line for each person (s. 58(1.1), <see cref="TrainingRules"/>; gaps in the plan, task 1).
+/// </para>
+/// <para>
+/// In every province a child with a severe alert and no individualized plan is listed, and a child whose
+/// plan no parent agreed to in the last year, that someone who works there hasn't read, or whose
+/// medication has expired: one line for each child (<see cref="PlanNeeds"/>, with the provinces' rules in
+/// <see cref="IndividualPlanRules"/>; gaps in the plan, task 6).
 /// </para>
 /// </summary>
 public static class InspectionRules
@@ -495,6 +508,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
         var drills = drillLog is null ? [] : InspectionRules.DrillGaps(drillLog.Statuses, from, to);
         var hazards = HazardRules.AppliesIn(centre.Province) ? await HazardGapsAsync(db, centreId, today, cancellationToken) : [];
         var emergencyRecords = await new EmergencyRecordService(dbFactory, currentUser, time).ForCentreAsync(centreId, cancellationToken);
+        var plans = await IndividualPlanService.GapsAsync(db, centreId, today, cancellationToken);
         var notCheckedOut = await CheckOutGapsAsync(db, centreId, zone, fromUtc, untilUtc < todayUtc ? untilUtc : todayUtc, roomNames, NameOf, cancellationToken);
 
         return new InspectionDashboard(
@@ -510,6 +524,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             ReportableIncidents = reportableIncidents,
             Drills = drills,
             Hazards = hazards,
+            Plans = plans,
             NotCheckedOut = notCheckedOut,
             EmergencyRecords = emergencyRecords?.Gaps.Where(g => g.StartsOn is null).ToList(),
             Training = training,

@@ -63,21 +63,32 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
                     new OutingPlan(OutingKind.OneDay, "Public library", "Story time", new DateOnly(2026, 12, 4), new TimeOnly(10, 30), new TimeOnly(11, 45), null, "On foot", "3 staff", "416-555-0140"),
                     [room.Id],
                     new Dictionary<Guid, OutingAnswer> { [child.Id] = new(true, new DateOnly(2026, 12, 1), Now, "Ana Santos", "Mother") }),
+            ],
+            Plans:
+            [
+                new ClassroomPlan(
+                    Guid.NewGuid(), child.Id,
+                    new IndividualPlanContent(
+                        SevereAllergy: true, MedicalNeed: true, "Allergy to peanuts, and asthma", "Hives", "1. Give the EpiPen Jr.\n2. Call 911.", "EpiPen Jr, in the red bag",
+                        "Staff", "No nuts in the room", "Spacer with a mask", "Help before outdoor play", "The red bag comes along", "Dr. Lee", "She likes to carry the bag"),
+                    new DateOnly(2027, 3, 31), new IndividualPlanAgreed(new DateOnly(2026, 12, 1), Now, "Ana Santos", "Mother", null), [staff.Id]),
             ]);
     }
 
     [Fact]
-    public void ADayKeptByAnOlderVersionOfTheApp_HasNoEmergencyRecordsOrOutings()
+    public void ADayKeptByAnOlderVersionOfTheApp_HasNoEmergencyRecordsOutingsOrPlans()
     {
-        // Alberta plan, task 8, and gaps in the plan, task 5: the room screen then shows no button for them until the next day is fetched.
+        // Alberta plan, task 8, and gaps in the plan, tasks 5 and 6: the room screen then shows no button for them until the next day is fetched.
         var day = JsonSerializer.SerializeToNode(FullDay(), Json)!.AsObject();
         Assert.True(day.Remove("emergencyRecords"));
         Assert.True(day.Remove("outings"));
+        Assert.True(day.Remove("plans"));
 
         var read = day.Deserialize<ClassroomDay>(Json)!;
 
         Assert.Null(read.EmergencyRecords);
         Assert.Empty(read.OutingsOf(read.Rooms[0].Id));
+        Assert.Null(read.PlanOf(read.Children[0].Id));
     }
 
     [Fact]

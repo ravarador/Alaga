@@ -9,8 +9,8 @@ namespace Alaga.Data.Entities;
 /// <remarks>
 /// O. Reg. 137/15, s. 39(1), item 3 requires an individualized plan for each child with an
 /// anaphylactic allergy, and s. 39.1(1) one for each child with medical needs (checked on e-Laws,
-/// Dec 4, 2026). The plan itself is a document; this alert says what the child has and what staff
-/// do, and the plan is attached with the child's documents in a later milestone.
+/// Dec 4, 2026). That plan is an <see cref="IndividualPlan"/>, which a parent agrees to and staff
+/// read; this alert is the short of it, for the badge.
 /// </remarks>
 public class HealthAlert : ITenantOwned
 {

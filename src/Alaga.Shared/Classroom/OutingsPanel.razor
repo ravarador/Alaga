@@ -16,6 +16,7 @@
         // One on a day to come says nothing yet about who is here.
         var saysWhoIsHere = outing.Plan.Day is null || outing.Plan.Day == Today;
         var goes = Children.ToLookup(c => outing.MayGo(c.Child.Id, Today));
+        var takes = goes[true].Select(c => (c.Child, PlanOf(c.Child.Id)?.Content)).Where(p => p.Content?.Medication is not null || p.Content?.Away is not null).ToList();
         <article @key="outing.Id" data-testid="outing">
             <h4>
                 <span data-testid="outing-title">@OutingWords.Title(outing.Plan)</span>
@@ -38,6 +39,27 @@
                     @foreach (var row in goes[false])
                     {
                         <li @key="row.Child.Id">@Words.Of("{0}: {1}", row.Child.Name, Why(outing, row.Child.Id))@if (saysWhoIsHere && !row.IsPresent) { <span class="muted">@($" {Words.Of("(not here now)")}")</span> }</li>
+                    }
+                </ul>
+            }
+            @if (takes.Count > 0)
+            {
+                @* Task 6: a child's medication goes where the child goes, and their plan can say more. *@
+                <h5 class="takes">@Words.Of("Take along, from the children's plans")</h5>
+                <ul class="plans" data-testid="outing-plans">
+                    @foreach (var (child, plan) in takes)
+                    {
+                        <li @key="child.Id">
+                            <strong>@child.Name</strong>
+                            @if (plan!.Medication is { } medication)
+                            {
+                                <p>@medication</p>
+                            }
+                            @if (plan.Away is { } away)
+                            {
+                                <p>@away</p>
+                            }
+                        </li>
                     }
                 </ul>
             }
@@ -66,6 +88,9 @@
     /// <summary>The room's children, and whether they are here.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<ChildRow> Children { get; set; } = [];
 
+    /// <summary>The children's individualized plans, or null in a copy made before there were any.</summary>
+    [Parameter] public IReadOnlyList<ClassroomPlan>? Plans { get; set; }
+
     [Parameter, EditorRequired] public DateOnly Today { get; set; }
 
     /// <summary>The sentence that says how old this is.</summary>
@@ -75,6 +100,8 @@
     [Parameter] public bool TakesRecords { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private ClassroomPlan? PlanOf(Guid childId) => Plans?.FirstOrDefault(p => p.ChildId == childId);
 
     /// <summary>Why a child stays, to stand after the name and a colon.</summary>
     private string Why(ClassroomOuting outing, Guid childId)

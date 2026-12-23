@@ -82,6 +82,8 @@ public sealed class ApiClassroomStore : IClassroomStore
 
     private sealed record MessageRequest(string Text);
 
+    private sealed record PlanReader(Guid StaffMemberId);
+
     public async Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default)
     {
         var day = (await ReadAsync<ClassroomDay>(HttpMethod.Get, "/day", null, cancellationToken))!;
@@ -118,6 +120,9 @@ public sealed class ApiClassroomStore : IClassroomStore
 
     public Task<ClassroomSaveResult> SaveNoticeAsync(AttendanceNoticeRecord notice, CancellationToken cancellationToken = default) =>
         SaveAsync(HttpMethod.Post, "/notices", notice, cancellationToken);
+
+    public Task<ClassroomSaveResult> ReadPlanAsync(Guid planId, Guid staffMemberId, CancellationToken cancellationToken = default) =>
+        SaveAsync(HttpMethod.Post, $"/plans/{planId}/read", new PlanReader(staffMemberId), cancellationToken);
 
     /// <summary>
     /// Calls when a push notification reaches the app (task 6): a family's message, or their word about

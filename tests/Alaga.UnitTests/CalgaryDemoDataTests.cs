@@ -73,6 +73,7 @@ public class CalgaryDemoDataTests
             .Concat(Demo.Permissions.Select(p => p.Id)).Concat(Demo.Notices.Select(n => n.Id))
             .Concat(new[] { Demo.Playground(made), Demo.Library(made), Demo.Library(made.AddDays(10)) }
                 .SelectMany(o => o.Rooms.Select(r => r.Id).Concat(o.Consents.Select(c => c.Id)).Append(o.Id)))
+            .Concat(Demo.Staff.Select(Demo.AnikaPlanReadingId)).Concat([Demo.AnikaPlanId, Demo.AnikaPlanAgreementId])
             .Concat(Demo.PlannedActivities.Select(a => a.Id)).Concat(Demo.Waitlist.Select(i => i.Id))
             .Concat(Demo.Incidents.SelectMany(i => i.Done.Select(d => i.StepId(d.Kind)).Append(i.Id)))
             .Concat(days.SelectMany(d => Demo.AttendanceOn(d, made).Select(e => e.Id)))

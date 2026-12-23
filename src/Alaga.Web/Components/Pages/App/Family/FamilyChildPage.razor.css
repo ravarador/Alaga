@@ -109,8 +109,13 @@
 }
 
 .incidents li span,
-.outings li span {
+.outings li span,
+.outings p span {
     display: block;
+}
+
+.outings p {
+    margin: 0;
 }
 
 .today {

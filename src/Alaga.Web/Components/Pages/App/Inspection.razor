@@ -1,17 +1,19 @@
 @page "/app/inspection"
 @attribute [Authorize(Policy = AppAreas.InspectionPolicy)]
 @using Alaga.Web.Children
+@using Alaga.Web.IndividualPlans
 @using Alaga.Web.Inspection
 @using Alaga.Web.Safety
+@using Alaga.Web.Setup
 @using Alaga.Web.Staff
 @inject InspectionService Inspections
 @inject RoomPackService Packs
 
 @* Milestone 3.6, tasks 1 and 2: the inspection dashboard. What an inspector would find missing
    in a centre's records over a period: unsigned incident reports, staff credentials missing or
-   expired, gaps in sleep checks, children never checked out, immunization records, the
-   handbook's signatures, and open serious occurrences, missed drills and hazards. A province's
-   centres see only the records it asks for. *@
+   expired, gaps in sleep checks, children never checked out, individualized plans, immunization
+   records, the handbook's signatures, and open serious occurrences, missed drills and hazards. A
+   province's centres see only the records it asks for. *@
 
 <PageTitle>@L["Inspection"] · @Product.Name</PageTitle>
 <h1>@L["Inspection"]</h1>
@@ -206,6 +208,27 @@ else
                 <p class="optional">@L["As of today, whatever the period. The sheets to print are on the Safety page."]</p>
             </section>
         }
+
+        @* Gaps in the plan, task 6. *@
+        <section aria-labelledby="inspection-plans-heading" data-testid="inspection-plans">
+            <h2 id="inspection-plans-heading">@L["Plans for severe allergies and medical needs ({0})", dashboard.Plans.Count]</h2>
+            @if (dashboard.Plans.Count == 0)
+            {
+                <p data-testid="inspection-plans-none">@L["Every child with a severe alert has a plan that a parent agreed to, and everyone who works here has read each plan."]</p>
+            }
+            else
+            {
+                <ul class="inspection-list">
+                    @foreach (var gap in dashboard.Plans)
+                    {
+                        <li data-testid="inspection-plan-gap">
+                            <a href="@IndividualPlanService.PathOf(gap.ChildId)">@gap.ChildName</a>@(gap.RoomName is null ? "" : $" ({gap.RoomName})"): @string.Join(" ", gap.Problems)
+                        </li>
+                    }
+                </ul>
+            }
+            <p class="optional">@ProvinceTexts.IndividualPlanChecks(dashboard.Province)</p>
+        </section>
 
         @if (ImmunizationRules.IsRequired(dashboard.Province))
         {

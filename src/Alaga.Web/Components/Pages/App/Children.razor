@@ -64,6 +64,11 @@ else
                                 <HealthBadges Badges="child.Badges" />
                                 <PickupFlags Names="child.MayNotPickUp" />
                                 <NoPhotosFlag Show="child.NoPhotos" />
+                                @if (child.NeedsPlan)
+                                {
+                                    @* Gaps in the plan, task 6. *@
+                                    <a class="immunization-flag" href="@Alaga.Web.IndividualPlans.IndividualPlanService.PathOf(child.Id)" data-testid="plan-flag">@L["No plan for a severe alert"]</a>
+                                }
                                 @if (child.Immunization?.Flag is { } flag)
                                 {
                                     <span class="immunization-flag @(child.Immunization.Alert is ImmunizationAlert.DueSoon ? "soon" : "")" data-testid="immunization-flag" role="note">@flag</span>

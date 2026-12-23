@@ -266,6 +266,29 @@ public class DemoDataSeeder(
         }
         await db.SaveChangesAsync(cancellationToken);
         await SeedTrainingAsync(now, today, cancellationToken);
+        await SeedPlanAsync(now, today, cancellationToken);
+    }
+
+    /// <summary>
+    /// Maya's plan and who read it (gaps in the plan, task 6), when she is there and never had one: a plan
+    /// that somebody changed or ended stays as they left it.
+    /// </summary>
+    private async Task SeedPlanAsync(DateTimeOffset now, DateOnly today, CancellationToken cancellationToken)
+    {
+        if (!await db.Children.AnyAsync(c => c.Id == DemoData.Maya.Id, cancellationToken)
+            || await db.IndividualPlans.AnyAsync(p => p.ChildId == DemoData.Maya.Id, cancellationToken))
+        {
+            return;
+        }
+        var director = DemoData.Logins.Single(l => l.Role == Role.Director).DisplayName;
+        db.IndividualPlans.Add(IndividualPlan.From(
+            DemoData.MayaPlan, DemoData.MayaPlanId, DemoData.OrganisationId, DemoData.Maya.Id, today.AddDays(DemoData.MayaMedicationDays), now, director));
+        db.IndividualPlanReadings.AddRange(DemoData.MayaPlanReaders.Select(r => new IndividualPlanReading
+        {
+            Id = DemoData.MayaPlanReadingId(r), OrganisationId = DemoData.OrganisationId, PlanId = DemoData.MayaPlanId, StaffMemberId = r.Id,
+            ReadAtUtc = now, RecordedByName = r.Pin is null ? director : null,
+        }));
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

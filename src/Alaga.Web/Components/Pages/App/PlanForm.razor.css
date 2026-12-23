@@ -1,0 +1,96 @@
+/* Gaps in the plan, task 6. */
+.plan-form {
+    display: grid;
+    gap: 0.35rem;
+    max-width: 40rem;
+    margin: 0.5rem 0;
+}
+
+.plan-form > label {
+    font-weight: 600;
+    margin-top: 0.35rem;
+}
+
+.plan-form input:not([type=checkbox]),
+.plan-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+}
+
+/* As tall as what is written in it, where the browser can. */
+.plan-form textarea {
+    field-sizing: content;
+    min-height: 3.75rem;
+}
+
+.plan-form #plan-steps {
+    min-height: 6.5rem;
+}
+
+.plan-form input[type=date] {
+    max-width: 14rem;
+}
+
+.optional {
+    color: #59636e;
+    font-weight: normal;
+}
+
+fieldset {
+    min-width: 0;
+    margin: 0.35rem 0;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    display: grid;
+    gap: 0.35rem;
+}
+
+legend {
+    font-weight: 600;
+}
+
+.check {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+button {
+    font: inherit;
+    font-weight: 600;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: transparent;
+    color: #0f5e5a;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.error {
+    margin: 0.5rem 0 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+}

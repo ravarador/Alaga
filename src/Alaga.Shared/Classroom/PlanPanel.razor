@@ -1,0 +1,123 @@
+@using Alaga.Ratios
+
+@* Gaps in the plan, task 6: a child's individualized plan on the tablet. First comes what staff need when
+   it happens: the signs, what to do, the medication and whom to call. It shows what the tablet already
+   holds, so it opens without a connection. That someone read it is kept for the office, so saying so
+   needs one: the room screen sends it and the panel waits for the answer. *@
+
+<section class="plan" aria-label="@Words.Of("Plan for {0}", Child.Name)" data-testid="plan-panel">
+    <h4 tabindex="-1" @ref="heading">@Words.Of("Plan for {0}", Child.Name)</h4>
+    @if (Plan.MedicationExpiresOn is { } expiresOn && IndividualPlanRules.IsExpiring(expiresOn, Today))
+    {
+        <p class="@(IndividualPlanRules.IsExpired(expiresOn, Today) ? "warning expired" : "warning")" data-testid="plan-panel-expiring">@IndividualPlanWords.ExpiryText(expiresOn, Today)</p>
+    }
+    <dl class="first" data-testid="plan-panel-first">
+        @foreach (var (heading, text) in IndividualPlanWords.WhenItHappens(Plan.Content, Plan.MedicationExpiresOn))
+        {
+            <dt>@heading</dt>
+            <dd>@text</dd>
+        }
+        <dt>@Words.Of("Whom to call")</dt>
+        <dd class="calls">
+            @if (People.Count == 0)
+            {
+                @Words.Of("No contacts are on file for {0}. Tell the director.", Child.Name)
+            }
+            else
+            {
+                <ul class="people">
+                    @foreach (var person in People)
+                    {
+                        <li data-testid="plan-panel-person">
+                            @person.Name <span class="muted">@person.Relationship</span>
+                            <strong class="phone">@(string.IsNullOrWhiteSpace(person.Phone) ? Words.Of("No phone number on file") : person.Phone)</strong>
+                        </li>
+                    }
+                </ul>
+            }
+        </dd>
+    </dl>
+    @if (IndividualPlanWords.Besides(Plan.Content) is { Count: > 0 } besides)
+    {
+        <dl data-testid="plan-panel-besides">
+            @foreach (var (heading, text) in besides)
+            {
+                <dt>@heading</dt>
+                <dd>@text</dd>
+            }
+        </dl>
+    }
+    <p class="muted" data-testid="plan-panel-standing">@IndividualPlanWords.Standing(Plan.Agreed, Today)</p>
+
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="plan-panel-problem">@problem</p>
+    }
+    <div class="actions">
+        @if (Reader is { } reader)
+        {
+            @if (Plan.ReadBy.Contains(reader.Id))
+            {
+                <p class="read" data-testid="plan-panel-read"><span aria-hidden="true">✓ </span>@Words.Of("{0} has read this plan.", reader.Name)</p>
+            }
+            else
+            {
+                @* The name is on the button, as someone else may be holding the tablet by now. *@
+                <button type="button" @onclick="ReadAsync" disabled="@busy" data-testid="plan-panel-reads">@(busy ? Words.Of("Saving…") : Words.Of("I'm {0}, and I've read this plan", reader.Name))</button>
+            }
+        }
+        <button type="button" class="secondary" @onclick="OnClose" disabled="@busy">@Words.Of("Close")</button>
+    </div>
+</section>
+
+@code {
+    private ElementReference heading;
+    private string? problem;
+    private bool busy;
+
+    [Parameter, EditorRequired] public ClassroomChild Child { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ClassroomPlan Plan { get; set; } = null!;
+
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    /// <summary>Who unlocked the tablet, and so who reads the plan; null when nobody is known.</summary>
+    [Parameter] public ClassroomStaff? Reader { get; set; }
+
+    /// <summary>Says that the reader read the plan; the answer is null when it was stored, otherwise why not.</summary>
+    [Parameter, EditorRequired] public Func<Task<string?>> OnRead { get; set; } = null!;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Whether the screen goes to the panel once it is open: it was opened from the top of the room, and may be far down.</summary>
+    [Parameter] public bool TakesFocus { get; set; }
+
+    /// <summary>Whom staff may call, as when a child doesn't arrive: never someone who may not pick the child up, nor someone named for today only.</summary>
+    private IReadOnlyList<PickupPerson> People => Child.PickupList.Where(p => p.Status != PickupStatus.MayNotPickUp && p.NamedBy is null).ToList();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && TakesFocus)
+        {
+            await heading.FocusAsync();
+        }
+    }
+
+    private async Task ReadAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        problem = null;
+        try
+        {
+            problem = await OnRead();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

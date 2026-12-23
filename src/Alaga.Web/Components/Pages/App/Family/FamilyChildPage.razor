@@ -9,6 +9,7 @@
 @inject Alaga.Web.Incidents.IncidentService IncidentData
 @inject Alaga.Web.Medications.MedicationService MedicationData
 @inject Alaga.Web.Outings.OutingService OutingData
+@inject Alaga.Web.IndividualPlans.IndividualPlanService PlanData
 
 @* Milestone 1.1, task 6: one of a parent's children, read only. Other contacts, the pickup list
    and staff notes about pickups are deliberately not shown here. *@
@@ -66,6 +67,18 @@ else
                     </li>
                 }
             </ul>
+        </section>
+    }
+
+    @if (plan is { IsAwaited: true })
+    {
+        @* Gaps in the plan, task 6: a plan for a severe allergy or a medical need that waits for a parent, first of all. *@
+        <section class="outings" aria-labelledby="plan-heading" data-testid="family-plan-awaited">
+            <h2 id="plan-heading">@L["Individualized plan"]</h2>
+            <p>
+                <a href="@Alaga.Web.IndividualPlans.IndividualPlanService.FamilyPathOf(child.Id).TrimStart('/')">@L["What staff watch for and do for {0}", child.FirstName]</a>
+                <span class="to-sign">@(plan.Agreed is null ? L["Please read it and agree"] : L["Please go through it again"])</span>
+            </p>
         </section>
     }
 
@@ -188,6 +201,10 @@ else
                 }
             </ul>
         }
+        @if (plan is { PlanId: not null })
+        {
+            <p><a href="@Alaga.Web.IndividualPlans.IndividualPlanService.FamilyPathOf(child.Id).TrimStart('/')" data-testid="family-plan-link">@L["{0}'s individualized plan", child.FirstName]</a></p>
+        }
     </section>
 
     <section aria-labelledby="reports-heading">
@@ -223,6 +240,7 @@ else
     private IReadOnlyList<Alaga.Web.Incidents.FamilyIncident> incidents = [];
     private Alaga.Web.Medications.FamilyMedications? medications;
     private IReadOnlyList<Alaga.Web.Outings.FamilyOuting> outings = [];
+    private Alaga.Web.IndividualPlans.FamilyPlan? plan;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -236,5 +254,6 @@ else
         incidents = child is null ? [] : await IncidentData.ForFamilyAsync(ChildId) ?? [];
         medications = child is null ? null : await MedicationData.ForFamilyAsync(ChildId);
         outings = child is null ? [] : (await OutingData.ForFamilyAsync(ChildId))?.Outings ?? [];
+        plan = child is null ? null : await PlanData.ForFamilyAsync(ChildId);
     }
 }

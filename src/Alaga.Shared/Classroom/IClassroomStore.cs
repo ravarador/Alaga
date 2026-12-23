@@ -82,6 +82,14 @@ public interface IClassroomStore
     Task<ClassroomSaveResult> SaveNoticeAsync(AttendanceNoticeRecord notice, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Says that the staff member who unlocked the tablet read a child's individualized plan (gaps in the
+    /// plan, task 6). Reading it works without a connection; this needs one, as it is for the plan as the
+    /// office has it now: the screen waits for the answer. Sending it again is safe.
+    /// </summary>
+    /// <param name="staffMemberId">Whom the screen named. Someone else may have unlocked the tablet since, and then it is refused.</param>
+    Task<ClassroomSaveResult> ReadPlanAsync(Guid planId, Guid staffMemberId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Calls <paramref name="onChanged"/> when the centre's attendance changes on another device,
     /// until the result is disposed (Milestone 1.2, task 6). The screen then loads the day again.
     /// A store that can't tell returns a watcher that never calls.
@@ -107,6 +115,7 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="EmergencyRecords">Every child's emergency record, where the centre's province asks for a portable one (Alberta plan, task 8); null elsewhere, and in a copy made before that.</param>
 /// <param name="Notices">What families said about the day, and the calls nobody answered (gaps in the plan, task 2); null in a copy made before that.</param>
 /// <param name="Outings">The outings of the day and the days after, the regular ones, and who may go (gaps in the plan, task 5); null in a copy made before that.</param>
+/// <param name="Plans">The children's individualized plans (gaps in the plan, task 6); null in a copy made before that.</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
@@ -115,8 +124,12 @@ public sealed record ClassroomDay(
     IReadOnlyList<ClassroomPhoto>? DayPhotos = null, IReadOnlyDictionary<Guid, int>? Unread = null,
     IReadOnlyList<IncidentRecord>? DayIncidents = null, IReadOnlyList<ClassroomMedication>? DayMedications = null,
     IReadOnlyList<MedicationDoseRecord>? DayDoses = null, IReadOnlyList<EmergencyRecord>? EmergencyRecords = null,
-    IReadOnlyList<AttendanceNoticeRecord>? Notices = null, IReadOnlyList<ClassroomOuting>? Outings = null)
+    IReadOnlyList<AttendanceNoticeRecord>? Notices = null, IReadOnlyList<ClassroomOuting>? Outings = null,
+    IReadOnlyList<ClassroomPlan>? Plans = null)
 {
+    /// <summary>A child's individualized plan, or null when they have none.</summary>
+    public ClassroomPlan? PlanOf(Guid childId) => Plans?.FirstOrDefault(p => p.ChildId == childId);
+
     /// <summary>What stands about a child today.</summary>
     public DayNotices NoticesOf(Guid childId) => Notices is null ? DayNotices.None : DayNotices.On(Notices.Where(n => n.ChildId == childId), Date);
 

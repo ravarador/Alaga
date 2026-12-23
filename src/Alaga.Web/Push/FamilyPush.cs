@@ -164,7 +164,8 @@ public static class FamilyPushing
     /// <summary>What somebody waits for, or has to act on, wakes a phone that saves its battery. The rest may come when it wakes by itself.</summary>
     private static WebPushUrgency UrgencyOf(FamilyNews kind) => kind switch
     {
-        FamilyNews.Message or FamilyNews.Incident or FamilyNews.SupplyAlert or FamilyNews.Pickup or FamilyNews.Outing => WebPushUrgency.High,
+        FamilyNews.Message or FamilyNews.Incident or FamilyNews.SupplyAlert or FamilyNews.Pickup or FamilyNews.Outing
+            or FamilyNews.IndividualPlan => WebPushUrgency.High,
         _ => WebPushUrgency.Normal,
     };
 

@@ -6,6 +6,7 @@ using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Shared.Classroom;
 using Alaga.Web.App;
+using Alaga.Web.Attendance;
 
 namespace Alaga.Tests;
 
@@ -102,6 +103,18 @@ public class AppClassroomTests(AspireAppFixture fixture)
         Assert.False(dose.Saved);
         Assert.StartsWith("No medication is authorized for Ethan", dose.Reason);
         Assert.NotNull(await store.LoadMessagesAsync(ethan.Id));
+        var call = new AttendanceNoticeRecord(Guid.NewGuid(), Guid.NewGuid(), AttendanceNoticeKind.NoAnswer, day.Date, day.Date, new TimeOnly(9, 0));
+        Assert.Equal(new ClassroomSaveResult(false, AttendanceNoticeService.NotFound), await store.SaveNoticeAsync(call));
+
+        // Liam unlocked the tablet, and the demo has it that he read Maya's plan (gaps in the plan, task 6).
+        // He can say so again. Under another name nothing is recorded.
+        var plan = day.PlanOf(DemoData.Maya.Id)!;
+        Assert.Contains(day.UnlockedBy!.Value, plan.ReadBy);
+        Assert.Equal(ClassroomSaveResult.Ok, await store.ReadPlanAsync(plan.Id, day.UnlockedBy.Value));
+        Assert.Equal(
+            new ClassroomSaveResult(false, "Someone else unlocked this tablet. Check the name on the button, then press it again."),
+            await store.ReadPlanAsync(plan.Id, day.Staff.First(s => s.Id != day.UnlockedBy).Id));
+        Assert.Equal(plan.ReadBy.Order(), (await store.LoadDayAsync()).PlanOf(DemoData.Maya.Id)!.ReadBy.Order());
 
         // An observation (Milestone 3.1, task 2) goes through the same rules, its foundations intact.
         var observation = new ClassroomObservation(Guid.NewGuid(), ToTheSecond(DateTimeOffset.UtcNow.AddMinutes(-2)), explorers.Id, [ethan.Id],
