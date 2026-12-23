@@ -1,0 +1,361 @@
+@page "/app/children/{ChildId:guid}/plan"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@using System.Globalization
+@using Alaga.Ratios
+@using Alaga.Web.IndividualPlans
+@using Alaga.Web.Setup
+@inject IndividualPlanService PlanData
+@inject NavigationManager Navigation
+
+@* Gaps in the plan, task 6: a child's individualized plan. The people who run the centre write it with a
+   parent, ask the parent to agree, and see who has read it; other staff who see the child read it. *@
+
+<PageTitle>@(plans is null ? L["Individualized plan"] : L["Individualized plan: {0}", plans.ChildName]) · @Product.Name</PageTitle>
+<p><a href="@($"/app/children/{ChildId}")">@L["← The child's page"]</a></p>
+
+@if (!loaded)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (plans is not { } shown)
+{
+    <h1>@L["Child not found"]</h1>
+    <p data-testid="plan-not-found">@Words.Of(IndividualPlanService.NotFound)</p>
+}
+else
+{
+    <h1 data-testid="plan-title">@L["Individualized plan: {0}", shown.ChildName]</h1>
+    <p class="optional">@ProvinceTexts.IndividualPlans(shown.Province)</p>
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="plan-status">@status</p>
+    }
+    @if (warning is not null)
+    {
+        <p class="error" role="alert" data-testid="plan-warning">@warning</p>
+    }
+
+    @if (shown.Current is { } plan && !changing)
+    {
+        <section aria-labelledby="plan-says-heading" data-testid="plan-says">
+            <h2 id="plan-says-heading">@L["What the plan says"]</h2>
+            <p class="plan-for" data-testid="plan-for">@IndividualPlanWords.For(plan.Content)</p>
+            <dl>
+                @foreach (var (heading, text) in IndividualPlanWords.Parts(plan.Content, plan.MedicationExpiresOn))
+                {
+                    <dt>@heading</dt>
+                    <dd>@text</dd>
+                }
+            </dl>
+            <p class="optional">@L["Written by {0} on {1}.", plan.WrittenBy, Moment(plan.WrittenAt)]</p>
+            @if (plan.MedicationExpiresOn is { } expiresOn && IndividualPlanRules.IsExpiring(expiresOn, shown.Today))
+            {
+                <p class="to-do-summary" data-testid="plan-expiring">@IndividualPlanWords.ExpiryText(expiresOn, shown.Today)</p>
+            }
+            <p><a href="@IndividualPlanEndpoints.PdfPath(shown.ChildId)" download data-testid="plan-pdf">@(plan.Agreed is null ? L["Download the plan, with a place to sign (PDF)"] : L["Download the plan (PDF)"])</a></p>
+            @if (shown.CanManage)
+            {
+                @if (plan.Content.Medication is not null)
+                {
+                    <div class="line">
+                        <label for="plan-new-date">@L["A new one came? It expires on"]</label>
+                        <input id="plan-new-date" type="date" value="@newDate" @onchange="e => newDate = e.Value?.ToString()" disabled="@busy" />
+                        <button type="button" class="secondary" @onclick="SetExpiryAsync" disabled="@busy" data-testid="plan-new-date-save">@L["Save the date"]</button>
+                    </div>
+                }
+                <div class="actions">
+                    <button type="button" class="secondary" @onclick="() => (changing, ending, problem) = (true, false, null)" disabled="@busy" data-testid="plan-change">@L["Change the plan"]</button>
+                    @if (ending)
+                    {
+                        <span class="confirm" role="group" aria-label="@L["End it? Staff no longer follow it, and the family is told."]">
+                            <span>@L["End it? Staff no longer follow it, and the family is told."]</span>
+                            <button type="button" class="danger" @onclick="EndAsync" disabled="@busy" data-testid="plan-end-confirm">@L["Yes, end it"]</button>
+                            <button type="button" class="secondary" @onclick="() => ending = false" disabled="@busy">@L["Keep"]</button>
+                        </span>
+                    }
+                    else
+                    {
+                        <button type="button" class="secondary" @onclick="() => ending = true" disabled="@busy" data-testid="plan-end">@L["End the plan"]</button>
+                    }
+                </div>
+            }
+        </section>
+
+        <section aria-labelledby="plan-parent-heading" data-testid="plan-parent">
+            <h2 id="plan-parent-heading">@L["The parent"]</h2>
+            <p class="@(IndividualPlanRules.IsAgreed(plan.Agreed, shown.Today) ? "notice" : "to-do-summary")" data-testid="plan-standing">
+                @IndividualPlanWords.Standing(plan.Agreed, shown.Today)
+                @if (plan.Agreed is { } agreed && IndividualPlanRules.IsAgreed(agreed, shown.Today))
+                {
+                    @(" " + L["Go through it with a parent again by {0}.", Dates.Format(IndividualPlanRules.AgreedUntil(agreed.SignedOn), "MMMM d, yyyy")])
+                }
+            </p>
+            @if (plan.Agreements.Count > 1)
+            {
+                <details>
+                    <summary>@L["Signed before"]</summary>
+                    <ul>
+                        @foreach (var before in plan.Agreements.Skip(1))
+                        {
+                            <li>@IndividualPlanWords.Signed(before)</li>
+                        }
+                    </ul>
+                </details>
+            }
+            @if (shown.CanManage)
+            {
+                @if (IndividualPlanRules.IsAwaited(plan.Agreed, shown.Today))
+                {
+                    @if (shown.HasEmail)
+                    {
+                        <p>
+                            <button type="button" @onclick="RemindAsync" disabled="@busy" data-testid="plan-remind">@L["Remind the family"]</button>
+                            @if (plan.RemindedAt is { } reminded)
+                            {
+                                <span class="optional" data-testid="plan-reminded">@L["Last reminded on {0}.", Moment(reminded)]</span>
+                            }
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="optional" data-testid="plan-no-email">@L["No parent with an email address, so ask on paper."]</p>
+                    }
+                }
+                <details class="paper" data-testid="plan-paper">
+                    <summary>@L["Type in a form signed on paper"]</summary>
+                    <div class="form">
+                        <label for="paper-name">@L["Parent who signed it"]</label>
+                        <input id="paper-name" @bind="paperName" maxlength="@IndividualPlanRules.MaxNameLength" disabled="@busy" />
+                        <label for="paper-day">@L["Day it was signed"]</label>
+                        <input id="paper-day" type="date" value="@paperDay" max="@DateText(shown.Today)" @onchange="e => paperDay = e.Value?.ToString()" disabled="@busy" />
+                        @if (paperProblem is not null)
+                        {
+                            <p class="error" role="alert" data-testid="plan-paper-problem">@paperProblem</p>
+                        }
+                        <div class="actions"><button type="button" @onclick="RecordPaperAsync" disabled="@busy">@L["Save that it was signed"]</button></div>
+                        <p class="optional">@L["Keep the paper form too."]</p>
+                    </div>
+                </details>
+            }
+        </section>
+
+        <section aria-labelledby="plan-readers-heading" data-testid="plan-readers">
+            <h2 id="plan-readers-heading">@L["Who has read it"]</h2>
+            <p data-testid="plan-readers-count">@ReadersText(plan)</p>
+            <p class="optional">@L["Staff read it on the classroom tablet, with the Plan button beside the child's name, and say there that they did. For someone who doesn't use a tablet, write it down here."]</p>
+            <ul class="readers">
+                @foreach (var reader in plan.Readers)
+                {
+                    <li @key="reader.StaffId" data-testid="plan-reader">
+                        <strong>@reader.FullName</strong>
+                        @if (reader.ReadAt is { } read)
+                        {
+                            <span>@(reader.RecordedBy is { } by ? L["read it by {0}, written down by {1}", Day(read), by] : L["read it on {0}", Day(read)])</span>
+                        }
+                        else
+                        {
+                            <span class="not-yet">@L["Not yet"]</span>
+                            @if (shown.CanManage)
+                            {
+                                <button type="button" class="secondary" @onclick="() => RecordReadingAsync(reader)" disabled="@busy" aria-label="@L["{0} has read it", reader.FullName]">@L["Has read it"]</button>
+                            }
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+    else if (shown.CanManage)
+    {
+        <section aria-labelledby="plan-write-heading" data-testid="plan-write">
+            <h2 id="plan-write-heading">@(shown.Current is null ? L["Write the plan"] : L["Change the plan"])</h2>
+            <p class="optional">
+                @(shown.Current is null
+                    ? L["Write it together with a parent. They are asked to read it and agree, and everyone who works at the centre reads it on the classroom tablet."]
+                    : L["When you change what the plan says, the parent is asked to agree again and staff read it again. A new date for the medication changes nothing else."])
+            </p>
+            <PlanForm Start="@(shown.Current?.Content ?? shown.StartWith)" StartExpires="@shown.Current?.MedicationExpiresOn" Province="@shown.Province"
+                      SaveText="@(shown.Current is null ? L["Save, and ask the family"] : L["Save the change"])" Problem="@problem" Busy="busy"
+                      OnSave="SaveAsync" OnCancel="@(shown.Current is null ? default : EventCallback.Factory.Create(this, () => (changing, problem) = (false, null)))" />
+        </section>
+    }
+    else
+    {
+        <p data-testid="plan-none">@L["{0} has no plan.", shown.ChildName]</p>
+    }
+
+    @if (shown.Earlier.Count > 0)
+    {
+        <section aria-labelledby="plan-earlier-heading" data-testid="plan-earlier">
+            <h2 id="plan-earlier-heading">@L["Earlier plans"]</h2>
+            @foreach (var before in shown.Earlier)
+            {
+                <details @key="before.Id" data-testid="plan-before">
+                    <summary>@PlanText.Period(before)</summary>
+                    <dl>
+                        @foreach (var (heading, text) in IndividualPlanWords.Parts(before.Content, before.MedicationExpiresOn))
+                        {
+                            <dt>@heading</dt>
+                            <dd>@text</dd>
+                        }
+                        <dt>@L["Agreed"]</dt>
+                        <dd>@(before.Agreements.Count == 0 ? L["No parent agreed to it."] : string.Join("\n", before.Agreements.Select(IndividualPlanWords.Signed)))</dd>
+                        <dt>@L["Read by"]</dt>
+                        <dd>@(before.Readers.Count == 0 ? L["Nobody."] : string.Join("\n", before.Readers.Select(r => $"{r.FullName}, {Day(r.ReadAt!.Value)}")))</dd>
+                    </dl>
+                </details>
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public Guid ChildId { get; set; }
+
+    private ChildPlans? plans;
+    private bool loaded;
+    private string? status;
+    private string? warning;
+    private string? problem;
+    private bool busy;
+    private bool changing;
+    private bool ending;
+    private string? newDate;
+    private string? paperName;
+    private string? paperDay;
+    private string? paperProblem;
+    private readonly NewestLoad loads = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!loaded || plans?.ChildId != ChildId)
+        {
+            (changing, ending, problem, paperProblem, newDate, paperName, paperDay) = (false, false, null, null, null, null, null);
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var found = await PlanData.FindAsync(ChildId);
+        if (isNewest())
+        {
+            (plans, loaded) = (found, true);
+        }
+    }
+
+    private Task SaveAsync((IndividualPlanContent Content, DateOnly? MedicationExpiresOn) input) => WorkAsync(async () =>
+    {
+        var saved = await PlanData.SaveAsync(ChildId, input.Content, input.MedicationExpiresOn, plans?.Current?.Id, Navigation.BaseUri);
+        problem = saved.Problem;
+        if (saved.Problem is not null)
+        {
+            return;
+        }
+        (changing, warning) = (false, PlanText.Problems(saved.Told));
+        status = saved.Told is null ? L["Saved. The plan itself is the same, so nobody had to be asked again."] : PlanText.Asked(saved.Told);
+        await LoadAsync();
+    });
+
+    private Task SetExpiryAsync() => WorkAsync(async () =>
+    {
+        if (plans?.Current is not { } plan)
+        {
+            return;
+        }
+        warning = await PlanData.SetExpiryAsync(plan.Id, ParseDay(newDate));
+        if (warning is null)
+        {
+            (status, newDate) = (L["The date is saved."], null);
+        }
+        await LoadAsync();
+    });
+
+    private Task EndAsync() => WorkAsync(async () =>
+    {
+        if (plans?.Current is not { } plan)
+        {
+            return;
+        }
+        var saved = await PlanData.EndAsync(plan.Id, Navigation.BaseUri);
+        ending = false;
+        warning = saved.Problem ?? PlanText.Problems(saved.Told);
+        status = saved.Problem is null ? PlanText.Ended(saved.Told!) : null;
+        await LoadAsync();
+    });
+
+    private Task RemindAsync() => WorkAsync(async () =>
+    {
+        if (plans?.Current is not { } plan)
+        {
+            return;
+        }
+        var saved = await PlanData.RemindAsync(plan.Id, Navigation.BaseUri);
+        warning = saved.Problem ?? PlanText.Problems(saved.Told);
+        status = saved.Problem is null ? PlanText.Reminded(saved.Told!) : null;
+        await LoadAsync();
+    });
+
+    private Task RecordPaperAsync() => WorkAsync(async () =>
+    {
+        if (plans?.Current is not { } plan)
+        {
+            return;
+        }
+        paperProblem = await PlanData.RecordPaperAsync(plan.Id, paperName, ParseDay(paperDay));
+        if (paperProblem is not null)
+        {
+            return;
+        }
+        (status, paperName, paperDay) = (L["Saved."], null, null);
+        await LoadAsync();
+    });
+
+    private Task RecordReadingAsync(PlanReader reader) => WorkAsync(async () =>
+    {
+        if (plans?.Current is not { } plan)
+        {
+            return;
+        }
+        warning = await PlanData.RecordReadingAsync(plan.Id, reader.StaffId);
+        status = warning is null ? Words.Of("Saved for {0}.", reader.FullName) : null;
+        await LoadAsync();
+    });
+
+    /// <summary>One thing at a time: a second click while the first is being saved does nothing.</summary>
+    private async Task WorkAsync(Func<Task> work)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        (status, warning) = (null, null);
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string ReadersText(PlanView plan) => (plan.Readers.Count, plan.Unread.Count) switch
+    {
+        (0, _) => Words.Of("Nobody works at this centre yet."),
+        (_, 0) => Words.Of("Everyone who works here has read it."),
+        (_, 1) => Words.Of("1 person who works here hasn't read it yet."),
+        var (_, unread) => Words.Of("{0} people who work here haven't read it yet.", unread),
+    };
+
+    private static string Moment(DateTimeOffset at) => Dates.Format(at, "MMMM d, yyyy 'at' h:mm tt");
+
+    private static string Day(DateTimeOffset at) => Dates.Format(DateOnly.FromDateTime(at.DateTime), "MMMM d, yyyy");
+
+    private static string DateText(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static DateOnly? ParseDay(string? text) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+}

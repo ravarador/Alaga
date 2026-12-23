@@ -53,8 +53,24 @@ h5 {
     color: #1a7f37;
 }
 
-h5.stays {
+h5.stays,
+h5.takes {
     color: #82071e;
+}
+
+.plans {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.plans li {
+    margin-top: 0.35rem;
+}
+
+.plans p {
+    margin: 0;
+    white-space: pre-line;
 }
 
 /* Names side by side on a tablet, one under the other on a phone. */

@@ -226,6 +226,22 @@ public class DemoDataTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task FreshStart_HasMayasPlan_ForHerParentToAgreeTo_AndSeedingAgainAddsNone()
+    {
+        // Gaps in the plan, task 6: the demo parent agrees to it, and Jordan and Sam still have to read it.
+        await using var services = await CreateServicesAsync();
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+
+        var plan = Assert.Single(await db.IndividualPlans.Where(p => p.ChildId == DemoData.Maya.Id).ToListAsync());
+        Assert.Equal((DemoData.MayaPlanId, DemoData.MayaPlan), (plan.Id, plan.ToContent()));
+        Assert.False(await db.IndividualPlanAgreements.AnyAsync(a => a.PlanId == plan.Id));
+        var haveRead = await db.IndividualPlanReadings.Where(r => r.PlanId == plan.Id).Select(r => r.StaffMemberId).ToListAsync();
+        Assert.Equal(["Jordan Lee", "Sam Rivera"], DemoData.Staff.Where(s => !haveRead.Contains(s.Id)).Select(s => s.FullName));
+    }
+
+    [Fact]
     public async Task FreshStart_HasPhotoConsent_GivenForMost_DeclinedForLeo_AndNotAskedForKai()
     {
         // Milestone 1.4, task 5. A test may have recorded a later answer for a demo child, so this

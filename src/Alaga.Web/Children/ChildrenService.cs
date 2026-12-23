@@ -13,10 +13,11 @@ namespace Alaga.Web.Children;
 public sealed record RoomChoice(Guid Id, string Name);
 
 /// <summary>One child on the children list.</summary>
+/// <param name="NeedsPlan">Whether a severe alert calls for an individualized plan that isn't there (gaps in the plan, task 6).</param>
 public sealed record ChildListRow(
     Guid Id, string DisplayName, string AgeText,
     IReadOnlyList<HealthBadge> Badges, IReadOnlyList<string> MayNotPickUp, string? PhotoUrl = null, bool NoPhotos = false,
-    ImmunizationState? Immunization = null);
+    ImmunizationState? Immunization = null, bool NeedsPlan = false);
 
 /// <summary>A room on the children list, or the children with no room yet (<see cref="RoomId"/> null).</summary>
 public sealed record RoomChildren(Guid? RoomId, string Name, IReadOnlyList<ChildListRow> Children);
@@ -117,6 +118,7 @@ public sealed class ChildrenService(
 
         var withConsent = await PhotoConsents.GivenAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
         var immunizations = await ImmunizationRules.LatestAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
+        var withPlan = (await db.IndividualPlans.AsNoTracking().Where(p => p.EndedAtUtc == null).Select(p => p.ChildId).ToListAsync(cancellationToken)).ToHashSet();
         var result = new List<CentreChildren>();
         foreach (var centre in centres)
         {
@@ -128,12 +130,12 @@ public sealed class ChildrenService(
             var atCentre = children.Where(c => c.CentreId == centre.Id).ToList();
 
             var groups = rooms
-                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today, centre.Province, user, withConsent, immunizations)))
+                .Select(r => new RoomChildren(r.Id, r.Name, Rows(atCentre.Where(c => c.RoomId == r.Id), today, centre.Province, user, withConsent, immunizations, withPlan)))
                 .ToList();
             var noRoom = atCentre.Where(c => c.RoomId is null).ToList();
             if (noRoom.Count > 0)
             {
-                groups.Add(new RoomChildren(null, Words.Of("No room yet"), Rows(noRoom, today, centre.Province, user, withConsent, immunizations)));
+                groups.Add(new RoomChildren(null, Words.Of("No room yet"), Rows(noRoom, today, centre.Province, user, withConsent, immunizations, withPlan)));
             }
 
             result.Add(new CentreChildren(centre.Id, centre.Name, ChildrenAccess.CanManage(user, centre.Id), rooms, groups));
@@ -507,7 +509,7 @@ public sealed class ChildrenService(
 
     private List<ChildListRow> Rows(
         IEnumerable<Child> children, DateOnly today, string province, System.Security.Claims.ClaimsPrincipal viewer, HashSet<Guid> withConsent,
-        Dictionary<Guid, ImmunizationRow> immunizations) =>
+        Dictionary<Guid, ImmunizationRow> immunizations, HashSet<Guid> withPlan) =>
         children
             .OrderBy(c => c.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .Select(c => new ChildListRow(
@@ -519,7 +521,8 @@ public sealed class ChildrenService(
                     .ToList(),
                 photoLinks.For(viewer, c.OrganisationId, c.ProfilePhotoId),
                 NoPhotos: !withConsent.Contains(c.Id),
-                Immunization: ImmunizationRules.StateOf(immunizations.GetValueOrDefault(c.Id), c.StartDate, today, province)))
+                Immunization: ImmunizationRules.StateOf(immunizations.GetValueOrDefault(c.Id), c.StartDate, today, province),
+                NeedsPlan: !withPlan.Contains(c.Id) && IndividualPlans.PlanNeeds.Of(c.HealthAlerts) == IndividualPlans.PlanNeed.Yes))
             .ToList();
 
     private async Task ApplyAsync(AlagaDbContext db, Child child, ChildInput input, CancellationToken cancellationToken)

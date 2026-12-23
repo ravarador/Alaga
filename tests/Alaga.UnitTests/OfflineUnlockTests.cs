@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Alaga.Data.Entities;
+using Alaga.Data.Rules;
 using Alaga.Ratios;
 using Alaga.Shared.Classroom;
 using Alaga.Web.App;
@@ -215,6 +216,25 @@ public class OfflineUnlockTests
         server.Calls.Clear();
         Assert.Equal(credentials, await tablet.CredentialsAsync());
         Assert.Empty(server.Calls);
+    }
+
+    [Fact]
+    public async Task AfterAnOfflineUnlock_TheKeptDayNamesWhoUnlockedTheTabletNow()
+    {
+        var (tablet, server, copy, _) = NewTablet(Pins());
+        // Grace's day, as the tablet kept it when she had a connection.
+        copy.Day = new ClassroomDay(
+            Guid.NewGuid(), "Sunrise Main Street", new DateOnly(2026, 12, 4), "America/Toronto", new ProgramDay(new TimeOnly(7, 0), new TimeOnly(18, 0)),
+            [], [], [], GuardRuleBook.ToGuardRules(OntarioRules.Pack2015, OntarioRules.Ratios2015), Grace, []);
+        copy.LoadedAtUtc = Now.AddMinutes(-30);
+        server.Offline = true;
+
+        await tablet.UnlockAsync(Liam, "0000");
+        Assert.Equal(Grace, copy.Day.UnlockedBy);
+
+        // The screen opens with this day, so it offers Liam's name, and asks him to read the children's plans.
+        await tablet.UnlockAsync(Liam, "1357");
+        Assert.Equal((Liam, Now.AddMinutes(-30)), (copy.Day.UnlockedBy!.Value, copy.LoadedAtUtc!.Value));
     }
 
     [Fact]

@@ -280,6 +280,32 @@ public static class CalgaryDemoData
 
     public sealed record DemoConsent(Guid Id, CalgaryChild Child, bool MayGo, DateOnly SignedOn);
 
+    /// <summary>
+    /// Anika's plan for her tree-nut allergy (gaps in the plan, task 6). Her mother signed it on paper, and
+    /// everyone but Sophie, who is new, has read it. Her EpiPens expire in <see cref="AnikaMedicationDays"/>
+    /// days, so the director is told to ask for new ones. What staff do follows the anaphylaxis emergency
+    /// plan on allergyaware.ca (January 2025).
+    /// </summary>
+    public static readonly IndividualPlanContent AnikaPlan = new(
+        SevereAllergy: true, MedicalNeed: false,
+        "Anaphylactic allergy to tree nuts, such as almonds, cashews and walnuts",
+        "Hives, or swelling of the face, lips or tongue\nCoughing, wheezing or trouble breathing\nVomiting or belly pain\nPale skin, weakness or passing out",
+        "1. Give the EpiPen Jr at the first sign, in the outer thigh, and write down the time.\n2. Call 911 and say it is a life-threatening allergic reaction.\n3. If she is no better after 5 minutes, give the second EpiPen Jr.\n4. She goes to the hospital by ambulance, even if she feels better.\n5. Call her mother.",
+        "Two EpiPen Jr, in the red bag by the Foxes door: up high, out of the children's reach, and never locked",
+        "The Foxes educators, in the red bag",
+        "No tree nuts in the room, in snacks or in crafts. Elena checks each label before she cooks.",
+        Away: "The red bag goes wherever Anika goes: outdoors, on outings and in an evacuation.",
+        Note: "Her grandfather knows how to give the EpiPen too.");
+
+    public static readonly Guid AnikaPlanId = Id(35, 6);
+
+    public static readonly Guid AnikaPlanAgreementId = Id(36, 6);
+
+    /// <summary>How long Anika's EpiPens are good for, from the day the plan is added.</summary>
+    public const int AnikaMedicationDays = 25;
+
+    public static Guid AnikaPlanReadingId(CalgaryStaff reader) => Id(37, reader.Number);
+
     /// <summary>See <see cref="UsualWeekId"/>.</summary>
     public static Guid ImmunizationId(CalgaryChild child) => Id(9, child.Number);
 

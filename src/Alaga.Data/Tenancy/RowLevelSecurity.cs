@@ -107,5 +107,8 @@ public static class RowLevelSecurity
         ("Outings", "OrganisationId"),
         ("OutingRooms", "OrganisationId"),
         ("OutingConsents", "OrganisationId"),
+        ("IndividualPlans", "OrganisationId"),
+        ("IndividualPlanAgreements", "OrganisationId"),
+        ("IndividualPlanReadings", "OrganisationId"),
     ];
 }

@@ -1,0 +1,69 @@
+@using Alaga.Ratios
+@using Alaga.Web.IndividualPlans
+@using Alaga.Web.Setup
+@inject IndividualPlanService PlanData
+
+@* Gaps in the plan, task 6: on the child's page, where the child's individualized plan stands, and the
+   way to it. Without one it says whether the health alerts call for one. *@
+
+@if (plans is { } shown)
+{
+    <section aria-labelledby="plan-heading" data-testid="child-plan">
+        <h2 id="plan-heading">@L["Individualized plan"]</h2>
+        @if (shown.Current is { } plan)
+        {
+            <p><strong>@IndividualPlanWords.For(plan.Content)</strong></p>
+            <p class="@(IsInOrder(plan, shown.Today) ? "" : "to-do")" data-testid="child-plan-standing">@PlanText.InShort(plan, shown.Today)</p>
+            <p><a href="@IndividualPlanService.PathOf(shown.ChildId)" data-testid="child-plan-link">@L["Open the plan"]</a></p>
+        }
+        else
+        {
+            @if (shown.Need == PlanNeed.Yes)
+            {
+                <p class="missing" role="note" data-testid="child-plan-missing">@L["{0} has a severe health alert and no plan yet.", shown.ChildName] @ProvinceTexts.IndividualPlans(shown.Province)</p>
+            }
+            else
+            {
+                <p data-testid="child-plan-none">
+                    @(shown.Need == PlanNeed.Perhaps
+                        ? L["No plan. If staff have to do something special because of the medical condition, write one with the parent."]
+                        : L["No plan. One is for a severe allergy or a medical need."])
+                </p>
+            }
+            @if (shown.CanManage || shown.Earlier.Count > 0)
+            {
+                <p><a href="@IndividualPlanService.PathOf(shown.ChildId)" data-testid="child-plan-link">@(shown.CanManage ? L["Write a plan"] : L["See earlier plans"])</a></p>
+            }
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid ChildId { get; set; }
+
+    /// <summary>The child's health alerts as the page shows them: when they change, so may the need for a plan.</summary>
+    [Parameter] public object? Alerts { get; set; }
+
+    private ChildPlans? plans;
+    private object? loadedFor;
+    private readonly NewestLoad loads = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (plans?.ChildId == ChildId && ReferenceEquals(loadedFor, Alerts))
+        {
+            return;
+        }
+        loadedFor = Alerts;
+        var isNewest = loads.Start();
+        var found = await PlanData.FindAsync(ChildId);
+        if (isNewest())
+        {
+            plans = found;
+        }
+    }
+
+    private static bool IsInOrder(PlanView plan, DateOnly today) =>
+        IndividualPlanRules.IsAgreed(plan.Agreed, today) && plan.Unread.Count == 0
+        && !(plan.MedicationExpiresOn is { } day && IndividualPlanRules.IsExpiring(day, today));
+}

@@ -82,7 +82,7 @@ else
                 @onclick="() => outings = !outings">@(roomOutings.Any(o => o.Plan.Day == state.Day.Date) ? Words.Of("Outing today") : Words.Of("Outings"))</button>
         @if (outings)
         {
-            <OutingsPanel RoomName="@room.Name" Outings="roomOutings" Children="rows" Today="state.Day.Date" TakesRecords="state.Day.EmergencyRecords is not null"
+            <OutingsPanel RoomName="@room.Name" Outings="roomOutings" Children="rows" Plans="state.Day.Plans" Today="state.Day.Date" TakesRecords="state.Day.EmergencyRecords is not null"
                           AsOf="@Words.Of("As of {0} on this tablet.", LocalTimeText(loadedAt))" OnClose="() => outings = false" />
         }
     }
@@ -190,6 +190,17 @@ else
         {
             <p class="room-message" role="status" data-testid="room-message">@message</p>
         }
+        @if (PlanReader is { } planReader && PlansToRead(rows, planReader) is { Count: > 0 } toRead)
+        {
+            @* Gaps in the plan, task 6: everyone who works with a child reads their plan before it is needed. *@
+            <div class="plans-to-read" data-testid="plans-to-read">
+                <span>@Words.Of("{0} hasn't read the plan for:", planReader.Name)</span>
+                @foreach (var hasPlan in toRead)
+                {
+                    <button type="button" class="secondary" aria-label="@Words.Of("Read the plan for {0}", hasPlan.Name)" data-testid="plan-to-read" @onclick="() => OpenPlan(hasPlan.Id)">@hasPlan.Name</button>
+                }
+            </div>
+        }
 
         @if (rows.Count == 0)
         {
@@ -197,7 +208,8 @@ else
         }
         else
         {
-            <div class="group-actions" data-testid="group-actions">
+            @* It stays on top while the list moves, but not over an open plan, whose first lines matter most. *@
+            <div class="@(planFor is null ? "group-actions" : "group-actions still")" data-testid="group-actions">
                 <span data-testid="selected-count">@Words.Of("{0} selected", selected.Count)</span>
                 <button type="button" disabled="@(selected.Count == 0)" @onclick="() => CheckInSelected(room)">@Words.Of("Check in selected")</button>
                 <label for="absent-reason">@Words.Of("Reason for absence (optional)")</label>
@@ -261,6 +273,12 @@ else
                         <Avatar Name="@child.Name" PhotoUrl="@child.PhotoUrl" />
                         <span class="child-name" data-testid="child-name">@child.Name</span>
                         <HealthBadges Badges="child.Badges" />
+                        @if (state.Day.PlanOf(child.Id) is not null)
+                        {
+                            @* Beside the allergy, where staff look when something happens. *@
+                            <button type="button" class="plan-button" aria-label="@Words.Of("Plan for {0}", child.Name)" aria-expanded="@(planFor == child.Id ? "true" : "false")"
+                                    data-testid="plan-button" @onclick="() => TogglePlan(child.Id)">@Words.Of("[child] Plan")</button>
+                        }
                         <PickupFlags Names="child.MayNotPickUp" />
                         <NoPhotosFlag Show="child.NoPhotos" />
                         <span class="child-status" data-testid="child-status">@StatusText(row, room, expected)</span>
@@ -347,6 +365,11 @@ else
                                 }
                             </ul>
                         }
+                        @if (planFor == child.Id && state.Day.PlanOf(child.Id) is { } plan)
+                        {
+                            <PlanPanel @key="planOpened" Child="child" Plan="plan" Today="state.Day.Date" Reader="PlanReader" TakesFocus="planFromList"
+                                       OnRead="() => ReadPlanAsync(plan, child)" OnClose="() => planFor = null" />
+                        }
                         @if (followingUp == child.Id && expected.CanFollowUp)
                         {
                             <FollowUpPanel Child="child" State="state" IsHere="row.IsPresent" OnSave="notice => SaveNoticeAsync(notice, child)"
@@ -415,6 +438,9 @@ else
     private Guid? messagesFor;
     private Guid? incidentFor;
     private Guid? medicationFor;
+    private Guid? planFor;
+    private int planOpened;
+    private bool planFromList;
     private bool emergencyRecords;
     private bool outings;
     private SavedClassroom? earlier;
@@ -649,6 +675,7 @@ else
         incidentFor = null;
         medicationFor = null;
         followingUp = null;
+        planFor = null;
         message = null;
         moveTo = null;
         KeepStaffChoice();
@@ -780,6 +807,61 @@ else
         catch (Exception)
         {
             return Words.Of("This wasn't saved: no connection to the server. The office and the other tablets need to see it, so try again when the connection is back.");
+        }
+    }
+
+    /// <summary>Who reads a plan on this tablet: the person who unlocked it.</summary>
+    private ClassroomStaff? PlanReader => state!.Day.UnlockedBy is { } me ? state.Staff(me) : null;
+
+    /// <summary>The room's children whose individualized plan the reader hasn't read as it is now.</summary>
+    private IReadOnlyList<ClassroomChild> PlansToRead(IReadOnlyList<ChildRow> rows, ClassroomStaff reader) =>
+        rows.Select(r => r.Child).Where(c => state!.Day.PlanOf(c.Id) is { } plan && !plan.ReadBy.Contains(reader.Id)).ToList();
+
+    /// <summary>Opens or closes a child's individualized plan (gaps in the plan, task 6). It is on the tablet, so it opens without a connection.</summary>
+    private void TogglePlan(Guid childId)
+    {
+        planFor = planFor == childId ? null : childId;
+        planFromList = false;
+        message = null;
+    }
+
+    /// <summary>Opens a plan from the list of those to read. Its child may be far down, so the screen goes there, also when it is open already.</summary>
+    private void OpenPlan(Guid childId)
+    {
+        planFor = childId;
+        planFromList = true;
+        planOpened++;
+        message = null;
+    }
+
+    /// <summary>
+    /// Says that the reader read a plan, and waits for the answer. Once stored, the plan closes and the
+    /// day is loaded again. The answer is why it wasn't stored.
+    /// </summary>
+    private async Task<string?> ReadPlanAsync(ClassroomPlan plan, ClassroomChild child)
+    {
+        var reader = PlanReader!;
+        try
+        {
+            var result = await Store.ReadPlanAsync(plan.Id, reader.Id);
+            if (result.Saved)
+            {
+                planFor = null;
+                message = Words.Of("Saved: {0} has read the plan for {1}.", reader.Name, child.Name);
+            }
+            // When it is refused, the plan or the person changed, and the new one is shown.
+            await LoadAsync();
+            StateHasChanged();
+            return result.Saved ? null : result.Reason;
+        }
+        catch (ClassroomLockedException locked)
+        {
+            await LockedAsync(locked);
+            return null;
+        }
+        catch (Exception)
+        {
+            return Words.Of("This wasn't saved: no connection to the server. The plan can be read without one; press the button again when the connection is back.");
         }
     }
 

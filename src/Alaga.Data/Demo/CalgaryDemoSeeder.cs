@@ -57,6 +57,7 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         await SeedScheduleAsync(madeOn, today, now, cancellationToken);
         await SeedDaysAsync(madeOn, today, At, cancellationToken);
         await SeedOutingsAsync(madeOn, today, now, cancellationToken);
+        await SeedPlanAsync(today, now, cancellationToken);
         await SeedBillingAsync(centre, today, now, At, cancellationToken);
     }
 
@@ -520,6 +521,33 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         {
             Add(CalgaryDemoData.Library(today));
         }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Anika's plan, with her mother's agreement and who read it, when she never had one: a plan that somebody
+    /// changed or ended stays as they left it.
+    /// </summary>
+    private async Task SeedPlanAsync(DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var anika = CalgaryDemoData.Anika;
+        if (await db.IndividualPlans.AnyAsync(p => p.ChildId == anika.Id, cancellationToken))
+        {
+            return;
+        }
+        db.IndividualPlans.Add(IndividualPlan.From(
+            CalgaryDemoData.AnikaPlan, CalgaryDemoData.AnikaPlanId, Organisation, anika.Id, today.AddDays(CalgaryDemoData.AnikaMedicationDays), now, Director));
+        db.IndividualPlanAgreements.Add(new IndividualPlanAgreement
+        {
+            Id = CalgaryDemoData.AnikaPlanAgreementId, OrganisationId = Organisation, PlanId = CalgaryDemoData.AnikaPlanId, SignedByName = anika.Guardian.Name,
+            SignedOn = today, RecordedAtUtc = now, RecordedByName = Director,
+        });
+        // Elena has no PIN for the tablets, so the director wrote down that she read it.
+        db.IndividualPlanReadings.AddRange(CalgaryDemoData.Staff.Where(s => s != CalgaryDemoData.Sophie).Select(s => new IndividualPlanReading
+        {
+            Id = CalgaryDemoData.AnikaPlanReadingId(s), OrganisationId = Organisation, PlanId = CalgaryDemoData.AnikaPlanId, StaffMemberId = s.Id,
+            ReadAtUtc = now, RecordedByName = s.Pin is null ? Director : null,
+        }));
         await db.SaveChangesAsync(cancellationToken);
     }
 

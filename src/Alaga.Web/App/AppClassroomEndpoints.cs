@@ -42,10 +42,15 @@ public static class AppClassroomEndpoints
             SavedAsync(context, tablets, () => store.SaveObservationAsync(observation, context.RequestAborted)));
         classroom.MapPost("/notices", (AttendanceNoticeRecord notice, HttpContext context, TabletService tablets, IClassroomStore store) =>
             SavedAsync(context, tablets, () => store.SaveNoticeAsync(notice, context.RequestAborted)));
+        classroom.MapPost("/plans/{planId:guid}/read", (Guid planId, PlanReader reader, HttpContext context, TabletService tablets, IClassroomStore store) =>
+            SavedAsync(context, tablets, () => store.ReadPlanAsync(planId, reader.StaffMemberId, context.RequestAborted)));
         return endpoints;
     }
 
     public sealed record MessageRequest(string? Text);
+
+    /// <summary>Whom the tablet named as the reader of a child's plan.</summary>
+    public sealed record PlanReader(Guid StaffMemberId);
 
     /// <summary>A save: its answer, saved or refused with the reason, as the web tablet gets it.</summary>
     private static Task<IResult> SavedAsync(HttpContext context, TabletService tablets, Func<Task<ClassroomSaveResult>> save) =>

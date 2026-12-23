@@ -122,6 +122,13 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         var answered = await db.OutingConsents.Where(c => c.ChildId == Demo.Poppy.Id).Select(c => new { c.OutingId, c.MayGo, c.SignedByName }).ToListAsync();
         Assert.Equal([new { OutingId = Demo.Playground(made).Id, MayGo = true, SignedByName = "Calgary Parent" }], answered);
 
+        // Anika's plan, which her mother signed and everyone but Sophie has read, with an EpiPen to replace soon (gaps in the plan, task 6).
+        var plan = await db.IndividualPlans.SingleAsync(p => p.ChildId == Demo.Anika.Id);
+        Assert.Equal(Demo.AnikaPlan, plan.ToContent());
+        Assert.Equal(Demo.Anika.Guardian.Name, (await db.IndividualPlanAgreements.SingleAsync(a => a.PlanId == plan.Id)).SignedByName);
+        var haveRead = await db.IndividualPlanReadings.Where(r => r.PlanId == plan.Id).Select(r => r.StaffMemberId).ToListAsync();
+        Assert.Equal([Demo.Sophie.Id], Demo.Staff.Select(s => s.Id).Except(haveRead));
+
         // For last month's claim: the staff's wages, and a meeting its director added by hand.
         var wages = Demo.Wages.Select(w => w.Id).ToList();
         Assert.Equal(Demo.Wages.Count, await db.StaffWages.CountAsync(w => wages.Contains(w.Id)));

@@ -4,6 +4,7 @@ using Alaga.Shared.Classroom;
 using Alaga.Web.Auditing;
 using Alaga.Web.Localization;
 using Alaga.Web.Outings;
+using Alaga.Web.Printing;
 using Alaga.Web.Setup;
 using UglyToad.PdfPig;
 
@@ -264,7 +265,7 @@ public class OutingTests
 
     private static readonly DateTimeOffset Made = new(2027, 1, 4, 16, 30, 0, TimeSpan.Zero);
 
-    private static string PageText(OutingPdfMaker.Page page) => string.Join("\n", page.Pieces.OrderBy(p => p.Y).ThenBy(p => p.X).Select(p => p.Text));
+    private static string PageText(PaperPage page) => string.Join("\n", page.Pieces.OrderBy(p => p.Y).ThenBy(p => p.X).Select(p => p.Text));
 
     [Fact]
     public void TheListOnPaper_HasEveryAnswer_AlsoTheOnesThatWereChanged()
@@ -308,7 +309,7 @@ public class OutingTests
         Assert.Equal(60, pages.Sum(p => p.Pieces.Count(x => x.Text.StartsWith("Child ", StringComparison.Ordinal))));
         foreach (var page in pages)
         {
-            Assert.All(page.Pieces, p => Assert.InRange(p.Y, 0, OutingPdfMaker.PageHeight));
+            Assert.All(page.Pieces, p => Assert.InRange(p.Y, 0, Paper.PageHeight));
             // Each child's earlier answer stands on the page that has the child.
             Assert.Equal(
                 page.Pieces.Count(p => p.Text.StartsWith("Child ", StringComparison.Ordinal)),

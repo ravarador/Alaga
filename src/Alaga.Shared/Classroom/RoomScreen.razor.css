@@ -66,6 +66,28 @@ button {
     font-weight: 600;
 }
 
+/* Gaps in the plan, task 6: a child's plan, beside their allergy, and the plans the person holding the tablet hasn't read. */
+.plan-button {
+    border: 2px solid #cf222e;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #82071e;
+    font-weight: 600;
+}
+
+.plans-to-read {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin: 0.75rem 0;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid #d4a72c;
+    border-radius: 0.5rem;
+    background: #fff8c5;
+    color: #6b4700;
+}
+
 .ratio {
     border: 1px solid #d0d7de;
     border-radius: 0.5rem;
@@ -154,6 +176,10 @@ button {
     padding: 0.5rem;
     border-radius: 0.5rem;
     z-index: 1;
+}
+
+.group-actions.still {
+    position: static;
 }
 
 select,

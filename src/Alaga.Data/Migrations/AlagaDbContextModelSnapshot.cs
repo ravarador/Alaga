@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223065150_Outings";
+    public override string LastMigrationId => "20261223075135_IndividualPlans";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2237,6 +2237,223 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasTrigger("TR_IncidentPdfs_AppendOnly");
 
                         t.HasCheckConstraint("CK_IncidentPdfs_Content", "DATALENGTH([Content]) > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.IndividualPlan", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Away")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<string>("CarriedBy")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Condition")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<string>("Consulted")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CreatedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("CreatedByUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Devices")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<DateTimeOffset?>("EndedAtUtc")
+                    .IsConcurrencyToken()
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("EndedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<bool>("MedicalNeed")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Medication")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<DateOnly?>("MedicationExpiresOn")
+                    .HasColumnType("date");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Prevention")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<DateTimeOffset?>("RemindedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid?>("ReplacesId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<bool>("SevereAllergy")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Signs")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<string>("Steps")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<string>("Supports")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ChildId")
+                    .IsUnique()
+                    .HasDatabaseName("IX_IndividualPlans_OneAtATime")
+                    .HasFilter("[EndedAtUtc] IS NULL");
+
+                b.HasIndex("ReplacesId")
+                    .IsUnique()
+                    .HasFilter("[ReplacesId] IS NOT NULL");
+
+                b.HasIndex("ChildId", "ReplacesId");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.ToTable("IndividualPlans", t =>
+                    {
+                        t.HasTrigger("TR_IndividualPlans_Stays");
+
+                        t.HasCheckConstraint("CK_IndividualPlans_CreatedByName", "LEN([CreatedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_IndividualPlans_Ended", "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND [EndedByName] IS NOT NULL AND LEN([EndedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_IndividualPlans_Expires", "[MedicationExpiresOn] IS NULL OR [Medication] IS NOT NULL");
+
+                        t.HasCheckConstraint("CK_IndividualPlans_For", "[SevereAllergy] = 1 OR [MedicalNeed] = 1");
+
+                        t.HasCheckConstraint("CK_IndividualPlans_Words", "LEN([Condition]) > 0 AND LEN([Signs]) > 0 AND LEN([Steps]) > 0 AND ([Medication] IS NULL OR LEN([Medication]) > 0) AND ([CarriedBy] IS NULL OR LEN([CarriedBy]) > 0) AND ([Prevention] IS NULL OR LEN([Prevention]) > 0) AND ([Devices] IS NULL OR LEN([Devices]) > 0) AND ([Supports] IS NULL OR LEN([Supports]) > 0) AND ([Away] IS NULL OR LEN([Away]) > 0) AND ([Consulted] IS NULL OR LEN([Consulted]) > 0) AND ([Note] IS NULL OR LEN([Note]) > 0)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.IndividualPlanAgreement", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("PlanId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("RecordedByUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("SignedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("SignedByRelationship")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<Guid?>("SignedByUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("SignedOn")
+                    .HasColumnType("date");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrganisationId", "PlanId");
+
+                b.ToTable("IndividualPlanAgreements", t =>
+                    {
+                        t.HasTrigger("TR_IndividualPlanAgreements_Stays");
+
+                        t.HasCheckConstraint("CK_IndividualPlanAgreements_RecordedBy", "([SignedByUserId] IS NOT NULL AND [RecordedByName] IS NULL AND [RecordedByUserId] IS NULL) OR ([SignedByUserId] IS NULL AND [RecordedByName] IS NOT NULL AND LEN([RecordedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_IndividualPlanAgreements_Signed", "LEN([SignedByName]) > 0 AND ([SignedByRelationship] IS NULL OR LEN([SignedByRelationship]) > 0)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.IndividualPlanReading", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("PlanId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("ReadAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid>("StaffMemberId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrganisationId", "PlanId");
+
+                b.HasIndex("OrganisationId", "StaffMemberId");
+
+                b.HasIndex("PlanId", "StaffMemberId")
+                    .IsUnique();
+
+                b.ToTable("IndividualPlanReadings", t =>
+                    {
+                        t.HasTrigger("TR_IndividualPlanReadings_Stays");
+
+                        t.HasCheckConstraint("CK_IndividualPlanReadings_RecordedByName", "[RecordedByName] IS NULL OR LEN([RecordedByName]) > 0");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -6606,6 +6823,71 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("OrganisationId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.IndividualPlan", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.IndividualPlan", null)
+                    .WithMany()
+                    .HasForeignKey("ChildId", "ReplacesId")
+                    .HasPrincipalKey("ChildId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Alaga.Data.Entities.Child", "Child")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Child");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.IndividualPlanAgreement", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.IndividualPlan", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "PlanId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.IndividualPlanReading", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.IndividualPlan", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "PlanId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.StaffMember", "StaffMember")
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "StaffMemberId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("StaffMember");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Inquiry", b =>

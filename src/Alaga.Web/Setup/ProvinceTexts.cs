@@ -64,6 +64,28 @@ public static class ProvinceTexts
         _ => Words.Of("Alaga asks each family, and a child whose family hasn't said yes stays at the centre."),
     };
 
+    /// <summary>
+    /// Why a child has an individualized plan, with the province's rule when there is one. The sources are in
+    /// <see cref="Alaga.Ratios.IndividualPlanRules"/>.
+    /// </summary>
+    public static string IndividualPlans(string province) => province switch
+    {
+        Provinces.Ontario => Words.Of("Ontario asks for a plan for each child with an anaphylactic allergy or a medical need. It is made with a parent, and with a health professional if the parent wants one consulted (O. Reg. 137/15, s. 39 and 39.1)."),
+        Provinces.Alberta => Words.Of("Alberta asks for a plan the parent agreed on when medication, such as an EpiPen, has to be at hand to prevent a medical emergency: staff and the child can reach it, and other children can't (Alta. Reg. 143/2008, Schedule 1, s. 10)."),
+        _ => Words.Of("A plan is for a child with a severe allergy or a medical need: what staff watch for, and what they do."),
+    };
+
+    /// <summary>
+    /// On the Inspection page, which of the checks of the plans are the province's and which are Alaga's own.
+    /// The sources are in <see cref="Alaga.Ratios.IndividualPlanRules"/>.
+    /// </summary>
+    public static string IndividualPlanChecks(string province) => province switch
+    {
+        Provinces.Ontario => Words.Of("As of today, whatever the period. Ontario asks for the plans (O. Reg. 137/15, s. 39 and 39.1), and its licensing manual recommends a record of who read them. That a parent agreed in the last year is Alaga's own check."),
+        Provinces.Alberta => Words.Of("As of today, whatever the period. Alberta asks for a plan the parent agreed on when medication has to be at hand to prevent a medical emergency (Alta. Reg. 143/2008, Schedule 1, s. 10). The other checks are Alaga's own."),
+        _ => Words.Of("As of today, whatever the period. These checks are Alaga's own."),
+    };
+
     /// <summary>What a room's sleep checks do on the classroom tablet, with the province's rule when there is one.</summary>
     public static string RoomSleepChecks(string province) => province == Provinces.Ontario
         ? Words.Of("While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1).")

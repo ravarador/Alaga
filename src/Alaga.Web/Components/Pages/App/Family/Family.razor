@@ -8,6 +8,7 @@
 @inject Alaga.Web.Billing.FamilyInvoiceService Invoices
 @inject Alaga.Web.Attendance.DoorService Door
 @inject Alaga.Web.Outings.OutingService Outings
+@inject Alaga.Web.IndividualPlans.IndividualPlanService Plans
 @inject FamilyNotificationService Notifications
 
 @* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
@@ -56,6 +57,11 @@ else
                     </span>
                 </a>
                 <HealthBadges Badges="child.Badges" />
+                @if (plansAwaited.Contains(child.Id))
+                {
+                    @* Gaps in the plan, task 6. *@
+                    <a href="@Alaga.Web.IndividualPlans.IndividualPlanService.FamilyPathOf(child.Id).TrimStart('/')" class="to-answer" data-testid="family-plan-to-read">@L["A plan to read and agree to"]</a>
+                }
                 @if (outingsAwaited.TryGetValue(child.Id, out var awaited))
                 {
                     @* Gaps in the plan, task 5. *@
@@ -99,6 +105,7 @@ else
     private IReadOnlyList<Alaga.Web.Enrollment.MyEnrollmentForm> forms = [];
     private IReadOnlyList<Alaga.Web.Billing.MyAccount> accounts = [];
     private IReadOnlyDictionary<Guid, int> outingsAwaited = new Dictionary<Guid, int>();
+    private IReadOnlySet<Guid> plansAwaited = new HashSet<Guid>();
     private bool checksInHere;
     private bool hasNotificationsHere;
 
@@ -111,6 +118,7 @@ else
         announcements = children.Count == 0 ? [] : await AnnouncementData.ForFamilyAsync();
         accounts = await Invoices.MineAsync();
         outingsAwaited = await Outings.AwaitedAsync();
+        plansAwaited = await Plans.AwaitedAsync();
         checksInHere = await Door.IsOnForMeAsync();
         if (NotificationCookie.Read(HttpContext) is { } thisOne)
         {

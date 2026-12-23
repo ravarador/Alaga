@@ -242,6 +242,12 @@ public class AlagaDbContext(
 
     public DbSet<OutingConsent> OutingConsents => Set<OutingConsent>();
 
+    public DbSet<IndividualPlan> IndividualPlans => Set<IndividualPlan>();
+
+    public DbSet<IndividualPlanAgreement> IndividualPlanAgreements => Set<IndividualPlanAgreement>();
+
+    public DbSet<IndividualPlanReading> IndividualPlanReadings => Set<IndividualPlanReading>();
+
     /// <summary>Who this context's saves are recorded as in the audit log.</summary>
     public IAuditActor AuditActor { get; } = auditActor ?? FixedAuditActor.Unknown;
 
@@ -2600,6 +2606,127 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
             // A child's answers about an outing.
             entity.HasIndex(e => new { e.OutingId, e.ChildId });
+        });
+
+        modelBuilder.Entity<IndividualPlan>(entity =>
+        {
+            // What a parent agreed to and staff read never changes: a plan is ended, and another takes its
+            // place (gaps in the plan, task 6). Only the medication's date and the reminder's time can.
+            entity.ToTable("IndividualPlans", t =>
+            {
+                t.HasTrigger("TR_IndividualPlans_Stays");
+                t.HasCheckConstraint("CK_IndividualPlans_For", "[SevereAllergy] = 1 OR [MedicalNeed] = 1");
+                t.HasCheckConstraint("CK_IndividualPlans_Words",
+                    "LEN([Condition]) > 0 AND LEN([Signs]) > 0 AND LEN([Steps]) > 0" +
+                    string.Concat(new[] { "Medication", "CarriedBy", "Prevention", "Devices", "Supports", "Away", "Consulted", "Note" }
+                        .Select(part => $" AND ([{part}] IS NULL OR LEN([{part}]) > 0)")));
+                t.HasCheckConstraint("CK_IndividualPlans_Expires", "[MedicationExpiresOn] IS NULL OR [Medication] IS NOT NULL");
+                t.HasCheckConstraint("CK_IndividualPlans_CreatedByName", "LEN([CreatedByName]) > 0");
+                t.HasCheckConstraint("CK_IndividualPlans_Ended",
+                    "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND [EndedByName] IS NOT NULL AND LEN([EndedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Condition).HasMaxLength(IndividualPlanRules.MaxConditionLength);
+            entity.Property(e => e.Signs).HasMaxLength(IndividualPlanRules.MaxTextLength);
+            entity.Property(e => e.Steps).HasMaxLength(IndividualPlanRules.MaxTextLength);
+            entity.Property(e => e.Medication).HasMaxLength(IndividualPlanRules.MaxTextLength);
+            entity.Property(e => e.CarriedBy).HasMaxLength(IndividualPlanRules.MaxCarriedByLength);
+            entity.Property(e => e.Prevention).HasMaxLength(IndividualPlanRules.MaxTextLength);
+            entity.Property(e => e.Devices).HasMaxLength(IndividualPlanRules.MaxTextLength);
+            entity.Property(e => e.Supports).HasMaxLength(IndividualPlanRules.MaxTextLength);
+            entity.Property(e => e.Away).HasMaxLength(IndividualPlanRules.MaxTextLength);
+            entity.Property(e => e.Consulted).HasMaxLength(IndividualPlanRules.MaxConsultedLength);
+            entity.Property(e => e.Note).HasMaxLength(IndividualPlanRules.MaxTextLength);
+            entity.Property(e => e.CreatedByName).HasMaxLength(IndividualPlanRules.MaxNameLength);
+            entity.Property(e => e.EndedByName).HasMaxLength(IndividualPlanRules.MaxNameLength);
+            // Two directors at once: only one of them ends it, or puts another in its place.
+            entity.Property(e => e.EndedAtUtc).IsConcurrencyToken();
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasAlternateKey(e => new { e.ChildId, e.Id });
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Child)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // Only another of the same child's, and each is replaced once.
+            entity.HasOne<IndividualPlan>()
+                .WithMany()
+                .HasForeignKey(e => new { e.ChildId, e.ReplacesId })
+                .HasPrincipalKey(e => new { e.ChildId, e.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.ReplacesId).IsUnique();
+            // A child has one plan at a time.
+            entity.HasIndex(e => e.ChildId)
+                .IsUnique()
+                .HasFilter("[EndedAtUtc] IS NULL")
+                .HasDatabaseName("IX_IndividualPlans_OneAtATime");
+        });
+
+        modelBuilder.Entity<IndividualPlanAgreement>(entity =>
+        {
+            // Append-only: agreeing again is a new row, so the history is kept.
+            entity.ToTable("IndividualPlanAgreements", t =>
+            {
+                t.HasTrigger("TR_IndividualPlanAgreements_Stays");
+                t.HasCheckConstraint("CK_IndividualPlanAgreements_Signed",
+                    "LEN([SignedByName]) > 0 AND ([SignedByRelationship] IS NULL OR LEN([SignedByRelationship]) > 0)");
+                // Signed in the app by the parent, or on paper and typed in by a director.
+                t.HasCheckConstraint("CK_IndividualPlanAgreements_RecordedBy",
+                    "([SignedByUserId] IS NOT NULL AND [RecordedByName] IS NULL AND [RecordedByUserId] IS NULL)" +
+                    " OR ([SignedByUserId] IS NULL AND [RecordedByName] IS NOT NULL AND LEN([RecordedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SignedByName).HasMaxLength(IndividualPlanRules.MaxNameLength);
+            entity.Property(e => e.SignedByRelationship).HasMaxLength(IndividualPlanAgreement.MaxRelationshipLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(IndividualPlanRules.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The plan must belong to the row's organisation.
+            entity.HasOne<IndividualPlan>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.PlanId })
+                .HasPrincipalKey(p => new { p.OrganisationId, p.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<IndividualPlanReading>(entity =>
+        {
+            // Append-only, and once for each person and plan.
+            entity.ToTable("IndividualPlanReadings", t =>
+            {
+                t.HasTrigger("TR_IndividualPlanReadings_Stays");
+                t.HasCheckConstraint("CK_IndividualPlanReadings_RecordedByName", "[RecordedByName] IS NULL OR LEN([RecordedByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.RecordedByName).HasMaxLength(IndividualPlanRules.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The plan and the staff member must belong to the row's organisation.
+            entity.HasOne<IndividualPlan>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.PlanId })
+                .HasPrincipalKey(p => new { p.OrganisationId, p.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.StaffMember)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.StaffMemberId })
+                .HasPrincipalKey(s => new { s.OrganisationId, s.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.PlanId, e.StaffMemberId }).IsUnique();
         });
 
         modelBuilder.Entity<LeavingPermission>(entity =>

@@ -35,7 +35,8 @@ public sealed class ServerClassroomStore(
     Incidents.IncidentService? incidents = null,
     Medications.MedicationService? medications = null,
     Observations.ObservationService? observations = null,
-    AttendanceNoticeService? notices = null) : IClassroomStore
+    AttendanceNoticeService? notices = null,
+    IndividualPlans.IndividualPlanService? plans = null) : IClassroomStore
 {
     private static string LockedMessage => Words.Of("This tablet was locked or is no longer registered.");
 
@@ -129,7 +130,8 @@ public sealed class ServerClassroomStore(
                 ? (await Safety.EmergencyRecordService.RecordsAsync(db, centreId, today, cancellationToken)).Select(r => r.Record).ToList()
                 : null,
             said.SelectMany(s => s).ToList(),
-            await Outings.OutingService.ForTabletAsync(db, centreId, today, cancellationToken));
+            await Outings.OutingService.ForTabletAsync(db, centreId, today, cancellationToken),
+            await IndividualPlans.IndividualPlanService.ForTabletAsync(db, centreId, cancellationToken));
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)
@@ -265,6 +267,19 @@ public sealed class ServerClassroomStore(
             return ClassroomSaveResult.Refuse(Words.Of("This can't be written down here."));
         }
         return await notices.RecordAsync(centreId, notice, cancellationToken) is { } problem
+            ? ClassroomSaveResult.Refuse(problem)
+            : ClassroomSaveResult.Ok;
+    }
+
+    /// <summary>That the person who unlocked the tablet read a child's plan (gaps in the plan, task 6), through <see cref="IndividualPlans.IndividualPlanService"/>.</summary>
+    public async Task<ClassroomSaveResult> ReadPlanAsync(Guid planId, Guid staffMemberId, CancellationToken cancellationToken = default)
+    {
+        var centreId = await RequireSessionAsync(cancellationToken);
+        if (plans is null)
+        {
+            return ClassroomSaveResult.Refuse(Words.Of("This can't be written down here."));
+        }
+        return await plans.ReadOnTabletAsync(centreId, planId, staffMemberId, cancellationToken) is { } problem
             ? ClassroomSaveResult.Refuse(problem)
             : ClassroomSaveResult.Ok;
     }

@@ -1925,6 +1925,189 @@ public class RoomScreenTests : BunitContext
         Assert.Equal("Toddler 1 : consentement expiré le 3 décembre 2026 (pas ici en ce moment)", playground.Stays[1]);
     }
 
+    /// <summary>
+    /// A day with two plans in Busy Bees. The first toddler's is for peanuts: their mother agreed to it, and
+    /// the EpiPen expires in 16 days. The third's is for asthma: no parent agreed yet, and Grace read it.
+    /// </summary>
+    private ClassroomDay WithPlans(ClassroomDay day) => day with
+    {
+        Plans =
+        [
+            new ClassroomPlan(
+                Guid.NewGuid(), Toddlers[0].Id,
+                new IndividualPlanContent(
+                    true, false, "Anaphylactic allergy to peanuts", "Hives\nTrouble breathing", "1. EpiPen in the thigh\n2. Call 911",
+                    "EpiPen Jr, in the red bag by the door", "Staff, in the red bag", "No nuts in the room", Away: "The red bag comes along"),
+                day.Date.AddDays(16), new IndividualPlanAgreed(new(2026, 9, 8), time.GetUtcNow(), "Ana Santos", "Mother", null), []),
+            new ClassroomPlan(
+                Guid.NewGuid(), Toddlers[2].Id,
+                new IndividualPlanContent(false, true, "Asthma", "Wheezing", "Sit them up, and call a parent", Supports: "A rest after running"),
+                null, null, [Grace.Id]),
+        ],
+    };
+
+    private static IEnumerable<string> PartsOfPlan(IRenderedComponent<RoomScreen> screen) =>
+        screen.FindAll("[data-testid=plan-panel] dt").Select(d => $"{d.TextContent}: {(d.NextElementSibling!.QuerySelectorAll("li") is { Length: > 0 } people
+            ? string.Join("; ", people.Select(p => Squash(p.TextContent, keepSpaces: true)))
+            : Squash(d.NextElementSibling.TextContent, keepSpaces: true))}");
+
+    [Fact]
+    public void AChildsPlan_OpensBesideTheirName_WithWhatToDoFirst_AndWhomToCall()
+    {
+        store.Day = WithPlans(store.Day);
+        var screen = Render<RoomScreen>();
+        // A child who isn't here yet has theirs too, and one without a plan has no button.
+        Assert.Equal(["Plan for Toddler 1", "Plan for Toddler 3"], screen.FindAll("[data-testid=plan-button]").Select(b => b.GetAttribute("aria-label")));
+        Assert.Empty(screen.FindAll("[data-testid=plan-panel]"));
+
+        screen.Find("button[aria-label='Plan for Toddler 1']").Click();
+
+        Assert.Equal("true", screen.Find("button[aria-label='Plan for Toddler 1']").GetAttribute("aria-expanded"));
+        Assert.Equal("Plan for Toddler 1", screen.Find("[data-testid=plan-panel] h4").TextContent);
+        Assert.Equal("The medication expires on December 20, 2026: ask the parent for a new one.", screen.Find("[data-testid=plan-panel-expiring]").TextContent);
+        // Never the father, who may not pick them up.
+        Assert.Equal(
+            [
+                "Allergy or medical need: Anaphylactic allergy to peanuts", "Signs to watch for: Hives Trouble breathing", "What staff do: 1. EpiPen in the thigh 2. Call 911",
+                "Medication: EpiPen Jr, in the red bag by the door It expires on December 20, 2026.", "Who may carry it: Staff, in the red bag",
+                "Whom to call: Ana Santos Mother 416-555-0101; Ben Okafor Neighbour No phone number on file",
+                "Prevention: No nuts in the room", "In an evacuation or on an outing: The red bag comes along",
+            ],
+            PartsOfPlan(screen));
+        Assert.Equal("Agreed: Ana Santos (Mother), in the app on September 8, 2026.", screen.Find("[data-testid=plan-panel-standing]").TextContent);
+
+        // Another child's takes its place; nothing is on file about whom to call for them.
+        screen.Find("button[aria-label='Plan for Toddler 3']").Click();
+        Assert.Equal("Plan for Toddler 3", Assert.Single(screen.FindAll("[data-testid=plan-panel] h4")).TextContent);
+        Assert.Contains("Whom to call: No contacts are on file for Toddler 3. Tell the director.", PartsOfPlan(screen));
+        Assert.Empty(screen.FindAll("[data-testid=plan-panel-expiring], [data-testid=plan-panel-reads]"));
+        Assert.Equal("No parent has agreed to it yet.", screen.Find("[data-testid=plan-panel-standing]").TextContent);
+        Assert.Equal("✓ Grace Mensah has read this plan.", screen.Find("[data-testid=plan-panel-read]").TextContent);
+        Button(screen, "Close").Click();
+        Assert.Empty(screen.FindAll("[data-testid=plan-panel]"));
+    }
+
+    [Fact]
+    public void ThePersonWhoUnlocked_IsAskedToReadThePlans_AndSaysTheyDid()
+    {
+        store.Day = WithPlans(store.Day);
+        var screen = Render<RoomScreen>();
+        Assert.Equal(["Grace Mensah hasn't read the plan for:", "Toddler 1"], screen.Find("[data-testid=plans-to-read]").Children.Select(e => e.TextContent));
+
+        // From the list, the screen goes to the plan, also when it was open already.
+        screen.Find("button[aria-label='Read the plan for Toddler 1']").Click();
+        JSInterop.VerifyFocusAsyncInvoke();
+        screen.Find("button[aria-label='Read the plan for Toddler 1']").Click();
+        JSInterop.VerifyFocusAsyncInvoke(2);
+
+        screen.Find("[data-testid=plan-panel-reads]").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal("Saved: Grace Mensah has read the plan for Toddler 1.", screen.Find("[data-testid=room-message]").TextContent));
+        Assert.Empty(screen.FindAll("[data-testid=plan-panel], [data-testid=plans-to-read]"));
+        screen.Find("button[aria-label='Plan for Toddler 1']").Click();
+        Assert.Equal("✓ Grace Mensah has read this plan.", screen.Find("[data-testid=plan-panel-read]").TextContent);
+        Assert.Empty(screen.FindAll("[data-testid=plan-panel-reads]"));
+        JSInterop.VerifyFocusAsyncInvoke(2);
+    }
+
+    [Fact]
+    public void APlanThatChangedMeanwhile_IsShownAsItIsNow_AndIsStillToRead()
+    {
+        store.Day = WithPlans(store.Day);
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Plan for Toddler 1']").Click();
+        store.NextReading = _ =>
+        {
+            store.Day = store.Day with
+            {
+                Plans = [store.Day.Plans![0] with { Id = Guid.NewGuid(), Content = store.Day.Plans[0].Content with { Medication = "Allerject, in the red bag by the door" } }, store.Day.Plans[1]],
+            };
+            return Task.FromResult(ClassroomSaveResult.Refuse("This plan has changed. Read it as it is now."));
+        };
+
+        screen.Find("[data-testid=plan-panel-reads]").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal("This plan has changed. Read it as it is now.", screen.Find("[data-testid=plan-panel-problem]").TextContent));
+        Assert.Contains("Medication: Allerject, in the red bag by the door It expires on December 20, 2026.", PartsOfPlan(screen));
+        Assert.Single(screen.FindAll("[data-testid=plan-to-read]"));
+
+        store.NextReading = null;
+        screen.Find("[data-testid=plan-panel-reads]").Click();
+        screen.WaitForAssertion(() => Assert.Empty(screen.FindAll("[data-testid=plan-panel], [data-testid=plan-to-read]")));
+    }
+
+    [Fact]
+    public void APlan_OpensWithNoConnection_FromTheCopyOnTheDevice_ButSayingItWasReadWaits()
+    {
+        Services.AddSingleton<IClassroomDeviceCopy>(new MemoryDeviceCopy { Day = WithPlans(store.Day), LoadedAtUtc = time.GetUtcNow().AddMinutes(-18) });
+        store.FailLoads = 1;
+        store.NextReading = _ => throw new HttpRequestException("no connection");
+
+        var screen = Render<RoomScreen>();
+        Assert.Single(screen.FindAll("[data-testid=ratio-offline]"));
+        screen.Find("button[aria-label='Plan for Toddler 1']").Click();
+        Assert.Contains("What staff do: 1. EpiPen in the thigh 2. Call 911", PartsOfPlan(screen));
+
+        screen.Find("[data-testid=plan-panel-reads]").Click();
+
+        screen.WaitForAssertion(() => Assert.Equal(
+            "This wasn't saved: no connection to the server. The plan can be read without one; press the button again when the connection is back.",
+            screen.Find("[data-testid=plan-panel-problem]").TextContent));
+        Assert.False(screen.Find("[data-testid=plan-panel-reads]").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void WhenNobodyIsKnownToHaveUnlocked_ThePlansOpen_AndAskNobody()
+    {
+        store.Day = WithPlans(store.Day) with { UnlockedBy = null };
+        var screen = Render<RoomScreen>();
+        Assert.Empty(screen.FindAll("[data-testid=plans-to-read]"));
+
+        screen.Find("button[aria-label='Plan for Toddler 1']").Click();
+
+        Assert.Single(screen.FindAll("[data-testid=plan-panel]"));
+        Assert.Empty(screen.FindAll("[data-testid=plan-panel-reads], [data-testid=plan-panel-read]"));
+    }
+
+    [Fact]
+    public void AnOuting_SaysWhatGoesAlong_FromThePlansOfTheChildrenWhoGo()
+    {
+        store.Day = WithPlans(WithOutings(store.Day));
+        var screen = Render<RoomScreen>();
+        screen.Find("[data-testid=outings-button]").Click();
+
+        // Both go to the library, but the asthma plan says nothing about medication or outings. At the playground neither goes.
+        Assert.Equal(
+            ["Toddler 1", "EpiPen Jr, in the red bag by the door", "The red bag comes along"],
+            Assert.Single(screen.FindAll("[data-testid=outing-plans] li")).Children.Select(e => e.TextContent));
+    }
+
+    [Fact]
+    public void InFrench_ThePlanReadsInFrench()
+    {
+        store.Day = WithPlans(WithOutings(store.Day));
+        var (texts, parts, outing) = Alaga.Web.Localization.Languages.In("fr", () =>
+        {
+            var screen = Render<RoomScreen>();
+            screen.Find("[data-testid=outings-button]").Click();
+            var takes = screen.Find("[data-testid=outing] h5.takes").TextContent;
+            screen.Find("[data-testid=plan-button]").Click();
+            return (screen.FindAll("[data-testid=plans-to-read] span, [data-testid=plan-button], [data-testid=plan-panel] h4, [data-testid=plan-panel-expiring], [data-testid=plan-panel-standing], [data-testid=plan-panel-reads]").Select(e => e.TextContent).ToList(),
+                PartsOfPlan(screen).Select(p => p.Split(": ")[0]).ToList(), takes);
+        });
+
+        Assert.Equal(
+            [
+                "Grace Mensah n'a pas lu le plan de :", "Plan", "Plan pour Toddler 1", "Le médicament expire le 20 décembre 2026 : demandez-en un nouveau au parent ou tuteur.",
+                "Accord donné : Ana Santos (Mother), dans l'application le 8 septembre 2026.", "Je suis Grace Mensah et j'ai lu ce plan", "Plan",
+            ],
+            texts);
+        Assert.Equal(
+            ["Allergie ou besoin médical", "Signes à surveiller", "Ce que fait le personnel", "Médicament", "Personnes qui peuvent l'avoir sur elles", "Personnes à appeler", "Prévention", "En cas d'évacuation ou de sortie"],
+            parts);
+        Assert.Equal("À emporter, selon les plans des enfants", outing);
+    }
+
     [Fact]
     public void StartingWithNoConnection_AndOnlyAnEarlierDaysCopy_TheScreenSaysTheEntriesAreKept_AndSendsThemLater()
     {
@@ -2066,6 +2249,19 @@ public class RoomScreenTests : BunitContext
             {
                 SavedNotices.Add(notice);
                 Day = Day with { Notices = [.. Day.Notices ?? [], notice with { RecordedAtUtc = Now(), RecordedBy = "Grace Mensah" }] };
+            }
+            return result;
+        }
+
+        /// <summary>How the next reading of a plan answers; null stores it for the person the screen named.</summary>
+        public Func<Guid, Task<ClassroomSaveResult>>? NextReading { get; set; }
+
+        public async Task<ClassroomSaveResult> ReadPlanAsync(Guid planId, Guid staffMemberId, CancellationToken cancellationToken = default)
+        {
+            var result = NextReading is null ? ClassroomSaveResult.Ok : await NextReading(planId);
+            if (result.Saved)
+            {
+                Day = Day with { Plans = Day.Plans!.Select(p => p.Id == planId ? p with { ReadBy = [.. p.ReadBy, staffMemberId] } : p).ToList() };
             }
             return result;
         }

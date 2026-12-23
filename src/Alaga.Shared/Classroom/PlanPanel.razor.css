@@ -1,0 +1,109 @@
+.plan {
+    flex-basis: 100%;
+    border: 2px solid #cf222e;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0;
+    background: #fff;
+}
+
+/* When the screen goes to it, it goes to the top, with as much of the plan below it as fits. */
+.plan h4 {
+    margin: 0 0 0.5rem;
+    font-size: 1.15rem;
+    scroll-margin: 1rem 0 calc(100vh - 4rem);
+}
+
+dl {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 0.4rem 1rem;
+    margin: 0.5rem 0;
+}
+
+dt {
+    font-weight: 600;
+    color: #57606a;
+}
+
+dd {
+    margin: 0;
+    white-space: pre-line;
+}
+
+/* What staff read while it happens. */
+.first dd {
+    font-size: 1.15rem;
+}
+
+/* One under the other on a phone. */
+@media (max-width: 40rem) {
+    dl {
+        display: block;
+    }
+
+    dd {
+        margin-bottom: 0.5rem;
+    }
+}
+
+.first .calls {
+    white-space: normal;
+}
+
+.people {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.phone {
+    margin-left: 0.5rem;
+    white-space: nowrap;
+}
+
+.warning {
+    margin: 0.25rem 0;
+    padding: 0.4rem 0.75rem;
+    border: 2px solid #d4a72c;
+    border-radius: 4px;
+    background: #fff8c5;
+    color: #6b4700;
+    font-weight: 600;
+}
+
+.warning.expired {
+    border-color: #cf222e;
+    background: #ffebe9;
+    color: #82071e;
+}
+
+button {
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-top: 0.75rem;
+}
+
+.read {
+    margin: 0;
+    color: #1a7f37;
+    font-weight: 600;
+}
+
+.muted {
+    margin: 0;
+    color: #57606a;
+}
+
+.error {
+    margin: 0.5rem 0 0;
+    color: #cf222e;
+}
