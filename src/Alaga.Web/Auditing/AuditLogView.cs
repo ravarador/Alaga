@@ -575,6 +575,18 @@ public static class AuditWords
                 ? (Words.Of("Outing ended: {0}", outingTitle), Value(changes, "EndedByName", "new") is { } endedBy ? [Words.Of("By: {0}", endedBy)] : [])
                 : (Words.Of("Families reminded about an outing: {0}", outingTitle), []);
         }
+        if (entityType == "CalendarDay")
+        {
+            return DescribeCalendarDay(action, changes, currentName);
+        }
+        if (entityType == "CalendarDayRoom")
+        {
+            // The name comes as "Toddlers|Closed on Friday, January 15, 2027: Staff training".
+            var (dayRoom, dayLine) = currentName?.Split('|', 2) is [var aboutRoom, var onDay] ? (aboutRoom, onDay) : (Words.Of("[audit thing] room"), currentName);
+            return (action == AuditAction.Deleted
+                ? Words.Of("Room taken off a day in the calendar: {0}", dayRoom)
+                : Words.Of("Room added to a day in the calendar: {0}", dayRoom), dayLine is null ? [] : [Words.Of("Day: {0}", dayLine)]);
+        }
         if (entityType is "OutingRoom" or "OutingConsent")
         {
             // The name comes as "Toddlers|Calgary Zoo, Tuesday, January 5", or with a child for the room.
@@ -1628,6 +1640,81 @@ public static class AuditWords
         return (isGivenBack ? Words.Of("Money given back: {0}", name) : Words.Of("Payment recorded: {0}", name), details);
     }
 
+    /// <summary>
+    /// A day in a centre's calendar (gaps in the plan, task 7): "Put in the calendar: Closed on Friday, January
+    /// 15, 2027: Staff training", what was changed about it, that families know, or that it was taken out.
+    /// <paramref name="current"/> is what it says now.
+    /// </summary>
+    private static (string Summary, IReadOnlyList<string> Details) DescribeCalendarDay(
+        AuditAction action, Dictionary<string, Dictionary<string, string?>> changes, string? current)
+    {
+        var what = current ?? Words.Of("a day no longer on file");
+        if (action == AuditAction.Added)
+        {
+            var added = new List<string>();
+            if (CalendarEntryIn(changes) is { } entry)
+            {
+                what = Alaga.Ratios.CalendarWords.Line(entry, DateOnly.MinValue);
+                if (entry.Note is { } note)
+                {
+                    added.Add(Words.Of("{0}: {1}", Words.Of("Good to know"), note));
+                }
+                if (entry.IsUnplanned)
+                {
+                    added.Add(Words.Of("Nobody saw it coming."));
+                }
+            }
+            return (Words.Of("Put in the calendar: {0}", what), added);
+        }
+        if (Value(changes, "RemovedAtUtc", "new") is not null)
+        {
+            return (Words.Of("Taken out of the calendar: {0}", what), Value(changes, "RemovedByName", "new") is { } removedBy ? [Words.Of("By: {0}", removedBy)] : []);
+        }
+        if (!changes.ContainsKey("ChangedAtUtc"))
+        {
+            return (Words.Of("Families know what the calendar says: {0}", what), []);
+        }
+        var details = new List<string>();
+        void Changed(string label, string field, Func<string, string> show)
+        {
+            if (changes.TryGetValue(field, out var values))
+            {
+                string Shown(string which) => values.GetValueOrDefault(which) is { Length: > 0 } value ? show(value) : Words.Of("[audit value] none");
+                details.Add(Words.Of("{0}: {1} → {2}", label, Shown("old"), Shown("new")));
+            }
+        }
+        static string Day(string value) => DateOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var day) ? Dates.Format(day, "dddd, MMMM d, yyyy") : value;
+        static string Time(string value) => TimeOnly.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var time) ? Dates.Format(time, "h:mm tt") : value;
+        Changed(Words.Of("Kind"), "Kind", value => Enum.TryParse<Alaga.Ratios.CalendarKind>(value, out var kind) ? Alaga.Ratios.CalendarWords.Kind(kind) : value);
+        // One day moved is one change, not two.
+        var moved = new[] { "old", "new" }.All(which => Value(changes, "FirstDay", which) is { } first && first == Value(changes, "LastDay", which));
+        Changed(moved ? Words.Of("Day") : Words.Of("First day"), "FirstDay", Day);
+        if (!moved)
+        {
+            Changed(Words.Of("Last day"), "LastDay", Day);
+        }
+        Changed(Words.Of("Starts at"), "StartsAt", Time);
+        Changed(Words.Of("Ends at"), "EndsAt", Time);
+        Changed(Words.Of("Name"), "Title", value => Words.Of(value));
+        Changed(Words.Of("Good to know"), "Note", value => value);
+        if (changes.ContainsKey("IsUnplanned"))
+        {
+            details.Add(Value(changes, "IsUnplanned", "new") == "true" ? Words.Of("Nobody saw it coming.") : Words.Of("It was planned."));
+        }
+        return (Words.Of("Changed in the calendar: {0}", what), details);
+    }
+
+    /// <summary>What a day in the calendar said when it was put in, or null when the entry doesn't say.</summary>
+    private static Alaga.Ratios.CalendarEntry? CalendarEntryIn(Dictionary<string, Dictionary<string, string?>> changes)
+    {
+        DateOnly? Day(string field) => DateOnly.TryParse(Value(changes, field, "new"), System.Globalization.CultureInfo.InvariantCulture, out var day) ? day : null;
+        TimeOnly? Time(string field) => TimeOnly.TryParse(Value(changes, field, "new"), System.Globalization.CultureInfo.InvariantCulture, out var time) ? time : null;
+        return Enum.TryParse<Alaga.Ratios.CalendarKind>(Value(changes, "Kind", "new"), out var kind) && Day("FirstDay") is { } first && Value(changes, "Title", "new") is { } title
+            ? new(Guid.Empty, kind, first, Day("LastDay") ?? first, title, Time("StartsAt"), Time("EndsAt"), Value(changes, "Note", "new"),
+                IsUnplanned: Value(changes, "IsUnplanned", "new") == "true")
+            : null;
+    }
+
     /// <summary>The centre id a change records, old or new, if it records one.</summary>
     public static Guid? CentreIn(string changesJson) => IdIn(changesJson, "CentreId");
 
@@ -2013,6 +2100,26 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 }
             }
         }
+        // A day in the calendar is named by what it says now; its rooms by the room, and by the day.
+        var calendarEntries = batch.Where(e => e.EntityType is "CalendarDay" or "CalendarDayRoom")
+            .Select(e => (e.EntityType, e.EntityId, Room: AuditWords.IdIn(e.Changes, "RoomId"),
+                Day: e.EntityType != "CalendarDay" ? AuditWords.IdIn(e.Changes, "CalendarDayId") : Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null))
+            .ToList();
+        var calendarDayIds = calendarEntries.Select(e => e.Day).OfType<Guid>().Distinct().ToList();
+        if (calendarDayIds.Count > 0)
+        {
+            var calendarLines = (await db.CalendarDays.Where(d => calendarDayIds.Contains(d.Id)).ToListAsync(cancellationToken))
+                .ToDictionary(d => d.Id, d => Alaga.Ratios.CalendarWords.Line(d.ToEntry(), DateOnly.MinValue));
+            var calendarRoomIds = calendarEntries.Select(e => e.Room).OfType<Guid>().Distinct().ToList();
+            var calendarRooms = await db.Rooms.Where(r => calendarRoomIds.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.Name, cancellationToken);
+            foreach (var (entityType, entityId, room, day) in calendarEntries)
+            {
+                if (day is { } key && calendarLines.TryGetValue(key, out var line))
+                {
+                    names[(entityType, entityId)] = room is { } one && calendarRooms.TryGetValue(one, out var roomName) ? $"{roomName}|{line}" : line;
+                }
+            }
+        }
         // A plan, what a parent agreed to and who read it are named by the plan's child, from the row.
         var planEntries = batch.Where(e => e.EntityType is "IndividualPlan" or "IndividualPlanAgreement" or "IndividualPlanReading")
             .Select(e => (e.EntityType, e.EntityId, Staff: AuditWords.IdIn(e.Changes, "StaffMemberId"),
@@ -2231,6 +2338,9 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "Outing" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Outings.Where(o => o.Id == id).Select(o => (Guid?)o.CentreId).SingleOrDefaultAsync(cancellationToken),
             "OutingRoom" => AuditWords.CentreIn(entry.Changes),
+            "CalendarDay" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.CalendarDays.Where(d => d.Id == id).Select(d => (Guid?)d.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "CalendarDayRoom" => AuditWords.CentreIn(entry.Changes),
             "OutingConsent" => await db.Outings.Where(o => o.Id == AuditWords.IdIn(entry.Changes, "OutingId"))
                 .Select(o => (Guid?)o.CentreId).SingleOrDefaultAsync(cancellationToken),
             "IndividualPlan" => await db.IndividualPlans.Where(p => p.Id == id).Select(p => (Guid?)p.Child.CentreId).SingleOrDefaultAsync(cancellationToken),

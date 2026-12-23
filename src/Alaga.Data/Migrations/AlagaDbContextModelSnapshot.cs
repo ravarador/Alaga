@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223075135_IndividualPlans";
+    public override string LastMigrationId => "20261223090531_CentreCalendar";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -490,6 +490,130 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.CalendarDay", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("ChangedAtUtc")
+                    .IsConcurrencyToken()
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("ChangedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CreatedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<TimeOnly?>("EndsAt")
+                    .HasColumnType("time");
+
+                b.Property<DateOnly>("FirstDay")
+                    .HasColumnType("date");
+
+                b.Property<bool>("IsUnplanned")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<DateOnly>("LastDay")
+                    .HasColumnType("date");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("RemovedAtUtc")
+                    .IsConcurrencyToken()
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RemovedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<TimeOnly?>("StartsAt")
+                    .HasColumnType("time");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("ToldAs")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTimeOffset?>("ToldAtUtc")
+                    .IsConcurrencyToken()
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "LastDay");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("CalendarDays", t =>
+                    {
+                        t.HasCheckConstraint("CK_CalendarDays_Changed", "([ChangedAtUtc] IS NULL AND [ChangedByName] IS NULL) OR ([ChangedAtUtc] IS NOT NULL AND [ChangedByName] IS NOT NULL AND LEN([ChangedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_CalendarDays_CreatedByName", "LEN([CreatedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_CalendarDays_Days", "[LastDay] >= [FirstDay]");
+
+                        t.HasCheckConstraint("CK_CalendarDays_Removed", "([RemovedAtUtc] IS NULL AND [RemovedByName] IS NULL) OR ([RemovedAtUtc] IS NOT NULL AND [RemovedByName] IS NOT NULL AND LEN([RemovedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_CalendarDays_Shape", "([Kind] = 'Closed' AND [StartsAt] IS NULL AND [EndsAt] IS NULL) OR ([Kind] = 'ClosesEarly' AND [StartsAt] IS NULL AND [EndsAt] IS NOT NULL) OR ([Kind] = 'NoSchool' AND [StartsAt] IS NULL AND [EndsAt] IS NULL AND [IsUnplanned] = 0) OR ([Kind] = 'Event' AND ([EndsAt] IS NULL OR ([StartsAt] IS NOT NULL AND [EndsAt] > [StartsAt])) AND [IsUnplanned] = 0)");
+
+                        t.HasCheckConstraint("CK_CalendarDays_Words", "LEN([Title]) > 0 AND ([Note] IS NULL OR LEN([Note]) > 0)");
+                    });
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.CalendarDayRoom", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CalendarDayId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("RoomId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CalendarDayId", "RoomId")
+                    .IsUnique();
+
+                b.HasIndex("CentreId", "CalendarDayId");
+
+                b.HasIndex("CentreId", "RoomId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("CalendarDayRooms");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Centre", b =>
@@ -6275,6 +6399,52 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict);
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.CalendarDay", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.CalendarDayRoom", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.CalendarDay", null)
+                    .WithMany("Rooms")
+                    .HasForeignKey("CentreId", "CalendarDayId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Room", null)
+                    .WithMany()
+                    .HasForeignKey("CentreId", "RoomId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.Centre", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", "Organisation")
@@ -8065,6 +8235,11 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Alaga.Data.Entities.Announcement", b =>
             {
                 b.Navigation("Recipients");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.CalendarDay", b =>
+            {
+                b.Navigation("Rooms");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Centre", b =>

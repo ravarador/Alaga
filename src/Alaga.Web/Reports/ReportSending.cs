@@ -140,7 +140,7 @@ public static class ReportSending
         (await db.ChildContacts.AsNoTracking()
             .Where(l => childIds.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
                 && l.Contact.Email != null && l.Contact.Email != "")
-            .Where(l => kind == FamilyNews.SupplyAlert || kind == FamilyNews.Incident || kind == FamilyNews.Outing || kind == FamilyNews.IndividualPlan
+            .Where(l => kind == FamilyNews.SupplyAlert || kind == FamilyNews.Incident || kind == FamilyNews.Outing || kind == FamilyNews.IndividualPlan || kind == FamilyNews.Closing
                 || (kind == FamilyNews.DailyReport && !l.Contact.ReportEmailsOff)
                 || (kind == FamilyNews.Message && !l.Contact.MessageEmailsOff)
                 || (kind == FamilyNews.Announcement && !l.Contact.AnnouncementEmailsOff)
@@ -209,4 +209,7 @@ public enum FamilyNews
 
     /// <summary>Always sent: a child's plan for a severe allergy or a medical need to read and agree to, or that it ended (gaps in the plan, task 6).</summary>
     IndividualPlan,
+
+    /// <summary>Always sent: a day the centre is closed or closes early, or the schools are, or that it isn't so after all (gaps in the plan, task 7).</summary>
+    Closing,
 }

@@ -32,9 +32,10 @@ public enum RegistrationBand
 /// <param name="GoesBy">What the centre calls them, when that is something else.</param>
 /// <param name="FirstDay">Their first day at this centre, if it is known.</param>
 /// <param name="LastDay">Their last day here, for a child who has moved to another centre or whose last day was recorded with their billing.</param>
+/// <param name="RoomId">Their room that month, for the days it was closed.</param>
 public sealed record ClaimChildFacts(
     Guid Id, string Name, string? GoesBy, DateOnly DateOfBirth, CareProgram? Program, DateOnly? FirstDay, DateOnly? LastDay,
-    IReadOnlyList<UsualWeekRow> Weeks);
+    IReadOnlyList<UsualWeekRow> Weeks, Guid? RoomId = null);
 
 /// <summary>A child's line on the claim.</summary>
 /// <param name="UsualMinutes">What their usual week makes of this month, where it says something about the grant; null where it doesn't.</param>
@@ -56,10 +57,10 @@ public sealed record ClaimChild(
 /// child registration records monthly" to avoid having to pay money back. A child away all month is
 /// claimed with "zero attendance hours".
 /// <para>
-/// Alaga works the expected hours out from the usual week. Two readings are Claude's, listed for Ravni: a
-/// general holiday isn't an expected day, as the centre is closed (where that decides the registration,
-/// the page says so and sends the director to the Claims Unit); and a day before the first usual week on
-/// file is taken to be like that week.
+/// Alaga works the expected hours out from the usual week. Two readings are Claude's, listed for Ravni:
+/// nobody is expected while the centre is closed, on a general holiday or by its own calendar (where that
+/// decides the registration, the page says so and sends the director to the Claims Unit); and a day before
+/// the first usual week on file is taken to be like that week.
 /// </para>
 /// </summary>
 public static class ClaimChildren
@@ -83,22 +84,35 @@ public static class ClaimChildren
     public static bool HasBands(CareProgram? program) => program == CareProgram.DayCare;
 
     /// <summary>The minutes a child's usual week makes from one day to another, both included, or null with no usual week on file.</summary>
-    /// <param name="withHolidays">Counts the general holidays like any other day.</param>
-    public static int? UsualMinutes(IReadOnlyList<UsualWeekRow> weeks, DateOnly from, DateOnly to, bool withHolidays = false)
+    /// <param name="closed">When the centre is closed (<see cref="ClosedTimes"/>); empty to count that time like any other.</param>
+    public static int? UsualMinutes(IReadOnlyList<UsualWeekRow> weeks, DateOnly from, DateOnly to, CentreCalendar closed, Guid? roomId = null)
     {
         ArgumentNullException.ThrowIfNull(weeks);
+        ArgumentNullException.ThrowIfNull(closed);
         if (weeks.Count == 0)
         {
             return null;
         }
-        var (earliest, holidays) = (Earliest(weeks), Holidays(from, to));
+        var earliest = Earliest(weeks);
         var total = 0;
         for (var day = from; day <= to; day = day.AddDays(1))
         {
-            total += !withHolidays && holidays.ContainsKey(day) ? 0 : MinutesOn(weeks, earliest, day);
+            total += MinutesOn(weeks, earliest, day, closed, roomId);
         }
         return total;
     }
+
+    /// <summary>
+    /// When the centre is closed from one day to another: the general holidays, and the closed days and early
+    /// closings in its calendar (gaps in the plan, task 7). A day without school isn't there: registered hours
+    /// may not go up "for regular planned school closures".
+    /// </summary>
+    /// <param name="calendar">The centre's calendar, or null for the general holidays alone.</param>
+    /// <param name="alsoUnplanned">With the closings nobody saw coming, which the hours expected beforehand don't know of.</param>
+    public static CentreCalendar ClosedTimes(CentreCalendar? calendar, DateOnly from, DateOnly to, bool alsoUnplanned = false) => new(
+        Holidays(from, to).Select(h => new CalendarEntry(Guid.Empty, CalendarKind.Closed, h.Key, h.Key, h.Value))
+            .Concat((calendar ?? CentreCalendar.Empty).Entries
+                .Where(e => e.Kind is CalendarKind.Closed or CalendarKind.ClosesEarly && (alsoUnplanned || !e.IsUnplanned))));
 
     /// <summary>The general holidays from one day to another, with their names.</summary>
     public static IReadOnlyDictionary<DateOnly, string> Holidays(DateOnly from, DateOnly to) =>
@@ -108,23 +122,26 @@ public static class ClaimChildren
     /// The days from one to another that a child's family said they were away, of those they would have come:
     /// absent on these, although nobody at the centre marked them so (gaps in the plan, task 2).
     /// </summary>
-    public static IEnumerable<DateOnly> AwayDays(IReadOnlyCollection<AttendanceNoticeRecord> notices, IReadOnlyList<UsualWeekRow> weeks, DateOnly from, DateOnly to)
+    public static IEnumerable<DateOnly> AwayDays(
+        IReadOnlyCollection<AttendanceNoticeRecord> notices, IReadOnlyList<UsualWeekRow> weeks, DateOnly from, DateOnly to,
+        CentreCalendar? calendar = null, Guid? roomId = null)
     {
         ArgumentNullException.ThrowIfNull(weeks);
         if (weeks.Count == 0)
         {
             return [];
         }
-        var (earliest, holidays) = (Earliest(weeks), Holidays(from, to));
-        return AttendanceNoticeRules.AwayDays(notices, from, to).Where(day => !holidays.ContainsKey(day) && MinutesOn(weeks, earliest, day) > 0);
+        var (earliest, closed) = (Earliest(weeks), ClosedTimes(calendar, from, to, alsoUnplanned: true));
+        return AttendanceNoticeRules.AwayDays(notices, from, to).Where(day => MinutesOn(weeks, earliest, day, closed, roomId) > 0);
     }
 
     /// <summary>A child's line.</summary>
     /// <param name="stays">The child's own, of this month.</param>
     /// <param name="absences">The days of this month they were marked absent, or their family said they were away.</param>
+    /// <param name="calendar">The centre's calendar, for this month and the one before.</param>
     public static ClaimChild Line(
         ClaimChildFacts child, IReadOnlyCollection<ChildStay> stays, IReadOnlySet<DateOnly> absences, IReadOnlyList<ClaimAdjustment> byHand,
-        DateOnly month, DateOnly today, TimeZoneInfo zone)
+        DateOnly month, DateOnly today, TimeZoneInfo zone, CentreCalendar? calendar = null)
     {
         ArgumentNullException.ThrowIfNull(child);
         ArgumentNullException.ThrowIfNull(stays);
@@ -134,8 +151,8 @@ public static class ClaimChildren
             .ToList();
         var line = new ClaimChild(child.Id, child.Name, child.GoesBy, child.DateOfBirth, child.Program, null, days, byHand, []);
         var (from, to) = Here(child, month);
-        var usual = HasBands(child.Program) && from <= to ? UsualMinutes(child.Weeks, from, to) : null;
-        return line with { UsualMinutes = usual, Notes = Notes(child, line, usual, absences, month, today) };
+        var usual = HasBands(child.Program) && from <= to ? UsualMinutes(child.Weeks, from, to, ClosedTimes(calendar, from, to), child.RoomId) : null;
+        return line with { UsualMinutes = usual, Notes = Notes(child, line, usual, absences, month, today, calendar) };
     }
 
     private static ClaimDay Day(DateOnly day, IReadOnlyList<ChildStay> stays, TimeZoneInfo zone)
@@ -177,7 +194,7 @@ public static class ClaimChildren
     }
 
     private static List<ClaimNote> Notes(
-        ClaimChildFacts child, ClaimChild line, int? usual, IReadOnlySet<DateOnly> absences, DateOnly month, DateOnly today)
+        ClaimChildFacts child, ClaimChild line, int? usual, IReadOnlySet<DateOnly> absences, DateOnly month, DateOnly today, CentreCalendar? calendar)
     {
         var notes = new List<ClaimNote>();
         var isOver = today >= ClaimCalendar.OpensOn(month);
@@ -199,28 +216,36 @@ public static class ClaimChildren
         var (here, until) = Here(child, month);
         var (cameFrom, cameTo) = Here(child, month.AddMonths(-1));
         var isPart = here > month || until < ClaimCalendar.LastDayOf(month);
-        if (UsualMinutes(child.Weeks, here, until, withHolidays: true) is { } withHolidays && BandOf(withHolidays) != band)
+        var closed = ClosedTimes(calendar, month.AddMonths(-1), ClaimCalendar.LastDayOf(month));
+        if (UsualMinutes(child.Weeks, here, until, CentreCalendar.Empty) is { } allTheTime && BandOf(allTheTime) != band)
         {
-            notes.Add(new(Words.Of("Their usual hours come to {0} without the general holidays and {1} with them. Ask the Child Care Claims Unit at {2} whether to register them for {3} or {4}.",
-                ClaimCalendar.Hours(expected), ClaimCalendar.Hours(withHolidays), ClaimCalendar.ClaimsUnitPhone, Describe(band), Describe(BandOf(withHolidays))), ToCheck: true));
+            notes.Add(new(Words.Of("Their usual hours come to {0} without the time the centre is closed, general holidays included, and {1} with it. Ask the Child Care Claims Unit at {2} whether to register them for {3} or {4}.",
+                ClaimCalendar.Hours(expected), ClaimCalendar.Hours(allTheTime), ClaimCalendar.ClaimsUnitPhone, Describe(band), Describe(BandOf(allTheTime))), ToCheck: true));
         }
-        else if (isPart && BandOf(UsualMinutes(child.Weeks, month, ClaimCalendar.LastDayOf(month)) ?? 0) != band)
+        else if (isPart && BandOf(UsualMinutes(child.Weeks, month, ClaimCalendar.LastDayOf(month), closed, child.RoomId) ?? 0) != band)
         {
             notes.Add(new(here > month
                 ? Words.Of("Started on {0}: for this month, register them for {1}.", ClaimCalendar.Day(here), Describe(band))
                 : Words.Of("Left on {0}: for this month, register them for {1}.", ClaimCalendar.Day(until), Describe(band)), ToCheck: true));
         }
-        else if (!isPart && cameFrom <= cameTo && UsualMinutes(child.Weeks, cameFrom, cameTo) is { } last && BandOf(last) != band)
+        else if (!isPart && cameFrom <= cameTo && UsualMinutes(child.Weeks, cameFrom, cameTo, closed, child.RoomId) is { } last && BandOf(last) != band)
         {
             notes.Add(new(Words.Of("Their usual hours come to {0} this month and {1} the month before: change their registration to {2}.",
                 ClaimCalendar.Hours(expected), ClaimCalendar.Hours(last), Describe(band)), ToCheck: true));
         }
         if (isOver)
         {
-            // Days off sick or on vacation don't change the registration, so a day marked absent counts as usual here.
-            var earliest = Earliest(child.Weeks);
-            var away = line.Days.Where(d => d.Minutes == 0 && absences.Contains(d.Day)).Sum(d => MinutesOn(child.Weeks, earliest, d.Day));
-            if (BandOf(line.AttendedMinutes + away) < band)
+            // Days off sick or on vacation don't change the registration, so a day marked absent counts as usual
+            // here, and so does the time the centre had to close without anyone seeing it coming.
+            var (earliest, asItWas) = (Earliest(child.Weeks), ClosedTimes(calendar, here, until, alsoUnplanned: true));
+            var absent = line.Days.Where(d => d.Minutes == 0 && absences.Contains(d.Day)).Select(d => d.Day).ToHashSet();
+            var explained = 0;
+            for (var day = here; day <= until; day = day.AddDays(1))
+            {
+                var usually = MinutesOn(child.Weeks, earliest, day, closed, child.RoomId);
+                explained += absent.Contains(day) ? usually : usually - MinutesOn(child.Weeks, earliest, day, asItWas, child.RoomId);
+            }
+            if (BandOf(line.AttendedMinutes + explained) < band)
             {
                 notes.Add(new(Words.Of("Came {0}, less than their usual {1}, and the days marked absent don't explain it. If this is their new routine, change their usual week and their registration.",
                     ClaimCalendar.Hours(line.AttendedMinutes), ClaimCalendar.Hours(expected)), ToCheck: true));
@@ -237,6 +262,6 @@ public static class ClaimChildren
     /// <summary>The first usual week on file, which a day before it is taken to be like.</summary>
     private static UsualWeekRow Earliest(IReadOnlyList<UsualWeekRow> weeks) => weeks.OrderBy(w => w.StartsOn).ThenByDescending(w => w.RecordedAtUtc).First();
 
-    private static int MinutesOn(IReadOnlyList<UsualWeekRow> weeks, UsualWeekRow earliest, DateOnly day) =>
-        (UsualWeekRules.InForce(weeks, day) ?? earliest).On(day.DayOfWeek) is { } times ? times.Visits.Sum(v => (int)(v.Until - v.From).TotalMinutes) : 0;
+    private static int MinutesOn(IReadOnlyList<UsualWeekRow> weeks, UsualWeekRow earliest, DateOnly day, CentreCalendar closed, Guid? roomId) =>
+        UsualWeekRules.On(UsualWeekRules.InForce(weeks, day) ?? earliest, day, closed, roomId)?.Visits.Sum(v => (int)(v.Until - v.From).TotalMinutes) ?? 0;
 }

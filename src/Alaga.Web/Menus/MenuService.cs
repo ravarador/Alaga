@@ -1,6 +1,7 @@
 using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Classroom;
 using Alaga.Web.Identity;
 using Alaga.Web.Setup;
@@ -14,7 +15,9 @@ namespace Alaga.Web.Menus;
 public sealed record MenuCentre(Guid Id, string Name, DateOnly Today);
 
 /// <summary>A centre's menu for one week, Monday to Sunday: a cell for every day and meal.</summary>
-public sealed record MenuWeek(Guid CentreId, DateOnly Monday, IReadOnlyList<MenuCell> Cells)
+/// <param name="Calendar">The week's closed days and events (gaps in the plan, task 7), with the centre's <paramref name="Rooms"/> to name.</param>
+public sealed record MenuWeek(
+    Guid CentreId, DateOnly Monday, IReadOnlyList<MenuCell> Cells, CentreCalendar Calendar, IReadOnlyList<(Guid Id, string Name)> Rooms)
 {
     public string? Food(DateOnly date, MealKind meal) => Cells.FirstOrDefault(c => c.Date == date && c.Meal == meal)?.Food;
 }
@@ -51,10 +54,11 @@ public sealed class MenuService(
         var items = await db.MenuItems.AsNoTracking()
             .Where(m => m.CentreId == centreId && m.Date >= monday && m.Date <= sunday)
             .ToListAsync(cancellationToken);
-        return new MenuWeek(centreId, monday, items
-            .OrderBy(m => m.Date).ThenBy(m => m.Meal)
-            .Select(m => new MenuCell(m.Date, m.Meal, m.Food))
-            .ToList());
+        var rooms = await db.Rooms.AsNoTracking().Where(r => r.CentreId == centreId).OrderBy(r => r.Name).Select(r => new { r.Id, r.Name }).ToListAsync(cancellationToken);
+        return new MenuWeek(
+            centreId, monday,
+            items.OrderBy(m => m.Date).ThenBy(m => m.Meal).Select(m => new MenuCell(m.Date, m.Meal, m.Food)).ToList(),
+            await CalendarService.OfAsync(db, centreId, monday, sunday, cancellationToken), rooms.Select(r => (r.Id, r.Name)).ToList());
     }
 
     /// <summary>

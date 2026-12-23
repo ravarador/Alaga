@@ -165,7 +165,7 @@ public static class FamilyPushing
     private static WebPushUrgency UrgencyOf(FamilyNews kind) => kind switch
     {
         FamilyNews.Message or FamilyNews.Incident or FamilyNews.SupplyAlert or FamilyNews.Pickup or FamilyNews.Outing
-            or FamilyNews.IndividualPlan => WebPushUrgency.High,
+            or FamilyNews.IndividualPlan or FamilyNews.Closing => WebPushUrgency.High,
         _ => WebPushUrgency.Normal,
     };
 

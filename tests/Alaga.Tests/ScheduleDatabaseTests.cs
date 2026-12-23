@@ -108,13 +108,14 @@ public class ScheduleDatabaseTests(AspireAppFixture fixture)
         // Grace's Tuesday the week after is planned already.
         Assert.Empty(await director.AddAsync(place.Centre.Id, Shift(place.Grace, after.AddDays(1), place.Bees, "10:00", "18:00")));
 
-        Assert.Equal(4, await director.CopyWeekBeforeAsync(place.Centre.Id, after));
+        var copied = await director.CopyWeekBeforeAsync(place.Centre.Id, after);
+        Assert.Equal((4, 0), (copied!.Count, copied.ClosedDays.Count));
         var week = await director.WeekAsync(place.Centre.Id, after);
         Assert.Equal(5, week!.Staff.Single(s => s.FullName == "Grace Mensah").Shifts.Count);
         Assert.Equal("Busy Bees, 10:00 AM to 6:00 PM, 30 min break", week.Staff.Single(s => s.FullName == "Grace Mensah").Shifts[1].Text);
         // Sam has left by then.
         Assert.DoesNotContain(week.Staff, s => s.FullName == "Sam Rivera");
-        Assert.Equal(0, await director.CopyWeekBeforeAsync(place.Centre.Id, after));
+        Assert.Equal(0, (await director.CopyWeekBeforeAsync(place.Centre.Id, after))!.Count);
 
         // A shift whose day has passed can't be removed.
         Guid passed;

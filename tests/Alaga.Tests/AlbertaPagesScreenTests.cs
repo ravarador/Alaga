@@ -140,6 +140,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/children/{ChildId:guid}/plan", Visitor.Owner, $"/app/children/{calgary.ChildId}/plan", "Auto-injector", new Press("[data-testid=plan-form]", "Change the plan")),
         new("/app/observations", Visitor.Owner, Shows: "Ava"),
         new("/app/planner", Visitor.Owner, Shows: "Ramps and cars"),
+        new("/app/calendar", Visitor.Owner, Shows: "Furnace repair",
+            Presses: new Press("[data-testid=calendar-coming] [data-testid=calendar-form]", "Change {0}", Languages.In(language, () => CalendarWords.Line(Repair, Today)))),
         new("/app/outings", Visitor.Owner, Shows: "Public library"),
         new("/app/outings/{OutingId:guid}", Visitor.Owner, $"/app/outings/{calgary.OutingId}", "Ava Lind", new Press("[data-testid=outing-form]", "Change it")),
         new("/app/staff", Visitor.Owner, Shows: "Dana Fox", Presses: new Press("#staff-eighteen", "Change {0}", "Ann Low")),
@@ -178,6 +180,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/door/{Code}", Visitor.Parent, $"/door/{DoorCodes.At(calgary.DoorKey, DateTimeOffset.UtcNow)}", "Ava Lind"),
         new("/door", Visitor.Parent, Shows: "K7QM-4TZD"),
         new("/app/family", Visitor.Parent, Shows: "Ava Lind"),
+        new("/app/family/calendar", Visitor.Parent, Shows: "Furnace repair"),
         new("/app/family/documents", Visitor.Parent, Shows: "Family handbook"),
         new("/app/family/email", Visitor.Parent),
         new("/app/family/menu", Visitor.Parent, Shows: "Lentil soup"),
@@ -207,6 +210,9 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     ];
 
     private static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Alberta).DateTime);
+
+    /// <summary>A day the centre closes early, three weeks ahead, so that nothing else here is on it.</summary>
+    private static CalendarEntry Repair => new(Guid.Empty, CalendarKind.ClosesEarly, Today.AddDays(21), Today.AddDays(21), "Furnace repair", EndsAt: new(13, 0));
 
     /// <summary>The routes of every page, with whether each turns interactive or is made on the server alone.</summary>
     private static Dictionary<string, bool> PagesOfTheApp() =>
@@ -546,6 +552,16 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         {
             Add(new PlannedActivity { RoomId = bears.Id, Day = day, Title = "Ramps and cars", Description = "Blocks and ramps", Foundations = LearningFoundation.PlayAndPlayfulness, PlannedAtUtc = now, PlannedByName = "Ann Low" });
         }
+
+        // The calendar: an event today, the repair, and a storm in the month the claim opens on.
+        CalendarDay InCalendar(CalendarEntry entry) => Add(new CalendarDay
+        {
+            Kind = entry.Kind, FirstDay = entry.FirstDay, LastDay = entry.LastDay, Title = entry.Title, StartsAt = entry.StartsAt, EndsAt = entry.EndsAt, Note = entry.Note,
+            IsUnplanned = entry.IsUnplanned, CreatedAtUtc = now, CreatedByName = "Dana Fox",
+        });
+        InCalendar(new(Guid.Empty, CalendarKind.Event, today, today, "Class photos", new(9, 0), Note: "Siblings are welcome"));
+        InCalendar(Repair).Tell(now);
+        InCalendar(new(Guid.Empty, CalendarKind.Closed, new(yesterday.Year, yesterday.Month, 1), new(yesterday.Year, yesterday.Month, 1), "Snowstorm", IsUnplanned: true));
 
         // An outing in three days, which one family of the ten answered.
         var library = Add(new Outing

@@ -79,19 +79,26 @@ public sealed record FamilyMoment(
 /// What was said about today's coming and going that still counts, by either guardian or to the staff, and
 /// the times the centre called and nobody answered (gaps in the plan, task 2).
 /// </param>
+/// <param name="Calendar">What the centre's calendar has today for the child's room (gaps in the plan, task 7).</param>
 public sealed record FamilyToday(
     Guid ChildId, Guid CentreId, DateOnly Date, TimeZoneInfo TimeZone,
     FamilyTodayStatus Status, DateTimeOffset? SinceUtc, IReadOnlyList<FamilyMoment> Moments, LeavingFor? LeftFor = null,
-    IReadOnlyList<AttendanceNoticeRecord>? Said = null)
+    IReadOnlyList<AttendanceNoticeRecord>? Said = null, IReadOnlyList<CalendarEntry>? Calendar = null)
 {
     /// <summary>
     /// Tells two states of the day apart: the same as long as the page would show the same. A
     /// photo's link isn't part of it, since each load makes a new one.
     /// </summary>
-    public string Version { get; } = VersionOf(CentreId, Date, Status, SinceUtc, Moments, Said ?? []);
+    public string Version { get; } = VersionOf(CentreId, Date, Status, SinceUtc, Moments, Said ?? [], Calendar ?? []);
 
-    /// <summary>That the child doesn't come, as their family said, when that is so.</summary>
-    public AttendanceNoticeRecord? Away => Status == FamilyTodayStatus.NotIn ? Said?.FirstOrDefault(n => n.Kind == AttendanceNoticeKind.Away) : null;
+    /// <summary>Why the child's room is closed today, when that is why they aren't there.</summary>
+    public CalendarEntry? Closing => Status == FamilyTodayStatus.NotIn ? Calendar?.FirstOrDefault(e => e.Kind == CalendarKind.Closed) : null;
+
+    /// <summary>What else the calendar has for today, a line each: without what <see cref="StatusText"/> says already.</summary>
+    public IReadOnlyList<string> CalendarLines => [.. (Calendar ?? []).Where(e => e != Closing).Select(CalendarWords.Today)];
+
+    /// <summary>That the child doesn't come, as their family said, when that is so and the centre is open.</summary>
+    public AttendanceNoticeRecord? Away => Status == FamilyTodayStatus.NotIn && Closing is null ? Said?.FirstOrDefault(n => n.Kind == AttendanceNoticeKind.Away) : null;
 
     /// <summary>What was said, a line each, and by whom: without what <see cref="StatusText"/> says already.</summary>
     public IReadOnlyList<(string? What, string Who)> SaidLines =>
@@ -104,6 +111,7 @@ public sealed record FamilyToday(
         FamilyTodayStatus.Left when LeftFor is not null => LeavingWords.LeftAt(LeftFor, ReportWords.Time(SinceUtc!.Value, TimeZone)),
         FamilyTodayStatus.Left => Words.Of("Left the centre at {0}", ReportWords.Time(SinceUtc!.Value, TimeZone)),
         FamilyTodayStatus.Absent => Words.Of("Marked absent today"),
+        _ when Closing is { } closing => CalendarWords.Today(closing),
         _ when Away is { } away => NoticeWords.Today(away, Date),
         _ => Words.Of("Not checked in today"),
     };
@@ -112,10 +120,11 @@ public sealed record FamilyToday(
     /// <param name="entries">The day's report entries for the child, with every correction, as stored.</param>
     /// <param name="photos">The day's photos of the child that their family may see.</param>
     /// <param name="notices">What was said about the child's day, with what no longer stands.</param>
+    /// <param name="calendar">What the centre's calendar has that day for the child's room.</param>
     public static FamilyToday Of(
         Guid childId, Guid centreId, DateOnly date, TimeZoneInfo zone,
         IEnumerable<AttendanceRecord> attendance, IEnumerable<ReportEntryRecord> entries, IEnumerable<FamilyDose> doses, IEnumerable<FamilyPhoto> photos,
-        IEnumerable<AttendanceNoticeRecord>? notices = null)
+        IEnumerable<AttendanceNoticeRecord>? notices = null, IEnumerable<CalendarEntry>? calendar = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         ArgumentNullException.ThrowIfNull(attendance);
@@ -155,7 +164,8 @@ public sealed record FamilyToday(
         ordered.Reverse();
         leftFor = status == FamilyTodayStatus.Left ? leftFor : null;
         return new FamilyToday(
-            childId, centreId, date, zone, status, since, ordered, leftFor, StillCounts(DayNotices.On(notices ?? [], date), status, since, leftFor, zone));
+            childId, centreId, date, zone, status, since, ordered, leftFor, StillCounts(DayNotices.On(notices ?? [], date), status, since, leftFor, zone),
+            [.. calendar ?? []]);
     }
 
     /// <summary>
@@ -179,11 +189,13 @@ public sealed record FamilyToday(
     }
 
     private static string VersionOf(
-        Guid centreId, DateOnly date, FamilyTodayStatus status, DateTimeOffset? since, IReadOnlyList<FamilyMoment> moments, IReadOnlyList<AttendanceNoticeRecord> said)
+        Guid centreId, DateOnly date, FamilyTodayStatus status, DateTimeOffset? since, IReadOnlyList<FamilyMoment> moments, IReadOnlyList<AttendanceNoticeRecord> said,
+        IReadOnlyList<CalendarEntry> calendar)
     {
         var shown = string.Join('\n', [
             centreId.ToString("N"), date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), status.ToString(),
-            since?.UtcTicks.ToString(CultureInfo.InvariantCulture) ?? "", .. moments.Select(m => m.Key), .. said.Select(n => $"n-{n.Id:N}")]);
+            since?.UtcTicks.ToString(CultureInfo.InvariantCulture) ?? "", .. moments.Select(m => m.Key), .. said.Select(n => $"n-{n.Id:N}"),
+            .. calendar.Select(e => $"c-{e.Id:N}-{e.Kind}-{e.StartsAt?.Ticks}-{e.EndsAt?.Ticks}-{e.Title}")]);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(shown)))[..16];
     }
 }

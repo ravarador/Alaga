@@ -162,14 +162,58 @@ public class MonthlyClaimRulesTests
     {
         // November 2026 has 21 weekdays; one is Remembrance Day.
         var week = Week(new(8, 0), new(16, 0));
-        Assert.Equal(20 * 480, ClaimChildren.UsualMinutes([week], November, November.AddDays(29)));
-        Assert.Equal(21 * 480, ClaimChildren.UsualMinutes([week], November, November.AddDays(29), withHolidays: true));
-        Assert.Null(ClaimChildren.UsualMinutes([], November, November.AddDays(29)));
+        Assert.Equal(20 * 480, UsualMinutes(week));
+        Assert.Equal(21 * 480, ClaimChildren.UsualMinutes([week], November, November.AddDays(29), CentreCalendar.Empty));
+        Assert.Null(UsualMinutes());
         // A week recorded later stands for the days before it too, as nothing older is on file.
-        Assert.Equal(20 * 480, ClaimChildren.UsualMinutes([week with { StartsOn = new(2026, 11, 16) }], November, November.AddDays(29)));
+        Assert.Equal(20 * 480, UsualMinutes(week with { StartsOn = new(2026, 11, 16) }));
         // Two visits a day count without the time between them (task 19).
         var twice = week with { Days = [.. week.Days.Select(d => d with { Leaves = new(9, 0), Returns = new(15, 30), LeavesAgain = new(17, 0) })] };
-        Assert.Equal(20 * 150, ClaimChildren.UsualMinutes([twice], November, November.AddDays(29)));
+        Assert.Equal(20 * 150, UsualMinutes(twice));
+    }
+
+    private static int? UsualMinutes(params UsualWeekRow[] weeks) =>
+        ClaimChildren.UsualMinutes(weeks, November, November.AddDays(29), ClaimChildren.ClosedTimes(null, November, November.AddDays(29)));
+
+    /// <summary>A day in the centre's calendar, for the whole centre or for one room.</summary>
+    private static CalendarEntry Entry(CalendarKind kind, DateOnly day, string title, TimeOnly? endsAt = null, Guid? room = null, bool isUnplanned = false) =>
+        new(Guid.NewGuid(), kind, day, day, title, EndsAt: endsAt, RoomIds: room is { } id ? [id] : null, IsUnplanned: isUnplanned);
+
+    [Fact]
+    public void UsualHours_LeaveOutTheTimeTheCentrePlansToBeClosed_ButNotAnUnexpectedClosingOrADayWithoutSchool()
+    {
+        var week = Week(new(8, 0), new(16, 0));
+        int? With(params CalendarEntry[] entries) =>
+            ClaimChildren.UsualMinutes([week], November, November.AddDays(29), ClaimChildren.ClosedTimes(new(entries), November, November.AddDays(29)), Foxes);
+
+        Assert.Equal(20 * 480, With());
+        Assert.Equal(19 * 480, With(Entry(CalendarKind.Closed, new(2026, 11, 20), "Staff training")));
+        Assert.Equal(19 * 480, With(Entry(CalendarKind.Closed, new(2026, 11, 20), "Staff training", room: Foxes)));
+        Assert.Equal(20 * 480, With(Entry(CalendarKind.Closed, new(2026, 11, 20), "Staff training", room: Owls)));
+        // Closed on a holiday that is in both lists counts once.
+        Assert.Equal(20 * 480, With(Entry(CalendarKind.Closed, new(2026, 11, 11), "Remembrance Day")));
+        Assert.Equal((20 * 480) - 180, With(Entry(CalendarKind.ClosesEarly, new(2026, 11, 20), "Staff party", new(13, 0))));
+        Assert.Equal(20 * 480, With(Entry(CalendarKind.Closed, new(2026, 11, 20), "No heating", isUnplanned: true)));
+        Assert.Equal(20 * 480, With(Entry(CalendarKind.NoSchool, new(2026, 11, 20), "Professional development day")));
+    }
+
+    [Fact]
+    public void AnUnexpectedClosing_ExplainsTheHoursMissing()
+    {
+        // 5 hours a day: 100 hours in November's 20 days. Two weeks closed by a flood leave 50.
+        var facts = Facts(Week(new(8, 0), new(13, 0))) with { RoomId = Foxes };
+        var came = Weekdays().Take(10).ToList();
+        ClaimChild With(bool isUnplanned, Guid? room = null) => ClaimChildren.Line(facts, [.. Came(came, 8, 13).Stays], new HashSet<DateOnly>(), [], November, Dec10, Calgary,
+            new([.. Weekdays().Skip(10).Select(d => Entry(CalendarKind.Closed, d, "Flood", room: room, isUnplanned: isUnplanned))]));
+
+        Assert.Equal(6000, With(isUnplanned: true).UsualMinutes);
+        Assert.Empty(With(isUnplanned: true).Notes);
+        Assert.Contains("the days marked absent don't explain it", Assert.Single(With(isUnplanned: true, room: Owls).Notes).Text, StringComparison.Ordinal);
+        // Planned, the hours expected are lower to begin with, and the page says to ask.
+        var planned = With(isUnplanned: false);
+        Assert.Equal(3000, planned.UsualMinutes);
+        Assert.StartsWith("Their usual hours come to 50.00 h without the time the centre is closed, general holidays included, and 105.00 h with it.",
+            Assert.Single(planned.Notes).Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -213,7 +257,7 @@ public class MonthlyClaimRulesTests
     {
         // 4 h 48 min a day: 96 hours without Remembrance Day, 100.8 with it.
         var note = Assert.Single(Line(Facts(Week(new(8, 0), new(12, 48))), Came(Weekdays(), 8, 13)).Notes, n => n.Text.Contains("holidays", StringComparison.Ordinal));
-        Assert.Equal("Their usual hours come to 96.00 h without the general holidays and 100.80 h with them. Ask the Child Care Claims Unit at 1-855-638-6121 whether to register them for 50 to 99 hours or 100 hours or more.", note.Text);
+        Assert.Equal("Their usual hours come to 96.00 h without the time the centre is closed, general holidays included, and 100.80 h with it. Ask the Child Care Claims Unit at 1-855-638-6121 whether to register them for 50 to 99 hours or 100 hours or more.", note.Text);
     }
 
     [Fact]
@@ -300,6 +344,25 @@ public class MonthlyClaimRulesTests
         Assert.Equal(0, line.ChildcareMinutes);
         Assert.Equal([("No child was checked in that day: 3.00 h left out", true), ("General holiday (Remembrance Day): 8.00 h left out", false)],
             line.Days.Select(d => (Assert.Single(d.Notes).Text, d.Notes[0].ToCheck)));
+    }
+
+    [Fact]
+    public void ADayTheCalendarHasClosed_IsNothingToLookInto_AndAnEarlyClosingEndsTheDay()
+    {
+        var (training, party) = (new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 27));
+        var opening = Open with
+        {
+            DaysWithChildren = Open.DaysWithChildren.Where(d => d != training).ToHashSet(),
+            Calendar = new([Entry(CalendarKind.Closed, training, "Staff training"), Entry(CalendarKind.ClosesEarly, party, "Staff party", new(13, 0))]),
+        };
+        var line = Hours(Person(), [Shift(training, 9, 0, 15, 0), Shift(party, 8, 0, 16, 0)], [InRoom(party, 8, 0, 13, 0)], opening);
+        Assert.Equal([("Closed: Staff training: 6.00 h left out", false), ("Outside opening hours: 3.00 h left out", false)],
+            line.Days.Select(d => (Assert.Single(d.Notes).Text, d.Notes[0].ToCheck)));
+        Assert.Equal(300, line.ChildcareMinutes);
+        // Children were there after all: the hours count, as they would without the calendar.
+        Assert.Equal(360, Hours(Person(), [Shift(training, 9, 0, 15, 0)], [InRoom(training, 9, 0, 15, 0)], opening with { DaysWithChildren = Open.DaysWithChildren }).ChildcareMinutes);
+        // In a centre that never closes the early closing still does.
+        Assert.Equal(300, Hours(Person(), [Shift(party, 8, 0, 16, 0)], [InRoom(party, 8, 0, 13, 0)], opening with { IsOpen24Hours = true }).ChildcareMinutes);
     }
 
     [Fact]
@@ -535,7 +598,7 @@ public class MonthlyClaimRulesTests
         var days = Weekdays().Take(5).ToList();
         var child = Line(Facts(), Read(days.Select(d => ChildEvent(AttendanceKind.ChildCheckedIn, d, 8, 0, Foxes))));
         var educator = Hours(Person(), [Shift(Nov2, 8, 0, 16, 0)], []);
-        var sheet = new ClaimSheet(Guid.NewGuid(), "Prairie Sky", "America/Edmonton", November, Dec10, true, false, [child], [educator], [], []);
+        var sheet = new ClaimSheet(Guid.NewGuid(), "Prairie Sky", "America/Edmonton", November, Dec10, true, false, [child], [educator], [], [], [], false);
         var checks = MonthlyClaimRules.Checks(sheet);
         Assert.Equal(
         [

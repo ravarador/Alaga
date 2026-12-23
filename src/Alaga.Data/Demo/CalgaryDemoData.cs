@@ -281,6 +281,38 @@ public static class CalgaryDemoData
     public sealed record DemoConsent(Guid Id, CalgaryChild Child, bool MayGo, DateOnly SignedOn);
 
     /// <summary>
+    /// What the centre's calendar has (gaps in the plan, task 7): a potluck in two weeks or so, a Friday at
+    /// least three weeks ahead on which the centre is closed for training, and a Friday after it without
+    /// school, when the Homework Club's children come for the whole day. Nothing is today or next week, so the
+    /// demo's days stay as they are. The holidays aren't in it: the director adds them on the page.
+    /// </summary>
+    public static IReadOnlyList<CalendarEntry> Calendar(DateOnly today)
+    {
+        var potluck = OpenFrom(today.AddDays(14));
+        var training = OpenFriday(today.AddDays(21));
+        var noSchool = OpenFriday(training.AddDays(1));
+        return
+        [
+            new(DayId(13, potluck, 0, 0), CalendarKind.Event, potluck, potluck, "Family potluck", new(17, 0), new(18, 30), "Bring a dish to share, without nuts please."),
+            new(DayId(13, training, 1, 0), CalendarKind.Closed, training, training, "Staff training"),
+            new(DayId(13, noSchool, 2, 0), CalendarKind.NoSchool, noSchool, noSchool, "Professional development day", RoomIds: [HomeworkClub.Id]),
+        ];
+    }
+
+    /// <summary>The room a day in the calendar is about.</summary>
+    public static Guid CalendarRoomId(CalendarEntry entry) => DayId(14, entry.FirstDay, 0, 0);
+
+    /// <summary>The first open Friday on or after a day.</summary>
+    private static DateOnly OpenFriday(DateOnly day)
+    {
+        while (day.DayOfWeek != DayOfWeek.Friday || !IsOpen(day))
+        {
+            day = day.AddDays(1);
+        }
+        return day;
+    }
+
+    /// <summary>
     /// Anika's plan for her tree-nut allergy (gaps in the plan, task 6). Her mother signed it on paper, and
     /// everyone but Sophie, who is new, has read it. Her EpiPens expire in <see cref="AnikaMedicationDays"/>
     /// days, so the director is told to ask for new ones. What staff do follows the anaphylaxis emergency

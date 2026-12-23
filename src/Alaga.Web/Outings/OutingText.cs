@@ -6,11 +6,14 @@ namespace Alaga.Web.Outings;
 /// <summary>What the office's pages say about an outing (gaps in the plan, task 5).</summary>
 public static class OutingText
 {
-    public static string Asked(OutingSent sent) => Words.Of("Asked {0}, with {1}.", Families(sent), Emails(sent));
+    public static string Asked(OutingSent sent) => Words.Of("Asked {0}, with {1}.", Families(sent.Children), Emails(sent.Emails));
 
-    public static string Reminded(OutingSent sent) => Words.Of("Reminded {0}, with {1}.", Families(sent), Emails(sent));
+    public static string Reminded(OutingSent sent) => Words.Of("Reminded {0}, with {1}.", Families(sent.Children), Emails(sent.Emails));
 
-    public static string Told(OutingSent sent) => Words.Of("Told {0}, with {1}.", Families(sent), Emails(sent));
+    public static string Told(OutingSent sent) => Told(sent.Children, sent.Emails);
+
+    /// <summary>"Told 12 children's families, with 15 emails.", for the calendar too.</summary>
+    public static string Told(int children, int emails) => Words.Of("Told {0}, with {1}.", Families(children), Emails(emails));
 
     /// <summary>The emails that didn't go out, or null.</summary>
     public static string? Problems(OutingSent? sent) => sent is { Problems.Count: > 0 } ? string.Join(" ", sent.Problems) : null;
@@ -29,7 +32,7 @@ public static class OutingText
             : Words.Of("Ended by {0} on {1}.", outing.EndedBy, on);
     }
 
-    private static string Families(OutingSent sent) => sent.Children == 1 ? Words.Of("1 child's family") : Words.Of("{0} children's families", sent.Children);
+    private static string Families(int children) => children == 1 ? Words.Of("1 child's family") : Words.Of("{0} children's families", children);
 
-    private static string Emails(OutingSent sent) => sent.Emails == 1 ? Words.Of("1 email") : Words.Of("{0} emails", sent.Emails);
+    private static string Emails(int emails) => emails == 1 ? Words.Of("1 email") : Words.Of("{0} emails", emails);
 }

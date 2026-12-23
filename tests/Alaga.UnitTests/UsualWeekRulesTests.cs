@@ -1,3 +1,4 @@
+using Alaga.Ratios;
 using Alaga.Web.Children;
 
 namespace Alaga.UnitTests;
@@ -72,7 +73,7 @@ public class UsualWeekRulesTests
 
         var monday = new DateOnly(2026, 12, 7);
         Assert.Equal([false, true, false, false, true, true, false],
-            new TimeOnly[] { new(6, 59), new(8, 29), new(8, 30), new(15, 14), new(15, 15), new(17, 29), new(17, 30) }.Select(at => UsualWeekRules.ExpectedAt(week, monday, at)));
+            new TimeOnly[] { new(6, 59), new(8, 29), new(8, 30), new(15, 14), new(15, 15), new(17, 29), new(17, 30) }.Select(at => UsualWeekRules.ExpectedAt(week.On(monday.DayOfWeek), at)));
 
         // What the form holds is what is recorded, and the stored week reads back the same.
         var input = new Dictionary<DayOfWeek, DayInput> { [DayOfWeek.Monday] = new(true, Seven, new(8, 30), new(15, 15), new(17, 30)) };
@@ -115,11 +116,13 @@ public class UsualWeekRulesTests
 
         // Expected from arriving until leaving, on its days only. December 7, 2026 is a Monday.
         var monday = new DateOnly(2026, 12, 7);
-        Assert.True(UsualWeekRules.ExpectedAt(full, monday, Eight));
-        Assert.True(UsualWeekRules.ExpectedAt(full, monday, new TimeOnly(16, 29)));
-        Assert.False(UsualWeekRules.ExpectedAt(full, monday, HalfPastFour));
-        Assert.False(UsualWeekRules.ExpectedAt(full, monday, Seven));
-        Assert.False(UsualWeekRules.ExpectedAt(full, monday.AddDays(1), Noon));
+        Assert.True(ExpectedAt(monday, Eight));
+        Assert.True(ExpectedAt(monday, new TimeOnly(16, 29)));
+        Assert.False(ExpectedAt(monday, HalfPastFour));
+        Assert.False(ExpectedAt(monday, Seven));
+        Assert.False(ExpectedAt(monday.AddDays(1), Noon));
+
+        bool ExpectedAt(DateOnly day, TimeOnly at) => UsualWeekRules.ExpectedAt(UsualWeekRules.On(full, day, CentreCalendar.Empty, null), at);
     }
 
     [Fact]

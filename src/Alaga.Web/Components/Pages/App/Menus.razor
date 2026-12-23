@@ -92,7 +92,10 @@ else
             {
                 var date = monday.AddDays(offset);
                 <tr data-testid="menu-day">
-                    <th scope="row">@Dates.Format(date, "dddd, MMM d")</th>
+                    <th scope="row">
+                        @Dates.Format(date, "dddd, MMM d")
+                        <CalendarNotes Calendar="calendar" Day="date" Rooms="calendarRooms" />
+                    </th>
                     @foreach (var meal in MenuFile.Meals)
                     {
                         var key = (date, meal);
@@ -174,6 +177,8 @@ else
     private Guid centreId;
     private DateOnly monday;
     private Dictionary<(DateOnly, MealKind), string?> foods = [];
+    private CentreCalendar calendar = CentreCalendar.Empty;
+    private IReadOnlyList<(Guid Id, string Name)> calendarRooms = [];
     private bool changed;
     private bool busy;
     private string? status;
@@ -206,6 +211,7 @@ else
         if (isNewest())
         {
             foods = week.Cells.ToDictionary(c => (c.Date, c.Meal), c => c.Food);
+            (calendar, calendarRooms) = (week.Calendar, week.Rooms);
             changed = false;
         }
         await LoadMonthAsync();

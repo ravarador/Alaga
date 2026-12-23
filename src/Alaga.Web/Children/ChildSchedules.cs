@@ -103,11 +103,41 @@ public static class UsualWeekRules
             .OrderByDescending(w => w.StartsOn).ThenByDescending(w => w.RecordedAtUtc)
             .FirstOrDefault();
 
-    /// <summary>The first day, from one on, that the child usually comes; a weekday when their usual week isn't known.</summary>
-    public static DateOnly NextDay(IReadOnlyCollection<UsualWeekRow> weeks, DateOnly from) =>
-        Enumerable.Range(0, 14).Select(from.AddDays).FirstOrDefault(
-            day => InForce(weeks, day) is { } week ? week.On(day.DayOfWeek) is not null : day.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday),
+    /// <summary>
+    /// The first day, from one on, that the child comes: by their usual week, or on a weekday when it isn't
+    /// known, and never while their room is closed.
+    /// </summary>
+    public static DateOnly NextDay(IReadOnlyCollection<UsualWeekRow> weeks, DateOnly from, CentreCalendar calendar, Guid? roomId)
+    {
+        ArgumentNullException.ThrowIfNull(calendar);
+        // Past the longest closing there can be, and a week more.
+        return Enumerable.Range(0, CalendarRules.MaxDays + 7).Select(from.AddDays).FirstOrDefault(
+            day => InForce(weeks, day) is { } week
+                ? On(week, day, calendar, roomId) is not null
+                : day.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday) && !calendar.IsClosed(day, roomId),
             from);
+    }
+
+    /// <summary>
+    /// The child's times on a date, once the centre's calendar has its say (gaps in the plan, task 7): null
+    /// when they don't come that day of the week, or their room is closed.
+    /// </summary>
+    public static ScheduleDay? On(UsualWeekRow week, DateOnly day, CentreCalendar calendar, Guid? roomId)
+    {
+        ArgumentNullException.ThrowIfNull(week);
+        ArgumentNullException.ThrowIfNull(calendar);
+        if (week.On(day.DayOfWeek) is not { } usual)
+        {
+            return null;
+        }
+        var visits = calendar.Visits(day, roomId, [.. usual.Visits.Select(v => new DayVisit(v.From, v.Until))]);
+        return visits switch
+        {
+            [] => null,
+            [var only] => new ScheduleDay(usual.Day, only.From, only.Until),
+            [var first, var second, ..] => new ScheduleDay(usual.Day, first.From, first.Until, second.From, second.Until),
+        };
+    }
 
     /// <summary>The next week recorded to start after a day, if any.</summary>
     public static UsualWeekRow? Next(IEnumerable<UsualWeekRow> weeks, DateOnly day) =>
@@ -136,12 +166,8 @@ public static class UsualWeekRules
                 : Words.Of("{0}, {1} to {2}", g.On, Time(g.Times.Arrives), Time(g.Times.Leaves))));
     }
 
-    /// <summary>Whether the child is expected at a local time on a day: from arriving until leaving, on any of the day's visits.</summary>
-    public static bool ExpectedAt(UsualWeekRow week, DateOnly day, TimeOnly at)
-    {
-        ArgumentNullException.ThrowIfNull(week);
-        return week.On(day.DayOfWeek) is { } times && times.Visits.Any(v => v.From <= at && at < v.Until);
-    }
+    /// <summary>Whether the child is expected at a local time, with their times that day: from arriving until leaving, on any of the visits.</summary>
+    public static bool ExpectedAt(ScheduleDay? times, TimeOnly at) => times is not null && times.Visits.Any(v => v.From <= at && at < v.Until);
 
     /// <summary>"Monday to Friday" for three or more days in a row, otherwise "Monday, Wednesday and Friday".</summary>
     private static string Days(IReadOnlyList<DayOfWeek> days)

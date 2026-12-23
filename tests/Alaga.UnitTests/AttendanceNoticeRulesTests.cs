@@ -308,13 +308,21 @@ public class AttendanceNoticeRulesTests
     {
         // The 12th is a Tuesday. This child comes on Mondays and Thursdays.
         var week = new UsualWeekRow(Guid.NewGuid(), new(2026, 9, 1), [new(DayOfWeek.Monday, new(8, 0), new(16, 0)), new(DayOfWeek.Thursday, new(8, 0), new(16, 0))], At(0), "Olive");
-        Assert.Equal(new DateOnly(2027, 1, 14), UsualWeekRules.NextDay([week], Today));
-        Assert.Equal(new DateOnly(2027, 1, 18), UsualWeekRules.NextDay([week], new(2027, 1, 15)));
+        Assert.Equal(new DateOnly(2027, 1, 14), NextDay([week], Today));
+        Assert.Equal(new DateOnly(2027, 1, 18), NextDay([week], new(2027, 1, 15)));
         // Without a usual week, today, or after a Friday the Monday.
-        Assert.Equal(Today, UsualWeekRules.NextDay([], Today));
-        Assert.Equal(new DateOnly(2027, 1, 18), UsualWeekRules.NextDay([], new(2027, 1, 16)));
+        Assert.Equal(Today, NextDay([], Today));
+        Assert.Equal(new DateOnly(2027, 1, 18), NextDay([], new(2027, 1, 16)));
         // Never without a day, even for a week with none in it.
-        Assert.Equal(Today, UsualWeekRules.NextDay([week with { Days = [] }], Today));
+        Assert.Equal(Today, NextDay([week with { Days = [] }], Today));
+        // A day the centre is closed is passed over, and one their room alone is closed as well.
+        var room = Guid.NewGuid();
+        CalendarEntry Closed(DateOnly day, params Guid[] rooms) => new(Guid.NewGuid(), CalendarKind.Closed, day, day, "Staff training", RoomIds: rooms);
+        Assert.Equal(new DateOnly(2027, 1, 18), UsualWeekRules.NextDay([week], Today, new([Closed(new(2027, 1, 14))]), room));
+        Assert.Equal(new DateOnly(2027, 1, 13), UsualWeekRules.NextDay([], Today, new([Closed(Today, room)]), room));
+        Assert.Equal(Today, UsualWeekRules.NextDay([], Today, new([Closed(Today, room)]), Guid.NewGuid()));
+
+        static DateOnly NextDay(IReadOnlyCollection<UsualWeekRow> weeks, DateOnly from) => UsualWeekRules.NextDay(weeks, from, CentreCalendar.Empty, null);
     }
 
     [Fact]

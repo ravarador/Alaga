@@ -37,17 +37,24 @@
             </div>
         }
         <ul class="days">
-            @foreach (var day in month.Meals.GroupBy(m => m.Date))
+            @foreach (var day in month.Meals.Select(m => m.Date).Concat(month.Closed.Keys).Distinct().Order())
             {
                 <li data-testid="family-menu-day">
-                    <strong>@Dates.Format(day.Key, "dddd, MMMM d")</strong>
-                    <ul>
-                        @foreach (var meal in day)
-                        {
-                            var flagged = month.Conflicts.Any(c => c.Date == meal.Date && c.Meal == meal.Meal);
-                            <li class="@(flagged ? "flagged" : "")">@ReportWords.Meal(meal.Meal): @meal.Food@(flagged ? " ⚠" : "")</li>
-                        }
-                    </ul>
+                    <strong>@Dates.Format(day, "dddd, MMMM d")</strong>
+                    @if (month.Closed.TryGetValue(day, out var closed))
+                    {
+                        <p class="closed" data-testid="family-menu-closed">@closed</p>
+                    }
+                    else
+                    {
+                        <ul>
+                            @foreach (var meal in month.Meals.Where(m => m.Date == day))
+                            {
+                                var flagged = month.Conflicts.Any(c => c.Date == meal.Date && c.Meal == meal.Meal);
+                                <li class="@(flagged ? "flagged" : "")">@ReportWords.Meal(meal.Meal): @meal.Food@(flagged ? " ⚠" : "")</li>
+                            }
+                        </ul>
+                    }
                 </li>
             }
         </ul>

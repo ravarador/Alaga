@@ -116,6 +116,7 @@ public sealed class ClassroomLockedException(string message) : Exception(message
 /// <param name="Notices">What families said about the day, and the calls nobody answered (gaps in the plan, task 2); null in a copy made before that.</param>
 /// <param name="Outings">The outings of the day and the days after, the regular ones, and who may go (gaps in the plan, task 5); null in a copy made before that.</param>
 /// <param name="Plans">The children's individualized plans (gaps in the plan, task 6); null in a copy made before that.</param>
+/// <param name="Calendar">What the centre's calendar has for the day and the days after (gaps in the plan, task 7); null in a copy made before that.</param>
 public sealed record ClassroomDay(
     Guid CentreId, string CentreName, DateOnly Date, string TimeZoneId, ProgramDay Program,
     IReadOnlyList<ClassroomRoom> Rooms, IReadOnlyList<ClassroomChild> Children, IReadOnlyList<ClassroomStaff> Staff,
@@ -125,8 +126,23 @@ public sealed record ClassroomDay(
     IReadOnlyList<IncidentRecord>? DayIncidents = null, IReadOnlyList<ClassroomMedication>? DayMedications = null,
     IReadOnlyList<MedicationDoseRecord>? DayDoses = null, IReadOnlyList<EmergencyRecord>? EmergencyRecords = null,
     IReadOnlyList<AttendanceNoticeRecord>? Notices = null, IReadOnlyList<ClassroomOuting>? Outings = null,
-    IReadOnlyList<ClassroomPlan>? Plans = null)
+    IReadOnlyList<ClassroomPlan>? Plans = null, IReadOnlyList<CalendarEntry>? Calendar = null)
 {
+    /// <summary>
+    /// What the calendar has for today, a line each: about one room, or about the whole centre and any of
+    /// its rooms, which are then named.
+    /// </summary>
+    public IReadOnlyList<string> CalendarLines(Guid? roomId = null) =>
+        [.. new CentreCalendar(Calendar ?? []).Entries
+            .Where(e => e.IsOn(Date) && (roomId is null || e.IsAbout(roomId)))
+            .Select(e => roomId is null ? CalendarWords.WithRooms(CalendarWords.Today(e), e, Rooms.Select(r => (r.Id, r.Name))) : CalendarWords.Today(e))];
+
+    /// <summary>The next days after today on which a room isn't as usual, a line each. Events are left out: today's show on their day.</summary>
+    public IReadOnlyList<string> ComingClosings(Guid roomId) =>
+        [.. new CentreCalendar(Calendar ?? []).Entries
+            .Where(e => e.FirstDay > Date && e.Kind != CalendarKind.Event && e.IsAbout(roomId))
+            .Select(e => CalendarWords.Line(e, Date))];
+
     /// <summary>A child's individualized plan, or null when they have none.</summary>
     public ClassroomPlan? PlanOf(Guid childId) => Plans?.FirstOrDefault(p => p.ChildId == childId);
 

@@ -47,6 +47,11 @@ else
     }
     else
     {
+        @* Gaps in the plan, task 7. *@
+        @foreach (var line in today.Calendar)
+        {
+            <p class="calendar" data-testid="attendance-calendar">@line</p>
+        }
         <p class="children-in" data-testid="children-in">@today.InText</p>
         @if (today.OthersText is { } others)
         {

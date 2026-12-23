@@ -143,7 +143,8 @@ public sealed class FamilyService(
             .ToListAsync(cancellationToken);
         var photos = await SharedPhotosAsync(db, child, from, until, cancellationToken);
         var notices = await Attendance.AttendanceNoticeService.StandingAsync(db, child.CentreId, date, date, cancellationToken, child.Id);
-        return FamilyToday.Of(child.Id, child.CentreId, date, zone, attendance, entries, doses, photos, notices[child.Id]);
+        var calendar = await CentreCalendars.CalendarService.OfAsync(db, child.CentreId, date, date, cancellationToken);
+        return FamilyToday.Of(child.Id, child.CentreId, date, zone, attendance, entries, doses, photos, notices[child.Id], calendar.On(date, child.RoomId));
     }
 
     /// <summary>How far back a child's page lists photos; older ones are in each day's report.</summary>

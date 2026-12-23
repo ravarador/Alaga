@@ -12,6 +12,13 @@
     max-width: 100%;
 }
 
+/* What makes today different, by the centre's calendar. */
+.calendar {
+    margin: 0.75rem 0 0;
+    font-weight: 600;
+    color: #7d4e00;
+}
+
 .children-in {
     margin: 0.75rem 0 0;
     font-size: 1.5rem;

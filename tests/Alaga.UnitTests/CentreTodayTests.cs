@@ -313,7 +313,8 @@ public class CentreTodayTests
         static UsualWeekRow Week(DateOnly from, params DayOfWeek[] days) =>
             new(Guid.NewGuid(), from, days.Select(d => new ScheduleDay(d, new TimeOnly(8, 30), new TimeOnly(16, 0))).ToList(), DateTimeOffset.UnixEpoch, "Demo Director");
         var (tuesdays, mondays, none, startsNextWeek, startedToday, weekFromFriday) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        (Guid, DateOnly?)[] children = [(tuesdays, null), (mondays, null), (none, null), (startsNextWeek, Today.AddDays(7)), (startedToday, Today), (weekFromFriday, null)];
+        (Guid, DateOnly?, Guid?)[] children =
+            [(tuesdays, null, Foxes.Id), (mondays, null, Foxes.Id), (none, null, Owls.Id), (startsNextWeek, Today.AddDays(7), Foxes.Id), (startedToday, Today, Foxes.Id), (weekFromFriday, null, null)];
         var weeks = new Dictionary<Guid, List<UsualWeekRow>>
         {
             [tuesdays] = [Week(Today.AddDays(-30), DayOfWeek.Tuesday, DayOfWeek.Saturday)],
@@ -322,13 +323,35 @@ public class CentreTodayTests
             [weekFromFriday] = [Week(Today.AddDays(3), DayOfWeek.Friday)],
         };
 
-        var tuesday = CentreToday.Expected(children, weeks, Today);
+        var tuesday = CentreToday.Expected(children, weeks, Today, CentreCalendar.Empty);
         Assert.Equal(new ScheduleDay(DayOfWeek.Tuesday, new TimeOnly(8, 30), new TimeOnly(16, 0)), tuesday[tuesdays]);
         Assert.Equal([tuesdays, none, startedToday, weekFromFriday], tuesday.Keys);
         Assert.All([none, startedToday, weekFromFriday], id => Assert.Null(tuesday[id]));
 
         // On a Saturday, only the child whose week says so.
-        Assert.Equal([tuesdays], CentreToday.Expected(children, weeks, Today.AddDays(4)).Keys);
+        Assert.Equal([tuesdays], CentreToday.Expected(children, weeks, Today.AddDays(4), CentreCalendar.Empty).Keys);
+    }
+
+    [Fact]
+    public void NobodyIsExpected_InARoomThatIsClosed_AndUntilTheClosingWhereTheDayEndsEarly()
+    {
+        var (fox, owl, homework) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var weeks = new Dictionary<Guid, List<UsualWeekRow>>
+        {
+            [fox] = [new(Guid.NewGuid(), Today.AddDays(-30), [new(DayOfWeek.Tuesday, new(8, 30), new(16, 0))], DateTimeOffset.UnixEpoch, "Demo Director")],
+            [homework] = [new(Guid.NewGuid(), Today.AddDays(-30), [new(DayOfWeek.Tuesday, new(7, 0), new(8, 30), new(15, 0), new(17, 30))], DateTimeOffset.UnixEpoch, "Demo Director")],
+        };
+        CentreCalendar Calendar(CalendarKind kind, TimeOnly? endsAt = null, params Guid[] rooms) => new([new(Guid.NewGuid(), kind, Today, Today, "Why", EndsAt: endsAt, RoomIds: rooms)]);
+        IReadOnlyDictionary<Guid, ScheduleDay?> Expected(CentreCalendar calendar) => CentreToday.Expected([(fox, null, Foxes.Id), (owl, null, Owls.Id), (homework, null, Foxes.Id)], weeks, Today, calendar);
+
+        Assert.Empty(Expected(Calendar(CalendarKind.Closed)));
+        Assert.Equal([owl], Expected(Calendar(CalendarKind.Closed, null, Foxes.Id)).Keys);
+        var early = Expected(Calendar(CalendarKind.ClosesEarly, new(13, 0)));
+        Assert.Equal([fox, owl, homework], early.Keys);
+        Assert.Equal(new ScheduleDay(DayOfWeek.Tuesday, new(8, 30), new(13, 0)), early[fox]);
+        Assert.Equal(new ScheduleDay(DayOfWeek.Tuesday, new(7, 0), new(8, 30)), early[homework]);
+        // Without school the child who comes twice comes once, for the whole day.
+        Assert.Equal(new ScheduleDay(DayOfWeek.Tuesday, new(7, 0), new(17, 30)), Expected(Calendar(CalendarKind.NoSchool))[homework]);
     }
 
     [Fact]

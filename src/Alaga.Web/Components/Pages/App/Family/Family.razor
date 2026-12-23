@@ -1,6 +1,7 @@
 @page "/app/family"
 @attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
 @attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Web.CentreCalendars
 @using Alaga.Web.Family
 @inject FamilyService FamilyData
 @inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
@@ -10,6 +11,7 @@
 @inject Alaga.Web.Outings.OutingService Outings
 @inject Alaga.Web.IndividualPlans.IndividualPlanService Plans
 @inject FamilyNotificationService Notifications
+@inject CalendarService Calendars
 
 @* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
    works the same on a weak phone signal (docs/design/phase-1-spike.md, section 2). *@
@@ -82,6 +84,21 @@ else
         <p class="settings-link"><a href="@FamilyNotificationService.Path.TrimStart('/')" data-testid="family-notifications-link">@L["Turn on notifications"]</a>: @L["see on this phone or computer when there's something new."]</p>
     }
 
+    @* Gaps in the plan, task 7: the next closed days, events and outings. *@
+    @if (coming.Count > 0)
+    {
+        <section class="coming" aria-labelledby="coming-heading" data-testid="family-coming">
+            <h2 id="coming-heading">@L["Coming up"]</h2>
+            <ul>
+                @foreach (var line in coming)
+                {
+                    <li data-testid="family-coming-line"><strong>@line.When</strong>: @line.What @(line.For is null ? "" : $"({line.For})")</li>
+                }
+            </ul>
+        </section>
+    }
+    <p class="settings-link"><a href="@CalendarService.FamilyPath.TrimStart('/')" data-testid="family-calendar-link">@L["Calendar"]</a>: @L["closed days, events and outings."]</p>
+
     <FamilyAnnouncements Items="announcements" />
 
     <p class="settings-link"><a href="app/family/documents" data-testid="family-documents-link">@L["Documents"]</a>: @Alaga.Web.Setup.ProvinceTexts.FamilyDocuments(children.Select(c => c.Province))</p>
@@ -106,6 +123,7 @@ else
     private IReadOnlyList<Alaga.Web.Billing.MyAccount> accounts = [];
     private IReadOnlyDictionary<Guid, int> outingsAwaited = new Dictionary<Guid, int>();
     private IReadOnlySet<Guid> plansAwaited = new HashSet<Guid>();
+    private IReadOnlyList<FamilyCalendarLine> coming = [];
     private bool checksInHere;
     private bool hasNotificationsHere;
 
@@ -119,6 +137,7 @@ else
         accounts = await Invoices.MineAsync();
         outingsAwaited = await Outings.AwaitedAsync();
         plansAwaited = await Plans.AwaitedAsync();
+        coming = CalendarService.Soon(await Calendars.ForFamilyAsync());
         checksInHere = await Door.IsOnForMeAsync();
         if (NotificationCookie.Read(HttpContext) is { } thisOne)
         {

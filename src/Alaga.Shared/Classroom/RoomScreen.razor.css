@@ -56,6 +56,24 @@ button {
     font-weight: 600;
 }
 
+/* Gaps in the plan, task 7: what the centre's calendar has for the room. */
+.calendar-today,
+.calendar-coming {
+    margin: 0 0 1rem;
+    overflow-wrap: anywhere;
+}
+
+.calendar-today {
+    border-left: 4px solid #bf8700;
+    padding: 0.4rem 0.75rem;
+    background: #fff8e5;
+    font-weight: 600;
+}
+
+.calendar-coming {
+    color: #59636e;
+}
+
 /* Gaps in the plan, task 5: opens the room's outings, and who may go. */
 .outings-button {
     margin: 0 0 1rem;

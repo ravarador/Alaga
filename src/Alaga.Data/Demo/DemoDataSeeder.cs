@@ -267,6 +267,24 @@ public class DemoDataSeeder(
         await db.SaveChangesAsync(cancellationToken);
         await SeedTrainingAsync(now, today, cancellationToken);
         await SeedPlanAsync(now, today, cancellationToken);
+        await SeedCalendarAsync(now, today, cancellationToken);
+    }
+
+    /// <summary>The calendar's days, when nothing in it is to come, not even something taken out (gaps in the plan, task 7).</summary>
+    private async Task SeedCalendarAsync(DateTimeOffset now, DateOnly today, CancellationToken cancellationToken)
+    {
+        if (await db.CalendarDays.AnyAsync(d => d.CentreId == DemoData.CentreId && d.LastDay >= today, cancellationToken))
+        {
+            return;
+        }
+        var director = DemoData.Logins.Single(l => l.Role == Role.Director).DisplayName;
+        foreach (var entry in DemoData.Calendar(today))
+        {
+            var day = DemoData.CalendarDayOf(entry, DemoData.OrganisationId, DemoData.CentreId, now, director);
+            day.Tell(now);
+            db.CalendarDays.Add(day);
+        }
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

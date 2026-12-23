@@ -52,6 +52,7 @@ else
                 {
                     <section class="planner-day @(day.Day == week.Today ? "today" : null)" data-testid="planner-day" aria-label="@PlannerRules.Day(day.Day)">
                         <h3>@PlannerRules.Day(day.Day)</h3>
+                        <CalendarNotes Calendar="week.Calendar" Day="day.Day" RoomId="week.RoomId" />
                         @if (day.Activities.Count == 0)
                         {
                             <p class="muted" data-testid="planner-nothing">@L["Nothing planned."]</p>

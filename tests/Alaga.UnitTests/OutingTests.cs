@@ -132,6 +132,8 @@ public class OutingTests
     {
         Assert.Equal("Public library, Tuesday, January 12", OutingWords.Title(Library));
         Assert.Equal("Playground on 5th Street", OutingWords.Title(Playground));
+        Assert.Equal("Public library, 9:30 AM to 11:00 AM", OutingWords.PlaceAndTimes(Library));
+        Assert.Equal("Playground on 5th Street", OutingWords.PlaceAndTimes(Playground));
         Assert.Equal(
             [
                 ("Where", "Public library"), ("When", "Tuesday, January 12, 2027, 9:30 AM to 11:00 AM"),

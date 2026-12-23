@@ -162,6 +162,8 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         var made = MadeOn(await db.Centres.SingleAsync(c => c.Id == Demo.CentreId));
         var later = CentreTime.DayAt(DateTimeOffset.UtcNow.AddDays(24), Demo.TimeZoneId);
         var used = Demo.OpenFrom(made.AddDays(5));
+        // The day its calendar has it closed for training (gaps in the plan, task 7).
+        var closed = Demo.Calendar(made).Single(e => e.Kind == CalendarKind.Closed).FirstDay;
         var checkedIn = new AttendanceEvent
         {
             Id = Guid.NewGuid(), OrganisationId = Demo.OrganisationId, CentreId = Demo.CentreId, Kind = AttendanceKind.ChildCheckedIn, ChildId = Demo.Poppy.Id,
@@ -174,17 +176,19 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
 
         Assert.Equal([checkedIn.Id], await EventsOnAsync(db, used));
         Assert.Equal(0, await PunchesOnAsync(db, used));
-        foreach (var day in OpenDays(made.AddDays(1), later).Where(d => d != used))
+        foreach (var day in OpenDays(made.AddDays(1), later).Where(d => d != used && d != closed))
         {
             Assert.Equal(Demo.AttendanceOn(day, made).Select(e => e.Id).Order(), await EventsOnAsync(db, day));
             Assert.Equal(Demo.PunchesOn(day, made).Count(), await PunchesOnAsync(db, day));
         }
         Assert.Empty(await EventsOnAsync(db, later));
+        Assert.Empty(await EventsOnAsync(db, closed));
+        Assert.Equal(0, await PunchesOnAsync(db, closed));
 
         // The schedule reaches the end of the week after, each week planned once.
         var lastFriday = Demo.Monday(later).AddDays(11);
         var planned = (await db.StaffShifts.Where(s => s.CentreId == Demo.CentreId && s.Day > made && s.Day <= lastFriday).Select(s => s.Day).ToListAsync()).GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
-        Assert.All(OpenDays(made.AddDays(1), lastFriday.AddDays(1)), d => Assert.Equal(Demo.Shifts.Count, planned.GetValueOrDefault(d)));
+        Assert.All(OpenDays(made.AddDays(1), lastFriday.AddDays(1)), d => Assert.Equal(d == closed ? 0 : Demo.Shifts.Count, planned.GetValueOrDefault(d)));
         Assert.False(await db.StaffShifts.AnyAsync(s => s.CentreId == Demo.CentreId && s.Day > lastFriday));
 
         // The walk to the library is over, so there is another one to come.

@@ -4,6 +4,7 @@ using Alaga.Data.Rules;
 using Alaga.Ratios;
 using Alaga.Shared.Classroom;
 using Alaga.Web.Attendance;
+using Alaga.Web.CentreCalendars;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Menus;
@@ -70,8 +71,10 @@ public sealed class ServerClassroomStore(
         var mayLeave = await LeavingPermissionService.StandingAtAsync(db, centreId, cancellationToken);
         // What families said about today, and when each child usually comes (gaps in the plan, task 2).
         var said = await AttendanceNoticeService.StandingAsync(db, centreId, today, today, cancellationToken);
+        var calendar = await CalendarService.OfAsync(db, centreId, today, today.AddDays(CalendarService.TabletDaysAhead), cancellationToken);
         var expected = CentreToday.Expected(
-            children.Select(c => (c.Id, c.StartDate)), await ChildScheduleService.AllAsync(db, children.Select(c => c.Id).ToList(), cancellationToken), today);
+            children.Select(c => (c.Id, c.StartDate, c.RoomId)), await ChildScheduleService.AllAsync(db, children.Select(c => c.Id).ToList(), cancellationToken), today,
+            calendar);
         var staff = await CentreDay.StaffAsync(db, centre, today, cancellationToken);
         var rules = await CentreDay.RulesAsync(db, centre.Province, today, cancellationToken);
 
@@ -131,7 +134,8 @@ public sealed class ServerClassroomStore(
                 : null,
             said.SelectMany(s => s).ToList(),
             await Outings.OutingService.ForTabletAsync(db, centreId, today, cancellationToken),
-            await IndividualPlans.IndividualPlanService.ForTabletAsync(db, centreId, cancellationToken));
+            await IndividualPlans.IndividualPlanService.ForTabletAsync(db, centreId, cancellationToken),
+            calendar.Entries);
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)

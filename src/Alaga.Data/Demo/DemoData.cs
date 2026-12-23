@@ -368,6 +368,34 @@ public static class DemoData
 
     public static Guid MayaPlanReadingId(DemoStaff reader) => new($"0a1a6a00-0000-4000-8000-00000000f31{Staff.ToList().IndexOf(reader)}");
 
+    /// <summary>
+    /// What the centre's calendar has (gaps in the plan, task 7): the photographer in two weeks or so, and a
+    /// Friday at least three weeks ahead on which it is closed for training. Nothing is today or next week, so
+    /// the demo's days stay as they are. The holidays aren't in it: the director adds them on the page.
+    /// </summary>
+    public static IReadOnlyList<CalendarEntry> Calendar(DateOnly today)
+    {
+        var photos = today.AddDays(14);
+        photos = photos.AddDays(photos.DayOfWeek switch { DayOfWeek.Saturday => 2, DayOfWeek.Sunday => 1, _ => 0 });
+        var training = today.AddDays(21);
+        training = training.AddDays(((int)DayOfWeek.Friday - (int)training.DayOfWeek + 7) % 7);
+        return
+        [
+            new(CalendarDayId(photos, 1), CalendarKind.Event, photos, photos, "Picture day", new(9, 0), new(11, 30), "The photographer takes one of each child, and one of each room."),
+            new(CalendarDayId(training, 2), CalendarKind.Closed, training, training, "Staff training"),
+        ];
+    }
+
+    private static Guid CalendarDayId(DateOnly day, int number) => new($"0a1a6a00-0000-4000-8000-{day.DayNumber:D8}f40{number}");
+
+    /// <summary>A day of a demo centre's calendar as it is stored.</summary>
+    internal static CalendarDay CalendarDayOf(CalendarEntry entry, Guid organisationId, Guid centreId, DateTimeOffset now, string director) => new()
+    {
+        Id = entry.Id, OrganisationId = organisationId, CentreId = centreId, Kind = entry.Kind, FirstDay = entry.FirstDay, LastDay = entry.LastDay,
+        StartsAt = entry.StartsAt, EndsAt = entry.EndsAt, Title = entry.Title, Note = entry.Note, IsUnplanned = entry.IsUnplanned,
+        CreatedAtUtc = now, CreatedByName = director,
+    };
+
     /// <summary>The change of the playground policy, two days after the gate was found not to latch.</summary>
     public static readonly Guid PlaygroundPolicyId = new("0a1a6a00-0000-4000-8000-00000000f201");
 
