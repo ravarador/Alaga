@@ -77,6 +77,12 @@ public class Centre : ITenantOwned
     /// </summary>
     public bool ParentsCheckIn { get; set; }
 
+    /// <summary>
+    /// Within how many business days a parent who raises a concern has a first answer, as the centre's own
+    /// policy says (gaps in the plan, task 11; <see cref="Alaga.Ratios.ParentConcernRules"/>).
+    /// </summary>
+    public int ConcernAnswerDays { get; set; } = Alaga.Ratios.ParentConcernRules.DefaultAnswerDays;
+
     public DateTimeOffset CreatedAtUtc { get; set; }
 
     public List<Room> Rooms { get; } = [];

@@ -1,0 +1,204 @@
+@page "/app/concerns"
+@attribute [Authorize(Policy = AppAreas.ConcernsPolicy)]
+@using System.Globalization
+@using Alaga.Ratios
+@using Alaga.Web.Concerns
+@using Alaga.Web.Setup
+@inject ParentConcernService ConcernData
+
+@* Gaps in the plan, task 11: what parents raised with a centre, whether by when its policy says they had an
+   answer, and a form to write down what they said some other way than on their own page. *@
+
+<PageTitle>@L["Parents' concerns"] · @Product.Name</PageTitle>
+<h1>@L["Parents' concerns"]</h1>
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (Current is not { } centre || list is null)
+{
+    <p data-testid="concerns-no-centres">@L["There are no centres whose parents' concerns you handle."]</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="controls">
+            <label for="concerns-centre">@L["Centre"]</label>
+            <select id="concerns-centre" value="@centre.Id" @onchange="ChooseCentreAsync" disabled="@busy">
+                @foreach (var choice in centres)
+                {
+                    <option value="@choice.Id">@choice.Name</option>
+                }
+            </select>
+        </div>
+    }
+    <p class="optional">@L["Parents raise a concern on their own page, and you write down here what they told you in person, by phone or by email. Only the people who run the centre see it, never the rooms' tablets."]</p>
+    @if (ProvinceTexts.ParentConcerns(centre.Province) is { } rule)
+    {
+        <p class="optional" data-testid="concerns-rule">@rule</p>
+    }
+    <p class="hint" data-testid="concerns-harm">@ProvinceTexts.ConcernOfHarm(centre.Province) <a href="/app/safety">@L["Open Safety"]</a></p>
+
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="concerns-status">@status</p>
+    }
+
+    <section aria-labelledby="open-heading" data-testid="concerns-open">
+        <h2 id="open-heading">@L["Open concerns"]</h2>
+        @if (list.Open.Count == 0)
+        {
+            <p data-testid="concerns-none">@L["No concern is open."]</p>
+        }
+        @Rows(list.Open)
+    </section>
+
+    <section aria-labelledby="write-heading" data-testid="concerns-write">
+        <h2 id="write-heading">@L["Write one down"]</h2>
+        <ConcernForm @key="formId" Centre="centre" Problem="@problem" Busy="busy" OnSave="WriteDownAsync" />
+    </section>
+
+    <section aria-labelledby="days-heading" data-testid="concerns-days">
+        <h2 id="days-heading">@L["When parents get a first answer"]</h2>
+        <p class="optional">@L["As your own policy says. Weekends and the days your calendar has you closed don't count. Those raised before keep their day."]</p>
+        <div class="controls">
+            <label for="answer-days">@L["Business days"]</label>
+            <input id="answer-days" type="number" min="1" max="@ParentConcernRules.MaxAnswerDays" value="@days" @onchange="e => days = e.Value?.ToString()" disabled="@busy" />
+            <button type="button" class="secondary" @onclick="SaveDaysAsync" disabled="@busy" data-testid="concerns-save-days">@L["Save"]</button>
+        </div>
+        @if (daysProblem is not null)
+        {
+            <p class="error" role="alert" data-testid="concerns-days-problem">@daysProblem</p>
+        }
+    </section>
+
+    @if (list.Done.Count > 0)
+    {
+        <section aria-labelledby="done-heading" data-testid="concerns-done">
+            <h2 id="done-heading">@L["Closed concerns"]</h2>
+            <details>
+                <summary>@(list.DoneCount == 1 ? L["1 concern"] : list.DoneCount > list.Done.Count ? L["The last {0} of {1} concerns", list.Done.Count, list.DoneCount] : L["{0} concerns", list.DoneCount])</summary>
+                @Rows(list.Done)
+            </details>
+        </section>
+    }
+}
+
+@code {
+    /// <summary>How much of what was said the list shows.</summary>
+    private const int StartLength = 160;
+
+    private IReadOnlyList<ConcernCentre>? centres;
+    private Guid centreId;
+    private ConcernList? list;
+    private string? status;
+    private string? problem;
+    private string? days;
+    private string? daysProblem;
+    private bool busy;
+    private int formId;
+    private readonly NewestLoad loads = new();
+
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
+    private ConcernCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await ConcernData.CentresAsync();
+        centreId = (open.FirstOrDefault(c => c.Id == AskedCentre) ?? open.FirstOrDefault())?.Id ?? Guid.Empty;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var loadedCentres = await ConcernData.CentresAsync();
+        var loaded = centreId == Guid.Empty ? null : await ConcernData.ListAsync(centreId);
+        if (isNewest())
+        {
+            (centres, list) = (loadedCentres, loaded);
+            days = Current?.AnswerDays.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    private async Task ChooseCentreAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var chosen))
+        {
+            (centreId, status, problem, daysProblem) = (chosen, null, null, null);
+            await LoadAsync();
+            formId++;
+        }
+    }
+
+    private async Task WriteDownAsync(ConcernToWriteDown input)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        (status, problem) = (null, null);
+        try
+        {
+            (problem, var id) = await ConcernData.WriteDownAsync(centreId, input);
+            if (id is not null)
+            {
+                status = L["It's written down."];
+                await LoadAsync();
+                formId++;
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task SaveDaysAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        status = null;
+        try
+        {
+            daysProblem = await ConcernData.SetAnswerDaysAsync(centreId, int.TryParse(days, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0);
+            if (daysProblem is null)
+            {
+                status = L["Saved."];
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string StartOf(string text) => text.Length <= StartLength ? text : text[..StartLength].TrimEnd(' ', '\r', '\n', '.', ',', ';', ':') + "…";
+
+    private RenderFragment Rows(IReadOnlyList<ConcernView> concerns) => @<text>
+        @if (concerns.Count > 0)
+        {
+            <ul class="cards">
+                @foreach (var concern in concerns)
+                {
+                    <li @key="concern.Id" class="card @(concern.IsLate ? "late" : ParentConcernRules.AwaitsAnswer(concern.Standing) ? "to-do" : "")" data-testid="concern-row">
+                        <span>
+                            <a href="@ParentConcernService.PathOf(concern.Id)" data-testid="concern-link">@(concern.Child is null ? concern.RaisedBy : L["{0}, about {1}", concern.RaisedBy, concern.Child.Name])</a>
+                        </span>
+                        <span class="optional">@Dates.Format(concern.RaisedAt, "MMMM d, yyyy"). @ParentConcernWords.Way(concern.Way).@(concern.OwnerOnly ? " " + L["Only the owner sees it."] : "")</span>
+                        <span>@StartOf(concern.Text)</span>
+                        <strong data-testid="concern-row-standing">@concern.StandingText</strong>
+                    </li>
+                }
+            </ul>
+        }
+    </text>;
+}

@@ -78,6 +78,8 @@ public static class AppAreas
 
     public const string AnnouncementsPolicy = "Area.Announcements";
 
+    public const string ConcernsPolicy = "Area.Concerns";
+
     public const string EnrollmentPolicy = "Area.Enrollment";
 
     public const string DocumentsPolicy = "Area.Documents";
@@ -183,6 +185,11 @@ public static class AppAreas
         AnnouncementsPolicy, "Announcements", "/app/announcements",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
+    /// <summary>What parents raised, and what the centre answered: owners, regional managers and directors (gaps in the plan, task 11).</summary>
+    public static readonly AppArea Concerns = new(
+        ConcernsPolicy, "Concerns", Alaga.Web.Concerns.ParentConcernService.Path,
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
+
     /// <summary>Inquiries from the public form, and later the waitlist and offers: owners, regional managers and directors (Milestone 2.5).</summary>
     public static readonly AppArea Enrollment = new(
         EnrollmentPolicy, "Enrollment", "/app/enrollment",
@@ -209,7 +216,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Overview, Attendance, Rooms, Children, Observations, Planner, Calendar, Outings, Staff, Schedule, Safety, Inspection, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Overview, Attendance, Rooms, Children, Observations, Planner, Calendar, Outings, Staff, Schedule, Safety, Inspection, Tablets, Menus, Reports, Announcements, Concerns, Enrollment, Documents, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current

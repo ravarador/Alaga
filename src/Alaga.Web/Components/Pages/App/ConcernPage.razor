@@ -1,0 +1,335 @@
+@page "/app/concerns/{ConcernId:guid}"
+@attribute [Authorize(Policy = AppAreas.ConcernsPolicy)]
+@using System.Globalization
+@using Alaga.Ratios
+@using Alaga.Web.Concerns
+@using Alaga.Web.Setup
+@inject ParentConcernService ConcernData
+@inject NavigationManager Navigation
+
+@* Gaps in the plan, task 11: one concern. What the parent said, what came of it since, and what whoever runs
+   the centre can do: answer, write down a step, close it, open it again, or take back one that was written
+   down by mistake. *@
+
+<PageTitle>@L["A parent's concern"] · @Product.Name</PageTitle>
+<p><a href="@ConcernsUrl">@L["← Parents' concerns"]</a></p>
+
+@if (!loaded)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (concern is not { } shown)
+{
+    <h1>@L["Concern not found"]</h1>
+    <p data-testid="concern-not-found">@Words.Of(ParentConcernService.NotFound)</p>
+}
+else
+{
+    <h1 data-testid="concern-title">@L["Concern from {0}", shown.RaisedBy]</h1>
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="concern-status">@status</p>
+    }
+    @if (warning is not null)
+    {
+        <p class="error" role="alert" data-testid="concern-warning">@warning</p>
+    }
+    <p class="standing @(shown.IsLate ? "late" : ParentConcernRules.AwaitsAnswer(shown.Standing) ? "to-do" : "")" data-testid="concern-standing">@shown.StandingText</p>
+    <dl data-testid="concern-facts">
+        <dt>@L["About"]</dt>
+        <dd>
+            @if (shown.Child is { } child)
+            {
+                <a href="@($"/app/children/{child.Id}")">@child.Name</a>
+            }
+            else
+            {
+                <text>@L["The centre in general"]</text>
+            }
+        </dd>
+        <dt>@L["Centre"]</dt>
+        <dd>@shown.CentreName</dd>
+        <dt>@L["Raised"]</dt>
+        <dd>@Dates.Format(shown.RaisedAt, "MMMM d, yyyy 'at' h:mm tt")</dd>
+        <dt>@L["How they raised it"]</dt>
+        <dd>@ParentConcernWords.Way(shown.Way)</dd>
+        @if (shown.RecordedBy is { } recordedBy)
+        {
+            <dt>@L["Written down"]</dt>
+            <dd>@By(recordedBy, shown.RecordedAt)</dd>
+        }
+        @if (shown.OwnerOnly)
+        {
+            <dt>@L["Who sees it"]</dt>
+            <dd data-testid="concern-owner-only">@L["Only the owner. The centre's directors don't."]</dd>
+        }
+    </dl>
+
+    <section aria-labelledby="said-heading">
+        <h2 id="said-heading">@L["What they said"]</h2>
+        <blockquote data-testid="concern-text">@shown.Text</blockquote>
+        @if (shown.IsOpen)
+        {
+            <p class="hint">@ProvinceTexts.ConcernOfHarm(shown.Province) <a href="/app/safety">@L["Open Safety"]</a></p>
+        }
+    </section>
+
+    <section aria-labelledby="since-heading" data-testid="concern-since">
+        <h2 id="since-heading">@L["What came of it"]</h2>
+        @if (shown.Entries.Count == 0)
+        {
+            <p data-testid="concern-nothing-yet">@L["Nothing yet."]</p>
+        }
+        else
+        {
+            <ol class="entries">
+                @foreach (var entry in shown.Entries)
+                {
+                    <li class="@(entry.Kind == ConcernEntryKind.Reply ? "from-parent" : "")" data-testid="concern-entry">
+                        <strong>@ParentConcernWords.Entry(entry.Kind, entry.Way)</strong>
+                        @if (entry.Text is not null)
+                        {
+                            <p class="text">@entry.Text</p>
+                        }
+                        <span class="optional">@(IsLaterWritten(entry) ? Words.Of("On {0}, written down by {1} on {2}", Dates.Format(entry.On, "MMMM d, yyyy"), entry.ByName, Dates.Format(entry.RecordedAt, "MMMM d, yyyy 'at' h:mm tt")) : By(entry.ByName, entry.RecordedAt))</span>
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+
+    @if (shown.IsOpen)
+    {
+        <section aria-labelledby="answer-heading" data-testid="concern-answer">
+            <h2 id="answer-heading">@L["Answer the parent"]</h2>
+            <div class="form">
+                @if (shown.Way == ConcernWay.InAlaga && !shown.ReachesThem)
+                {
+                    <p class="hint" data-testid="concern-not-reached">@L["They can no longer sign in to this centre's page, so answer them another way and write it down here."]</p>
+                }
+                <fieldset disabled="@busy">
+                    <legend>@L["How"]</legend>
+                    @foreach (var way in WaysFor(shown))
+                    {
+                        <label class="check" @key="way">
+                            <input type="radio" name="answer-way" checked="@(answerWay == way)" @onchange="() => answerWay = way" />
+                            <span>
+                                @ParentConcernWords.Way(way)
+                                @if (way == ConcernWay.InAlaga)
+                                {
+                                    <span class="optional">@(" " + L["(they get an email, and a notification if they turned those on)"])</span>
+                                }
+                            </span>
+                        </label>
+                    }
+                </fieldset>
+                @if (answerWay is not null and not ConcernWay.InAlaga)
+                {
+                    <label for="answer-day">@L["Day"]</label>
+                    <input id="answer-day" type="date" value="@answerDay" max="@DateText(shown.Today)" @onchange="e => answerDay = e.Value?.ToString()" disabled="@busy" />
+                }
+                <label for="answer-text">@(answerWay is null or ConcernWay.InAlaga ? L["Your answer"] : L["What you told them"])</label>
+                <textarea id="answer-text" rows="5" maxlength="@ParentConcernRules.MaxTextLength" @bind="answerText" disabled="@busy"></textarea>
+                @if (answerProblem is not null)
+                {
+                    <p class="error" role="alert" data-testid="concern-answer-problem">@answerProblem</p>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="AnswerAsync" disabled="@busy" data-testid="concern-answer-save">@(answerWay is null or ConcernWay.InAlaga ? L["Send the answer"] : L["Save the answer"])</button>
+                </div>
+            </div>
+        </section>
+
+        <section aria-labelledby="step-heading" data-testid="concern-step">
+            <h2 id="step-heading">@L["Write down what you did"]</h2>
+            <div class="form">
+                <label for="step-text">@L["Whom you spoke with, what you found, what you changed"] <span class="optional">@L["(the parent doesn't see it)"]</span></label>
+                <textarea id="step-text" rows="3" maxlength="@ParentConcernRules.MaxTextLength" @bind="stepText" disabled="@busy"></textarea>
+                @if (stepProblem is not null)
+                {
+                    <p class="error" role="alert" data-testid="concern-step-problem">@stepProblem</p>
+                }
+                <div class="actions">
+                    <button type="button" class="secondary" @onclick="AddStepAsync" disabled="@busy" data-testid="concern-step-save">@L["Save"]</button>
+                </div>
+            </div>
+        </section>
+
+        <section aria-labelledby="close-heading" data-testid="concern-close">
+            <h2 id="close-heading">@L["Close it"]</h2>
+            @if (!shown.IsAnswered)
+            {
+                <p class="optional" data-testid="concern-close-later">@L["You can close it once the parent has an answer."]</p>
+            }
+            else
+            {
+                <div class="form">
+                    <label for="close-note">@L["How it ended"] <span class="optional">@L["(optional, and the parent doesn't see it)"]</span></label>
+                    <textarea id="close-note" rows="2" maxlength="@ParentConcernRules.MaxTextLength" @bind="closeNote" disabled="@busy"></textarea>
+                    @if (closeProblem is not null)
+                    {
+                        <p class="error" role="alert" data-testid="concern-close-problem">@closeProblem</p>
+                    }
+                    <div class="actions">
+                        <button type="button" class="secondary" @onclick="CloseAsync" disabled="@busy" data-testid="concern-close-save">@L["Close it"]</button>
+                    </div>
+                </div>
+            }
+        </section>
+    }
+    else if (shown.Standing == ConcernStanding.Closed)
+    {
+        <p><button type="button" class="secondary" @onclick="ReopenAsync" disabled="@busy" data-testid="concern-reopen">@L["Open it again"]</button></p>
+    }
+
+    @if (shown.Way != ConcernWay.InAlaga && shown.Standing != ConcernStanding.TakenBack)
+    {
+        <p class="mistake">
+            @if (takingBack)
+            {
+                <span class="confirm" role="group" aria-label="@L["Take it back?"]">
+                    <span>@L["Take it back? It stays in the log, marked as a mistake."]</span>
+                    <button type="button" class="danger" @onclick="TakeBackAsync" disabled="@busy" data-testid="concern-take-back-confirm">@L["Yes, take it back"]</button>
+                    <button type="button" class="secondary" @onclick="() => takingBack = false" disabled="@busy">@L["Keep"]</button>
+                </span>
+            }
+            else
+            {
+                <button type="button" class="secondary" @onclick="() => takingBack = true" disabled="@busy" data-testid="concern-take-back">@L["It was written down by mistake"]</button>
+            }
+        </p>
+    }
+}
+
+@code {
+    [Parameter] public Guid ConcernId { get; set; }
+
+    private ConcernView? concern;
+    private bool loaded;
+    private string? status;
+    private string? warning;
+    private bool busy;
+    private bool takingBack;
+    private readonly NewestLoad loads = new();
+
+    private ConcernWay? answerWay;
+    private string? answerDay;
+    private string? answerText;
+    private string? answerProblem;
+
+    private string? stepText;
+    private string? stepProblem;
+
+    private string? closeNote;
+    private string? closeProblem;
+
+    private string ConcernsUrl => concern is null ? ParentConcernService.Path : $"{ParentConcernService.Path}?centre={concern.CentreId}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (concern?.Id != ConcernId)
+        {
+            (answerWay, answerDay, answerText, stepText, closeNote) = (null, null, null, null, null);
+            (answerProblem, stepProblem, closeProblem, status, warning, takingBack) = (null, null, null, null, null, false);
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var found = await ConcernData.FindAsync(ConcernId);
+        if (!isNewest())
+        {
+            return;
+        }
+        (concern, loaded) = (found, true);
+        if (found is not null)
+        {
+            // On their page when that reaches them; otherwise whoever answers says how.
+            answerWay ??= found.ReachesThem ? ConcernWay.InAlaga : null;
+            answerDay ??= DateText(found.Today);
+        }
+    }
+
+    private Task AnswerAsync() => WorkAsync(async () =>
+    {
+        var onTheirPage = answerWay == ConcernWay.InAlaga;
+        (answerProblem, warning) = answerWay is not { } way
+            ? (Words.Of("Say how you answered."), null)
+            : await ConcernData.AnswerAsync(
+                ConcernId, answerText, way,
+                DateOnly.TryParseExact(answerDay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null, Navigation.BaseUri);
+        if (answerProblem is not null)
+        {
+            return;
+        }
+        status = warning is not null ? null : onTheirPage ? L["Your answer is on their page."] : L["The answer is written down."];
+        answerText = null;
+        await LoadAsync();
+    });
+
+    private Task AddStepAsync() => WorkAsync(async () =>
+    {
+        stepProblem = await ConcernData.AddStepAsync(ConcernId, stepText);
+        if (stepProblem is null)
+        {
+            (stepText, status) = (null, L["It's written down."]);
+            await LoadAsync();
+        }
+    });
+
+    private Task CloseAsync() => WorkAsync(async () =>
+    {
+        closeProblem = await ConcernData.CloseAsync(ConcernId, closeNote);
+        if (closeProblem is null)
+        {
+            (closeNote, status) = (null, L["The concern is closed."]);
+        }
+        await LoadAsync();
+    });
+
+    private Task ReopenAsync() => WorkAsync(async () =>
+    {
+        warning = await ConcernData.ReopenAsync(ConcernId);
+        status = warning is null ? L["The concern is open again."] : null;
+        await LoadAsync();
+    });
+
+    private Task TakeBackAsync() => WorkAsync(async () =>
+    {
+        takingBack = false;
+        warning = await ConcernData.TakeBackAsync(ConcernId);
+        status = warning is null ? L["It's taken back."] : null;
+        await LoadAsync();
+    });
+
+    /// <summary>One thing at a time: a second click while the first is being saved does nothing.</summary>
+    private async Task WorkAsync(Func<Task> work)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        (status, warning) = (null, null);
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static IEnumerable<ConcernWay> WaysFor(ConcernView concern) =>
+        Enum.GetValues<ConcernWay>().Where(way => way != ConcernWay.InAlaga || concern.ReachesThem);
+
+    /// <summary>Whether it was written down on a later day than it happened.</summary>
+    private static bool IsLaterWritten(ConcernEntryRecord entry) => entry.On != DateOnly.FromDateTime(entry.RecordedAt.DateTime);
+
+    private static string By(string name, DateTimeOffset at) => Words.Of("By {0} on {1}", name, Dates.Format(at, "MMMM d, yyyy 'at' h:mm tt"));
+
+    private static string DateText(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}

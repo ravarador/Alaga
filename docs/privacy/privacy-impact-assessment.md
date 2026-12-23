@@ -70,6 +70,7 @@ test that another organisation can neither read nor write it (a rule in `CLAUDE.
 | Photos (pixels only: camera and location data removed when saved), captions, tags, likes, comments | Files under the photo folder; `Photos`, `PhotoTags`, `PhotoLikes`, `PhotoComments` | Sharing the day with families | Staff; a family sees a photo only if it shows their child and every child in it has consent |
 | Photo consent history | `PhotoConsents` | Consent before sharing | Staff; guardians |
 | Messages between a family and the centre | `MessageThreads`, `Messages` | Communication | Staff; the child's guardians |
+| What a parent raised with the centre as a concern, in their own words: about their child, the staff or the centre, so it can say more about a child's health or a person's conduct than anything else here. Who raised it, how and when, what the centre did about it, what they were told, and who wrote each down | `ParentConcerns`, `ParentConcernEntries` | Showing that the centre handles concerns as its own policy says (O. Reg. 137/15, s. 45.1) | The centre's directors, regional managers and owner; only the owner when the parent asks for it, because it is about someone who runs the centre. Not educators, and not the tablets. The parent who raised it on their own page sees it there with the answers, and not what the centre wrote down for itself; no other parent sees it |
 | Enrollment forms: the child's details and health, up to four people, consents, signed PDF | `EnrollmentForms` | Enrollment (s. 72, not fully verified) | The centre's managers; the family who filled them in |
 | The usual week: when the child arrives and leaves each day, twice for one who comes before and after school, from a given date | `ChildSchedules` | Planning staff (3.4); in Alberta also the hours a child is registered for | Staff |
 | Observations: what a child did or said, the learning goals it shows, a photo. One can be about several children | `Observations`, `ObservationChildren` | Portfolios (3.1) | Staff; once shared, the family of each child it is about, who read the text as written |
@@ -125,7 +126,8 @@ and the values before and after. Files are recorded as their SHA-256 hash and si
 content. The log is append-only: a database trigger refuses updates and deletes. Every personal
 value written anywhere above is therefore also kept in the log, and is never removed. **This is
 the main tension with retention and correction (section 6, risk R1).** An educator's wage is in the
-log too; the Audit log page names the entry and leaves out the amount.
+log too; the Audit log page names the entry and leaves out the amount. A parent's concern that only
+the owner may read shows on that page to the owner alone.
 
 ## 3. Where it is stored
 

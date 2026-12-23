@@ -1,0 +1,158 @@
+.back {
+    margin: 0 0 1rem;
+}
+
+.concerns {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.5rem;
+    display: grid;
+    gap: 0.75rem;
+    max-width: 36rem;
+}
+
+.concerns li {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.7rem 0.9rem;
+    border: 1px solid #d0d7de;
+    border-left: 4px solid #0f5e5a;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+
+.concerns p {
+    margin: 0;
+}
+
+.text {
+    white-space: pre-wrap;
+}
+
+.standing.answered {
+    font-weight: 600;
+    color: #0f5e5a;
+}
+
+.line {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    border-left: 3px solid #d0d7de;
+}
+
+.line.from-centre {
+    border-left-color: #0f5e5a;
+    background: #f1f8f7;
+}
+
+summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #0f5e5a;
+}
+
+details[open] summary {
+    margin-bottom: 0.5rem;
+}
+
+.answer-days {
+    padding-left: 1.2rem;
+    max-width: 36rem;
+}
+
+.answer-days li:only-child {
+    list-style: none;
+    margin-left: -1.2rem;
+}
+
+.write {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 30rem;
+}
+
+.write p {
+    margin: 0;
+}
+
+.write label,
+.write legend {
+    font-weight: 600;
+}
+
+fieldset {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+legend {
+    margin-bottom: 0.3rem;
+    padding: 0;
+}
+
+.write .radio {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: normal;
+}
+
+.radio input {
+    width: 1.3rem;
+    height: 1.3rem;
+    flex: none;
+}
+
+select,
+textarea {
+    font: inherit;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid #8c959f;
+    border-radius: 6px;
+    min-width: 0;
+    background: #fff;
+}
+
+button {
+    justify-self: start;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.55rem 1rem;
+    border: 1px solid #0f5e5a;
+    border-radius: 6px;
+    background: #0f5e5a;
+    color: #fff;
+    cursor: pointer;
+}
+
+.muted {
+    color: #59636e;
+}
+
+.at-risk {
+    margin: 1rem 0;
+    padding: 0.6rem 0.8rem;
+    border-left: 4px solid #bf8700;
+    background: #fff8e5;
+    max-width: 36rem;
+    box-sizing: border-box;
+}
+
+.notice {
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    background: #dafbe1;
+    max-width: 36rem;
+}
+
+.error {
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    background: #ffebe9;
+    color: #a40e26;
+}

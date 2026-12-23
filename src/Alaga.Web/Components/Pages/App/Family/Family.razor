@@ -12,6 +12,7 @@
 @inject Alaga.Web.IndividualPlans.IndividualPlanService Plans
 @inject FamilyNotificationService Notifications
 @inject CalendarService Calendars
+@inject Alaga.Web.Concerns.ParentConcernService Concerns
 
 @* Milestone 1.1, task 6: a parent's own children. Server-rendered, with no live connection, so it
    works the same on a weak phone signal (docs/design/phase-1-spike.md, section 2). *@
@@ -103,6 +104,8 @@ else
 
     <p class="settings-link"><a href="app/family/documents" data-testid="family-documents-link">@L["Documents"]</a>: @Alaga.Web.Setup.ProvinceTexts.FamilyDocuments(children.Select(c => c.Province))</p>
     <p class="settings-link"><a href="app/family/menu" data-testid="family-menu-link">@L["Menu"]</a>: @L["what the centre serves this month and next."]</p>
+    @* Gaps in the plan, task 11. *@
+    <p class="settings-link"><a href="@Alaga.Web.Concerns.ParentConcernService.FamilyPath.TrimStart('/')" data-testid="family-concerns-link">@L["Your concerns"]</a>: @(hasAnswerToConcern ? L["there is an answer for you."] : L["tell the centre when something isn't right."])</p>
 }
 
 @* Alberta plan, task 16: what the parent was billed, also once their child has left. *@
@@ -126,6 +129,7 @@ else
     private IReadOnlyList<FamilyCalendarLine> coming = [];
     private bool checksInHere;
     private bool hasNotificationsHere;
+    private bool hasAnswerToConcern;
 
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
@@ -139,6 +143,7 @@ else
         plansAwaited = await Plans.AwaitedAsync();
         coming = CalendarService.Soon(await Calendars.ForFamilyAsync());
         checksInHere = await Door.IsOnForMeAsync();
+        hasAnswerToConcern = (await Concerns.MineAsync())?.Concerns.Any(c => c.Standing == Alaga.Ratios.ConcernStanding.Answered) == true;
         if (NotificationCookie.Read(HttpContext) is { } thisOne)
         {
             hasNotificationsHere = (await Notifications.MineAsync(thisOne)).Any(d => d.IsThisOne);

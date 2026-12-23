@@ -11,6 +11,7 @@
 @inject TrainingService TrainingData
 @inject Alaga.Web.Setup.GetStartedService GetStarted
 @inject ClaimService Claims
+@inject Alaga.Web.Concerns.ParentConcernService Concerns
 @inject CurrentUser CurrentUser
 @using Alaga.Web.Attendance
 @using Alaga.Web.Claims
@@ -33,6 +34,24 @@
         <p class="home-alert" data-testid="home-get-started">@L["Finish setting up {0}: {1}.", setup.OrganisationName, setup.DoneText] <a href="@GetStartedService.Path">@L["Continue setting up"]</a></p>
     }
 </AuthorizeView>
+
+@if (concerns.Count > 0)
+{
+    @* Gaps in the plan, task 11: parents who wait for an answer, first of all since their day is close. *@
+    <section class="home-alert" aria-labelledby="concerns-heading" data-testid="home-concerns">
+        <h2 id="concerns-heading">@L["Parents who wait for an answer"]</h2>
+        <ul>
+            @foreach (var concern in concerns)
+            {
+                <li data-testid="home-concern">
+                    <a href="@Alaga.Web.Concerns.ParentConcernService.PathOf(concern.Id)">@concern.RaisedBy</a>
+                    <span class="muted">(@concern.CentreName)</span>:
+                    @concern.StandingText
+                </li>
+            }
+        </ul>
+    </section>
+}
 
 @if (credentialAlerts.Count > 0)
 {
@@ -111,6 +130,7 @@
     private IReadOnlyList<StaffCredentialAlert> credentialAlerts = [];
     private IReadOnlyList<ClaimReminder> claimReminders = [];
     private IReadOnlyList<TrainingSummary> trainingToDo = [];
+    private IReadOnlyList<Alaga.Web.Concerns.ConcernView> concerns = [];
     private GetStartedProgress? setup;
 
     protected override async Task OnInitializedAsync()
@@ -124,6 +144,7 @@
         var own = roles.Where(r => r.CentreId is not null).Select(r => r.CentreId!.Value).Distinct().ToList();
         centres = await db.Centres.AsNoTracking().Where(c => everyCentre || own.Contains(c.Id)).OrderBy(c => c.Name).Select(c => new ManagedCentre(c.Id, c.Name)).ToListAsync();
         setup = await GetStarted.ProgressAsync();
+        concerns = await Concerns.AwaitedAsync();
         credentialAlerts = await CredentialData.AlertsAsync();
         claimReminders = await Claims.RemindersAsync();
         trainingToDo = (await TrainingData.SummariesAsync()).Where(s => s is { IsRequired: true, HasToDo: true }).ToList();

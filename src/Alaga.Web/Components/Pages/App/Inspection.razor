@@ -1,6 +1,7 @@
 @page "/app/inspection"
 @attribute [Authorize(Policy = AppAreas.InspectionPolicy)]
 @using Alaga.Web.Children
+@using Alaga.Web.Concerns
 @using Alaga.Web.IndividualPlans
 @using Alaga.Web.Inspection
 @using Alaga.Web.Menus
@@ -258,6 +259,23 @@ else
                 <p class="optional">@(allergyList.IsRequired
                     ? L["As of today, whatever the period (O. Reg. 137/15, s. 43(3))."]
                     : L["As of today, whatever the period."])</p>
+            </section>
+        }
+
+        @if (dashboard.LateConcerns.Count > 0)
+        {
+            @* Gaps in the plan, task 11. *@
+            <section aria-labelledby="inspection-concerns-heading" data-testid="inspection-concerns">
+                <h2 id="inspection-concerns-heading">@L["Parents' concerns without a first answer ({0})", dashboard.LateConcerns.Count]</h2>
+                <ul class="inspection-list">
+                    @foreach (var concern in dashboard.LateConcerns)
+                    {
+                        <li data-testid="inspection-concern">
+                            <a href="@ParentConcernService.PathOf(concern.Id)">@concern.RaisedBy</a>: @concern.StandingText
+                        </li>
+                    }
+                </ul>
+                <p class="optional">@ProvinceTexts.LateConcerns(dashboard.Province)</p>
             </section>
         }
 

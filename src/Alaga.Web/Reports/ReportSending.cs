@@ -212,4 +212,7 @@ public enum FamilyNews
 
     /// <summary>Always sent: a day the centre is closed or closes early, or the schools are, or that it isn't so after all (gaps in the plan, task 7).</summary>
     Closing,
+
+    /// <summary>Always sent, to the parent who raised a concern: the centre answered it (gaps in the plan, task 11).</summary>
+    Concern,
 }

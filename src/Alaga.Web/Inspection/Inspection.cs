@@ -3,12 +3,14 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Web.Children;
+using Alaga.Web.Concerns;
 using Alaga.Web.Documents;
 using Alaga.Web.Identity;
 using Alaga.Web.IndividualPlans;
 using Alaga.Web.Menus;
 using Alaga.Web.Safety;
 using Alaga.Web.Schedule;
+using Alaga.Web.Setup;
 using Alaga.Web.Staff;
 using Microsoft.EntityFrameworkCore;
 using Alaga.Ratios.Localization;
@@ -109,10 +111,16 @@ public sealed record InspectionDashboard(
     /// <summary>What is wrong with the list on the wall: that it isn't the one to put up, and each child whose plan has an allergy the list lacks.</summary>
     public int AllergyListCount => AllergyList is { } list ? (list.IsToDo ? 1 : 0) + list.NotOnList.Count : 0;
 
+    /// <summary>
+    /// Parents whose concern has no first answer although the day the centre's own policy gives them went by
+    /// (<see cref="ParentConcernRules"/>).
+    /// </summary>
+    public IReadOnlyList<ConcernView> LateConcerns { get; init; } = [];
+
     /// <summary>Everything found: each line the page lists, and each flag of a staff member.</summary>
     public int Count => UnsignedIncidents.Count + Credentials.Sum(c => c.Flagged.Count) + Staffing.Count + RoomsWithoutInterval.Count + SleepGaps.Count
         + Immunizations.Count + DocumentsMissing.Count + DocumentsUnsigned.Count + SafetyCount + NotCheckedOut.Count
-        + (EmergencyRecords?.Count ?? 0) + (Training?.Count ?? 0) + Plans.Count + AllergyListCount;
+        + (EmergencyRecords?.Count ?? 0) + (Training?.Count ?? 0) + Plans.Count + AllergyListCount + LateConcerns.Count;
 
     /// <summary>The safety records' part of <see cref="Count"/>.</summary>
     public int SafetyCount => Occurrences.Count + ReportableIncidents.Count + Drills.Count + Hazards.Count;
@@ -163,6 +171,11 @@ public sealed record InspectionDashboard(
 /// In Ontario, and in any centre that has put one up, the list of allergies and food restrictions is looked
 /// at too: whether somebody said that it is up, and whether it still says what the children's records say
 /// (s. 43(3), <see cref="AllergyListRules"/>; gaps in the plan, task 10).
+/// </para>
+/// <para>
+/// In every province a parent whose concern went without a first answer past the day the centre's own policy
+/// gives them is listed (s. 45.1 has an Ontario centre say when that is, <see cref="ParentConcernRules"/>;
+/// gaps in the plan, task 11). One that is only for the owner is on the owner's page alone.
 /// </para>
 /// </summary>
 public static class InspectionRules
@@ -525,6 +538,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
         var emergencyRecords = await new EmergencyRecordService(dbFactory, currentUser, time).ForCentreAsync(centreId, cancellationToken);
         var plans = await IndividualPlanService.GapsAsync(db, centreId, today, cancellationToken);
         var allergyList = await AllergyListService.OfAsync(db, centreId, now, cancellationToken);
+        var lateConcerns = await ParentConcernService.LateAsync(db, centreId, now, SetupAccess.CanManageOrganisation(currentUser.User), cancellationToken);
         var notCheckedOut = await CheckOutGapsAsync(db, centreId, zone, fromUtc, untilUtc < todayUtc ? untilUtc : todayUtc, roomNames, NameOf, cancellationToken);
 
         return new InspectionDashboard(
@@ -542,6 +556,7 @@ public sealed class InspectionService(IDbContextFactory<AlagaDbContext> dbFactor
             Hazards = hazards,
             Plans = plans,
             AllergyList = allergyList is { IsRequired: true } or { Posted: not null } ? allergyList : null,
+            LateConcerns = lateConcerns,
             NotCheckedOut = notCheckedOut,
             EmergencyRecords = emergencyRecords?.Gaps.Where(g => g.StartsOn is null).ToList(),
             Training = training,

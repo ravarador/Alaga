@@ -106,7 +106,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     private sealed record Calgary(
         TestOrganisation Organisation, Guid ChildId, Guid SchoolChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, Guid PayerId, string SignUpToken, string WaitlistToken, string OfferToken,
         IReadOnlyDictionary<string, string> Owners, IReadOnlyDictionary<string, string> Parents, IReadOnlyDictionary<string, Guid> Forms,
-        IReadOnlyDictionary<string, Guid> Invoices, byte[] DoorKey, Guid OutingId);
+        IReadOnlyDictionary<string, Guid> Invoices, byte[] DoorKey, Guid OutingId, Guid ConcernId);
 
     private static List<Visit> VisitsTo(Calgary calgary, string language) =>
     [
@@ -158,6 +158,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/menus/allergies", Visitor.Owner, Shows: "Ava Lind"),
         new("/app/reports", Visitor.Owner, Shows: "Ava Lind"),
         new("/app/announcements", Visitor.Owner, Shows: "Skating on Friday"),
+        new("/app/concerns", Visitor.Owner, Shows: "The gate sticks."),
+        new("/app/concerns/{ConcernId:guid}", Visitor.Owner, $"/app/concerns/{calgary.ConcernId}", "It was in her cubby."),
         new("/app/enrollment", Visitor.Owner, Shows: "Theo Park",
             Presses: [new("[data-testid=offer-form]", "Offer a place…"), new("[id^=reason-]", "Take off the waitlist…")]),
         new("/app/documents", Visitor.Owner, Shows: "Family handbook"),
@@ -182,6 +184,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/door", Visitor.Parent, Shows: "K7QM-4TZD"),
         new("/app/family", Visitor.Parent, Shows: "Ava Lind"),
         new("/app/family/calendar", Visitor.Parent, Shows: "Furnace repair"),
+        new("/app/family/concerns", Visitor.Parent, Shows: "It was in her cubby."),
         new("/app/family/documents", Visitor.Parent, Shows: "Family handbook"),
         new("/app/family/email", Visitor.Parent),
         new("/app/family/menu", Visitor.Parent, Shows: "Lentil soup"),
@@ -582,6 +585,19 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Medication = "Auto-injector, in the red bag", MedicationExpiresOn = today.AddDays(20), CarriedBy = "Staff only", CreatedAtUtc = now, CreatedByName = "Dana Fox",
         });
 
+        // What each parent raised on their page, answered, and one said by phone that waits too long, so Inspection has it.
+        ParentConcern Concern(string by, ConcernWay way, string text, int daysAgo, Guid? childId = null, Guid? contactId = null) => Add(new ParentConcern
+        {
+            ChildId = childId, ContactId = contactId, RaisedByName = by, Way = way, RaisedAtUtc = now.AddDays(-daysAgo), Text = text, AnswerDueOn = today.AddDays(2 - daysAgo),
+            RecordedAtUtc = now.AddDays(-daysAgo), RecordedByName = way == ConcernWay.InAlaga ? null : "Dana Fox",
+        });
+        var concerns = payers.Values.Select(payer => Concern(payer.FullName, ConcernWay.InAlaga, "Her coat stayed at the centre.", 1, ava.Id, payer.Id)).ToList();
+        foreach (var concern in concerns)
+        {
+            Add(new ParentConcernEntry { ConcernId = concern.Id, Kind = ConcernEntryKind.Answer, Text = "It was in her cubby.", Way = ConcernWay.InAlaga, HappenedOn = today, RecordedAtUtc = now, ByName = "Dana Fox" });
+        }
+        Concern("Omar Haddad", ConcernWay.ByPhone, "The gate sticks.", 9);
+
         // The schedule, with a day too thin; the menu; the news; a drill overdue; a roll call; a document nobody has signed.
         var monday = PlannerRules.MondayOf(today);
         foreach (var day in new[] { monday, monday.AddDays(7) })
@@ -722,6 +738,6 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Id = Guid.NewGuid(), OrganisationName = "Prairie Child Care", OwnerName = "Olga Prairie", Email = $"olga-{Guid.NewGuid():N}@test.alaga.test", LinkHash = signUp.Hash, RequestedAtUtc = now, ExpiresAtUtc = now.AddDays(1),
         });
         await db.SaveChangesAsync();
-        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, kim.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms, invoices, front.SecretHash, library.Id);
+        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, kim.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms, invoices, front.SecretHash, library.Id, concerns[0].Id);
     }
 }

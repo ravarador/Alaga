@@ -214,6 +214,12 @@ public class AlagaDbContext(
 
     public DbSet<AllergyListPosting> AllergyListPostings => Set<AllergyListPosting>();
 
+    /// <summary>What parents raised with a centre (gaps in the plan, task 11).</summary>
+    public DbSet<ParentConcern> ParentConcerns => Set<ParentConcern>();
+
+    /// <summary>What the centre did and answered since, and what the parent wrote back.</summary>
+    public DbSet<ParentConcernEntry> ParentConcernEntries => Set<ParentConcernEntry>();
+
     public DbSet<CentreDocument> CentreDocuments => Set<CentreDocument>();
 
     public DbSet<DocumentAcknowledgement> DocumentAcknowledgements => Set<DocumentAcknowledgement>();
@@ -465,7 +471,9 @@ public class AlagaDbContext(
 
         modelBuilder.Entity<Centre>(entity =>
         {
-            entity.ToTable("Centres");
+            entity.ToTable("Centres", t =>
+                t.HasCheckConstraint("CK_Centres_ConcernAnswerDays", $"[ConcernAnswerDays] >= 1 AND [ConcernAnswerDays] <= {ParentConcernRules.MaxAnswerDays}"));
+            entity.Property(e => e.ConcernAnswerDays).HasDefaultValue(ParentConcernRules.DefaultAnswerDays);
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.Province).HasMaxLength(2).IsFixedLength().HasDefaultValue(Provinces.Ontario);
             entity.Property(e => e.TimeZoneId).HasMaxLength(64).HasDefaultValue(OpeningHours.DefaultTimeZoneId);
@@ -3300,6 +3308,79 @@ public class AlagaDbContext(
 
             // A month is published once at a centre.
             entity.HasIndex(e => new { e.CentreId, e.Month }).IsUnique();
+        });
+
+        modelBuilder.Entity<ParentConcern>(entity =>
+        {
+            // Append-only: what comes of a concern is an entry of its own.
+            entity.ToTable("ParentConcerns", t =>
+            {
+                t.HasTrigger("TR_ParentConcerns_Stays");
+                t.HasCheckConstraint("CK_ParentConcerns_Words", "LEN([RaisedByName]) > 0 AND LEN([Text]) > 0");
+                // By a parent who is on file, on their own page; or some other way, and written down by the office.
+                t.HasCheckConstraint("CK_ParentConcerns_RecordedBy",
+                    "([Way] = 'InAlaga' AND [ContactId] IS NOT NULL AND [RecordedByName] IS NULL AND [RecordedByUserId] IS NULL)" +
+                    " OR ([Way] <> 'InAlaga' AND [RecordedByName] IS NOT NULL AND LEN([RecordedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Way).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.RaisedByName).HasMaxLength(ParentConcernRules.MaxNameLength);
+            entity.Property(e => e.Text).HasMaxLength(ParentConcernRules.MaxTextLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(ParentConcernRules.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The centre and the child must belong to the row's organisation.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Child)
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Lets an entry point at "this concern in this organisation".
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasIndex(e => new { e.CentreId, e.RaisedAtUtc });
+            entity.HasIndex(e => e.ContactId);
+        });
+
+        modelBuilder.Entity<ParentConcernEntry>(entity =>
+        {
+            entity.ToTable("ParentConcernEntries", t =>
+            {
+                t.HasTrigger("TR_ParentConcernEntries_Stays");
+                // Each kind carries what it needs and nothing it doesn't.
+                t.HasCheckConstraint("CK_ParentConcernEntries_Shape",
+                    "([Kind] IN ('Step', 'Reply') AND [Text] IS NOT NULL AND LEN([Text]) > 0 AND [Way] IS NULL)" +
+                    " OR ([Kind] = 'Answer' AND [Text] IS NOT NULL AND LEN([Text]) > 0 AND [Way] IS NOT NULL)" +
+                    " OR ([Kind] = 'Closed' AND ([Text] IS NULL OR LEN([Text]) > 0) AND [Way] IS NULL)" +
+                    " OR ([Kind] IN ('Reopened', 'TakenBack') AND [Text] IS NULL AND [Way] IS NULL)");
+                t.HasCheckConstraint("CK_ParentConcernEntries_ByName", "LEN([ByName]) > 0");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Way).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Text).HasMaxLength(ParentConcernRules.MaxTextLength);
+            entity.Property(e => e.ByName).HasMaxLength(ParentConcernRules.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ParentConcern>()
+                .WithMany(c => c.Entries)
+                .HasForeignKey(e => new { e.OrganisationId, e.ConcernId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.ConcernId, e.RecordedAtUtc });
         });
 
         modelBuilder.Entity<AllergyListPosting>(entity =>
