@@ -23,8 +23,10 @@
                     <h1 data-testid="tablet-unlocked-as">@AlagaClaims.DisplayNameOf(context.User)</h1>
                     <p class="muted" data-testid="tablet-name">@L["Unlocked on {0}", TabletClaims.TabletNameOf(context.User) ?? ""]</p>
                 </div>
-                <TimeClock />
-                <TimeOff />
+                <div class="tablet-tools">
+                    <TimeClock />
+                    <TimeOff />
+                </div>
                 @if (parentsCheckIn)
                 {
                     @* That page locks the tablet: parents are in front of it then. *@

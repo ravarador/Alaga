@@ -1456,9 +1456,7 @@ progress::-moz-progress-bar {
 :where(.tablet-bar) {
     position: relative;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
+    align-items: flex-start;
     gap: 0.5rem;
     padding: 0.75rem 1.125rem;
     border-bottom: 1px solid var(--line);
@@ -1466,10 +1464,20 @@ progress::-moz-progress-bar {
 }
 
 :where(.tablet-bar > :first-child) {
+    max-width: 16rem;
     margin-right: auto;
 }
 
-:where(.tablet-bar > div > *, .tablet-bar > section > p) {
+:where(.tablet-tools) {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+:where(.tablet-bar > div > *, .tablet-tools > section > p) {
     margin: 0;
 }
 
@@ -1523,14 +1531,29 @@ progress::-moz-progress-bar {
     margin: 0;
 }
 
-/* On a phone the name, the clock and the buttons are one under the other. */
-@media (max-width: 40rem) {
+/* On most tablets that is too much for one row: it goes under the name, and "Lock" keeps its corner. */
+@media (max-width: 75rem) {
     :where(.tablet-bar) {
-        justify-content: flex-start;
+        flex-wrap: wrap;
+        justify-content: flex-end;
     }
 
     :where(.tablet-bar > :first-child) {
+        flex: 1 1 10rem;
+        max-width: none;
+    }
+
+    :where(.tablet-tools) {
         flex: 1 1 100%;
+        order: 1;
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 34rem) {
+    :where(.tablet-bar > a) {
+        order: 2;
+        margin-right: auto;
     }
 }
 

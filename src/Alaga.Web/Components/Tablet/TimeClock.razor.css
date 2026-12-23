@@ -1,9 +1,11 @@
-/* Milestone 3.4, task 4: the time clock in the bar over the room. */
-.time-clock,
+/* Milestone 3.4, task 4: the time clock in the bar over the room, in one row with what stands beside it. */
+.time-clock {
+    display: contents;
+}
+
 .clock-buttons {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: 0.5rem;
 }
 
@@ -21,11 +23,4 @@
     color: var(--ok);
     font-size: 0.95rem;
     font-weight: 600;
-}
-
-/* On a phone it has a line of its own, under the name. */
-@media (max-width: 40rem) {
-    .time-clock {
-        flex: 1 1 100%;
-    }
 }

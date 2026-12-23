@@ -283,7 +283,7 @@ button[aria-expanded=true] {
 .group-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     gap: 0.625rem;
     margin: 0 0 0.75rem;
     padding: 0.625rem 0.75rem;
@@ -434,11 +434,11 @@ button[aria-expanded=true] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.4rem;
 }
 
 .child-buttons button {
-    padding: 0.4rem 0.8rem;
+    padding: 0.4rem 0.7rem;
     font-size: 0.95rem;
 }
 
