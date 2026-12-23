@@ -166,30 +166,33 @@ public sealed class AppDevice : ApiClassroomStore.ISession
 
     public const string NotRegistered = "This tablet isn't registered yet. A director needs to set it up.";
 
+    /// <summary>How long a call waits for the website, before the app goes on as without a connection.</summary>
+    private static readonly TimeSpan AnswerWithin = TimeSpan.FromSeconds(30);
+
     private readonly IDeviceSecrets secrets;
     private readonly IClassroomDeviceCopy copy;
     private readonly TimeProvider time;
-    private readonly Func<Uri, HttpClient> connect;
+    private readonly Func<HttpMessageHandler> connection;
     private readonly IPinVerifier? verifier;
     private readonly Action<bool>? keepScreenOn;
     private readonly SemaphoreSlim starting = new(1, 1);
     private bool started;
 
-    /// <param name="connect">Makes the HTTP client for a website address.</param>
+    /// <param name="connection">Makes the device's connection to the website, which every call goes through.</param>
     /// <param name="defaultSite">The address the setup screen offers before one is saved.</param>
     /// <param name="keepScreenOn">Keeps the device's screen on, or lets it go off again.</param>
     public AppDevice(
-        IDeviceSecrets secrets, IClassroomDeviceCopy copy, TimeProvider time, Func<Uri, HttpClient> connect,
+        IDeviceSecrets secrets, IClassroomDeviceCopy copy, TimeProvider time, Func<HttpMessageHandler> connection,
         Uri? defaultSite = null, IPinVerifier? verifier = null, Action<bool>? keepScreenOn = null)
     {
         ArgumentNullException.ThrowIfNull(secrets);
         ArgumentNullException.ThrowIfNull(copy);
         ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(connect);
+        ArgumentNullException.ThrowIfNull(connection);
         this.secrets = secrets;
         this.copy = copy;
         this.time = time;
-        this.connect = connect;
+        this.connection = connection;
         this.verifier = verifier;
         this.keepScreenOn = keepScreenOn;
         Site = defaultSite;
@@ -197,6 +200,9 @@ public sealed class AppDevice : ApiClassroomStore.ISession
 
     /// <summary>While the code for parents is on the screen (gaps in the plan, task 3), the screen stays on.</summary>
     public void KeepScreenOn(bool on) => keepScreenOn?.Invoke(on);
+
+    /// <summary>Whether this tablet's clock agrees with the website's.</summary>
+    public DeviceClock Clock { get; } = new();
 
     /// <summary>The website: the saved one, or the default until a tablet is registered.</summary>
     public Uri? Site { get; private set; }
@@ -240,7 +246,7 @@ public sealed class AppDevice : ApiClassroomStore.ISession
         ArgumentNullException.ThrowIfNull(site);
         if (Http is null || Http.BaseAddress != site)
         {
-            Http = connect(site);
+            Http = new HttpClient(new DeviceClock.Handler(Clock, time, connection())) { BaseAddress = site, Timeout = AnswerWithin };
         }
         return Http;
     }

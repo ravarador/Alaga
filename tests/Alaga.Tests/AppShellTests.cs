@@ -37,6 +37,14 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
             Off ? throw new HttpRequestException("No connection") : base.SendAsync(request, cancellationToken);
     }
 
+    /// <summary>The device's clock, which a test sets wrong.</summary>
+    private sealed class DeviceTime : TimeProvider
+    {
+        public TimeSpan Off { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Off;
+    }
+
     /// <summary>The device's secure storage, in memory: kept across "runs" of the app in a test.</summary>
     private sealed class Secrets : IDeviceSecrets
     {
@@ -59,6 +67,7 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
 
     private Uri Site => fixture.App.GetEndpoint("web", "https");
 
+    private readonly DeviceTime time = new();
     private AppDevice? device;
     private FileClassroomDeviceCopy? copy;
 
@@ -67,7 +76,7 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
     {
         Services.AddTransient(_ => device!);
         Services.AddTransient<IClassroomDeviceCopy>(_ => copy!);
-        Services.AddSingleton(TimeProvider.System);
+        Services.AddSingleton<TimeProvider>(time);
         Services.AddTransient<IClassroomStore>(_ => new ApiClassroomStore(device!.Http!, device));
     }
 
@@ -83,7 +92,7 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
             await DisposeComponentsAsync();
         }
         copy = new FileClassroomDeviceCopy(folder, _ => DeviceCopyKey.GetOrCreateAsync(secrets));
-        device = new AppDevice(secrets, copy, TimeProvider.System, site => new HttpClient(connection, disposeHandler: false) { BaseAddress = site }, Site);
+        device = new AppDevice(secrets, copy, time, () => connection, Site);
         return Render<AppShell>();
     }
 
@@ -195,6 +204,37 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
                 var offline = await db.TabletUnlocks.Where(u => u.TabletId == tabletId && u.Offline).OrderBy(u => u.OccurredAtUtc).Select(u => u.Outcome).ToListAsync();
                 Assert.Equal([Alaga.Data.Entities.TabletUnlockOutcome.WrongPin, Alaga.Data.Entities.TabletUnlockOutcome.Unlocked], offline);
             }
+        }
+        finally
+        {
+            await DisposeComponentsAsync();
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ATabletWhoseClockIsWrong_SaysSo_OnTheLockScreenAndOverTheRoom_UntilItIsSetRight()
+    {
+        const string wrong = "This tablet's clock is 1 h 5 min slow. Set it right in the tablet's settings: until then, the ratio and the times of check-ins can be wrong.";
+        try
+        {
+            time.Off = -TimeSpan.FromMinutes(65);
+            var app = await StartAppAsync(new Secrets(), new Connection());
+            SetUp(app);
+            app.WaitForAssertion(() => Assert.Equal(wrong, app.Find("[data-testid=clock-warning]").TextContent), Patience);
+
+            Unlock(app, "Liam Fraser", "1357");
+            app.WaitForAssertion(() => Assert.Equal("Liam Fraser", app.Find("[data-testid=unlocked-as]").TextContent), Patience);
+            Assert.Equal(wrong, app.Find("[data-testid=clock-warning]").TextContent);
+
+            // Somebody sets it right: gone with the website's next answer.
+            time.Off = TimeSpan.Zero;
+            Press(app, "Lock");
+            app.WaitForAssertion(() => Assert.Equal("Locked.", app.Find("[data-testid=lock-notice]").TextContent), Patience);
+            app.WaitForAssertion(() => Assert.Empty(app.FindAll("[data-testid=clock-warning]")), Patience);
         }
         finally
         {

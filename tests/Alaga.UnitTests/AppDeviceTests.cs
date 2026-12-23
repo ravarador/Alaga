@@ -161,11 +161,12 @@ public sealed class AppDeviceTests
         }
     }
 
-    private static AppDevice Device(MemorySecrets secrets, MemoryDeviceCopy copy, List<Uri>? connected = null, Uri? defaultSite = null) =>
-        new(secrets, copy, TimeProvider.System, site =>
+    private static AppDevice Device(MemorySecrets secrets, MemoryDeviceCopy copy, List<FakeSite>? connected = null, Uri? defaultSite = null) =>
+        new(secrets, copy, TimeProvider.System, () =>
         {
+            var site = new FakeSite();
             connected?.Add(site);
-            return new HttpClient(new FakeSite()) { BaseAddress = site };
+            return site;
         }, defaultSite);
 
     [Fact]
@@ -229,15 +230,17 @@ public sealed class AppDeviceTests
     [Fact]
     public void TheClient_IsMadeOncePerAddress()
     {
-        var connected = new List<Uri>();
+        var connected = new List<FakeSite>();
         var device = Device(new MemorySecrets(), new MemoryDeviceCopy(), connected);
         var other = new Uri("https://other.alaga.test/");
 
         var first = device.ClientFor(Site);
         Assert.Same(first, device.ClientFor(Site));
-        Assert.NotSame(first, device.ClientFor(other));
+        var second = device.ClientFor(other);
 
-        Assert.Equal([Site, other], connected);
+        Assert.NotSame(first, second);
+        Assert.Equal([Site, other], [first.BaseAddress, second.BaseAddress]);
+        Assert.Equal(2, connected.Count);
     }
 
     [Fact]

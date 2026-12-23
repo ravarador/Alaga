@@ -62,6 +62,12 @@ trust your PC's self-signed development certificate (Microsoft Learn, "Connect t
 services from Android emulators and iOS simulators"), and the app doesn't bypass that check, so
 try it against staging.
 
+The tablet needs Android 7 or later, and Android System WebView 94 or later (from September 2021): it
+draws the app's screens, and with an older one the app only says to update it. Both "Android System
+WebView" and "Google Chrome" are updated in the Play Store. Microsoft supports only the current version
+(Microsoft Learn, "ASP.NET Core Blazor supported platforms"); the classroom screens also have styles for
+one that doesn't know today's CSS. The app takes the time from the tablet, and says when its clock is wrong.
+
 Push notifications (a family's message reaches the centre's tablets, even locked or closed) go
 through Firebase Cloud Messaging. The app's Firebase settings are in
 `src/Alaga.Mobile/Platforms/Android/google-services.json`, in the repository: Firebase's

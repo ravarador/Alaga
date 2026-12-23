@@ -31,7 +31,7 @@ public static class MauiProgram
             secrets,
             services.GetRequiredService<IClassroomDeviceCopy>(),
             TimeProvider.System,
-            site => new HttpClient { BaseAddress = site, Timeout = TimeSpan.FromSeconds(30) },
+            () => new HttpClientHandler(),
             TabletSetup.ParseSite(DefaultSite()),
             // Android's window belongs to the main thread.
             keepScreenOn: on => MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = on)));

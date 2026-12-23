@@ -1,4 +1,5 @@
 @inject AppDevice Device
+@implements IDisposable
 
 @* Milestone 1.7, task 3: the Android app's screens, in one component that the app hosts in its
    BlazorWebView. With no tablet registered, a director sets it up (docs/design/app-sign-in.md, steps
@@ -80,6 +81,7 @@
                 {
                     <p class="muted" data-testid="tablet-centre">@centreName</p>
                 }
+                @ClockWarning
                 @if (notice is not null && error is null)
                 {
                     <p class="@notice.Look" role="status" data-testid="lock-notice">@notice.Text</p>
@@ -161,6 +163,7 @@
                 <button type="button" class="secondary" @onclick="LockAsync" data-testid="lock">@Words.Of("Lock")</button>
             </header>
             <main>
+                @ClockWarning
                 <RoomScreen OnLocked="LockedAsync" />
             </main>
         </div>
@@ -184,6 +187,15 @@
         public string Look => NeedsSomeone ? "warning" : "notice";
     }
 
+    /// <summary>The tablet's clock is wrong, and with it the ratio and the times of check-ins: over the room, and on the lock screen.</summary>
+    private RenderFragment ClockWarning =>
+        @<text>
+            @if (Device.Clock.Warning is { } wrong)
+            {
+                <p class="warning" role="alert" data-testid="clock-warning">@wrong</p>
+            }
+        </text>;
+
     private Screen screen;
     private bool busy;
     private string? error;
@@ -204,8 +216,13 @@
     private string? pin;
     private string? unlockedAs;
 
+    private void OnClockChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Device.Clock.Changed -= OnClockChanged;
+
     protected override async Task OnInitializedAsync()
     {
+        Device.Clock.Changed += OnClockChanged;
         await Device.StartAsync();
         if (Device.Tablet is null)
         {

@@ -1838,6 +1838,12 @@
   <data name="This page couldn't be brought back." xml:space="preserve">
     <value>Cette page n'a pas pu être rétablie.</value>
   </data>
+  <data name="This tablet's clock is {0} fast. Set it right in the tablet's settings: until then, the ratio can be wrong, and check-ins may not be saved." xml:space="preserve">
+    <value>L'horloge de cette tablette avance de {0}. Réglez-la dans les paramètres de la tablette : d'ici là, le ratio peut être faux, et des arrivées pourraient ne pas être enregistrées.</value>
+  </data>
+  <data name="This tablet's clock is {0} slow. Set it right in the tablet's settings: until then, the ratio and the times of check-ins can be wrong." xml:space="preserve">
+    <value>L'horloge de cette tablette retarde de {0}. Réglez-la dans les paramètres de la tablette : d'ici là, le ratio et l'heure des arrivées peuvent être faux.</value>
+  </data>
   <data name="Tick at least one day." xml:space="preserve">
     <value>Cochez au moins une journée.</value>
   </data>
@@ -13334,6 +13340,9 @@
   <data name="{0} guardians" xml:space="preserve">
     <value>{0} parents ou tuteurs</value>
   </data>
+  <data name="{0} h {1} min" xml:space="preserve">
+    <value>{0} h {1} min</value>
+  </data>
   <data name="{0} hadn't accepted yet, so we sent the invitation again." xml:space="preserve">
     <value>{0} n'avait pas encore accepté, alors nous avons renvoyé l'invitation.</value>
   </data>
@@ -13654,6 +13663,9 @@
   </data>
   <data name="{0} min" xml:space="preserve">
     <value>{0} min</value>
+  </data>
+  <data name="{0} minutes" xml:space="preserve">
+    <value>{0} minutes</value>
   </data>
   <data name="{0} months" xml:space="preserve">
     <value>{0} mois</value>

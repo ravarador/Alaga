@@ -82,6 +82,57 @@ public class OlderTabletScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             () => Assert.All(fields, space => Assert.InRange(space, Gap, double.MaxValue)));
     }
 
+    /// <summary>
+    /// The Android app's page, src/Alaga.Mobile/wwwroot/index.html. A browser from before Chrome 94 (September 2021) can't
+    /// read Blazor's script: here a script that no browser can read stands in for it.
+    /// </summary>
+    [Theory]
+    [InlineData("en-CA", "This tablet's browser is too old for Alaga. Open the Play Store, update Android System WebView and Google Chrome, then close Alaga and open it again.")]
+    [InlineData("fr-CA", "Le navigateur de cette tablette est trop ancien pour Alaga. Ouvrez le Play Store, mettez à jour Android System WebView et Google Chrome, puis fermez Alaga et ouvrez-le de nouveau.")]
+    public async Task TheAndroidApp_SaysWhatToUpdate_WhenTheBrowserCantReadItsScript(string language, string message)
+    {
+        var app = await AndroidAppPageAsync(language, "class { no browser reads this");
+
+        await Assertions.Expect(app.GetByTestId("old-browser")).ToHaveTextAsync(message);
+        await Assertions.Expect(app.GetByText("Loading...")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task TheAndroidApp_SaysNothingOfIt_WhenTheBrowserReadsItsScript()
+    {
+        // Blazor's script gives the window this name as it runs, and starts when the app says so.
+        var app = await AndroidAppPageAsync("en-CA", "window.Blazor = { start: () => { } };");
+
+        await Assertions.Expect(app.Locator("#app")).ToHaveTextAsync("Loading...");
+        await Assertions.Expect(app.GetByTestId("old-browser")).ToHaveCountAsync(0);
+    }
+
+    private async Task<IPage> AndroidAppPageAsync(string language, string blazorScript)
+    {
+        var context = await browser.NewContextAsync(new() { Locale = language, ViewportSize = new() { Width = 800, Height = 1280 } });
+        await context.RouteAsync("**/*", route => new Uri(route.Request.Url).AbsolutePath switch
+        {
+            "/" => route.FulfillAsync(new() { ContentType = "text/html", Path = Path.Combine(RepositoryRoot(), "src", "Alaga.Mobile", "wwwroot", "index.html") }),
+            "/_framework/blazor.webview.js" => route.FulfillAsync(new() { ContentType = "text/javascript", Body = blazorScript }),
+            _ => route.FulfillAsync(new() { Status = 404 }),
+        });
+        var page = await context.NewPageAsync();
+        await page.GotoAsync("https://app.alaga.test/");
+        return page;
+    }
+
+    private static string RepositoryRoot()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            if (File.Exists(Path.Combine(folder.FullName, "Alaga.Server.slnf")))
+            {
+                return folder.FullName;
+            }
+        }
+        throw new DirectoryNotFoundException("Couldn't find the repository root (Alaga.Server.slnf) above " + AppContext.BaseDirectory);
+    }
+
     /// <summary>The space between each field and the next, from the top of the form to its end.</summary>
     private const string SpaceBetween =
         """

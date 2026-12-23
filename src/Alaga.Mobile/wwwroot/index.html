@@ -18,6 +18,19 @@
     <div id="app">Loading...</div>
 
     <script src="_framework/blazor.webview.js" autostart="false"></script>
+    <!-- The tablet's own browser, Android System WebView, draws these screens. One from before September 2021 (Chromium
+         93 or older) can't read Blazor's script, and the screen would stay at "Loading..." for good. This one is written
+         so that it can. -->
+    <script>
+        if (!window.Blazor) {
+            var french = /^fr/i.test(navigator.language || '');
+            var app = document.getElementById('app');
+            app.innerHTML = '<main style="max-width: 28rem; margin: 0 auto; padding: 2rem 1rem"><h1>Alaga</h1><p class="warning" role="alert" data-testid="old-browser"></p></main>';
+            app.querySelector('p').textContent = french
+                ? "Le navigateur de cette tablette est trop ancien pour Alaga. Ouvrez le Play Store, mettez à jour Android System WebView et Google Chrome, puis fermez Alaga et ouvrez-le de nouveau."
+                : "This tablet's browser is too old for Alaga. Open the Play Store, update Android System WebView and Google Chrome, then close Alaga and open it again.";
+        }
+    </script>
     <script src="_content/Alaga.Shared/js/second-tap.js" type="module"></script>
 
 </body>
