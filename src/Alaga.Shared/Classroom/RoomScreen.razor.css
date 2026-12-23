@@ -357,7 +357,7 @@ button[aria-expanded=true] {
 }
 
 /* Something is open about this child: their card is as wide as the list. */
-.child-row:has(> .panel) {
+.child-row.open {
     grid-column: 1 / -1;
     border-color: var(--brand);
     background: var(--panel);

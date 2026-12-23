@@ -142,6 +142,7 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
             Assert.Empty(app.FindAll("[data-testid=open-door]"));
             Assert.Equal(DemoData.CentreName, app.Find("[data-testid=tablet-centre]").TextContent);
             Assert.Contains("registered", app.Find("[data-testid=lock-notice]").TextContent, StringComparison.Ordinal);
+            Assert.Equal("notice", app.Find("[data-testid=lock-notice]").ClassName);
             Assert.Equal(Site.ToString(), secrets.Values[AppDevice.SiteKey]);
             Assert.False(string.IsNullOrEmpty(secrets.Values[AppDevice.CredentialKey]));
             Assert.All(secrets.Values.Keys, k => Assert.Contains(k, new[] { AppDevice.SiteKey, AppDevice.CredentialKey, DeviceCopyKey.SecretKey }));
@@ -163,6 +164,7 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
             // Lock: back to the lock screen.
             Press(app, "Lock");
             app.WaitForAssertion(() => Assert.Equal("Locked.", app.Find("[data-testid=lock-notice]").TextContent), Patience);
+            Assert.Equal("notice", app.Find("[data-testid=lock-notice]").ClassName);
             Assert.Empty(app.FindAll("[data-testid=room-tab]"));
 
             // The app closed and opened again: straight to the lock screen, no setup.
@@ -360,9 +362,48 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
 
             app.WaitForAssertion(() => Assert.Equal("Set up this tablet", app.Find("h1").TextContent), Patience);
             Assert.Equal(ApiClassroomStore.UnknownTablet, app.Find("[data-testid=setup-notice]").TextContent);
+            // Amber, not green: a director has something to do.
+            Assert.Equal("warning", app.Find("[data-testid=setup-notice]").ClassName);
             Assert.False(secrets.Values.ContainsKey(AppDevice.CredentialKey));
             Assert.True(secrets.Values.ContainsKey(AppDevice.SiteKey));
             Assert.DoesNotContain(Directory.GetFiles(folder), f => Path.GetFileName(f) is FileClassroomDeviceCopy.DayFile or FileClassroomDeviceCopy.PinsFile);
+        }
+        finally
+        {
+            await DisposeComponentsAsync();
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task APersonWhosePinIsTakenAway_IsBackAtTheLockScreen_WhichSaysWhyInAmber()
+    {
+        var organisation = await TestAccounts.CreateOrganisationAsync(fixture, "Pinaway");
+        await AddMayaInCalgaryAsync(organisation);
+        var secrets = new Secrets();
+        var connection = new Connection();
+        try
+        {
+            var app = await StartAppAsync(secrets, connection);
+            var name = SetUp(app, organisation.OwnerEmail, organisation.CentreName);
+            Unlock(app, "Grace Mensah", "2468");
+            app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("button[aria-label='Check in Maya Santos']")), Patience);
+
+            await using (var db = await fixture.OpenDatabaseAsync(TenantScope.System))
+            {
+                (await db.Staff.SingleAsync(s => s.OrganisationId == organisation.Id)).PinHash = null;
+                await db.SaveChangesAsync();
+            }
+            app.Find("button[aria-label='Check in Maya Santos']").Click();
+
+            // The tablet itself is still registered, so nobody is told to register it again.
+            app.WaitForAssertion(() => Assert.Equal("This tablet was locked or is no longer registered.", app.Find("[data-testid=lock-notice]").TextContent), Patience);
+            Assert.Equal("warning", app.Find("[data-testid=lock-notice]").ClassName);
+            Assert.Equal(name, app.Find("[data-testid=tablet-name]").TextContent);
+            Assert.True(secrets.Values.ContainsKey(AppDevice.CredentialKey));
         }
         finally
         {

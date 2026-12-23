@@ -298,7 +298,8 @@ public static class AppEndpoints
             : null;
     }
 
-    private static Task<TabletIdentity?> IdentifyAsync(HttpContext context, TabletService tablets) =>
+    /// <summary>The registered tablet whose credential came with the call, or null.</summary>
+    internal static Task<TabletIdentity?> IdentifyAsync(HttpContext context, TabletService tablets) =>
         tablets.IdentifyAsync(TabletAuthentication.DeviceCredential.Parse(context.Request.Headers[DeviceHeader].ToString()), context.RequestAborted);
 
     private static IResult Refused(int status, string message) => TypedResults.Json(new Problem(message), statusCode: status);

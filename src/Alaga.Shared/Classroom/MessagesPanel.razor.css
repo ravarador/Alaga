@@ -1,6 +1,5 @@
 /* A long one scrolls by itself, so the reply stays in sight. */
 .conversation {
-    max-width: none;
     max-height: 22rem;
     overflow-y: auto;
 }

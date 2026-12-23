@@ -1570,6 +1570,34 @@ public class RoomScreenTests : BunitContext
         screen.FindAll("button").Single(b => b.TextContent.Trim() == text);
 
     [Fact]
+    public void AChildsCard_SaysThatItIsOpen_WhileSomethingAboutThemIs()
+    {
+        // An open card is as wide as the list. It goes by the card's class: the browser of a tablet that was never
+        // updated can't tell what is in a card.
+        Expect(new Dictionary<int, DayVisit[]> { [1] = FromHalfPastEight });
+        store.Day = WithPlans(store.Day);
+        var screen = Render<RoomScreen>();
+
+        void OpensAndCloses(string button)
+        {
+            screen.Find($"button[aria-label='{button}']").Click();
+            var open = Assert.Single(screen.FindAll(".child-row.open"));
+            Assert.Equal("Toddler 1", open.QuerySelector("[data-testid=child-name]")!.TextContent);
+            Assert.Contains(open.Children, part => part.ClassList.Contains("panel"));
+
+            screen.Find($"button[aria-label='{button}']").Click();
+            Assert.Empty(screen.FindAll(".child-row.open, .child-row > .panel"));
+        }
+
+        Assert.Empty(screen.FindAll(".child-row.open"));
+        Assert.All(["Plan for Toddler 1", "Messages for Toddler 1", "Find out about Toddler 1"], OpensAndCloses);
+
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        Assert.Equal("child-row here", screen.FindAll("[data-testid=child-row]")[0].ClassName);
+        Assert.All(["Check out Toddler 1", "Report for Toddler 1", "Log an incident for Toddler 1", "Medication for Toddler 1"], OpensAndCloses);
+    }
+
+    [Fact]
     public void InTheApp_EachEntryIsKeptOnTheDevice_UntilTheServerHasIt()
     {
         // Milestone 1.7, task 4: the queue survives the app stopping.

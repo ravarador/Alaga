@@ -20,7 +20,7 @@
             <p>@Words.Of("A director signs in once to register this tablet for a centre. Staff then unlock it with their PIN.")</p>
             @if (notice is not null)
             {
-                <p class="notice" role="status" data-testid="setup-notice">@notice</p>
+                <p class="@notice.Look" role="status" data-testid="setup-notice">@notice.Text</p>
             }
             @if (error is not null)
             {
@@ -82,7 +82,7 @@
                 }
                 @if (notice is not null && error is null)
                 {
-                    <p class="notice" role="status" data-testid="lock-notice">@notice</p>
+                    <p class="@notice.Look" role="status" data-testid="lock-notice">@notice.Text</p>
                 }
                 @if (lockScreen is { State: LockScreenState.Offline, Message: { } offline })
                 {
@@ -178,10 +178,16 @@
         Door,
     }
 
+    /// <summary>What just happened. When it needs someone to do something, such as registering the tablet again, it is amber and not green.</summary>
+    private sealed record Notice(string Text, bool NeedsSomeone = false)
+    {
+        public string Look => NeedsSomeone ? "warning" : "notice";
+    }
+
     private Screen screen;
     private bool busy;
     private string? error;
-    private string? notice;
+    private Notice? notice;
 
     // Setup: the director's token lives here only until the tablet is registered.
     private string? siteText;
@@ -215,7 +221,7 @@
     private void ShowSignIn(string? why)
     {
         screen = Screen.SignIn;
-        notice = why;
+        notice = why is null ? null : new(why, NeedsSomeone: true);
         error = null;
         siteText = Device.Site?.ToString();
     }
@@ -294,7 +300,7 @@
             directorToken = null;
             email = null;
             centres = [];
-            notice = Words.Of("This tablet is registered. Staff can now unlock it with their PIN.");
+            notice = new(Words.Of("This tablet is registered. Staff can now unlock it with their PIN."));
             screen = Screen.Locked;
             lockScreen = null;
             await LoadLockScreenAsync();
@@ -409,7 +415,7 @@
     private async Task LockAsync()
     {
         Device.Tablet?.Lock();
-        notice = Words.Of("Locked.");
+        notice = new(Words.Of("Locked."));
         error = null;
         screen = Screen.Locked;
         await LoadLockScreenAsync();
@@ -419,7 +425,7 @@
     private async Task LockedAsync(string why)
     {
         Device.Tablet?.Lock();
-        notice = why;
+        notice = new(why, NeedsSomeone: true);
         error = null;
         screen = Screen.Locked;
         await LoadLockScreenAsync();
