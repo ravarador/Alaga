@@ -49,11 +49,20 @@ public class AttendanceEvent : ITenantOwned
     /// <summary>The account signed in when it was recorded. No foreign key: the event outlives the account.</summary>
     public Guid? RecordedByUserId { get; set; }
 
-    /// <summary>The classroom tablet it was recorded on, if any (Milestone 1.2, task 4).</summary>
+    /// <summary>
+    /// The classroom tablet it was recorded on, if any (Milestone 1.2, task 4); for a parent's own
+    /// check-in or check-out, the tablet that showed them the code.
+    /// </summary>
     public Guid? TabletId { get; set; }
 
     /// <summary>On a tablet, the staff member who unlocked it with their PIN.</summary>
     public Guid? RecordedByStaffMemberId { get; set; }
+
+    /// <summary>
+    /// The guardian who checked the child in or out on their own phone, at the centre's door (gaps in the
+    /// plan, task 3). For a check-out they are also who the child went with.
+    /// </summary>
+    public Guid? RecordedByContactId { get; set; }
 
     /// <summary>
     /// For a check-out, the contact the child was released to, who was on the child's pickup list
@@ -73,6 +82,7 @@ public class AttendanceEvent : ITenantOwned
     /// </summary>
     public LeavingFor? LeftFor { get; set; }
 
-    public AttendanceRecord ToRecord() =>
-        new(Id, Kind, OccurredAtUtc, ReceivedAtUtc, ChildId, StaffMemberId, RoomId, UndoesEventId, LeftFor);
+    /// <param name="byParent">The name of the guardian behind <see cref="RecordedByContactId"/>, where a screen shows it.</param>
+    public AttendanceRecord ToRecord(string? byParent = null) =>
+        new(Id, Kind, OccurredAtUtc, ReceivedAtUtc, ChildId, StaffMemberId, RoomId, UndoesEventId, LeftFor, byParent);
 }

@@ -43,8 +43,11 @@ public static class RatioWords
     }
 
     /// <summary>What happened, in one line: "Elsie Novak checked in to Foxes". An undo has no words of its own.</summary>
-    public static string? Event(AttendanceKind kind, string? who, string? room, LeavingFor? leftFor = null) => kind switch
+    /// <param name="byParent">The guardian who checked the child in or out themselves at the door, if one did.</param>
+    public static string? Event(AttendanceKind kind, string? who, string? room, LeavingFor? leftFor = null, string? byParent = null) => kind switch
     {
+        AttendanceKind.ChildCheckedIn when byParent is not null => Words.Of("{0} checked in to {1} by {2}", who, room, byParent),
+        AttendanceKind.ChildCheckedOut when byParent is not null => Words.Of("{0} checked out by {1}", who, byParent),
         AttendanceKind.ChildCheckedIn => Words.Of("{0} checked in to {1}", who, room),
         AttendanceKind.ChildAbsent => Words.Of("{0} marked absent", who),
         AttendanceKind.ChildMoved => Words.Of("{0} moved to {1}", who, room),

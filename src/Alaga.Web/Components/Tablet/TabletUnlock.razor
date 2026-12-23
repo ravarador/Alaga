@@ -63,6 +63,10 @@
                 <button type="submit">@L["Unlock"]</button>
             </form>
         }
+        @if (tablet.ParentsCheckIn)
+        {
+            <p class="door"><a href="@TabletAuthentication.DoorPath" data-testid="open-door">@L["Parents: check in or out"]</a></p>
+        }
     }
 </AccountPage>
 

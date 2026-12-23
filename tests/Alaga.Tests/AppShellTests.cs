@@ -1,8 +1,16 @@
+using System.Security.Claims;
 using Alaga.Data.Demo;
 using Alaga.Data.Entities;
 using Alaga.Data.Tenancy;
+using Alaga.Ratios;
 using Alaga.Shared.Classroom;
+using Alaga.Web.Attendance;
+using Alaga.Web.Children;
+using Alaga.Web.Family;
+using Alaga.Web.Identity;
+using Alaga.Web.Photos;
 using Bunit;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -130,6 +138,8 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
 
             // The director registers the tablet; the app keeps the credential, never the director's token.
             var name = SetUp(app);
+            // Here only staff check children in and out, so there is no code for parents.
+            Assert.Empty(app.FindAll("[data-testid=open-door]"));
             Assert.Equal(DemoData.CentreName, app.Find("[data-testid=tablet-centre]").TextContent);
             Assert.Contains("registered", app.Find("[data-testid=lock-notice]").TextContent, StringComparison.Ordinal);
             Assert.Equal(Site.ToString(), secrets.Values[AppDevice.SiteKey]);
@@ -237,6 +247,61 @@ public sealed class AppShellTests(AspireAppFixture fixture) : BunitContext
                 Directory.Delete(folder, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public async Task TheCodeForParents_ShowsInTheApp_OpensTheirPage_AndLocksTheTablet()
+    {
+        // Gaps in the plan, task 3. The demo centre in Calgary has it on; the one in Ontario leaves it to staff.
+        var secrets = new Secrets();
+        var connection = new Connection();
+        try
+        {
+            var app = await StartAppAsync(secrets, connection);
+            SetUp(app, "director@calgary.alaga.test", CalgaryDemoData.CentreName);
+            Unlock(app, CalgaryDemoData.Hannah.FullName, CalgaryDemoData.Hannah.Pin!);
+            app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("[data-testid=room-tab]")), Patience);
+
+            // From the open room: the code, and nothing of the room any more.
+            app.Find("[data-testid=open-door]").Click();
+            app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("[data-testid=door-scan]")), Patience);
+            Assert.Empty(app.FindAll("[data-testid=room-tab]"));
+            Assert.Equal($"{Site.Authority}/door", app.Find("[data-testid=door-address]").TextContent);
+            await Assert.ThrowsAsync<ClassroomLockedException>(() => device!.CredentialsAsync());
+
+            // It is the code that opens the parents' page, for a parent of that centre alone.
+            var code = app.Find("[data-testid=door-typed]").TextContent;
+            Assert.Equal([CalgaryDemoData.Poppy.Id], (await OpenAsync("parent@calgary.alaga.test", code))!.Children.Select(c => c.Id));
+            Assert.Null(await OpenAsync("parent@demo.alaga.test", code));
+
+            app.Find("[data-testid=door-close]").Click();
+            app.WaitForAssertion(() => Assert.NotEmpty(app.FindAll("#pin")), Patience);
+            Assert.NotEmpty(app.FindAll("[data-testid=open-door]"));
+        }
+        finally
+        {
+            await DisposeComponentsAsync();
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>What a code opens for a parent, signed in to their own account.</summary>
+    private async Task<DoorVisit?> OpenAsync(string email, string code)
+    {
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
+        var role = await db.RoleAssignments.SingleAsync(r => db.Users.Any(u => u.Id == r.UserId && u.Email == email));
+        var parent = SignedInDatabase.Person(role.OrganisationId, Role.Parent, centreId: null);
+        var identity = (ClaimsIdentity)parent.Identity!;
+        identity.RemoveClaim(identity.FindFirst(ClaimTypes.NameIdentifier));
+        identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, role.UserId.ToString()));
+
+        var (database, person) = (new SignedInDatabase(fixture, parent), new CurrentUser { User = parent });
+        var photos = new PhotoLinks(new EphemeralDataProtectionProvider(), TimeProvider.System);
+        var family = new FamilyService(database, person, new ChildrenService(database, person, TimeProvider.System, photos, new FileSystemPhotoStore(folder)), photos, TimeProvider.System);
+        return await new DoorService(database, family, new AttendanceService(database, person, TimeProvider.System), TimeProvider.System).OpenAsync(code, DoorCodes.OpensFor);
     }
 
     /// <summary>Moves the organisation's centre to Calgary, with one room, a child with everything on file, and an educator with a PIN.</summary>

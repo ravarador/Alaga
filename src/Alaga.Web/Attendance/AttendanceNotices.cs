@@ -482,7 +482,7 @@ public sealed class AttendanceNoticeService(
 
     private static string Shorten(string name) => name.Length <= AttendanceNoticeRules.MaxNameLength ? name : name[..AttendanceNoticeRules.MaxNameLength];
 
-    private static string GoesBy(Child child) => string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName.Trim();
+    internal static string GoesBy(Child child) => string.IsNullOrWhiteSpace(child.PreferredName) ? child.FirstName : child.PreferredName.Trim();
 
     private (TimeZoneInfo Zone, DateOnly Today, TimeOnly Time) Now(string timeZoneId)
     {

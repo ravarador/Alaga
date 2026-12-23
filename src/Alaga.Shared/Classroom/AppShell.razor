@@ -118,7 +118,15 @@
                         <button type="button" class="secondary" @onclick="LoadLockScreenAsync" disabled="@busy">@Words.Of("Check the connection again")</button>
                     }
                 }
+                @if (lockScreen is { ParentsCheckIn: true })
+                {
+                    <button type="button" class="secondary" @onclick="OpenDoor" data-testid="open-door">@Words.Of("Parents: check in or out")</button>
+                }
             </main>
+            break;
+
+        case Screen.Door:
+            <AppDoor Tablet="Device.Tablet!" OnClosed="CloseDoorAsync" />
             break;
 
         case Screen.Unlocked:
@@ -127,7 +135,13 @@
                     <h1 data-testid="unlocked-as">@unlockedAs</h1>
                     <p data-testid="unlocked-on">@lockScreen?.TabletName · @lockScreen?.CentreName</p>
                 </div>
-                <button type="button" @onclick="LockAsync" data-testid="lock">@Words.Of("Lock")</button>
+                <div class="app-buttons">
+                    @if (lockScreen is { ParentsCheckIn: true })
+                    {
+                        <button type="button" class="secondary" @onclick="OpenDoor" data-testid="open-door">@Words.Of("Parents: check in or out")</button>
+                    }
+                    <button type="button" @onclick="LockAsync" data-testid="lock">@Words.Of("Lock")</button>
+                </div>
             </header>
             <main class="app-room">
                 <RoomScreen OnLocked="LockedAsync" />
@@ -144,6 +158,7 @@
         Register,
         Locked,
         Unlocked,
+        Door,
     }
 
     private Screen screen;
@@ -352,6 +367,26 @@
         {
             busy = false;
         }
+    }
+
+    /// <summary>Hands the tablet to parents (gaps in the plan, task 3): it is locked for as long as their code is on it.</summary>
+    private void OpenDoor()
+    {
+        if (Device.Tablet is not { } tablet)
+        {
+            return;
+        }
+        tablet.Lock();
+        (error, notice, pin) = (null, null, null);
+        screen = Screen.Door;
+        Device.KeepScreenOn(true);
+    }
+
+    private async Task CloseDoorAsync()
+    {
+        Device.KeepScreenOn(false);
+        screen = Screen.Locked;
+        await LoadLockScreenAsync();
     }
 
     private async Task LockAsync()

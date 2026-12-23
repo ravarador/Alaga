@@ -132,8 +132,9 @@ public enum LockScreenState
 public sealed record LockScreenPerson(Guid Id, string Name);
 
 /// <summary>What the app's lock screen shows.</summary>
+/// <param name="ParentsCheckIn">Whether the centre's parents check their children in and out themselves, with a code on this tablet (gaps in the plan, task 3).</param>
 public sealed record LockScreen(
-    LockScreenState State, string? CentreName, string? TabletName, IReadOnlyList<LockScreenPerson> Staff, string? Message);
+    LockScreenState State, string? CentreName, string? TabletName, IReadOnlyList<LockScreenPerson> Staff, string? Message, bool ParentsCheckIn = false);
 
 /// <summary>The answer to a PIN.</summary>
 /// <param name="Offline">Checked on the tablet with no connection.</param>
@@ -188,7 +189,7 @@ public sealed class AppTablet : ApiClassroomStore.ISession
     /// <summary>Unlocked with no connection, and not yet unlocked online since.</summary>
     public bool IsOfflineSession => staffMemberId is not null && token is null;
 
-    private sealed record TabletAnswer(string CentreName, string TabletName, IReadOnlyList<StaffAnswer> Staff);
+    private sealed record TabletAnswer(string CentreName, string TabletName, IReadOnlyList<StaffAnswer> Staff, bool ParentsCheckIn = false);
 
     private sealed record StaffAnswer(Guid Id, string Name);
 
@@ -215,7 +216,7 @@ public sealed class AppTablet : ApiClassroomStore.ISession
             // Online: a good moment to send tries made offline.
             await QuietlyAsync(() => SendTriesAsync(cancellationToken));
             return new LockScreen(LockScreenState.Online, answer.CentreName, answer.TabletName,
-                answer.Staff.Select(s => new LockScreenPerson(s.Id, s.Name)).ToList(), null);
+                answer.Staff.Select(s => new LockScreenPerson(s.Id, s.Name)).ToList(), null, answer.ParentsCheckIn);
         }
         catch (Exception e) when (IsConnectionProblem(e, cancellationToken))
         {
@@ -233,6 +234,21 @@ public sealed class AppTablet : ApiClassroomStore.ISession
                 pins.Staff.Select(s => new LockScreenPerson(s.Id, s.FullName)).OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
                 Words.Of(OfflineNotice));
         }
+    }
+
+    /// <summary>
+    /// The code parents scan now (gaps in the plan, task 3), or null when the centre doesn't use one or
+    /// doesn't know this tablet any more. It needs no unlocked session. Connection problems go to the caller.
+    /// </summary>
+    public async Task<DoorCode?> DoorAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await SendAsync(HttpMethod.Get, "/door", null, null, cancellationToken);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.NoContent)
+        {
+            return null;
+        }
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<DoorCode>(cancellationToken);
     }
 
     /// <summary>A PIN: online when the server answers, otherwise against the PINs kept on the tablet.</summary>

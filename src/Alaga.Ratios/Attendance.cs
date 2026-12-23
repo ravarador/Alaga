@@ -46,9 +46,11 @@ public enum LeavingFor
 /// <param name="OccurredAtUtc">When it happened, by the device's clock.</param>
 /// <param name="ReceivedAtUtc">When the server stored it: breaks ties between events with the same time.</param>
 /// <param name="LeftFor">For a check-out with nobody from the pickup list, where the child went.</param>
+/// <param name="ByParent">The name of the guardian who checked the child in or out themselves, at the door (<see cref="DoorCodes"/>).</param>
 public sealed record AttendanceRecord(
     Guid Id, AttendanceKind Kind, DateTimeOffset OccurredAtUtc, DateTimeOffset ReceivedAtUtc,
-    Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null, Guid? UndoesEventId = null, LeavingFor? LeftFor = null);
+    Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null, Guid? UndoesEventId = null, LeavingFor? LeftFor = null,
+    string? ByParent = null);
 
 public enum ChildStatus
 {
@@ -64,7 +66,8 @@ public enum ChildStatus
 
 /// <summary>Where a child is, and since when.</summary>
 /// <param name="LeftFor">For a child checked out with nobody from their pickup list, where they went.</param>
-public sealed record ChildPresence(ChildStatus Status, Guid? RoomId, DateTimeOffset SinceUtc, LeavingFor? LeftFor = null);
+/// <param name="ByParent">The name of the guardian who said so themselves at the door, if one did.</param>
+public sealed record ChildPresence(ChildStatus Status, Guid? RoomId, DateTimeOffset SinceUtc, LeavingFor? LeftFor = null, string? ByParent = null);
 
 /// <summary>The room a staff member is signed in to, and since when.</summary>
 public sealed record StaffPresence(Guid RoomId, DateTimeOffset SinceUtc);
@@ -117,10 +120,10 @@ public static class AttendanceReplay
             switch (e.Kind)
             {
                 case AttendanceKind.ChildCheckedIn or AttendanceKind.ChildMoved when e is { ChildId: { } child, RoomId: { } room }:
-                    children[child] = new ChildPresence(ChildStatus.Present, room, e.OccurredAtUtc);
+                    children[child] = new ChildPresence(ChildStatus.Present, room, e.OccurredAtUtc, ByParent: e.ByParent);
                     break;
                 case AttendanceKind.ChildCheckedOut when e.ChildId is { } child:
-                    children[child] = new ChildPresence(ChildStatus.CheckedOut, null, e.OccurredAtUtc, e.LeftFor);
+                    children[child] = new ChildPresence(ChildStatus.CheckedOut, null, e.OccurredAtUtc, e.LeftFor, e.ByParent);
                     break;
                 case AttendanceKind.ChildAbsent when e.ChildId is { } child:
                     children[child] = new ChildPresence(ChildStatus.Absent, null, e.OccurredAtUtc);

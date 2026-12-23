@@ -1,0 +1,180 @@
+@page "/door"
+@page "/door/{Code}"
+@attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
+@attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Web.Attendance
+@using Alaga.Web.Family
+@inject DoorService Door
+@inject FamilyService FamilyData
+@inject NavigationManager Navigation
+
+@* Gaps in the plan, task 3: a parent at the centre's door checks their own children in and out. The code on
+   the centre's tablet opens this page on their phone, or they type it here. The page is static, so the
+   button posts it and the next page says what the centre has on file now. *@
+
+<PageTitle>@L["Check in or out"] · @Product.Name</PageTitle>
+
+@if (visit is null)
+{
+    @* A page may be sent after its code got too old, or once the parent has signed out: it posts to this form,
+       which has to be there for the page below to say so. *@
+    <form method="post" @formname="door" @onsubmit="RecordAsync" hidden></form>
+}
+
+@if (!FamilyData.IsParent())
+{
+    <h1>@L["Check in or out"]</h1>
+    <p data-testid="door-not-parent">@L["This page is for parents, with the account their centre invited them to. Staff check children in and out on a classroom tablet."]</p>
+}
+else if (visit is null && Done)
+{
+    <h1>@L["Done"]</h1>
+    <p>@L["The staff see it now. This is what the centre has on file:"]</p>
+    <ul class="children" data-testid="door-done">
+        @foreach (var child in children)
+        {
+            <li><strong>@child.Name</strong> <span>@child.Status</span></li>
+        }
+    </ul>
+    <p>@L["Is something wrong? Tell the staff: they can put it right."]</p>
+    <p><a href="app/family">@L["My children"]</a></p>
+}
+else if (visit is null)
+{
+    <h1>@L["Check in or out"]</h1>
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="door-problem">@problem</p>
+    }
+    @if (children.Count == 0)
+    {
+        <p data-testid="door-not-here">@L["The staff check your child in and out at your centre."]</p>
+        <p><a href="app/family">@L["My children"]</a></p>
+    }
+    else
+    {
+        <p>@L["The tablet at your centre's door shows a code. Scan it with your phone's camera, or type it here."]</p>
+        <form method="get" action="door" class="type">
+            <label for="door-code">@L["The code on the tablet"]</label>
+            <input id="door-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="K7QM-4TZD" required />
+            <button type="submit">@L["Continue"]</button>
+        </form>
+    }
+}
+else
+{
+    <h1>@visit.CentreName</h1>
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="door-problem">@problem</p>
+    }
+    <form method="post" @formname="door" @onsubmit="RecordAsync" class="visit">
+        <AntiforgeryToken />
+        @foreach (var checkIn in Order(visit))
+        {
+            var group = visit.Children.Where(c => c.IsHere != checkIn && c.AskStaff is null).ToList();
+            var name = checkIn ? ComingIn : Leaving;
+            if (group.Count == 0)
+            {
+                continue;
+            }
+            <section data-testid="@(checkIn ? "door-in" : "door-out")">
+                @foreach (var child in group)
+                {
+                    <input type="hidden" name="@($"Event-{child.Id:N}")" value="@Guid.NewGuid()" />
+                }
+                @if (group is [var only])
+                {
+                    @* One child needs no box to tick: the button has their name. *@
+                    <input type="hidden" name="@name" value="@only.Id" />
+                    <p><strong>@only.Name</strong> <span class="muted">@only.Status</span></p>
+                }
+                else
+                {
+                    <fieldset>
+                        <legend>@(checkIn ? L["Who is coming in?"] : L["Who is leaving?"])</legend>
+                        @foreach (var child in group)
+                        {
+                            <label class="child">
+                                <input type="checkbox" name="@name" value="@child.Id" checked="@IsTicked(child, name)" />
+                                <span><strong>@child.Name</strong> <span class="muted">@child.Status</span></span>
+                            </label>
+                        }
+                    </fieldset>
+                }
+                <button type="submit" name="Step" value="@name">
+                    @(group is [var one]
+                        ? checkIn ? L["Check in {0}", one.GoesBy] : L["Check out {0}", one.GoesBy]
+                        : checkIn ? Words.Of("[at the door] Check in") : Words.Of("[at the door] Check out"))
+                </button>
+            </section>
+        }
+    </form>
+    @foreach (var child in visit.Children.Where(c => c.AskStaff is not null))
+    {
+        <p data-testid="door-ask-staff"><strong>@child.Name</strong> <span class="muted">@child.Status</span><br />@child.AskStaff</p>
+    }
+}
+
+@code {
+    private const string ComingIn = "In";
+    private const string Leaving = "Out";
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    /// <summary>As the tablet's code gives it.</summary>
+    [Parameter] public string? Code { get; set; }
+
+    /// <summary>As a parent typed it on this page.</summary>
+    [SupplyParameterFromQuery(Name = "code")] public string? Typed { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")] public bool Done { get; set; }
+
+    private DoorVisit? visit;
+    private IReadOnlyList<DoorChild> children = [];
+    private string? problem;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if ((Code ?? Typed) is { Length: > 0 } code)
+        {
+            // A page that is sent may have been open for a while.
+            visit = await Door.OpenAsync(code, HttpMethods.IsPost(HttpContext.Request.Method) ? DoorCodes.WorksFor : DoorCodes.OpensFor);
+            problem = visit is null ? Words.Of(DoorService.CodeIsOver) : null;
+        }
+        if (visit is null)
+        {
+            children = await Door.MyChildrenAsync();
+        }
+    }
+
+    private async Task RecordAsync()
+    {
+        var form = HttpContext.Request.Form;
+        var step = form["Step"].ToString();
+        var chosen = new Dictionary<Guid, Guid>();
+        foreach (var value in form[step])
+        {
+            if (Guid.TryParse(value, out var child))
+            {
+                chosen[child] = Guid.TryParse(form[$"Event-{child:N}"], out var made) && made != Guid.Empty ? made : Guid.NewGuid();
+            }
+        }
+        problem = await Door.RecordAsync(Code ?? Typed, step != Leaving, chosen);
+        // Outside any try/catch: in a static page this redirect ends the request.
+        if (problem is null)
+        {
+            Navigation.NavigateTo($"{DoorService.Path.TrimStart('/')}?done=true");
+        }
+    }
+
+    /// <summary>What the parent most likely came for goes first: in the morning somebody is ticked to come in, in the afternoon to leave.</summary>
+    private static bool[] Order(DoorVisit visit) =>
+        visit.Children.Any(c => !c.IsHere && c.AskStaff is null && c.IsTicked(visit.NowUtc)) ? [true, false] : [false, true];
+
+    /// <summary>As the parent left it, on a page that comes back because something was missing.</summary>
+    private bool IsTicked(DoorChild child, string step) =>
+        HttpContext.Request.HasFormContentType && HttpContext.Request.Form["Step"] == step
+            ? HttpContext.Request.Form[step].Contains(child.Id.ToString())
+            : child.IsTicked(visit!.NowUtc);
+}

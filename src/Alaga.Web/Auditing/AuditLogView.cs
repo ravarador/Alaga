@@ -61,9 +61,9 @@ public static class AuditWords
         "PinHash", "RevokedAtUtc", "ReportSendTime", "SleepCheckMinutes", "WaitlistPolicy", "TurnsEighteenOn", "HowToPay",
     };
 
-    // Yes-or-no settings that only some centres, or some centres' staff, have (Alberta): a "no" on an
-    // added row says nothing about it.
-    private static readonly HashSet<string> QuietWhenNo = new(StringComparer.Ordinal) { "StandsInForSupervisor", "HasNoGrant" };
+    // Yes-or-no settings that only some centres, or some centres' staff, have: a "no" on an added row
+    // says nothing about it.
+    private static readonly HashSet<string> QuietWhenNo = new(StringComparer.Ordinal) { "StandsInForSupervisor", "HasNoGrant", "ParentsCheckIn" };
 
     private static readonly Dictionary<string, string> Fields = new(StringComparer.Ordinal)
     {
@@ -113,6 +113,7 @@ public static class AuditWords
         ["ClaimRemindersOff"] = "Monthly claim reminders",
         ["HasNoGrant"] = "No agreement for the province's grant",
         ["HowToPay"] = "How families pay",
+        ["ParentsCheckIn"] = "Parents check children in and out",
     };
 
     // A guardian's email settings (Milestone 1.5, task 3) and a centre's reminders of its monthly
@@ -1052,6 +1053,11 @@ public static class AuditWords
         if (DateTimeOffset.TryParse(Value(changes, "OccurredAtUtc", "new"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var occurred))
         {
             details.Add(Words.Of("Happened: {0}", Alaga.Shared.DisplayTime.Format(occurred, zone)));
+        }
+        if (Value(changes, "RecordedByContactId", "new") is not null)
+        {
+            // Who it was is the entry's own name: the account that recorded it.
+            details.Add(Words.Of("By the parent, on their own phone at the door"));
         }
         if (Value(changes, "Note", "new") is { } note)
         {

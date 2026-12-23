@@ -1315,10 +1315,10 @@ else
         {
             ChildStatus.Present when presence.RoomId == room.Id && row.Child.RoomId is { } own && own != room.Id
                 => Words.Of("Here since {0}, from {1}", at, state!.Room(own)?.Name ?? Words.Of("another room")),
-            ChildStatus.Present when presence.RoomId == room.Id => Words.Of("Here since {0}", at),
+            ChildStatus.Present when presence.RoomId == room.Id => DoorWords.By(Words.Of("Here since {0}", at), came: true, presence.ByParent),
             ChildStatus.Present => Words.Of("In {0} since {1}", state!.Room(presence.RoomId!.Value)?.Name ?? Words.Of("another room"), at),
             ChildStatus.Absent => Words.Of("Absent today"),
-            _ => LeavingWords.LeftAt(presence.LeftFor, at),
+            _ => DoorWords.By(LeavingWords.LeftAt(presence.LeftFor, at), came: false, presence.ByParent),
         };
     }
 

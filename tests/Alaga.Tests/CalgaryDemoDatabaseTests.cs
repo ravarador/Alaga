@@ -58,6 +58,9 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         Assert.Equal((Demo.OrganisationId, Demo.OrganisationName, Demo.CentreName), (centre.OrganisationId, centre.Organisation.Name, centre.Name));
         Assert.Equal((Provinces.Alberta, "America/Edmonton", (TimeOnly?)new TimeOnly(7, 0), (TimeOnly?)new TimeOnly(18, 0)), (centre.Province, centre.TimeZoneId, centre.OpensAt, centre.ClosesAt));
         Assert.False(string.IsNullOrWhiteSpace(centre.WaitlistPolicy));
+        // Parents check their children in and out themselves here, and at the Ontario centre staff do (gaps in the plan, task 3).
+        Assert.True(centre.ParentsCheckIn);
+        Assert.False((await db.Centres.SingleAsync(c => c.Id == DemoData.CentreId)).ParentsCheckIn);
 
         var users = scope.ServiceProvider.GetRequiredService<UserManager<AlagaUser>>();
         foreach (var login in Demo.Logins)
@@ -168,6 +171,36 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         var planned = (await db.StaffShifts.Where(s => s.CentreId == Demo.CentreId && s.Day > made && s.Day <= lastFriday).Select(s => s.Day).ToListAsync()).GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
         Assert.All(OpenDays(made.AddDays(1), lastFriday.AddDays(1)), d => Assert.Equal(Demo.Shifts.Count, planned.GetValueOrDefault(d)));
         Assert.False(await db.StaffShifts.AnyAsync(s => s.CentreId == Demo.CentreId && s.Day > lastFriday));
+        await transaction.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task ACentreFromBeforeParentsCheckedIn_LetsThem_UnlessSomeoneTurnedItOff()
+    {
+        // Gaps in the plan, task 3. Everything below is rolled back.
+        await using var services = await CreateServicesAsync(TimeProvider.System);
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlagaDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        async Task<bool> StartedAgainAsync()
+        {
+            db.ChangeTracker.Clear();
+            await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
+            return await db.Centres.Where(c => c.Id == Demo.CentreId).Select(c => c.ParentsCheckIn).SingleAsync();
+        }
+
+        // As the migration leaves a centre that was there before: off, and never turned on or off.
+        await db.Centres.Where(c => c.Id == Demo.CentreId).ExecuteUpdateAsync(c => c.SetProperty(x => x.ParentsCheckIn, false));
+        await db.Database.ExecuteSqlRawAsync(
+            "ALTER TABLE [AuditLog] DISABLE TRIGGER ALL; DELETE FROM [AuditLog] WHERE [EntityType] = 'Centre' AND [EntityId] = {0} AND [Changes] LIKE '%ParentsCheckIn%';"
+            + " ALTER TABLE [AuditLog] ENABLE TRIGGER ALL;",
+            Demo.CentreId.ToString());
+        Assert.True(await StartedAgainAsync());
+
+        // A director turns it off, and it stays off.
+        (await db.Centres.SingleAsync(c => c.Id == Demo.CentreId)).ParentsCheckIn = false;
+        await db.SaveChangesAsync();
+        Assert.False(await StartedAgainAsync());
         await transaction.RollbackAsync();
     }
 

@@ -1,0 +1,21 @@
+@using Alaga.Shared.Classroom
+@using Alaga.Web.Tablets
+
+@* The part of the tablet's page for parents that changes: wwwroot/js/tablet-door.js asks for it again and
+   again (TabletDoorEndpoints). A code that got no newer one in time is hidden: it would open nothing. *@
+
+<tablet-door data-from="@TabletDoorEndpoints.CodePath" data-every="@DoorCode.RefreshEvery.TotalSeconds" data-shown-for="@DoorCode.ShownFor.TotalSeconds">
+    @if (Code is null)
+    {
+        <p data-testid="door-off">@L["At this centre, the staff check children in and out."]</p>
+    }
+    else
+    {
+        <div data-when="connected"><DoorCodeView Code="Code" /></div>
+        <p class="offline" role="alert" data-when="offline" data-testid="door-offline" hidden>@L["There's no connection, so parents can't check in here now. The staff do it on this tablet."]</p>
+    }
+</tablet-door>
+
+@code {
+    [Parameter] public DoorCode? Code { get; set; }
+}

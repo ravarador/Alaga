@@ -4,6 +4,8 @@
 @using Alaga.Web.Identity
 @using Alaga.Web.Tablets
 @using Microsoft.AspNetCore.Authorization
+@inject Alaga.Web.Attendance.DoorService Door
+@inject CurrentUser CurrentUser
 
 @* Milestone 1.2, task 5: an unlocked classroom tablet's screen. Interactive Server, as the phase-1
    spike settles for the web until the app in 1.7 (docs/design/phase-1-spike.md, section 2). The
@@ -21,6 +23,11 @@
                 <p class="muted" data-testid="tablet-name">@L["Unlocked on {0}", TabletClaims.TabletNameOf(context.User) ?? ""]</p>
             </div>
             <TimeClock />
+            @if (parentsCheckIn)
+            {
+                @* That page locks the tablet: parents are in front of it then. *@
+                <a class="door-link" href="@TabletAuthentication.DoorPath" data-testid="open-door">@L["Parents: check in or out"]</a>
+            }
             <form method="post" action="/tablet/lock">
                 <AntiforgeryToken />
                 <button type="submit">@L["Lock"]</button>
@@ -32,3 +39,10 @@
         </main>
     </Authorized>
 </AuthorizeView>
+
+@code {
+    private bool parentsCheckIn;
+
+    protected override async Task OnInitializedAsync() =>
+        parentsCheckIn = TabletClaims.CentreIdOf(CurrentUser.User) is { } centreId && await Door.IsOnAsync(centreId);
+}

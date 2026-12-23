@@ -85,6 +85,7 @@ public static class AppEndpoints
         app.MapGet("/centres", CentresAsync).RequireAuthorization(DirectorPolicy);
         app.MapPost("/tablets", RegisterAsync).RequireAuthorization(DirectorPolicy);
         app.MapGet("/tablet", TabletAsync).AllowAnonymous();
+        app.MapGet("/door", DoorAsync).AllowAnonymous();
         app.MapPost("/unlock", UnlockAsync).AllowAnonymous();
         app.MapGet("/session", SessionAsync).RequireAuthorization(TabletPolicy);
         app.MapGet("/pins", PinsAsync).RequireAuthorization(TabletPolicy);
@@ -101,7 +102,7 @@ public static class AppEndpoints
 
     public sealed record RegisterAnswer(string Credential, Guid TabletId);
 
-    public sealed record TabletAnswer(string CentreName, string TabletName, IReadOnlyList<StaffAnswer> Staff);
+    public sealed record TabletAnswer(string CentreName, string TabletName, IReadOnlyList<StaffAnswer> Staff, bool ParentsCheckIn);
 
     public sealed record StaffAnswer(Guid Id, string Name);
 
@@ -182,7 +183,23 @@ public static class AppEndpoints
             return Refused(StatusCodes.Status401Unauthorized, Words.Of(UnknownTablet));
         }
         var staff = await tablets.StaffForAsync(tablet, context.RequestAborted);
-        return TypedResults.Ok(new TabletAnswer(tablet.CentreName, tablet.TabletName, staff.Select(s => new StaffAnswer(s.Id, s.FullName)).ToList()));
+        return TypedResults.Ok(new TabletAnswer(
+            tablet.CentreName, tablet.TabletName, staff.Select(s => new StaffAnswer(s.Id, s.FullName)).ToList(), tablet.ParentsCheckIn));
+    }
+
+    /// <summary>
+    /// The code a parent scans at the door (gaps in the plan, task 3), or "no content" when the centre
+    /// doesn't use one. The tablet is locked then, so only the device credential is needed.
+    /// </summary>
+    private static async Task<IResult> DoorAsync(HttpContext context, TabletService tablets, TimeProvider time)
+    {
+        if (await IdentifyAsync(context, tablets) is not { } tablet)
+        {
+            return Refused(StatusCodes.Status401Unauthorized, Words.Of(UnknownTablet));
+        }
+        return DoorDrawing.For(tablet, time.GetUtcNow(), DoorDrawing.SiteOf(context.Request)) is { } code
+            ? TypedResults.Ok(code)
+            : TypedResults.NoContent();
     }
 
     /// <summary>Step 5: a PIN on this tablet, with the web's lockouts; a session token for the shift.</summary>

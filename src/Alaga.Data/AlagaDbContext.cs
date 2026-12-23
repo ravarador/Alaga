@@ -725,6 +725,10 @@ public class AlagaDbContext(
                 // Someone a parent named for the day isn't on the pickup list (gaps in the plan, task 2).
                 t.HasCheckConstraint("CK_AttendanceEvents_PickedUpByNotice",
                     "[PickedUpByNoticeId] IS NULL OR ([Kind] = 'ChildCheckedOut' AND [PickedUpByContactId] IS NULL AND [LeftFor] IS NULL)");
+                // A guardian on their own phone only brings their child, or takes them home themselves (gaps in the plan, task 3).
+                t.HasCheckConstraint("CK_AttendanceEvents_RecordedByContact",
+                    "[RecordedByContactId] IS NULL OR ([RecordedByStaffMemberId] IS NULL AND ([Kind] = 'ChildCheckedIn'" +
+                    " OR ([Kind] = 'ChildCheckedOut' AND [PickedUpByContactId] IS NOT NULL AND [PickedUpByContactId] = [RecordedByContactId])))");
             });
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
@@ -778,6 +782,11 @@ public class AlagaDbContext(
             entity.HasOne<Contact>()
                 .WithMany()
                 .HasForeignKey(e => new { e.OrganisationId, e.PickedUpByContactId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Contact>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.RecordedByContactId })
                 .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
                 .OnDelete(DeleteBehavior.Restrict);
             // The word must be about this same child.

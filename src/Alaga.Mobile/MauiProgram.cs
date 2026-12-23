@@ -32,7 +32,9 @@ public static class MauiProgram
             services.GetRequiredService<IClassroomDeviceCopy>(),
             TimeProvider.System,
             site => new HttpClient { BaseAddress = site, Timeout = TimeSpan.FromSeconds(30) },
-            TabletSetup.ParseSite(DefaultSite())));
+            TabletSetup.ParseSite(DefaultSite()),
+            // Android's window belongs to the main thread.
+            keepScreenOn: on => MainThread.BeginInvokeOnMainThread(() => DeviceDisplay.Current.KeepScreenOn = on)));
         // Task 6: push notifications that reach the open app tell the room screen to load again.
         builder.Services.AddSingleton<ClassroomPushes>();
         // The room screen is made after an unlock, when the device has its website's client.

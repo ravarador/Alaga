@@ -284,6 +284,30 @@ public class CentreTodayTests
     }
 
     [Fact]
+    public void AChildAParentCheckedIn_SaysWhichParent_InTheRoomAndInWhatHappenedLast()
+    {
+        // Gaps in the plan, task 3: at the door, on their own phone.
+        AttendanceRecord[] events =
+        [
+            In(Hannah, Foxes, InCalgary(8)),
+            In(Twos[0], Foxes, InCalgary(8, 5)) with { ByParent = "Petra Novak" },
+            In(Twos[1], Foxes, InCalgary(8, 10)),
+            In(Twos[2], Foxes, InCalgary(8, 15)) with { ByParent = "Omar Haddad" },
+            Child(AttendanceKind.ChildCheckedOut, Twos[2], InCalgary(12)) with { ByParent = "Omar Haddad" },
+        ];
+
+        var today = CentreToday.Of(Calgary(events), Due((Twos[0], null), (Twos[1], null), (Twos[2], null)), [], InCalgary(12, 30));
+
+        var foxes = today.Rooms[0];
+        Assert.Equal(
+            ["Here since 8:05 AM, checked in by Petra Novak", "Here since 8:10 AM", "Gone home at 12:00 PM, checked out by Omar Haddad"],
+            foxes.Here.Concat(foxes.Others).OrderBy(c => c.Name).Select(c => today.StatusOf(c, foxes)));
+        Assert.Equal(
+            ["Foxes 03 checked out by Omar Haddad", "Foxes 03 checked in to Foxes by Omar Haddad", "Foxes 02 checked in to Foxes", "Foxes 01 checked in to Foxes by Petra Novak"],
+            today.Latest.Select(l => l.Text).Take(4));
+    }
+
+    [Fact]
     public void ChildrenAreExpected_OnTheDaysOfTheirUsualWeek_OrOnWeekdaysWithoutOne()
     {
         static UsualWeekRow Week(DateOnly from, params DayOfWeek[] days) =>
