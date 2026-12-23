@@ -1,5 +1,6 @@
 ﻿using System.Security.Claims;
 using Alaga.Data.Entities;
+using Alaga.Web.Support;
 using Alaga.Web.Tablets;
 using Microsoft.AspNetCore.Authorization;
 
@@ -220,10 +221,21 @@ public static class AppAreas
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current
-    /// organisation allow. Someone with no role anywhere sees the home page only.
+    /// organisation allow. Someone with no role anywhere sees the home page only. A parent has no
+    /// menu, because their children's pages are the one place they go.
     /// </summary>
     public static IReadOnlyList<AppArea> MenuFor(ClaimsPrincipal user) =>
-        [Home, .. All.Where(a => a != Home && a.Allows(user))];
+        IsFamily(user) ? [] : [Home, .. All.Where(a => a != Home && a.Allows(user))];
+
+    /// <summary>
+    /// Whether they are a parent and nothing else here: their pages are made for a phone and open on
+    /// their children. Alaga's own support staff keep the menu, which leads to their console.
+    /// </summary>
+    public static bool IsFamily(ClaimsPrincipal user) =>
+        !SupportClaims.IsStaff(user) && AlagaClaims.RolesOf(user) is { Count: > 0 } roles && roles.All(r => r.Role == Role.Parent);
+
+    /// <summary>Where someone lands after signing in, and the way home from any page: a parent's own children, or Today.</summary>
+    public static string HomeFor(ClaimsPrincipal user) => IsFamily(user) ? FamilyPath : Home.Path;
 
     /// <summary>
     /// Adds one authorization policy per area, and makes the default policy (plain

@@ -2795,6 +2795,9 @@
   <data name="Back on {0}, noted by {1}, {2}." xml:space="preserve">
     <value>De retour le {0}, noté par {1}, {2}.</value>
   </data>
+  <data name="Back to My children" xml:space="preserve">
+    <value>Retour à Mes enfants</value>
+  </data>
   <data name="Back to sign in" xml:space="preserve">
     <value>Retour à la connexion</value>
   </data>

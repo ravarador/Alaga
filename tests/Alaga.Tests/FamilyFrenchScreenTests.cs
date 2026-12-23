@@ -69,8 +69,6 @@ public class FamilyFrenchScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         // Signed in, the parent's account says French, so their pages are in French from the start.
         var page = await SignedInAsync(parentEmail);
         await Assertions.Expect(page.Locator("html")).ToHaveAttributeAsync("lang", "fr");
-        await page.GetByTestId("menu").GetByRole(AriaRole.Link, new() { Name = "Mes enfants", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app/family"));
         await Assertions.Expect(page.Locator("h1")).ToHaveTextAsync("Mes enfants");
         var card = page.GetByTestId("family-child");
         await Assertions.Expect(card).ToContainTextAsync("18 mois");
@@ -130,7 +128,7 @@ public class FamilyFrenchScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(DemoData.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app"));
+        await page.WaitForLandingAsync();
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         return page;
     }

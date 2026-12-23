@@ -46,9 +46,8 @@ public class InvitedParentScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         // 2. Invite the same email as a parent at the centre.
         await InviteParentAsync(owner, "Rita Invite", email, organisation.CentreName);
 
-        // 3. The parent accepts and opens My children.
+        // 3. The parent accepts, and lands on My children.
         var parent = await AcceptAsync(await InvitationLinkAsync(email));
-        await parent.GotoAsync(WebUrl("/app/family"));
         await Assertions.Expect(parent.GetByTestId("family-child-name")).ToHaveTextAsync(["Nora Invite"]);
         await parent.GotoAsync(WebUrl($"/app/family/{child}"));
         await Assertions.Expect(parent.GetByTestId("child-name")).ToHaveTextAsync("Nora Invite");
@@ -201,7 +200,7 @@ public class InvitedParentScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByLabel("Password", new() { Exact = true }).FillAsync(ChosenPassword);
         await page.GetByLabel("Type it again").FillAsync(ChosenPassword);
         await page.GetByRole(AriaRole.Button, new() { Name = "Choose password and sign in" }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app"));
+        await page.WaitForURLAsync(WebUrl("/app/family"));
         return page;
     }
 
@@ -239,7 +238,7 @@ public class InvitedParentScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app"));
+        await page.WaitForLandingAsync();
         return page;
     }
 

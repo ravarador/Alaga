@@ -13,6 +13,11 @@
    .NET 10 Blazor Web App template's Manage/Passkeys page this follows. *@
 
 <PageTitle>@L["Passkeys"] · @Product.Name</PageTitle>
+@if (AppAreas.IsFamily(HttpContext.User))
+{
+    @* A parent has no menu to leave by. *@
+    <p class="back"><a href="@AppAreas.FamilyPath.TrimStart('/')">← @L["My children"]</a></p>
+}
 <h1>@L["Passkeys"]</h1>
 
 <p>@L["A passkey lets you sign in with your fingerprint, face or device PIN instead of a password, for example Windows Hello, Face ID or a phone. It's tied to this site, so it can't be phished."]</p>

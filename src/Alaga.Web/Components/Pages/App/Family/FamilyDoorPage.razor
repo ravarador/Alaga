@@ -37,7 +37,6 @@ else if (visit is null && Done)
         }
     </ul>
     <p>@L["Is something wrong? Tell the staff: they can put it right."]</p>
-    <p><a href="app/family">@L["My children"]</a></p>
 }
 else if (visit is null)
 {
@@ -49,7 +48,6 @@ else if (visit is null)
     @if (children.Count == 0)
     {
         <p data-testid="door-not-here">@L["The staff check your child in and out at your centre."]</p>
-        <p><a href="app/family">@L["My children"]</a></p>
     }
     else
     {
@@ -116,6 +114,11 @@ else
     {
         <p class="card" data-testid="door-ask-staff"><strong>@child.Name</strong> <span class="muted">@child.Status</span><br />@child.AskStaff</p>
     }
+}
+
+@if (FamilyData.IsParent())
+{
+    <p><a href="app/family">@L["My children"]</a></p>
 }
 
 @code {

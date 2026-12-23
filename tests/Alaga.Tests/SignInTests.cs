@@ -64,7 +64,6 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
     [InlineData("director@demo.alaga.test", "Demo Director")]
     [InlineData("educator@demo.alaga.test", "Demo Educator")]
     [InlineData("billing@demo.alaga.test", "Demo Billing Admin")]
-    [InlineData("parent@demo.alaga.test", "Demo Parent")]
     public async Task TestLogin_SignsInAndOut(string email, string displayName)
     {
         var page = await NewPageAsync();
@@ -78,14 +77,26 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("display-name")).ToHaveTextAsync(displayName);
         await Assertions.Expect(page.GetByTestId("signed-in-email")).ToHaveTextAsync(email);
 
-        // Signing out works from the interactive page, once Blazor is running.
-        await page.WaitForFunctionAsync("() => window.Blazor !== undefined");
-        await page.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
-        await page.WaitForURLAsync("**/signin?signedOut=true");
-        await Assertions.Expect(page.GetByTestId("signed-out")).ToHaveTextAsync("You're signed out.");
+        await SignOutAsync(page);
+    }
 
+    /// <summary>A parent has no menu: signing in takes them to their own children, at their own centre.</summary>
+    [Fact]
+    public async Task TheParentLogin_SignsInToTheirChildren_AndOut()
+    {
+        var page = await NewPageAsync();
         await page.GotoAsync(WebUrl("/app"));
         await page.WaitForURLAsync("**/signin?ReturnUrl=%2Fapp");
+        await SignInAsync(page, "parent@demo.alaga.test", DemoData.Password);
+
+        await page.WaitForURLAsync(WebUrl("/app/family"));
+        await Assertions.Expect(page.Locator("#account")).ToContainTextAsync("Demo Parent");
+        await Assertions.Expect(page.GetByTestId("menu")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByTestId("organisation-name")).ToHaveTextAsync(DemoData.OrganisationName);
+        await Assertions.Expect(page.GetByTestId("family-child")).ToContainTextAsync(DemoData.CentreName);
+        await Assertions.Expect(page.Locator("main")).Not.ToContainTextAsync(DemoData.SecondCentreName);
+
+        await SignOutAsync(page);
     }
 
     /// <summary>
@@ -95,7 +106,7 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
     /// </summary>
     [Theory]
     [InlineData("director@demo.alaga.test", DemoData.OrganisationName, DemoData.CentreName, DemoData.SecondCentreName)]
-    [InlineData("parent@demo.alaga.test", DemoData.OrganisationName, DemoData.CentreName, DemoData.SecondCentreName)]
+    [InlineData("educator@demo.alaga.test", DemoData.OrganisationName, DemoData.CentreName, DemoData.SecondCentreName)]
     [InlineData("owner@maple.alaga.test", DemoData.SecondOrganisationName, DemoData.SecondCentreName, DemoData.CentreName)]
     public async Task SignedIn_SeesOnlyTheirOwnOrganisation(string email, string organisation, string ownCentre, string otherCentre)
     {
@@ -123,7 +134,6 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
     [InlineData("director@demo.alaga.test", "Today|Attendance|Rooms|Children|Observations|Planner|Calendar|Outings|Staff|Schedule|Safety|Inspection|Tablets|Menus|Daily reports|Announcements|Concerns|Enrollment|Documents|Billing|People|Audit log")]
     [InlineData("educator@demo.alaga.test", "Today|Rooms|Children|Observations|Planner")]
     [InlineData("billing@demo.alaga.test", "Today|Billing")]
-    [InlineData("parent@demo.alaga.test", "Today|My children")]
     public async Task TestLogin_SeesItsOwnMenu(string email, string menu)
     {
         var page = await SignedInPageAsync(email);
@@ -171,6 +181,9 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
 
         await Assertions.Expect(page.GetByTestId("not-allowed")).ToHaveTextAsync("Not allowed");
         await Assertions.Expect(page.GetByTestId("coming-later")).ToHaveCountAsync(0);
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Back to Today" }).ClickAsync();
+        await page.WaitForURLAsync(WebUrl("/app"));
     }
 
     [Theory]
@@ -194,7 +207,7 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
         var page = await NewPageAsync();
         await page.GotoAsync(WebUrl("/signin"));
         await SignInAsync(page, email, DemoData.Password);
-        await page.WaitForURLAsync(WebUrl("/app"));
+        await page.WaitForLandingAsync();
         return page;
     }
 
@@ -290,6 +303,19 @@ public class SignInTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
+    }
+
+    /// <summary>Signs out, and then the app asks for a sign-in again.</summary>
+    private async Task SignOutAsync(IPage page)
+    {
+        // Signing out works from the interactive page, once Blazor is running.
+        await page.WaitForFunctionAsync("() => window.Blazor !== undefined");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
+        await page.WaitForURLAsync("**/signin?signedOut=true");
+        await Assertions.Expect(page.GetByTestId("signed-out")).ToHaveTextAsync("You're signed out.");
+
+        await page.GotoAsync(WebUrl("/app"));
+        await page.WaitForURLAsync("**/signin?ReturnUrl=%2Fapp");
     }
 
     private async Task<IPage> NewPageAsync()

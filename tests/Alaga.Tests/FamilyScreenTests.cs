@@ -37,9 +37,8 @@ public class FamilyScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     {
         var page = await SignedInPageAsync("parent@demo.alaga.test");
 
-        // The menu takes them to their own pages, which render without a live connection.
-        await page.GetByTestId("menu").GetByRole(AriaRole.Link, new() { Name = "My children" }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app/family"));
+        // Signing in takes them to their own pages, which render without a live connection.
+        Assert.Equal(WebUrl("/app/family"), page.Url);
         await Assertions.Expect(page.Locator("main[data-render-mode=static]")).ToBeVisibleAsync();
         var children = page.GetByTestId("family-child");
         await Assertions.Expect(children).ToHaveCountAsync(1);
@@ -202,7 +201,7 @@ public class FamilyScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(DemoData.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app"));
+        await page.WaitForLandingAsync();
         return page;
     }
 

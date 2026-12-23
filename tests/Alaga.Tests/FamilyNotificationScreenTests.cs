@@ -272,7 +272,7 @@ public class FamilyNotificationScreenTests(AspireAppFixture fixture) : IAsyncLif
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(DemoData.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app"));
+        await page.WaitForLandingAsync();
     }
 
     private async Task ReplyAsync(IPage office, Guid child, string text)

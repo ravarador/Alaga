@@ -13,6 +13,7 @@
 @inject ClaimService Claims
 @inject Alaga.Web.Concerns.ParentConcernService Concerns
 @inject CurrentUser CurrentUser
+@inject NavigationManager Navigation
 @using Alaga.Web.Attendance
 @using Alaga.Web.Claims
 @using Alaga.Web.Components.Pages.App
@@ -135,6 +136,13 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (AppAreas.IsFamily(CurrentUser.User))
+        {
+            // There is nothing here for a parent. Their own pages are server-rendered, so it is a full load.
+            Navigation.NavigateTo(AppAreas.FamilyPath, forceLoad: true, replace: true);
+            return;
+        }
+
         // Read through the signed-in person's tenant scope: only their organisation's centres come back.
         await using var db = await DbFactory.CreateDbContextAsync();
         // Someone with an organisation-wide role sees every centre; anyone else the centres their
