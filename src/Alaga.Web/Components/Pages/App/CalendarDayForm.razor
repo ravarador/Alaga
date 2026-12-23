@@ -4,7 +4,7 @@
 
 @* Gaps in the plan, task 7: a day in the calendar as a director types it. Only the fields its kind has are shown. *@
 
-<div class="calendar-form" data-testid="calendar-form">
+<div data-testid="calendar-form">
     <fieldset disabled="@Busy">
         <legend>@L["What happens"]</legend>
         @foreach (var (choice, meaning) in Kinds)
@@ -16,46 +16,48 @@
         }
     </fieldset>
 
-    <div class="times">
-        <div>
-            <label for="@($"calendar-first-{id}")">@L["Day"]</label>
-            <input id="@($"calendar-first-{id}")" type="date" value="@first" @onchange="e => first = e.Value?.ToString()" disabled="@Busy" data-testid="calendar-first" />
+    <div class="field">
+        <label for="@($"calendar-first-{id}")">@L["Day"]</label>
+        <input id="@($"calendar-first-{id}")" type="date" value="@first" @onchange="e => first = e.Value?.ToString()" disabled="@Busy" data-testid="calendar-first" />
+    </div>
+    <div class="field">
+        <label for="@($"calendar-last-{id}")">@L["Until"] <span class="optional">@L["(if it is more than one day)"]</span></label>
+        <input id="@($"calendar-last-{id}")" type="date" value="@last" @onchange="e => last = e.Value?.ToString()" disabled="@Busy" data-testid="calendar-last" />
+    </div>
+    @if (kind == CalendarKind.Event)
+    {
+        <div class="field">
+            <label for="@($"calendar-starts-{id}")">@L["Starts at"] <span class="optional">@L["(optional)"]</span></label>
+            <input id="@($"calendar-starts-{id}")" type="time" value="@starts" @onchange="e => starts = e.Value?.ToString()" disabled="@Busy" data-testid="calendar-starts" />
         </div>
-        <div>
-            <label for="@($"calendar-last-{id}")">@L["Until"] <span class="optional">@L["(if it is more than one day)"]</span></label>
-            <input id="@($"calendar-last-{id}")" type="date" value="@last" @onchange="e => last = e.Value?.ToString()" disabled="@Busy" data-testid="calendar-last" />
+    }
+    @if (kind is CalendarKind.Event or CalendarKind.ClosesEarly)
+    {
+        <div class="field">
+            <label for="@($"calendar-ends-{id}")">
+                @if (kind == CalendarKind.ClosesEarly)
+                {
+                    <text>@L["The centre closes at"]</text>
+                }
+                else
+                {
+                    <text>@L["Ends at"] <span class="optional">@L["(optional)"]</span></text>
+                }
+            </label>
+            <input id="@($"calendar-ends-{id}")" type="time" value="@ends" @onchange="e => ends = e.Value?.ToString()" disabled="@Busy" data-testid="calendar-ends" />
         </div>
-        @if (kind == CalendarKind.Event)
-        {
-            <div>
-                <label for="@($"calendar-starts-{id}")">@L["Starts at"] <span class="optional">@L["(optional)"]</span></label>
-                <input id="@($"calendar-starts-{id}")" type="time" value="@starts" @onchange="e => starts = e.Value?.ToString()" disabled="@Busy" data-testid="calendar-starts" />
-            </div>
-        }
-        @if (kind is CalendarKind.Event or CalendarKind.ClosesEarly)
-        {
-            <div>
-                <label for="@($"calendar-ends-{id}")">
-                    @if (kind == CalendarKind.ClosesEarly)
-                    {
-                        <text>@L["The centre closes at"]</text>
-                    }
-                    else
-                    {
-                        <text>@L["Ends at"] <span class="optional">@L["(optional)"]</span></text>
-                    }
-                </label>
-                <input id="@($"calendar-ends-{id}")" type="time" value="@ends" @onchange="e => ends = e.Value?.ToString()" disabled="@Busy" data-testid="calendar-ends" />
-            </div>
-        }
+    }
+
+    <div class="field wide">
+        <label for="@($"calendar-title-{id}")">@(kind == CalendarKind.Event ? L["What it is"] : L["Why"])</label>
+        <input id="@($"calendar-title-{id}")" maxlength="@CalendarRules.MaxTitleLength" @bind="title" disabled="@Busy" data-testid="calendar-title"
+               placeholder="@(kind == CalendarKind.Event ? L["For example, picture day"] : L["For example, staff training"])" />
     </div>
 
-    <label for="@($"calendar-title-{id}")">@(kind == CalendarKind.Event ? L["What it is"] : L["Why"])</label>
-    <input id="@($"calendar-title-{id}")" maxlength="@CalendarRules.MaxTitleLength" @bind="title" disabled="@Busy" data-testid="calendar-title"
-           placeholder="@(kind == CalendarKind.Event ? L["For example, picture day"] : L["For example, staff training"])" />
-
-    <label for="@($"calendar-note-{id}")">@L["Good to know"] <span class="optional">@L["(optional)"]</span></label>
-    <textarea id="@($"calendar-note-{id}")" rows="2" maxlength="@CalendarRules.MaxNoteLength" @bind="note" disabled="@Busy" data-testid="calendar-note-field"></textarea>
+    <div class="field">
+        <label for="@($"calendar-note-{id}")">@L["Good to know"] <span class="optional">@L["(optional)"]</span></label>
+        <textarea id="@($"calendar-note-{id}")" rows="2" maxlength="@CalendarRules.MaxNoteLength" @bind="note" disabled="@Busy" data-testid="calendar-note-field"></textarea>
+    </div>
 
     @if (Centre.Rooms.Count > 1)
     {
@@ -65,12 +67,14 @@
             <label class="check"><input type="radio" name="@($"calendar-about-{id}")" checked="@someRooms" @onchange="() => someRooms = true" data-testid="calendar-some-rooms" /> @L["Only some rooms"]</label>
             @if (someRooms)
             {
-                @foreach (var room in Centre.Rooms)
-                {
-                    <label class="check room" @key="room.Id">
-                        <input type="checkbox" checked="@chosen.Contains(room.Id)" @onchange="e => Tick(room.Id, e.Value is true)" /> @room.Name
-                    </label>
-                }
+                <div class="choices">
+                    @foreach (var room in Centre.Rooms)
+                    {
+                        <label class="check" @key="room.Id">
+                            <input type="checkbox" checked="@chosen.Contains(room.Id)" @onchange="e => Tick(room.Id, e.Value is true)" /> @room.Name
+                        </label>
+                    }
+                </div>
             }
         </fieldset>
     }
@@ -80,7 +84,7 @@
         <label class="check"><input type="checkbox" @bind="unplanned" disabled="@Busy" data-testid="calendar-unplanned" /> @L["Nobody saw it coming, such as a storm or a burst pipe"]</label>
         @if (unplanned && ProvinceTexts.UnplannedClosing(Centre.Province) is { } alsoDo)
         {
-            <p class="hint" data-testid="calendar-unplanned-hint">@alsoDo <a href="/app/safety">@L["Safety"]</a></p>
+            <p class="to-check" data-testid="calendar-unplanned-hint">@alsoDo <a href="/app/safety">@L["Safety"]</a></p>
         }
     }
 

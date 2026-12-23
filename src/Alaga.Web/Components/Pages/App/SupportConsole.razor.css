@@ -21,7 +21,7 @@
 .support-sessions th,
 .support-sessions td {
     padding: 0.35rem 0.5rem;
-    border-bottom: 1px solid #d0d7de;
+    border-bottom: 1px solid var(--line);
     text-align: left;
     vertical-align: top;
 }

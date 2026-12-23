@@ -116,26 +116,34 @@
                 ? L["For a check-in or check-out that was missed: Alaga doesn't guess it."]
                 : L["For hours the time clock can't tell apart, such as a paid staff meeting outside opening hours (add it) or a training day (take it off)."])
         </p>
-        <label for="claim-sign">@L["Add or take off"]</label>
-        <select id="claim-sign" value="@(takesOff ? "off" : "add")" @onchange="@(e => takesOff = e.Value?.ToString() == "off")" disabled="@busy">
-            <option value="add">@L["Add"]</option>
-            <option value="off">@L["Take off"]</option>
-        </select>
-        <label for="claim-hours">@L["Hours"]</label>
-        <input id="claim-hours" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(hours)" @onchange="e => hours = ParseNumber(e.Value)" disabled="@busy" />
+        <div class="field">
+            <label for="claim-sign">@L["Add or take off"]</label>
+            <select id="claim-sign" value="@(takesOff ? "off" : "add")" @onchange="@(e => takesOff = e.Value?.ToString() == "off")" disabled="@busy">
+                <option value="add">@L["Add"]</option>
+                <option value="off">@L["Take off"]</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="claim-hours">@L["Hours"]</label>
+            <input id="claim-hours" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(hours)" @onchange="e => hours = ParseNumber(e.Value)" disabled="@busy" />
+        </div>
         @if (Child is null)
         {
-            <label for="claim-kind">@L["Kind of hours"]</label>
-            <select id="claim-kind" value="@kind" @onchange="e => kind = Enum.TryParse<ClaimHoursKind>(e.Value?.ToString(), out var k) ? k : kind" disabled="@busy">
-                @foreach (var option in Kinds)
-                {
-                    <option value="@option">@MonthlyClaimRules.Describe(option)</option>
-                }
-            </select>
+            <div class="field">
+                <label for="claim-kind">@L["Kind of hours"]</label>
+                <select id="claim-kind" value="@kind" @onchange="e => kind = Enum.TryParse<ClaimHoursKind>(e.Value?.ToString(), out var k) ? k : kind" disabled="@busy">
+                    @foreach (var option in Kinds)
+                    {
+                        <option value="@option">@MonthlyClaimRules.Describe(option)</option>
+                    }
+                </select>
+            </div>
         }
         <div class="why">
-            <label for="claim-reason">@L["Why"]</label>
-            <input id="claim-reason" type="text" maxlength="@ClaimHours.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
+            <div class="field">
+                <label for="claim-reason">@L["Why"]</label>
+                <input id="claim-reason" type="text" maxlength="@ClaimHours.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" disabled="@busy" />
+            </div>
         </div>
         <button type="button" @onclick="AddHoursAsync" disabled="@busy">@L["Record the hours"]</button>
         @if (kind == ClaimHoursKind.Vacation)
@@ -170,10 +178,14 @@
         <fieldset data-testid="claim-wage-form">
             <legend>@L["Record a wage"]</legend>
             <p class="optional">@L["What you pay them, before the province's top-up. For a salary, enter what it comes to an hour. To correct a wage, record it again from the same day."]</p>
-            <label for="claim-wage">@L["Dollars an hour"]</label>
-            <input id="claim-wage" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(rate)" @onchange="e => rate = ParseNumber(e.Value)" disabled="@busy" />
-            <label for="claim-wage-from">@L["From"]</label>
-            <input id="claim-wage-from" type="date" value="@DayText(startsOn)" @onchange="e => startsOn = ParseDay(e.Value)" disabled="@busy" />
+            <div class="field">
+                <label for="claim-wage">@L["Dollars an hour"]</label>
+                <input id="claim-wage" type="number" min="0" step="0.01" inputmode="decimal" value="@NumberText(rate)" @onchange="e => rate = ParseNumber(e.Value)" disabled="@busy" />
+            </div>
+            <div class="field">
+                <label for="claim-wage-from">@L["From"]</label>
+                <input id="claim-wage-from" type="date" value="@DayText(startsOn)" @onchange="e => startsOn = ParseDay(e.Value)" disabled="@busy" />
+            </div>
             <label class="check"><input id="claim-wage-salary" type="checkbox" checked="@salaried" @onchange="e => salaried = e.Value is true" disabled="@busy" /> @L["On a salary, so paid vacation can be claimed"]</label>
             <button type="button" @onclick="RecordWageAsync" disabled="@busy">@L["Record the wage"]</button>
             @Problems(wageProblems, "claim-wage-problems")

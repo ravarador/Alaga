@@ -77,8 +77,10 @@ else
                     <AntiforgeryToken />
                     <input type="hidden" name="PlanId" value="@shown.PlanId" />
                     <p class="statement">@IndividualPlanWords.Statement(shown.ChildName, content.Medication is not null)</p>
-                    <label for="plan-signed">@L["Type your full name to sign"]</label>
-                    <input id="plan-signed" name="SignedName" value="@signedName" maxlength="@IndividualPlanRules.MaxNameLength" autocomplete="name" required />
+                    <div class="field">
+                        <label for="plan-signed">@L["Type your full name to sign"]</label>
+                        <input id="plan-signed" name="SignedName" value="@signedName" maxlength="@IndividualPlanRules.MaxNameLength" autocomplete="name" required />
+                    </div>
                     @if (problem is not null)
                     {
                         <p class="error" role="alert" data-testid="plan-problem">@problem</p>

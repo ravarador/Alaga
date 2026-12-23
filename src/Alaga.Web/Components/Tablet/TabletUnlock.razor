@@ -57,9 +57,11 @@
                         </label>
                     }
                 </fieldset>
-                <label for="pin">@L["Your PIN"]</label>
-                <input id="pin" name="Input.Pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
-                       maxlength="@TabletRules.MaxPinLength" />
+                <div class="field">
+                    <label for="pin">@L["Your PIN"]</label>
+                    <input id="pin" name="Input.Pin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+                           maxlength="@TabletRules.MaxPinLength" />
+                </div>
                 <button type="submit">@L["Unlock"]</button>
             </form>
         }

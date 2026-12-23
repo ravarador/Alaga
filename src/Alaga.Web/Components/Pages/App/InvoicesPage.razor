@@ -28,25 +28,29 @@ else
         @if (centres.Count > 1)
         {
             <span class="pair">
-                <label for="invoices-centre">@L["Centre"]</label>
-                <select id="invoices-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
-                    @foreach (var centre in centres)
-                    {
-                        <option value="@centre.Id">@centre.Name</option>
-                    }
-                </select>
+                <div class="field">
+                    <label for="invoices-centre">@L["Centre"]</label>
+                    <select id="invoices-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                        @foreach (var centre in centres)
+                        {
+                            <option value="@centre.Id">@centre.Name</option>
+                        }
+                    </select>
+                </div>
             </span>
         }
         @if (shown is not null)
         {
             <span class="pair">
-                <label for="invoices-month">@L["Month"]</label>
-                <select id="invoices-month" value="@BillingCalendar.Text(shown.Month)" @onchange="ChooseMonthAsync" disabled="@Busy">
-                    @foreach (var option in BillingCalendar.MonthsToOpen(shown.Today))
-                    {
-                        <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
-                    }
-                </select>
+                <div class="field">
+                    <label for="invoices-month">@L["Month"]</label>
+                    <select id="invoices-month" value="@BillingCalendar.Text(shown.Month)" @onchange="ChooseMonthAsync" disabled="@Busy">
+                        @foreach (var option in BillingCalendar.MonthsToOpen(shown.Today))
+                        {
+                            <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
+                        }
+                    </select>
+                </div>
             </span>
         }
     </div>
@@ -110,8 +114,10 @@ else
                 }
                 <div class="controls">
                     <span class="pair">
-                        <label for="invoices-due">@L["Pay by"]</label>
-                        <input id="invoices-due" type="date" value="@DayText(dueOn)" @onchange="e => dueOn = ParseDay(e.Value)" disabled="@Busy" />
+                        <div class="field">
+                            <label for="invoices-due">@L["Pay by"]</label>
+                            <input id="invoices-due" type="date" value="@DayText(dueOn)" @onchange="e => dueOn = ParseDay(e.Value)" disabled="@Busy" />
+                        </div>
                     </span>
                     @if (month.Drafts.Count > 1)
                     {

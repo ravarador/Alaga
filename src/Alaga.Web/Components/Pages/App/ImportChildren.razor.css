@@ -8,69 +8,20 @@
     font-weight: 600;
 }
 
-select {
-    font: inherit;
-    padding: 0.45rem 0.6rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
-}
-
-button {
-    font: inherit;
-    font-weight: 600;
-    padding: 0.45rem 0.9rem;
-    border: 0;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
 .actions {
     margin: 1rem 0;
 }
 
-.hint {
-    color: #59636e;
-}
-
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    color: #116329;
-}
-
-.error {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-}
-
-table {
-    border-collapse: collapse;
-    width: 100%;
-    font-size: 0.92rem;
-}
-
-th, td {
-    text-align: left;
-    vertical-align: top;
-    padding: 0.35rem 0.5rem;
-    border-bottom: 1px solid #d0d7de;
-}
-
 tr.problem td {
-    background: #fff5f5;
+    background: var(--bad-bg);
 }
 
 tr.problem td:last-child {
-    color: #a40e26;
+    color: var(--bad);
 }
 
 tr.skipped td {
-    color: #59636e;
+    color: var(--sub);
 }
 
 .problems {

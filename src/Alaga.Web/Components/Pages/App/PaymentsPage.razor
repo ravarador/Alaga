@@ -25,13 +25,15 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="payments-centre">@L["Centre"]</label>
-            <select id="payments-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="payments-centre">@L["Centre"]</label>
+                <select id="payments-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
     @if (sheet is { } shown)

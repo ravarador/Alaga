@@ -8,7 +8,7 @@
    the director's patterns and actions, for the program adviser. *@
 
 <PageTitle>@L["Serious occurrences in {0}", Year] · @Product.Name</PageTitle>
-<p><a href="/app/safety">@L["← Safety"]</a></p>
+<p class="back"><a href="/app/safety">@L["← Safety"]</a></p>
 
 @if (loaded && analysis is null)
 {
@@ -101,21 +101,27 @@ else if (analysis is not null)
         {
             <p class="muted" data-testid="analysis-prepared">@L["Last saved by {0}, {1}.", written.PreparedByName, Alaga.Shared.DisplayTime.Format(written.PreparedAtUtc, zone)]</p>
         }
-        <label for="analysis-patterns-text">@L["Patterns you see"]</label>
-        <textarea id="analysis-patterns-text" rows="5" maxlength="@SeriousOccurrenceAnalysis.MaxTextLength" @bind="patterns" disabled="@busy"></textarea>
-        <label for="analysis-actions-text">@L["What will be done"]</label>
-        <textarea id="analysis-actions-text" rows="5" maxlength="@SeriousOccurrenceAnalysis.MaxTextLength" @bind="actions" disabled="@busy"></textarea>
-        @if (problems.Count > 0)
-        {
-            <ul class="error" role="alert" data-testid="analysis-problems">
-                @foreach (var problem in problems)
-                {
-                    <li>@problem</li>
-                }
-            </ul>
-        }
-        <div class="actions">
-            <button type="button" @onclick="SaveAsync" disabled="@busy">@L["Save the analysis"]</button>
+        <div class="card">
+            <div class="field">
+                <label for="analysis-patterns-text">@L["Patterns you see"]</label>
+                <textarea id="analysis-patterns-text" rows="5" maxlength="@SeriousOccurrenceAnalysis.MaxTextLength" @bind="patterns" disabled="@busy"></textarea>
+            </div>
+            <div class="field">
+                <label for="analysis-actions-text">@L["What will be done"]</label>
+                <textarea id="analysis-actions-text" rows="5" maxlength="@SeriousOccurrenceAnalysis.MaxTextLength" @bind="actions" disabled="@busy"></textarea>
+            </div>
+            @if (problems.Count > 0)
+            {
+                <ul class="error" role="alert" data-testid="analysis-problems">
+                    @foreach (var problem in problems)
+                    {
+                        <li>@problem</li>
+                    }
+                </ul>
+            }
+            <div class="actions">
+                <button type="button" @onclick="SaveAsync" disabled="@busy">@L["Save the analysis"]</button>
+            </div>
         </div>
         @if (analysis.EarlierAnalyses.Count > 0)
         {
@@ -139,12 +145,14 @@ else if (analysis is not null)
         }
         else
         {
-            <ol class="each">
+            <ol class="cards">
                 @foreach (var occurrence in analysis.Occurrences)
                 {
-                    <li data-testid="analysis-occurrence">
-                        <a href="/app/safety/occurrences/@occurrence.Id">@SeriousOccurrenceRules.Describe(occurrence.Category, occurrence.Subcategory)</a>,
-                        @SeriousOccurrenceRules.LongDay(occurrence.OccurredOn).
+                    <li class="card" data-testid="analysis-occurrence">
+                        <span>
+                            <a href="/app/safety/occurrences/@occurrence.Id">@SeriousOccurrenceRules.Describe(occurrence.Category, occurrence.Subcategory)</a>,
+                            @SeriousOccurrenceRules.LongDay(occurrence.OccurredOn).
+                        </span>
                         <span class="muted">@OccurrenceAnalysisRules.Reporting(occurrence).</span>
                         <span class="multiline">@occurrence.WhatHappened</span>
                         <span class="multiline"><strong>@L["Done straight away:"]</strong> @occurrence.ActionTaken</span>

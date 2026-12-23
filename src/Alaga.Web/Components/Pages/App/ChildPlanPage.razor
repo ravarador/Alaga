@@ -11,7 +11,7 @@
    parent, ask the parent to agree, and see who has read it; other staff who see the child read it. *@
 
 <PageTitle>@(plans is null ? L["Individualized plan"] : L["Individualized plan: {0}", plans.ChildName]) · @Product.Name</PageTitle>
-<p><a href="@($"/app/children/{ChildId}")">@L["← The child's page"]</a></p>
+<p class="back"><a href="@($"/app/children/{ChildId}")">@L["← The child's page"]</a></p>
 
 @if (!loaded)
 {
@@ -58,8 +58,10 @@ else
                 @if (plan.Content.Medication is not null)
                 {
                     <div class="line">
-                        <label for="plan-new-date">@L["A new one came? It expires on"]</label>
-                        <input id="plan-new-date" type="date" value="@newDate" @onchange="e => newDate = e.Value?.ToString()" disabled="@busy" />
+                        <div class="field">
+                            <label for="plan-new-date">@L["A new one came? It expires on"]</label>
+                            <input id="plan-new-date" type="date" value="@newDate" @onchange="e => newDate = e.Value?.ToString()" disabled="@busy" />
+                        </div>
                         <button type="button" class="secondary" @onclick="SetExpiryAsync" disabled="@busy" data-testid="plan-new-date-save">@L["Save the date"]</button>
                     </div>
                 }
@@ -124,10 +126,14 @@ else
                 <details class="paper" data-testid="plan-paper">
                     <summary>@L["Type in a form signed on paper"]</summary>
                     <div class="form">
-                        <label for="paper-name">@L["Parent who signed it"]</label>
-                        <input id="paper-name" @bind="paperName" maxlength="@IndividualPlanRules.MaxNameLength" disabled="@busy" />
-                        <label for="paper-day">@L["Day it was signed"]</label>
-                        <input id="paper-day" type="date" value="@paperDay" max="@DateText(shown.Today)" @onchange="e => paperDay = e.Value?.ToString()" disabled="@busy" />
+                        <div class="field">
+                            <label for="paper-name">@L["Parent who signed it"]</label>
+                            <input id="paper-name" @bind="paperName" maxlength="@IndividualPlanRules.MaxNameLength" disabled="@busy" />
+                        </div>
+                        <div class="field">
+                            <label for="paper-day">@L["Day it was signed"]</label>
+                            <input id="paper-day" type="date" value="@paperDay" max="@DateText(shown.Today)" @onchange="e => paperDay = e.Value?.ToString()" disabled="@busy" />
+                        </div>
                         @if (paperProblem is not null)
                         {
                             <p class="error" role="alert" data-testid="plan-paper-problem">@paperProblem</p>

@@ -27,13 +27,17 @@
     <EditForm EditContext="editContext" method="post" OnSubmit="SignInAsync" FormName="signin" novalidate>
         <DataAnnotationsValidator />
 
-        <label for="email">@L["Email"]</label>
-        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username webauthn" autofocus />
-        <ValidationMessage For="() => Input.Email" />
+        <div class="field">
+            <label for="email">@L["Email"]</label>
+            <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username webauthn" autofocus />
+            <ValidationMessage For="() => Input.Email" />
+        </div>
 
-        <label for="password">@L["Password"]</label>
-        <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
-        <ValidationMessage For="() => Input.Password" />
+        <div class="field">
+            <label for="password">@L["Password"]</label>
+            <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
+            <ValidationMessage For="() => Input.Password" />
+        </div>
 
         <label class="remember">
             <InputCheckbox @bind-Value="Input.RememberMe" />

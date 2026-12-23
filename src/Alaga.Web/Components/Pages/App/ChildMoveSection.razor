@@ -25,7 +25,7 @@
         }
         @if (moves.History.Count > 0)
         {
-            <ul class="move-history" data-testid="move-history">
+            <ul data-testid="move-history">
                 @foreach (var row in moves.History)
                 {
                     <li>@row.Text.</li>
@@ -43,26 +43,32 @@
         @if (moves.CanMove && moves.Pending is null)
         {
             <h3>@L["Plan a move"]</h3>
-            <div class="move-form" data-testid="move-form">
-                <label for="move-centre">@L["New centre"]</label>
-                <select id="move-centre" value="@(toCentreId?.ToString() ?? "")" @onchange="ChooseCentre" disabled="@busy">
-                    <option value="">@L["Choose a centre"]</option>
-                    @foreach (var centre in moves.Destinations)
-                    {
-                        <option value="@centre.CentreId">@centre.Name</option>
-                    }
-                </select>
-                <label for="move-room">@L["Room there"]</label>
-                <select id="move-room" value="@(toRoomId?.ToString() ?? "")" @onchange="e => toRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@(busy || toCentreId is null)">
-                    <option value="">@L["Choose a room"]</option>
-                    @foreach (var room in Rooms)
-                    {
-                        <option value="@room.Id">@room.Name</option>
-                    }
-                </select>
-                <label for="move-day">@L["First day there"]</label>
-                <input id="move-day" type="date" value="@DateText(movesOn)" @onchange="e => movesOn = ParseDate(e.Value)" disabled="@busy" />
-                <p class="fine">@L["Until then {0} stays at {1}. Their record, contacts, health alerts, reports, observations, incidents and documents go with them; {1} keeps its attendance and daily records.", moves.ChildName, moves.CentreName]</p>
+            <div class="card" data-testid="move-form">
+                <div class="field">
+                    <label for="move-centre">@L["New centre"]</label>
+                    <select id="move-centre" value="@(toCentreId?.ToString() ?? "")" @onchange="ChooseCentre" disabled="@busy">
+                        <option value="">@L["Choose a centre"]</option>
+                        @foreach (var centre in moves.Destinations)
+                        {
+                            <option value="@centre.CentreId">@centre.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="move-room">@L["Room there"]</label>
+                    <select id="move-room" value="@(toRoomId?.ToString() ?? "")" @onchange="e => toRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null" disabled="@(busy || toCentreId is null)">
+                        <option value="">@L["Choose a room"]</option>
+                        @foreach (var room in Rooms)
+                        {
+                            <option value="@room.Id">@room.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="move-day">@L["First day there"]</label>
+                    <input id="move-day" type="date" value="@DateText(movesOn)" @onchange="e => movesOn = ParseDate(e.Value)" disabled="@busy" />
+                </div>
+                <p class="hint">@L["Until then {0} stays at {1}. Their record, contacts, health alerts, reports, observations, incidents and documents go with them; {1} keeps its attendance and daily records.", moves.ChildName, moves.CentreName]</p>
                 @if (problems.Count > 0)
                 {
                     <ul class="error" role="alert" data-testid="move-problems">

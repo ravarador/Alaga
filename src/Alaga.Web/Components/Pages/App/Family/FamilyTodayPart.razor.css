@@ -28,7 +28,7 @@ family-today {
     display: flex;
     gap: 1rem;
     padding: 0.6rem 0;
-    border-top: 1px solid #d0d7de;
+    border-top: 1px solid var(--line);
 }
 
 .time {
@@ -52,8 +52,8 @@ family-today {
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
-    border-radius: 8px;
-    background: #eef1f4;
+    border-radius: var(--round);
+    background: var(--chip);
 }
 
 /* A line that came in while the page was open: the script adds the class. */
@@ -70,16 +70,12 @@ family-today {
 .keeping-up p {
     margin: 0.5rem 0 0;
     font-size: 0.9rem;
-    color: #59636e;
+    color: var(--sub);
 }
 
 .keeping-up .trouble {
-    color: #953800;
+    color: var(--warn);
     font-weight: 600;
-}
-
-.muted {
-    color: #59636e;
 }
 
 @media (prefers-reduced-motion: reduce) {

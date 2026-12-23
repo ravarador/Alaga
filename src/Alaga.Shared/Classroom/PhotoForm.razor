@@ -21,15 +21,19 @@
         <p class="muted" data-testid="photo-skipped">@Words.Of("Not in the photo, because not checked in today: {0}.", Names(Skipped))</p>
     }
 
-    <label for="@($"{IdPrefix}-file")">@Words.Of("Take or choose the photo")</label>
-    <InputFile id="@($"{IdPrefix}-file")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
+    <div class="field">
+        <label for="@($"{IdPrefix}-file")">@Words.Of("Take or choose the photo")</label>
+        <InputFile id="@($"{IdPrefix}-file")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
+    </div>
     @if (fileName is not null)
     {
         <span class="muted" data-testid="photo-chosen">@fileName</span>
     }
 
-    <label for="@($"{IdPrefix}-caption")">@Words.Of("Caption (optional)")</label>
-    <input id="@($"{IdPrefix}-caption")" @bind="caption" maxlength="@MaxCaptionLength" disabled="@Busy" />
+    <div class="field">
+        <label for="@($"{IdPrefix}-caption")">@Words.Of("Caption (optional)")</label>
+        <input id="@($"{IdPrefix}-caption")" @bind="caption" maxlength="@MaxCaptionLength" disabled="@Busy" />
+    </div>
 
     @if (problem is not null)
     {

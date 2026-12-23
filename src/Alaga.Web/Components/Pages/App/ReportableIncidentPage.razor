@@ -11,7 +11,7 @@
    (ReportableIncidentRules). Nothing is changed once recorded. *@
 
 <PageTitle>@L["Incident to report"] · @Product.Name</PageTitle>
-<p><a href="/app/safety">@L["← Safety"]</a></p>
+<p class="back"><a href="/app/safety">@L["← Safety"]</a></p>
 
 @if (loaded && detail is null)
 {
@@ -26,7 +26,7 @@ else if (detail is not null)
         @L["At {0}. Happened {1}; you became aware {2}. Started by {3}, {4}.", detail.CentreName, Alaga.Shared.DisplayTime.Format(detail.Facts.OccurredAtUtc, zone), Alaga.Shared.DisplayTime.Format(detail.Facts.AwareAtUtc, zone), detail.StartedByName, Alaga.Shared.DisplayTime.Format(detail.StartedAtUtc, zone)]
     </p>
 
-    <p class="standing @StandingClass(detail.Standing.Urgency)" role="@(detail.Standing.Urgency is IncidentUrgency.WrittenReportDue or IncidentUrgency.Reported ? "status" : "alert")" data-testid="incident-standing">
+    <p class="@StandingClass(detail.Standing.Urgency)" role="@(detail.Standing.Urgency is IncidentUrgency.WrittenReportDue or IncidentUrgency.Reported ? "status" : "alert")" data-testid="incident-standing">
         @detail.Standing.Text
     </p>
     @if (detail.IsCritical)
@@ -52,10 +52,10 @@ else if (detail is not null)
             @L["The province's page has the links to the licensing portal and the safety plan form:"]
             <a href="@ReportableIncidentRules.ProvincePage" target="_blank" rel="noopener">@L["Reporting an incident (alberta.ca)"]</a>
         </p>
-        <ol class="checklist">
+        <ol class="steps">
             @foreach (var item in detail.Checklist)
             {
-                <li class="@(item.Recorded is not null ? "done" : item.IsLate ? "late" : "to-do")" data-testid="incident-item" aria-label="@item.Label">
+                <li class="@(item.Recorded is not null ? "done" : item.IsLate ? "late" : "")" data-testid="incident-item" aria-label="@item.Label">
                     <strong data-testid="incident-item-label">@item.Label</strong>
                     <span class="muted">@item.Source</span>
                     @if (item.Due is { } due)
@@ -96,8 +96,8 @@ else if (detail is not null)
             {
                 @if (open == kind)
                 {
-                    <div class="change">
-                        <strong>@ReportableIncidentRules.StepText(kind)</strong>
+                    <div class="card">
+                        <p><strong>@ReportableIncidentRules.StepText(kind)</strong></p>
                         @StepForm(kind, null)
                     </div>
                 }
@@ -129,15 +129,23 @@ else if (detail is not null)
         }
         @if (open == ReportableIncidentStepKind.Update)
         {
-            <div class="step-form" data-testid="incident-update-form">
-                <label for="update-day">@L["Day of the update"]</label>
-                <input id="update-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
-                <label for="update-at">@L["Time of the update"]</label>
-                <input id="update-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
-                <label for="update-note">@L["What's new"]</label>
-                <textarea id="update-note" rows="3" maxlength="@ReportableIncidentStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
-                <label for="update-reference">@L["Reference"] <span class="optional">@L["(optional)"]</span></label>
-                <input id="update-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@ReportableIncidentStep.MaxReferenceLength" disabled="@busy" />
+            <div class="card" data-testid="incident-update-form">
+                <div class="field">
+                    <label for="update-day">@L["Day of the update"]</label>
+                    <input id="update-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
+                </div>
+                <div class="field">
+                    <label for="update-at">@L["Time of the update"]</label>
+                    <input id="update-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+                </div>
+                <div class="field">
+                    <label for="update-note">@L["What's new"]</label>
+                    <textarea id="update-note" rows="3" maxlength="@ReportableIncidentStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
+                </div>
+                <div class="field">
+                    <label for="update-reference">@L["Reference"] <span class="optional">@L["(optional)"]</span></label>
+                    <input id="update-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@ReportableIncidentStep.MaxReferenceLength" disabled="@busy" />
+                </div>
                 @Problems
                 <div class="actions">
                     <button type="button" @onclick="() => RecordAsync(ReportableIncidentStepKind.Update)" disabled="@busy">@L["Add the update"]</button>
@@ -198,18 +206,26 @@ else
     }
 
     private RenderFragment StepForm(ReportableIncidentStepKind kind, string? referenceLabel) =>
-        @<div class="step-form" data-testid="incident-step-form">
-            <label for="step-day">@L["Day it was done"]</label>
-            <input id="step-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
-            <label for="step-at">@L["Time it was done"]</label>
-            <input id="step-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+        @<div data-testid="incident-step-form">
+            <div class="field">
+                <label for="step-day">@L["Day it was done"]</label>
+                <input id="step-day" type="date" value="@DayText(doneDay)" @onchange="e => doneDay = ParseDay(e.Value)" disabled="@busy" />
+            </div>
+            <div class="field">
+                <label for="step-at">@L["Time it was done"]</label>
+                <input id="step-at" type="time" value="@TimeText(doneAt)" @onchange="e => doneAt = ParseTime(e.Value)" disabled="@busy" />
+            </div>
             @if (referenceLabel is not null)
             {
-                <label for="step-reference">@referenceLabel <span class="optional">@L["(optional)"]</span></label>
-                <input id="step-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@ReportableIncidentStep.MaxReferenceLength" disabled="@busy" />
+                <div class="field wide">
+                    <label for="step-reference">@referenceLabel <span class="optional">@L["(optional)"]</span></label>
+                    <input id="step-reference" value="@reference" @onchange="e => reference = e.Value?.ToString()" maxlength="@ReportableIncidentStep.MaxReferenceLength" disabled="@busy" />
+                </div>
             }
-            <label for="step-note">@L["Step note"] <span class="optional">@L["(optional)"]</span></label>
-            <input id="step-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@ReportableIncidentStep.MaxNoteLength" disabled="@busy" />
+            <div class="field wide">
+                <label for="step-note">@L["Step note"] <span class="optional">@L["(optional)"]</span></label>
+                <input id="step-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@ReportableIncidentStep.MaxNoteLength" disabled="@busy" />
+            </div>
             @Problems
             <div class="actions">
                 <button type="button" @onclick="() => RecordAsync(kind)" disabled="@busy">@L["Record it"]</button>
@@ -283,9 +299,9 @@ else
 
     private static string StandingClass(IncidentUrgency urgency) => urgency switch
     {
-        IncidentUrgency.WrittenReportDue => "due",
-        IncidentUrgency.Reported => "reported",
-        _ => "pressing",
+        IncidentUrgency.WrittenReportDue => "warning",
+        IncidentUrgency.Reported => "notice",
+        _ => "error",
     };
 
     public void Dispose() => ticker?.Dispose();

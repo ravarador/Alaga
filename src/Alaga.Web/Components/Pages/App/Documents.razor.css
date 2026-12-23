@@ -9,10 +9,10 @@
 .publish {
     max-width: 40rem;
     margin: 1rem 0 1.5rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
-    background: #f6f8fa;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+    background: var(--soft);
 }
 
 .publish h2 {
@@ -32,9 +32,9 @@
     width: 100%;
     box-sizing: border-box;
     font: inherit;
-    padding: 0.4rem 0.5rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line2);
+    border-radius: var(--round);
 }
 
 .publish button {
@@ -54,14 +54,10 @@
 .families th,
 .families td {
     padding: 0.35rem 0.5rem;
-    border-bottom: 1px solid #d0d7de;
+    border-bottom: 1px solid var(--line);
     text-align: left;
 }
 
 .families tr.unsigned td:last-child {
-    color: #9a3412;
-}
-
-.muted {
-    color: #59636e;
+    color: var(--warn);
 }

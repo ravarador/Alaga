@@ -22,13 +22,13 @@
 
 .pressing,
 .to-check {
-    border-left: 4px solid #bf8700;
+    border-left: 4px solid var(--warn-line);
     padding-left: 0.9rem;
     margin-bottom: 1rem;
 }
 
 .pressing {
-    border-left-color: #cf222e;
+    border-left-color: var(--bad-line);
 }
 
 .pressing h3,
@@ -53,9 +53,9 @@
 }
 
 .drafts > li {
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
-    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
 }
 
 .drafts p {
@@ -86,27 +86,7 @@
     align-items: center;
 }
 
-table {
-    border-collapse: collapse;
-    margin-bottom: 1rem;
-}
-
-th,
-td {
-    border: 1px solid #d0d7de;
-    padding: 0.4rem 0.6rem;
-    text-align: left;
-    vertical-align: top;
-}
-
 /* So that four columns fit on a phone. */
-@media (max-width: 30rem) {
-    th,
-    td {
-        padding: 0.4rem 0.35rem;
-    }
-}
-
 th.number,
 td.number {
     text-align: right;
@@ -117,12 +97,8 @@ td.number {
     white-space: nowrap;
 }
 
-.muted {
-    color: #59636e;
-}
-
 .late {
-    color: #a40e26;
+    color: var(--bad);
 }
 
 .band {
@@ -131,7 +107,7 @@ td.number {
 }
 
 tr.cancelled td {
-    color: #59636e;
+    color: var(--sub);
 }
 
 tr.cancelled .amount {
@@ -141,32 +117,5 @@ tr.cancelled .amount {
 textarea {
     display: block;
     width: min(100%, 36rem);
-    box-sizing: border-box;
-    font: inherit;
     margin-bottom: 0.5rem;
-}
-
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 44rem;
-}
-
-.error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-    max-width: 44rem;
-    box-sizing: border-box;
-}
-
-ul.error {
-    padding-left: 1.75rem;
 }

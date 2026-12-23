@@ -26,21 +26,25 @@ else
     <div class="controls">
         @if (centres.Count > 1)
         {
-            <label for="children-fees-centre">@L["Centre"]</label>
-            <select id="children-fees-centre" value="@centreId" @onchange="ChooseCentreAsync">
-                @foreach (var centre in centres)
+            <div class="field">
+                <label for="children-fees-centre">@L["Centre"]</label>
+                <select id="children-fees-centre" value="@centreId" @onchange="ChooseCentreAsync">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="field">
+            <label for="children-fees-month">@L["Month"]</label>
+            <select id="children-fees-month" value="@BillingCalendar.Text(month)" @onchange="ChooseMonthAsync">
+                @foreach (var option in months)
                 {
-                    <option value="@centre.Id">@centre.Name</option>
+                    <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
                 }
             </select>
-        }
-        <label for="children-fees-month">@L["Month"]</label>
-        <select id="children-fees-month" value="@BillingCalendar.Text(month)" @onchange="ChooseMonthAsync">
-            @foreach (var option in months)
-            {
-                <option value="@BillingCalendar.Text(option)">@ClaimCalendar.Name(option)</option>
-            }
-        </select>
+        </div>
     </div>
 
     @if (shown is { } sheet)

@@ -31,13 +31,15 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="attendance-centre">@L["Centre"]</label>
-            <select id="attendance-centre" value="@centreId" @onchange="ChooseCentreAsync">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="attendance-centre">@L["Centre"]</label>
+                <select id="attendance-centre" value="@centreId" @onchange="ChooseCentreAsync">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
 
@@ -67,7 +69,7 @@ else
         @* Gaps in the plan, task 2. The room's tablet has the parents' phone numbers and a place to write down the answer; so does the child's page. *@
         @if (today.ToFindOut.Count > 0)
         {
-            <section class="find-out" aria-labelledby="find-out-heading" data-testid="attendance-find-out">
+            <section class="to-check find-out" aria-labelledby="find-out-heading" data-testid="attendance-find-out">
                 <h2 id="find-out-heading">@L["To find out: nobody said why"]</h2>
                 <ul>
                     @foreach (var child in today.ToFindOut)
@@ -143,7 +145,7 @@ else
                 }
             </div>
 
-            <section class="latest" aria-labelledby="latest-heading">
+            <section class="card latest" aria-labelledby="latest-heading">
                 <h2 id="latest-heading">@L["Latest activity"]</h2>
                 @if (today.Latest.Count == 0)
                 {

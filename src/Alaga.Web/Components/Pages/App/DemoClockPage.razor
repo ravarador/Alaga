@@ -57,10 +57,14 @@ else
         </p>
         <form method="post" @formname="set" @onsubmit="SetAsync" class="demo-clock-form">
             <AntiforgeryToken />
-            <label for="demo-date">Date</label>
-            <input id="demo-date" type="date" name="Set.Date" value="@defaultDate" required />
-            <label for="demo-time">Time</label>
-            <input id="demo-time" type="time" name="Set.Time" value="@defaultTime" required />
+            <div class="field">
+                <label for="demo-date">Date</label>
+                <input id="demo-date" type="date" name="Set.Date" value="@defaultDate" required />
+            </div>
+            <div class="field">
+                <label for="demo-time">Time</label>
+                <input id="demo-time" type="time" name="Set.Time" value="@defaultTime" required />
+            </div>
             <button type="submit">Set the clock</button>
         </form>
     </section>

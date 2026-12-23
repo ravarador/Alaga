@@ -43,7 +43,7 @@
         @if (centre.Lockouts.Count > 0)
         {
             <h3>@L["Locked out"]</h3>
-            <ul class="lockouts">
+            <ul class="rows">
                 @foreach (var lockout in centre.Lockouts)
                 {
                     <li data-testid="lockout">
@@ -64,7 +64,7 @@
         else
         {
             <div class="scroll">
-                <table class="tablets">
+                <table>
                     <thead>
                         <tr><th scope="col">@L["Tablet"]</th><th scope="col">@L["Registered"]</th><th scope="col">@L["Status"]</th><th scope="col"><span class="visually-hidden">@L["Actions"]</span></th></tr>
                     </thead>
@@ -119,7 +119,7 @@
 
 @if (centres.Count > 0)
 {
-    <section class="tablet-form" aria-labelledby="pin-heading">
+    <section class="card" aria-labelledby="pin-heading">
         <h2 id="pin-heading">@L["Staff PINs"]</h2>
         <p>
             @L["Choose a PIN of {0} to {1} digits for a staff member and tell them it in person. Only staff with a PIN appear on their centre's tablets.", TabletRules.MinPinLength, TabletRules.MaxPinLength]
@@ -138,18 +138,24 @@
             </ul>
             <form method="post" @formname="pin" @onsubmit="SetPinAsync" novalidate>
                 <AntiforgeryToken />
-                <label for="pin-staff">@L["Staff member"]</label>
-                <select id="pin-staff" name="Pin.StaffMemberId">
-                    @foreach (var member in pinStaff)
-                    {
-                        <option value="@member.Id" selected="@(member.Id == Pin?.StaffMemberId)">@member.FullName (@member.CentreName)</option>
-                    }
-                </select>
-                <label for="pin-value">@L["New PIN"]</label>
-                <input id="pin-value" name="Pin.Value" type="password" inputmode="numeric" autocomplete="off" maxlength="@TabletRules.MaxPinLength" />
-                <label for="pin-again">@L["The same PIN again"]</label>
-                <input id="pin-again" name="Pin.Again" type="password" inputmode="numeric" autocomplete="off" maxlength="@TabletRules.MaxPinLength" />
-                <div class="buttons">
+                <div class="field">
+                    <label for="pin-staff">@L["Staff member"]</label>
+                    <select id="pin-staff" name="Pin.StaffMemberId">
+                        @foreach (var member in pinStaff)
+                        {
+                            <option value="@member.Id" selected="@(member.Id == Pin?.StaffMemberId)">@member.FullName (@member.CentreName)</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="pin-value">@L["New PIN"]</label>
+                    <input id="pin-value" name="Pin.Value" type="password" inputmode="numeric" autocomplete="off" maxlength="@TabletRules.MaxPinLength" />
+                </div>
+                <div class="field">
+                    <label for="pin-again">@L["The same PIN again"]</label>
+                    <input id="pin-again" name="Pin.Again" type="password" inputmode="numeric" autocomplete="off" maxlength="@TabletRules.MaxPinLength" />
+                </div>
+                <div class="actions">
                     <button type="submit" name="Pin.Action" value="set">@L["Set PIN"]</button>
                     <button type="submit" name="Pin.Action" value="remove" class="secondary">@L["Remove PIN"]</button>
                 </div>
@@ -157,7 +163,7 @@
         }
     </section>
 
-    <section class="tablet-form" aria-labelledby="register-heading">
+    <section class="card" aria-labelledby="register-heading">
         <h2 id="register-heading">@L["Use this device as a classroom tablet"]</h2>
         <p>
             @L["Do this on the tablet itself. You'll be signed out on this device, and from then on staff unlock it with their PIN. You can revoke it here at any time."]
@@ -166,20 +172,24 @@
             <AntiforgeryToken />
             @if (centres.Count > 1)
             {
-                <label for="register-centre">@L["Centre"]</label>
-                <select id="register-centre" name="Register.CentreId">
-                    @foreach (var centre in centres)
-                    {
-                        <option value="@centre.CentreId">@centre.CentreName</option>
-                    }
-                </select>
+                <div class="field">
+                    <label for="register-centre">@L["Centre"]</label>
+                    <select id="register-centre" name="Register.CentreId">
+                        @foreach (var centre in centres)
+                        {
+                            <option value="@centre.CentreId">@centre.CentreName</option>
+                        }
+                    </select>
+                </div>
             }
             else
             {
                 <input type="hidden" name="Register.CentreId" value="@centres[0].CentreId" />
             }
-            <label for="register-name">@L["Tablet name"]</label>
-            <input id="register-name" name="Register.Name" maxlength="@ClassroomTablet.MaxNameLength" placeholder="@L["Busy Bees tablet"]" />
+            <div class="field">
+                <label for="register-name">@L["Tablet name"]</label>
+                <input id="register-name" name="Register.Name" maxlength="@ClassroomTablet.MaxNameLength" placeholder="@L["Busy Bees tablet"]" />
+            </div>
             <button type="submit">@L["Use this device as a tablet"]</button>
         </form>
     </section>

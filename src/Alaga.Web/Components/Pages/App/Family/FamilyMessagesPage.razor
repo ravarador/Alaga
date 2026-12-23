@@ -45,8 +45,10 @@ else
 
     <form method="post" @formname="send-message" @onsubmit="SendAsync" class="send">
         <AntiforgeryToken />
-        <label for="message-text">@L["Write to {0}", conversation.CentreName]</label>
-        <textarea id="message-text" name="MessageText" rows="4" maxlength="@Alaga.Data.Entities.Message.MaxTextLength">@entered</textarea>
+        <div class="field">
+            <label for="message-text">@L["Write to {0}", conversation.CentreName]</label>
+            <textarea id="message-text" name="MessageText" rows="4" maxlength="@Alaga.Data.Entities.Message.MaxTextLength">@entered</textarea>
+        </div>
         @if (problem is not null)
         {
             <p class="error" role="alert" data-testid="family-message-problem">@problem</p>

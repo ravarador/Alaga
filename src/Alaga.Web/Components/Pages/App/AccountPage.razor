@@ -10,7 +10,7 @@
 
 <PageTitle>@(sheet?.Account.Name ?? L["Payments"]) · @Product.Name</PageTitle>
 <h1 data-testid="account-name">@(sheet?.Account.Name ?? L["Payments"])</h1>
-<p><a href="@($"/app/billing/payments{(sheet is null ? "" : $"?centre={sheet.CentreId}")}")">@L["← Payments"]</a></p>
+<p class="back"><a href="@($"/app/billing/payments{(sheet is null ? "" : $"?centre={sheet.CentreId}")}")">@L["← Payments"]</a></p>
 
 @if (!loaded)
 {

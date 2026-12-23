@@ -1,81 +1,233 @@
+/* The look of the whole app: the website app and the tablet app both load this file. It has the letters, the colours,
+   and how buttons, fields, tables, cards and messages look. A page's own style says only what is its own.
+   In :where() a selector weighs nothing, so whatever a page says about its own wins over this. */
+
+/* Red Hat Text and Red Hat Display (SIL Open Font License, fonts/OFL.txt), the website's letters. They come with the
+   app, so a tablet has them without a connection. The second file of each has the letters of names such as "Łukasz". */
+@font-face {
+    font-family: "Red Hat Text";
+    src: url(fonts/red-hat-text-latin.woff2) format("woff2");
+    font-weight: 300 700;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Red Hat Text";
+    src: url(fonts/red-hat-text-latin-ext.woff2) format("woff2");
+    font-weight: 300 700;
+    font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "Red Hat Display";
+    src: url(fonts/red-hat-display-latin.woff2) format("woff2");
+    font-weight: 300 900;
+    font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: "Red Hat Display";
+    src: url(fonts/red-hat-display-latin-ext.woff2) format("woff2");
+    font-weight: 300 900;
+    font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* The website's colours (Alaga.Web/wwwroot/site/site.css). Each colour of words can be read on white and on the pale
+   colour of the same name (4.5 to 1 or more), and words always say what a colour says. */
+:root {
+    color-scheme: light;
+    --ink: #101828;
+    --sub: #475467;
+    --panel: #fff;
+    --soft: #f4f7f9;
+    --chip: #e8edf3;
+    --line: #dde3eb;
+    --line2: #b4bfcc;
+    --field-line: #8593a5;
+    --brand: #0f766e;
+    --brand-d: #0b5a54;
+    --brand-bg: #dff1ee;
+    --brand-line: #bfe0db;
+    --ok: #12693a;
+    --ok-bg: #e3f4e8;
+    --ok-line: #b5dcc2;
+    --warn: #8f4406;
+    --warn-bg: #fdf0dc;
+    --warn-line: #ecc58d;
+    --bad: #b42323;
+    --bad-bg: #fdeaea;
+    --bad-line: #e9a3a3;
+    --blue: #2a53ad;
+    --blue-bg: #e5ecfb;
+    --blue-line: #b9c9f0;
+    --plum: #6a3d9a;
+    --plum-bg: #f0e8f8;
+    --plum-line: #d3bdea;
+    --disp: "Red Hat Display", "Segoe UI", system-ui, sans-serif;
+    --text: "Red Hat Text", "Segoe UI", system-ui, sans-serif;
+    --round: 0.875rem;
+    --round-note: 0.75rem;
+    --round-field: 0.625rem;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 18px 40px -18px rgba(16, 24, 40, 0.28);
+}
+
+*,
+::before,
+::after {
+    box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
 body {
     margin: 0;
-    /* For a page without a layout of its own, such as "Page not found". */
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--panel);
+    color: var(--ink);
+    font: 400 1rem/1.5 var(--text);
     /* A long email address breaks rather than making the page wider than a phone. */
     overflow-wrap: break-word;
+}
+
+/* ---------- words ---------- */
+
+:where(h1, h2, h3, h4) {
+    font-family: var(--disp);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+}
+
+:where(h1) {
+    margin: 0 0 0.75rem;
+    font-size: 1.75rem;
+    letter-spacing: -0.02em;
+}
+
+:where(h2) {
+    margin: 1.75rem 0 0.75rem;
+    font-size: 1.2rem;
+}
+
+:where(h3) {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1.05rem;
+}
+
+:where(h4) {
+    margin: 1rem 0 0.4rem;
+    font-size: 1rem;
+}
+
+:where(p, ul, ol) {
+    margin: 0 0 0.75rem;
+    max-width: 88ch;
+}
+
+:where(ul, ol) {
+    padding-left: 1.25rem;
+}
+
+:where(li)::marker {
+    color: var(--sub);
+}
+
+:where(a) {
+    color: var(--brand-d);
+    font-weight: 600;
+    text-decoration-line: underline;
+    text-decoration-color: rgba(15, 118, 110, 0.4);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+}
+
+:where(a:hover) {
+    text-decoration-color: currentColor;
+}
+
+:where(.muted, .hint, .optional) {
+    color: var(--sub);
+}
+
+:where(.optional) {
+    font-weight: 400;
+}
+
+:where(.hint) {
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+:focus-visible {
+    outline: 3px solid #148f84;
+    outline-offset: 2px;
 }
 
 h1:focus {
     outline: none;
 }
 
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
-}
+/* ---------- buttons ---------- */
 
-.invalid {
-    outline: 1px solid #e50000;
-}
-
-.validation-message {
-    color: #e50000;
-}
-
-.blazor-error-boundary {
-    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
-    padding: 1rem 1rem 1rem 3.7rem;
-    color: white;
-}
-
-    .blazor-error-boundary::after {
-        content: "An error has occurred."
-    }
-
-.darker-border-checkbox.form-check-input {
-    border-color: #929292;
-}
-
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
-    text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-    text-align: start;
-}
-
-/* How buttons, fields and links look on every page and on the tablet, so that none is the browser's own grey button
-   or blue link. In :where() a selector weighs nothing: whatever a page says about its own wins over this. */
+/* The main button of a form is solid; the others are outlined. */
 :where(button) {
+    min-height: 2.75rem;
+    padding: 0.5rem 1.05rem;
+    border: 1px solid var(--brand);
+    border-radius: 0.6875rem;
+    background: var(--brand);
+    color: #fff;
     font: inherit;
     font-weight: 600;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
+    line-height: 1.25;
     cursor: pointer;
 }
 
+:where(button:hover:enabled) {
+    border-color: var(--brand-d);
+    background: var(--brand-d);
+}
+
 :where(button.secondary) {
-    background: transparent;
-    color: #0f5e5a;
+    border-color: var(--line2);
+    background: var(--panel);
+    color: var(--ink);
+}
+
+:where(button.secondary:hover:enabled) {
+    border-color: #8f9dae;
+    background: var(--soft);
 }
 
 :where(button.danger) {
-    border-color: #a40e26;
-    background: #a40e26;
+    border-color: var(--bad);
+    background: var(--bad);
+}
+
+:where(button.danger:hover:enabled) {
+    border-color: #8c1a1a;
+    background: #8c1a1a;
 }
 
 /* A button that reads as a link, inside a line of text or a table. */
-:where(button.link) {
+:where(button.link, button.link:hover:enabled) {
+    min-height: 0;
     padding: 0;
     border: 0;
     background: none;
-    color: #0f5e5a;
-    font-weight: inherit;
+    color: var(--brand-d);
+    font-weight: 600;
+    text-align: left;
     text-decoration: underline;
+    text-decoration-color: rgba(15, 118, 110, 0.4);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
 }
 
 :where(button:disabled) {
@@ -83,23 +235,718 @@ h1:focus {
     cursor: default;
 }
 
-:where(input:not([type=checkbox], [type=radio], [type=file]), select, textarea) {
-    box-sizing: border-box;
-    font: inherit;
-    padding: 0.4rem 0.5rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
-    background: #fff;
+/* In a table a button is as low as its row allows, where a mouse points; a finger needs the full height. */
+@media (pointer: fine) {
+    :where(td button:not(.link)) {
+        min-height: 2.25rem;
+        padding: 0.3rem 0.75rem;
+        border-radius: 0.5625rem;
+        font-size: 0.9rem;
+    }
+
+}
+
+:where(.actions) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+/* ---------- fields ---------- */
+
+:where(input:not([type=checkbox], [type=radio], [type=file], [type=range]), select, textarea) {
+    max-width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--field-line);
+    border-radius: var(--round-field);
+    background-color: #fff;
     color: inherit;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.4;
 }
 
-:where(input) {
-    accent-color: #0f5e5a;
+:where(input, select, textarea):focus-visible {
+    border-color: var(--brand);
+    outline: 3px solid rgba(20, 143, 132, 0.4);
+    outline-offset: 0;
 }
 
-:where(a) {
-    color: #0f5e5a;
+:where(textarea) {
+    min-height: 5.5rem;
+    resize: vertical;
 }
+
+:where(select) {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23475467' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 9 6.5 6.5L18.5 9'/%3E%3C/svg%3E");
+    background-position: right 0.7rem center;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+}
+
+:where(input[type=file]) {
+    max-width: 100%;
+    color: var(--sub);
+    font: inherit;
+    font-size: 0.95rem;
+}
+
+::file-selector-button {
+    min-height: 2.75rem;
+    margin-right: 0.75rem;
+    padding: 0.5rem 1.05rem;
+    border: 1px solid var(--line2);
+    border-radius: 0.6875rem;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+:where(input[type=checkbox], input[type=radio]) {
+    flex: none;
+    width: 1.3rem;
+    height: 1.3rem;
+    margin: 0.1rem 0 0;
+    accent-color: var(--brand);
+    cursor: pointer;
+}
+
+::placeholder {
+    color: #667085;
+    opacity: 1;
+}
+
+/* A label over its field, with what is wrong or a hint under it. */
+:where(.field) {
+    display: grid;
+    align-content: start;
+    gap: 0.3rem;
+    min-width: 0;
+}
+
+:where(.field > label, fieldset > legend) {
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+:where(.field > input, .field > select, .field > textarea) {
+    width: 100%;
+}
+
+:where(fieldset) {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+:where(legend) {
+    margin-bottom: 0.3rem;
+    padding: 0;
+}
+
+/* A name over a group of boxes or choices. */
+:where(.label) {
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+/* A tick box or a round choice with its words. */
+:where(.check) {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.35rem 0;
+    cursor: pointer;
+}
+
+/* Fields stand side by side where there is room for it. */
+:where(form, fieldset, div, section):where(:has(> .field)) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    column-gap: 1rem;
+    align-items: start;
+    max-width: 48rem;
+}
+
+:where(form, fieldset, div, section):where(:has(> .field)) > :where(*) {
+    margin-top: 0;
+    margin-bottom: 1rem;
+}
+
+:where(form, fieldset, div, section):where(:has(> .field)) > :where(:not(.field), .field:has(> textarea), .field.wide) {
+    grid-column: 1 / -1;
+}
+
+:where(form, fieldset, div, section):where(:has(> .field)) > :where(.label, legend) {
+    margin-bottom: 0.3rem;
+}
+
+:where(form, fieldset, div, section):where(:has(> .field)) > :where(h2, h3) {
+    margin-bottom: 0.6rem;
+}
+
+:where(form, fieldset, div, section):where(:has(> .field)) > :where(button, a) {
+    justify-self: start;
+}
+
+:where(form, fieldset, div, section):where(:has(> .field)) > :where(:last-child:not(.field), fieldset:has(> .field:last-child)) {
+    margin-bottom: 0;
+}
+
+:where(form, fieldset, div):where(:has(> .field)) + :where(p) {
+    margin-top: 1rem;
+}
+
+:where(section:has(> .field)) {
+    margin-top: 1.75rem;
+}
+
+/* Fields in one row keep level when the label of one of them takes a second line: they share the rows of the grid. */
+@supports (grid-template-rows: subgrid) {
+    :where(form, fieldset, div, section):where(:has(> .field)) > :where(.field) {
+        grid-row: span 4;
+        grid-template-rows: subgrid;
+    }
+}
+
+.valid.modified:not([type=checkbox]) {
+    border-color: var(--ok);
+}
+
+.invalid {
+    border-color: var(--bad);
+    outline: 1px solid var(--bad);
+}
+
+.validation-message {
+    color: var(--bad);
+    font-weight: 600;
+}
+
+/* ---------- messages ---------- */
+
+:where(.notice, .error, .warning) {
+    max-width: 48rem;
+    padding: 0.7rem 1rem;
+    border-radius: var(--round-note);
+    font-weight: 600;
+}
+
+:where(.notice) {
+    background: var(--ok-bg);
+    color: #0d4f2b;
+}
+
+:where(.error) {
+    background: var(--bad-bg);
+    color: var(--bad);
+}
+
+:where(.warning) {
+    background: var(--warn-bg);
+    color: #6d3305;
+}
+
+:where(ul.error, ul.warning) {
+    padding-left: 2rem;
+}
+
+/* ---------- cards, tables and what folds away ---------- */
+
+:where(.card) {
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+    background: var(--panel);
+}
+
+/* Fields don't need the whole width of a wide page. */
+:where(.card:has(.field)) {
+    max-width: 48rem;
+}
+
+:where(.card.warn) {
+    border-color: var(--warn-line);
+    background: #fffaf1;
+}
+
+:where(.card.bad) {
+    border-color: var(--bad-line);
+    background: #fff7f7;
+}
+
+/* One that is a part of the page of its own, such as the form under a list. */
+:where(section.card) {
+    margin: 1.5rem 0;
+}
+
+:where(h1) + :where(section.card) {
+    margin-top: 0;
+}
+
+/* A wide table scrolls by itself, so the page doesn't on a phone. Positioned, to keep in what is only read aloud. */
+.scroll {
+    position: relative;
+    overflow-x: auto;
+}
+
+:where(.scroll:has(> table)) {
+    margin: 0 0 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round-note);
+}
+
+:where(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+:where(th, td) {
+    padding: 0.65rem 0.8rem;
+    border-top: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+
+:where(tbody th) {
+    font-weight: 600;
+}
+
+/* A button at the end of a row sits level with the row's words, and doesn't make the row taller. */
+:where(td:has(> button:only-child)) {
+    padding-block: 0.3rem;
+    vertical-align: middle;
+}
+
+:where(caption) {
+    padding: 0.65rem 0.8rem;
+    font-weight: 600;
+    text-align: left;
+}
+
+:where(thead th) {
+    border-top: 0;
+    background: var(--soft);
+    color: #344054;
+    font-size: 0.875rem;
+    font-weight: 600;
+    vertical-align: bottom;
+}
+
+:where(dl) {
+    display: grid;
+    grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+    margin: 0 0 0.75rem;
+}
+
+:where(dt) {
+    padding: 0.45rem 1.25rem 0.45rem 0;
+    color: var(--sub);
+}
+
+:where(dd) {
+    margin: 0;
+    padding: 0.45rem 0;
+}
+
+/* A long e-mail address in a list of details breaks rather than sticking out of its box. */
+main dd {
+    overflow-wrap: anywhere;
+}
+
+:where(summary) {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    color: var(--brand-d);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+:where(summary)::-webkit-details-marker {
+    display: none;
+}
+
+:where(summary)::before {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: 0.15rem;
+    border: solid currentColor;
+    border-width: 0 2.5px 2.5px 0;
+    transform: rotate(-45deg);
+}
+
+:where(details[open] > summary)::before {
+    transform: rotate(45deg) translate(-2px, -2px);
+}
+
+/* ---------- what many pages share ---------- */
+
+/* The way back to the page this one belongs to. */
+:where(.back) {
+    margin: 0 0 0.25rem;
+}
+
+:where(.back a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    text-decoration: none;
+}
+
+:where(.back a:hover) {
+    text-decoration: underline;
+}
+
+/* What a page shows, such as a centre and a month, and what can be done with it. */
+:where(.controls) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+    margin: 0 0 1rem;
+}
+
+:where(.controls) > :where(*) {
+    margin: 0;
+}
+
+/* A label beside its field. */
+:where(.pair) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: 100%;
+}
+
+:where(.pair > label) {
+    font-weight: 600;
+}
+
+:where(.pair > select, .pair > input) {
+    min-width: 0;
+}
+
+:where(.cards) {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 48rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+/* Small cards, as many side by side as there is room for. */
+:where(.cards.across) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    max-width: none;
+}
+
+:where(.cards > .card) {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+/* Days one under the other: when, and beside it what happens then. On a phone the one is over the other. */
+:where(.days) {
+    display: grid;
+    gap: 0.625rem;
+    max-width: none;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    list-style: none;
+}
+
+:where(.days > *) {
+    display: grid;
+    justify-items: start;
+    gap: 0.25rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round-note);
+    overflow-wrap: anywhere;
+}
+
+:where(.days > .today) {
+    border-color: var(--brand-line);
+    background: var(--brand-bg);
+}
+
+:where(.days > .warn) {
+    border-color: var(--warn-line);
+    background: #fffaf1;
+}
+
+:where(.days > .bad) {
+    border-color: var(--bad-line);
+    background: #fff7f7;
+}
+
+:where(.days > * > :is(h3, p)) {
+    margin: 0;
+    font-size: 1rem;
+}
+
+@media (min-width: 40rem) {
+    :where(.days > :has(> .when)) {
+        grid-template-columns: 10rem minmax(0, 1fr);
+        gap: 0 1.125rem;
+    }
+
+    :where(.days > * > .when) {
+        grid-row: 1 / span 12;
+    }
+
+    :where(.days > :has(> .when) > :not(.when)) {
+        grid-column: 2;
+    }
+
+    :where(.days > * > :not(.when) + *) {
+        margin-top: 0.25rem;
+    }
+}
+
+/* Rows with a line between them, for a list that isn't a table: a name, and what there is to say about it at the end. */
+:where(.rows) {
+    max-width: 48rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+:where(.rows > li) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.6rem 0;
+}
+
+:where(.rows > li + li) {
+    border-top: 1px solid var(--line);
+}
+
+/* A word about someone or something, such as "Overdue". What it means is in the word, never only in the colour. */
+:where(.chip) {
+    display: inline-block;
+    padding: 0.1rem 0.6rem;
+    border-radius: 0.75rem;
+    background: var(--chip);
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+:where(.chip.ok) {
+    background: #d3eedc;
+    color: #0d5730;
+}
+
+:where(.chip.warn) {
+    background: #fbe6c8;
+    color: #713604;
+}
+
+:where(.chip.bad) {
+    background: #fbdcdc;
+    color: #8c1a1a;
+}
+
+:where(.chip.blue) {
+    background: var(--blue-bg);
+    color: #234a9f;
+}
+
+:where(.chip.plum) {
+    background: var(--plum-bg);
+    color: #58307f;
+}
+
+/* Numbered steps: the next one stands out, those done are ticked. */
+:where(.steps) {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 48rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+}
+
+:where(.steps > li) {
+    position: relative;
+    display: grid;
+    gap: 0.25rem;
+    padding: 1rem 1.125rem 1rem 3.6rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+    counter-increment: step;
+}
+
+.steps > li::before {
+    content: counter(step);
+    position: absolute;
+    top: 0.85rem;
+    left: 1rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: var(--chip);
+    font-weight: 700;
+}
+
+:where(.steps > li.next) {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 1px var(--brand);
+}
+
+.steps > li.next::before {
+    background: var(--brand);
+    color: #fff;
+}
+
+.steps > li.done::before {
+    content: "\2713";
+    background: var(--ok-bg);
+    color: var(--ok);
+}
+
+:where(.steps > li.late) {
+    border-color: var(--bad-line);
+    background: #fff7f7;
+}
+
+.steps > li.late::before {
+    background: var(--bad);
+    color: #fff;
+}
+
+/* Something to see to: a claim to send, a child nobody can bill yet. */
+:where(.to-check) {
+    max-width: 48rem;
+    margin: 0 0 1rem;
+    padding: 0.8rem 1rem;
+    border-radius: var(--round-note);
+    background: var(--warn-bg);
+}
+
+:where(ul.to-check) {
+    padding-left: 2.1rem;
+}
+
+/* Boxes to tick, side by side where there is room. */
+:where(.choices) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 0 1rem;
+}
+
+:where(.radios) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+}
+
+/* How far along something is; the words beside it say the same. Its colour is the bar's. */
+:where(progress) {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 0.5rem;
+    border: 0;
+    border-radius: 0.25rem;
+    overflow: hidden;
+    background: #e3e9f0;
+    color: var(--brand);
+}
+
+progress::-webkit-progress-bar {
+    background: #e3e9f0;
+}
+
+progress::-webkit-progress-value {
+    border-radius: 0.25rem;
+    background: currentColor;
+}
+
+progress::-moz-progress-bar {
+    border-radius: 0.25rem;
+    background: currentColor;
+}
+
+:where(.multiline) {
+    white-space: pre-wrap;
+}
+
+/* Words to notice. What is wrong or right is in the words, never only in the colour. */
+:where(.red, .amber, .green) {
+    font-weight: 600;
+}
+
+:where(.red) {
+    color: var(--bad);
+}
+
+:where(.amber) {
+    color: var(--warn);
+}
+
+:where(.green) {
+    color: var(--ok);
+}
+
+:where(.number) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A second, quieter line in a table's cell. */
+:where(td .band, th .band) {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 400;
+}
+
+/* What is first or last in a box has the box's own space around it. */
+:where(.card, .to-check) > :where(:first-child) {
+    margin-top: 0;
+}
+
+:where(.card, .to-check) > :where(:last-child) {
+    margin-bottom: 0;
+}
+
+/* On a phone a field is never wider than the page, however long its choices are. */
+@media (max-width: 45rem) {
+    main :is(input, select, textarea, fieldset) {
+        max-width: 100%;
+    }
+
+    main fieldset {
+        min-width: 0;
+    }
+}
+
+/* ---------- a live page that isn't awake yet ---------- */
 
 /* A live page is drawn first and answers once its connection to the server is there: a moment later, or
    seconds later on a slow network. Until then its buttons and fields can't be used, and look it when that
@@ -122,29 +969,6 @@ h1:focus {
     }
 }
 
-/* A wide table scrolls by itself, so the page doesn't on a phone. Positioned, to keep in what is only read aloud. */
-.scroll {
-    position: relative;
-    overflow-x: auto;
-}
-
-/* A long e-mail address in a list of details breaks rather than sticking out of its box. */
-main dd {
-    overflow-wrap: anywhere;
-}
-
-/* On a phone a field is never wider than the page, however long its choices are. */
-@media (max-width: 45rem) {
-    main :is(input, select, textarea, fieldset) {
-        box-sizing: border-box;
-        max-width: 100%;
-    }
-
-    main fieldset {
-        min-width: 0;
-    }
-}
-
 /* Text for screen readers only, such as "Severe:" before a red health badge. */
 .visually-hidden {
     position: absolute;
@@ -155,17 +979,17 @@ main dd {
     white-space: nowrap;
 }
 
+/* ---------- when something goes wrong ---------- */
+
 /* Blazor's "An unhandled error has occurred" bar: hidden until Blazor shows it. Global rather than
    scoped, because both the website layout and the app's own layout carry it. */
 #blazor-error-ui {
-    color-scheme: light only;
-    background: lightyellow;
+    background: var(--warn-bg);
     bottom: 0;
     box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
-    box-sizing: border-box;
     display: none;
     left: 0;
-    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    padding: 0.75rem 3rem 0.75rem 1.25rem;
     position: fixed;
     width: 100%;
     z-index: 1000;
@@ -175,5 +999,23 @@ main dd {
     cursor: pointer;
     position: absolute;
     right: 0.75rem;
-    top: 0.5rem;
+    top: 0.65rem;
+}
+
+.blazor-error-boundary {
+    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
+    padding: 1rem 1rem 1rem 3.7rem;
+    color: white;
+}
+
+    .blazor-error-boundary::after {
+        content: "An error has occurred."
+    }
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        transition: none !important;
+    }
 }

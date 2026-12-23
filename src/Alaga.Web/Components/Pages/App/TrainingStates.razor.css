@@ -1,10 +1,10 @@
 .states {
-    margin: 0.25rem 0;
-    padding-left: 1.25rem;
     display: grid;
     gap: 0.15rem;
+    margin: 0.25rem 0;
 }
 
 .to-do {
-    color: #7d4e00;
+    color: var(--warn);
+    font-weight: 600;
 }

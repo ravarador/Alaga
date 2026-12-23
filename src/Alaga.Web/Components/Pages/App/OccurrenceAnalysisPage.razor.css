@@ -1,54 +1,24 @@
-/* Milestone 3.5, task 6: the yearly analysis. */
+/* The year's counts, a small table for each way of counting. */
 .counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    align-items: start;
+    gap: 0.75rem;
 }
 
 .counts table {
-    border-collapse: collapse;
+    border: 1px solid var(--line);
+    border-radius: var(--round-note);
+    border-spacing: 0;
+    border-collapse: separate;
 }
 
-.counts caption {
-    text-align: left;
-    font-weight: 600;
-    padding-bottom: 0.25rem;
-}
-
-.counts th,
-.counts td {
-    border-bottom: 1px solid #d0d7de;
-    padding: 0.2rem 0.5rem;
-    text-align: left;
-    font-weight: normal;
+.counts :is(th, td) {
+    padding-block: 0.45rem;
+    font-weight: 400;
 }
 
 .counts td {
     text-align: right;
-}
-
-textarea {
-    display: block;
-    width: 100%;
-    max-width: 48rem;
-}
-
-.multiline {
-    white-space: pre-wrap;
-}
-
-.each {
-    display: grid;
-    gap: 0.75rem;
-    padding-left: 1.5rem;
-    max-width: 48rem;
-}
-
-.each span {
-    display: block;
-}
-
-.actions {
-    margin-top: 0.5rem;
+    font-variant-numeric: tabular-nums;
 }

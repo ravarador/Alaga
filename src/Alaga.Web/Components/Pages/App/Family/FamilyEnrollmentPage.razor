@@ -56,27 +56,43 @@ else
         <EditForm Model="Input" method="post" OnSubmit="SubmitAsync" FormName="enrollment-forms" novalidate>
             <fieldset>
                 <legend>@L["Your child"]</legend>
-                <label for="child-first">@L["First name"]</label>
-                <InputText id="child-first" @bind-Value="Input.ChildFirstName" maxlength="@EnrollmentForm.MaxNameLength" />
-                <label for="child-last">@L["Last name"]</label>
-                <InputText id="child-last" @bind-Value="Input.ChildLastName" maxlength="@EnrollmentForm.MaxNameLength" />
-                <label for="child-goes-by">@L["Goes by (optional)"]</label>
-                <InputText id="child-goes-by" @bind-Value="Input.ChildPreferredName" maxlength="@EnrollmentForm.MaxNameLength" />
-                <label for="child-born">@L["Date of birth"]</label>
-                <InputDate id="child-born" @bind-Value="Input.ChildDateOfBirth" />
+                <div class="field">
+                    <label for="child-first">@L["First name"]</label>
+                    <InputText id="child-first" @bind-Value="Input.ChildFirstName" maxlength="@EnrollmentForm.MaxNameLength" />
+                </div>
+                <div class="field">
+                    <label for="child-last">@L["Last name"]</label>
+                    <InputText id="child-last" @bind-Value="Input.ChildLastName" maxlength="@EnrollmentForm.MaxNameLength" />
+                </div>
+                <div class="field">
+                    <label for="child-goes-by">@L["Goes by (optional)"]</label>
+                    <InputText id="child-goes-by" @bind-Value="Input.ChildPreferredName" maxlength="@EnrollmentForm.MaxNameLength" />
+                </div>
+                <div class="field">
+                    <label for="child-born">@L["Date of birth"]</label>
+                    <InputDate id="child-born" @bind-Value="Input.ChildDateOfBirth" />
+                </div>
             </fieldset>
 
             <fieldset>
                 <legend>@L["Health"]</legend>
-                <label for="allergies">@L["Allergies (leave empty if none)"]</label>
-                <InputText id="allergies" @bind-Value="Input.Allergies" maxlength="@EnrollmentForm.MaxHealthLength" />
+                <div class="field">
+                    <label for="allergies">@L["Allergies (leave empty if none)"]</label>
+                    <InputText id="allergies" @bind-Value="Input.Allergies" maxlength="@EnrollmentForm.MaxHealthLength" />
+                </div>
                 <label class="check"><InputCheckbox @bind-Value="Input.AllergyIsSevere" /> @L["The allergy can cause a severe reaction (anaphylaxis)"]</label>
-                <label for="medical">@L["Medical needs (leave empty if none)"]</label>
-                <InputText id="medical" @bind-Value="Input.MedicalNeeds" maxlength="@EnrollmentForm.MaxHealthLength" />
-                <label for="diet">@L["Dietary needs (leave empty if none)"]</label>
-                <InputText id="diet" @bind-Value="Input.DietaryNeeds" maxlength="@EnrollmentForm.MaxHealthLength" />
-                <label for="health-notes">@L["What staff should do (optional)"]</label>
-                <InputTextArea id="health-notes" rows="3" @bind-Value="Input.HealthNotes" maxlength="@EnrollmentForm.MaxHealthNotesLength" />
+                <div class="field">
+                    <label for="medical">@L["Medical needs (leave empty if none)"]</label>
+                    <InputText id="medical" @bind-Value="Input.MedicalNeeds" maxlength="@EnrollmentForm.MaxHealthLength" />
+                </div>
+                <div class="field">
+                    <label for="diet">@L["Dietary needs (leave empty if none)"]</label>
+                    <InputText id="diet" @bind-Value="Input.DietaryNeeds" maxlength="@EnrollmentForm.MaxHealthLength" />
+                </div>
+                <div class="field">
+                    <label for="health-notes">@L["What staff should do (optional)"]</label>
+                    <InputTextArea id="health-notes" rows="3" @bind-Value="Input.HealthNotes" maxlength="@EnrollmentForm.MaxHealthNotesLength" />
+                </div>
             </fieldset>
 
             @for (var n = 0; n < EnrollmentFormRules.PeopleSlots; n++)
@@ -116,8 +132,10 @@ else
                 <legend>@L["Sign"]</legend>
                 <p class="muted">@L["Check everything, then sign. Once signed, the forms can't be changed here: tell the centre if something changes."]</p>
                 <label class="check"><InputCheckbox id="confirm" @bind-Value="Input.Confirmed" /> @L["I confirm these forms are correct"]</label>
-                <label for="signed-name">@L["Type your full name to sign"]</label>
-                <InputText id="signed-name" @bind-Value="Input.SignedName" maxlength="@EnrollmentForm.MaxSignerLength" autocomplete="name" />
+                <div class="field">
+                    <label for="signed-name">@L["Type your full name to sign"]</label>
+                    <InputText id="signed-name" @bind-Value="Input.SignedName" maxlength="@EnrollmentForm.MaxSignerLength" autocomplete="name" />
+                </div>
             </fieldset>
 
             <div class="buttons">

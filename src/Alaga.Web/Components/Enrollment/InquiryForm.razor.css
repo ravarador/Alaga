@@ -3,7 +3,7 @@
     margin: 0 auto;
     padding: 2.5rem 1rem 3rem;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: #1f2328;
+    color: var(--ink);
     line-height: 1.45;
 }
 
@@ -24,8 +24,8 @@
     gap: 0.35rem;
     margin: 0;
     padding: 0.75rem 1rem 1rem;
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
 }
 
 .inquiry ::deep legend {
@@ -42,9 +42,9 @@
 .inquiry ::deep input:not([type=checkbox], [type=radio]),
 .inquiry ::deep textarea {
     font: inherit;
-    padding: 0.6rem 0.7rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line2);
+    border-radius: var(--round);
 }
 
 .inquiry .days {
@@ -73,7 +73,7 @@
 }
 
 .inquiry .about {
-    color: #59636e;
+    color: var(--sub);
 }
 
 .inquiry ::deep .day,
@@ -102,18 +102,18 @@
     font-weight: 600;
     padding: 0.75rem 1rem;
     border: 0;
-    border-radius: 6px;
-    background: #0f5e5a;
+    border-radius: var(--round-note);
+    background: var(--brand);
     color: #fff;
     cursor: pointer;
 }
 
 .inquiry .error {
-    color: #a40e26;
-    background: #fff5f5;
-    border: 1px solid #f3c4c4;
-    border-radius: 6px;
-    padding: 0.5rem 1rem;
+    color: var(--bad);
+    background: var(--bad-bg);
+    border: 1px solid var(--bad-line);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
 }
 
 .inquiry .error p {
@@ -131,9 +131,9 @@
 }
 
 .inquiry .policy {
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
-    padding: 0.5rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     margin: 0 0 1rem;
 }
 

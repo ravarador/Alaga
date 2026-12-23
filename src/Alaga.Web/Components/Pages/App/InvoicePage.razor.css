@@ -7,7 +7,7 @@ dl {
 }
 
 dt {
-    color: #59636e;
+    color: var(--sub);
 }
 
 dd {
@@ -27,12 +27,12 @@ dd {
 
 .pressing,
 .to-check {
-    border-left: 4px solid #bf8700;
+    border-left: 4px solid var(--warn-line);
     padding-left: 0.9rem;
 }
 
 .pressing {
-    border-left-color: #cf222e;
+    border-left-color: var(--bad-line);
 }
 
 .controls {
@@ -48,51 +48,7 @@ dd {
     min-width: 0;
 }
 
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 44rem;
-}
-
-.error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-    max-width: 44rem;
-    box-sizing: border-box;
-}
-
-ul.error {
-    padding-left: 1.75rem;
-}
-
 /* One of them has an email address in it, which can be long. */
 button {
-    font: inherit;
-    font-weight: 600;
     overflow-wrap: anywhere;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-button.secondary {
-    background: transparent;
-    color: #0f5e5a;
-}
-
-button.danger {
-    background: #cf222e;
-    border-color: #cf222e;
-    color: #fff;
 }

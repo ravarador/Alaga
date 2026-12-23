@@ -11,7 +11,7 @@
    two people marking at once see each other's marks. *@
 
 <PageTitle>@L["Emergency roll call"] · @Product.Name</PageTitle>
-<p><a href="/app/safety">@L["← Safety"]</a></p>
+<p class="back"><a href="/app/safety">@L["← Safety"]</a></p>
 
 @if (loaded && view is null)
 {
@@ -29,7 +29,7 @@ else if (view is not null)
             <span data-testid="roll-call-ended">@L["Ended by {0}, {1}.", view.EndedByName, Alaga.Shared.DisplayTime.Format(ended, zone)]</span>
         }
     </p>
-    <p class="progress @(view.Total > 0 && view.Accounted == view.Total ? "all" : "")" role="status" data-testid="roll-call-progress">
+    <p class="@(view.Total > 0 && view.Accounted == view.Total ? "notice" : "warning")" role="status" data-testid="roll-call-progress">
         @RollCallRules.Progress(view.Accounted, view.Total)
     </p>
     @if (problems.Count > 0)
@@ -62,7 +62,7 @@ else if (view is not null)
                         }
                         else
                         {
-                            <strong class="missing" data-testid="roll-call-person-missing">@L["Not accounted for"]</strong>
+                            <strong class="red" data-testid="roll-call-person-missing">@L["Not accounted for"]</strong>
                         }
                     </li>
                 }
@@ -74,11 +74,13 @@ else if (view is not null)
     {
         @if (confirmEnd)
         {
-            <p class="notice" role="alert">
-                @L["{0} not accounted for yet. End the roll call anyway? They stay \"Not accounted for\" on the record.", view.Total - view.Accounted]
-                <button type="button" class="secondary" @onclick="EndAsync" disabled="@busy">@L["End it"]</button>
-                <button type="button" class="secondary" @onclick="() => confirmEnd = false" disabled="@busy">@L["Keep going"]</button>
-            </p>
+            <div class="card warn" role="alert">
+                <p>@L["{0} not accounted for yet. End the roll call anyway? They stay \"Not accounted for\" on the record.", view.Total - view.Accounted]</p>
+                <div class="actions">
+                    <button type="button" class="danger" @onclick="EndAsync" disabled="@busy">@L["End it"]</button>
+                    <button type="button" class="secondary" @onclick="() => confirmEnd = false" disabled="@busy">@L["Keep going"]</button>
+                </div>
+            </div>
         }
         else
         {

@@ -49,8 +49,10 @@
             }
             <form method="post" @formname="@($"comment-{photo.Id:N}")" @onsubmit="() => CommentAsync(photo)" class="comment-form">
                 <AntiforgeryToken />
-                <label for="@($"comment-{photo.Id:N}")">@L["Comment"]</label>
-                <textarea id="@($"comment-{photo.Id:N}")" name="CommentText" rows="2" maxlength="@Alaga.Data.Entities.PhotoComment.MaxTextLength">@(problemFor == photo.Id ? entered : null)</textarea>
+                <div class="field">
+                    <label for="@($"comment-{photo.Id:N}")">@L["Comment"]</label>
+                    <textarea id="@($"comment-{photo.Id:N}")" name="CommentText" rows="2" maxlength="@Alaga.Data.Entities.PhotoComment.MaxTextLength">@(problemFor == photo.Id ? entered : null)</textarea>
+                </div>
                 <button type="submit" class="secondary">@L["Send the comment"]</button>
                 <span class="muted">@L["Seen by the centre's staff and {0}'s family only.", ChildName]</span>
             </form>

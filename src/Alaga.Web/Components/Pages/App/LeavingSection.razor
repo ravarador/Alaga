@@ -16,10 +16,10 @@
         }
         else
         {
-            <ul class="permissions">
+            <ul class="cards">
                 @foreach (var permission in shown.Standing)
                 {
-                    <li @key="permission.Id" data-testid="leaving-permission">
+                    <li @key="permission.Id" class="card" data-testid="leaving-permission">
                         <strong>@LeavingRules.Describe(permission)</strong>
                         @if (permission.How is { } how)
                         {
@@ -28,9 +28,11 @@
                         <p class="muted">@L["Allowed by {0}. Recorded {1} by {2}.", permission.GivenBy, When(permission, shown), permission.RecordedByName]</p>
                         @if (shown.CanManage && ending == permission.LeavesFor)
                         {
-                            <div class="leaving-form" data-testid="leaving-ending">
-                                <label for="leaving-ended-by">@L["Who in the family said it has ended, and how"]</label>
-                                <input id="leaving-ended-by" value="@endedBy" @onchange="e => endedBy = e.Value?.ToString()" maxlength="@LeavingPermission.MaxNameLength" autocomplete="off" disabled="@busy" />
+                            <div data-testid="leaving-ending">
+                                <div class="field">
+                                    <label for="leaving-ended-by">@L["Who in the family said it has ended, and how"]</label>
+                                    <input id="leaving-ended-by" value="@endedBy" @onchange="e => endedBy = e.Value?.ToString()" maxlength="@LeavingPermission.MaxNameLength" autocomplete="off" disabled="@busy" />
+                                </div>
                                 <div class="actions">
                                     <button type="button" class="danger" @onclick="() => EndAsync(permission.LeavesFor)" disabled="@busy">@L["End it"]</button>
                                     <button type="button" class="secondary" @onclick="() => ending = null" disabled="@busy">@L["Keep it"]</button>
@@ -73,19 +75,25 @@
         @if (shown.CanManage)
         {
             <h3>@L["Record what a parent allowed"]</h3>
-            <div class="leaving-form" data-testid="leaving-form">
+            <div class="card" data-testid="leaving-form">
                 <div class="radios" role="radiogroup" aria-label="@L["How {0} leaves", shown.ChildName]">
-                    <label><input type="radio" name="leaving-for" checked="@(leavesFor == LeavingFor.School)" @onchange="() => leavesFor = LeavingFor.School" disabled="@busy" /> @L["For school"]</label>
-                    <label><input type="radio" name="leaving-for" checked="@(leavesFor == LeavingFor.Home)" @onchange="() => leavesFor = LeavingFor.Home" disabled="@busy" /> @L["On their own"]</label>
+                    <label class="check"><input type="radio" name="leaving-for" checked="@(leavesFor == LeavingFor.School)" @onchange="() => leavesFor = LeavingFor.School" disabled="@busy" /> @L["For school"]</label>
+                    <label class="check"><input type="radio" name="leaving-for" checked="@(leavesFor == LeavingFor.Home)" @onchange="() => leavesFor = LeavingFor.Home" disabled="@busy" /> @L["On their own"]</label>
                 </div>
-                <label for="leaving-at">@(leavesFor == LeavingFor.School ? L["About when they leave"] : L["Not before"])</label>
-                <input id="leaving-at" type="time" value="@TimeText(leavesAt)" @onchange="e => leavesAt = ParseTime(e.Value)" disabled="@busy" />
-                <label for="leaving-how">@L["What staff should know"] <span class="muted">@L["(optional)"]</span></label>
-                <input id="leaving-how" value="@how" @onchange="e => how = e.Value?.ToString()" maxlength="@LeavingPermission.MaxHowLength" autocomplete="off"
-                       placeholder="@(leavesFor == LeavingFor.School ? L["Which school, and who goes with them"] : L["For example, only on Tuesdays"])" disabled="@busy" />
-                <label for="leaving-by">@L["Who in the family allowed it, and how"]</label>
-                <input id="leaving-by" value="@givenBy" @onchange="e => givenBy = e.Value?.ToString()" maxlength="@LeavingPermission.MaxNameLength" autocomplete="off"
-                       placeholder="@L["For example, Ana Santos, on the enrolment form"]" disabled="@busy" />
+                <div class="field">
+                    <label for="leaving-at">@(leavesFor == LeavingFor.School ? L["About when they leave"] : L["Not before"])</label>
+                    <input id="leaving-at" type="time" value="@TimeText(leavesAt)" @onchange="e => leavesAt = ParseTime(e.Value)" disabled="@busy" />
+                </div>
+                <div class="field">
+                    <label for="leaving-how">@L["What staff should know"] <span class="muted">@L["(optional)"]</span></label>
+                    <input id="leaving-how" value="@how" @onchange="e => how = e.Value?.ToString()" maxlength="@LeavingPermission.MaxHowLength" autocomplete="off"
+                           placeholder="@(leavesFor == LeavingFor.School ? L["Which school, and who goes with them"] : L["For example, only on Tuesdays"])" disabled="@busy" />
+                </div>
+                <div class="field">
+                    <label for="leaving-by">@L["Who in the family allowed it, and how"]</label>
+                    <input id="leaving-by" value="@givenBy" @onchange="e => givenBy = e.Value?.ToString()" maxlength="@LeavingPermission.MaxNameLength" autocomplete="off"
+                           placeholder="@L["For example, Ana Santos, on the enrolment form"]" disabled="@busy" />
+                </div>
                 <div class="actions">
                     <button type="button" @onclick="AllowAsync" disabled="@busy">@L["Record the permission"]</button>
                 </div>

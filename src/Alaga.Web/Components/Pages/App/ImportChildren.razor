@@ -42,16 +42,20 @@ else
         <li>
             @if (centres.Count > 1)
             {
-                <label for="import-centre">@L["Centre"]</label>
-                <select id="import-centre" @bind="centreId" @bind:after="Reset">
-                    @foreach (var centre in centres)
-                    {
-                        <option value="@centre.CentreId">@centre.CentreName</option>
-                    }
-                </select>
+                <div class="field">
+                    <label for="import-centre">@L["Centre"]</label>
+                    <select id="import-centre" @bind="centreId" @bind:after="Reset">
+                        @foreach (var centre in centres)
+                        {
+                            <option value="@centre.CentreId">@centre.CentreName</option>
+                        }
+                    </select>
+                </div>
             }
-            <label for="import-file">@L["Choose the file"]</label>
-            <InputFile id="import-file" accept=".csv,text/csv" OnChange="ChooseAsync" disabled="@busy" />
+            <div class="field">
+                <label for="import-file">@L["Choose the file"]</label>
+                <InputFile id="import-file" accept=".csv,text/csv" OnChange="ChooseAsync" disabled="@busy" />
+            </div>
         </li>
     </ol>
     <p class="hint">@L["Restrictions on who may pick a child up, such as a court order, aren't imported: add them on the child's page, with the reason."]</p>

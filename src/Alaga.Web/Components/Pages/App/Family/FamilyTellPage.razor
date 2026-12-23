@@ -72,10 +72,14 @@ else
         <input type="hidden" name="Id" value="@form.Id" />
         @if (Kind == AttendanceNoticeKind.Away)
         {
-            <label for="tell-first-day">@L["First day away"]</label>
-            <input id="tell-first-day" name="FirstDay" type="date" value="@form.FirstDay" min="@Day(told.Today)" required />
-            <label for="tell-last-day">@L["Last day away"] <span class="optional">@L["(only if it's more than one day)"]</span></label>
-            <input id="tell-last-day" name="LastDay" type="date" value="@form.LastDay" min="@Day(told.Today)" />
+            <div class="field">
+                <label for="tell-first-day">@L["First day away"]</label>
+                <input id="tell-first-day" name="FirstDay" type="date" value="@form.FirstDay" min="@Day(told.Today)" required />
+            </div>
+            <div class="field">
+                <label for="tell-last-day">@L["Last day away"] <span class="optional">@L["(only if it's more than one day)"]</span></label>
+                <input id="tell-last-day" name="LastDay" type="date" value="@form.LastDay" min="@Day(told.Today)" />
+            </div>
             <fieldset>
                 <legend>@L["Why {0} is away", told.ChildName]</legend>
                 @foreach (var reason in Enum.GetValues<AwayReason>())
@@ -86,13 +90,17 @@ else
         }
         else
         {
-            <label for="tell-day">@L["Day"]</label>
-            <input id="tell-day" name="FirstDay" type="date" value="@form.FirstDay" min="@Day(told.Today)" required />
+            <div class="field">
+                <label for="tell-day">@L["Day"]</label>
+                <input id="tell-day" name="FirstDay" type="date" value="@form.FirstDay" min="@Day(told.Today)" required />
+            </div>
         }
         @if (Kind == AttendanceNoticeKind.Late)
         {
-            <label for="tell-time">@L["About when {0} arrives", told.ChildName]</label>
-            <input id="tell-time" name="At" type="time" value="@form.At" required />
+            <div class="field">
+                <label for="tell-time">@L["About when {0} arrives", told.ChildName]</label>
+                <input id="tell-time" name="At" type="time" value="@form.At" required />
+            </div>
         }
         @if (Kind == AttendanceNoticeKind.Pickup)
         {
@@ -101,24 +109,34 @@ else
                 <fieldset data-testid="tell-person">
                     <legend>@L["Who picks {0} up", told.ChildName]</legend>
                     <p class="muted">@L["Leave this empty if only the time changes."]</p>
-                    <label for="tell-person-name">@L["Their full name"]</label>
-                    <input id="tell-person-name" name="PersonName" value="@form.PersonName" maxlength="@AttendanceNoticeRules.MaxNameLength" autocomplete="off" />
-                    <label for="tell-person-relationship">@L["Who they are to {0}, such as an aunt or a neighbour", told.ChildName]</label>
-                    <input id="tell-person-relationship" name="PersonRelationship" value="@form.PersonRelationship" maxlength="@AttendanceNoticeRules.MaxRelationshipLength" autocomplete="off" />
-                    <label for="tell-person-phone">@L["Their phone number"] <span class="optional">@L["(optional)"]</span></label>
-                    <input id="tell-person-phone" name="PersonPhone" type="tel" value="@form.PersonPhone" maxlength="@AttendanceNoticeRules.MaxPhoneLength" autocomplete="off" />
-                    <p class="muted">@L["They can pick {0} up on that day only. Ask them to bring photo ID: the staff check it.", told.ChildName]</p>
+                    <div class="field">
+                        <label for="tell-person-name">@L["Their full name"]</label>
+                        <input id="tell-person-name" name="PersonName" value="@form.PersonName" maxlength="@AttendanceNoticeRules.MaxNameLength" autocomplete="off" />
+                    </div>
+                    <div class="field">
+                        <label for="tell-person-relationship">@L["Who they are to {0}, such as an aunt or a neighbour", told.ChildName]</label>
+                        <input id="tell-person-relationship" name="PersonRelationship" value="@form.PersonRelationship" maxlength="@AttendanceNoticeRules.MaxRelationshipLength" autocomplete="off" />
+                    </div>
+                    <div class="field">
+                        <label for="tell-person-phone">@L["Their phone number"] <span class="optional">@L["(optional)"]</span></label>
+                        <input id="tell-person-phone" name="PersonPhone" type="tel" value="@form.PersonPhone" maxlength="@AttendanceNoticeRules.MaxPhoneLength" autocomplete="off" />
+                        <p class="muted">@L["They can pick {0} up on that day only. Ask them to bring photo ID: the staff check it.", told.ChildName]</p>
+                    </div>
                 </fieldset>
             }
             else
             {
                 <p class="muted" data-testid="tell-nobody-new">@L["To have someone else pick {0} up, call the centre.", told.ChildName]</p>
             }
-            <label for="tell-time">@L["About when {0} is picked up", told.ChildName] <span class="optional">@(told.MayNameSomeone ? L["(optional)"] : "")</span></label>
-            <input id="tell-time" name="At" type="time" value="@form.At" required="@(!told.MayNameSomeone)" />
+            <div class="field">
+                <label for="tell-time">@L["About when {0} is picked up", told.ChildName] <span class="optional">@(told.MayNameSomeone ? L["(optional)"] : "")</span></label>
+                <input id="tell-time" name="At" type="time" value="@form.At" required="@(!told.MayNameSomeone)" />
+            </div>
         }
-        <label for="tell-note">@L["Anything the staff should know"] <span class="optional">@L["(optional)"]</span></label>
-        <textarea id="tell-note" name="Note" rows="2" maxlength="@AttendanceNoticeRules.MaxNoteLength">@form.Note</textarea>
+        <div class="field">
+            <label for="tell-note">@L["Anything the staff should know"] <span class="optional">@L["(optional)"]</span></label>
+            <textarea id="tell-note" name="Note" rows="2" maxlength="@AttendanceNoticeRules.MaxNoteLength">@form.Note</textarea>
+        </div>
         @if (problem is not null)
         {
             <p class="error" role="alert" data-testid="tell-problem">@problem</p>

@@ -10,7 +10,7 @@
    are in TrainingRules. Managers only, as for the rest of the Staff area. *@
 
 <PageTitle>@L["Training on policies"] · @Product.Name</PageTitle>
-<p><a href="/app/staff">@L["← Staff"]</a></p>
+<p class="back"><a href="/app/staff">@L["← Staff"]</a></p>
 <h1>@L["Training on policies"]</h1>
 
 @if (centres is null)
@@ -26,19 +26,21 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="training-centre">@L["Centre"]</label>
-            <select id="training-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="training-centre">@L["Centre"]</label>
+                <select id="training-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
     @if (training is { } shown)
     {
         <p class="optional" data-testid="training-asks">@TrainingRules.Asks(shown.Province, shown.Today)</p>
-        <p class="@(shown.People.Any(p => p.ToDo.Count > 0) ? "to-do-summary" : "notice")" data-testid="training-summary">@TrainingRules.Text(shown.People)</p>
+        <p class="@(shown.People.Any(p => p.ToDo.Count > 0) ? "to-check" : "notice")" data-testid="training-summary">@TrainingRules.Text(shown.People)</p>
         @if (status is not null)
         {
             <p class="notice" role="status" data-testid="training-status">@status</p>
@@ -53,7 +55,7 @@ else
             <ul class="cards">
                 @foreach (var person in shown.People)
                 {
-                    <li @key="person.StaffId" class="card @(person.ToDo.Count > 0 ? "to-do" : "")" data-testid="training-person">
+                    <li @key="person.StaffId" class="card @(person.ToDo.Count > 0 ? "warn" : "")" data-testid="training-person">
                         <span><a href="/app/staff/@person.StaffId">@person.FullName</a>@L[":"] <span data-testid="training-person-text">@TrainingRules.Text(person)</span></span>
                         <details>
                             <summary>@L["Each policy"]</summary>
@@ -67,15 +69,19 @@ else
 
         @if (shown.People.Count > 0)
         {
-            <section aria-labelledby="record-training-heading" data-testid="training-form">
+            <section class="card" aria-labelledby="record-training-heading" data-testid="training-form">
                 <h2 id="record-training-heading">@L["Record a training"]</h2>
                 <p class="optional">@L["Everyone you tick was trained on every policy you tick. If somebody was there for part of it, record that as another training."]</p>
                 <div class="form">
-                    <label for="training-day">@L["Day of the training"]</label>
-                    <input id="training-day" type="date" value="@DateText(heldOn)" @onchange="e => heldOn = ParseDate(e.Value)" disabled="@busy" />
-                    <label for="training-how">@L["How it was done"] <span class="optional">@L["(optional)"]</span></label>
-                    <input id="training-how" value="@how" @onchange="e => how = e.Value?.ToString()" maxlength="@StaffTraining.MaxHowLength"
-                           placeholder="@L["For example, a staff meeting: read and discussed"]" disabled="@busy" />
+                    <div class="field">
+                        <label for="training-day">@L["Day of the training"]</label>
+                        <input id="training-day" type="date" value="@DateText(heldOn)" @onchange="e => heldOn = ParseDate(e.Value)" disabled="@busy" />
+                    </div>
+                    <div class="field">
+                        <label for="training-how">@L["How it was done"] <span class="optional">@L["(optional)"]</span></label>
+                        <input id="training-how" value="@how" @onchange="e => how = e.Value?.ToString()" maxlength="@StaffTraining.MaxHowLength"
+                               placeholder="@L["For example, a staff meeting: read and discussed"]" disabled="@busy" />
+                    </div>
                 </div>
                 <fieldset data-testid="training-who" disabled="@busy">
                     <legend>@L["Who was trained"]</legend>
@@ -83,7 +89,7 @@ else
                     <div class="choices">
                         @foreach (var person in shown.People)
                         {
-                            <label @key="person.StaffId"><input type="checkbox" checked="@who.Contains(person.StaffId)" @onchange="e => Tick(who, person.StaffId, e)" /> @person.FullName</label>
+                            <label @key="person.StaffId" class="check"><input type="checkbox" checked="@who.Contains(person.StaffId)" @onchange="e => Tick(who, person.StaffId, e)" /> @person.FullName</label>
                         }
                     </div>
                 </fieldset>
@@ -93,7 +99,7 @@ else
                     <div class="choices">
                         @foreach (var policy in Used)
                         {
-                            <label @key="policy.Key"><input type="checkbox" checked="@what.Contains(policy.Key)" @onchange="e => Tick(what, policy.Key, e)" /> @policy.Name</label>
+                            <label @key="policy.Key" class="check"><input type="checkbox" checked="@what.Contains(policy.Key)" @onchange="e => Tick(what, policy.Key, e)" /> @policy.Name</label>
                         }
                     </div>
                 </fieldset>
@@ -127,26 +133,34 @@ else
                                 }
                                 @if (isUsed)
                                 {
-                                    <label for="policy-changed">@L["Last changed on"] <span class="optional">@L["(optional)"]</span></label>
-                                    <input id="policy-changed" type="date" value="@DateText(changedOn)" @onchange="e => changedOn = ParseDate(e.Value)" disabled="@busy" />
+                                    <div class="field">
+                                        <label for="policy-changed">@L["Last changed on"] <span class="optional">@L["(optional)"]</span></label>
+                                        <input id="policy-changed" type="date" value="@DateText(changedOn)" @onchange="e => changedOn = ParseDate(e.Value)" disabled="@busy" />
+                                    </div>
                                     @if (changedOn is not null)
                                     {
-                                        <label for="policy-note">@L["What changed"] <span class="optional">@L["(optional)"]</span></label>
-                                        <input id="policy-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@CentrePolicy.MaxNoteLength" disabled="@busy" />
+                                        <div class="field">
+                                            <label for="policy-note">@L["What changed"] <span class="optional">@L["(optional)"]</span></label>
+                                            <input id="policy-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@CentrePolicy.MaxNoteLength" disabled="@busy" />
+                                        </div>
                                         <label class="check"><input type="checkbox" @bind="trainAgain" disabled="@busy" /> @L["Staff need training on what changed"]</label>
                                     }
-                                    <label for="policy-repeat">@L["Training is needed again"]</label>
-                                    <select id="policy-repeat" value="@(repeatMonths?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => repeatMonths = ParseMonths(e.Value)" disabled="@busy">
-                                        @foreach (var months in TrainingRules.Repeats)
-                                        {
-                                            <option value="@(months?.ToString(CultureInfo.InvariantCulture) ?? "")">@TrainingRules.RepeatText(months)</option>
-                                        }
-                                    </select>
+                                    <div class="field">
+                                        <label for="policy-repeat">@L["Training is needed again"]</label>
+                                        <select id="policy-repeat" value="@(repeatMonths?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => repeatMonths = ParseMonths(e.Value)" disabled="@busy">
+                                            @foreach (var months in TrainingRules.Repeats)
+                                            {
+                                                <option value="@(months?.ToString(CultureInfo.InvariantCulture) ?? "")">@TrainingRules.RepeatText(months)</option>
+                                            }
+                                        </select>
+                                    </div>
                                 }
                                 else
                                 {
-                                    <label for="policy-note">@L["Why the centre has none"]</label>
-                                    <input id="policy-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@CentrePolicy.MaxNoteLength" disabled="@busy" />
+                                    <div class="field">
+                                        <label for="policy-note">@L["Why the centre has none"]</label>
+                                        <input id="policy-note" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@CentrePolicy.MaxNoteLength" disabled="@busy" />
+                                    </div>
                                 }
                                 @Problems(policyProblems, "training-policy-problems")
                                 <div class="actions">
@@ -163,8 +177,10 @@ else
                 }
             </ul>
             <div class="controls" data-testid="training-new-policy">
-                <label for="policy-new">@L["Another policy or procedure of your own"]</label>
-                <input id="policy-new" value="@newTitle" @onchange="e => newTitle = e.Value?.ToString()" maxlength="@CentrePolicy.MaxTitleLength" disabled="@busy" />
+                <div class="field">
+                    <label for="policy-new">@L["Another policy or procedure of your own"]</label>
+                    <input id="policy-new" value="@newTitle" @onchange="e => newTitle = e.Value?.ToString()" maxlength="@CentrePolicy.MaxTitleLength" disabled="@busy" />
+                </div>
                 <button type="button" class="secondary" @onclick="AddAsync" disabled="@busy">@L["Add it"]</button>
             </div>
             @Problems(newProblems, "training-new-problems")

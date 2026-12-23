@@ -15,7 +15,7 @@
     }
     else
     {
-        <ul class="sheets">
+        <ul class="rows">
             @foreach (var room in Records.Rooms)
             {
                 <li data-testid="safety-emergency-room">
@@ -41,7 +41,7 @@
         @if (Records.Gaps.Count > 0)
         {
             <h3>@L["Still missing"]</h3>
-            <ul class="gaps" data-testid="safety-emergency-gaps">
+            <ul data-testid="safety-emergency-gaps">
                 @foreach (var gap in Records.Gaps)
                 {
                     <li data-testid="safety-emergency-gap">

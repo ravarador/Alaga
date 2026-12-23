@@ -6,10 +6,10 @@
 .plan {
     max-width: 36rem;
     margin: 0 0 1rem;
-    padding: 0.7rem 0.9rem;
-    border: 1px solid #d0d7de;
-    border-left: 4px solid #0f5e5a;
-    border-radius: 8px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--brand);
+    border-radius: var(--round);
 }
 
 .plan p {
@@ -29,7 +29,7 @@ dl {
 
 dt {
     font-weight: 600;
-    color: #59636e;
+    color: var(--sub);
 }
 
 dd {
@@ -67,51 +67,30 @@ section p {
 .agree .statement {
     margin: 0;
     padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #f6f8fa;
+    border-radius: var(--round-note);
+    background: var(--soft);
 }
 
 .agree input {
     font: inherit;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line2);
+    border-radius: var(--round);
     min-width: 0;
 }
 
 button {
     justify-self: start;
-    font: inherit;
-    font-weight: 600;
-    padding: 0.55rem 1rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-.muted {
-    color: #59636e;
 }
 
 .notice,
 .to-do {
     padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
+    border-radius: var(--round-note);
+    background: var(--ok-bg);
     max-width: 36rem;
 }
 
 .to-do {
-    background: #fff8c5;
-}
-
-.error {
-    margin: 0;
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-    max-width: 36rem;
+    background: var(--warn-bg);
 }

@@ -18,10 +18,10 @@
     width: 100%;
     box-sizing: border-box;
     font: inherit;
-    padding: 0.4rem 0.5rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
-    background: #fff;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line2);
+    border-radius: var(--round);
+    background: var(--panel);
 }
 
 .times {
@@ -36,41 +36,15 @@
     margin-bottom: 0.35rem;
 }
 
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
 fieldset {
     min-width: 0;
     margin: 0.35rem 0;
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
     display: grid;
     gap: 0.35rem;
 }
 
-legend {
-    font-weight: 600;
-}
-
-.check {
-    display: flex;
-    gap: 0.5rem;
-    align-items: baseline;
-}
-
 .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
     margin-top: 0.5rem;
-}
-
-.error {
-    margin: 0.5rem 0 0;
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
 }

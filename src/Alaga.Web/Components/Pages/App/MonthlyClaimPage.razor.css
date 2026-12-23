@@ -8,31 +8,31 @@
 }
 
 .standing {
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
-    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     font-weight: 600;
     max-width: 48rem;
 }
 
 .standing.due {
-    border-color: #bf8700;
-    background: #fff8c5;
+    border-color: var(--warn-line);
+    background: var(--warn-bg);
 }
 
 .standing.pressing {
-    border-color: #cf222e;
-    background: #fff1f0;
+    border-color: var(--bad-line);
+    background: var(--bad-bg);
 }
 
 .standing.sent {
-    border-color: #1a7f37;
-    background: #dafbe1;
+    border-color: var(--ok-line);
+    background: var(--ok-bg);
 }
 
 .changed,
 p.to-check {
-    border-left: 4px solid #bf8700;
+    border-left: 4px solid var(--warn-line);
     padding-left: 0.9rem;
 }
 
@@ -51,23 +51,10 @@ p.to-check {
     padding: 0;
     border: 0;
     background: none;
-    color: #0f5e5a;
+    color: var(--brand-d);
     font: inherit;
     text-decoration: underline;
     cursor: pointer;
-}
-
-table {
-    border-collapse: collapse;
-    margin-bottom: 1rem;
-}
-
-th,
-td {
-    border: 1px solid #d0d7de;
-    padding: 0.4rem 0.6rem;
-    text-align: left;
-    vertical-align: top;
 }
 
 th.number,
@@ -85,7 +72,7 @@ td.total {
 
 td.none,
 .muted {
-    color: #59636e;
+    color: var(--sub);
 }
 
 .band {
@@ -93,7 +80,7 @@ td.none,
 }
 
 tr.open > td {
-    background: #f6f8fa;
+    background: var(--soft);
 }
 
 .not-on-claim li {

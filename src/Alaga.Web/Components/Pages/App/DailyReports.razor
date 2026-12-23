@@ -32,13 +32,15 @@ else
 
     @if (centres.Count > 1)
     {
-        <label for="reports-centre">@L["Centre"]</label>
-        <select id="reports-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
-            @foreach (var centre in centres)
-            {
-                <option value="@centre.Id">@centre.Name</option>
-            }
-        </select>
+        <div class="field">
+            <label for="reports-centre">@L["Centre"]</label>
+            <select id="reports-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
+                @foreach (var centre in centres)
+                {
+                    <option value="@centre.Id">@centre.Name</option>
+                }
+            </select>
+        </div>
     }
 
     <section class="send-time" aria-labelledby="send-time-heading">

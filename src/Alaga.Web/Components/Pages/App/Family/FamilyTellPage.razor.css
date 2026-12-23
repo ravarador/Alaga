@@ -12,10 +12,10 @@
 }
 
 .told li {
-    padding: 0.7rem 0.9rem;
-    border: 1px solid #d0d7de;
-    border-left: 4px solid #0f5e5a;
-    border-radius: 8px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--brand);
+    border-radius: var(--round);
 }
 
 .told p {
@@ -32,8 +32,8 @@
     grid-template-columns: repeat(3, 1fr);
     max-width: 30rem;
     margin-bottom: 1rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 8px;
+    border: 1px solid var(--brand);
+    border-radius: var(--round);
     overflow: hidden;
 }
 
@@ -43,21 +43,21 @@
     padding: 0.6rem 0.4rem;
     text-align: center;
     font-weight: 600;
-    color: #0f5e5a;
+    color: var(--brand-d);
     text-decoration: none;
 }
 
 .choices a + a {
-    border-left: 1px solid #0f5e5a;
+    border-left: 1px solid var(--brand);
 }
 
 .choices a[aria-current] {
-    background: #0f5e5a;
+    background: var(--brand);
     color: #fff;
 }
 
 .choices a:focus-visible {
-    outline: 3px solid #bf8700;
+    outline: 3px solid var(--warn-line);
     outline-offset: -3px;
 }
 
@@ -85,11 +85,6 @@ fieldset {
     border: 0;
 }
 
-legend {
-    margin-bottom: 0.3rem;
-    padding: 0;
-}
-
 .tell .radio {
     display: flex;
     align-items: center;
@@ -104,49 +99,10 @@ legend {
 }
 
 .tell .optional {
-    color: #59636e;
+    color: var(--sub);
     font-weight: normal;
-}
-
-input:not([type=radio]), textarea {
-    font: inherit;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
-    min-width: 0;
 }
 
 button {
     justify-self: start;
-    font: inherit;
-    font-weight: 600;
-    padding: 0.55rem 1rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-button.secondary {
-    background: #fff;
-    color: #0f5e5a;
-}
-
-.muted {
-    color: #59636e;
-}
-
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 36rem;
-}
-
-.error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
 }

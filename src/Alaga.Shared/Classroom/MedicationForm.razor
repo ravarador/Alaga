@@ -49,11 +49,15 @@
             }
         </fieldset>
 
-        <label for="@Id("time")">@Words.Of("Given at")</label>
-        <input id="@Id("time")" type="time" value="@when" @onchange="e => when = e.Value?.ToString()" disabled="@busy" />
+        <div class="field">
+            <label for="@Id("time")">@Words.Of("Given at")</label>
+            <input id="@Id("time")" type="time" value="@when" @onchange="e => when = e.Value?.ToString()" disabled="@busy" />
+        </div>
 
-        <label for="@Id("note")">@Words.Of("Note (optional)")</label>
-        <input id="@Id("note")" @bind="note" maxlength="@MedicationDoseRules.MaxNoteLength" disabled="@busy" />
+        <div class="field">
+            <label for="@Id("note")">@Words.Of("Note (optional)")</label>
+            <input id="@Id("note")" @bind="note" maxlength="@MedicationDoseRules.MaxNoteLength" disabled="@busy" />
+        </div>
 
         @if (problem is not null)
         {

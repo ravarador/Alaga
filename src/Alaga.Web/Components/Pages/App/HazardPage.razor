@@ -10,7 +10,7 @@
    (O. Reg. 137/15, s. 24.3). Nothing is changed once recorded: updates follow. *@
 
 <PageTitle>@L["Hazard"] · @Product.Name</PageTitle>
-<p><a href="/app/safety">@L["← Safety"]</a></p>
+<p class="back"><a href="/app/safety">@L["← Safety"]</a></p>
 
 @if (loaded && detail is null)
 {
@@ -43,7 +43,7 @@ else if (detail is not null)
 
     <section aria-labelledby="hazard-families-heading" data-testid="hazard-families">
         <h2 id="hazard-families-heading">@L["Telling the families"]</h2>
-        <p class="notice-state @(detail.Notice is HazardNotice.Due ? "due" : detail.Notice is HazardNotice.Told ? "told" : "")" data-testid="hazard-notice">@detail.NoticeText</p>
+        <p class="@(detail.Notice is HazardNotice.Due ? "warning" : detail.Notice is HazardNotice.Told ? "notice" : null)" data-testid="hazard-notice">@detail.NoticeText</p>
         @if (detail.Notice is HazardNotice.Told)
         {
             var told = detail.History.First(s => s.Kind == HazardStepKind.FamiliesTold);
@@ -54,20 +54,24 @@ else if (detail is not null)
         }
         else if (!detail.Removed)
         {
-            <p class="optional">@L["It goes to the families of every child enrolled at {0} as an announcement, by email and on their page. Change it as you need.", detail.CentreName]</p>
-            <label for="hazard-message">@L["Message to the families"]</label>
-            <textarea id="hazard-message" rows="10" maxlength="@Announcement.MaxTextLength" @bind="message" disabled="@busy"></textarea>
-            @if (tellProblems.Count > 0)
-            {
-                <ul class="error" role="alert" data-testid="hazard-tell-problems">
-                    @foreach (var problem in tellProblems)
-                    {
-                        <li>@problem</li>
-                    }
-                </ul>
-            }
-            <div class="actions">
-                <button type="button" @onclick="TellAsync" disabled="@busy">@L["Send to the families"]</button>
+            <div class="card">
+                <p class="optional">@L["It goes to the families of every child enrolled at {0} as an announcement, by email and on their page. Change it as you need.", detail.CentreName]</p>
+                <div class="field">
+                    <label for="hazard-message">@L["Message to the families"]</label>
+                    <textarea id="hazard-message" rows="10" maxlength="@Announcement.MaxTextLength" @bind="message" disabled="@busy"></textarea>
+                </div>
+                @if (tellProblems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="hazard-tell-problems">
+                        @foreach (var problem in tellProblems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="TellAsync" disabled="@busy">@L["Send to the families"]</button>
+                </div>
             </div>
         }
     </section>
@@ -80,11 +84,11 @@ else if (detail is not null)
         }
         else
         {
-            <ol class="history">
+            <ol class="cards">
                 @foreach (var step in detail.History)
                 {
-                    <li data-testid="hazard-step">
-                        <strong>@HazardRules.StepText(step.Kind)</strong>@L[", {0}, by {1}.", Alaga.Shared.DisplayTime.Format(step.RecordedAtUtc, zone), step.RecordedByName]
+                    <li class="card" data-testid="hazard-step">
+                        <span><strong>@HazardRules.StepText(step.Kind)</strong>@L[", {0}, by {1}.", Alaga.Shared.DisplayTime.Format(step.RecordedAtUtc, zone), step.RecordedByName]</span>
                         @if (step.Kind is not HazardStepKind.FamiliesTold)
                         {
                             <span class="multiline" data-testid="hazard-step-note">@step.Note</span>
@@ -95,20 +99,24 @@ else if (detail is not null)
         }
         @if (!detail.Removed)
         {
-            <label for="hazard-note">@L["What was done"]</label>
-            <textarea id="hazard-note" rows="3" maxlength="@HazardStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
-            @if (stepProblems.Count > 0)
-            {
-                <ul class="error" role="alert" data-testid="hazard-step-problems">
-                    @foreach (var problem in stepProblems)
-                    {
-                        <li>@problem</li>
-                    }
-                </ul>
-            }
-            <div class="actions">
-                <button type="button" @onclick="() => AddAsync(HazardStepKind.Update)" disabled="@busy">@L["Add the update"]</button>
-                <button type="button" @onclick="() => AddAsync(HazardStepKind.Removed)" disabled="@busy">@L["Mark it removed"]</button>
+            <div class="card">
+                <div class="field">
+                    <label for="hazard-note">@L["What was done"]</label>
+                    <textarea id="hazard-note" rows="3" maxlength="@HazardStep.MaxNoteLength" @bind="note" disabled="@busy"></textarea>
+                </div>
+                @if (stepProblems.Count > 0)
+                {
+                    <ul class="error" role="alert" data-testid="hazard-step-problems">
+                        @foreach (var problem in stepProblems)
+                        {
+                            <li>@problem</li>
+                        }
+                    </ul>
+                }
+                <div class="actions">
+                    <button type="button" @onclick="() => AddAsync(HazardStepKind.Update)" disabled="@busy">@L["Add the update"]</button>
+                    <button type="button" class="secondary" @onclick="() => AddAsync(HazardStepKind.Removed)" disabled="@busy">@L["Mark it removed"]</button>
+                </div>
             </div>
         }
     </section>

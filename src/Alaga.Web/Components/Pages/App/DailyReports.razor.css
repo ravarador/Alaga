@@ -8,10 +8,10 @@
 
 .send-time {
     margin: 1rem 0;
-    padding: 0.75rem 1rem;
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
-    background: #f6f8fa;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+    background: var(--soft);
 }
 
 .send-time h2 {
@@ -33,7 +33,7 @@
 .reports th,
 .reports td {
     padding: 0.35rem;
-    border-bottom: 1px solid #d0d7de;
+    border-bottom: 1px solid var(--line);
     text-align: left;
     vertical-align: middle;
 }
@@ -46,9 +46,9 @@
     width: auto;
     box-sizing: border-box;
     font: inherit;
-    padding: 0.4rem 0.5rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line2);
+    border-radius: var(--round);
 }
 
 .reports-actions {
@@ -59,39 +59,6 @@
     margin-top: 1rem;
 }
 
-select {
-    font: inherit;
-    padding: 0.45rem 0.6rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
-}
-
-button {
-    font: inherit;
-    font-weight: 600;
-    padding: 0.45rem 0.9rem;
-    border: 0;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-button.secondary {
-    background: #fff;
-    color: #0f5e5a;
-    border: 1px solid #0f5e5a;
-}
-
-.muted {
-    color: #57606a;
-}
-
 .reports {
     margin-top: 0.75rem;
-}
-
-.hint {
-    color: #57606a;
-    font-size: 0.95rem;
 }

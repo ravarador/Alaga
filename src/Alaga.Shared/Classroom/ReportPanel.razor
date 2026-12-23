@@ -42,8 +42,10 @@
                         @if (correcting == entry.Id)
                         {
                             <span class="sleep-correction" role="group" aria-label="@Words.Of("Correct the sleep check at {0}", time)" data-testid="sleep-check-correction">
-                                <label for="@($"correct-{entry.Id:N}")">@Words.Of("Why it is corrected")</label>
-                                <input id="@($"correct-{entry.Id:N}")" @bind="correctionReason" @bind:event="oninput" maxlength="@ReportEntryRules.MaxTextLength" autocomplete="off" />
+                                <div class="field">
+                                    <label for="@($"correct-{entry.Id:N}")">@Words.Of("Why it is corrected")</label>
+                                    <input id="@($"correct-{entry.Id:N}")" @bind="correctionReason" @bind:event="oninput" maxlength="@ReportEntryRules.MaxTextLength" autocomplete="off" />
+                                </div>
                                 @if (correctionProblem is { } problem)
                                 {
                                     <span class="error" role="alert">@problem</span>

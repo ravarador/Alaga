@@ -37,14 +37,14 @@
 }
 
 .alert {
-    padding: 0.6rem 0.8rem;
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
 }
 
 .alert.severe {
-    border-color: #cf222e;
-    background: #fff5f5;
+    border-color: var(--bad-line);
+    background: var(--bad-bg);
 }
 
 .alert strong {
@@ -55,17 +55,13 @@
     margin: 0.3rem 0 0;
 }
 
-.muted {
-    color: #59636e;
-}
-
 .supplies {
     max-width: 36rem;
     margin-bottom: 1rem;
-    padding: 0.6rem 0.9rem;
-    border: 1px solid #bf8700;
-    border-radius: 8px;
-    background: #fff8e5;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--warn-line);
+    border-radius: var(--round);
+    background: var(--warn-bg);
 }
 
 .supplies h2 {
@@ -88,10 +84,10 @@
 .outings {
     max-width: 36rem;
     margin-bottom: 1rem;
-    padding: 0.6rem 0.9rem;
-    border: 1px solid #bc4c00;
-    border-radius: 8px;
-    background: #fff1e5;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--warn-line);
+    border-radius: var(--round);
+    background: var(--warn-bg);
 }
 
 .incidents h2,
@@ -121,9 +117,9 @@
 .today {
     max-width: 36rem;
     margin-bottom: 1rem;
-    padding: 0.6rem 0.9rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 8px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--brand);
+    border-radius: var(--round);
 }
 
 .today h2 {
@@ -137,19 +133,19 @@
 
 .tell a {
     display: inline-block;
-    padding: 0.5rem 0.9rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--brand);
+    border-radius: var(--round);
     font-weight: 600;
-    color: #0f5e5a;
+    color: var(--brand-d);
     text-decoration: none;
 }
 
 .tell a:hover {
-    background: #e6f2f1;
+    background: var(--brand-bg);
 }
 
 .to-sign {
-    color: #953800;
+    color: var(--warn);
     font-weight: 600;
 }

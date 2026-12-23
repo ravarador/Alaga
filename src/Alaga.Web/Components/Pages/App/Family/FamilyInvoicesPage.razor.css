@@ -31,7 +31,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.15rem 1rem;
     padding: 0.6rem 0;
-    border-bottom: 1px solid #d0d7de;
+    border-bottom: 1px solid var(--line);
 }
 
 .rows li > :last-child {
@@ -43,10 +43,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.muted {
-    color: #59636e;
-}
-
 .late {
-    color: #a40e26;
+    color: var(--bad);
 }

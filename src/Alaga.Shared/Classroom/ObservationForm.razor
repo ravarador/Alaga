@@ -11,8 +11,10 @@
 <section class="observation-form" data-testid="tablet-observation-form" aria-label="@Words.Of("Log an observation")">
     <p>@Words.Of("Of:") <strong data-testid="tablet-observation-children">@string.Join(", ", Children.Select(c => c.Name))</strong></p>
 
-    <label for="@($"{IdPrefix}-text")">@Words.Of("What you saw")</label>
-    <textarea id="@($"{IdPrefix}-text")" rows="4" maxlength="@ObservationRules.MaxTextLength" @bind="text" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="@($"{IdPrefix}-text")">@Words.Of("What you saw")</label>
+        <textarea id="@($"{IdPrefix}-text")" rows="4" maxlength="@ObservationRules.MaxTextLength" @bind="text" disabled="@Busy"></textarea>
+    </div>
 
     <fieldset>
         <legend>@ObservationRules.ShowsLabel(Province)@(ObservationRules.NeedsOne(Province) ? "" : " " + Words.Of("(optional)"))</legend>
@@ -28,8 +30,10 @@
 
     @if (NotCheckedIn.Count == 0)
     {
-        <label for="@($"{IdPrefix}-photo")">@Words.Of("Photo (optional): take or choose one")</label>
-        <InputFile id="@($"{IdPrefix}-photo")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
+        <div class="field">
+            <label for="@($"{IdPrefix}-photo")">@Words.Of("Photo (optional): take or choose one")</label>
+            <InputFile id="@($"{IdPrefix}-photo")" accept="image/jpeg,image/png,image/webp" OnChange="ChosenAsync" disabled="@Busy" />
+        </div>
         @if (fileName is not null)
         {
             <span class="muted" data-testid="tablet-observation-photo-chosen">@fileName</span>

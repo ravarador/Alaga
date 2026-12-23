@@ -23,25 +23,37 @@
     }
     else
     {
-        <ul class="incidents">
+        <ul class="cards">
             @foreach (var incident in incidents.Incidents)
             {
-                <li class="incident" data-testid="incident">
+                <li class="card" data-testid="incident">
                     @if (editing == incident.Id)
                     {
-                        <EditForm Model="Correction" OnSubmit="() => SaveAsync(incident.Id)" FormName="@($"correct-incident-{incident.Id:N}")" class="grid">
-                            <label for="incident-when">@L["When it happened"]</label>
-                            <InputDate id="incident-when" Type="InputDateType.DateTimeLocal" @bind-Value="Correction.When" disabled="@busy" />
-                            <label for="incident-location">@L["Where"]</label>
-                            <InputText id="incident-location" @bind-Value="Correction.Location" maxlength="@IncidentRules.MaxLocationLength" disabled="@busy" />
-                            <label for="incident-what">@L["What happened"]</label>
-                            <InputTextArea id="incident-what" rows="3" @bind-Value="Correction.WhatHappened" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
-                            <label for="incident-injury">@L["Injury"] <span class="optional">@L["(empty if none)"]</span></label>
-                            <InputTextArea id="incident-injury" rows="2" @bind-Value="Correction.Injury" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
-                            <label for="incident-first-aid">@L["First aid given"]</label>
-                            <InputTextArea id="incident-first-aid" rows="2" @bind-Value="Correction.FirstAid" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
-                            <label for="incident-told">@L["Who at the centre was told"]</label>
-                            <InputText id="incident-told" @bind-Value="Correction.WhoWasTold" maxlength="@IncidentRules.MaxWhoWasToldLength" disabled="@busy" />
+                        <EditForm Model="Correction" OnSubmit="() => SaveAsync(incident.Id)" FormName="@($"correct-incident-{incident.Id:N}")" >
+                            <div class="field">
+                                <label for="incident-when">@L["When it happened"]</label>
+                                <InputDate id="incident-when" Type="InputDateType.DateTimeLocal" @bind-Value="Correction.When" disabled="@busy" />
+                            </div>
+                            <div class="field">
+                                <label for="incident-location">@L["Where"]</label>
+                                <InputText id="incident-location" @bind-Value="Correction.Location" maxlength="@IncidentRules.MaxLocationLength" disabled="@busy" />
+                            </div>
+                            <div class="field">
+                                <label for="incident-what">@L["What happened"]</label>
+                                <InputTextArea id="incident-what" rows="3" @bind-Value="Correction.WhatHappened" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
+                            </div>
+                            <div class="field">
+                                <label for="incident-injury">@L["Injury"] <span class="optional">@L["(empty if none)"]</span></label>
+                                <InputTextArea id="incident-injury" rows="2" @bind-Value="Correction.Injury" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
+                            </div>
+                            <div class="field">
+                                <label for="incident-first-aid">@L["First aid given"]</label>
+                                <InputTextArea id="incident-first-aid" rows="2" @bind-Value="Correction.FirstAid" maxlength="@IncidentRules.MaxTextLength" disabled="@busy" />
+                            </div>
+                            <div class="field">
+                                <label for="incident-told">@L["Who at the centre was told"]</label>
+                                <InputText id="incident-told" @bind-Value="Correction.WhoWasTold" maxlength="@IncidentRules.MaxWhoWasToldLength" disabled="@busy" />
+                            </div>
                             @if (problem is not null)
                             {
                                 <p class="error" role="alert" data-testid="incident-problem">@problem</p>
@@ -58,7 +70,7 @@
                             <strong data-testid="incident-when">@Alaga.Shared.DisplayTime.Format(incident.OccurredAtUtc, incidents.TimeZone)</strong>
                             <span data-testid="incident-location">@incident.Location</span>
                         </p>
-                        <dl class="details" data-testid="incident-details">
+                        <dl data-testid="incident-details">
                             <dt>@L["What happened"]</dt><dd>@incident.WhatHappened</dd>
                             <dt>@L["Injury"]</dt><dd>@(incident.Injury ?? L["None"])</dd>
                             @if (incident.FirstAid is not null)

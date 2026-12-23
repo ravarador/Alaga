@@ -1,0 +1,151 @@
+.main-menu {
+    border-right: 1px solid var(--line);
+    background: var(--soft);
+}
+
+.here {
+    display: none;
+}
+
+/* As a popover the browser would hide it and put it in the middle of the page: beside a page it is simply there. */
+.links {
+    position: sticky;
+    inset: 0 auto auto;
+    display: grid;
+    align-content: start;
+    gap: 1px;
+    width: auto;
+    height: auto;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 0.875rem 0.625rem 1.5rem;
+    overflow-y: auto;
+    border: 0;
+    background: none;
+    color: inherit;
+}
+
+.links ::deep a {
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.5625rem;
+    color: #344054;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.links ::deep a:hover {
+    background: var(--chip);
+}
+
+.links ::deep a.active {
+    background: var(--brand);
+    color: #fff;
+    font-weight: 700;
+}
+
+.links ::deep a:focus-visible {
+    outline-offset: -3px;
+}
+
+@media (pointer: coarse) {
+    .links ::deep a {
+        padding-block: 0.625rem;
+    }
+}
+
+/* A parent's few places to go, side by side. */
+.short {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+}
+
+.short .links {
+    position: static;
+    display: flex;
+    gap: 0.375rem;
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 0 0.75rem 0.625rem;
+}
+
+.short .links ::deep a {
+    flex: 1;
+    padding-block: 0.6rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+@media (min-width: 40rem) {
+    .short .links ::deep a {
+        flex: none;
+        padding-inline: 1.25rem;
+    }
+}
+
+/* On a phone, and on a tablet held upright, the menu opens over the page. A browser that has no popovers shows it all. */
+@media (max-width: 56rem) {
+    .main-menu:not(.short) {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .main-menu:not(.short) .links {
+        position: static;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+        padding: 0.75rem 0.75rem 1rem;
+        background: var(--panel);
+    }
+
+    .main-menu:not(.short) .links ::deep a {
+        padding-block: 0.625rem;
+    }
+
+    @supports selector(:popover-open) {
+        .here {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            min-height: 3rem;
+            padding: 0.5rem 1.125rem;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            color: var(--ink);
+            font-weight: 700;
+            text-align: left;
+        }
+
+        .here:focus-visible {
+            outline-offset: -3px;
+        }
+
+        .here::after {
+            content: "";
+            flex: none;
+            width: 0.55rem;
+            height: 0.55rem;
+            margin: -0.25rem 0.25rem 0 0;
+            border: solid currentColor;
+            border-width: 0 2.5px 2.5px 0;
+            transform: rotate(45deg);
+        }
+
+        .main-menu:not(.short) .links {
+            position: fixed;
+            inset: 0 0 auto;
+            display: none;
+            width: 100%;
+            box-shadow: var(--shadow);
+        }
+
+        .main-menu:not(.short) .links:popover-open {
+            display: grid;
+        }
+
+        .links::backdrop {
+            background: rgba(16, 24, 40, 0.45);
+        }
+    }
+}

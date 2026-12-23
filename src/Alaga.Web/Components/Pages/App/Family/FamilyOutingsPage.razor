@@ -125,8 +125,10 @@ else
             {
                 <p class="muted">@L["A yes is good for a year. You can take it back here at any time."]</p>
             }
-            <label for="@($"signed-{outing.Id:N}")">@L["Type your full name to sign"]</label>
-            <input id="@($"signed-{outing.Id:N}")" name="SignedName" value="@(posted == outing.Id ? signedName : null)" maxlength="@OutingRules.MaxNameLength" autocomplete="name" required />
+            <div class="field">
+                <label for="@($"signed-{outing.Id:N}")">@L["Type your full name to sign"]</label>
+                <input id="@($"signed-{outing.Id:N}")" name="SignedName" value="@(posted == outing.Id ? signedName : null)" maxlength="@OutingRules.MaxNameLength" autocomplete="name" required />
+            </div>
             @if (problem is not null && posted == outing.Id)
             {
                 <p class="error" role="alert" data-testid="outing-problem">@problem</p>

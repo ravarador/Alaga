@@ -1,11 +1,4 @@
 /* Made for a tablet held in a classroom: large targets, and colour never the only signal. */
-
-button {
-    min-height: 2.75rem;
-    padding: 0.4rem 1rem;
-    font-size: 1rem;
-}
-
 .room-tabs {
     display: flex;
     flex-wrap: wrap;
@@ -17,25 +10,25 @@ button {
     display: inline-flex;
     align-items: center;
     gap: 0.6rem;
-    border: 2px solid #8c959f;
-    border-radius: 0.5rem;
-    background: #fff;
-    color: #1f2328;
+    border: 2px solid var(--line2);
+    border-radius: var(--round);
+    background: var(--panel);
+    color: var(--ink);
     font-weight: normal;
 }
 
 .room-tab[aria-pressed=true] {
-    border-color: #0969da;
-    background: #ddf4ff;
+    border-color: var(--blue-line);
+    background: var(--blue-bg);
     font-weight: 600;
 }
 
 .room-tab.over {
-    border-color: #cf222e;
+    border-color: var(--bad-line);
 }
 
 .room-tab.over .room-count {
-    background: #cf222e;
+    background: var(--bad);
     color: #fff;
 }
 
@@ -43,27 +36,27 @@ button {
     min-width: 1.6rem;
     padding: 0 0.4rem;
     border-radius: 999px;
-    background: #eaeef2;
+    background: var(--chip);
     text-align: center;
 }
 
 /* Alberta plan, task 8: opens what staff take outside in an emergency. */
 .emergency-button {
     margin: 0 0.5rem 1rem 0;
-    border: 2px solid #cf222e;
-    border-radius: 0.5rem;
-    background: #fff;
-    color: #82071e;
+    border: 2px solid var(--bad-line);
+    border-radius: var(--round);
+    background: var(--panel);
+    color: var(--bad);
     font-weight: 600;
 }
 
 /* Gaps in the plan, task 10: opens the whole centre's allergies and food restrictions. */
 .allergies-button {
     margin: 0 0.5rem 1rem 0;
-    border: 2px solid #9a6700;
-    border-radius: 0.5rem;
-    background: #fff;
-    color: #6b4700;
+    border: 2px solid var(--warn-line);
+    border-radius: var(--round);
+    background: var(--panel);
+    color: var(--warn);
     font-weight: 600;
 }
 
@@ -75,32 +68,32 @@ button {
 }
 
 .calendar-today {
-    border-left: 4px solid #bf8700;
-    padding: 0.4rem 0.75rem;
-    background: #fff8e5;
+    border-radius: var(--round-note);
+    padding: 0.8rem 1rem;
+    background: var(--warn-bg);
     font-weight: 600;
 }
 
 .calendar-coming {
-    color: #59636e;
+    color: var(--sub);
 }
 
 /* Gaps in the plan, task 5: opens the room's outings, and who may go. */
 .outings-button {
     margin: 0 0 1rem;
-    border: 2px solid #0f5e5a;
-    border-radius: 0.5rem;
-    background: #fff;
-    color: #0f5e5a;
+    border: 2px solid var(--brand);
+    border-radius: var(--round);
+    background: var(--panel);
+    color: var(--brand-d);
     font-weight: 600;
 }
 
 /* Gaps in the plan, task 6: a child's plan, beside their allergy, and the plans the person holding the tablet hasn't read. */
 .plan-button {
-    border: 2px solid #cf222e;
-    border-radius: 0.5rem;
-    background: #fff;
-    color: #82071e;
+    border: 2px solid var(--bad-line);
+    border-radius: var(--round);
+    background: var(--panel);
+    color: var(--bad);
     font-weight: 600;
 }
 
@@ -110,17 +103,17 @@ button {
     align-items: center;
     gap: 0.5rem 0.75rem;
     margin: 0.75rem 0;
-    padding: 0.5rem 0.75rem;
-    border: 2px solid #d4a72c;
-    border-radius: 0.5rem;
-    background: #fff8c5;
-    color: #6b4700;
+    padding: 0.9rem 1.1rem;
+    border: 2px solid var(--warn-line);
+    border-radius: var(--round);
+    background: var(--warn-bg);
+    color: var(--warn);
 }
 
 .ratio {
-    border: 1px solid #d0d7de;
-    border-radius: 0.5rem;
-    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     margin-bottom: 1rem;
 }
 
@@ -137,17 +130,17 @@ button {
 .ratio-rule,
 .ratio-note,
 .muted {
-    color: #57606a;
+    color: var(--sub);
 }
 
 .ratio-warning,
 .refused,
 .load-error {
-    border: 2px solid #cf222e;
-    background: #ffebe9;
-    color: #82071e;
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    border: 2px solid var(--bad-line);
+    background: var(--bad-bg);
+    color: var(--bad);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     margin: 0.5rem 0;
 }
 
@@ -163,12 +156,12 @@ button {
 }
 
 .ratio-full {
-    color: #6b4700;
+    color: var(--warn);
     font-weight: 600;
 }
 
 .ratio-ok {
-    color: #1a7f37;
+    color: var(--ok);
     font-weight: 600;
 }
 
@@ -186,7 +179,7 @@ button {
     align-items: center;
     gap: 0.5rem 0.75rem;
     padding: 0.5rem 0;
-    border-bottom: 1px solid #eaeef2;
+    border-bottom: 1px solid var(--line);
 }
 
 .sign-in,
@@ -201,20 +194,14 @@ button {
 .group-actions {
     position: sticky;
     top: 0;
-    background: #f6f8fa;
+    background: var(--soft);
     padding: 0.5rem;
-    border-radius: 0.5rem;
+    border-radius: var(--round);
     z-index: 1;
 }
 
 .group-actions.still {
     position: static;
-}
-
-select,
-input:not([type=checkbox]) {
-    min-height: 2.5rem;
-    font-size: 1rem;
 }
 
 input[type=checkbox] {
@@ -228,11 +215,11 @@ input[type=checkbox] {
 }
 
 .child-status {
-    color: #57606a;
+    color: var(--sub);
 }
 
 .child-row.here .child-status {
-    color: #1a7f37;
+    color: var(--ok);
 }
 
 /* What to do about a child, beside their name, or under it when there's no room. */
@@ -262,31 +249,31 @@ input[type=checkbox] {
 }
 
 .child-notices .expected {
-    color: #57606a;
+    color: var(--sub);
 }
 
 .child-notices .expected.ask {
     display: inline-block;
     padding: 0.15rem 0.5rem;
-    border: 2px solid #d4a72c;
-    border-radius: 4px;
-    background: #fff8c5;
-    color: #6b4700;
+    border: 2px solid var(--warn-line);
+    border-radius: 0.5rem;
+    background: var(--warn-bg);
+    color: var(--warn);
     font-weight: 600;
 }
 
 /* Milestone 1.6, task 3: a sleeping child's next check; a late one stands out. */
 .sleep-check {
     font-size: 0.9rem;
-    color: #57606a;
+    color: var(--sub);
 }
 
 .sleep-check.late {
     padding: 0.15rem 0.5rem;
-    border: 2px solid #cf222e;
-    border-radius: 4px;
-    background: #ffebe9;
-    color: #82071e;
+    border: 2px solid var(--bad-line);
+    border-radius: 0.5rem;
+    background: var(--bad-bg);
+    color: var(--bad);
     font-weight: 600;
 }
 

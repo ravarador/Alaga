@@ -1,38 +1,32 @@
 .check-out {
     flex-basis: 100%;
-    border: 2px solid #0969da;
-    border-radius: 0.5rem;
-    padding: 0.75rem 1rem;
+    border: 2px solid var(--blue-line);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     margin: 0.5rem 0;
-    background: #fff;
+    background: var(--panel);
 }
 
 .check-out h3 {
     margin: 0 0 0.5rem;
 }
 
-button {
-    min-height: 2.75rem;
-    padding: 0.4rem 1rem;
-    font-size: 1rem;
-}
-
 .pickup-restricted,
 .pickup-alert.blocked {
-    border: 2px solid #cf222e;
-    background: #ffebe9;
-    color: #82071e;
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    border: 2px solid var(--bad-line);
+    background: var(--bad-bg);
+    color: var(--bad);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     margin: 0.5rem 0;
 }
 
 .pickup-alert {
-    border: 2px solid #d4a72c;
-    background: #fff8c5;
-    color: #6b4700;
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    border: 2px solid var(--warn-line);
+    background: var(--warn-bg);
+    color: var(--warn);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     margin: 0.5rem 0;
     font-weight: 600;
 }
@@ -49,7 +43,7 @@ button {
     align-items: center;
     gap: 0.75rem 1rem;
     padding: 0.5rem 0;
-    border-bottom: 1px solid #eaeef2;
+    border-bottom: 1px solid var(--line);
 }
 
 .pickup-person .who {
@@ -66,25 +60,25 @@ button {
 
 .pickup-person .relationship,
 .pickup-person .phone {
-    color: #57606a;
+    color: var(--sub);
 }
 
 .pickup-person .check-id {
-    color: #6b4700;
+    color: var(--warn);
 }
 
 .pickup-person.may .pickup-status {
-    color: #1a7f37;
+    color: var(--ok);
     font-weight: 600;
 }
 
 .pickup-person.may-not .pickup-status {
-    color: #cf222e;
+    color: var(--bad);
     font-weight: 700;
 }
 
 .pickup-person.not-listed .pickup-status {
-    color: #6b4700;
+    color: var(--warn);
 }
 
 .pickup-person button {

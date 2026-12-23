@@ -11,7 +11,7 @@
 }
 
 .claim-person:focus {
-    outline: 2px solid #0f5e5a;
+    outline: 2px solid var(--brand);
     outline-offset: 4px;
 }
 
@@ -22,25 +22,8 @@
     margin: 0;
 }
 
-h4 {
-    margin: 0.5rem 0 0;
-}
-
 ul {
     margin: 0;
-}
-
-table {
-    border-collapse: collapse;
-}
-
-th,
-td {
-    border: 1px solid #d0d7de;
-    padding: 0.3rem 0.5rem;
-    text-align: left;
-    vertical-align: top;
-    background: #fff;
 }
 
 th.number,
@@ -51,7 +34,7 @@ td.number {
 
 tr.to-check th,
 tr.to-check td {
-    background: #fff8c5;
+    background: var(--warn-bg);
 }
 
 li.to-check {
@@ -63,7 +46,7 @@ fieldset {
     flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
-    background: #fff;
+    background: var(--panel);
 }
 
 fieldset p,
@@ -82,8 +65,4 @@ fieldset ul {
 .why input {
     flex: 1 1 8rem;
     min-width: 0;
-}
-
-.muted {
-    color: #59636e;
 }

@@ -60,8 +60,10 @@ else
                             <form method="post" @formname="@($"write-back-{concern.Id:N}")" @onsubmit="() => WriteBackAsync(concern.Id)" class="write" data-testid="family-concern-write-back">
                                 <AntiforgeryToken />
                                 <input type="hidden" name="Id" value="@(answering == concern.Id ? form.Id : Guid.NewGuid().ToString())" />
-                                <label for="@($"back-{concern.Id:N}")">@L["What you want the centre to know"]</label>
-                                <textarea id="@($"back-{concern.Id:N}")" name="Text" rows="3" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering == concern.Id ? form.Text : "")</textarea>
+                                <div class="field">
+                                    <label for="@($"back-{concern.Id:N}")">@L["What you want the centre to know"]</label>
+                                    <textarea id="@($"back-{concern.Id:N}")" name="Text" rows="3" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering == concern.Id ? form.Text : "")</textarea>
+                                </div>
                                 @if (answering == concern.Id && problem is not null)
                                 {
                                     <p class="error" role="alert" data-testid="family-concern-problem">@problem</p>
@@ -87,20 +89,24 @@ else
         <form method="post" @formname="raise" @onsubmit="RaiseAsync" class="write" data-testid="family-concern-form">
             <AntiforgeryToken />
             <input type="hidden" name="Id" value="@(answering is null ? form.Id : Guid.NewGuid().ToString())" />
-            <label for="concern-about">@L["What it is about"]</label>
-            <select id="concern-about" name="About" required>
-                @if (shown.Subjects.Count(s => s.ChildId is not null) > 1)
-                {
-                    @* Of several children none is chosen for them, so that it isn't sent about the wrong one. *@
-                    <option value="" selected="@(form.About.Length == 0)">@L["Choose…"]</option>
-                }
-                @foreach (var subject in shown.Subjects)
-                {
-                    <option value="@ValueOf(subject)" selected="@(ValueOf(subject) == form.About)">@NameOf(subject, shown.Centres.Count > 1)</option>
-                }
-            </select>
-            <label for="concern-text">@L["What you want the centre to know"]</label>
-            <textarea id="concern-text" name="Text" rows="5" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering is null ? form.Text : "")</textarea>
+            <div class="field">
+                <label for="concern-about">@L["What it is about"]</label>
+                <select id="concern-about" name="About" required>
+                    @if (shown.Subjects.Count(s => s.ChildId is not null) > 1)
+                    {
+                        @* Of several children none is chosen for them, so that it isn't sent about the wrong one. *@
+                        <option value="" selected="@(form.About.Length == 0)">@L["Choose…"]</option>
+                    }
+                    @foreach (var subject in shown.Subjects)
+                    {
+                        <option value="@ValueOf(subject)" selected="@(ValueOf(subject) == form.About)">@NameOf(subject, shown.Centres.Count > 1)</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="concern-text">@L["What you want the centre to know"]</label>
+                <textarea id="concern-text" name="Text" rows="5" maxlength="@ParentConcernRules.MaxTextLength" required>@(answering is null ? form.Text : "")</textarea>
+            </div>
             <fieldset>
                 <legend>@L["Who reads it"]</legend>
                 <label class="radio"><input type="radio" name="Reader" value="centre" checked="@(!form.OwnerOnly)" /> @L["The people who run the centre"]</label>

@@ -52,13 +52,15 @@ else
     <div class="menu-controls">
         @if (centres.Count > 1)
         {
-            <label for="menu-centre">@L["Centre"]</label>
-            <select id="menu-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="menu-centre">@L["Centre"]</label>
+                <select id="menu-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         }
         <button type="button" class="secondary" @onclick="() => MoveAsync(-7)" disabled="@busy">@L["← Previous week"]</button>
         <button type="button" class="secondary" @onclick="ThisWeekAsync" disabled="@(busy || monday == MenuFile.MondayOf(Today))">@L["This week"]</button>
@@ -84,8 +86,10 @@ else
             @L["Days can be written as Monday to Sunday or as dates, such as {0}.", monday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)]
             @L["The file fills in the table below; nothing is saved until you press \"Save the menu\"."]
         </p>
-        <label for="menu-file">@L["Choose the file"]</label>
-        <InputFile id="menu-file" accept=".csv,text/csv" OnChange="UploadAsync" disabled="@busy" />
+        <div class="field">
+            <label for="menu-file">@L["Choose the file"]</label>
+            <InputFile id="menu-file" accept=".csv,text/csv" OnChange="UploadAsync" disabled="@busy" />
+        </div>
     </section>
 
     <div class="scroll">

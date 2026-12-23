@@ -11,22 +11,7 @@
     margin: 0.75rem 0;
 }
 
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
-p.optional {
-    max-width: 44rem;
-}
-
 .error {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-    max-width: 44rem;
-    box-sizing: border-box;
     overflow-wrap: anywhere;
 }
 
@@ -36,16 +21,16 @@ p.optional {
     max-width: 44rem;
     box-sizing: border-box;
     margin: 1rem 0;
-    padding: 0.75rem 1rem;
-    border: 1px solid #1a7f37;
-    border-radius: 8px;
-    background: #dafbe1;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--ok-line);
+    border-radius: var(--round);
+    background: var(--ok-bg);
     overflow-wrap: anywhere;
 }
 
 .standing.to-do {
-    border-color: #bf8700;
-    background: #fff8c5;
+    border-color: var(--warn-line);
+    background: var(--warn-bg);
 }
 
 .standing p,
@@ -73,7 +58,7 @@ p.optional {
     grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
     gap: 0.25rem 1rem;
     padding: 0.5rem 0;
-    border-top: 1px solid #d0d7de;
+    border-top: 1px solid var(--line);
     overflow-wrap: anywhere;
 }
 
@@ -85,7 +70,7 @@ p.optional {
 }
 
 .severe {
-    color: #a40e26;
+    color: var(--bad);
     font-weight: 700;
 }
 
@@ -94,17 +79,12 @@ button {
     font: inherit;
     font-weight: 600;
     padding: 0.35rem 0.8rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
+    border: 1px solid var(--brand);
+    border-radius: var(--round-note);
+    background: var(--brand);
     color: #fff;
     cursor: pointer;
     text-decoration: none;
-}
-
-button.secondary {
-    background: transparent;
-    color: #0f5e5a;
 }
 
 @media (max-width: 34rem) {

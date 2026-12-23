@@ -27,24 +27,6 @@ fieldset {
     width: 7rem;
 }
 
-.muted {
-    color: #59636e;
-}
-
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
-.error {
-    padding: 0.5rem 0.75rem 0.5rem 1.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-    max-width: 44rem;
-    box-sizing: border-box;
-}
-
 @media (max-width: 34rem) {
     .fields {
         grid-template-columns: minmax(0, 1fr);

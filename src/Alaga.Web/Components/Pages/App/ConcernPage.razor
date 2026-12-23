@@ -12,7 +12,7 @@
    down by mistake. *@
 
 <PageTitle>@L["A parent's concern"] · @Product.Name</PageTitle>
-<p><a href="@ConcernsUrl">@L["← Parents' concerns"]</a></p>
+<p class="back"><a href="@ConcernsUrl">@L["← Parents' concerns"]</a></p>
 
 @if (!loaded)
 {
@@ -125,11 +125,15 @@ else
                 </fieldset>
                 @if (answerWay is not null and not ConcernWay.InAlaga)
                 {
-                    <label for="answer-day">@L["Day"]</label>
-                    <input id="answer-day" type="date" value="@answerDay" max="@DateText(shown.Today)" @onchange="e => answerDay = e.Value?.ToString()" disabled="@busy" />
+                    <div class="field">
+                        <label for="answer-day">@L["Day"]</label>
+                        <input id="answer-day" type="date" value="@answerDay" max="@DateText(shown.Today)" @onchange="e => answerDay = e.Value?.ToString()" disabled="@busy" />
+                    </div>
                 }
-                <label for="answer-text">@(answerWay is null or ConcernWay.InAlaga ? L["Your answer"] : L["What you told them"])</label>
-                <textarea id="answer-text" rows="5" maxlength="@ParentConcernRules.MaxTextLength" @bind="answerText" disabled="@busy"></textarea>
+                <div class="field">
+                    <label for="answer-text">@(answerWay is null or ConcernWay.InAlaga ? L["Your answer"] : L["What you told them"])</label>
+                    <textarea id="answer-text" rows="5" maxlength="@ParentConcernRules.MaxTextLength" @bind="answerText" disabled="@busy"></textarea>
+                </div>
                 @if (answerProblem is not null)
                 {
                     <p class="error" role="alert" data-testid="concern-answer-problem">@answerProblem</p>
@@ -143,8 +147,10 @@ else
         <section aria-labelledby="step-heading" data-testid="concern-step">
             <h2 id="step-heading">@L["Write down what you did"]</h2>
             <div class="form">
-                <label for="step-text">@L["Whom you spoke with, what you found, what you changed"] <span class="optional">@L["(the parent doesn't see it)"]</span></label>
-                <textarea id="step-text" rows="3" maxlength="@ParentConcernRules.MaxTextLength" @bind="stepText" disabled="@busy"></textarea>
+                <div class="field">
+                    <label for="step-text">@L["Whom you spoke with, what you found, what you changed"] <span class="optional">@L["(the parent doesn't see it)"]</span></label>
+                    <textarea id="step-text" rows="3" maxlength="@ParentConcernRules.MaxTextLength" @bind="stepText" disabled="@busy"></textarea>
+                </div>
                 @if (stepProblem is not null)
                 {
                     <p class="error" role="alert" data-testid="concern-step-problem">@stepProblem</p>
@@ -164,8 +170,10 @@ else
             else
             {
                 <div class="form">
-                    <label for="close-note">@L["How it ended"] <span class="optional">@L["(optional, and the parent doesn't see it)"]</span></label>
-                    <textarea id="close-note" rows="2" maxlength="@ParentConcernRules.MaxTextLength" @bind="closeNote" disabled="@busy"></textarea>
+                    <div class="field">
+                        <label for="close-note">@L["How it ended"] <span class="optional">@L["(optional, and the parent doesn't see it)"]</span></label>
+                        <textarea id="close-note" rows="2" maxlength="@ParentConcernRules.MaxTextLength" @bind="closeNote" disabled="@busy"></textarea>
+                    </div>
                     @if (closeProblem is not null)
                     {
                         <p class="error" role="alert" data-testid="concern-close-problem">@closeProblem</p>

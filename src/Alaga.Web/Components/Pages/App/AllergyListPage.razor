@@ -11,7 +11,7 @@
 
 <PageTitle>@L["Allergy list"] · @Product.Name</PageTitle>
 <h1>@L["Allergy list"]</h1>
-<p><a href="/app/menus">@L["← Menus"]</a></p>
+<p class="back"><a href="/app/menus">@L["← Menus"]</a></p>
 
 @if (centres is null)
 {
@@ -26,13 +26,15 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="allergies-centre">@L["Centre"]</label>
-            <select id="allergies-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="allergies-centre">@L["Centre"]</label>
+                <select id="allergies-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
     <p class="optional" data-testid="allergies-intro">

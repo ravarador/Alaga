@@ -27,13 +27,15 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="calendar-centre">@L["Centre"]</label>
-            <select id="calendar-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="calendar-centre">@L["Centre"]</label>
+                <select id="calendar-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
     <p class="optional" data-testid="calendar-intro">@L["Families see these days on their page, and Attendance, the classroom tablets and the staff schedule follow them at once. An email goes out when you tell the families."] @ProvinceTexts.ClosedDays(view.Centre.Province)</p>
@@ -41,7 +43,7 @@ else
 
     @if (view.ToTell.Count > 0)
     {
-        <section class="to-tell" aria-labelledby="tell-heading" data-testid="calendar-to-tell">
+        <section class="to-check tell" aria-labelledby="tell-heading" data-testid="calendar-to-tell">
             <h2 id="tell-heading">@L["Families haven't heard of this yet"]</h2>
             <ul>
                 @foreach (var row in view.ToTell)
@@ -60,8 +62,10 @@ else
                     </li>
                 }
             </ul>
-            <label for="calendar-words">@L["Anything to add?"] <span class="optional">@L["(optional)"]</span></label>
-            <textarea id="calendar-words" rows="2" maxlength="@CalendarRules.MaxNoteLength" @bind="words" disabled="@busy"></textarea>
+            <div class="field">
+                <label for="calendar-words">@L["Anything to add?"] <span class="optional">@L["(optional)"]</span></label>
+                <textarea id="calendar-words" rows="2" maxlength="@CalendarRules.MaxNoteLength" @bind="words" disabled="@busy"></textarea>
+            </div>
             <div class="actions">
                 <button type="button" @onclick="TellAsync" disabled="@(busy || !Ticked.Any())" data-testid="calendar-tell">@L["Tell the families"]</button>
                 <button type="button" class="secondary" @onclick="KnownAsync" disabled="@(busy || !Ticked.Any())" data-testid="calendar-known">@L["They know already"]</button>
@@ -80,20 +84,20 @@ else
         @foreach (var month in Months(view))
         {
             <h3>@Dates.Format(month.Key, "MMMM yyyy")</h3>
-            <ul class="cards">
+            <ul class="days">
                 @foreach (var item in month)
                 {
                     @if (item.Outing is { } outing)
                     {
-                        <li @key="outing.Id" class="card" data-testid="calendar-outing">
-                            <strong>@CalendarWords.DayOf(outing.Day, view.Centre.Today)</strong>
+                        <li @key="outing.Id" data-testid="calendar-outing">
+                            <strong class="when">@CalendarWords.DayOf(outing.Day, view.Centre.Today)</strong>
                             <span>@L["Outing:"] <a href="@OutingService.PathOf(outing.Id)">@outing.What</a></span>
                             <span class="optional">@CalendarWords.OnlyFor(outing.RoomNames)</span>
                         </li>
                     }
                     else if (item.Row is { } row)
                     {
-                        <li @key="row.Entry.Id" class="@($"card {ClassOf(row.Entry.Kind)}")" data-testid="calendar-row">
+                        <li @key="row.Entry.Id" class="@ClassOf(row.Entry.Kind)" data-testid="calendar-row">
                             @if (changing == row.Entry.Id)
                             {
                                 <CalendarDayForm Centre="view.Centre" Start="row.Entry" SaveText="@L["Save the change"]" Problem="@ProblemIn(Part.Coming)" Busy="busy"
@@ -101,7 +105,7 @@ else
                             }
                             else
                             {
-                                <strong data-testid="calendar-when">@CalendarWords.When(row.Entry, view.Centre.Today)</strong>
+                                <strong class="when" data-testid="calendar-when">@CalendarWords.When(row.Entry, view.Centre.Today)</strong>
                                 <span data-testid="calendar-what">@CalendarWords.What(row.Entry)</span>
                                 @Details(row)
                                 <span class="actions">
@@ -125,7 +129,7 @@ else
             <details open="@(view.Coming.Count == 0)">
                 <summary>@(view.Holidays.Count == 1 ? L["1 holiday in the next year on which the centre isn't closed yet"] : L["{0} holidays in the next year on which the centre isn't closed yet", view.Holidays.Count])</summary>
                 <p class="optional">@L["The province's public holidays are ticked. The others are up to you."]</p>
-                <ul class="holidays">
+                <ul class="choices">
                     @foreach (var holiday in view.Holidays)
                     {
                         <li @key="holiday.Day">
@@ -143,7 +147,7 @@ else
         </section>
     }
 
-    <section aria-labelledby="add-heading" data-testid="calendar-add">
+    <section class="card" aria-labelledby="add-heading" data-testid="calendar-add">
         <h2 id="add-heading">@L["Add a day"]</h2>
         <CalendarDayForm @key="formId" Centre="view.Centre" SaveText="@L["Add it"]" Problem="@ProblemIn(Part.Add)" Busy="busy" OnSave="AddAsync" />
         @Answer(Part.Add)
@@ -156,10 +160,10 @@ else
             <h2 id="past-heading">@L["Past days"]</h2>
             <details>
                 <summary>@(view.Past.Count == 1 ? L["1 day"] : view.Past.Count == CalendarService.PastShown ? L["The last {0} days", view.Past.Count] : L["{0} days", view.Past.Count])</summary>
-                <ul class="cards">
+                <ul class="days">
                     @foreach (var row in view.Past)
                     {
-                        <li @key="row.Entry.Id" class="card" data-testid="calendar-past-row">
+                        <li @key="row.Entry.Id" data-testid="calendar-past-row">
                             @if (changing == row.Entry.Id)
                             {
                                 <CalendarDayForm Centre="view.Centre" Start="row.Entry" SaveText="@L["Save the change"]" Problem="@ProblemIn(Part.Past)" Busy="busy"
@@ -167,7 +171,7 @@ else
                             }
                             else
                             {
-                                <strong>@CalendarWords.When(row.Entry, view.Centre.Today)</strong>
+                                <strong class="when">@CalendarWords.When(row.Entry, view.Centre.Today)</strong>
                                 <span>@CalendarWords.What(row.Entry)</span>
                                 @Details(row)
                                 <span class="actions">
@@ -367,8 +371,8 @@ else
 
     private static string ClassOf(CalendarKind kind) => kind switch
     {
-        CalendarKind.Closed => "closed",
-        CalendarKind.ClosesEarly => "early",
+        CalendarKind.Closed => "bad",
+        CalendarKind.ClosesEarly => "warn",
         _ => "",
     };
 

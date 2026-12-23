@@ -6,29 +6,35 @@
    whoever heard it writes it down. *@
 
 <div class="concern-form" data-testid="concern-form">
-    <label for="concern-who">@L["Who raised it"]</label>
-    <select id="concern-who" value="@who" @onchange="ChooseWho" disabled="@Busy">
-        <option value="">@L["Choose…"]</option>
-        @foreach (var parent in Centre.Parents)
-        {
-            <option value="@parent.ContactId">@parent.Name (@string.Join(", ", parent.Children.Select(c => c.Name)))</option>
-        }
-        <option value="@SomeoneElse">@L["Someone else"]</option>
-    </select>
+    <div class="field">
+        <label for="concern-who">@L["Who raised it"]</label>
+        <select id="concern-who" value="@who" @onchange="ChooseWho" disabled="@Busy">
+            <option value="">@L["Choose…"]</option>
+            @foreach (var parent in Centre.Parents)
+            {
+                <option value="@parent.ContactId">@parent.Name (@string.Join(", ", parent.Children.Select(c => c.Name)))</option>
+            }
+            <option value="@SomeoneElse">@L["Someone else"]</option>
+        </select>
+    </div>
     @if (who == SomeoneElse)
     {
-        <label for="concern-name">@L["Their name"]</label>
-        <input id="concern-name" @bind="name" maxlength="@ParentConcernRules.MaxNameLength" disabled="@Busy" />
+        <div class="field">
+            <label for="concern-name">@L["Their name"]</label>
+            <input id="concern-name" @bind="name" maxlength="@ParentConcernRules.MaxNameLength" disabled="@Busy" />
+        </div>
     }
 
-    <label for="concern-child">@L["About"]</label>
-    <select id="concern-child" value="@child" @onchange="e => child = e.Value?.ToString()" disabled="@Busy">
-        <option value="">@L["The centre in general"]</option>
-        @foreach (var choice in Centre.Children)
-        {
-            <option value="@choice.Id">@choice.Name</option>
-        }
-    </select>
+    <div class="field">
+        <label for="concern-child">@L["About"]</label>
+        <select id="concern-child" value="@child" @onchange="e => child = e.Value?.ToString()" disabled="@Busy">
+            <option value="">@L["The centre in general"]</option>
+            @foreach (var choice in Centre.Children)
+            {
+                <option value="@choice.Id">@choice.Name</option>
+            }
+        </select>
+    </div>
 
     <fieldset disabled="@Busy">
         <legend>@L["How they raised it"]</legend>
@@ -42,20 +48,28 @@
 
     <div class="times">
         <div>
-            <label for="concern-day">@L["Day"]</label>
-            <input id="concern-day" type="date" value="@day" @onchange="e => day = e.Value?.ToString()" disabled="@Busy" />
+            <div class="field">
+                <label for="concern-day">@L["Day"]</label>
+                <input id="concern-day" type="date" value="@day" @onchange="e => day = e.Value?.ToString()" disabled="@Busy" />
+            </div>
         </div>
         <div>
-            <label for="concern-at">@L["About what time"]</label>
-            <input id="concern-at" type="time" value="@at" @onchange="e => at = e.Value?.ToString()" disabled="@Busy" />
+            <div class="field">
+                <label for="concern-at">@L["About what time"]</label>
+                <input id="concern-at" type="time" value="@at" @onchange="e => at = e.Value?.ToString()" disabled="@Busy" />
+            </div>
         </div>
     </div>
 
-    <label for="concern-said">@L["What they said"]</label>
-    <textarea id="concern-said" rows="4" maxlength="@ParentConcernRules.MaxTextLength" @bind="said" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="concern-said">@L["What they said"]</label>
+        <textarea id="concern-said" rows="4" maxlength="@ParentConcernRules.MaxTextLength" @bind="said" disabled="@Busy"></textarea>
+    </div>
 
-    <label for="concern-answered">@L["What you answered then"] <span class="optional">@L["(leave it empty if they still wait for an answer)"]</span></label>
-    <textarea id="concern-answered" rows="3" maxlength="@ParentConcernRules.MaxTextLength" @bind="answered" disabled="@Busy"></textarea>
+    <div class="field">
+        <label for="concern-answered">@L["What you answered then"] <span class="optional">@L["(leave it empty if they still wait for an answer)"]</span></label>
+        <textarea id="concern-answered" rows="3" maxlength="@ParentConcernRules.MaxTextLength" @bind="answered" disabled="@Busy"></textarea>
+    </div>
 
     @if (Centre.IsOwner)
     {

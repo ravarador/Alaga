@@ -26,13 +26,15 @@ else
     @if (centres.Count > 1)
     {
         <div class="controls">
-            <label for="documents-centre">@L["Centre"]</label>
-            <select id="documents-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="documents-centre">@L["Centre"]</label>
+                <select id="documents-centre" value="@centreId" @onchange="ChangeCentreAsync" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         </div>
     }
 
@@ -47,19 +49,27 @@ else
             @L["Families of children at {0} are asked to read it and sign that they did.", view?.CentreName ?? L["the centre"]]
             @ProvinceTexts.ChangedDocument(view?.Province ?? Provinces.Ontario)
         </p>
-        <label for="document-kind">@L["Document"]</label>
-        <select id="document-kind" value="@kind" @onchange="ChangeKind" disabled="@busy">
-            @foreach (var k in DocumentService.KindsIn(view?.Province ?? Provinces.Ontario))
-            {
-                <option value="@k">@DocumentService.Describe(k)</option>
-            }
-        </select>
-        <label for="document-title">@L["Title"]</label>
-        <input id="document-title" value="@title" @onchange="e => title = e.Value?.ToString()" maxlength="@CentreDocument.MaxTitleLength" disabled="@busy" />
-        <label for="document-note">@L["What changed"] <span class="muted">@L["(optional, shown to families)"]</span></label>
-        <textarea id="document-note" rows="2" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@CentreDocument.MaxNoteLength" disabled="@busy"></textarea>
-        <label for="document-file">@L["The PDF"]</label>
-        <InputFile id="document-file" accept=".pdf,application/pdf" OnChange="ChooseAsync" disabled="@busy" />
+        <div class="field">
+            <label for="document-kind">@L["Document"]</label>
+            <select id="document-kind" value="@kind" @onchange="ChangeKind" disabled="@busy">
+                @foreach (var k in DocumentService.KindsIn(view?.Province ?? Provinces.Ontario))
+                {
+                    <option value="@k">@DocumentService.Describe(k)</option>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="document-title">@L["Title"]</label>
+            <input id="document-title" value="@title" @onchange="e => title = e.Value?.ToString()" maxlength="@CentreDocument.MaxTitleLength" disabled="@busy" />
+        </div>
+        <div class="field">
+            <label for="document-note">@L["What changed"] <span class="muted">@L["(optional, shown to families)"]</span></label>
+            <textarea id="document-note" rows="2" value="@note" @onchange="e => note = e.Value?.ToString()" maxlength="@CentreDocument.MaxNoteLength" disabled="@busy"></textarea>
+        </div>
+        <div class="field">
+            <label for="document-file">@L["The PDF"]</label>
+            <InputFile id="document-file" accept=".pdf,application/pdf" OnChange="ChooseAsync" disabled="@busy" />
+        </div>
         @if (fileName is not null)
         {
             <p class="muted" data-testid="document-chosen">@fileName, @Size(content?.Length ?? 0)</p>

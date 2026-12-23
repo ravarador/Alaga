@@ -35,21 +35,25 @@
     <p class="lead">@L["While the session is open you work in the centre as its director would, for {0} at most. Its owners, regional managers and directors are emailed at once with your reason, see the session on their pages, and find everything you change in their audit log under your name.", Words.Of(SupportRules.SessionLengthText)]</p>
     <form method="post" @formname="open" @onsubmit="OpenAsync" class="support-open" data-testid="support-open">
         <AntiforgeryToken />
-        <label for="support-centre">@L["Centre"]</label>
-        <select id="support-centre" name="Open.CentreId" required>
-            <option value="">@L["Choose a centre"]</option>
-            @foreach (var organisation in centres.GroupBy(c => (c.OrganisationId, c.OrganisationName)))
-            {
-                <optgroup label="@organisation.Key.OrganisationName">
-                    @foreach (var centre in organisation)
-                    {
-                        <option value="@centre.CentreId" selected="@(centre.CentreId == chosenCentre)">@centre.CentreName</option>
-                    }
-                </optgroup>
-            }
-        </select>
-        <label for="support-reason">@L["Reason, as the centre will read it"]</label>
-        <textarea id="support-reason" name="Open.Reason" rows="3" maxlength="@SupportSession.MaxReasonLength">@reason</textarea>
+        <div class="field">
+            <label for="support-centre">@L["Centre"]</label>
+            <select id="support-centre" name="Open.CentreId" required>
+                <option value="">@L["Choose a centre"]</option>
+                @foreach (var organisation in centres.GroupBy(c => (c.OrganisationId, c.OrganisationName)))
+                {
+                    <optgroup label="@organisation.Key.OrganisationName">
+                        @foreach (var centre in organisation)
+                        {
+                            <option value="@centre.CentreId" selected="@(centre.CentreId == chosenCentre)">@centre.CentreName</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        </div>
+        <div class="field">
+            <label for="support-reason">@L["Reason, as the centre will read it"]</label>
+            <textarea id="support-reason" name="Open.Reason" rows="3" maxlength="@SupportSession.MaxReasonLength">@reason</textarea>
+        </div>
         <button type="submit">@L["Open the session"]</button>
     </form>
 </section>

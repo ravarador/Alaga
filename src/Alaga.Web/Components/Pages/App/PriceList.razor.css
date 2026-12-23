@@ -42,27 +42,7 @@ fieldset input[type=text] {
     max-width: 100%;
 }
 
-table {
-    border-collapse: collapse;
-    margin-bottom: 0.75rem;
-}
-
-th,
-td {
-    border: 1px solid #d0d7de;
-    padding: 0.4rem 0.6rem;
-    text-align: left;
-    vertical-align: top;
-}
-
 /* So that four columns fit on a phone. */
-@media (max-width: 30rem) {
-    th,
-    td {
-        padding: 0.4rem 0.35rem;
-    }
-}
-
 th.number,
 td.number {
     text-align: right;
@@ -76,11 +56,6 @@ td.total {
     font-weight: 600;
 }
 
-.muted {
-    color: #59636e;
-    font-weight: 400;
-}
-
 .band {
     display: block;
     white-space: normal;
@@ -88,11 +63,11 @@ td.total {
 
 tr.ended th,
 tr.ended td {
-    color: #59636e;
+    color: var(--sub);
 }
 
 tr.open > td {
-    background: #f6f8fa;
+    background: var(--soft);
 }
 
 /* On a phone the table around it is wider than the screen, so this stays in view at the screen's own width. */
@@ -108,31 +83,6 @@ tr.open > td {
 
 .price-form ul {
     margin: 0;
-}
-
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 44rem;
-}
-
-.error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
-    max-width: 44rem;
-    box-sizing: border-box;
-}
-
-ul.error {
-    padding-left: 1.75rem;
 }
 
 @media (max-width: 30rem) {

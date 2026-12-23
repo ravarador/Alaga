@@ -1,6 +1,6 @@
 /* Milestone 4.3, task 2: the organisation dashboard, a centre to a row. */
 .lead {
-    color: #59636e;
+    color: var(--sub);
     max-width: 48rem;
 }
 
@@ -14,13 +14,13 @@
 .overview td {
     text-align: left;
     padding: 0.55rem 0.7rem;
-    border-bottom: 1px solid #d0d7de;
+    border-bottom: 1px solid var(--line);
     vertical-align: top;
 }
 
 .overview thead th {
     font-size: 0.9rem;
-    color: #59636e;
+    color: var(--sub);
 }
 
 .overview tbody th {
@@ -28,10 +28,6 @@
 }
 
 .warn {
-    color: #9a6700;
+    color: var(--warn);
     font-weight: 600;
-}
-
-.muted {
-    color: #59636e;
 }

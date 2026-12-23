@@ -6,5 +6,5 @@ main {
 }
 
 a {
-    color: #0f5e5a;
+    color: var(--brand-d);
 }

@@ -3,7 +3,7 @@
     margin: 0 auto;
     padding: 3rem 1rem;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: #1f2328;
+    color: var(--ink);
 }
 
 .signin ::deep h1 {
@@ -16,7 +16,7 @@
 }
 
 .signin ::deep .back a {
-    color: #0f5e5a;
+    color: var(--brand-d);
 }
 
 .signin ::deep form {
@@ -35,9 +35,9 @@
 .signin ::deep input[type=text],
 .signin ::deep input:not([type]) {
     font: inherit;
-    padding: 0.6rem 0.7rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line2);
+    border-radius: var(--round);
 }
 
 .signin ::deep .remember {
@@ -53,28 +53,28 @@
     font-weight: 600;
     padding: 0.7rem;
     border: 0;
-    border-radius: 6px;
-    background: #0f5e5a;
+    border-radius: var(--round-note);
+    background: var(--brand);
     color: #fff;
     cursor: pointer;
 }
 
 .signin ::deep button:hover {
-    background: #0b4744;
+    background: var(--brand-d);
 }
 
 .signin ::deep .error {
     padding: 0.7rem 0.8rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
+    border-radius: var(--round-note);
+    background: var(--bad-bg);
+    color: var(--bad);
 }
 
 .signin ::deep .notice {
     padding: 0.7rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    color: #116329;
+    border-radius: var(--round-note);
+    background: var(--ok-bg);
+    color: var(--ok);
 }
 
 .signin ::deep .forgot {
@@ -84,24 +84,24 @@
 .signin ::deep .forgot a,
 .signin ::deep .notice a,
 .signin ::deep .error a {
-    color: #0f5e5a;
+    color: var(--brand-d);
 }
 
 .signin ::deep .or {
     margin: 0.75rem 0 0;
     text-align: center;
-    color: #59636e;
+    color: var(--sub);
 }
 
 .signin ::deep button.passkey {
     margin-top: 0.25rem;
-    background: #fff;
-    color: #0f5e5a;
-    border: 1px solid #0f5e5a;
+    background: var(--panel);
+    color: var(--brand-d);
+    border: 1px solid var(--brand);
 }
 
 .signin ::deep button.passkey:hover {
-    background: #f0f7f6;
+    background: var(--brand-bg);
 }
 
 /* The classroom tablet's lock screen (Milestone 1.2, task 4): big targets for a finger. */
@@ -124,14 +124,14 @@
     align-items: center;
     gap: 0.6rem;
     margin: 0;
-    padding: 0.7rem;
+    padding: 0.9rem 1.1rem;
     font-weight: 400;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
+    border: 1px solid var(--line2);
+    border-radius: var(--round);
 }
 
 .signin ::deep .muted {
-    color: #57606a;
+    color: var(--sub);
     margin-top: -1rem;
 }
 
@@ -139,12 +139,12 @@
 .signin ::deep .door a {
     display: block;
     margin-top: 1.5rem;
-    padding: 0.7rem;
+    padding: 0.9rem 1.1rem;
     text-align: center;
     font-weight: 600;
-    color: #0f5e5a;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
+    color: var(--brand-d);
+    border: 1px solid var(--brand);
+    border-radius: var(--round);
     text-decoration: none;
 }
 
@@ -158,7 +158,7 @@
 }
 
 .signin ::deep .fine {
-    color: #59636e;
+    color: var(--sub);
     font-size: 0.9rem;
 }
 

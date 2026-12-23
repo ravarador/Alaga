@@ -91,50 +91,64 @@ else
 
     @if (manageable.Count > 0)
     {
-        <section class="room-form">
+        <section class="card">
             <h2>@(editingRoomId is null ? L["Add a room"] : L["Change {0}", editingName ?? ""])</h2>
             <EditForm Model="Input" OnValidSubmit="SaveAsync" FormName="room" novalidate>
                 <DataAnnotationsValidator />
 
                 @if (editingRoomId is null && manageable.Count > 1)
                 {
-                    <label for="room-centre">@L["Centre"]</label>
-                    <InputSelect id="room-centre" @bind-Value="Input.CentreId" @bind-Value:after="UseTheCentresAgeGroups">
-                        @foreach (var centre in manageable)
-                        {
-                            <option value="@centre.CentreId">@centre.CentreName</option>
-                        }
-                    </InputSelect>
+                    <div class="field">
+                        <label for="room-centre">@L["Centre"]</label>
+                        <InputSelect id="room-centre" @bind-Value="Input.CentreId" @bind-Value:after="UseTheCentresAgeGroups">
+                            @foreach (var centre in manageable)
+                            {
+                                <option value="@centre.CentreId">@centre.CentreName</option>
+                            }
+                        </InputSelect>
+                    </div>
                 }
 
-                <label for="room-name">@L["Room name"]</label>
-                <InputText id="room-name" @bind-Value="Input.Name" autocomplete="off" />
-                <ValidationMessage For="() => Input.Name" />
+                <div class="field">
+                    <label for="room-name">@L["Room name"]</label>
+                    <InputText id="room-name" @bind-Value="Input.Name" autocomplete="off" />
+                    <ValidationMessage For="() => Input.Name" />
+                </div>
 
-                <label for="room-age-group">@L["Age group"]</label>
-                <InputSelect id="room-age-group" @bind-Value="Input.AgeGroup">
-                    <AgeGroupOptions Groups="AgeGroupChoices" />
-                </InputSelect>
+                <div class="field">
+                    <label for="room-age-group">@L["Age group"]</label>
+                    <InputSelect id="room-age-group" @bind-Value="Input.AgeGroup">
+                        <AgeGroupOptions Groups="AgeGroupChoices" />
+                    </InputSelect>
+                </div>
 
-                <label for="room-capacity">@L["Licensed capacity"]</label>
-                <InputNumber id="room-capacity" @bind-Value="Input.LicensedCapacity" min="1" max="@SetupService.MaxLicensedCapacity" />
-                <ValidationMessage For="() => Input.LicensedCapacity" />
+                <div class="field">
+                    <label for="room-capacity">@L["Licensed capacity"]</label>
+                    <InputNumber id="room-capacity" @bind-Value="Input.LicensedCapacity" min="1" max="@SetupService.MaxLicensedCapacity" />
+                    <ValidationMessage For="() => Input.LicensedCapacity" />
+                </div>
 
                 @if (OpeningHours.MayHaveRestPeriod(Input.AgeGroup))
                 {
-                    <label for="room-rest-start">@L["Rest period starts"] <span class="optional">@L["(optional)"]</span></label>
-                    <InputDate id="room-rest-start" Type="InputDateType.Time" @bind-Value="Input.RestStartsAt" />
+                    <div class="field">
+                        <label for="room-rest-start">@L["Rest period starts"] <span class="optional">@L["(optional)"]</span></label>
+                        <InputDate id="room-rest-start" Type="InputDateType.Time" @bind-Value="Input.RestStartsAt" />
+                    </div>
 
-                    <label for="room-rest-minutes">@L["Rest period lasts"] <span class="optional">@L["(minutes, up to {0})", OpeningHours.MaxRestPeriodMinutes(Input.AgeGroup)]</span></label>
-                    <InputNumber id="room-rest-minutes" @bind-Value="Input.RestMinutes" min="1" max="@OpeningHours.MaxRestPeriodMinutes(Input.AgeGroup)" />
-                    <p class="hint" data-testid="room-rest-hint">@(AgeGroups.ProgramOf(Input.AgeGroup) is null
-                        ? L["During the rest period, a toddler or preschool room may run at a reduced ratio."]
-                        : L["During the rest period the room may run at its rest ratio, while the children are lying down. The classroom tablet goes back to the full ratio once a nap ends."])</p>
+                    <div class="field">
+                        <label for="room-rest-minutes">@L["Rest period lasts"] <span class="optional">@L["(minutes, up to {0})", OpeningHours.MaxRestPeriodMinutes(Input.AgeGroup)]</span></label>
+                        <InputNumber id="room-rest-minutes" @bind-Value="Input.RestMinutes" min="1" max="@OpeningHours.MaxRestPeriodMinutes(Input.AgeGroup)" />
+                        <p class="hint" data-testid="room-rest-hint">@(AgeGroups.ProgramOf(Input.AgeGroup) is null
+                            ? L["During the rest period, a toddler or preschool room may run at a reduced ratio."]
+                            : L["During the rest period the room may run at its rest ratio, while the children are lying down. The classroom tablet goes back to the full ratio once a nap ends."])</p>
+                    </div>
                 }
 
-                <label for="room-sleep-checks">@L["Check each sleeping child every"] <span class="optional">@L["(minutes, from your sleep supervision policy; leave empty for none)"]</span></label>
-                <InputNumber id="room-sleep-checks" @bind-Value="Input.SleepCheckMinutes" min="@Alaga.Ratios.SleepChecks.MinIntervalMinutes" max="@Alaga.Ratios.SleepChecks.MaxIntervalMinutes" />
-                <p class="hint" data-testid="room-sleep-checks-hint">@ProvinceTexts.RoomSleepChecks(FormCentre?.Province ?? "")</p>
+                <div class="field">
+                    <label for="room-sleep-checks">@L["Check each sleeping child every"] <span class="optional">@L["(minutes, from your sleep supervision policy; leave empty for none)"]</span></label>
+                    <InputNumber id="room-sleep-checks" @bind-Value="Input.SleepCheckMinutes" min="@Alaga.Ratios.SleepChecks.MinIntervalMinutes" max="@Alaga.Ratios.SleepChecks.MaxIntervalMinutes" />
+                    <p class="hint" data-testid="room-sleep-checks-hint">@ProvinceTexts.RoomSleepChecks(FormCentre?.Province ?? "")</p>
+                </div>
 
                 <div class="actions">
                     <button type="submit" disabled="@busy">@(editingRoomId is null ? L["Add room"] : L["Save changes"])</button>

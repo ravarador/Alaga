@@ -55,8 +55,10 @@ else if (visit is null)
     {
         <p>@L["The tablet at your centre's door shows a code. Scan it with your phone's camera, or type it here."]</p>
         <form method="get" action="door" class="type">
-            <label for="door-code">@L["The code on the tablet"]</label>
-            <input id="door-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="K7QM-4TZD" required />
+            <div class="field">
+                <label for="door-code">@L["The code on the tablet"]</label>
+                <input id="door-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="K7QM-4TZD" required />
+            </div>
             <button type="submit">@L["Continue"]</button>
         </form>
     }

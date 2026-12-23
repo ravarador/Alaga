@@ -30,7 +30,7 @@
         {
             <details data-testid="usual-week-history">
                 <summary>@L["Everything recorded ({0})", week.History.Count]</summary>
-                <ul class="consent-history">
+                <ul>
                     @foreach (var row in week.History)
                     {
                         <li>
@@ -48,10 +48,12 @@
         @if (week.CanManage)
         {
             <h3>@L["Record a usual week"]</h3>
-            <div class="usual-week-form" data-testid="usual-week-form">
-                <label for="usual-week-starts">@L["Starting on"]</label>
-                <input id="usual-week-starts" type="date" value="@DateText(startsOn)" @onchange="e => startsOn = ParseDate(e.Value)" disabled="@busy" />
-                <label><input type="checkbox" id="usual-week-twice" checked="@twice" @onchange="e => ChangeTwice(e.Value is true)" disabled="@busy" /> @L["Comes twice a day, before and after school"]</label>
+            <div class="card" data-testid="usual-week-form">
+                <div class="field">
+                    <label for="usual-week-starts">@L["Starting on"]</label>
+                    <input id="usual-week-starts" type="date" value="@DateText(startsOn)" @onchange="e => startsOn = ParseDate(e.Value)" disabled="@busy" />
+                </div>
+                <label class="check"><input type="checkbox" id="usual-week-twice" checked="@twice" @onchange="e => ChangeTwice(e.Value is true)" disabled="@busy" /> @L["Comes twice a day, before and after school"]</label>
                 <table>
                     <thead>
                         <tr>
@@ -68,7 +70,7 @@
                             var input = days[day];
                             <tr data-testid="usual-week-day">
                                 <th scope="row">
-                                    <label><input type="checkbox" checked="@input.Comes" @onchange="e => Toggle(day, e.Value is true)" disabled="@busy" /> @Dates.DayName(day)</label>
+                                    <label class="check"><input type="checkbox" checked="@input.Comes" @onchange="e => Toggle(day, e.Value is true)" disabled="@busy" /> @Dates.DayName(day)</label>
                                 </th>
                                 <td data-label="@L["Arrives"]">
                                     <input type="time" aria-label="@L["{0}: arrives", Dates.DayName(day)]" value="@TimeText(input.Arrives)" @onchange="e => days[day] = days[day] with { Arrives = ParseTime(e.Value) }" disabled="@(busy || !input.Comes)" />

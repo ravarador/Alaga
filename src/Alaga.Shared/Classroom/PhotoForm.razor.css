@@ -3,11 +3,11 @@
     display: grid;
     gap: 0.4rem;
     max-width: 36rem;
-    border: 2px solid #1a7f37;
-    border-radius: 0.5rem;
-    padding: 0.75rem 1rem;
+    border: 2px solid var(--ok-line);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     margin: 0.5rem 0;
-    background: #fff;
+    background: var(--panel);
 }
 
 .photo-form p {
@@ -16,10 +16,10 @@
 
 .no-photos-warning {
     padding: 0.4rem 0.6rem;
-    border: 1px solid #8250df;
-    border-radius: 4px;
-    background: #fbefff;
-    color: #6639ba;
+    border: 1px solid var(--plum-line);
+    border-radius: 0.5rem;
+    background: var(--plum-bg);
+    color: var(--plum);
     font-weight: 600;
 }
 
@@ -27,12 +27,4 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-}
-
-.muted {
-    color: #57606a;
-}
-
-.error {
-    color: #cf222e;
 }

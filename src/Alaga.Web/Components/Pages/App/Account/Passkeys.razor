@@ -59,8 +59,10 @@ else
 {
     <form @formname="add-passkey" @onsubmit="AddAsync" method="post" class="add">
         <AntiforgeryToken />
-        <label for="passkey-name">@L["Name it, so you can tell it apart later"]</label>
-        <input id="passkey-name" name="PasskeyName" value="@PasskeyName" maxlength="@MaxNameLength" placeholder="@L["For example, Work laptop"]" />
+        <div class="field">
+            <label for="passkey-name">@L["Name it, so you can tell it apart later"]</label>
+            <input id="passkey-name" name="PasskeyName" value="@PasskeyName" maxlength="@MaxNameLength" placeholder="@L["For example, Work laptop"]" />
+        </div>
         <PasskeySubmit Operation="PasskeyOperation.Create" Name="Input">@L["Add a passkey"]</PasskeySubmit>
     </form>
 }

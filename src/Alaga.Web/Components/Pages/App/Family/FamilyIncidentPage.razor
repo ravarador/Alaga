@@ -54,8 +54,10 @@ else
             <h2>@L["Sign the report"]</h2>
             <p class="muted">@L["Signing says you have read this report. It doesn't say you agree with it: if something is wrong, tell the centre's director."]</p>
             <label class="check"><input type="checkbox" id="have-read" name="HaveRead" value="true" checked="@haveRead" /> @L["I have read this incident report"]</label>
-            <label for="signed-name">@L["Type your full name to sign"]</label>
-            <input id="signed-name" name="SignedName" value="@typedName" maxlength="@Alaga.Data.Entities.Incident.MaxNameLength" autocomplete="name" />
+            <div class="field">
+                <label for="signed-name">@L["Type your full name to sign"]</label>
+                <input id="signed-name" name="SignedName" value="@typedName" maxlength="@Alaga.Data.Entities.Incident.MaxNameLength" autocomplete="name" />
+            </div>
             @if (problem is not null)
             {
                 <p class="error" role="alert" data-testid="sign-problem">@problem</p>

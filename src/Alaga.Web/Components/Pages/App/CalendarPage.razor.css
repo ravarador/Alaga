@@ -1,126 +1,15 @@
-/* Gaps in the plan, task 7: a centre's calendar. */
-.controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 0.75rem;
-    align-items: center;
-    margin: 0.75rem 0;
-}
-
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
-p.optional {
-    max-width: 44rem;
-}
-
-.notice,
-.error {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 44rem;
-    box-sizing: border-box;
-    overflow-wrap: anywhere;
-}
-
-.error {
-    background: #ffebe9;
-    color: #a40e26;
-}
-
-.to-tell {
+/* What families haven't heard of yet: a box to tick for each. */
+.tell ul {
     display: grid;
-    gap: 0.5rem;
-    max-width: 44rem;
-    box-sizing: border-box;
-    margin: 1rem 0;
-    padding: 0.75rem 1rem;
-    border: 1px solid #bf8700;
-    border-radius: 8px;
-    background: #fff8c5;
-}
-
-.to-tell h2 {
-    margin: 0;
-    font-size: 1.15rem;
-}
-
-.to-tell ul,
-.holidays {
-    list-style: none;
-    margin: 0;
     padding: 0;
-    display: grid;
-    gap: 0.4rem;
-}
-
-.to-tell > label {
-    font-weight: 600;
-}
-
-.to-tell textarea {
-    width: 100%;
-    box-sizing: border-box;
-    font: inherit;
-    padding: 0.4rem 0.5rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
-}
-
-.to-tell p {
-    margin: 0;
+    list-style: none;
 }
 
 .before {
     display: block;
 }
 
-.check {
-    display: flex;
-    gap: 0.5rem;
-    align-items: baseline;
-    overflow-wrap: anywhere;
-}
-
-.cards {
-    list-style: none;
+.choices {
     padding: 0;
-    margin: 0.5rem 0 1rem;
-    display: grid;
-    gap: 0.5rem;
-    max-width: 44rem;
-}
-
-.card {
-    display: grid;
-    gap: 0.25rem;
-    border: 1px solid #d0d7de;
-    border-left-width: 4px;
-    border-radius: 8px;
-    padding: 0.5rem 0.75rem;
-    background: #fff;
-    overflow-wrap: anywhere;
-}
-
-/* The words say it too. */
-.card.closed {
-    border-left-color: #a40e26;
-}
-
-.card.early {
-    border-left-color: #bf8700;
-}
-
-.holidays {
-    margin: 0.5rem 0;
-}
-
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.25rem;
+    list-style: none;
 }

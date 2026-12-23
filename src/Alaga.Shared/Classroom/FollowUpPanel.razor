@@ -44,50 +44,64 @@
     {
         @if (chosen == AttendanceNoticeKind.Away)
         {
-            <label for="@Id("reason")">@Words.Of("Why")</label>
-            <select id="@Id("reason")" @bind="reason" disabled="@busy">
-                <option value="">@Words.Of("Choose a reason")</option>
-                @foreach (var option in Enum.GetValues<AwayReason>())
-                {
-                    <option value="@option">@NoticeWords.Reason(option)</option>
-                }
-            </select>
-            <label for="@Id("until")">@Words.Of("Last day away")</label>
-            <input id="@Id("until")" type="date" @bind="lastDay" min="@State.Day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" disabled="@busy" />
+            <div class="field">
+                <label for="@Id("reason")">@Words.Of("Why")</label>
+                <select id="@Id("reason")" @bind="reason" disabled="@busy">
+                    <option value="">@Words.Of("Choose a reason")</option>
+                    @foreach (var option in Enum.GetValues<AwayReason>())
+                    {
+                        <option value="@option">@NoticeWords.Reason(option)</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="@Id("until")">@Words.Of("Last day away")</label>
+                <input id="@Id("until")" type="date" @bind="lastDay" min="@State.Day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" disabled="@busy" />
+            </div>
         }
         else
         {
-            <label for="@Id("time")">@TimeLabel(chosen)</label>
-            <input id="@Id("time")" type="time" value="@at" @onchange="e => at = e.Value?.ToString()" disabled="@busy" />
+            <div class="field">
+                <label for="@Id("time")">@TimeLabel(chosen)</label>
+                <input id="@Id("time")" type="time" value="@at" @onchange="e => at = e.Value?.ToString()" disabled="@busy" />
+            </div>
         }
 
         @if (chosen != AttendanceNoticeKind.NoAnswer)
         {
-            <label for="@Id("who")">@Words.Of("Who said so")</label>
-            <select id="@Id("who")" @bind="who" disabled="@busy">
-                <option value="">@Words.Of("Choose a person")</option>
-                @foreach (var person in People)
-                {
-                    <option value="@person.Name">@person.Name (@person.Relationship)</option>
-                }
-                <option value="@SomeoneElse">@Words.Of("Someone else")</option>
-            </select>
+            <div class="field">
+                <label for="@Id("who")">@Words.Of("Who said so")</label>
+                <select id="@Id("who")" @bind="who" disabled="@busy">
+                    <option value="">@Words.Of("Choose a person")</option>
+                    @foreach (var person in People)
+                    {
+                        <option value="@person.Name">@person.Name (@person.Relationship)</option>
+                    }
+                    <option value="@SomeoneElse">@Words.Of("Someone else")</option>
+                </select>
+            </div>
             @if (who == SomeoneElse)
             {
-                <label for="@Id("other")">@Words.Of("Their full name")</label>
-                <input id="@Id("other")" @bind="other" maxlength="@AttendanceNoticeRules.MaxNameLength" disabled="@busy" />
+                <div class="field">
+                    <label for="@Id("other")">@Words.Of("Their full name")</label>
+                    <input id="@Id("other")" @bind="other" maxlength="@AttendanceNoticeRules.MaxNameLength" disabled="@busy" />
+                </div>
             }
-            <label for="@Id("how")">@Words.Of("How they told you")</label>
-            <select id="@Id("how")" @bind="how" disabled="@busy">
-                @foreach (var option in Enum.GetValues<HeardBy>().Where(h => h != HeardBy.FamilyPage))
-                {
-                    <option value="@option">@NoticeWords.How(option)</option>
-                }
-            </select>
+            <div class="field">
+                <label for="@Id("how")">@Words.Of("How they told you")</label>
+                <select id="@Id("how")" @bind="how" disabled="@busy">
+                    @foreach (var option in Enum.GetValues<HeardBy>().Where(h => h != HeardBy.FamilyPage))
+                    {
+                        <option value="@option">@NoticeWords.How(option)</option>
+                    }
+                </select>
+            </div>
         }
 
-        <label for="@Id("note")">@Words.Of("Anything else, for staff only (optional)")</label>
-        <input id="@Id("note")" @bind="note" maxlength="@AttendanceNoticeRules.MaxNoteLength" disabled="@busy" />
+        <div class="field">
+            <label for="@Id("note")">@Words.Of("Anything else, for staff only (optional)")</label>
+            <input id="@Id("note")" @bind="note" maxlength="@AttendanceNoticeRules.MaxNoteLength" disabled="@busy" />
+        </div>
     }
 
     @if (problem is not null)

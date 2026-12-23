@@ -34,18 +34,24 @@ else
     <div class="inspection-controls" data-testid="inspection-controls">
         @if (centres.Count > 1)
         {
-            <label for="inspection-centre">@L["Centre"]</label>
-            <select id="inspection-centre" value="@centreId" @onchange="e => ChooseCentreAsync(e.Value?.ToString())" disabled="@busy">
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </select>
+            <div class="field">
+                <label for="inspection-centre">@L["Centre"]</label>
+                <select id="inspection-centre" value="@centreId" @onchange="e => ChooseCentreAsync(e.Value?.ToString())" disabled="@busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
         }
-        <label for="inspection-from">@L["From"]</label>
-        <input id="inspection-from" type="date" value="@Iso(from)" @onchange="e => from = ParseDay(e.Value)" disabled="@busy" />
-        <label for="inspection-to">@L["To"]</label>
-        <input id="inspection-to" type="date" value="@Iso(to)" @onchange="e => to = ParseDay(e.Value)" disabled="@busy" />
+        <div class="field">
+            <label for="inspection-from">@L["From"]</label>
+            <input id="inspection-from" type="date" value="@Iso(from)" @onchange="e => from = ParseDay(e.Value)" disabled="@busy" />
+        </div>
+        <div class="field">
+            <label for="inspection-to">@L["To"]</label>
+            <input id="inspection-to" type="date" value="@Iso(to)" @onchange="e => to = ParseDay(e.Value)" disabled="@busy" />
+        </div>
         <button type="button" @onclick="LoadAsync" disabled="@busy">@L["Show"]</button>
     </div>
     @if (problem is not null)
@@ -374,15 +380,19 @@ else
         else
         {
             <div class="inspection-controls">
-                <label for="inspection-pack-room">@L["Room"]</label>
-                <select id="inspection-pack-room" value="@packRoomId" @onchange="e => packRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null">
-                    @foreach (var room in rooms)
-                    {
-                        <option value="@room.Id">@room.Name</option>
-                    }
-                </select>
-                <label for="inspection-pack-month">@L["Month"]</label>
-                <input id="inspection-pack-month" type="month" value="@packMonth" @onchange="e => packMonth = e.Value?.ToString()" />
+                <div class="field">
+                    <label for="inspection-pack-room">@L["Room"]</label>
+                    <select id="inspection-pack-room" value="@packRoomId" @onchange="e => packRoomId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null">
+                        @foreach (var room in rooms)
+                        {
+                            <option value="@room.Id">@room.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="inspection-pack-month">@L["Month"]</label>
+                    <input id="inspection-pack-month" type="month" value="@packMonth" @onchange="e => packMonth = e.Value?.ToString()" />
+                </div>
                 @if (PackLink() is { } link)
                 {
                     <a href="@link" download data-testid="inspection-pack-download">@L["Download the room's records (PDF)"]</a>

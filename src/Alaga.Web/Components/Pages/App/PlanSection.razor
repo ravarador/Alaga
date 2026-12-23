@@ -13,14 +13,14 @@
         @if (shown.Current is { } plan)
         {
             <p><strong>@IndividualPlanWords.For(plan.Content)</strong></p>
-            <p class="@(IsInOrder(plan, shown.Today) ? "" : "to-do")" data-testid="child-plan-standing">@PlanText.InShort(plan, shown.Today)</p>
+            <p class="@(IsInOrder(plan, shown.Today) ? "" : "to-check")" data-testid="child-plan-standing">@PlanText.InShort(plan, shown.Today)</p>
             <p><a href="@IndividualPlanService.PathOf(shown.ChildId)" data-testid="child-plan-link">@L["Open the plan"]</a></p>
         }
         else
         {
             @if (shown.Need == PlanNeed.Yes)
             {
-                <p class="missing" role="note" data-testid="child-plan-missing">@L["{0} has a severe health alert and no plan yet.", shown.ChildName] @ProvinceTexts.IndividualPlans(shown.Province)</p>
+                <p class="error" role="note" data-testid="child-plan-missing">@L["{0} has a severe health alert and no plan yet.", shown.ChildName] @ProvinceTexts.IndividualPlans(shown.Province)</p>
             }
             else
             {

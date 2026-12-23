@@ -12,7 +12,7 @@
 <PageTitle>@L["People"] · @Product.Name</PageTitle>
 <h1>@L["People"]</h1>
 
-<section class="invite">
+<section class="card">
     <h2>@L["Invite someone"]</h2>
     <p>@L["They get an email with a link to choose a password. The link works for {0}.", Words.Of(InvitationTokenProviderOptions.LifespanText)]</p>
 
@@ -27,43 +27,53 @@
 
     <EditForm Model="Input" OnValidSubmit="InviteAsync" FormName="invite" novalidate>
         <DataAnnotationsValidator />
-        <label for="invite-name">@L["Name"]</label>
-        <InputText id="invite-name" @bind-Value="Input.Name" autocomplete="off" />
-        <ValidationMessage For="() => Input.Name" />
+        <div class="field">
+            <label for="invite-name">@L["Name"]</label>
+            <InputText id="invite-name" @bind-Value="Input.Name" autocomplete="off" />
+            <ValidationMessage For="() => Input.Name" />
+        </div>
 
-        <label for="invite-email">@L["Email"]</label>
-        <InputText id="invite-email" type="email" @bind-Value="Input.Email" autocomplete="off" />
-        <ValidationMessage For="() => Input.Email" />
+        <div class="field">
+            <label for="invite-email">@L["Email"]</label>
+            <InputText id="invite-email" type="email" @bind-Value="Input.Email" autocomplete="off" />
+            <ValidationMessage For="() => Input.Email" />
+        </div>
 
-        <label for="invite-role">@L["Role"]</label>
-        <InputSelect id="invite-role" @bind-Value="Input.Role">
-            @foreach (var role in roles)
-            {
-                <option value="@role">@RoleNames.Of(role)</option>
-            }
-        </InputSelect>
+        <div class="field">
+            <label for="invite-role">@L["Role"]</label>
+            <InputSelect id="invite-role" @bind-Value="Input.Role">
+                @foreach (var role in roles)
+                {
+                    <option value="@role">@RoleNames.Of(role)</option>
+                }
+            </InputSelect>
+        </div>
 
         @if (Input.Role == Role.RegionalManager)
         {
             @* Milestone 4.3, task 1: a regional manager looks after several centres, and sees only those. *@
-            <fieldset class="centres" data-testid="invite-centres">
+            <fieldset data-testid="invite-centres">
                 <legend>@L["Centres"]</legend>
-                @foreach (var centre in centres)
-                {
-                    <label class="centre"><input type="checkbox" checked="@regionCentres.Contains(centre.Id)" @onchange="e => ToggleCentre(centre.Id, e)" /> @centre.Name</label>
-                }
+                <div class="choices">
+                    @foreach (var centre in centres)
+                    {
+                        <label class="check"><input type="checkbox" checked="@regionCentres.Contains(centre.Id)" @onchange="e => ToggleCentre(centre.Id, e)" /> @centre.Name</label>
+                    }
+                </div>
             </fieldset>
         }
         else if (!InvitationRules.OrganisationWide.Contains(Input.Role))
         {
-            <label for="invite-centre">@L["Centre"]</label>
-            <InputSelect id="invite-centre" @bind-Value="Input.CentreId">
-                <option value="">@L["Choose a centre"]</option>
-                @foreach (var centre in centres)
-                {
-                    <option value="@centre.Id">@centre.Name</option>
-                }
-            </InputSelect>
+            <div class="field">
+                <label for="invite-centre">@L["Centre"]</label>
+                <InputSelect id="invite-centre" @bind-Value="Input.CentreId">
+                    <option value="">@L["Choose a centre"]</option>
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </InputSelect>
+            </div>
         }
 
         <button type="submit" disabled="@busy">@L["Send invitation"]</button>

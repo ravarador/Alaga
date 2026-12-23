@@ -14,10 +14,10 @@
 .concerns li {
     display: grid;
     gap: 0.5rem;
-    padding: 0.7rem 0.9rem;
-    border: 1px solid #d0d7de;
-    border-left: 4px solid #0f5e5a;
-    border-radius: 8px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--brand);
+    border-radius: var(--round);
     overflow-wrap: anywhere;
 }
 
@@ -31,25 +31,19 @@
 
 .standing.answered {
     font-weight: 600;
-    color: #0f5e5a;
+    color: var(--brand-d);
 }
 
 .line {
     display: grid;
     gap: 0.25rem;
     padding: 0.5rem 0.75rem;
-    border-left: 3px solid #d0d7de;
+    border-left: 3px solid var(--line);
 }
 
 .line.from-centre {
-    border-left-color: #0f5e5a;
-    background: #f1f8f7;
-}
-
-summary {
-    cursor: pointer;
-    font-weight: 600;
-    color: #0f5e5a;
+    border-left-color: var(--brand);
+    background: var(--brand-bg);
 }
 
 details[open] summary {
@@ -90,11 +84,6 @@ fieldset {
     border: 0;
 }
 
-legend {
-    margin-bottom: 0.3rem;
-    padding: 0;
-}
-
 .write .radio {
     display: flex;
     align-items: center;
@@ -108,51 +97,15 @@ legend {
     flex: none;
 }
 
-select,
-textarea {
-    font: inherit;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
-    min-width: 0;
-    background: #fff;
-}
-
 button {
     justify-self: start;
-    font: inherit;
-    font-weight: 600;
-    padding: 0.55rem 1rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-.muted {
-    color: #59636e;
 }
 
 .at-risk {
     margin: 1rem 0;
-    padding: 0.6rem 0.8rem;
-    border-left: 4px solid #bf8700;
-    background: #fff8e5;
+    padding: 0.8rem 1rem;
+    border-radius: var(--round-note);
+    background: var(--warn-bg);
     max-width: 36rem;
     box-sizing: border-box;
-}
-
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 36rem;
-}
-
-.error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
 }

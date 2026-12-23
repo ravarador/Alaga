@@ -27,13 +27,15 @@ else
     {
         <div class="controls">
             <span class="pair">
-                <label for="charges-centre">@L["Centre"]</label>
-                <select id="charges-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
-                    @foreach (var centre in centres)
-                    {
-                        <option value="@centre.Id">@centre.Name</option>
-                    }
-                </select>
+                <div class="field">
+                    <label for="charges-centre">@L["Centre"]</label>
+                    <select id="charges-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                        @foreach (var centre in centres)
+                        {
+                            <option value="@centre.Id">@centre.Name</option>
+                        }
+                    </select>
+                </div>
             </span>
         </div>
     }
@@ -48,49 +50,59 @@ else
         <fieldset data-testid="charge-form">
             <legend>@L["Add a charge or a credit"]</legend>
             <div class="fields">
-                <label for="charge-for">@L["For"]</label>
-                <select id="charge-for" value="@What" @onchange="ChooseWhat" disabled="@Busy">
-                    <option value="">@L["Choose"]</option>
-                    @if (shown.Services.Count > 0)
-                    {
-                        <optgroup label="@L["Optional services"]">
-                            @foreach (var service in shown.Services)
+                <div class="field">
+                    <label for="charge-for">@L["For"]</label>
+                    <select id="charge-for" value="@What" @onchange="ChooseWhat" disabled="@Busy">
+                        <option value="">@L["Choose"]</option>
+                        @if (shown.Services.Count > 0)
+                        {
+                            <optgroup label="@L["Optional services"]">
+                                @foreach (var service in shown.Services)
+                                {
+                                    <option value="@service.Id">@ServiceText(service)</option>
+                                }
+                            </optgroup>
+                        }
+                        <optgroup label="@L["Other charges"]">
+                            @foreach (var other in ChargeKinds.Others)
                             {
-                                <option value="@service.Id">@ServiceText(service)</option>
+                                <option value="@other">@ChargeKinds.Describe(other)</option>
                             }
                         </optgroup>
-                    }
-                    <optgroup label="@L["Other charges"]">
-                        @foreach (var other in ChargeKinds.Others)
-                        {
-                            <option value="@other">@ChargeKinds.Describe(other)</option>
-                        }
-                    </optgroup>
-                </select>
+                    </select>
+                </div>
 
-                <label for="charge-on">@L["Day it is for"]</label>
-                <input id="charge-on" type="date" value="@DayText(on)" @onchange="ChooseDayAsync" disabled="@Busy" />
+                <div class="field">
+                    <label for="charge-on">@L["Day it is for"]</label>
+                    <input id="charge-on" type="date" value="@DayText(on)" @onchange="ChooseDayAsync" disabled="@Busy" />
+                </div>
 
                 @if (kind is not (null or ChargeKind.Service))
                 {
-                    <label for="charge-amount">@(kind == ChargeKind.Credit ? L["Dollars to give back"] : L["Dollars"])</label>
-                    <input id="charge-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@Busy" />
+                    <div class="field">
+                        <label for="charge-amount">@(kind == ChargeKind.Credit ? L["Dollars to give back"] : L["Dollars"])</label>
+                        <input id="charge-amount" type="number" min="0" step="0.01" inputmode="decimal" value="@Money.Field(amount)" @onchange="e => amount = Money.Parse(e.Value)" disabled="@Busy" />
+                    </div>
                 }
 
-                <label for="charge-note">
-                    @L["What the invoice says about it"]
-                    @if (kind != ChargeKind.Credit)
-                    {
-                        @(" ")
-                        <span class="optional">@L["(optional)"]</span>
-                    }
-                </label>
-                <input id="charge-note" type="text" maxlength="@ChildCharge.MaxNoteLength" value="@note" @onchange="e => note = e.Value?.ToString()" disabled="@Busy" />
+                <div class="field">
+                    <label for="charge-note">
+                        @L["What the invoice says about it"]
+                        @if (kind != ChargeKind.Credit)
+                        {
+                            @(" ")
+                            <span class="optional">@L["(optional)"]</span>
+                        }
+                    </label>
+                    <input id="charge-note" type="text" maxlength="@ChildCharge.MaxNoteLength" value="@note" @onchange="e => note = e.Value?.ToString()" disabled="@Busy" />
+                </div>
 
                 @if (kind == ChargeKind.Service)
                 {
-                    <label for="charge-agreed-on">@L["Day they agreed"]</label>
-                    <input id="charge-agreed-on" type="date" value="@DayText(agreedOn)" @onchange="e => agreedOn = ParseDay(e.Value)" disabled="@Busy" />
+                    <div class="field">
+                        <label for="charge-agreed-on">@L["Day they agreed"]</label>
+                        <input id="charge-agreed-on" type="date" value="@DayText(agreedOn)" @onchange="e => agreedOn = ParseDay(e.Value)" disabled="@Busy" />
+                    </div>
                 }
             </div>
 

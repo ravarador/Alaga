@@ -11,7 +11,7 @@ dl {
 }
 
 dt {
-    color: #59636e;
+    color: var(--sub);
 }
 
 dd {
@@ -29,14 +29,6 @@ dd {
     overflow-wrap: anywhere;
 }
 
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #fff8c5;
-    max-width: 36rem;
-    box-sizing: border-box;
-}
-
 .late {
-    color: #a40e26;
+    color: var(--bad);
 }

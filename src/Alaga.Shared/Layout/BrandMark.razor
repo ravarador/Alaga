@@ -1,0 +1,9 @@
+@* Alaga's mark, as on the website: an open ring on teal. The product's name stands beside it, so a screen reader skips it. *@
+<svg viewBox="0 0 26 26" width="@Size" height="@Size" aria-hidden="true">
+    <rect width="26" height="26" rx="7" fill="var(--brand)" />
+    <path d="M19.5 13a6.5 6.5 0 1 1-6.5-6.5" fill="none" stroke="#fff" stroke-width="3" />
+</svg>
+
+@code {
+    [Parameter] public int Size { get; set; } = 28;
+}

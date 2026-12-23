@@ -14,14 +14,10 @@
     display: grid;
     gap: 0.15rem;
     padding: 0.6rem 0;
-    border-top: 1px solid #d0d7de;
+    border-top: 1px solid var(--line);
     overflow-wrap: anywhere;
 }
 
 .note {
     white-space: pre-line;
-}
-
-.muted {
-    color: #59636e;
 }

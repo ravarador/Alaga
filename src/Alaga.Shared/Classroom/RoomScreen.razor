@@ -202,14 +202,16 @@ else
         @if (others.Count > 0)
         {
             <div class="sign-in">
-                <label for="staff-sign-in">@Words.Of("Staff member")</label>
-                <select id="staff-sign-in" @bind="staffToSignIn">
-                    <option value="">@Words.Of("Choose a person")</option>
-                    @foreach (var member in others)
-                    {
-                        <option value="@member.Id">@member.Name@(state.RoomOf(member.Id) is { } elsewhere ? " " + Words.Of("(in {0})", state.Room(elsewhere)?.Name) : "")</option>
-                    }
-                </select>
+                <div class="field">
+                    <label for="staff-sign-in">@Words.Of("Staff member")</label>
+                    <select id="staff-sign-in" @bind="staffToSignIn">
+                        <option value="">@Words.Of("Choose a person")</option>
+                        @foreach (var member in others)
+                        {
+                            <option value="@member.Id">@member.Name@(state.RoomOf(member.Id) is { } elsewhere ? " " + Words.Of("(in {0})", state.Room(elsewhere)?.Name) : "")</option>
+                        }
+                    </select>
+                </div>
                 <button type="button" @onclick="() => SignIn(room)">@Words.Of("Sign in to {0}", room.Name)</button>
             </div>
         }
@@ -243,19 +245,23 @@ else
             <div class="@(planFor is null ? "group-actions" : "group-actions still")" data-testid="group-actions">
                 <span data-testid="selected-count">@Words.Of("{0} selected", selected.Count)</span>
                 <button type="button" disabled="@(selected.Count == 0)" @onclick="() => CheckInSelected(room)">@Words.Of("Check in selected")</button>
-                <label for="absent-reason">@Words.Of("Reason for absence (optional)")</label>
-                <input id="absent-reason" @bind="absentReason" maxlength="200" />
+                <div class="field">
+                    <label for="absent-reason">@Words.Of("Reason for absence (optional)")</label>
+                    <input id="absent-reason" @bind="absentReason" maxlength="200" />
+                </div>
                 <button type="button" class="secondary" disabled="@(selected.Count == 0)" @onclick="MarkSelectedAbsent">@Words.Of("Mark selected absent")</button>
                 @if (state.Day.Rooms.Count > 1)
                 {
-                    <label for="move-to">@Words.Of("Move to")</label>
-                    <select id="move-to" @bind="moveTo">
-                        <option value="">@Words.Of("Choose a room")</option>
-                        @foreach (var target in state.Day.Rooms.Where(r => r.Id != room.Id))
-                        {
-                            <option value="@target.Id">@target.Name</option>
-                        }
-                    </select>
+                    <div class="field">
+                        <label for="move-to">@Words.Of("Move to")</label>
+                        <select id="move-to" @bind="moveTo">
+                            <option value="">@Words.Of("Choose a room")</option>
+                            @foreach (var target in state.Day.Rooms.Where(r => r.Id != room.Id))
+                            {
+                                <option value="@target.Id">@target.Name</option>
+                            }
+                        </select>
+                    </div>
                     <button type="button" class="secondary" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">@Words.Of("Move selected")</button>
                 }
                 @if (rows.Any(r => r.Child.MayLeaveFor(LeavingFor.School) is not null))

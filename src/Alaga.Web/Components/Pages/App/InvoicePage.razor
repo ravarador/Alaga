@@ -18,7 +18,7 @@
 else if (shown is null)
 {
     <h1>@L["Invoice"]</h1>
-    <p><a href="/app/billing/invoices">@L["← Invoices"]</a></p>
+    <p class="back"><a href="/app/billing/invoices">@L["← Invoices"]</a></p>
     <p data-testid="invoice-none">@L["This invoice isn't one of a centre whose families you bill."]</p>
 }
 else
@@ -118,8 +118,10 @@ else
                 }
             </p>
             <div class="controls">
-                <label for="cancel-reason">@L["Why"]</label>
-                <input id="cancel-reason" type="text" maxlength="@Invoice.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" aria-describedby="cancel-hint" disabled="@busy" />
+                <div class="field">
+                    <label for="cancel-reason">@L["Why"]</label>
+                    <input id="cancel-reason" type="text" maxlength="@Invoice.MaxReasonLength" value="@reason" @onchange="e => reason = e.Value?.ToString()" aria-describedby="cancel-hint" disabled="@busy" />
+                </div>
                 <button type="button" class="danger" @onclick="CancelAsync" disabled="@busy">@L["Cancel invoice {0}", invoice.Number]</button>
             </div>
             <p class="optional" id="cancel-hint">@L["For your records: the family doesn't see it."]</p>

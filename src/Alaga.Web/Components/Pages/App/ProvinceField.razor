@@ -2,17 +2,19 @@
 
 @* The province a centre is in, which sets its rules, inside a form (Alberta plan, task 2). *@
 
-<label for="@Id">@L["Province"]</label>
-<select id="@Id" value="@Province" @onchange="e => ProvinceChanged.InvokeAsync((string?)e.Value ?? string.Empty)">
-    @if (string.IsNullOrEmpty(Province))
-    {
-        <option value="">@L["Choose…"]</option>
-    }
-    @foreach (var choice in Choices)
-    {
-        <option value="@choice">@Provinces.Name(choice)</option>
-    }
-</select>
+<div class="field">
+    <label for="@Id">@L["Province"]</label>
+    <select id="@Id" value="@Province" @onchange="e => ProvinceChanged.InvokeAsync((string?)e.Value ?? string.Empty)">
+        @if (string.IsNullOrEmpty(Province))
+        {
+            <option value="">@L["Choose…"]</option>
+        }
+        @foreach (var choice in Choices)
+        {
+            <option value="@choice">@Provinces.Name(choice)</option>
+        }
+    </select>
+</div>
 
 @code {
     [Parameter, EditorRequired] public string Id { get; set; } = "";

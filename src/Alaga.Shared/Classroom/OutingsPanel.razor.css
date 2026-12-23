@@ -1,9 +1,9 @@
 .outings {
-    border: 2px solid #0f5e5a;
-    border-radius: 0.5rem;
-    padding: 0.75rem 1rem;
+    border: 2px solid var(--brand);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     margin: 0.75rem 0;
-    background: #fff;
+    background: var(--panel);
 }
 
 .outings h3 {
@@ -12,7 +12,7 @@
 
 .as-of,
 .muted {
-    color: #57606a;
+    color: var(--sub);
 }
 
 .as-of,
@@ -27,22 +27,13 @@
 article {
     margin-top: 0.75rem;
     padding: 0.75rem 0;
-    border-top: 1px solid #d0d7de;
-}
-
-h4 {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.75rem;
-    margin: 0 0 0.5rem;
-    font-size: 1.15rem;
+    border-top: 1px solid var(--line);
 }
 
 .today {
     padding: 0.1rem 0.6rem;
     border-radius: 1rem;
-    background: #0f5e5a;
+    background: var(--brand);
     color: #fff;
     font-size: 0.95rem;
 }
@@ -50,12 +41,12 @@ h4 {
 h5 {
     margin: 0.5rem 0 0.25rem;
     font-size: 1rem;
-    color: #1a7f37;
+    color: var(--ok);
 }
 
 h5.stays,
 h5.takes {
-    color: #82071e;
+    color: var(--bad);
 }
 
 .plans {
@@ -88,7 +79,6 @@ details {
 }
 
 summary {
-    cursor: pointer;
     padding: 0.4rem 0;
 }
 
@@ -101,7 +91,7 @@ dl {
 
 dt {
     font-weight: 600;
-    color: #57606a;
+    color: var(--sub);
 }
 
 dd {
@@ -120,8 +110,5 @@ dd {
 }
 
 button {
-    min-height: 2.75rem;
     margin-top: 0.5rem;
-    padding: 0.4rem 1rem;
-    font-size: 1rem;
 }

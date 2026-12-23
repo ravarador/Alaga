@@ -28,8 +28,10 @@
             }
         </ol>
     }
-    <label for="@($"reply-{Child.Id:N}")">@Words.Of("Reply to {0}'s family", Child.Name)</label>
-    <textarea id="@($"reply-{Child.Id:N}")" rows="3" maxlength="@MaxLength" @bind="reply" @bind:event="oninput" disabled="@sending"></textarea>
+    <div class="field">
+        <label for="@($"reply-{Child.Id:N}")">@Words.Of("Reply to {0}'s family", Child.Name)</label>
+        <textarea id="@($"reply-{Child.Id:N}")" rows="3" maxlength="@MaxLength" @bind="reply" @bind:event="oninput" disabled="@sending"></textarea>
+    </div>
     @if (problem is not null)
     {
         <p class="error" role="alert" data-testid="message-problem">@problem</p>

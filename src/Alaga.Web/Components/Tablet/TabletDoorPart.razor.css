@@ -6,8 +6,8 @@ tablet-door {
     max-width: 34rem;
     margin: 0 auto;
     padding: 1rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
+    border-radius: var(--round-note);
+    background: var(--bad-bg);
+    color: var(--bad);
     font-size: 1.2rem;
 }

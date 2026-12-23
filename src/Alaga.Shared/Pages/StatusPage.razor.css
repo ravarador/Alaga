@@ -3,17 +3,12 @@
     margin: 0 auto;
     padding: 2rem 1rem;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: #1f2328;
-}
-
-h1 {
-    margin: 0 0 0.25rem;
-    font-size: 1.75rem;
+    color: var(--ink);
 }
 
 .build {
     margin: 0 0 2rem;
-    color: #59636e;
+    color: var(--sub);
 }
 
 .back {
@@ -21,7 +16,7 @@ h1 {
 }
 
 .back a {
-    color: #0f5e5a;
+    color: var(--brand-d);
 }
 
 dl {
@@ -45,13 +40,13 @@ dd {
 }
 
 .state-ok {
-    color: #1a7f37;
+    color: var(--ok);
 }
 
 .state-bad {
-    color: #cf222e;
+    color: var(--bad);
 }
 
 .detail {
-    color: #59636e;
+    color: var(--sub);
 }

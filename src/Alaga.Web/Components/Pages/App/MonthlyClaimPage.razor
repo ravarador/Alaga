@@ -12,7 +12,7 @@
 
 <PageTitle>@L["Monthly claim"] · @Product.Name</PageTitle>
 <h1>@L["Monthly claim"]</h1>
-<p><a href="/app/billing">@L["← Billing"]</a></p>
+<p class="back"><a href="/app/billing">@L["← Billing"]</a></p>
 <p class="optional">
     @L["The hours and wages to type into Alberta's Child Care Licensing Portal, for the Affordability Grant and the wage top-up. Alaga works them out from the check-ins and the time clock. It doesn't send the claim."]
 </p>
@@ -30,21 +30,25 @@ else
     <div class="claim-controls">
         @if (centres.Count > 1)
         {
-            <label for="claim-centre">@L["Centre"]</label>
-            <select id="claim-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
-                @foreach (var centre in centres)
+            <div class="field">
+                <label for="claim-centre">@L["Centre"]</label>
+                <select id="claim-centre" value="@centreId" @onchange="ChooseCentreAsync" disabled="@Busy">
+                    @foreach (var centre in centres)
+                    {
+                        <option value="@centre.Id">@centre.Name</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="field">
+            <label for="claim-month">@L["Month"]</label>
+            <select id="claim-month" value="@MonthText(month)" @onchange="ChooseMonthAsync" disabled="@Busy">
+                @foreach (var option in months)
                 {
-                    <option value="@centre.Id">@centre.Name</option>
+                    <option value="@MonthText(option)">@ClaimCalendar.Name(option)</option>
                 }
             </select>
-        }
-        <label for="claim-month">@L["Month"]</label>
-        <select id="claim-month" value="@MonthText(month)" @onchange="ChooseMonthAsync" disabled="@Busy">
-            @foreach (var option in months)
-            {
-                <option value="@MonthText(option)">@ClaimCalendar.Name(option)</option>
-            }
-        </select>
+        </div>
     </div>
 
     @if (sheet is not null)
@@ -289,10 +293,14 @@ else
                 <h3 id="claim-sent-heading">@(sheet.Sent.Count == 0 ? L["When you've sent it"] : L["If you send an adjustment"])</h3>
                 <p class="optional">@L["Alaga keeps the hours and wages as they are at that moment, and tells you if one of them changes afterwards."]</p>
                 <div class="claim-controls">
-                    <label for="claim-sent-on">@L["Day it was sent"]</label>
-                    <input id="claim-sent-on" type="date" value="@DayText(sentOn)" @onchange="e => sentOn = ParseDay(e.Value)" disabled="@Busy" />
-                    <label for="claim-reference">@L["Confirmation number"] <span class="optional">@L["(optional)"]</span></label>
-                    <input id="claim-reference" type="text" maxlength="@Alaga.Data.Entities.MonthlyClaim.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@Busy" />
+                    <div class="field">
+                        <label for="claim-sent-on">@L["Day it was sent"]</label>
+                        <input id="claim-sent-on" type="date" value="@DayText(sentOn)" @onchange="e => sentOn = ParseDay(e.Value)" disabled="@Busy" />
+                    </div>
+                    <div class="field">
+                        <label for="claim-reference">@L["Confirmation number"] <span class="optional">@L["(optional)"]</span></label>
+                        <input id="claim-reference" type="text" maxlength="@Alaga.Data.Entities.MonthlyClaim.MaxReferenceLength" value="@reference" @onchange="e => reference = e.Value?.ToString()" disabled="@Busy" />
+                    </div>
                     <button type="button" @onclick="MarkSentAsync" disabled="@Busy">@(sheet.Sent.Count == 0 ? L["Mark as sent"] : L["Mark the adjustment as sent"])</button>
                 </div>
                 @if (sentProblems.Count > 0)

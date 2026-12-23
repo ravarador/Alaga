@@ -12,15 +12,15 @@
 }
 
 .medication {
-    padding: 0.7rem 0.9rem;
-    border: 1px solid #d0d7de;
-    border-left: 4px solid #0f5e5a;
-    border-radius: 8px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--brand);
+    border-radius: var(--round);
 }
 
 .medication.past {
-    border-left-color: #8c959f;
-    color: #59636e;
+    border-left-color: var(--line2);
+    color: var(--sub);
 }
 
 .heading {
@@ -35,7 +35,7 @@
     font-size: 0.9rem;
     padding: 0.05rem 0.5rem;
     border-radius: 999px;
-    background: #eaeef2;
+    background: var(--chip);
 }
 
 .details {
@@ -58,9 +58,9 @@
     display: grid;
     gap: 0.5rem;
     max-width: 30rem;
-    padding: 0.8rem 1rem;
-    border: 1px solid #d0d7de;
-    border-radius: 8px;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
 }
 
 .authorize h2 {
@@ -78,27 +78,11 @@ fieldset {
     margin: 0;
 }
 
-legend {
-    font-weight: 600;
-    margin-bottom: 0.3rem;
-}
-
 .times {
     display: grid;
     grid-template-columns: max-content 1fr;
     gap: 0.4rem 0.75rem;
     align-items: center;
-}
-
-.optional {
-    color: #59636e;
-    font-weight: normal;
-}
-
-.check {
-    display: flex;
-    gap: 0.5rem;
-    align-items: flex-start;
 }
 
 .check input {
@@ -107,41 +91,8 @@ legend {
     flex: none;
 }
 
-input:not([type=checkbox]), textarea {
-    font: inherit;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid #8c959f;
-    border-radius: 6px;
-}
-
 button {
     justify-self: start;
-    font: inherit;
-    font-weight: 600;
-    padding: 0.55rem 1rem;
-    border: 0;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-.muted {
-    color: #59636e;
-}
-
-.notice {
-    padding: 0.6rem 0.8rem;
-    border-radius: 6px;
-    background: #dafbe1;
-    max-width: 40rem;
-}
-
-.error {
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    background: #ffebe9;
-    color: #a40e26;
 }
 
 .doses-heading {

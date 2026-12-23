@@ -1,23 +1,6 @@
-.hint {
-    color: #59636e;
-}
-
-table {
-    border-collapse: collapse;
-    width: 100%;
-    margin-bottom: 1rem;
-}
-
-th, td {
-    text-align: left;
-    vertical-align: top;
-    padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid #d0d7de;
-}
-
 .when {
     white-space: nowrap;
-    color: #59636e;
+    color: var(--sub);
 }
 
 /* On a phone the time breaks over lines, so that what changed is in sight beside it. */
@@ -30,16 +13,5 @@ th, td {
 .details {
     margin: 0.25rem 0 0;
     padding-left: 1.1rem;
-    color: #59636e;
-}
-
-button.secondary {
-    font: inherit;
-    font-weight: 600;
-    padding: 0.45rem 0.9rem;
-    border-radius: 6px;
-    background: transparent;
-    color: #0f5e5a;
-    border: 1px solid #0f5e5a;
-    cursor: pointer;
+    color: var(--sub);
 }

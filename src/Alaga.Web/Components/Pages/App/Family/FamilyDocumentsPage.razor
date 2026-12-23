@@ -52,9 +52,11 @@
                         <input type="checkbox" name="Read" value="true" checked="@(posted == id && read)" />
                         @L["I have read the {0} of {1}.", document.Title, document.CentreName]
                     </label>
-                    <label for="@($"name-{id:N}")">@L["Type your full name to sign"]</label>
-                    <input id="@($"name-{id:N}")" name="SignedName" value="@(posted == id ? typedName : "")"
-                           maxlength="@Alaga.Data.Entities.DocumentAcknowledgement.MaxNameLength" autocomplete="name" />
+                    <div class="field">
+                        <label for="@($"name-{id:N}")">@L["Type your full name to sign"]</label>
+                        <input id="@($"name-{id:N}")" name="SignedName" value="@(posted == id ? typedName : "")"
+                               maxlength="@Alaga.Data.Entities.DocumentAcknowledgement.MaxNameLength" autocomplete="name" />
+                    </div>
                     @if (posted == id && problems.Count > 0)
                     {
                         <ul class="error" role="alert" data-testid="family-document-problems">

@@ -1,10 +1,10 @@
 .plan {
     flex-basis: 100%;
-    border: 2px solid #cf222e;
-    border-radius: 0.5rem;
-    padding: 0.75rem 1rem;
+    border: 2px solid var(--bad-line);
+    border-radius: var(--round);
+    padding: 0.9rem 1.1rem;
     margin: 0.5rem 0;
-    background: #fff;
+    background: var(--panel);
 }
 
 /* When the screen goes to it, it goes to the top, with as much of the plan below it as fits. */
@@ -23,7 +23,7 @@ dl {
 
 dt {
     font-weight: 600;
-    color: #57606a;
+    color: var(--sub);
 }
 
 dd {
@@ -62,48 +62,18 @@ dd {
     white-space: nowrap;
 }
 
-.warning {
-    margin: 0.25rem 0;
-    padding: 0.4rem 0.75rem;
-    border: 2px solid #d4a72c;
-    border-radius: 4px;
-    background: #fff8c5;
-    color: #6b4700;
-    font-weight: 600;
-}
-
 .warning.expired {
-    border-color: #cf222e;
-    background: #ffebe9;
-    color: #82071e;
-}
-
-button {
-    min-height: 2.75rem;
-    padding: 0.4rem 1rem;
-    font-size: 1rem;
+    border-color: var(--bad-line);
+    background: var(--bad-bg);
+    color: var(--bad);
 }
 
 .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
     margin-top: 0.75rem;
 }
 
 .read {
     margin: 0;
-    color: #1a7f37;
+    color: var(--ok);
     font-weight: 600;
-}
-
-.muted {
-    margin: 0;
-    color: #57606a;
-}
-
-.error {
-    margin: 0.5rem 0 0;
-    color: #cf222e;
 }

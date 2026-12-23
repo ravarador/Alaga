@@ -27,13 +27,15 @@
 }
 else
 {
-    <section class="setup-form">
+    <section class="card">
         <h2>@L["Name"]</h2>
         <EditForm Model="NameInput" OnValidSubmit="RenameOrganisationAsync" FormName="organisation-name" novalidate>
             <DataAnnotationsValidator />
-            <label for="organisation-name-input">@L["Organisation name"]</label>
-            <InputText id="organisation-name-input" @bind-Value="NameInput.Name" autocomplete="organization" />
-            <ValidationMessage For="() => NameInput.Name" />
+            <div class="field">
+                <label for="organisation-name-input">@L["Organisation name"]</label>
+                <InputText id="organisation-name-input" @bind-Value="NameInput.Name" autocomplete="organization" />
+                <ValidationMessage For="() => NameInput.Name" />
+            </div>
             <div class="actions"><button type="submit" disabled="@busy">@L["Save name"]</button></div>
         </EditForm>
     </section>
@@ -52,8 +54,10 @@ else
                                 <td colspan="4">
                                     <EditForm Model="CentreRename" OnValidSubmit="RenameCentreAsync" FormName="centre-rename" novalidate class="inline">
                                         <DataAnnotationsValidator />
-                                        <label for="centre-rename-input" class="visually-hidden">@L["New name for {0}", centre.Name]</label>
-                                        <InputText id="centre-rename-input" @bind-Value="CentreRename.Name" />
+                                        <div class="field">
+                                            <label for="centre-rename-input" class="visually-hidden">@L["New name for {0}", centre.Name]</label>
+                                            <InputText id="centre-rename-input" @bind-Value="CentreRename.Name" />
+                                        </div>
                                         <button type="submit" disabled="@busy">@L["Save"]</button>
                                         <button type="button" class="secondary" @onclick="() => renamingCentreId = null">@L["Cancel"]</button>
                                         <ValidationMessage For="() => CentreRename.Name" />
@@ -96,21 +100,26 @@ else
                                     <EditForm Model="Hours" OnValidSubmit="SaveHoursAsync" FormName="centre-hours" novalidate class="hours">
                                         <fieldset>
                                             <legend>@L["Opening hours for {0}", centre.Name]</legend>
-                                            <label for="hours-zone">@L["Time zone"]</label>
-                                            <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
-                                                @foreach (var zone in OpeningHours.TimeZonesIn(centre.Province))
-                                                {
-                                                    <option value="@zone.Id">@Words.Of(zone.Name)</option>
-                                                }
-                                            </InputSelect>
-                                            <span></span>
+                                            <div class="field">
+                                                <label for="hours-zone">@L["Time zone"]</label>
+                                                <InputSelect id="hours-zone" @bind-Value="Hours.TimeZoneId">
+                                                    @foreach (var zone in OpeningHours.TimeZonesIn(centre.Province))
+                                                    {
+                                                        <option value="@zone.Id">@Words.Of(zone.Name)</option>
+                                                    }
+                                                </InputSelect>
+                                            </div>
                                             <label class="check"><InputCheckbox id="hours-24" @bind-Value="Hours.IsOpen24Hours" /> @L["Open 24 hours"]</label>
                                             @if (!Hours.IsOpen24Hours)
                                             {
-                                                <label for="hours-opens">@L["Opens"]</label>
-                                                <InputDate id="hours-opens" Type="InputDateType.Time" @bind-Value="Hours.OpensAt" />
-                                                <label for="hours-closes">@L["Closes"]</label>
-                                                <InputDate id="hours-closes" Type="InputDateType.Time" @bind-Value="Hours.ClosesAt" />
+                                                <div class="field">
+                                                    <label for="hours-opens">@L["Opens"]</label>
+                                                    <InputDate id="hours-opens" Type="InputDateType.Time" @bind-Value="Hours.OpensAt" />
+                                                </div>
+                                                <div class="field">
+                                                    <label for="hours-closes">@L["Closes"]</label>
+                                                    <InputDate id="hours-closes" Type="InputDateType.Time" @bind-Value="Hours.ClosesAt" />
+                                                </div>
                                             }
                                             <p class="hint">@ProvinceTexts.OpeningHours(centre.Province)</p>
                                             <div class="actions">
@@ -128,13 +137,15 @@ else
         </div>
     </section>
 
-    <section class="setup-form">
+    <section class="card">
         <h2>@L["Add a centre"]</h2>
         <EditForm Model="NewCentre" OnValidSubmit="AddCentreAsync" FormName="centre-add" novalidate>
             <DataAnnotationsValidator />
-            <label for="centre-name-input">@L["Centre name"]</label>
-            <InputText id="centre-name-input" @bind-Value="NewCentre.Name" autocomplete="off" />
-            <ValidationMessage For="() => NewCentre.Name" />
+            <div class="field">
+                <label for="centre-name-input">@L["Centre name"]</label>
+                <InputText id="centre-name-input" @bind-Value="NewCentre.Name" autocomplete="off" />
+                <ValidationMessage For="() => NewCentre.Name" />
+            </div>
             <ProvinceField Id="centre-province-new" Choices="provinces" @bind-Province="NewCentre.Province" />
             <p class="hint">@L["The province sets the centre's rules, such as its age groups and ratios. Add its rooms from the Rooms page."]</p>
             <div class="actions"><button type="submit" disabled="@busy">@L["Add centre"]</button></div>

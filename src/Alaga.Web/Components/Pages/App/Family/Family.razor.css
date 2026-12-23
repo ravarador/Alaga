@@ -10,7 +10,7 @@
     display: grid;
     gap: 0.5rem;
     padding: 0.75rem;
-    border: 1px solid #d0d7de;
+    border: 1px solid var(--line);
     border-radius: 10px;
 }
 
@@ -29,16 +29,16 @@
 
 .summary strong {
     font-size: 1.25rem;
-    color: #0f5e5a;
+    color: var(--brand-d);
     text-decoration: underline;
 }
 
 .to-answer {
     justify-self: start;
-    padding: 0.35rem 0.7rem;
-    border: 1px solid #bf8700;
-    border-radius: 6px;
-    background: #fff8c5;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--warn-line);
+    border-radius: var(--round);
+    background: var(--warn-bg);
     font-weight: 600;
 }
 
@@ -67,16 +67,12 @@
     margin-top: 1.5rem;
 }
 
-.muted {
-    color: #59636e;
-}
-
 .enrollment-forms {
     margin: 0 0 1.5rem;
-    padding: 0.75rem 1rem;
-    border: 1px solid #d4a72c;
-    border-radius: 8px;
-    background: #fff8c5;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--warn-line);
+    border-radius: var(--round);
+    background: var(--warn-bg);
     max-width: 40rem;
 }
 
