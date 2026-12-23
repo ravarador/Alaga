@@ -131,7 +131,7 @@ public static class ReportSending
     /// <summary>
     /// The email addresses of each child's guardians who may see the child's records on their own
     /// page (not marked "may not pick up") and who haven't turned off this kind of email (Milestone
-    /// 1.5, task 3), trimmed; a child with none has no entry. Supply alerts always go. Each comes with
+    /// 1.5, task 3), trimmed; a child with none has no entry. What can't wait always goes. Each comes with
     /// the language the guardian chose on their account, if they have one (Milestone 4.4), so the
     /// email is written in it.
     /// </summary>
@@ -140,7 +140,7 @@ public static class ReportSending
         (await db.ChildContacts.AsNoTracking()
             .Where(l => childIds.Contains(l.ChildId) && l.IsGuardian && l.Pickup != PickupPermission.MayNotPickUp
                 && l.Contact.Email != null && l.Contact.Email != "")
-            .Where(l => kind == FamilyNews.SupplyAlert || kind == FamilyNews.Incident
+            .Where(l => kind == FamilyNews.SupplyAlert || kind == FamilyNews.Incident || kind == FamilyNews.Outing
                 || (kind == FamilyNews.DailyReport && !l.Contact.ReportEmailsOff)
                 || (kind == FamilyNews.Message && !l.Contact.MessageEmailsOff)
                 || (kind == FamilyNews.Announcement && !l.Contact.AnnouncementEmailsOff)
@@ -203,4 +203,7 @@ public enum FamilyNews
 
     /// <summary>Always sent, to the parent who named someone to pick their child up: if it wasn't them, they learn of it.</summary>
     Pickup,
+
+    /// <summary>Always sent: an outing to say yes or no to, or that one is called off. Without an answer the child stays behind (gaps in the plan, task 5).</summary>
+    Outing,
 }

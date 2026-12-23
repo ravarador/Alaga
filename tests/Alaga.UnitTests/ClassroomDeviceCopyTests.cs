@@ -49,17 +49,35 @@ public sealed class ClassroomDeviceCopyTests : IDisposable
                     [new EmergencyPerson("Ana Santos", "Mother", "416-555-0101")], [new EmergencyPerson("Ben Okafor", "Neighbour", null)],
                     [new EmergencyHealthNote("Allergy", "Peanuts", true, "EpiPen in the red bag")], "Record received March 3, 2026.",
                     [new EmergencyPerson("Daniel Santos", "Father", null, MayNotPickUp: true)]),
+            ],
+            Notices:
+            [
+                new AttendanceNoticeRecord(
+                    Guid.NewGuid(), child.Id, AttendanceNoticeKind.Late, new DateOnly(2026, 12, 4), new DateOnly(2026, 12, 4), new TimeOnly(10, 30),
+                    Note: "At the dentist", ToldBy: "Ana Santos", RecordedAtUtc: Now, RecordedBy: "Ana Santos"),
+            ],
+            Outings:
+            [
+                new ClassroomOuting(
+                    Guid.NewGuid(),
+                    new OutingPlan(OutingKind.OneDay, "Public library", "Story time", new DateOnly(2026, 12, 4), new TimeOnly(10, 30), new TimeOnly(11, 45), null, "On foot", "3 staff", "416-555-0140"),
+                    [room.Id],
+                    new Dictionary<Guid, OutingAnswer> { [child.Id] = new(true, new DateOnly(2026, 12, 1), Now, "Ana Santos", "Mother") }),
             ]);
     }
 
     [Fact]
-    public void ADayKeptByAnOlderVersionOfTheApp_HasNoEmergencyRecords()
+    public void ADayKeptByAnOlderVersionOfTheApp_HasNoEmergencyRecordsOrOutings()
     {
-        // Alberta plan, task 8: the room screen then shows no button for them until the next day is fetched.
+        // Alberta plan, task 8, and gaps in the plan, task 5: the room screen then shows no button for them until the next day is fetched.
         var day = JsonSerializer.SerializeToNode(FullDay(), Json)!.AsObject();
         Assert.True(day.Remove("emergencyRecords"));
+        Assert.True(day.Remove("outings"));
 
-        Assert.Null(day.Deserialize<ClassroomDay>(Json)!.EmergencyRecords);
+        var read = day.Deserialize<ClassroomDay>(Json)!;
+
+        Assert.Null(read.EmergencyRecords);
+        Assert.Empty(read.OutingsOf(read.Rooms[0].Id));
     }
 
     [Fact]

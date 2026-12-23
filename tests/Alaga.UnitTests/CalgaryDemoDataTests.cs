@@ -71,6 +71,8 @@ public class CalgaryDemoDataTests
             .Concat(Demo.Staff.Select(s => s.Id)).Concat(Demo.Credentials.Select(c => c.Id)).Concat(Demo.Observations.Select(o => o.Id))
             .Concat(Demo.Wages.Select(w => w.Id)).Append(Demo.TalaMeetingId).Concat(Demo.Trainings.SelectMany(t => t.People.Select(t.PersonId).Append(t.Id)))
             .Concat(Demo.Permissions.Select(p => p.Id)).Concat(Demo.Notices.Select(n => n.Id))
+            .Concat(new[] { Demo.Playground(made), Demo.Library(made), Demo.Library(made.AddDays(10)) }
+                .SelectMany(o => o.Rooms.Select(r => r.Id).Concat(o.Consents.Select(c => c.Id)).Append(o.Id)))
             .Concat(Demo.PlannedActivities.Select(a => a.Id)).Concat(Demo.Waitlist.Select(i => i.Id))
             .Concat(Demo.Incidents.SelectMany(i => i.Done.Select(d => i.StepId(d.Kind)).Append(i.Id)))
             .Concat(days.SelectMany(d => Demo.AttendanceOn(d, made).Select(e => e.Id)))
@@ -371,11 +373,39 @@ public class CalgaryDemoDataTests
         Assert.All(Demo.Staff, s => Assert.Equal(s.Kind != StaffKind.Other, s.Pin is not null));
     }
 
+    [Theory]
+    [InlineData("2026-12-22", "2026-12-29")]
+    [InlineData("2027-01-02", "2027-01-11")]
+    [InlineData("2027-01-03", "2027-01-11")]
+    public void ItsOutings_SayWhatAParentHasToKnow_AndTheDemoParentHasOneToAnswer(string addedOn, string libraryOn)
+    {
+        var today = DateOnly.ParseExact(addedOn, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var (playground, library) = (Demo.Playground(today), Demo.Library(today));
+        foreach (var outing in new[] { playground, library })
+        {
+            Assert.Equal(outing.Plan, OutingRules.Tidy(outing.Plan));
+            Assert.Null(OutingRules.Check(outing.Plan, today.ToDateTime(new(23, 0))));
+            Assert.All(outing.Consents, c => Assert.Contains(outing.Rooms, r => r.Room == c.Child.Room));
+            // Each form was signed by the day it was typed in, and still counts.
+            Assert.All(outing.Consents, c => Assert.InRange(c.SignedOn, today.AddMonths(-6), today));
+        }
+        Assert.Equal(libraryOn, library.Plan.Day?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+
+        // Everyone in the three rooms may go to the playground, except Fatima, whose mother hasn't answered.
+        Assert.Equal(
+            Demo.Children.Where(c => playground.Rooms.Any(r => r.Room == c.Room) && c != Demo.Fatima).Select(c => c.Id).Order(),
+            playground.Consents.Where(c => c.MayGo).Select(c => c.Child.Id).Order());
+        // To the library: 7 may go, one stays, and four are still to answer.
+        Assert.Equal(12, Demo.Children.Count(c => library.Rooms.Any(r => r.Room == c.Room)));
+        Assert.Equal((7, 1), (library.Consents.Count(c => c.MayGo), library.Consents.Count(c => !c.MayGo)));
+        Assert.DoesNotContain(library.Consents, c => c.Child == Demo.Poppy);
+    }
+
     [Fact]
     public void EveryPhoneNumber_IsOneKeptForFiction_AndDifferent()
     {
         var phones = Demo.Children.SelectMany(c => new[] { Demo.GuardianPhone(c), Demo.EmergencyPhone(c) })
-            .Concat(Demo.Notices.Select(n => n.Person?.Phone).OfType<string>()).ToList();
+            .Concat(Demo.Notices.Select(n => n.Person?.Phone).OfType<string>()).Append(Demo.OutingPhone).ToList();
         Assert.All(phones, p => Assert.Matches("^403-555-01[0-9]{2}$", p));
         Assert.Equal(phones.Count, phones.Distinct().Count());
     }

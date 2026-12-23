@@ -84,7 +84,8 @@
     display: block;
 }
 
-.incidents {
+.incidents,
+.outings {
     max-width: 36rem;
     margin-bottom: 1rem;
     padding: 0.6rem 0.9rem;
@@ -93,19 +94,22 @@
     background: #fff1e5;
 }
 
-.incidents h2 {
+.incidents h2,
+.outings h2 {
     margin: 0 0 0.4rem;
     font-size: 1.1rem;
 }
 
-.incidents ul {
+.incidents ul,
+.outings ul {
     margin: 0;
     padding-left: 1.2rem;
     display: grid;
     gap: 0.4rem;
 }
 
-.incidents li span {
+.incidents li span,
+.outings li span {
     display: block;
 }
 

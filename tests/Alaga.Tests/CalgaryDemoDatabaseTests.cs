@@ -114,6 +114,14 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         var pickup = said[Demo.Notices.Single(n => n.Child == Demo.Poppy).Id];
         Assert.Equal((away.FirstDay.AddDays(2), "Annika Berg", parent!.Id), (pickup.FirstDay, pickup.PersonName, pickup.RecordedByUserId));
 
+        // The playground with its consents, and a walk to the library about which the demo parent hasn't answered yet (gaps in the plan, task 5).
+        var outings = (await db.Outings.Include(o => o.Rooms).Where(o => o.CentreId == Demo.CentreId).ToListAsync()).ToDictionary(o => o.Kind);
+        Assert.Equal(Demo.Playground(made).Plan, outings[OutingKind.Regular].ToPlan());
+        Assert.Equal(3, outings[OutingKind.Regular].Rooms.Count);
+        Assert.InRange(outings[OutingKind.OneDay].Day!.Value, made.AddDays(7), made.AddDays(10));
+        var answered = await db.OutingConsents.Where(c => c.ChildId == Demo.Poppy.Id).Select(c => new { c.OutingId, c.MayGo, c.SignedByName }).ToListAsync();
+        Assert.Equal([new { OutingId = Demo.Playground(made).Id, MayGo = true, SignedByName = "Calgary Parent" }], answered);
+
         // For last month's claim: the staff's wages, and a meeting its director added by hand.
         var wages = Demo.Wages.Select(w => w.Id).ToList();
         Assert.Equal(Demo.Wages.Count, await db.StaffWages.CountAsync(w => wages.Contains(w.Id)));
@@ -171,6 +179,11 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         var planned = (await db.StaffShifts.Where(s => s.CentreId == Demo.CentreId && s.Day > made && s.Day <= lastFriday).Select(s => s.Day).ToListAsync()).GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
         Assert.All(OpenDays(made.AddDays(1), lastFriday.AddDays(1)), d => Assert.Equal(Demo.Shifts.Count, planned.GetValueOrDefault(d)));
         Assert.False(await db.StaffShifts.AnyAsync(s => s.CentreId == Demo.CentreId && s.Day > lastFriday));
+
+        // The walk to the library is over, so there is another one to come.
+        var walks = await db.Outings.Where(o => o.CentreId == Demo.CentreId && o.Kind == OutingKind.OneDay).Select(o => o.Day).ToListAsync();
+        Assert.Equal(2, walks.Count);
+        Assert.Equal(Demo.Library(later).Plan.Day, walks.Max());
         await transaction.RollbackAsync();
     }
 

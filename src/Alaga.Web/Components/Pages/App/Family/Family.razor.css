@@ -33,6 +33,15 @@
     text-decoration: underline;
 }
 
+.to-answer {
+    justify-self: start;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid #bf8700;
+    border-radius: 6px;
+    background: #fff8c5;
+    font-weight: 600;
+}
+
 .settings-link {
     margin-top: 1.5rem;
 }

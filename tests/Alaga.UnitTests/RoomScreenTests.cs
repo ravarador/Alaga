@@ -1792,6 +1792,139 @@ public class RoomScreenTests : BunitContext
             second);
     }
 
+    /// <summary>
+    /// A day with two outings of Busy Bees. The library, that day: the first and third toddler may go, the
+    /// second's family said no, and nobody answered for the others. The playground, regularly: the first
+    /// toddler's year ended the day before, and the second's ends that day.
+    /// </summary>
+    private ClassroomDay WithOutings(ClassroomDay day)
+    {
+        OutingAnswer Signed(bool mayGo, DateOnly on) => new(mayGo, on, time.GetUtcNow(), "Ana Santos", "Mother");
+        var lastYear = day.Date.AddYears(-1);
+        return day with
+        {
+            Outings =
+            [
+                new ClassroomOuting(
+                    Guid.NewGuid(),
+                    new OutingPlan(OutingKind.OneDay, "Public library", "Story time", day.Date, new(10, 30), new(11, 45), null, "On foot, 10 minutes", "3 staff for 7 children", "416-555-0140"),
+                    [BusyBees.Id],
+                    new Dictionary<Guid, OutingAnswer>
+                    {
+                        [Toddlers[0].Id] = Signed(true, day.Date), [Toddlers[1].Id] = Signed(false, day.Date), [Toddlers[2].Id] = Signed(true, lastYear),
+                    }),
+                new ClassroomOuting(
+                    Guid.NewGuid(),
+                    new OutingPlan(OutingKind.Regular, "Playground", "Free play", null, null, null, "Most mornings", "On foot, 5 minutes", "The usual staff", "416-555-0140", "Bring a hat"),
+                    [BusyBees.Id],
+                    new Dictionary<Guid, OutingAnswer> { [Toddlers[0].Id] = Signed(true, lastYear), [Toddlers[1].Id] = Signed(true, lastYear.AddDays(1)) }),
+            ],
+        };
+    }
+
+    /// <summary>What the panel says about an outing: its title, who may go, and who stays and why.</summary>
+    private static (string Title, IEnumerable<string> Goes, IEnumerable<string> Stays) OutingOnTablet(AngleSharp.Dom.IElement outing) =>
+        (string.Join(" | ", outing.QuerySelectorAll("h4 > span").Select(s => s.TextContent)), OutingNames(outing, "goes"), OutingNames(outing, "stays"));
+
+    private static IEnumerable<string> OutingNames(AngleSharp.Dom.IElement outing, string list) =>
+        outing.QuerySelectorAll($"[data-testid=outing-{list}-heading], [data-testid=outing-{list}] li").Select(e => Squash(e.TextContent, keepSpaces: true));
+
+    [Fact]
+    public void ARoomsOutings_OpenOnTheTablet_WithWhoMayGo_AndWhyTheOthersStay()
+    {
+        store.Day = WithOutings(store.Day);
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("button[aria-label='Check in Toddler 2']").Click();
+        screen.WaitForAssertion(() => Assert.Equal(2, store.Saved.Count));
+        Assert.Equal(("Outing today", "false"), (screen.Find("[data-testid=outings-button]").TextContent, screen.Find("[data-testid=outings-button]").GetAttribute("aria-expanded")));
+        Assert.Empty(screen.FindAll("[data-testid=outings-panel]"));
+
+        screen.Find("[data-testid=outings-button]").Click();
+
+        Assert.Equal("true", screen.Find("[data-testid=outings-button]").GetAttribute("aria-expanded"));
+        Assert.Equal("Outings: Busy Bees", screen.Find("#outings-heading").TextContent);
+        Assert.Equal("As of 10:00 AM on this tablet.", screen.Find("[data-testid=outings-as-of]").TextContent);
+        // Ontario's tablets hold no emergency records to take along.
+        Assert.Empty(screen.FindAll("[data-testid=outings-take-records]"));
+        var outings = screen.FindAll("[data-testid=outing]").Select(OutingOnTablet).ToList();
+        Assert.Equal(2, outings.Count);
+        // A consent to one day is good on that day, however long before it was signed.
+        Assert.Equal("Public library, Friday, December 4 | Today", outings[0].Title);
+        Assert.Equal(["May go (2)", "Toddler 1", "Toddler 3 (not here now)"], outings[0].Goes);
+        Assert.Equal(
+            [
+                "Stay at the centre (5)", "Toddler 2: the family said no", "Toddler 4: no answer yet (not here now)", "Toddler 5: no answer yet (not here now)",
+                "Toddler 6: no answer yet (not here now)", "Toddler 7: no answer yet (not here now)",
+            ],
+            outings[0].Stays);
+        Assert.Equal("Playground", outings[1].Title);
+        Assert.Equal(["May go (1)", "Toddler 2"], outings[1].Goes);
+        Assert.Equal(["Stay at the centre (6)", "Toddler 1: consent ended on December 3, 2026"], outings[1].Stays.Take(2));
+        Assert.Equal(
+            ["Where Playground", "How often Most mornings", "What they do Free play", "How they get there On foot, 5 minutes", "Who watches them The usual staff", "How to reach staff 416-555-0140", "Good to know Bring a hat"],
+            screen.FindAll("[data-testid=outing]")[1].QuerySelectorAll("dt").Select(d => $"{d.TextContent} {d.NextElementSibling!.TextContent}"));
+
+        // The other room goes nowhere.
+        screen.FindAll("[data-testid=room-tab]")[1].Click();
+        Assert.Empty(screen.FindAll("[data-testid=outings-button], [data-testid=outings-panel]"));
+        screen.FindAll("[data-testid=room-tab]")[0].Click();
+        Button(screen, "Close").Click();
+        Assert.Empty(screen.FindAll("[data-testid=outings-panel]"));
+    }
+
+    [Fact]
+    public void AnOutingOnADayToCome_SaysNothingOfWhoIsHere()
+    {
+        var day = WithOutings(store.Day);
+        store.Day = day with { Outings = [day.Outings![0] with { Plan = day.Outings[0].Plan with { Day = day.Date.AddDays(3) } }] };
+        var screen = Render<RoomScreen>();
+
+        Assert.Equal("Outings", screen.Find("[data-testid=outings-button]").TextContent);
+        screen.Find("[data-testid=outings-button]").Click();
+
+        var (title, goes, _) = OutingOnTablet(screen.Find("[data-testid=outing]"));
+        Assert.Equal("Public library, Monday, December 7", title);
+        Assert.Equal(["May go (2)", "Toddler 1", "Toddler 3"], goes);
+    }
+
+    [Fact]
+    public void TheOutings_OpenWithNoConnection_FromTheCopyOnTheDevice()
+    {
+        Services.AddSingleton<IClassroomDeviceCopy>(new MemoryDeviceCopy { Day = WithOutings(AlbertaDay()), LoadedAtUtc = time.GetUtcNow().AddMinutes(-18) }); // 8:42 AM in Calgary
+        store.FailLoads = 1;
+
+        var screen = Render<RoomScreen>();
+        Assert.Single(screen.FindAll("[data-testid=ratio-offline]"));
+        screen.Find("[data-testid=outings-button]").Click();
+
+        Assert.Equal("As of 8:42 AM on this tablet.", screen.Find("[data-testid=outings-as-of]").TextContent);
+        // Alta. Reg. 143/2008, Schedule 1, s. 4(2): a staff member takes the emergency records along.
+        Assert.Equal("Take the emergency records along: they open with the button above.", screen.Find("[data-testid=outings-take-records]").TextContent);
+        Assert.Equal(["May go (2)", "Toddler 1 (not here now)", "Toddler 3 (not here now)"], OutingOnTablet(screen.FindAll("[data-testid=outing]")[0]).Goes);
+    }
+
+    [Fact]
+    public void InFrench_TheOutingsReadInFrench()
+    {
+        store.Day = WithOutings(AlbertaDay());
+        var (button, texts, library, playground) = Alaga.Web.Localization.Languages.In("fr", () =>
+        {
+            var screen = Render<RoomScreen>();
+            var name = screen.Find("[data-testid=outings-button]").TextContent;
+            screen.Find("[data-testid=outings-button]").Click();
+            var outings = screen.FindAll("[data-testid=outing]").Select(OutingOnTablet).Select(o => (o.Title, Goes: o.Goes.ToList(), Stays: o.Stays.ToList())).ToList();
+            return (name, screen.FindAll("#outings-heading, [data-testid=outings-as-of], [data-testid=outings-take-records], [data-testid=outing] dt").Select(e => e.TextContent).ToList(), outings[0], outings[1]);
+        });
+
+        Assert.Equal("Sortie aujourd'hui", button);
+        Assert.Equal(["Sorties : Busy Bees", "Selon cette tablette, à 9 h 00."], texts.Take(2));
+        Assert.Equal("Public library, vendredi 4 décembre | Aujourd'hui", library.Title);
+        Assert.Equal(["Peuvent y aller (2)", "Toddler 1 (pas ici en ce moment)", "Toddler 3 (pas ici en ce moment)"], library.Goes);
+        Assert.Equal(["Restent au centre (5)", "Toddler 2 : la famille a dit non (pas ici en ce moment)"], library.Stays.Take(2));
+        Assert.Equal("Toddler 1 : consentement expiré le 3 décembre 2026 (pas ici en ce moment)", playground.Stays[1]);
+    }
+
     [Fact]
     public void StartingWithNoConnection_AndOnlyAnEarlierDaysCopy_TheScreenSaysTheEntriesAreKept_AndSendsThemLater()
     {

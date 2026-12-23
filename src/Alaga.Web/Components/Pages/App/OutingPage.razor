@@ -1,0 +1,313 @@
+@page "/app/outings/{OutingId:guid}"
+@attribute [Authorize(Policy = AppAreas.OutingsPolicy)]
+@using System.Globalization
+@using Alaga.Ratios
+@using Alaga.Web.Outings
+@inject OutingService OutingData
+@inject NavigationManager Navigation
+
+@* Gaps in the plan, task 5: one outing. What the families were told, what each said, and what a director
+   can do: remind, type in a form signed on paper, change it, call it off, and print. *@
+
+<PageTitle>@(outing is null ? L["Outing"] : OutingWords.Title(outing.Plan)) · @Product.Name</PageTitle>
+<p><a href="@OutingsUrl">@L["← Outings"]</a></p>
+
+@if (!loaded)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (outing is not { } shown)
+{
+    <h1>@L["Outing not found"]</h1>
+    <p data-testid="outing-not-found">@Words.Of(OutingService.NotFound)</p>
+}
+else
+{
+    <h1 data-testid="outing-title">@OutingWords.Title(shown.Plan)</h1>
+    <p class="optional" data-testid="outing-room-names">@Words.Of("{0}: {1}", shown.CentreName, string.Join(", ", shown.Rooms.Select(r => r.Name)))</p>
+    @if (OutingText.Ended(shown) is { } ended)
+    {
+        <p class="ended" data-testid="outing-ended">
+            @ended
+            @if (shown.ReplacedById is { } next)
+            {
+                <a href="@OutingService.PathOf(next)" data-testid="outing-next">@L["See the one that took its place"]</a>
+            }
+        </p>
+    }
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="outing-status">@status</p>
+    }
+    @if (warning is not null)
+    {
+        <p class="error" role="alert" data-testid="outing-warning">@warning</p>
+    }
+    <p class="@(shown.IsOpen && shown.Awaited > 0 ? "to-do-summary" : "notice")" data-testid="outing-counts">@shown.CountsText</p>
+
+    <section aria-labelledby="outing-children-heading" data-testid="outing-children">
+        <h2 id="outing-children-heading">@L["The children"]</h2>
+        @if (!shown.IsOpen)
+        {
+            <p class="optional">@L["Only children whose family answered are listed. The others stayed at the centre."]</p>
+        }
+        @if (shown.Children.Count == 0)
+        {
+            <p data-testid="outing-no-children">@(shown.IsOpen ? L["No child is in these rooms."] : L["No family answered."])</p>
+        }
+        else
+        {
+            <ul class="cards">
+                @foreach (var child in shown.Children)
+                {
+                    <li @key="child.ChildId" class="card @(child.IsAwaited && shown.IsOpen ? "to-do" : "")" data-testid="outing-child">
+                        <span><strong>@child.Name</strong>@(child.RoomName is null || shown.Rooms.Count == 1 ? "" : $", {child.RoomName}")</span>
+                        <span data-testid="outing-child-standing">@StandingOf(shown, child)</span>
+                        @if (child.Answer is { } answer)
+                        {
+                            <span class="optional" data-testid="outing-child-signed">@OutingWords.Signed(answer)</span>
+                        }
+                        else if (shown.IsOpen && !child.HasEmail)
+                        {
+                            <span class="optional" data-testid="outing-child-no-email">@L["No parent with an email address, so ask on paper."]</span>
+                        }
+                        @if (child.Answers.Count > 1)
+                        {
+                            <details>
+                                <summary>@L["Earlier answers"]</summary>
+                                <ul>
+                                    @foreach (var before in child.Answers.Skip(1))
+                                    {
+                                        <li>@Words.Of("{0}: {1}", before.MayGo ? L["May go"] : L["Stays at the centre"], OutingWords.Signed(before))</li>
+                                    }
+                                </ul>
+                            </details>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+        @if (shown.TakesAnswers && shown.Awaited > 0)
+        {
+            <p>
+                <button type="button" @onclick="RemindAsync" disabled="@busy" data-testid="outing-remind">@(shown.Awaited == 1 ? L["Remind the family still to answer"] : L["Remind the {0} families still to answer", shown.Awaited])</button>
+                @if (shown.RemindedAt is { } reminded)
+                {
+                    <span class="optional" data-testid="outing-reminded">@L["Last reminded on {0}.", Dates.Format(reminded, "MMMM d, yyyy 'at' h:mm tt")]</span>
+                }
+            </p>
+        }
+        <p>
+            <a href="@OutingEndpoints.ListPath(shown.Id)" download data-testid="outing-list-pdf">@L["Download the list of consents (PDF)"]</a>
+            @if (shown.TakesAnswers && shown.Awaited > 0)
+            {
+                <br /><a href="@OutingEndpoints.FormsPath(shown.Id)" download data-testid="outing-forms-pdf">@(shown.Awaited == 1 ? L["Download the form to sign on paper, for the family still to answer (PDF)"] : L["Download forms to sign on paper, for the {0} families still to answer (PDF)", shown.Awaited])</a>
+            }
+        </p>
+    </section>
+
+    @if (shown.IsOpen && shown.Children.Count > 0)
+    {
+        <section aria-labelledby="outing-paper-heading" data-testid="outing-paper">
+            <h2 id="outing-paper-heading">@L["Type in a form signed on paper"]</h2>
+            <div class="form">
+                <label for="paper-child">@L["Child"]</label>
+                <select id="paper-child" value="@paperChild" @onchange="e => paperChild = e.Value?.ToString()" disabled="@busy">
+                    <option value="">@L["Choose the child"]</option>
+                    @foreach (var child in shown.Children)
+                    {
+                        <option value="@child.ChildId">@child.Name (@StandingOf(shown, child))</option>
+                    }
+                </select>
+                <fieldset disabled="@busy">
+                    <legend>@L["What the form says"]</legend>
+                    <label class="check"><input type="radio" name="paper-goes" id="paper-yes" checked="@(paperGoes == true)" @onchange="() => paperGoes = true" /> @L["May go"]</label>
+                    <label class="check"><input type="radio" name="paper-goes" id="paper-no" checked="@(paperGoes == false)" @onchange="() => paperGoes = false" /> @L["Stays at the centre"]</label>
+                </fieldset>
+                <label for="paper-name">@L["Parent who signed it"]</label>
+                <input id="paper-name" @bind="paperName" maxlength="@OutingRules.MaxNameLength" disabled="@busy" />
+                <label for="paper-day">@L["Day it was signed"]</label>
+                <input id="paper-day" type="date" value="@paperDay" max="@DateText(shown.Today)" @onchange="e => paperDay = e.Value?.ToString()" disabled="@busy" />
+                @if (paperProblem is not null)
+                {
+                    <p class="error" role="alert" data-testid="outing-paper-problem">@paperProblem</p>
+                }
+                <div class="actions"><button type="button" @onclick="RecordPaperAsync" disabled="@busy">@L["Save the answer"]</button></div>
+            </div>
+            <p class="optional">@L["Keep the paper form too."]</p>
+        </section>
+    }
+
+    <section aria-labelledby="outing-told-heading" data-testid="outing-told">
+        <h2 id="outing-told-heading">@L["What the families were told"]</h2>
+        @if (!changing)
+        {
+            <dl>
+                @foreach (var (heading, text) in OutingWords.Parts(shown.Plan))
+                {
+                    <dt>@heading</dt>
+                    <dd>@text</dd>
+                }
+            </dl>
+        }
+        <p class="optional">@L["Planned by {0} on {1}.", shown.PlannedBy, Dates.Format(shown.PlannedAt, "MMMM d, yyyy 'at' h:mm tt")]</p>
+        @if (shown.TakesAnswers && changing)
+        {
+            <p class="optional">@L["When you change what the families were told, each is asked again and earlier answers no longer count. When you change only the rooms, the answers stay."]</p>
+            <OutingForm Rooms="choices" Start="shown.Plan" StartRooms="shown.Rooms.Select(r => r.Id)" SaveText="@L["Save the change"]" Problem="@problem" Busy="busy"
+                        OnSave="ChangeAsync" OnCancel="() => (changing, problem) = (false, null)" />
+        }
+        else if (shown.TakesAnswers)
+        {
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="StartChangeAsync" disabled="@busy" data-testid="outing-change">@L["Change it"]</button>
+                @if (ending)
+                {
+                    <span class="confirm" role="group" aria-label="@EndQuestion(shown)">
+                        <span>@EndQuestion(shown)</span>
+                        <button type="button" class="danger" @onclick="EndAsync" disabled="@busy" data-testid="outing-end-confirm">@(shown.Plan.Kind == OutingKind.OneDay ? L["Yes, call it off"] : L["Yes, end it"])</button>
+                        <button type="button" class="secondary" @onclick="() => ending = false" disabled="@busy">@L["Keep"]</button>
+                    </span>
+                }
+                else
+                {
+                    <button type="button" class="secondary" @onclick="() => ending = true" disabled="@busy" data-testid="outing-end">@(shown.Plan.Kind == OutingKind.OneDay ? L["Call it off"] : L["End this outing"])</button>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public Guid OutingId { get; set; }
+
+    private OutingView? outing;
+    private bool loaded;
+    private IReadOnlyList<OutingRoomChoice> choices = [];
+    private string? status;
+    private string? warning;
+    private string? problem;
+    private bool busy;
+    private bool changing;
+    private bool ending;
+    private readonly NewestLoad loads = new();
+
+    // A form signed on paper.
+    private string? paperChild;
+    private bool? paperGoes;
+    private string? paperName;
+    private string? paperDay;
+    private string? paperProblem;
+
+    private string OutingsUrl => outing is null ? OutingService.Path : $"{OutingService.Path}?centre={outing.CentreId}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (outing?.Id != OutingId)
+        {
+            // Another one on the same page: the one that took this one's place.
+            (changing, ending, problem, paperProblem) = (false, false, null, null);
+            (paperChild, paperGoes, paperName, paperDay) = (null, null, null, null);
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var found = await OutingData.FindAsync(OutingId);
+        if (isNewest())
+        {
+            (outing, loaded) = (found, true);
+        }
+    }
+
+    private Task RemindAsync() => WorkAsync(async () =>
+    {
+        var saved = await OutingData.RemindAsync(OutingId, Navigation.BaseUri);
+        (status, warning) = saved.Problem is null ? (OutingText.Reminded(saved.Asked!), OutingText.Problems(saved.Asked)) : (null, saved.Problem);
+        await LoadAsync();
+    });
+
+    private Task RecordPaperAsync() => WorkAsync(async () =>
+    {
+        var childId = Guid.TryParse(paperChild, out var id) ? id : Guid.Empty;
+        var name = outing?.Children.FirstOrDefault(c => c.ChildId == childId)?.Name;
+        paperProblem = await OutingData.RecordPaperAsync(
+            OutingId, childId, paperGoes, paperName,
+            DateOnly.TryParseExact(paperDay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null);
+        if (paperProblem is not null)
+        {
+            return;
+        }
+        status = Words.Of("Saved for {0}.", name);
+        // The day stays: a pile of forms was mostly signed on the same one.
+        (paperChild, paperGoes, paperName) = (null, null, null);
+        await LoadAsync();
+    });
+
+    private Task StartChangeAsync() => WorkAsync(async () =>
+    {
+        choices = (await OutingData.CentresAsync()).FirstOrDefault(c => c.Id == outing?.CentreId)?.Rooms ?? [];
+        (changing, ending, problem) = (true, false, null);
+    });
+
+    private Task ChangeAsync((OutingPlan Plan, IReadOnlyCollection<Guid> Rooms) input) => WorkAsync(async () =>
+    {
+        var saved = await OutingData.ChangeAsync(OutingId, input.Plan, input.Rooms, Navigation.BaseUri);
+        problem = saved.Problem;
+        if (saved.Problem is not null)
+        {
+            return;
+        }
+        (changing, warning) = (false, OutingText.Problems(saved.Asked));
+        status = saved.Asked is null ? L["Saved. No family had to be asked again."] : OutingText.Asked(saved.Asked);
+        if (saved.Id is { } next && next != OutingId)
+        {
+            // Another took its place: the same page goes on with that one, and says what was just done.
+            Navigation.NavigateTo(OutingService.PathOf(next));
+            return;
+        }
+        await LoadAsync();
+    });
+
+    private Task EndAsync() => WorkAsync(async () =>
+    {
+        var saved = await OutingData.EndAsync(OutingId, Navigation.BaseUri);
+        ending = false;
+        warning = saved.Problem ?? OutingText.Problems(saved.Asked);
+        status = saved.Problem is not null ? null : saved.Asked is null ? L["It has ended. Nobody was told."] : OutingText.Told(saved.Asked);
+        await LoadAsync();
+    });
+
+    /// <summary>One thing at a time: a second click while the first is being saved does nothing.</summary>
+    private async Task WorkAsync(Func<Task> work)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        (status, warning) = (null, null);
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string StandingOf(OutingView outing, OutingChildRow child) =>
+        child.EndsSoon is { } last ? Words.Of("May go until {0}: to sign again soon", Dates.Format(last, "MMMM d, yyyy"))
+        : OutingWords.Standing(outing.Plan.Kind, child.Answer, DayOf(outing));
+
+    /// <summary>One that ended is shown as it stood then.</summary>
+    private static DateOnly DayOf(OutingView outing) => !outing.IsOpen && outing.EndedAt is { } ended ? DateOnly.FromDateTime(ended.DateTime) : outing.Today;
+
+    private static string EndQuestion(OutingView outing) =>
+        outing.Plan.Kind == OutingKind.OneDay ? Words.Of("Call it off? Every family is told.") : Words.Of("End it? Its consents no longer count.");
+
+    private static string DateText(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}

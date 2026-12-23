@@ -1,0 +1,185 @@
+@page "/app/outings"
+@attribute [Authorize(Policy = AppAreas.OutingsPolicy)]
+@using Alaga.Ratios
+@using Alaga.Web.Outings
+@using Alaga.Web.Setup
+@inject OutingService OutingData
+@inject NavigationManager Navigation
+
+@* Gaps in the plan, task 5: a centre's outings. A director plans one, every family of its rooms is
+   asked, and each outing's page has the answers. Managers only, as for children's records. *@
+
+<PageTitle>@L["Outings"] · @Product.Name</PageTitle>
+<h1>@L["Outings"]</h1>
+
+@if (centres is null)
+{
+    <p>@L["Loading…"]</p>
+}
+else if (Current is not { } centre)
+{
+    <p data-testid="outings-no-centres">@L["There are no centres whose outings you plan."]</p>
+}
+else
+{
+    @if (centres.Count > 1)
+    {
+        <div class="controls">
+            <label for="outings-centre">@L["Centre"]</label>
+            <select id="outings-centre" value="@centre.Id" @onchange="ChooseCentreAsync" disabled="@busy">
+                @foreach (var choice in centres)
+                {
+                    <option value="@choice.Id">@choice.Name</option>
+                }
+            </select>
+        </div>
+    }
+    <p class="optional" data-testid="outings-rule">@ProvinceTexts.Outings(centre.Province)</p>
+    @if (status is not null)
+    {
+        <p class="notice" role="status" data-testid="outings-status">@status</p>
+    }
+    @if (warning is not null)
+    {
+        <p class="error" role="alert" data-testid="outings-warning">@warning</p>
+    }
+
+    @if (list is not null)
+    {
+        <section aria-labelledby="coming-heading" data-testid="outings-coming">
+            <h2 id="coming-heading">@L["Coming up"]</h2>
+            @if (list.Coming.Count == 0)
+            {
+                <p>@L["No outing is planned."]</p>
+            }
+            @Rows(list.Coming)
+        </section>
+
+        <section aria-labelledby="regular-heading" data-testid="outings-regular">
+            <h2 id="regular-heading">@L["Places they go to regularly"]</h2>
+            @if (list.Regular.Count == 0)
+            {
+                <p>@L["None yet."]</p>
+            }
+            @Rows(list.Regular)
+        </section>
+
+        <section aria-labelledby="plan-heading" data-testid="outings-plan">
+            <h2 id="plan-heading">@L["Plan an outing"]</h2>
+            @if (centre.Rooms.Count == 0)
+            {
+                <p>@L["Add the centre's rooms first."] <a href="/app/rooms">@L["Rooms"]</a></p>
+            }
+            else
+            {
+                <p class="optional">@L["Each family of the rooms you tick gets this by email and on their phone, and signs yes or no. What you write is what they sign."]</p>
+                <OutingForm @key="formId" Rooms="centre.Rooms" Start="@StartOf(centre)" SaveText="@L["Ask the families"]" Problem="@problem" Busy="busy" OnSave="PlanAsync" />
+            }
+        </section>
+
+        @if (list.Past.Count > 0)
+        {
+            <section aria-labelledby="past-heading" data-testid="outings-past">
+                <h2 id="past-heading">@L["Over or ended"]</h2>
+                <details>
+                    <summary>@(list.Past.Count == 1 ? L["1 outing"] : list.Past.Count == OutingService.PastShown ? L["The last {0} outings", list.Past.Count] : L["{0} outings", list.Past.Count])</summary>
+                    @Rows(list.Past)
+                </details>
+            </section>
+        }
+    }
+}
+
+@code {
+    private IReadOnlyList<OutingCentre>? centres;
+    private Guid centreId;
+    private OutingList? list;
+    private string? status;
+    private string? warning;
+    private string? problem;
+    private bool busy;
+    private int formId;
+    private readonly NewestLoad loads = new();
+
+    [SupplyParameterFromQuery(Name = "centre")] private Guid? AskedCentre { get; set; }
+
+    private OutingCentre? Current => centres?.FirstOrDefault(c => c.Id == centreId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var open = await OutingData.CentresAsync();
+        centreId = (open.FirstOrDefault(c => c.Id == AskedCentre) ?? open.FirstOrDefault())?.Id ?? Guid.Empty;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var isNewest = loads.Start();
+        var loadedCentres = await OutingData.CentresAsync();
+        var loaded = centreId == Guid.Empty ? null : await OutingData.ListAsync(centreId);
+        if (isNewest())
+        {
+            (centres, list) = (loadedCentres, loaded);
+        }
+    }
+
+    private async Task ChooseCentreAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var chosen))
+        {
+            (centreId, status, warning, problem) = (chosen, null, null, null);
+            await LoadAsync();
+            formId++;
+        }
+    }
+
+    /// <summary>The form's start: how parents reached staff the last time is mostly how they do now.</summary>
+    private static OutingPlan StartOf(OutingCentre centre) => new(OutingKind.OneDay, "", "", null, null, null, null, "", "", centre.LastContact ?? "");
+
+    private async Task PlanAsync((OutingPlan Plan, IReadOnlyCollection<Guid> Rooms) input)
+    {
+        if (busy)
+        {
+            return;
+        }
+        busy = true;
+        (status, warning, problem) = (null, null, null);
+        try
+        {
+            var saved = await OutingData.PlanAsync(centreId, input.Plan, input.Rooms, Navigation.BaseUri);
+            if (saved.Problem is not null)
+            {
+                problem = saved.Problem;
+                return;
+            }
+            status = Words.Of("{0}: {1}", OutingWords.Title(OutingRules.Tidy(input.Plan)), OutingText.Asked(saved.Asked!));
+            warning = OutingText.Problems(saved.Asked);
+            await LoadAsync();
+            formId++;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static RenderFragment Rows(IReadOnlyList<OutingView> outings) => @<text>
+        @if (outings.Count > 0)
+        {
+            <ul class="cards">
+                @foreach (var outing in outings)
+                {
+                    <li @key="outing.Id" class="card @(outing.Awaited > 0 && outing.IsOpen ? "to-do" : "")" data-testid="outing-row">
+                        <span><a href="@OutingService.PathOf(outing.Id)" data-testid="outing-link">@OutingWords.Title(outing.Plan)</a></span>
+                        <span class="optional">@OutingWords.When(outing.Plan). @string.Join(", ", outing.Rooms.Select(r => r.Name))</span>
+                        <span data-testid="outing-counts">@outing.CountsText</span>
+                        @if (OutingText.Ended(outing) is { } ended)
+                        {
+                            <span class="optional" data-testid="outing-ended">@ended</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </text>;
+}

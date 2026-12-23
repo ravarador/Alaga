@@ -53,6 +53,17 @@ public static class ProvinceTexts
         ? Words.Of("the parent handbook and program statement to read and sign.")
         : Words.Of("what the centre asks you to read and sign.");
 
+    /// <summary>
+    /// What the outings page says about consent, with the province's rule when there is one. The sources
+    /// are in <see cref="Alaga.Ratios.OutingRules"/>.
+    /// </summary>
+    public static string Outings(string province) => province switch
+    {
+        Provinces.Alberta => Words.Of("Alberta lets a child go on an outing only when a parent was told about it, agreed in writing before, and hasn't taken that back (Alta. Reg. 143/2008, Schedule 1, s. 4). For a place you go to regularly, one consent is good for a year."),
+        Provinces.Ontario => Words.Of("Ontario's regulation asks for no consent to an outing, but your parent handbook has to say what you do away from the centre (O. Reg. 137/15, s. 45). Alaga asks each family, and a child whose family hasn't said yes stays at the centre."),
+        _ => Words.Of("Alaga asks each family, and a child whose family hasn't said yes stays at the centre."),
+    };
+
     /// <summary>What a room's sleep checks do on the classroom tablet, with the province's rule when there is one.</summary>
     public static string RoomSleepChecks(string province) => province == Provinces.Ontario
         ? Words.Of("While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (O. Reg. 137/15, s. 33.1).")

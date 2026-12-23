@@ -34,7 +34,7 @@ public static class CalgaryDemoData
         new("parent@calgary.alaga.test", "Calgary Parent", Role.Parent, WholeOrganisation: false),
     ];
 
-    // Ids are fixed, so a row is added once: what it is, then its number. CalgaryDemoBilling has 21 to 26, and goes on from 8 for the days.
+    // Ids are fixed, so a row is added once: what it is, then its number. CalgaryDemoBilling has 21 to 26, and 8 and 9 for the days.
     internal static Guid Id(int what, int number) => new($"0a1a6a00-0000-4000-8001-{what:D4}{number:D8}");
 
     // Something on one day: the day, whose it is, and which of theirs that day.
@@ -99,8 +99,13 @@ public static class CalgaryDemoData
     /// <summary>His father may not pick him up.</summary>
     public static readonly CalgaryChild Theo = new(7, "Theo", "Blackwood", 27, Foxes, new(8, 15), new(17, 0), ("Hazel Blackwood", "Mother"), ("Joan Ferris", "Aunt"));
 
+    /// <summary>Her mother said no to the library.</summary>
+    public static readonly CalgaryChild Saoirse = new(8, "Saoirse", "Quinn", 29, Foxes, new(7, 25), new(16, 0), ("Maeve Quinn", "Mother"), ("Declan Quinn", "Grandfather"));
+
     /// <summary>One day of last month nobody checked him out.</summary>
     public static readonly CalgaryChild Kofi = new(9, "Kofi", "Asante", 31, Foxes, new(8, 30), new(17, 20), ("Efua Asante", "Mother"), ("Kwame Asante", "Uncle"));
+
+    public static readonly CalgaryChild Elsie = new(10, "Elsie", "Novak", 33, Foxes, new(9, 10), new(17, 10), ("Hana Novak", "Mother"), ("Jan Novak", "Grandfather"));
 
     /// <summary>Comes on Tuesdays and Thursdays only.</summary>
     public static readonly CalgaryChild Diego = new(13, "Diego", "Ramos", 42, Bears, new(8, 30), new(15, 30), ("Lucia Ramos", "Mother"), ("Pablo Ramos", "Grandfather"),
@@ -152,9 +157,9 @@ public static class CalgaryDemoData
         new(5, "Mateus", "Oliveira", 24, Foxes, new(7, 10), new(15, 20), ("Paula Oliveira", "Mother"), ("Rui Oliveira", "Uncle")),
         Anika,
         Theo,
-        new(8, "Saoirse", "Quinn", 29, Foxes, new(7, 25), new(16, 0), ("Maeve Quinn", "Mother"), ("Declan Quinn", "Grandfather")),
+        Saoirse,
         Kofi,
-        new(10, "Elsie", "Novak", 33, Foxes, new(9, 10), new(17, 10), ("Hana Novak", "Mother"), ("Jan Novak", "Grandfather")),
+        Elsie,
         Rowan,
         Layla,
         Diego,
@@ -231,6 +236,49 @@ public static class CalgaryDemoData
     {
         public Guid Id => CalgaryDemoData.Id(31, Child.Number);
     }
+
+    /// <summary>The phone the educators take along on an outing.</summary>
+    public const string OutingPhone = "403-555-0140";
+
+    /// <summary>
+    /// The place three rooms go to most mornings (gaps in the plan, task 5). Parents signed for it with the
+    /// enrolment forms, except Fatima's mother, who hasn't answered yet.
+    /// </summary>
+    public static DemoOuting Playground(DateOnly madeOn) => new(
+        Id(32, 1),
+        new OutingPlan(
+            OutingKind.Regular, "Playground on the next block", "Free play on the slides and swings, and in the sand", null, null, null,
+            "Most mornings, for about 45 minutes", "On foot, 5 minutes", "The rooms' usual educators, with the same ratios as inside",
+            $"{OutingPhone}, the phone the educators take along"),
+        [(Id(33, 1), Foxes), (Id(33, 2), Bears), (Id(33, 3), Owls)],
+        Children.Where(c => (c.Room == Foxes || c.Room == Bears || c.Room == Owls) && c != Fatima)
+            .Select(c => new DemoConsent(Id(34, c.Number), c, MayGo: true, madeOn.AddMonths(-c.StartedMonthsAgo))).ToList());
+
+    /// <summary>
+    /// A walk to the library in a week, when tablets show it already, or on the Monday after when that is a
+    /// weekend (gaps in the plan, task 5). Saoirse stays at the centre, and four families haven't answered
+    /// yet, the demo parent among them.
+    /// </summary>
+    public static DemoOuting Library(DateOnly today)
+    {
+        var inAWeek = today.AddDays(7);
+        var day = inAWeek.AddDays(inAWeek.DayOfWeek switch { DayOfWeek.Saturday => 2, DayOfWeek.Sunday => 1, _ => 0 });
+        CalgaryChild[] notAnswered = [Poppy, Elsie, Nina, Jasper];
+        return new(
+            DayId(10, day, 0, 0),
+            new OutingPlan(
+                OutingKind.OneDay, "Public library", "Story time, and then each child chooses a book", day, new(9, 30), new(11, 15), null,
+                "On foot, 10 minutes each way", "3 educators for up to 12 children", $"{OutingPhone}, the phone the educators take along",
+                "Please dress your child for the walk."),
+            [(DayId(11, day, 1, 0), Foxes), (DayId(11, day, 2, 0), Bears)],
+            Children.Where(c => (c.Room == Foxes || c.Room == Bears) && !notAnswered.Contains(c))
+                .Select(c => new DemoConsent(DayId(12, day, c.Number, 0), c, MayGo: c != Saoirse, today)).ToList());
+    }
+
+    /// <summary>An outing with its rooms, and what families signed on paper about it.</summary>
+    public sealed record DemoOuting(Guid Id, OutingPlan Plan, IReadOnlyList<(Guid Id, DemoData.DemoRoom Room)> Rooms, IReadOnlyList<DemoConsent> Consents);
+
+    public sealed record DemoConsent(Guid Id, CalgaryChild Child, bool MayGo, DateOnly SignedOn);
 
     /// <summary>See <see cref="UsualWeekId"/>.</summary>
     public static Guid ImmunizationId(CalgaryChild child) => Id(9, child.Number);

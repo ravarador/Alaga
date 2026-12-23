@@ -76,6 +76,12 @@ public class LocalizationTests
                 Alaga.Web.Attendance.AttendanceNoticeService.CallTheCentre,
                 Alaga.Web.Attendance.AttendanceNoticeService.IdUsed,
                 Alaga.Web.Attendance.DoorService.CodeIsOver,
+                // Gaps in the plan, task 5: why an outing wasn't planned, changed or answered.
+                Alaga.Web.Outings.OutingService.NotFound,
+                Alaga.Web.Outings.OutingService.NotAllowed,
+                Alaga.Web.Outings.OutingService.HasEnded,
+                Alaga.Web.Outings.OutingService.HasLeft,
+                Alaga.Web.Outings.OutingService.ChangedMeanwhile,
                 Alaga.Web.App.AppEndpoints.UnknownTablet,
                 Alaga.Web.App.AppEndpoints.WrongPassword,
                 Alaga.Web.Schedule.TimeOffService.Locked,

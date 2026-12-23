@@ -550,6 +550,62 @@ public static class AuditWords
             }
             return (Words.Of("Word from the family: {0}", noticeChild), noticeDetails);
         }
+        if (entityType == "Outing")
+        {
+            // Gaps in the plan, task 5: "Outing planned: Calgary Zoo, Tuesday, January 5", with what families
+            // were told; then "Families reminded" and "Outing ended".
+            var outingTitle = currentName ?? Value(changes, "Place", "new") ?? Words.Of("an outing");
+            if (action == AuditAction.Added)
+            {
+                var outingDetails = new List<string>();
+                foreach (var (field, heading) in new[]
+                {
+                    ("HowOften", Words.Of("How often")), ("Activity", Words.Of("What they do")), ("Transportation", Words.Of("How they get there")),
+                    ("Supervision", Words.Of("Who watches them")), ("Contact", Words.Of("How to reach staff")), ("Note", Words.Of("Good to know")),
+                })
+                {
+                    if (Value(changes, field, "new") is { } told)
+                    {
+                        outingDetails.Add(Words.Of("{0}: {1}", heading, told));
+                    }
+                }
+                return (Words.Of("Outing planned: {0}", outingTitle), outingDetails);
+            }
+            return Value(changes, "EndedAtUtc", "new") is not null
+                ? (Words.Of("Outing ended: {0}", outingTitle), Value(changes, "EndedByName", "new") is { } endedBy ? [Words.Of("By: {0}", endedBy)] : [])
+                : (Words.Of("Families reminded about an outing: {0}", outingTitle), []);
+        }
+        if (entityType is "OutingRoom" or "OutingConsent")
+        {
+            // The name comes as "Toddlers|Calgary Zoo, Tuesday, January 5", or with a child for the room.
+            var (outingWho, outingWhich) = currentName?.Split('|', 2) is [var goes, var which] ? (goes, which) : (currentName, null);
+            var consentDetails = new List<string>();
+            if (outingWhich is not null)
+            {
+                consentDetails.Add(Words.Of("Outing: {0}", outingWhich));
+            }
+            if (entityType == "OutingRoom")
+            {
+                return (action == AuditAction.Deleted
+                    ? Words.Of("Room no longer goes on an outing: {0}", outingWho ?? Words.Of("[audit thing] room"))
+                    : Words.Of("Room goes on an outing: {0}", outingWho ?? Words.Of("[audit thing] room")), consentDetails);
+            }
+            if (Value(changes, "SignedByName", "new") is { } signedBy)
+            {
+                consentDetails.Add(Words.Of("Signed by: {0}", signedBy));
+            }
+            if (Value(changes, "SignedOn", "new") is { } signedOn)
+            {
+                consentDetails.Add(Words.Of("Signed on: {0}", signedOn));
+            }
+            if (Value(changes, "RecordedByName", "new") is { } typedInBy)
+            {
+                consentDetails.Add(Words.Of("On paper, typed in by: {0}", typedInBy));
+            }
+            return (Value(changes, "MayGo", "new") == "true"
+                ? Words.Of("May go on an outing: {0}", outingWho ?? Words.Of("a child"))
+                : Words.Of("Stays behind on an outing: {0}", outingWho ?? Words.Of("a child")), consentDetails);
+        }
         if (entityType == "ChildSchedule")
         {
             // Milestone 3.4, task 1: "Usual week recorded: Maya Santos", with the days and from when.
@@ -1884,6 +1940,30 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                 names[("AttendanceNotice", notice.Notice.Id.ToString())] = $"{notice.Name}|{Alaga.Shared.Classroom.NoticeWords.WithDay(notice.Notice.ToRecord())}";
             }
         }
+        // An outing is named by where and when; its rooms and answers by the room or child, and by the outing.
+        var outingEntries = batch.Where(e => e.EntityType is "Outing" or "OutingRoom" or "OutingConsent")
+            .Select(e => (e.EntityType, e.EntityId, About: AuditWords.IdIn(e.Changes, e.EntityType == "OutingRoom" ? "RoomId" : "ChildId"),
+                Outing: e.EntityType != "Outing" ? AuditWords.IdIn(e.Changes, "OutingId") : Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null))
+            .ToList();
+        var outingIds = outingEntries.Select(e => e.Outing).OfType<Guid>().Distinct().ToList();
+        if (outingIds.Count > 0)
+        {
+            var outings = (await db.Outings.Where(o => outingIds.Contains(o.Id)).ToListAsync(cancellationToken))
+                .ToDictionary(o => o.Id, o => Alaga.Ratios.OutingWords.Title(o.ToPlan()));
+            var goIds = outingEntries.Select(e => e.About).OfType<Guid>().Distinct().ToList();
+            var whoGoes = await db.Children.Where(c => goIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.FirstName + " " + c.LastName, cancellationToken);
+            foreach (var room in await db.Rooms.Where(r => goIds.Contains(r.Id)).Select(r => new { r.Id, r.Name }).ToListAsync(cancellationToken))
+            {
+                whoGoes[room.Id] = room.Name;
+            }
+            foreach (var (entityType, entityId, about, outing) in outingEntries)
+            {
+                if (outing is { } key && outings.TryGetValue(key, out var title))
+                {
+                    names[(entityType, entityId)] = about is { } one && whoGoes.TryGetValue(one, out var goes) ? $"{goes}|{title}" : title;
+                }
+            }
+        }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
         var reportChildren = batch.Where(e => e.EntityType is "Incident" or "ReportEntry" or "ReportSend" or "SupplyAlertSend" or "PhotoConsent" or "PhotoTag" or "PhotoLike" or "PhotoComment" or "MessageThread" or "AnnouncementRecipient" or "PhotoEmailSend" or "ImmunizationRecord" or "ObservationChild" or "ChildSchedule" or "LeavingPermission")
             .Select(e => (e.EntityType, e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId")))
@@ -2078,6 +2158,11 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "LeavingPermission" => AuditWords.CentreIn(entry.Changes),
             "AttendanceNotice" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.AttendanceNotices.Where(n => n.Id == id).Select(n => (Guid?)n.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "Outing" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.Outings.Where(o => o.Id == id).Select(o => (Guid?)o.CentreId).SingleOrDefaultAsync(cancellationToken),
+            "OutingRoom" => AuditWords.CentreIn(entry.Changes),
+            "OutingConsent" => await db.Outings.Where(o => o.Id == AuditWords.IdIn(entry.Changes, "OutingId"))
+                .Select(o => (Guid?)o.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "Incident" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),
