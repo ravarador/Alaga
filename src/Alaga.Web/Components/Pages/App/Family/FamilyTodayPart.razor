@@ -1,0 +1,55 @@
+@using Alaga.Shared.Reports
+@using Alaga.Web.Family
+
+@* The families' live screen (decision 2026-12-22): a child's day at the centre so far, the newest
+   line first. The page has it as it was when it was opened. wwwroot/js/family-today.js then asks
+   FamilyTodayEndpoints for this same part each time something changes, and puts in what is new;
+   without scripts, reloading the page does. *@
+
+<family-today data-from="@FamilyTodayEndpoints.PathFor(Today.ChildId)" data-version="@Today.Version" data-testid="family-today">
+    <p class="status" data-part="status">
+        <strong data-testid="family-today-status">@Today.StatusText</strong>
+        <span class="muted">@Dates.Format(Today.Date, "dddd, MMMM d")</span>
+    </p>
+
+    <div data-part="day" aria-live="polite">
+        @if (Today.Moments.Count > 0)
+        {
+            <ul class="day">
+                @foreach (var moment in Today.Moments)
+                {
+                    var time = ReportWords.Time(moment.AtUtc, Today.TimeZone);
+                    var text = moment.Text(Today.TimeZone);
+                    <li data-key="@moment.Key" data-testid="family-today-line">
+                        <span class="time">@time</span>
+                        <span class="what">
+                            @text
+                            @if (moment.Photo is { Url: { } url } photo)
+                            {
+                                @* To the photo further down the page, where the family can like it or comment. The
+                                   address has the photo in it, so the page is fetched anew: a photo that came in
+                                   while the page was open is only in this part until then. *@
+                                <a href="@($"app/family/{Today.ChildId}?photo={photo.Id:N}#photo-{photo.Id:N}")"><img src="@url" alt="@($"{text}, {time}")" loading="lazy" /></a>
+                            }
+                        </span>
+                    </li>
+                }
+            </ul>
+        }
+        else if (Today.Status == FamilyTodayStatus.NotIn)
+        {
+            <p class="muted" data-testid="family-today-nothing">@L["Meals, naps, photos and the rest of the day show here as soon as the staff note them."]</p>
+        }
+    </div>
+
+    @* Shown by the script, which knows whether the page keeps up. *@
+    <div class="keeping-up" role="status" data-permanent>
+        <p data-when="following" hidden data-testid="family-today-following">@L["This page updates by itself."]</p>
+        <p data-when="offline" hidden class="trouble" data-testid="family-today-offline">@L["No connection right now. What you see may be out of date."]</p>
+        <p data-when="stopped" hidden class="trouble" data-testid="family-today-stopped">@L["This page has stopped updating."] <a href="@($"app/family/{Today.ChildId}")" data-enhance-nav="false">@L["Reload the page"]</a></p>
+    </div>
+</family-today>
+
+@code {
+    [Parameter, EditorRequired] public FamilyToday Today { get; set; } = null!;
+}

@@ -1,0 +1,178 @@
+using Alaga.Ratios;
+using Alaga.Web.Family;
+using Alaga.Web.Localization;
+
+namespace Alaga.UnitTests;
+
+/// <summary>
+/// A child's day as their family sees it while it happens (decision 2026-12-22): where the child
+/// is, a line for each thing logged, the newest first, and a version that tells an open page
+/// whether what it shows is still so.
+/// </summary>
+public class FamilyTodayTests
+{
+    // A Tuesday in Calgary, which is UTC-6 all year.
+    private static readonly DateOnly Today = new(2027, 1, 12);
+    private static readonly TimeZoneInfo Calgary = CentreTime.Zone("America/Edmonton");
+    private static readonly Guid Centre = Guid.NewGuid();
+    private static readonly Guid Maya = Guid.NewGuid();
+
+    private static DateTimeOffset At(int hour, int minute = 0) => new(2027, 1, 12, hour + 6, minute, 0, TimeSpan.Zero);
+
+    private static AttendanceRecord Attended(AttendanceKind kind, DateTimeOffset at) => new(Guid.NewGuid(), kind, at, at, Maya);
+
+    private static ReportEntryRecord Note(string text, DateTimeOffset at, Guid? replaces = null) =>
+        new(Guid.NewGuid(), Maya, ReportEntryKind.Note, at, at, replaces, Text: text);
+
+    private static ReportEntryRecord Nap(DateTimeOffset asleep, DateTimeOffset? woke, DateTimeOffset at, Guid? replaces = null) =>
+        new(Guid.NewGuid(), Maya, ReportEntryKind.Nap, at, at, replaces, StartedAtUtc: asleep, EndedAtUtc: woke);
+
+    private static FamilyPhoto Photo(DateTimeOffset at, string? caption, string url = "app/photos/one") =>
+        new(Guid.NewGuid(), TimeZoneInfo.ConvertTime(at, Calgary), caption, url);
+
+    private static FamilyToday Day(
+        IEnumerable<AttendanceRecord>? attendance = null, IEnumerable<ReportEntryRecord>? entries = null,
+        IEnumerable<FamilyDose>? doses = null, IEnumerable<FamilyPhoto>? photos = null, DateOnly? date = null, Guid? centre = null) =>
+        FamilyToday.Of(Maya, centre ?? Centre, date ?? Today, Calgary, attendance ?? [], entries ?? [], doses ?? [], photos ?? []);
+
+    private static string[] Lines(FamilyToday day) => day.Moments.Select(m => m.Text(Calgary)).ToArray();
+
+    [Fact]
+    public void TheDay_IsOneLineForEachThing_TheNewestFirst()
+    {
+        var day = Day(
+            [Attended(AttendanceKind.ChildCheckedIn, At(8, 5)), Attended(AttendanceKind.ChildCheckedOut, At(16, 45))],
+            [
+                Nap(At(12, 35), At(13, 50), At(13, 50)),
+                new(Guid.NewGuid(), Maya, ReportEntryKind.Meal, At(11, 40), At(11, 40), Meal: MealKind.Lunch, Eaten: AmountEaten.Most, Text: "pasta"),
+                Note("Sang along at circle time.", At(9, 30)),
+            ],
+            [new FamilyDose(Guid.NewGuid(), At(12, 5), "Amoxicillin", "5 mL")],
+            [Photo(At(10, 20), "Painting"), Photo(At(15, 10), null)]);
+
+        Assert.Equal(
+            [
+                "Checked out.", "Photo", "Napped 12:35 PM to 1:50 PM (1 h 15 min).", "Medication given: Amoxicillin, 5 mL.",
+                "Lunch: pasta. Ate most.", "Painting", "Sang along at circle time.", "Checked in.",
+            ],
+            Lines(day));
+        Assert.Equal("Left the centre at 4:45 PM", day.StatusText);
+        Assert.Equal(day.Moments.Count, day.Moments.Select(m => m.Key).Distinct().Count());
+    }
+
+    [Fact]
+    public void LinesWithTheSameTime_StartWithTheCheckInAndEndWithTheCheckOut()
+    {
+        // A group's afternoon typed in at once, on the minute the children leave.
+        var day = Day(
+            [Attended(AttendanceKind.ChildCheckedOut, At(17)), Attended(AttendanceKind.ChildCheckedIn, At(17))],
+            [Note("First.", At(17)), Note("Second.", At(17))],
+            photos: [Photo(At(17), "Waving")]);
+
+        // Two entries with the same time keep the order of the day's report.
+        var report = DailyReport.ForFamily(day.Moments.Select(m => m.Entry).OfType<ReportEntryRecord>()).Select(e => e.Text!).ToList();
+        Assert.Equal(["Checked out.", "Waving", report[1], report[0], "Checked in."], Lines(day));
+    }
+
+    [Fact]
+    public void WhereTheChildIs_FollowsWhatWasRecordedLast()
+    {
+        Assert.Equal((FamilyTodayStatus.NotIn, "Not checked in today"), State(Day()));
+
+        var cameAt8 = Attended(AttendanceKind.ChildCheckedIn, At(8, 5));
+        Assert.Equal((FamilyTodayStatus.AtTheCentre, "At the centre since 8:05 AM"), State(Day([cameAt8])));
+
+        // Moving to another room, or a second tablet checking the child in too, isn't news to the family.
+        var stillHere = Day([cameAt8, Attended(AttendanceKind.ChildCheckedIn, At(8, 6)), Attended(AttendanceKind.ChildMoved, At(15, 30))]);
+        Assert.Equal((FamilyTodayStatus.AtTheCentre, "At the centre since 8:05 AM"), State(stillHere));
+        Assert.Equal(["Checked in."], Lines(stillHere));
+
+        // To the dentist and back.
+        var back = Day([cameAt8, Attended(AttendanceKind.ChildCheckedOut, At(10)), Attended(AttendanceKind.ChildCheckedIn, At(11, 30))]);
+        Assert.Equal((FamilyTodayStatus.AtTheCentre, "At the centre since 11:30 AM"), State(back));
+        Assert.Equal(["Checked in.", "Checked out.", "Checked in."], Lines(back));
+
+        var absent = Attended(AttendanceKind.ChildAbsent, At(9));
+        Assert.Equal((FamilyTodayStatus.Absent, "Marked absent today"), State(Day([absent])));
+        Assert.Empty(Day([absent]).Moments);
+        // Marked absent, then came late after all.
+        Assert.Equal((FamilyTodayStatus.AtTheCentre, "At the centre since 9:40 AM"), State(Day([absent, Attended(AttendanceKind.ChildCheckedIn, At(9, 40))])));
+
+        static (FamilyTodayStatus, string) State(FamilyToday day) => (day.Status, day.StatusText);
+    }
+
+    [Fact]
+    public void ACorrection_TakesTheLinesPlace_AndARemovalTakesItOut()
+    {
+        var asleep = Nap(At(12, 35), null, At(12, 35));
+        Assert.Equal(["Asleep since 12:35 PM."], Lines(Day(entries: [asleep])));
+
+        var woke = Nap(At(12, 35), At(13, 50), At(13, 50), asleep.Id);
+        var corrected = Day(entries: [asleep, woke]);
+        Assert.Equal(["Napped 12:35 PM to 1:50 PM (1 h 15 min)."], Lines(corrected));
+        Assert.NotEqual(Day(entries: [asleep]).Moments[0].Key, corrected.Moments[0].Key);
+
+        var removed = new ReportEntryRecord(Guid.NewGuid(), Maya, ReportEntryKind.Removed, At(14), At(14), woke.Id);
+        Assert.Empty(Day(entries: [asleep, woke, removed]).Moments);
+    }
+
+    [Fact]
+    public void SleepChecks_AreTheCentresRecord_NotTheFamilys()
+    {
+        var check = new ReportEntryRecord(Guid.NewGuid(), Maya, ReportEntryKind.SleepCheck, At(13), At(13), Position: SleepPosition.Back);
+        var asleep = Nap(At(12, 35), null, At(12, 35));
+
+        var day = Day(entries: [asleep, check]);
+
+        Assert.Equal(["Asleep since 12:35 PM."], Lines(day));
+        // So one more check doesn't make an open page load again.
+        Assert.Equal(Day(entries: [asleep]).Version, day.Version);
+    }
+
+    [Fact]
+    public void TheVersion_ChangesWithWhatThePageShows_AndWithNothingElse()
+    {
+        var came = Attended(AttendanceKind.ChildCheckedIn, At(8, 5));
+        var note = Note("Sang along.", At(9, 30));
+        var photo = Photo(At(10, 20), "Painting");
+        var day = Day([came], [note], photos: [photo]);
+
+        // Loaded again: the same day, with a new link to the photo.
+        Assert.Equal(day.Version, Day([came], [note], photos: [photo with { Url = "app/photos/another-link" }]).Version);
+
+        string[] others =
+        [
+            Day([came], [note]).Version,
+            Day([came], photos: [photo]).Version,
+            Day([came], [note, Note("Sang loudly.", At(9, 45), note.Id)], photos: [photo]).Version,
+            Day([came, Attended(AttendanceKind.ChildCheckedOut, At(16))], [note], photos: [photo]).Version,
+            Day([came], [note], [new FamilyDose(Guid.NewGuid(), At(12), "Amoxicillin", "5 mL")], [photo]).Version,
+            // Midnight, a move to another centre, and an absence each show something else, with no line for it.
+            Day().Version,
+            Day(date: Today.AddDays(1)).Version,
+            Day(centre: Guid.NewGuid()).Version,
+            Day([Attended(AttendanceKind.ChildAbsent, At(9))]).Version,
+        ];
+        Assert.Equal(others.Length + 1, others.Append(day.Version).Distinct().Count());
+    }
+
+    [Fact]
+    public void InFrench_TheWholeDayIs()
+    {
+        var day = Day(
+            [Attended(AttendanceKind.ChildCheckedIn, At(8, 5)), Attended(AttendanceKind.ChildCheckedOut, At(16, 45))],
+            [Nap(At(12, 35), null, At(12, 35))],
+            [new FamilyDose(Guid.NewGuid(), At(12, 5), "Amoxicilline", "5 mL")],
+            [Photo(At(10, 20), null)]);
+
+        Languages.In("fr", () =>
+        {
+            Assert.Equal(["Départ.", "Dort depuis 12 h 35.", "Médicament donné : Amoxicilline, 5 mL.", "Photo", "Arrivée."], Lines(day));
+            Assert.Equal("A quitté le centre à 16 h 45", day.StatusText);
+            Assert.Equal("Aucune arrivée notée aujourd'hui", Day().StatusText);
+            Assert.Equal("Absence notée aujourd'hui", Day([Attended(AttendanceKind.ChildAbsent, At(9))]).StatusText);
+            Assert.Equal("Au centre depuis 8 h 05", Day([Attended(AttendanceKind.ChildCheckedIn, At(8, 5))]).StatusText);
+            return 0;
+        });
+    }
+}

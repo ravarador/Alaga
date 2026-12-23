@@ -1336,6 +1336,9 @@
   <data name="At rest" xml:space="preserve">
     <value>Au repos</value>
   </data>
+  <data name="At the centre since {0}" xml:space="preserve">
+    <value>Au centre depuis {0}</value>
+  </data>
   <data name="At the limit" xml:space="preserve">
     <value>À la limite</value>
   </data>
@@ -1780,8 +1783,14 @@
   <data name="Checked in" xml:space="preserve">
     <value>Arrivé</value>
   </data>
+  <data name="Checked in." xml:space="preserve">
+    <value>Arrivée.</value>
+  </data>
   <data name="Checked out without a check-in, so not counted" xml:space="preserve">
     <value>Départ sans arrivée enregistrée : non compté</value>
+  </data>
+  <data name="Checked out." xml:space="preserve">
+    <value>Départ.</value>
   </data>
   <data name="Checklist done." xml:space="preserve">
     <value>Liste terminée.</value>
@@ -2625,6 +2634,9 @@
   </data>
   <data name="Each day: children's attendance, staff signed in to the room, each child's daily report as it stands (sleep checks included), incidents, medication given and observations. Times are the centre's local time." xml:space="preserve">
     <value>Chaque jour : la présence des enfants, le personnel présent dans la salle, le rapport quotidien de chaque enfant tel qu'il est (vérifications du sommeil comprises), les incidents, les médicaments administrés et les observations. Les heures sont celles du centre.</value>
+  </data>
+  <data name="Each family sees this as soon as it's saved." xml:space="preserve">
+    <value>Chaque famille le voit dès l'enregistrement.</value>
   </data>
   <data name="Each hour shows how many people on shift meet the rule, in a room or not. The Staff page holds each person's level, first aid certificate, and whether they take the supervisor's place." xml:space="preserve">
     <value>Chaque heure montre combien de personnes en service respectent la règle, dans une salle ou non. La page Personnel contient le niveau et le certificat de secourisme de chaque personne, et indique si elle remplace la personne superviseure.</value>
@@ -3508,6 +3520,9 @@
   <data name="Guardian {0}" xml:space="preserve">
     <value>Parent ou tuteur {0}</value>
   </data>
+  <data name="Guardians already see each entry on the child's page as soon as it's saved." xml:space="preserve">
+    <value>Les parents ou tuteurs voient déjà chaque entrée sur la page de l'enfant dès qu'elle est enregistrée.</value>
+  </data>
   <data name="Guardians and contacts" xml:space="preserve">
     <value>Parents ou tuteurs et contacts</value>
   </data>
@@ -4144,6 +4159,9 @@
   <data name="Left on {0}: for this month, register them for {1}." xml:space="preserve">
     <value>Dernier jour le {0} : pour ce mois-ci, inscrivez l'enfant pour {1}.</value>
   </data>
+  <data name="Left the centre at {0}" xml:space="preserve">
+    <value>A quitté le centre à {0}</value>
+  </data>
   <data name="Less than 4 hours a day, for children from 19 months who haven't started Grade 1." xml:space="preserve">
     <value>Moins de 4 heures par jour, pour les enfants de 19 mois et plus qui n'ont pas commencé la 1re année.</value>
   </data>
@@ -4333,6 +4351,9 @@
   <data name="Marked absent" xml:space="preserve">
     <value>Marqué absent</value>
   </data>
+  <data name="Marked absent today" xml:space="preserve">
+    <value>Absence notée aujourd'hui</value>
+  </data>
   <data name="Marked removed." xml:space="preserve">
     <value>Marqué comme retiré.</value>
   </data>
@@ -4365,6 +4386,9 @@
   </data>
   <data name="Meals to ask the centre about" xml:space="preserve">
     <value>Repas à vérifier avec le centre</value>
+  </data>
+  <data name="Meals, naps, photos and the rest of the day show here as soon as the staff note them." xml:space="preserve">
+    <value>Les repas, les siestes, les photos et le reste de la journée s'affichent ici dès que le personnel les note.</value>
   </data>
   <data name="Medical condition" xml:space="preserve">
     <value>Problème de santé</value>
@@ -4407,6 +4431,9 @@
   </data>
   <data name="Medication given: {0}" xml:space="preserve">
     <value>Médicament administré : {0}</value>
+  </data>
+  <data name="Medication given: {0}, {1}." xml:space="preserve">
+    <value>Médicament donné : {0}, {1}.</value>
   </data>
   <data name="Medication isn't available here." xml:space="preserve">
     <value>Les médicaments ne sont pas offerts ici.</value>
@@ -4764,6 +4791,9 @@
   </data>
   <data name="No children yet." xml:space="preserve">
     <value>Aucun enfant pour l'instant.</value>
+  </data>
+  <data name="No connection right now. What you see may be out of date." xml:space="preserve">
+    <value>Pas de connexion en ce moment. Ce que vous voyez n'est peut-être plus à jour.</value>
   </data>
   <data name="No connection, and this tablet has no PINs kept for unlocking offline. Connect it to the internet." xml:space="preserve">
     <value>Pas de connexion, et cette tablette n'a aucun NIP gardé pour le déverrouillage hors ligne. Connectez-la à Internet.</value>
@@ -5139,6 +5169,9 @@
   </data>
   <data name="Not certified. Someone new needs Level 1 within six months of their first day, and may not be alone with children before they have it (Alta. Reg. 143/2008, Schedule 1, ss. 29(2) and 30.2(2)). Enter their first day on the Staff page to see the date." xml:space="preserve">
     <value>Non certifié. Une nouvelle personne doit obtenir le niveau 1 dans les six mois suivant son premier jour, et ne peut pas être seule avec des enfants avant de l'avoir (Alta. Reg. 143/2008, Schedule 1, ss. 29(2) and 30.2(2)). Entrez son premier jour à la page Personnel pour voir la date.</value>
+  </data>
+  <data name="Not checked in today" xml:space="preserve">
+    <value>Aucune arrivée notée aujourd'hui</value>
   </data>
   <data name="Not counted, as they have no usual week on their page: {0}." xml:space="preserve">
     <value>Non comptés, car ils n'ont pas de semaine habituelle sur leur page : {0}.</value>
@@ -6321,6 +6354,9 @@
   </data>
   <data name="Reload" xml:space="preserve">
     <value>Recharger</value>
+  </data>
+  <data name="Reload the page" xml:space="preserve">
+    <value>Recharger la page</value>
   </data>
   <data name="Remembrance Day" xml:space="preserve">
     <value>Jour du Souvenir</value>
@@ -7912,6 +7948,9 @@
   <data name="The family no longer needs care" xml:space="preserve">
     <value>La famille n'a plus besoin de services de garde</value>
   </data>
+  <data name="The family sees this as soon as it's saved." xml:space="preserve">
+    <value>La famille le voit dès l'enregistrement.</value>
+  </data>
   <data name="The family should answer from today to the first day of care." xml:space="preserve">
     <value>La famille doit répondre entre aujourd'hui et le premier jour de garde.</value>
   </data>
@@ -8598,6 +8637,12 @@
   </data>
   <data name="This offer's link isn't right. Use the link in the centre's email." xml:space="preserve">
     <value>Le lien de cette offre n'est pas valide. Utilisez le lien du courriel du centre.</value>
+  </data>
+  <data name="This page has stopped updating." xml:space="preserve">
+    <value>Cette page ne se met plus à jour.</value>
+  </data>
+  <data name="This page updates by itself." xml:space="preserve">
+    <value>Cette page se met à jour automatiquement.</value>
   </data>
   <data name="This report is already signed, by {0} on {1}." xml:space="preserve">
     <value>Ce rapport est déjà signé, par {0} le {1}.</value>

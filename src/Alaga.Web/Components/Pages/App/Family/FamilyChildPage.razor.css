@@ -109,6 +109,19 @@
     display: block;
 }
 
+.today {
+    max-width: 36rem;
+    margin-bottom: 1rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid #0f5e5a;
+    border-radius: 8px;
+}
+
+.today h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.1rem;
+}
+
 .to-sign {
     color: #953800;
     font-weight: 600;

@@ -1,0 +1,144 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Alaga.Ratios;
+using Alaga.Ratios.Localization;
+using Alaga.Shared.Reports;
+
+namespace Alaga.Web.Family;
+
+/// <summary>Where a child is today, as their family sees it.</summary>
+public enum FamilyTodayStatus
+{
+    /// <summary>Not checked in today, or not yet.</summary>
+    NotIn,
+
+    /// <summary>At the centre now.</summary>
+    AtTheCentre,
+
+    Absent,
+
+    /// <summary>Checked out for the day.</summary>
+    Left,
+}
+
+/// <summary>What a line of a child's day is about, in the order lines with the same time go.</summary>
+public enum FamilyMomentKind
+{
+    CheckedIn,
+
+    /// <summary>An entry of the day's report.</summary>
+    Entry,
+
+    /// <summary>A dose of medication given.</summary>
+    Dose,
+
+    Photo,
+
+    CheckedOut,
+}
+
+/// <summary>A dose of a medication the family authorized.</summary>
+public sealed record FamilyDose(Guid Id, DateTimeOffset GivenAtUtc, string Medication, string Amount);
+
+/// <summary>One line of a child's day.</summary>
+/// <param name="Key">
+/// Names what the line shows. Nothing it shows is ever edited: a correction is a new entry, so a
+/// line with other words has another key, and a line with the same key can stay on the page as it is.
+/// </param>
+public sealed record FamilyMoment(
+    string Key, FamilyMomentKind Kind, DateTimeOffset AtUtc,
+    ReportEntryRecord? Entry = null, FamilyDose? Dose = null, FamilyPhoto? Photo = null)
+{
+    /// <summary>The line in words, with times in the centre's time zone.</summary>
+    public string Text(TimeZoneInfo zone) => this switch
+    {
+        { Entry: { } entry } => ReportWords.Describe(entry, zone),
+        { Dose: { } dose } => Words.Of("Medication given: {0}, {1}.", dose.Medication, dose.Amount),
+        { Photo: { } photo } => photo.Caption ?? Words.Of("Photo"),
+        { Kind: FamilyMomentKind.CheckedOut } => Words.Of("Checked out."),
+        _ => Words.Of("Checked in."),
+    };
+}
+
+/// <summary>
+/// A child's day at their centre so far, as their guardians see it while it happens (decision
+/// 2026-12-22): when the child was checked in and out, what the day's report holds, the medication
+/// given and the photos the family may see, the newest first. As in the report sent in the evening,
+/// what staff corrected shows corrected, what they took out is gone, and sleep checks, who recorded
+/// a line and who picked the child up aren't shown (<see cref="DailyReport.ForFamily"/>).
+/// </summary>
+/// <param name="Date">Today, at the centre.</param>
+/// <param name="SinceUtc">When the child came or left; null when they are neither here nor gone home.</param>
+public sealed record FamilyToday(
+    Guid ChildId, Guid CentreId, DateOnly Date, TimeZoneInfo TimeZone,
+    FamilyTodayStatus Status, DateTimeOffset? SinceUtc, IReadOnlyList<FamilyMoment> Moments)
+{
+    /// <summary>
+    /// Tells two states of the day apart: the same as long as the page would show the same. A
+    /// photo's link isn't part of it, since each load makes a new one.
+    /// </summary>
+    public string Version { get; } = VersionOf(CentreId, Date, Status, SinceUtc, Moments);
+
+    /// <summary>Where the child is, in a few words.</summary>
+    public string StatusText => Status switch
+    {
+        FamilyTodayStatus.AtTheCentre => Words.Of("At the centre since {0}", ReportWords.Time(SinceUtc!.Value, TimeZone)),
+        FamilyTodayStatus.Left => Words.Of("Left the centre at {0}", ReportWords.Time(SinceUtc!.Value, TimeZone)),
+        FamilyTodayStatus.Absent => Words.Of("Marked absent today"),
+        _ => Words.Of("Not checked in today"),
+    };
+
+    /// <param name="attendance">The child's attendance events of the day that weren't undone.</param>
+    /// <param name="entries">The day's report entries for the child, with every correction, as stored.</param>
+    /// <param name="photos">The day's photos of the child that their family may see.</param>
+    public static FamilyToday Of(
+        Guid childId, Guid centreId, DateOnly date, TimeZoneInfo zone,
+        IEnumerable<AttendanceRecord> attendance, IEnumerable<ReportEntryRecord> entries, IEnumerable<FamilyDose> doses, IEnumerable<FamilyPhoto> photos)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        ArgumentNullException.ThrowIfNull(attendance);
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(doses);
+        ArgumentNullException.ThrowIfNull(photos);
+
+        var moments = new List<FamilyMoment>();
+        var status = FamilyTodayStatus.NotIn;
+        DateTimeOffset? since = null;
+        // A line only when the child comes or goes: a room move, or a second tablet that checked the
+        // same child in, isn't news to the family.
+        foreach (var e in attendance.OrderBy(e => e.OccurredAtUtc).ThenBy(e => e.ReceivedAtUtc).ThenBy(e => e.Id))
+        {
+            switch (e.Kind)
+            {
+                case AttendanceKind.ChildCheckedIn or AttendanceKind.ChildMoved when status != FamilyTodayStatus.AtTheCentre:
+                    (status, since) = (FamilyTodayStatus.AtTheCentre, e.OccurredAtUtc);
+                    moments.Add(new FamilyMoment($"a-{e.Id:N}", FamilyMomentKind.CheckedIn, e.OccurredAtUtc));
+                    break;
+                case AttendanceKind.ChildCheckedOut when status != FamilyTodayStatus.Left:
+                    (status, since) = (FamilyTodayStatus.Left, e.OccurredAtUtc);
+                    moments.Add(new FamilyMoment($"a-{e.Id:N}", FamilyMomentKind.CheckedOut, e.OccurredAtUtc));
+                    break;
+                case AttendanceKind.ChildAbsent:
+                    (status, since) = (FamilyTodayStatus.Absent, null);
+                    break;
+            }
+        }
+        moments.AddRange(DailyReport.ForFamily(entries).Select(e => new FamilyMoment($"e-{e.Id:N}", FamilyMomentKind.Entry, e.ShownAtUtc, Entry: e)));
+        moments.AddRange(doses.Select(d => new FamilyMoment($"d-{d.Id:N}", FamilyMomentKind.Dose, d.GivenAtUtc, Dose: d)));
+        moments.AddRange(photos.Select(p => new FamilyMoment($"p-{p.Id:N}", FamilyMomentKind.Photo, p.TakenAt.ToUniversalTime(), Photo: p)));
+
+        // The sort is stable, so entries with the same time keep the report's order.
+        var ordered = moments.OrderBy(m => m.AtUtc).ThenBy(m => m.Kind).ToList();
+        ordered.Reverse();
+        return new FamilyToday(childId, centreId, date, zone, status, since, ordered);
+    }
+
+    private static string VersionOf(Guid centreId, DateOnly date, FamilyTodayStatus status, DateTimeOffset? since, IReadOnlyList<FamilyMoment> moments)
+    {
+        var shown = string.Join('\n', [
+            centreId.ToString("N"), date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), status.ToString(),
+            since?.UtcTicks.ToString(CultureInfo.InvariantCulture) ?? "", .. moments.Select(m => m.Key)]);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(shown)))[..16];
+    }
+}

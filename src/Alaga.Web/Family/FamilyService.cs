@@ -113,13 +113,36 @@ public sealed class FamilyService(
         var centre = await db.Centres.AsNoTracking().Where(c => c.Id == sentFrom).Select(c => new { c.Name, c.TimeZoneId }).SingleAsync(cancellationToken);
         var zone = CentreTime.Zone(centre.TimeZoneId);
         var (from, until) = Attendance.AttendanceService.DayInUtc(date, zone);
-        var entries = (await Reports.ReportService.EntriesInAsync(db, sentFrom, from, until, cancellationToken))
-            .Where(e => e.ChildId == childId)
-            .Select(e => e with { RecordedBy = null });
+        var entries = await Reports.ReportService.EntriesOfAsync(db, sentFrom, childId, from, until, cancellationToken);
         var photos = await SharedPhotosAsync(db, child, from, until, cancellationToken);
         return new FamilyReport(
             childId, child.DisplayName, centre.Name, date, zone, Alaga.Ratios.DailyReport.ForFamily(entries),
             photos.OrderBy(p => p.TakenAt).ToList());
+    }
+
+    /// <summary>
+    /// The day so far of one of the parent's children, at the centre they go to now, or null when
+    /// the child isn't theirs to see. <see cref="FamilyTodayWatch"/> tells an open page when it changes.
+    /// </summary>
+    public async Task<FamilyToday?> TodayAsync(Guid childId, CancellationToken cancellationToken = default) =>
+        await MyLinkAsync(childId, cancellationToken) is { } link ? await TodayAsync(link, cancellationToken) : null;
+
+    /// <param name="link">The parent's own link to the child (<see cref="MyLinkAsync"/>).</param>
+    internal async Task<FamilyToday> TodayAsync(ChildContact link, CancellationToken cancellationToken)
+    {
+        var child = link.Child;
+        var date = CentreTime.DayAt(time.GetUtcNow(), child.Centre.TimeZoneId);
+        var zone = CentreTime.Zone(child.Centre.TimeZoneId);
+        var (from, until) = Attendance.AttendanceService.DayInUtc(date, zone);
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var attendance = await Attendance.AttendanceService.EventsOfAsync(db, child.CentreId, child.Id, from, until, cancellationToken);
+        var entries = await Reports.ReportService.EntriesOfAsync(db, child.CentreId, child.Id, from, until, cancellationToken);
+        var doses = await db.MedicationDoses.AsNoTracking()
+            .Where(d => d.ChildId == child.Id && d.GivenAtUtc >= from && d.GivenAtUtc < until)
+            .Join(db.MedicationAuthorizations, d => d.AuthorizationId, m => m.Id, (d, m) => new FamilyDose(d.Id, d.GivenAtUtc, m.Medication, m.Amount))
+            .ToListAsync(cancellationToken);
+        var photos = await SharedPhotosAsync(db, child, from, until, cancellationToken);
+        return FamilyToday.Of(child.Id, child.CentreId, date, zone, attendance, entries, doses, photos);
     }
 
     /// <summary>How far back a child's page lists photos; older ones are in each day's report.</summary>

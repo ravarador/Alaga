@@ -1,0 +1,85 @@
+family-today {
+    display: block;
+}
+
+.status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.75rem;
+    margin: 0;
+}
+
+.status strong {
+    font-size: 1.1rem;
+}
+
+.day {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+}
+
+.day li {
+    display: flex;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-top: 1px solid #d0d7de;
+}
+
+.time {
+    flex: 0 0 5rem;
+    font-weight: 600;
+}
+
+.what {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.what a {
+    display: block;
+    max-width: 16rem;
+    margin-top: 0.4rem;
+}
+
+.what img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #eef1f4;
+}
+
+/* A line that came in while the page was open: the script adds the class. */
+.day li.fresh {
+    animation: fresh 5s ease-out;
+}
+
+@keyframes fresh {
+    0%, 40% {
+        background: #d5efec;
+    }
+}
+
+.keeping-up p {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    color: #59636e;
+}
+
+.keeping-up .trouble {
+    color: #953800;
+    font-weight: 600;
+}
+
+.muted {
+    color: #59636e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .day li.fresh {
+        animation-timing-function: step-end;
+    }
+}

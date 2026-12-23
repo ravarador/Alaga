@@ -113,6 +113,8 @@
     {
         <p class="error" role="alert" data-testid="report-form-error">@error</p>
     }
+    @* The families' live screen (decision 2026-12-22): said where it is saved, since it can't be held back. *@
+    <p class="seen" data-testid="report-seen-at-once">@(ForCount > 1 ? Words.Of("Each family sees this as soon as it's saved.") : Words.Of("The family sees this as soon as it's saved."))</p>
     <div class="report-form-actions">
         <button type="button" @onclick="SaveAsync">@SaveLabel</button>
         <button type="button" class="secondary" @onclick="OnCancel">@Words.Of("Cancel")</button>

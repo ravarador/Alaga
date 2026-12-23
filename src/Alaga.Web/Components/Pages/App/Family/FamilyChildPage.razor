@@ -67,6 +67,15 @@ else
         </section>
     }
 
+    @* The families' live screen (decision 2026-12-22). Not before the child's first day, unless they came early. *@
+    @if (today is not null && (today.Moments.Count > 0 || child.StartDate is null || child.StartDate <= today.Date))
+    {
+        <section class="today" aria-labelledby="today-heading">
+            <h2 id="today-heading">@L["Today"]</h2>
+            <FamilyTodayPart Today="today" />
+        </section>
+    }
+
     @* Milestone 1.6, task 4: the medication the family authorized the centre to give, and where to authorize more. *@
     <section aria-labelledby="medication-heading" data-testid="family-medication-summary">
         <h2 id="medication-heading">@L["Medication"]</h2>
@@ -176,6 +185,7 @@ else
     [Parameter] public Guid ChildId { get; set; }
 
     private FamilyChild? child;
+    private FamilyToday? today;
     private IReadOnlyList<DateOnly> reportDays = [];
     private IReadOnlyList<FamilySupplyAlert> supplyAlerts = [];
     private string? photoConsent;
@@ -187,6 +197,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         child = await FamilyData.LoadMyChildAsync(ChildId);
+        today = child is null ? null : await FamilyData.TodayAsync(ChildId);
         reportDays = child is null ? [] : await FamilyData.SentReportDaysAsync(ChildId);
         supplyAlerts = child is null ? [] : await FamilyData.SupplyAlertsAsync(ChildId);
         photoConsent = child is null ? null : await FamilyData.PhotoConsentTextAsync(ChildId);
