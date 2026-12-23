@@ -65,6 +65,7 @@ public sealed class ServerClassroomStore(
             })
             .ToListAsync(cancellationToken))
             .ToLookup(l => l.ChildId);
+        var mayLeave = await LeavingPermissionService.StandingAtAsync(db, centreId, cancellationToken);
         var staff = await CentreDay.StaffAsync(db, centre, today, cancellationToken);
         var rules = await CentreDay.RulesAsync(db, centre.Province, today, cancellationToken);
 
@@ -101,7 +102,8 @@ public sealed class ServerClassroomStore(
                             l.ContactId, l.FullName, l.Relationship, StatusOf(l.Pickup), l.PickupNote, l.Phone,
                             PhotoFor(centre.OrganisationId, l.ProfilePhotoId)))
                         .ToList(),
-                    NoPhotos: !withConsent.Contains(c.Id)))
+                    NoPhotos: !withConsent.Contains(c.Id),
+                    Leaving: mayLeave[c.Id].Select(l => new MayLeave(l.LeavesFor, l.LeavesAt!.Value, l.How, l.GivenBy)).ToList()))
                 .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList(),
             staff,
@@ -127,7 +129,7 @@ public sealed class ServerClassroomStore(
         var result = await attendance.RecordAsync(
             new AttendanceInput(
                 entry.Id, centreId, entry.Kind, entry.OccurredAtUtc,
-                entry.ChildId, entry.StaffMemberId, entry.RoomId, entry.Note, PickedUpByContactId: entry.PickedUpBy),
+                entry.ChildId, entry.StaffMemberId, entry.RoomId, entry.Note, PickedUpByContactId: entry.PickedUpBy, LeftFor: entry.LeftFor),
             cancellationToken);
         return result.Outcome == AttendanceOutcome.Refused
             ? ClassroomSaveResult.Refuse(result.Reason ?? Words.Of("The server refused it."))

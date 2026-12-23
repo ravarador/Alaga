@@ -48,16 +48,19 @@ public class CentreTodayDatabaseTests(AspireAppFixture fixture)
             Id = Guid.NewGuid(), OrganisationId = id, CentreId = centre.Id, RoomId = room?.Id, FirstName = name, LastName = "Now", PreferredName = preferred,
             DateOfBirth = new DateOnly(2024, 9, 1), StartDate = starts, CreatedAtUtc = Now,
         };
-        // Seven are in, one is absent, one comes after lunch on Tuesdays, one starts tomorrow, and one has no room yet.
+        // Seven are in, one is absent, one comes after lunch on Tuesdays, one is at school until 3:15, one starts tomorrow, and one has no room yet.
         var foxesIn = Enumerable.Range(1, 7).Select(i => Child(calgary, foxes, $"Two{i}")).ToList();
         foxesIn[0].PreferredName = "Teddy";
-        var (absent, later, tomorrow, noRoom, bee) = (
-            Child(calgary, foxes, "Abby"), Child(calgary, owls, "Lina"), Child(calgary, foxes, "Tom", starts: new DateOnly(2027, 1, 13)), Child(calgary, null, "Nia"), Child(toronto, bees, "Bea"));
-        var usualWeek = new ChildSchedule
+        var (absent, later, atSchool, tomorrow, noRoom, bee) = (
+            Child(calgary, foxes, "Abby"), Child(calgary, owls, "Lina"), Child(calgary, owls, "Omar"), Child(calgary, foxes, "Tom", starts: new DateOnly(2027, 1, 13)), Child(calgary, null, "Nia"),
+            Child(toronto, bees, "Bea"));
+        ChildSchedule Tuesdays(Child child, (TimeOnly, TimeOnly) visit, (TimeOnly, TimeOnly)? secondVisit = null)
         {
-            Id = Guid.NewGuid(), OrganisationId = id, ChildId = later.Id, StartsOn = new DateOnly(2027, 1, 4), RecordedAtUtc = Now, RecordedByName = "Demo Director",
-        };
-        usualWeek.Set(DayOfWeek.Tuesday, (new TimeOnly(13, 0), new TimeOnly(17, 0)));
+            var week = new ChildSchedule { Id = Guid.NewGuid(), OrganisationId = id, ChildId = child.Id, StartsOn = new DateOnly(2027, 1, 4), RecordedAtUtc = Now, RecordedByName = "Demo Director" };
+            week.Set(DayOfWeek.Tuesday, visit);
+            week.SetSecondVisit(DayOfWeek.Tuesday, secondVisit);
+            return week;
+        }
         StaffMember Staff(string name, StaffKind kind) => new()
         {
             Id = Guid.NewGuid(), OrganisationId = id, CentreId = calgary.Id, FullName = name, Kind = kind, CreatedAtUtc = Now,
@@ -89,9 +92,12 @@ public class CentreTodayDatabaseTests(AspireAppFixture fixture)
             await system.SaveChangesAsync();
         }
         await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(id));
-        db.AddRange(calgary, toronto, foxes, owls, bees, absent, later, tomorrow, noRoom, bee, hannah, tolu, jordan, cook);
+        db.AddRange(calgary, toronto, foxes, owls, bees, absent, later, atSchool, tomorrow, noRoom, bee, hannah, tolu, jordan, cook);
         db.AddRange(foxesIn);
-        db.Add(usualWeek);
+        db.AddRange(Tuesdays(later, (new(13, 0), new(17, 0))), Tuesdays(atSchool, (new(7, 15), new(8, 30)), (new(15, 15), new(17, 30))));
+        var leftForSchool = Event(AttendanceKind.ChildCheckedOut, At(8, 21), child: atSchool.Id);
+        (leftForSchool.RoomId, leftForSchool.LeftFor) = (null, LeavingFor.School);
+        db.AddRange(Event(AttendanceKind.ChildCheckedIn, At(7, 20), child: atSchool.Id), leftForSchool);
         db.Add(Event(AttendanceKind.StaffSignedIn, At(8), staff: hannah.Id));
         db.AddRange(foxesIn.Select((c, i) => Event(AttendanceKind.ChildCheckedIn, At(8, 30 + i), child: c.Id)));
         db.AddRange(Event(AttendanceKind.ChildAbsent, At(9), child: absent.Id), Event(AttendanceKind.ChildCheckedIn, At(9, day: 11), child: noRoom.Id));
@@ -123,13 +129,14 @@ public class CentreTodayDatabaseTests(AspireAppFixture fixture)
         var calgary = await owner.LoadAsync(place.Calgary);
         Assert.NotNull(calgary);
         Assert.Equal(("Prairie", "America/Edmonton", Now), (calgary.Name, calgary.Zone.Id, calgary.AsOfUtc));
-        Assert.Equal(("7 of 9 children in", "1 due later, 1 absent"), (calgary.InText, calgary.OthersText));
+        Assert.Equal(("7 of 10 children in", "1 due later, 1 left for school, 1 absent"), (calgary.InText, calgary.OthersText));
         Assert.Equal([("Foxes", "Over ratio"), ("Owls", "Nobody here now")], calgary.Rooms.Select(r => (r.Name, r.State)));
         Assert.Equal("Foxes needs 2 staff for 7 children; 1 signed in. Alta. Reg. 143/2008, Schedule 1, s. 27(1).", Assert.Single(calgary.Rooms[0].Verdict.Findings, f => f.IsBreach).Text);
         Assert.Equal("Hannah Weiss", Assert.Single(calgary.Rooms[0].Staff).Name);
         Assert.Equal(["Teddy Now", "Two2 Now", "Two3 Now", "Two4 Now", "Two5 Now", "Two6 Now", "Two7 Now"], calgary.Rooms[0].Here.Select(c => c.Name));
         Assert.Equal(["Abby Now"], calgary.Rooms[0].Others.Select(c => c.Name));
         Assert.Equal(("Lina Now", Whereabouts.DueLater, new TimeOnly(13, 0)), (calgary.Rooms[1].Others[0].Name, calgary.Rooms[1].Others[0].Where, calgary.Rooms[1].Others[0].DueAt));
+        Assert.Equal(("Omar Now", "Left for school at 8:21 AM, usually back at 3:15 PM"), (calgary.Rooms[1].Others[1].Name, calgary.StatusOf(calgary.Rooms[1].Others[1], calgary.Rooms[1])));
         // Two adults from seven children (Schedule 1, s. 28(1)): only Hannah is in a room.
         Assert.Contains(calgary.CentreFindings, f => f.Rule == "R6");
         Assert.Equal(["Tolu Bello"], calgary.NotInARoom.Select(s => s.FullName));

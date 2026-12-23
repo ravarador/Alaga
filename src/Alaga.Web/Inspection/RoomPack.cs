@@ -110,7 +110,12 @@ public static class RoomPackRules
                 case AttendanceKind.ChildCheckedOut when e.ChildId is { } child:
                     if (childRoom.GetValueOrDefault(child) == roomId)
                     {
-                        children.Add(Words.Of("{0}: {1} checked out.", at, childName(child)));
+                        children.Add(e.LeftFor switch
+                        {
+                            LeavingFor.School => Words.Of("{0}: {1} left for school.", at, childName(child)),
+                            LeavingFor.Home => Words.Of("{0}: {1} left on their own, as a parent allowed.", at, childName(child)),
+                            _ => Words.Of("{0}: {1} checked out.", at, childName(child)),
+                        });
                     }
                     childRoom[child] = null;
                     break;
@@ -268,7 +273,7 @@ public sealed class RoomPackService(IDbContextFactory<AlagaDbContext> dbFactory,
 
         var events = (await db.AttendanceEvents.AsNoTracking()
                 .Where(e => e.CentreId == centreId && e.OccurredAtUtc >= fromUtc && e.OccurredAtUtc < untilUtc)
-                .Select(e => new { Record = new AttendanceRecord(e.Id, e.Kind, e.OccurredAtUtc, e.ReceivedAtUtc, e.ChildId, e.StaffMemberId, e.RoomId, e.UndoesEventId), e.Note })
+                .Select(e => new { Record = new AttendanceRecord(e.Id, e.Kind, e.OccurredAtUtc, e.ReceivedAtUtc, e.ChildId, e.StaffMemberId, e.RoomId, e.UndoesEventId, e.LeftFor), e.Note })
                 .ToListAsync(cancellationToken))
             .ToLookup(e => DayOf(e.Record.OccurredAtUtc), e => (e.Record, e.Note));
         var entries = await ReportService.EntriesInAsync(db, centreId, fromUtc, untilUtc, cancellationToken);

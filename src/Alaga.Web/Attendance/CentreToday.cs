@@ -20,11 +20,14 @@ public enum Whereabouts
     /// <summary>In a room now.</summary>
     Here,
 
-    /// <summary>Expected and not here: the time they usually arrive has come, or isn't recorded.</summary>
+    /// <summary>Expected and not here: the time they usually arrive, or come back, has come, or isn't recorded.</summary>
     NotHereYet,
 
     /// <summary>Expected later in the day, by their usual week.</summary>
     DueLater,
+
+    /// <summary>Left for school (Alberta plan, task 18), and not due back, or not yet.</summary>
+    LeftForSchool,
 
     Absent,
 
@@ -33,9 +36,11 @@ public enum Whereabouts
 
 /// <summary>A child who came today or was expected to.</summary>
 /// <param name="RoomId">The room they are in, for a child who is here.</param>
-/// <param name="SinceUtc">When they came in to that room, were marked absent or went home.</param>
-/// <param name="DueAt">The local time they usually arrive, for one who isn't here and has a usual week.</param>
-public sealed record ChildToday(Guid Id, string Name, Whereabouts Where, Guid? RoomId = null, DateTimeOffset? SinceUtc = null, TimeOnly? DueAt = null);
+/// <param name="SinceUtc">When they came in to that room, were marked absent or left.</param>
+/// <param name="DueAt">The local time they usually arrive, or come back, for one who isn't here and has a usual week.</param>
+/// <param name="LeftFor">Where they went, for one who left with nobody from their pickup list.</param>
+public sealed record ChildToday(
+    Guid Id, string Name, Whereabouts Where, Guid? RoomId = null, DateTimeOffset? SinceUtc = null, TimeOnly? DueAt = null, LeavingFor? LeftFor = null);
 
 /// <summary>A staff member signed in to a room, and whether they count toward its ratio now.</summary>
 public sealed record StaffToday(string Name, bool Counts);
@@ -44,7 +49,7 @@ public sealed record StaffToday(string Name, bool Counts);
 /// <param name="Rule">The rule it goes by, in words (<see cref="RatioWords.Rule"/>).</param>
 /// <param name="RoomFor">How many more children could come in with the staff there now (<see cref="ClassroomState.RoomFor"/>).</param>
 /// <param name="Here">The children in the room now.</param>
-/// <param name="Others">Its own children who aren't in it: absent, gone home, still to come, or in another room.</param>
+/// <param name="Others">Its own children who aren't in it: absent, at school, gone home, still to come, or in another room.</param>
 public sealed record RoomToday(
     Guid Id, string Name, RoomVerdict Verdict, string Rule, int RoomFor,
     IReadOnlyList<ChildToday> Here, IReadOnlyList<ChildToday> Others, IReadOnlyList<StaffToday> Staff)
@@ -63,9 +68,9 @@ public sealed record RoomToday(
 }
 
 /// <summary>Something that happened today, for the list of the latest.</summary>
-public sealed record AttendanceLine(DateTimeOffset AtUtc, AttendanceKind Kind, string Who, string? Room)
+public sealed record AttendanceLine(DateTimeOffset AtUtc, AttendanceKind Kind, string Who, string? Room, LeavingFor? LeftFor = null)
 {
-    public string Text => RatioWords.Event(Kind, Who, Room) ?? "";
+    public string Text => RatioWords.Event(Kind, Who, Room, LeftFor) ?? "";
 }
 
 /// <summary>A child whose family wrote messages nobody at the centre has opened.</summary>
@@ -114,6 +119,7 @@ public sealed record CentreToday(
             }
             Add(Whereabouts.NotHereYet, Words.Of("{0} not here yet"));
             Add(Whereabouts.DueLater, Words.Of("{0} due later"));
+            Add(Whereabouts.LeftForSchool, Words.Of("[count] {0} left for school"));
             Add(Whereabouts.Absent, Words.Of("{0} absent"));
             Add(Whereabouts.GoneHome, Words.Of("{0} gone home"));
             return parts.Count == 0 ? null : string.Join(", ", parts);
@@ -129,10 +135,31 @@ public sealed record CentreToday(
         (var rooms, _) => Words.Of("All {0} rooms within ratio", rooms),
     };
 
+    /// <summary>Where a child is, in words, as a room's list says it: "Here since 7:22 AM", or "Left for school at 8:21 AM, usually back at 3:15 PM".</summary>
+    public string StatusOf(ChildToday child, RoomToday room)
+    {
+        ArgumentNullException.ThrowIfNull(child);
+        ArgumentNullException.ThrowIfNull(room);
+        static string Time(TimeOnly time) => Dates.Format(time, "h:mm tt");
+        var since = child.SinceUtc is { } utc ? Dates.Format(TimeZoneInfo.ConvertTime(utc, Zone), "h:mm tt") : "";
+        return child switch
+        {
+            { Where: Whereabouts.Here } when child.RoomId == room.Id => Words.Of("Here since {0}", since),
+            { Where: Whereabouts.Here } => Words.Of("In {0} since {1}", Rooms.FirstOrDefault(r => r.Id == child.RoomId)?.Name ?? Words.Of("another room"), since),
+            { Where: Whereabouts.Absent } => Words.Of("Absent today"),
+            { Where: Whereabouts.LeftForSchool, DueAt: { } back } => Words.Of("Left for school at {0}, usually back at {1}", since, Time(back)),
+            { Where: Whereabouts.LeftForSchool or Whereabouts.GoneHome } => LeavingWords.LeftAt(child.LeftFor, since),
+            { Where: Whereabouts.DueLater, SinceUtc: not null, DueAt: { } back } => Words.Of("Left at {0}, usually back at {1}", since, Time(back)),
+            { SinceUtc: not null, DueAt: { } back } => Words.Of("Not back yet, usually comes at {0}", Time(back)),
+            { DueAt: { } due } => Words.Of("Not here yet, usually comes at {0}", Time(due)),
+            _ => Words.Of("Not here yet"),
+        };
+    }
+
     /// <summary>Works a centre's day out at a moment.</summary>
-    /// <param name="due">The children expected today, each with the local time they usually arrive if it is known (<see cref="Expected"/>).</param>
+    /// <param name="due">The children expected today, each with their usual times if they are known (<see cref="Expected"/>).</param>
     /// <param name="onTheClock">The staff clocked in or on a break.</param>
-    public static CentreToday Of(ClassroomDay day, IReadOnlyDictionary<Guid, TimeOnly?> due, IReadOnlyList<OnTheClock> onTheClock, DateTimeOffset nowUtc)
+    public static CentreToday Of(ClassroomDay day, IReadOnlyDictionary<Guid, ScheduleDay?> due, IReadOnlyList<OnTheClock> onTheClock, DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(day);
         ArgumentNullException.ThrowIfNull(due);
@@ -141,26 +168,10 @@ public sealed record CentreToday(
         var presence = state.Presence;
         var local = state.LocalTime(nowUtc);
 
-        var children = new List<ChildToday>();
-        foreach (var child in day.Children)
-        {
-            if (presence.Children.GetValueOrDefault(child.Id) is { } seen)
-            {
-                children.Add(new ChildToday(
-                    child.Id, child.Name,
-                    seen.Status switch
-                    {
-                        ChildStatus.Present => Whereabouts.Here,
-                        ChildStatus.Absent => Whereabouts.Absent,
-                        _ => Whereabouts.GoneHome,
-                    },
-                    seen.RoomId, seen.SinceUtc));
-            }
-            else if (child.RoomId is not null && due.TryGetValue(child.Id, out var arrives))
-            {
-                children.Add(new ChildToday(child.Id, child.Name, arrives > local ? Whereabouts.DueLater : Whereabouts.NotHereYet, DueAt: arrives));
-            }
-        }
+        var children = day.Children
+            .Select(c => Place(c, presence.Children.GetValueOrDefault(c.Id), due.ContainsKey(c.Id), due.GetValueOrDefault(c.Id), state, local))
+            .OfType<ChildToday>()
+            .ToList();
         var ownRoom = day.Children.ToDictionary(c => c.Id, c => c.RoomId);
 
         var rooms = day.Rooms.Select(room =>
@@ -189,18 +200,45 @@ public sealed record CentreToday(
                 .ToList());
     }
 
+    /// <summary>Where a child is, or null for one who hasn't come and wasn't expected.</summary>
+    /// <param name="times">Their usual times today, if they are known.</param>
+    private static ChildToday? Place(ClassroomChild child, ChildPresence? seen, bool isExpected, ScheduleDay? times, ClassroomState state, TimeOnly now)
+    {
+        ChildToday At(Whereabouts where, TimeOnly? dueAt = null) => new(child.Id, child.Name, where, seen?.RoomId, seen?.SinceUtc, dueAt, seen?.LeftFor);
+        switch (seen?.Status)
+        {
+            case ChildStatus.Present:
+                return At(Whereabouts.Here);
+            case ChildStatus.Absent:
+                return At(Whereabouts.Absent);
+            case ChildStatus.CheckedOut:
+                var gone = seen.LeftFor == LeavingFor.School ? Whereabouts.LeftForSchool : Whereabouts.GoneHome;
+                var leftAt = state.LocalTime(seen.SinceUtc);
+                // Another visit to come today: after school, for most.
+                return times?.Visits.Where(v => v.From > leftAt).ToList() is [var next, ..]
+                    ? At(next.From <= now ? Whereabouts.NotHereYet : gone == Whereabouts.GoneHome ? Whereabouts.DueLater : gone, next.From)
+                    : At(gone);
+            case null when isExpected && child.RoomId is not null:
+                // The visit that isn't over yet; once the last one is, that one.
+                var arrives = times?.Visits.FirstOrDefault(v => v.Until > now, times.Visits[^1]).From;
+                return At(arrives > now ? Whereabouts.DueLater : Whereabouts.NotHereYet, arrives);
+            default:
+                return null;
+        }
+    }
+
     /// <summary>
-    /// The children expected on a day, each with the local time they usually arrive, or null when it
-    /// isn't known. A child with a usual week is expected on its days. One without is expected Monday
+    /// The children expected on a day, each with their usual times, or null when they aren't known.
+    /// A child with a usual week is expected on its days. One without is expected Monday
     /// to Friday: Alaga's choice, so that a centre that keeps no usual weeks isn't told on a Saturday
     /// that nobody has come. A child who hasn't started yet isn't expected.
     /// </summary>
-    public static IReadOnlyDictionary<Guid, TimeOnly?> Expected(
+    public static IReadOnlyDictionary<Guid, ScheduleDay?> Expected(
         IEnumerable<(Guid Id, DateOnly? StartDate)> children, IReadOnlyDictionary<Guid, List<UsualWeekRow>> weeks, DateOnly day)
     {
         ArgumentNullException.ThrowIfNull(children);
         ArgumentNullException.ThrowIfNull(weeks);
-        var expected = new Dictionary<Guid, TimeOnly?>();
+        var expected = new Dictionary<Guid, ScheduleDay?>();
         foreach (var (id, starts) in children)
         {
             if (starts > day)
@@ -211,7 +249,7 @@ public sealed record CentreToday(
             {
                 if (week.On(day.DayOfWeek) is { } times)
                 {
-                    expected[id] = times.Arrives;
+                    expected[id] = times;
                 }
             }
             else if (day.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
@@ -232,7 +270,7 @@ public sealed record CentreToday(
             .Select(e => (Event: e, Who: e.ChildId is { } child ? state.Child(child)?.Name : e.StaffMemberId is { } staff ? state.Staff(staff)?.Name : null))
             .Where(x => x.Who is not null)
             .Take(LatestLines)
-            .Select(x => new AttendanceLine(x.Event.OccurredAtUtc, x.Event.Kind, x.Who!, x.Event.RoomId is { } room ? state.Room(room)?.Name : null))
+            .Select(x => new AttendanceLine(x.Event.OccurredAtUtc, x.Event.Kind, x.Who!, x.Event.RoomId is { } room ? state.Room(room)?.Name : null, x.Event.LeftFor))
             .ToList();
     }
 }

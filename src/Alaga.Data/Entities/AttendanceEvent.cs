@@ -61,6 +61,12 @@ public class AttendanceEvent : ITenantOwned
     /// </summary>
     public Guid? PickedUpByContactId { get; set; }
 
+    /// <summary>
+    /// For a check-out with nobody from the pickup list, where the child went, as their parent allowed
+    /// at the time (<see cref="LeavingPermission"/>).
+    /// </summary>
+    public LeavingFor? LeftFor { get; set; }
+
     public AttendanceRecord ToRecord() =>
-        new(Id, Kind, OccurredAtUtc, ReceivedAtUtc, ChildId, StaffMemberId, RoomId, UndoesEventId);
+        new(Id, Kind, OccurredAtUtc, ReceivedAtUtc, ChildId, StaffMemberId, RoomId, UndoesEventId, LeftFor);
 }

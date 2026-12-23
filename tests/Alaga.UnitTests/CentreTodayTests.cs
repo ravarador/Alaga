@@ -49,9 +49,10 @@ public class CentreTodayTests
         new(Guid.NewGuid(), "Prairie Sky Calgary", Today, "America/Edmonton", new ProgramDay(new TimeOnly(6, 30), new TimeOnly(17, 30)),
             [Foxes, Owls], [.. Twos, .. Fours], [Hannah, Tolu, Jordan, Vic], Alberta, null, [.. events], [.. reports ?? []], Unread: unread);
 
-    private static readonly Dictionary<Guid, TimeOnly?> NobodyDue = [];
+    private static readonly Dictionary<Guid, ScheduleDay?> NobodyDue = [];
 
-    private static Dictionary<Guid, TimeOnly?> Due(params (ClassroomChild Child, TimeOnly? At)[] children) => children.ToDictionary(c => c.Child.Id, c => c.At);
+    private static Dictionary<Guid, ScheduleDay?> Due(params (ClassroomChild Child, TimeOnly? At)[] children) =>
+        children.ToDictionary(c => c.Child.Id, c => c.At is { } at ? new ScheduleDay(Today.DayOfWeek, at, new TimeOnly(17, 0)) : null);
 
     private static int RoomFor(ClassroomDay day, ClassroomRoom room, DateTimeOffset at) => new ClassroomState(day).RoomFor(room, at);
 
@@ -184,6 +185,60 @@ public class CentreTodayTests
     }
 
     [Fact]
+    public void AChildWhoComesBeforeAndAfterSchool_IsAtSchoolBetweenTheTwo_AndThenDueBack()
+    {
+        // Alberta plan, tasks 18 and 19. The first left for school, the second was picked up, and the third hasn't come today.
+        var due = Fours.Take(3).ToDictionary(c => c.Id, _ => (ScheduleDay?)new ScheduleDay(Today.DayOfWeek, new(7, 15), new(8, 30), new(15, 15), new(17, 30)));
+        AttendanceRecord[] morning =
+        [
+            In(Tolu, Owls, InCalgary(7)), In(Fours[0], Owls, InCalgary(7, 20)), In(Fours[1], Owls, InCalgary(7, 25)),
+            Child(AttendanceKind.ChildCheckedOut, Fours[0], InCalgary(8, 21)) with { LeftFor = LeavingFor.School },
+            Child(AttendanceKind.ChildCheckedOut, Fours[1], InCalgary(8, 5)),
+        ];
+        static (string? Others, string[] Status) At(DateTimeOffset now, Dictionary<Guid, ScheduleDay?> due, params AttendanceRecord[] events)
+        {
+            var today = CentreToday.Of(Calgary(events), due, [], now);
+            var owls = today.Rooms[1];
+            return (today.OthersText, [.. owls.Here.Concat(owls.Others).OrderBy(c => c.Name).Select(c => today.StatusOf(c, owls))]);
+        }
+
+        Assert.Equal("3 due later", At(InCalgary(7), due).Others);
+        var (others, status) = At(InCalgary(7, 30), due, morning[..3]);
+        Assert.Equal("1 not here yet", others);
+        Assert.Equal(["Here since 7:20 AM", "Here since 7:25 AM", "Not here yet, usually comes at 7:15 AM"], status);
+
+        (others, status) = At(InCalgary(12), due, morning);
+        Assert.Equal("2 due later, 1 left for school", others);
+        Assert.Equal(["Left for school at 8:21 AM, usually back at 3:15 PM", "Left at 8:05 AM, usually back at 3:15 PM", "Not here yet, usually comes at 3:15 PM"], status);
+
+        (others, status) = At(InCalgary(15, 15), due, morning);
+        Assert.Equal("3 not here yet", others);
+        Assert.Equal(["Not back yet, usually comes at 3:15 PM", "Not back yet, usually comes at 3:15 PM", "Not here yet, usually comes at 3:15 PM"], status);
+
+        // Back after school, then gone for the day: one with her mother, one on his own.
+        AttendanceRecord[] day =
+        [
+            .. morning, In(Fours[0], Owls, InCalgary(15, 20)), In(Fours[1], Owls, InCalgary(15, 21)),
+            Child(AttendanceKind.ChildCheckedOut, Fours[0], InCalgary(17)), Child(AttendanceKind.ChildCheckedOut, Fours[1], InCalgary(17, 30)) with { LeftFor = LeavingFor.Home },
+        ];
+        Assert.Equal((null, "Here since 3:20 PM"), (At(InCalgary(16), due.Take(2).ToDictionary(), day[..^2]).Others, At(InCalgary(16), due, day[..^2]).Status[0]));
+        (others, status) = At(InCalgary(17, 40), due, day);
+        Assert.Equal("1 not here yet, 2 gone home", others);
+        Assert.Equal(["Gone home at 5:00 PM", "Left on their own at 5:30 PM", "Not here yet, usually comes at 3:15 PM"], status);
+    }
+
+    [Fact]
+    public void AChildWhoLeftForSchool_AndIsNotDueBack_StaysLeftForSchool()
+    {
+        var left = Child(AttendanceKind.ChildCheckedOut, Fours[0], InCalgary(8, 21)) with { LeftFor = LeavingFor.School };
+        var today = CentreToday.Of(Calgary([In(Tolu, Owls, InCalgary(7)), In(Fours[0], Owls, InCalgary(7, 20)), left]), Due((Fours[0], new TimeOnly(7, 15))), [], InCalgary(16));
+
+        Assert.Equal(("0 of 1 children in", "1 left for school"), (today.InText, today.OthersText));
+        Assert.Equal("Left for school at 8:21 AM", today.StatusOf(Assert.Single(today.Rooms[1].Others), today.Rooms[1]));
+        Assert.Equal(["Owls 01 left for school", "Owls 01 checked in to Owls", "Tolu Bello signed in to Owls"], today.Latest.Select(l => l.Text));
+    }
+
+    [Fact]
     public void ChildrenAreExpected_OnTheDaysOfTheirUsualWeek_OrOnWeekdaysWithoutOne()
     {
         static UsualWeekRow Week(DateOnly from, params DayOfWeek[] days) =>
@@ -199,7 +254,7 @@ public class CentreTodayTests
         };
 
         var tuesday = CentreToday.Expected(children, weeks, Today);
-        Assert.Equal(new TimeOnly(8, 30), tuesday[tuesdays]);
+        Assert.Equal(new ScheduleDay(DayOfWeek.Tuesday, new TimeOnly(8, 30), new TimeOnly(16, 0)), tuesday[tuesdays]);
         Assert.Equal([tuesdays, none, startedToday, weekFromFriday], tuesday.Keys);
         Assert.All([none, startedToday, weekFromFriday], id => Assert.Null(tuesday[id]));
 

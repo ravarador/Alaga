@@ -111,18 +111,35 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
             },
         ], cancellationToken);
 
-        await AddMissingAsync(CalgaryDemoData.Children.Select(c =>
+        ChildSchedule UsualWeek(CalgaryDemoData.CalgaryChild child, Guid id)
         {
             var week = new ChildSchedule
             {
-                Id = CalgaryDemoData.UsualWeekId(c), OrganisationId = Organisation, ChildId = c.Id, StartsOn = madeOn.AddMonths(-c.StartedMonthsAgo),
+                Id = id, OrganisationId = Organisation, ChildId = child.Id, StartsOn = madeOn.AddMonths(-child.StartedMonthsAgo),
                 RecordedAtUtc = now, RecordedByName = RecordedBy,
             };
-            foreach (var day in Enum.GetValues<DayOfWeek>().Where(c.ComesOn))
+            foreach (var day in Enum.GetValues<DayOfWeek>().Where(child.ComesOn))
             {
-                week.Set(day, (c.Arrives, c.Leaves));
+                week.Set(day, child.Visits[0]);
+                week.SetSecondVisit(day, child.Visits.Count > 1 ? child.Visits[1] : null);
             }
             return week;
+        }
+        await AddMissingAsync(CalgaryDemoData.Children.Select(c => UsualWeek(c, CalgaryDemoData.UsualWeekId(c))), cancellationToken);
+        // A demo made when a day could hold one visit only has just the afternoon of these children, and
+        // a recorded week never changes: it gets a new one, unless somebody has recorded one since.
+        var beforeSchool = CalgaryDemoData.Children.Where(c => c.BeforeSchool).ToList();
+        var theirIds = beforeSchool.Select(c => c.Id).ToList();
+        var recorded = (await db.ChildSchedules.AsNoTracking().Where(s => theirIds.Contains(s.ChildId)).ToListAsync(cancellationToken)).ToLookup(s => s.ChildId);
+        await AddMissingAsync(
+            beforeSchool
+                .Where(c => recorded[c.Id].ToList() is [var only] && only.Id == CalgaryDemoData.UsualWeekId(c) && only.SecondVisitOn(DayOfWeek.Monday) is null)
+                .Select(c => UsualWeek(c, CalgaryDemoData.UsualWeekWithBothVisitsId(c))),
+            cancellationToken);
+        await AddMissingAsync(CalgaryDemoData.Permissions.Select(p => new LeavingPermission
+        {
+            Id = p.Id, OrganisationId = Organisation, CentreId = Centre, ChildId = p.Child.Id, LeavesFor = p.LeavesFor, IsGiven = true, LeavesAt = p.LeavesAt,
+            How = p.How, GivenBy = $"{p.Child.Guardian.Name}, on the enrolment form", RecordedAtUtc = now, RecordedByName = RecordedBy,
         }), cancellationToken);
         await AddMissingAsync(CalgaryDemoData.Children.Select(c => new ImmunizationRecord
         {
@@ -304,7 +321,7 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
             {
                 Id = e.Id, OrganisationId = Organisation, CentreId = Centre, Kind = e.Kind, ChildId = e.Child?.Id, StaffMemberId = e.Staff?.Id, RoomId = e.Room?.Id,
                 Note = e.Note, OccurredAtUtc = at(day, e.At), ReceivedAtUtc = at(day, e.At),
-                PickedUpByContactId = e.Kind == AttendanceKind.ChildCheckedOut ? e.Child?.GuardianId : null,
+                PickedUpByContactId = e.Kind == AttendanceKind.ChildCheckedOut && e.LeftFor is null ? e.Child?.GuardianId : null, LeftFor = e.LeftFor,
             }));
             db.TimePunches.AddRange(CalgaryDemoData.PunchesOn(day, madeOn).Select(p => new TimePunch
             {

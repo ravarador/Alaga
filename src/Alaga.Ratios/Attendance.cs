@@ -10,7 +10,7 @@ public enum AttendanceKind
     /// <summary>A child arrives and goes to a room.</summary>
     ChildCheckedIn,
 
-    /// <summary>A child leaves for the day.</summary>
+    /// <summary>A child leaves: for the day, or for school (<see cref="LeavingFor"/>).</summary>
     ChildCheckedOut,
 
     /// <summary>A child is marked absent for the day, with a reason if one is given.</summary>
@@ -29,19 +29,33 @@ public enum AttendanceKind
     Undone,
 }
 
+/// <summary>
+/// Where a child goes who leaves without anyone from their pickup list, as their parent allowed
+/// (Alberta plan, task 18). Stored by name.
+/// </summary>
+public enum LeavingFor
+{
+    /// <summary>To school: on the school bus, on foot, or with the centre's staff.</summary>
+    School,
+
+    /// <summary>On their own, home or wherever their parent said.</summary>
+    Home,
+}
+
 /// <summary>One stored attendance event, as the replay needs it.</summary>
 /// <param name="OccurredAtUtc">When it happened, by the device's clock.</param>
 /// <param name="ReceivedAtUtc">When the server stored it: breaks ties between events with the same time.</param>
+/// <param name="LeftFor">For a check-out with nobody from the pickup list, where the child went.</param>
 public sealed record AttendanceRecord(
     Guid Id, AttendanceKind Kind, DateTimeOffset OccurredAtUtc, DateTimeOffset ReceivedAtUtc,
-    Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null, Guid? UndoesEventId = null);
+    Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null, Guid? UndoesEventId = null, LeavingFor? LeftFor = null);
 
 public enum ChildStatus
 {
     /// <summary>Checked in, and in <see cref="ChildPresence.RoomId"/>.</summary>
     Present,
 
-    /// <summary>Checked out for the day.</summary>
+    /// <summary>Checked out: gone for the day, or to school (<see cref="ChildPresence.LeftFor"/>).</summary>
     CheckedOut,
 
     /// <summary>Marked absent.</summary>
@@ -49,7 +63,8 @@ public enum ChildStatus
 }
 
 /// <summary>Where a child is, and since when.</summary>
-public sealed record ChildPresence(ChildStatus Status, Guid? RoomId, DateTimeOffset SinceUtc);
+/// <param name="LeftFor">For a child checked out with nobody from their pickup list, where they went.</param>
+public sealed record ChildPresence(ChildStatus Status, Guid? RoomId, DateTimeOffset SinceUtc, LeavingFor? LeftFor = null);
 
 /// <summary>The room a staff member is signed in to, and since when.</summary>
 public sealed record StaffPresence(Guid RoomId, DateTimeOffset SinceUtc);
@@ -105,7 +120,7 @@ public static class AttendanceReplay
                     children[child] = new ChildPresence(ChildStatus.Present, room, e.OccurredAtUtc);
                     break;
                 case AttendanceKind.ChildCheckedOut when e.ChildId is { } child:
-                    children[child] = new ChildPresence(ChildStatus.CheckedOut, null, e.OccurredAtUtc);
+                    children[child] = new ChildPresence(ChildStatus.CheckedOut, null, e.OccurredAtUtc, e.LeftFor);
                     break;
                 case AttendanceKind.ChildAbsent when e.ChildId is { } child:
                     children[child] = new ChildPresence(ChildStatus.Absent, null, e.OccurredAtUtc);

@@ -75,8 +75,9 @@ public static class ClaimChildren
     };
 
     /// <summary>
-    /// Whether the usual week can be compared with the registration. It holds one time range a day, so it
-    /// can't describe a child who comes before and after school; and a preschool child needs only one hour.
+    /// Whether the usual week can be compared with the registration. For out-of-school care the grant
+    /// covers a kindergarten-age child's care "during school hours" only, and a usual week doesn't say
+    /// which hours are the school's; and a preschool child needs only one hour.
     /// </summary>
     public static bool HasBands(CareProgram? program) => program == CareProgram.DayCare;
 
@@ -219,5 +220,5 @@ public static class ClaimChildren
     }
 
     private static int MinutesOn(IReadOnlyList<UsualWeekRow> weeks, UsualWeekRow earliest, DateOnly day) =>
-        (UsualWeekRules.InForce(weeks, day) ?? earliest).On(day.DayOfWeek) is { } times ? (int)(times.Leaves - times.Arrives).TotalMinutes : 0;
+        (UsualWeekRules.InForce(weeks, day) ?? earliest).On(day.DayOfWeek) is { } times ? times.Visits.Sum(v => (int)(v.Until - v.From).TotalMinutes) : 0;
 }

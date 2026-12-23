@@ -204,6 +204,12 @@ else
                     </select>
                     <button type="button" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">@Words.Of("Move selected")</button>
                 }
+                @if (rows.Any(r => r.Child.MayLeaveFor(LeavingFor.School) is not null))
+                {
+                    @* Alberta plan, task 18: the children who go to school leave together. *@
+                    <button type="button" disabled="@(selected.Count == 0)" data-testid="selected-left-for-school"
+                            @onclick="() => SelectedLeftForSchool(room)">@Words.Of("Selected left for school")</button>
+                }
                 <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(bulkReport ? "true" : "false")"
                         @onclick="() => bulkReport = !bulkReport">@Words.Of("Add to the report of selected")</button>
                 <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(photoForm ? "true" : "false")"
@@ -299,7 +305,8 @@ else
                         }
                         @if (checkingOut == child.Id && row.IsPresent)
                         {
-                            <CheckOutPanel Child="child" OnRelease="person => Release(child, person)" OnCancel="() => checkingOut = null" />
+                            <CheckOutPanel Child="child" LocalNow="state.LocalTime(now)" OnRelease="person => Release(child, person)"
+                                           OnLeave="leavesFor => Leave(child, leavesFor)" OnCancel="() => checkingOut = null" />
                         }
                         @{
                             var unread = state.Day.UnreadMessages.GetValueOrDefault(child.Id);
@@ -836,6 +843,41 @@ else
         message = Words.Of("{0} released to {1}.", child.Name, person.Name);
     }
 
+    /// <summary>The child goes with nobody from the pickup list, as a parent allowed (Alberta plan, task 18).</summary>
+    private void Leave(ClassroomChild child, LeavingFor leavesFor)
+    {
+        if (checkingOut != child.Id)
+        {
+            return;
+        }
+        RecordLeft(child, leavesFor);
+        checkingOut = null;
+        message = leavesFor == LeavingFor.School ? Words.Of("{0} left for school.", child.Name) : Words.Of("{0} left on their own.", child.Name);
+    }
+
+    private void RecordLeft(ClassroomChild child, LeavingFor leavesFor) => Record(new ClassroomEntry(
+        Guid.NewGuid(), AttendanceKind.ChildCheckedOut, Time.GetUtcNow(), ChildId: child.Id, LeftFor: leavesFor));
+
+    /// <summary>
+    /// The selected children went to school together. One whose parent hasn't allowed it is named and
+    /// stays checked in: they are checked out with someone on their pickup list.
+    /// </summary>
+    private void SelectedLeftForSchool(ClassroomRoom room)
+    {
+        if (selected.Count == 0)
+        {
+            return;
+        }
+        var here = TakeSelected(room).ToLookup(r => r.IsPresent);
+        var may = here[true].ToLookup(r => r.Child.MayLeaveFor(LeavingFor.School) is not null, r => r.Child);
+        foreach (var child in may[true])
+        {
+            RecordLeft(child, LeavingFor.School);
+        }
+        message = Summary(Words.Of("Left for school"), may[true].Count(), here[false].Count(), Words.Of("1 child was not checked in."), Words.Of("{0} children were not checked in."))
+            + (may[false].Any() ? " " + Words.Of("Still checked in, because no parent allowed it: {0}.", string.Join(", ", may[false].Select(c => c.Name))) : "");
+    }
+
     private void CheckInSelected(ClassroomRoom room)
     {
         if (selected.Count == 0)
@@ -1052,10 +1094,17 @@ else
     /// <summary>The selected children an action applies to, and how many it skips; the selection then clears.</summary>
     private (List<ChildRow> Todo, int Skipped) Split(Func<ChildRow, bool> applies, ClassroomRoom room)
     {
-        var rows = state!.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
-        selected.Clear();
+        var rows = TakeSelected(room);
         var todo = rows.Where(applies).ToList();
         return (todo, rows.Count - todo.Count);
+    }
+
+    /// <summary>The selected children of the room shown; the selection then clears, so a second tap finds nothing to do.</summary>
+    private List<ChildRow> TakeSelected(ClassroomRoom room)
+    {
+        var rows = state!.ChildrenFor(room.Id).Where(r => selected.Contains(r.Child.Id)).ToList();
+        selected.Clear();
+        return rows;
     }
 
     /// <summary>"Checked in: 3 children. 1 child was already here."; <paramref name="whyOne"/> and <paramref name="whyMany"/> are translated, as for <see cref="Count"/>.</summary>
@@ -1168,6 +1217,11 @@ else
         }
         if (state is null || !state.ToSend.Any())
         {
+            if (checkingOut is not null)
+            {
+                // The time a parent set for leaving can come while the check-out panel is open.
+                StateHasChanged();
+            }
             return;
         }
         if (!sending && state.ToSend.Any(p => p.Status == EntryStatus.Waiting) && Time.GetUtcNow() >= retryAt)
@@ -1193,7 +1247,7 @@ else
             ChildStatus.Present when presence.RoomId == room.Id => Words.Of("Here since {0}", at),
             ChildStatus.Present => Words.Of("In {0} since {1}", state!.Room(presence.RoomId!.Value)?.Name ?? Words.Of("another room"), at),
             ChildStatus.Absent => Words.Of("Absent today"),
-            _ => Words.Of("Gone home at {0}", at),
+            _ => LeavingWords.LeftAt(presence.LeftFor, at),
         };
     }
 
@@ -1214,7 +1268,7 @@ else
         var room = entry.RoomId is { } r ? state!.Room(r)?.Name : null;
         return entry.Kind == AttendanceKind.ChildCheckedOut && entry is { PickedUpBy: { } contact, ChildId: { } childId }
             ? Words.Of("{0} released to {1}", who, state!.Child(childId)?.PickupList.FirstOrDefault(p => p.ContactId == contact)?.Name ?? Words.Of("someone on the pickup list"))
-            : RatioWords.Event(entry.Kind, who, room) ?? Words.Of("An entry");
+            : RatioWords.Event(entry.Kind, who, room, entry.LeftFor) ?? Words.Of("An entry");
     }
 
     private static string StateClass(RoomState state) => state switch

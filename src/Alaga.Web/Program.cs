@@ -148,6 +148,7 @@ builder.Services.AddScoped<Alaga.Web.Observations.ObservationService>();
 builder.Services.AddScoped<Alaga.Web.Planner.PlannerService>();
 builder.Services.AddScoped<Alaga.Web.Staff.StaffCredentialService>();
 builder.Services.AddScoped<Alaga.Web.Children.ChildScheduleService>();
+builder.Services.AddScoped<Alaga.Web.Children.LeavingPermissionService>();
 builder.Services.AddScoped<Alaga.Web.Children.ChildMoveService>();
 builder.Services.AddScoped<Alaga.Web.Schedule.ScheduleService>();
 builder.Services.AddScoped<Alaga.Web.Schedule.TimeClockService>();

@@ -3,7 +3,8 @@
 
 @* Milestone 3.4, task 1: the days a child usually comes and the local times they arrive and
    leave, on the child's office page. Everyone who sees the child reads it; the centre's managers
-   record a new week from a given day. The staff schedule is checked against it. *@
+   record a new week from a given day. The staff schedule is checked against it. A child who comes
+   before school and after it has two visits a day (Alberta plan, task 19). *@
 
 <section aria-labelledby="usual-week-heading" data-testid="child-usual-week">
     <h2 id="usual-week-heading">@L["Usual week"]</h2>
@@ -50,9 +51,16 @@
             <div class="usual-week-form" data-testid="usual-week-form">
                 <label for="usual-week-starts">@L["Starting on"]</label>
                 <input id="usual-week-starts" type="date" value="@DateText(startsOn)" @onchange="e => startsOn = ParseDate(e.Value)" disabled="@busy" />
+                <label><input type="checkbox" id="usual-week-twice" checked="@twice" @onchange="e => ChangeTwice(e.Value is true)" disabled="@busy" /> @L["Comes twice a day, before and after school"]</label>
                 <table>
                     <thead>
-                        <tr><th scope="col">@L["Day"]</th><th scope="col">@L["Arrives"]</th><th scope="col">@L["Leaves"]</th></tr>
+                        <tr>
+                            <th scope="col">@L["Day"]</th><th scope="col">@L["Arrives"]</th><th scope="col">@L["Leaves"]</th>
+                            @if (twice)
+                            {
+                                <th scope="col">@L["Comes back"]</th><th scope="col">@L["Leaves again"]</th>
+                            }
+                        </tr>
                     </thead>
                     <tbody>
                         @foreach (var day in UsualWeekRules.Week)
@@ -62,12 +70,21 @@
                                 <th scope="row">
                                     <label><input type="checkbox" checked="@input.Comes" @onchange="e => Toggle(day, e.Value is true)" disabled="@busy" /> @Dates.DayName(day)</label>
                                 </th>
-                                <td>
-                                    <input type="time" aria-label="@($"{day}: arrives")" value="@TimeText(input.Arrives)" @onchange="e => SetArrives(day, e.Value)" disabled="@(busy || !input.Comes)" />
+                                <td data-label="@L["Arrives"]">
+                                    <input type="time" aria-label="@L["{0}: arrives", Dates.DayName(day)]" value="@TimeText(input.Arrives)" @onchange="e => days[day] = days[day] with { Arrives = ParseTime(e.Value) }" disabled="@(busy || !input.Comes)" />
                                 </td>
-                                <td>
-                                    <input type="time" aria-label="@($"{day}: leaves")" value="@TimeText(input.Leaves)" @onchange="e => SetLeaves(day, e.Value)" disabled="@(busy || !input.Comes)" />
+                                <td data-label="@L["Leaves"]">
+                                    <input type="time" aria-label="@L["{0}: leaves", Dates.DayName(day)]" value="@TimeText(input.Leaves)" @onchange="e => days[day] = days[day] with { Leaves = ParseTime(e.Value) }" disabled="@(busy || !input.Comes)" />
                                 </td>
+                                @if (twice)
+                                {
+                                    <td data-label="@L["Comes back"]">
+                                        <input type="time" aria-label="@L["{0}: comes back", Dates.DayName(day)]" value="@TimeText(input.Returns)" @onchange="e => days[day] = days[day] with { Returns = ParseTime(e.Value) }" disabled="@(busy || !input.Comes)" />
+                                    </td>
+                                    <td data-label="@L["Leaves again"]">
+                                        <input type="time" aria-label="@L["{0}: leaves again", Dates.DayName(day)]" value="@TimeText(input.LeavesAgain)" @onchange="e => days[day] = days[day] with { LeavesAgain = ParseTime(e.Value) }" disabled="@(busy || !input.Comes)" />
+                                    </td>
+                                }
                             </tr>
                         }
                     </tbody>
@@ -95,6 +112,7 @@
     private ChildUsualWeek? week;
     private DateOnly? startsOn;
     private readonly Dictionary<DayOfWeek, DayInput> days = UsualWeekRules.Week.ToDictionary(d => d, _ => new DayInput(false, null, null));
+    private bool twice;
     private IReadOnlyList<string> problems = [];
     private string? status;
     private bool busy;
@@ -117,16 +135,26 @@
         foreach (var day in UsualWeekRules.Week)
         {
             days[day] = from?.On(day) is { } times
-                ? new DayInput(true, times.Arrives, times.Leaves)
+                ? new DayInput(true, times.Arrives, times.Leaves, times.Returns, times.LeavesAgain)
                 : new DayInput(false, null, null);
+        }
+        twice = days.Values.Any(d => d.Returns is not null);
+    }
+
+    /// <summary>The second visit's times go with their columns, so what is saved is what the form shows.</summary>
+    private void ChangeTwice(bool comesTwice)
+    {
+        twice = comesTwice;
+        if (!twice)
+        {
+            foreach (var day in UsualWeekRules.Week)
+            {
+                days[day] = days[day] with { Returns = null, LeavesAgain = null };
+            }
         }
     }
 
     private void Toggle(DayOfWeek day, bool comes) => days[day] = days[day] with { Comes = comes };
-
-    private void SetArrives(DayOfWeek day, object? value) => days[day] = days[day] with { Arrives = ParseTime(value) };
-
-    private void SetLeaves(DayOfWeek day, object? value) => days[day] = days[day] with { Leaves = ParseTime(value) };
 
     private async Task RecordAsync()
     {

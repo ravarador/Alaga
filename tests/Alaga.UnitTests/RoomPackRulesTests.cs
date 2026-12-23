@@ -37,6 +37,8 @@ public class RoomPackRulesTests
         DateTimeOffset At(int hour, int minute = 0) => TimesheetRules.UtcOf(Day, new TimeOnly(hour, minute), Toronto);
         (AttendanceRecord, string?) Event(AttendanceKind kind, DateTimeOffset at, Guid? child = null, Guid? member = null, Guid? room = null, Guid? undoes = null, string? note = null) =>
             (new AttendanceRecord(Guid.NewGuid(), kind, at, at, child, member, room, undoes), note);
+        (AttendanceRecord, string?) LeftFor(LeavingFor leavesFor, DateTimeOffset at) =>
+            (new AttendanceRecord(Guid.NewGuid(), AttendanceKind.ChildCheckedOut, at, at, maya, LeftFor: leavesFor), null);
         var mistaken = Event(AttendanceKind.ChildCheckedIn, At(8, 5), zara, room: bees);
         var names = new Dictionary<Guid, string> { [maya] = "Maya Santos", [leo] = "Leo Okafor", [kai] = "Kai Nakamura", [zara] = "Zara Ahmed", [grace] = "Grace Lee", [bees] = "Busy Bees", [explorers] = "Little Explorers" };
 
@@ -48,6 +50,8 @@ public class RoomPackRulesTests
                 Event(AttendanceKind.ChildCheckedIn, At(8, 10), leo, room: explorers),
                 Event(AttendanceKind.ChildMoved, At(10, 0), leo, room: bees),
                 Event(AttendanceKind.ChildMoved, At(11, 0), leo, room: explorers),
+                LeftFor(LeavingFor.School, At(8, 20)), Event(AttendanceKind.ChildCheckedIn, At(15, 20), maya, room: bees), LeftFor(LeavingFor.Home, At(15, 50)),
+                Event(AttendanceKind.ChildCheckedIn, At(16, 0), maya, room: bees),
                 Event(AttendanceKind.ChildAbsent, At(7, 0), kai, note: " Sick "),
                 mistaken,
                 Event(AttendanceKind.Undone, At(8, 6), undoes: mistaken.Item1.Id),
@@ -61,8 +65,12 @@ public class RoomPackRulesTests
             [
                 "Kai Nakamura absent: Sick.",
                 "8:00 AM: Maya Santos checked in.",
+                "8:20 AM: Maya Santos left for school.",
                 "10:00 AM: Leo Okafor moved in from Little Explorers.",
                 "11:00 AM: Leo Okafor moved to Little Explorers.",
+                "3:20 PM: Maya Santos checked in.",
+                "3:50 PM: Maya Santos left on their own, as a parent allowed.",
+                "4:00 PM: Maya Santos checked in.",
                 "4:30 PM: Maya Santos checked out.",
             ],
             children);

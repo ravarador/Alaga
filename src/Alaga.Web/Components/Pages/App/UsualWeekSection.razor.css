@@ -2,7 +2,7 @@
 .usual-week-form {
     display: grid;
     gap: 0.5rem;
-    max-width: 32rem;
+    max-width: 44rem;
     margin-bottom: 2rem;
 }
 
@@ -23,4 +23,27 @@
 
 .consent-history {
     padding-left: 1.25rem;
+}
+
+/* The times don't fit beside the day on a phone: each day becomes a block of its own. */
+@media (max-width: 45rem) {
+    .usual-week-form thead {
+        display: none;
+    }
+
+    .usual-week-form tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding-bottom: 0.5rem;
+    }
+
+    .usual-week-form tbody th {
+        grid-column: 1 / -1;
+    }
+
+    .usual-week-form td::before {
+        content: attr(data-label);
+        display: block;
+        color: #59636e;
+    }
 }

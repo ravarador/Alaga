@@ -58,6 +58,19 @@ public class ScheduleCheckTests
     }
 
     [Fact]
+    public void ChildrenWhoComeBeforeAndAfterSchool_AreCountedOnBothVisits_AndNotBetweenThem()
+    {
+        // Alberta plan, task 19.
+        var children = Enumerable.Range(1, 3).Select(i => Toddler($"Toddler {i}", "07:00", "09:00"))
+            .Select(c => c with { Weeks = [c.Weeks[0] with { Days = [.. c.Weeks[0].Days.Select(d => d with { Returns = new(15, 0), LeavesAgain = new(17, 0) })] }] })
+            .ToList();
+
+        var hours = ScheduleCheck.Check(Monday, SevenToSix, [Bees], children, [Shift("Grace", Bees, "07:00", "18:00")], Ontario).Rooms.Single().Hours;
+
+        Assert.Equal([3, 3, 0, 0, 0, 0, 0, 0, 3, 3, 0], hours.Select(h => h.Children));
+    }
+
+    [Fact]
     public void ChildrenNotStartedOrWithoutAWeek_AreNotCounted_AndAWeekendDayIsEmpty()
     {
         var noWeek = new CheckChild("No week", Bees.Id, Monday.AddMonths(-24), null, []);

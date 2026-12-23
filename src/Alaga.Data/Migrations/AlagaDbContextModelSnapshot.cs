@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222173044_FamilyPayments";
+    public override string LastMigrationId => "20261223020823_SchoolAgeCare";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -232,6 +232,10 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("nvarchar(30)");
 
+                b.Property<string>("LeftFor")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
                 b.Property<string>("Note")
                     .HasMaxLength(500)
                     .HasColumnType("nvarchar(500)");
@@ -289,6 +293,8 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AttendanceEvents", t =>
                     {
                         t.HasTrigger("TR_AttendanceEvents_AppendOnly");
+
+                        t.HasCheckConstraint("CK_AttendanceEvents_LeftFor", "[LeftFor] IS NULL OR ([Kind] = 'ChildCheckedOut' AND [PickedUpByContactId] IS NULL)");
 
                         t.HasCheckConstraint("CK_AttendanceEvents_Note", "[Note] IS NULL OR [Kind] = 'ChildAbsent'");
 
@@ -890,10 +896,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<TimeOnly?>("FridayLeaves")
                     .HasColumnType("time");
 
+                b.Property<TimeOnly?>("FridayLeavesAgain")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("FridayReturns")
+                    .HasColumnType("time");
+
                 b.Property<TimeOnly?>("MondayArrives")
                     .HasColumnType("time");
 
                 b.Property<TimeOnly?>("MondayLeaves")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("MondayLeavesAgain")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("MondayReturns")
                     .HasColumnType("time");
 
                 b.Property<Guid>("OrganisationId")
@@ -913,6 +931,12 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<TimeOnly?>("SaturdayLeaves")
                     .HasColumnType("time");
 
+                b.Property<TimeOnly?>("SaturdayLeavesAgain")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("SaturdayReturns")
+                    .HasColumnType("time");
+
                 b.Property<DateOnly>("StartsOn")
                     .HasColumnType("date");
 
@@ -922,10 +946,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<TimeOnly?>("SundayLeaves")
                     .HasColumnType("time");
 
+                b.Property<TimeOnly?>("SundayLeavesAgain")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("SundayReturns")
+                    .HasColumnType("time");
+
                 b.Property<TimeOnly?>("ThursdayArrives")
                     .HasColumnType("time");
 
                 b.Property<TimeOnly?>("ThursdayLeaves")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("ThursdayLeavesAgain")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("ThursdayReturns")
                     .HasColumnType("time");
 
                 b.Property<TimeOnly?>("TuesdayArrives")
@@ -934,10 +970,22 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Property<TimeOnly?>("TuesdayLeaves")
                     .HasColumnType("time");
 
+                b.Property<TimeOnly?>("TuesdayLeavesAgain")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("TuesdayReturns")
+                    .HasColumnType("time");
+
                 b.Property<TimeOnly?>("WednesdayArrives")
                     .HasColumnType("time");
 
                 b.Property<TimeOnly?>("WednesdayLeaves")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("WednesdayLeavesAgain")
+                    .HasColumnType("time");
+
+                b.Property<TimeOnly?>("WednesdayReturns")
                     .HasColumnType("time");
 
                 b.HasKey("Id");
@@ -952,19 +1000,33 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("CK_ChildSchedules_Friday", "([FridayArrives] IS NULL AND [FridayLeaves] IS NULL) OR ([FridayArrives] IS NOT NULL AND [FridayLeaves] IS NOT NULL AND [FridayArrives] < [FridayLeaves])");
 
+                        t.HasCheckConstraint("CK_ChildSchedules_FridayAgain", "([FridayReturns] IS NULL AND [FridayLeavesAgain] IS NULL) OR ([FridayLeaves] IS NOT NULL AND [FridayReturns] IS NOT NULL AND [FridayLeavesAgain] IS NOT NULL AND [FridayLeaves] < [FridayReturns] AND [FridayReturns] < [FridayLeavesAgain])");
+
                         t.HasCheckConstraint("CK_ChildSchedules_Monday", "([MondayArrives] IS NULL AND [MondayLeaves] IS NULL) OR ([MondayArrives] IS NOT NULL AND [MondayLeaves] IS NOT NULL AND [MondayArrives] < [MondayLeaves])");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_MondayAgain", "([MondayReturns] IS NULL AND [MondayLeavesAgain] IS NULL) OR ([MondayLeaves] IS NOT NULL AND [MondayReturns] IS NOT NULL AND [MondayLeavesAgain] IS NOT NULL AND [MondayLeaves] < [MondayReturns] AND [MondayReturns] < [MondayLeavesAgain])");
 
                         t.HasCheckConstraint("CK_ChildSchedules_RecordedByName", "LEN([RecordedByName]) > 0");
 
                         t.HasCheckConstraint("CK_ChildSchedules_Saturday", "([SaturdayArrives] IS NULL AND [SaturdayLeaves] IS NULL) OR ([SaturdayArrives] IS NOT NULL AND [SaturdayLeaves] IS NOT NULL AND [SaturdayArrives] < [SaturdayLeaves])");
 
+                        t.HasCheckConstraint("CK_ChildSchedules_SaturdayAgain", "([SaturdayReturns] IS NULL AND [SaturdayLeavesAgain] IS NULL) OR ([SaturdayLeaves] IS NOT NULL AND [SaturdayReturns] IS NOT NULL AND [SaturdayLeavesAgain] IS NOT NULL AND [SaturdayLeaves] < [SaturdayReturns] AND [SaturdayReturns] < [SaturdayLeavesAgain])");
+
                         t.HasCheckConstraint("CK_ChildSchedules_Sunday", "([SundayArrives] IS NULL AND [SundayLeaves] IS NULL) OR ([SundayArrives] IS NOT NULL AND [SundayLeaves] IS NOT NULL AND [SundayArrives] < [SundayLeaves])");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_SundayAgain", "([SundayReturns] IS NULL AND [SundayLeavesAgain] IS NULL) OR ([SundayLeaves] IS NOT NULL AND [SundayReturns] IS NOT NULL AND [SundayLeavesAgain] IS NOT NULL AND [SundayLeaves] < [SundayReturns] AND [SundayReturns] < [SundayLeavesAgain])");
 
                         t.HasCheckConstraint("CK_ChildSchedules_Thursday", "([ThursdayArrives] IS NULL AND [ThursdayLeaves] IS NULL) OR ([ThursdayArrives] IS NOT NULL AND [ThursdayLeaves] IS NOT NULL AND [ThursdayArrives] < [ThursdayLeaves])");
 
+                        t.HasCheckConstraint("CK_ChildSchedules_ThursdayAgain", "([ThursdayReturns] IS NULL AND [ThursdayLeavesAgain] IS NULL) OR ([ThursdayLeaves] IS NOT NULL AND [ThursdayReturns] IS NOT NULL AND [ThursdayLeavesAgain] IS NOT NULL AND [ThursdayLeaves] < [ThursdayReturns] AND [ThursdayReturns] < [ThursdayLeavesAgain])");
+
                         t.HasCheckConstraint("CK_ChildSchedules_Tuesday", "([TuesdayArrives] IS NULL AND [TuesdayLeaves] IS NULL) OR ([TuesdayArrives] IS NOT NULL AND [TuesdayLeaves] IS NOT NULL AND [TuesdayArrives] < [TuesdayLeaves])");
 
+                        t.HasCheckConstraint("CK_ChildSchedules_TuesdayAgain", "([TuesdayReturns] IS NULL AND [TuesdayLeavesAgain] IS NULL) OR ([TuesdayLeaves] IS NOT NULL AND [TuesdayReturns] IS NOT NULL AND [TuesdayLeavesAgain] IS NOT NULL AND [TuesdayLeaves] < [TuesdayReturns] AND [TuesdayReturns] < [TuesdayLeavesAgain])");
+
                         t.HasCheckConstraint("CK_ChildSchedules_Wednesday", "([WednesdayArrives] IS NULL AND [WednesdayLeaves] IS NULL) OR ([WednesdayArrives] IS NOT NULL AND [WednesdayLeaves] IS NOT NULL AND [WednesdayArrives] < [WednesdayLeaves])");
+
+                        t.HasCheckConstraint("CK_ChildSchedules_WednesdayAgain", "([WednesdayReturns] IS NULL AND [WednesdayLeavesAgain] IS NULL) OR ([WednesdayLeaves] IS NOT NULL AND [WednesdayReturns] IS NOT NULL AND [WednesdayLeavesAgain] IS NOT NULL AND [WednesdayLeaves] < [WednesdayReturns] AND [WednesdayReturns] < [WednesdayLeavesAgain])");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -2256,6 +2318,70 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("CK_InvoiceLines_ChildName", "LEN([ChildName]) > 0");
 
                         t.HasCheckConstraint("CK_InvoiceLines_Position", "[Position] > 0");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.LeavingPermission", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("GivenBy")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("How")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<bool>("IsGiven")
+                    .HasColumnType("bit");
+
+                b.Property<TimeOnly?>("LeavesAt")
+                    .HasColumnType("time");
+
+                b.Property<string>("LeavesFor")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.HasIndex("CentreId", "ChildId", "RecordedAtUtc");
+
+                b.ToTable("LeavingPermissions", t =>
+                    {
+                        t.HasTrigger("TR_LeavingPermissions_Stays");
+
+                        t.HasCheckConstraint("CK_LeavingPermissions_GivenBy", "LEN([GivenBy]) > 0");
+
+                        t.HasCheckConstraint("CK_LeavingPermissions_RecordedByName", "LEN([RecordedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_LeavingPermissions_Shape", "([IsGiven] = 1 AND [LeavesAt] IS NOT NULL AND ([How] IS NULL OR LEN([How]) > 0)) OR ([IsGiven] = 0 AND [LeavesAt] IS NULL AND [How] IS NULL)");
                     });
 
                 b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
@@ -5890,6 +6016,29 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Alaga.Data.Entities.Invoice", null)
                     .WithMany("Lines")
                     .HasForeignKey("OrganisationId", "InvoiceId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.LeavingPermission", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
                     .HasPrincipalKey("OrganisationId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();

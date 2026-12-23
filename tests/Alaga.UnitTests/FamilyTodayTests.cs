@@ -92,6 +92,15 @@ public class FamilyTodayTests
         Assert.Equal((FamilyTodayStatus.AtTheCentre, "At the centre since 11:30 AM"), State(back));
         Assert.Equal(["Checked in.", "Checked out.", "Checked in."], Lines(back));
 
+        // Left for school, or on their own, as a parent allowed (Alberta plan, task 18).
+        var school = Attended(AttendanceKind.ChildCheckedOut, At(8, 21)) with { LeftFor = LeavingFor.School };
+        Assert.Equal((FamilyTodayStatus.Left, "Left for school at 8:21 AM"), State(Day([cameAt8, school])));
+        var home = Attended(AttendanceKind.ChildCheckedOut, At(17, 32)) with { LeftFor = LeavingFor.Home };
+        var both = Day([cameAt8, school, Attended(AttendanceKind.ChildCheckedIn, At(15, 20)), home]);
+        Assert.Equal((FamilyTodayStatus.Left, "Left on their own at 5:32 PM"), State(both));
+        Assert.Equal(["Left on their own.", "Checked in.", "Left for school.", "Checked in."], Lines(both));
+        Assert.Equal((FamilyTodayStatus.AtTheCentre, "At the centre since 3:20 PM"), State(Day([cameAt8, school, Attended(AttendanceKind.ChildCheckedIn, At(15, 20))])));
+
         var absent = Attended(AttendanceKind.ChildAbsent, At(9));
         Assert.Equal((FamilyTodayStatus.Absent, "Marked absent today"), State(Day([absent])));
         Assert.Empty(Day([absent]).Moments);

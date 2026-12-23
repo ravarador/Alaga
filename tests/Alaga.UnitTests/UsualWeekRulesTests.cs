@@ -44,6 +44,49 @@ public class UsualWeekRulesTests
     }
 
     [Fact]
+    public void ASecondVisitInADay_NeedsBothItsTimes_AfterTheFirst_WithinTheOpeningHours()
+    {
+        // Alberta plan, task 19: before school and after it.
+        var (school, after) = (new TimeOnly(8, 30), new TimeOnly(15, 15));
+        IReadOnlyList<string> Check(TimeOnly? returns, TimeOnly? leavesAgain) => UsualWeekRules.Check(new DateOnly(2026, 12, 7),
+            new Dictionary<DayOfWeek, DayInput> { [DayOfWeek.Monday] = new(true, Seven, school, returns, leavesAgain) }, Seven, Six);
+
+        Assert.Empty(Check(after, new(17, 30)));
+        Assert.Empty(Check(null, null));
+        Assert.Equal(["On Monday, enter both times of the second visit, or neither."], Check(after, null));
+        Assert.Equal(["On Monday, enter both times of the second visit, or neither."], Check(null, new(17, 30)));
+        const string Order = "On Monday, the second visit must start after the first one ends, and end after it starts.";
+        Assert.Equal([Order], Check(school, new(17, 30)));
+        Assert.Equal([Order], Check(after, after));
+        Assert.Equal(["On Monday, the times must be within the centre's opening hours, 7:00 AM to 6:00 PM."], Check(after, new(18, 15)));
+    }
+
+    [Fact]
+    public void ADayWithTwoVisits_ReadsWithBoth_AndTheChildIsNotExpectedBetweenThem()
+    {
+        ScheduleDay Twice(DayOfWeek day) => new(day, Seven, new(8, 30), new(15, 15), new(17, 30));
+        var week = Row(new DateOnly(2026, 9, 1), 0, [Twice(DayOfWeek.Monday), Twice(DayOfWeek.Tuesday), Twice(DayOfWeek.Wednesday), new(DayOfWeek.Friday, Eight, Noon)]);
+        Assert.Equal("Monday to Wednesday, 7:00 AM to 8:30 AM and 3:15 PM to 5:30 PM; Friday, 8:00 AM to 12:00 PM", UsualWeekRules.Describe(week.Days));
+        Assert.Equal([(Seven, new TimeOnly(8, 30)), (new TimeOnly(15, 15), new TimeOnly(17, 30))], week.Days[0].Visits);
+        Assert.Equal([(Eight, Noon)], week.Days[^1].Visits);
+
+        var monday = new DateOnly(2026, 12, 7);
+        Assert.Equal([false, true, false, false, true, true, false],
+            new TimeOnly[] { new(6, 59), new(8, 29), new(8, 30), new(15, 14), new(15, 15), new(17, 29), new(17, 30) }.Select(at => UsualWeekRules.ExpectedAt(week, monday, at)));
+
+        // What the form holds is what is recorded, and the stored week reads back the same.
+        var input = new Dictionary<DayOfWeek, DayInput> { [DayOfWeek.Monday] = new(true, Seven, new(8, 30), new(15, 15), new(17, 30)) };
+        Assert.Equal([Twice(DayOfWeek.Monday)], UsualWeekRules.DaysOf(input));
+        var stored = new Alaga.Data.Entities.ChildSchedule { RecordedByName = "Dana Director" };
+        foreach (var day in UsualWeekRules.Week)
+        {
+            stored.Set(day, (Seven, new(8, 30)));
+            stored.SetSecondVisit(day, day == DayOfWeek.Sunday ? null : (new(15, 15), new(17, 30)));
+        }
+        Assert.Equal([.. UsualWeekRules.Week.Take(6).Select(Twice), new ScheduleDay(DayOfWeek.Sunday, Seven, new(8, 30))], ChildScheduleService.RowOf(stored).Days);
+    }
+
+    [Fact]
     public void AWeek_ReadsWithItsDaysTogether()
     {
         ScheduleDay Day(DayOfWeek day, TimeOnly arrives, TimeOnly leaves) => new(day, arrives, leaves);

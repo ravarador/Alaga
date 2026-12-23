@@ -8,8 +8,17 @@ using Alaga.Ratios;
 
 namespace Alaga.Web.Children;
 
-/// <summary>A day a child usually comes, with the local times they arrive and leave.</summary>
-public sealed record ScheduleDay(DayOfWeek Day, TimeOnly Arrives, TimeOnly Leaves);
+/// <summary>
+/// A day a child usually comes, with the local times they arrive and leave. A child who comes before
+/// school and after it has a second visit that day (Alberta plan, task 19).
+/// </summary>
+public sealed record ScheduleDay(DayOfWeek Day, TimeOnly Arrives, TimeOnly Leaves, TimeOnly? Returns = null, TimeOnly? LeavesAgain = null)
+{
+    /// <summary>The day's visits in order: one, or two.</summary>
+    public IReadOnlyList<(TimeOnly From, TimeOnly Until)> Visits => Returns is { } returns && LeavesAgain is { } again
+        ? [(Arrives, Leaves), (returns, again)]
+        : [(Arrives, Leaves)];
+}
 
 /// <summary>One of a child's usual weeks, as recorded: from which day, and the days they come.</summary>
 public sealed record UsualWeekRow(Guid Id, DateOnly StartsOn, IReadOnlyList<ScheduleDay> Days, DateTimeOffset RecordedAtUtc, string RecordedByName)
@@ -18,8 +27,8 @@ public sealed record UsualWeekRow(Guid Id, DateOnly StartsOn, IReadOnlyList<Sche
     public ScheduleDay? On(DayOfWeek day) => Days.FirstOrDefault(d => d.Day == day);
 }
 
-/// <summary>A day of the week on the form: whether the child comes, and the times.</summary>
-public sealed record DayInput(bool Comes, TimeOnly? Arrives, TimeOnly? Leaves);
+/// <summary>A day of the week on the form: whether the child comes, and the times, those of a second visit included.</summary>
+public sealed record DayInput(bool Comes, TimeOnly? Arrives, TimeOnly? Leaves, TimeOnly? Returns = null, TimeOnly? LeavesAgain = null);
 
 /// <summary>
 /// A child's usual week (Milestone 3.4, task 1): the days they come and the local times they
@@ -62,7 +71,15 @@ public static class UsualWeekRules
             {
                 problems.Add(Words.Of("On {0}, the child must arrive before they leave.", Dates.DayName(day)));
             }
-            else if (opensAt is { } opens && closesAt is { } closes && opens < closes && (arrives < opens || leaves > closes))
+            else if (input.Returns.HasValue != input.LeavesAgain.HasValue)
+            {
+                problems.Add(Words.Of("On {0}, enter both times of the second visit, or neither.", Dates.DayName(day)));
+            }
+            else if (leaves >= input.Returns || input.Returns >= input.LeavesAgain)
+            {
+                problems.Add(Words.Of("On {0}, the second visit must start after the first one ends, and end after it starts.", Dates.DayName(day)));
+            }
+            else if (opensAt is { } opens && closesAt is { } closes && opens < closes && (arrives < opens || (input.LeavesAgain ?? leaves) > closes))
             {
                 problems.Add(Words.Of("On {0}, the times must be within the centre's opening hours, {1} to {2}.", Dates.DayName(day), Time(opens), Time(closes)));
             }
@@ -76,7 +93,7 @@ public static class UsualWeekRules
         ArgumentNullException.ThrowIfNull(days);
         return Week
             .Where(d => days.TryGetValue(d, out var input) && input.Comes && input.Arrives is not null && input.Leaves is not null)
-            .Select(d => new ScheduleDay(d, days[d].Arrives!.Value, days[d].Leaves!.Value))
+            .Select(d => new ScheduleDay(d, days[d].Arrives!.Value, days[d].Leaves!.Value, days[d].Returns, days[d].LeavesAgain))
             .ToList();
     }
 
@@ -94,7 +111,8 @@ public static class UsualWeekRules
 
     /// <summary>
     /// The week in words, days with the same times together: "Monday to Friday, 8:00 AM to 4:30 PM",
-    /// or "Monday, Wednesday and Friday, 8:00 AM to 12:30 PM; Tuesday, 9:00 AM to 3:00 PM".
+    /// or "Monday, Wednesday and Friday, 8:00 AM to 12:30 PM; Tuesday, 9:00 AM to 3:00 PM". Two visits a
+    /// day read "Monday to Friday, 7:15 AM to 8:30 AM and 3:15 PM to 5:30 PM".
     /// </summary>
     public static string Describe(IReadOnlyList<ScheduleDay> days)
     {
@@ -104,16 +122,19 @@ public static class UsualWeekRules
             return Words.Of("No days");
         }
         return string.Join("; ", days
-            .GroupBy(d => (d.Arrives, d.Leaves))
+            .GroupBy(d => (d.Arrives, d.Leaves, d.Returns, d.LeavesAgain))
             .OrderBy(g => Position(g.First().Day))
-            .Select(g => Words.Of("{0}, {1} to {2}", Days(g.Select(d => d.Day).OrderBy(d => Position(d)).ToList()), Time(g.Key.Arrives), Time(g.Key.Leaves))));
+            .Select(g => (On: Days(g.Select(d => d.Day).OrderBy(d => Position(d)).ToList()), Times: g.Key))
+            .Select(g => g.Times is { Returns: { } returns, LeavesAgain: { } again }
+                ? Words.Of("{0}, {1} to {2} and {3} to {4}", g.On, Time(g.Times.Arrives), Time(g.Times.Leaves), Time(returns), Time(again))
+                : Words.Of("{0}, {1} to {2}", g.On, Time(g.Times.Arrives), Time(g.Times.Leaves))));
     }
 
-    /// <summary>Whether the child is expected at a local time on a day: from arriving until leaving.</summary>
+    /// <summary>Whether the child is expected at a local time on a day: from arriving until leaving, on any of the day's visits.</summary>
     public static bool ExpectedAt(UsualWeekRow week, DateOnly day, TimeOnly at)
     {
         ArgumentNullException.ThrowIfNull(week);
-        return week.On(day.DayOfWeek) is { } times && times.Arrives <= at && at < times.Leaves;
+        return week.On(day.DayOfWeek) is { } times && times.Visits.Any(v => v.From <= at && at < v.Until);
     }
 
     /// <summary>"Monday to Friday" for three or more days in a row, otherwise "Monday, Wednesday and Friday".</summary>
@@ -195,6 +216,7 @@ public sealed class ChildScheduleService(IDbContextFactory<AlagaDbContext> dbFac
         foreach (var day in UsualWeekRules.DaysOf(days))
         {
             week.Set(day.Day, (day.Arrives, day.Leaves));
+            week.SetSecondVisit(day.Day, day is { Returns: { } returns, LeavesAgain: { } again } ? (returns, again) : null);
         }
         db.ChildSchedules.Add(week);
         await db.SaveChangesAsync(cancellationToken);
@@ -216,7 +238,7 @@ public sealed class ChildScheduleService(IDbContextFactory<AlagaDbContext> dbFac
     {
         ArgumentNullException.ThrowIfNull(week);
         var days = UsualWeekRules.Week
-            .Select(d => week.On(d) is { } t ? new ScheduleDay(d, t.Arrives, t.Leaves) : null)
+            .Select(d => week.On(d) is { } t ? new ScheduleDay(d, t.Arrives, t.Leaves, week.SecondVisitOn(d)?.Returns, week.SecondVisitOn(d)?.LeavesAgain) : null)
             .OfType<ScheduleDay>()
             .ToList();
         return new UsualWeekRow(week.Id, week.StartsOn, days, week.RecordedAtUtc, week.RecordedByName);
