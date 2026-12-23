@@ -63,27 +63,6 @@ legend {
     margin-top: 0.5rem;
 }
 
-button {
-    font: inherit;
-    font-weight: 600;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-button.secondary {
-    background: transparent;
-    color: #0f5e5a;
-}
-
-button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
 .error {
     margin: 0.5rem 0 0;
     padding: 0.5rem 0.75rem;

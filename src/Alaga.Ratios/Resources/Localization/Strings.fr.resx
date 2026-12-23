@@ -965,6 +965,9 @@
   <data name="Added to a parent's concern: {0}" xml:space="preserve">
     <value>Ajout à la préoccupation d'un parent : {0}</value>
   </data>
+  <data name="Alaga doesn't make invoices for centres in Ontario yet." xml:space="preserve">
+    <value>Alaga ne fait pas encore de factures pour les centres de l'Ontario.</value>
+  </data>
   <data name="Alberta gives the monthly advance on the Affordability Grant only when the centre has no planned closure that month (Funding Guide, June 2026)." xml:space="preserve">
     <value>L'Alberta ne verse l'avance mensuelle de l'Affordability Grant que si le centre n'a aucune fermeture prévue ce mois-là (Funding Guide, juin 2026).</value>
   </data>
@@ -1189,6 +1192,9 @@
   </data>
   <data name="Every copy is down" xml:space="preserve">
     <value>Toutes les copies sont retirées</value>
+  </data>
+  <data name="Families can't pay by card yet." xml:space="preserve">
+    <value>Les familles ne peuvent pas encore payer par carte.</value>
   </data>
   <data name="Families haven't heard of this yet" xml:space="preserve">
     <value>Les familles n'en ont pas encore été averties</value>
@@ -2977,9 +2983,6 @@
   </data>
   <data name="Carbon monoxide detected" xml:space="preserve">
     <value>Monoxyde de carbone détecté</value>
-  </data>
-  <data name="Card payments" xml:space="preserve">
-    <value>Les paiements par carte</value>
   </data>
   <data name="Care" xml:space="preserve">
     <value>Garde</value>
@@ -5725,9 +5728,6 @@
   </data>
   <data name="Invoices" xml:space="preserve">
     <value>Factures</value>
-  </data>
-  <data name="Invoices and payments" xml:space="preserve">
-    <value>Les factures et les paiements</value>
   </data>
   <data name="Invoices for {0}" xml:space="preserve">
     <value>Factures pour {0}</value>
@@ -13115,9 +13115,6 @@
   <data name="{0} aren't checked in today, so their report isn't open." xml:space="preserve">
     <value>{0} ne sont pas arrivés aujourd'hui, leur rapport n'est donc pas ouvert.</value>
   </data>
-  <data name="{0} arrive in Milestone {1}." xml:space="preserve">
-    <value>{0} arrivent à l'étape {1}.</value>
-  </data>
   <data name="{0} asks you to bring something for {1}:" xml:space="preserve">
     <value>{0} vous demande d'apporter quelque chose pour {1} :</value>
   </data>
@@ -13722,7 +13719,7 @@
     <value>{0} sur {1} sont survenus {2}.</value>
   </data>
   <data name="{0} of {1} places ({2}%)" xml:space="preserve">
-    <value>{0} places sur {1} ({2} %)</value>
+    <value>Places occupées : {0} sur {1} ({2} %)</value>
   </data>
   <data name="{0} of {1} policies to do" xml:space="preserve">
     <value>{0} politiques sur {1} à faire</value>

@@ -62,11 +62,6 @@ button {
     cursor: pointer;
 }
 
-button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
 ::deep textarea {
     width: 100%;
     box-sizing: border-box;

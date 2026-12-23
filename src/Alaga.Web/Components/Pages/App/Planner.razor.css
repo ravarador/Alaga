@@ -103,12 +103,6 @@
 }
 
 button.link {
-    border: none;
-    background: none;
-    color: #0969da;
-    padding: 0;
-    text-decoration: underline;
-    cursor: pointer;
     display: block;
     margin-top: 0.2rem;
 }

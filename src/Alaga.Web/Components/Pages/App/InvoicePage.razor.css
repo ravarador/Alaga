@@ -91,11 +91,6 @@ button.secondary {
     color: #0f5e5a;
 }
 
-button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
 button.danger {
     background: #cf222e;
     border-color: #cf222e;

@@ -34,13 +34,6 @@
 }
 
 button.link {
-    padding: 0;
-    border: none;
-    background: none;
-    color: #0969da;
-    text-decoration: underline;
-    font: inherit;
-    cursor: pointer;
     align-self: flex-start;
 }
 

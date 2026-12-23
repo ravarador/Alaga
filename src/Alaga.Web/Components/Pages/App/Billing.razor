@@ -25,7 +25,7 @@
         }
     </ul>
 }
-<ComingLater What="@(hasFees ? L["Card payments"] : L["Invoices and payments"])" Milestone="@(hasFees ? "2.3" : "2.2")" />
+<p data-testid="billing-not-yet">@(hasFees ? L["Families can't pay by card yet."] : L["Alaga doesn't make invoices for centres in Ontario yet."])</p>
 
 @code {
     private bool hasFees;

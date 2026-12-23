@@ -45,22 +45,6 @@ fieldset {
     box-sizing: border-box;
 }
 
-button {
-    font: inherit;
-    font-weight: 600;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid #0f5e5a;
-    border-radius: 6px;
-    background: #0f5e5a;
-    color: #fff;
-    cursor: pointer;
-}
-
-button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
 @media (max-width: 34rem) {
     .fields {
         grid-template-columns: minmax(0, 1fr);

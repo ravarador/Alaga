@@ -25,7 +25,7 @@ namespace Alaga.Tests;
 /// centre is in Calgary has some of every kind of record. Its owner, a parent, a family on its waitlist
 /// and its classroom tablet open every page there is, in English and in French, and every word on each,
 /// seen or read out, is looked through for Ontario's law, ministry, forms and names. No page is wider than a
-/// phone's screen, either: a table that is scrolls by itself.
+/// phone's screen, either: a table that is scrolls by itself. And no button or field has the browser's own look.
 /// </summary>
 /// <remarks>
 /// The pages come from the app itself (<see cref="RouteAttribute"/>), so a page added later fails this
@@ -79,6 +79,32 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
           return document.documentElement.scrollWidth <= innerWidth ? [] : [...document.querySelectorAll('body *')]
             .filter(element => edge(element) > innerWidth && edge(element.parentElement) <= innerWidth && !element.closest('.scroll'))
             .map(element => `<${element.tagName.toLowerCase()} ${element.id || element.className || element.dataset.testid || ''}> at ${edge(element)}`);
+        }
+        """;
+
+    /// <summary>
+    /// The buttons and fields that look the way the browser draws them, as a copy that no style of the app reaches does:
+    /// the page has no look for them, and neither does app.css.
+    /// </summary>
+    private const string BrowsersOwn = """
+        () => {
+          const outside = document.body.appendChild(document.createElement('div'));
+          const root = outside.attachShadow({ mode: 'open' });
+          const look = element => {
+            const style = getComputedStyle(element);
+            return element.tagName === 'BUTTON' ? style.backgroundColor : `${style.borderTopColor} ${style.borderTopLeftRadius}`;
+          };
+          const plain = element => {
+            const copy = root.appendChild(element.cloneNode(false));
+            const its = look(copy);
+            copy.remove();
+            return its;
+          };
+          const found = [...document.querySelectorAll('button, input:not([type=checkbox], [type=radio], [type=file], [type=hidden]), select, textarea')]
+            .filter(element => look(element) === plain(element))
+            .map(element => `<${element.tagName.toLowerCase()} ${element.id || element.name || element.dataset.testid || element.innerText}>`);
+          outside.remove();
+          return found;
         }
         """;
 
@@ -311,6 +337,10 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         async Task ReadAsync(IPage page, string name)
         {
             Look(await page.EvaluateAsync<string[]>(EveryWord), name);
+            if (await page.EvaluateAsync<string[]>(BrowsersOwn) is { Length: > 0 } plain)
+            {
+                problems.Add($"{name}: has the browser's own {string.Join(", ", plain.Distinct())}");
+            }
             var screen = page.ViewportSize!;
             await page.SetViewportSizeAsync(390, 844);
             if (await page.EvaluateAsync<string[]>(TooWide) is { Length: > 0 } wide)

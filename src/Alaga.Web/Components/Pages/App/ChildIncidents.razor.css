@@ -112,11 +112,6 @@ button.secondary {
     border: 1px solid #0f5e5a;
 }
 
-button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
 .family {
     display: flex;
     flex-wrap: wrap;

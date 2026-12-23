@@ -5,6 +5,7 @@ using Alaga.Ratios;
 using Alaga.Web.Dashboard;
 using Alaga.Web.Identity;
 using Alaga.Web.Inspection;
+using Alaga.Web.Localization;
 
 namespace Alaga.Tests;
 
@@ -176,6 +177,7 @@ public class OrganisationDashboardDatabaseTests(AspireAppFixture fixture)
         Assert.Equal((1, 1, 16), (north.Enrolled, north.StartingLater, north.LicensedPlaces));
         Assert.Equal("1 of 16 places (6%)", north.PlacesText);
         Assert.Equal("1 of 10 places (10%)", east.PlacesText);
+        Assert.Equal("Places occupées\u00a0: 1 sur 10 (10\u00a0%)", Languages.In("fr", () => east.PlacesText));
         Assert.Equal("1 enrolled, no rooms yet", west.PlacesText);
 
         // Ratios: Nora alone at 9:00 and 9:15, with Grace at 9:30, 9:45 and 10:00 (now).

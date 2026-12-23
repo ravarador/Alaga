@@ -245,7 +245,7 @@ else
                 <button type="button" disabled="@(selected.Count == 0)" @onclick="() => CheckInSelected(room)">@Words.Of("Check in selected")</button>
                 <label for="absent-reason">@Words.Of("Reason for absence (optional)")</label>
                 <input id="absent-reason" @bind="absentReason" maxlength="200" />
-                <button type="button" disabled="@(selected.Count == 0)" @onclick="MarkSelectedAbsent">@Words.Of("Mark selected absent")</button>
+                <button type="button" class="secondary" disabled="@(selected.Count == 0)" @onclick="MarkSelectedAbsent">@Words.Of("Mark selected absent")</button>
                 @if (state.Day.Rooms.Count > 1)
                 {
                     <label for="move-to">@Words.Of("Move to")</label>
@@ -256,19 +256,19 @@ else
                             <option value="@target.Id">@target.Name</option>
                         }
                     </select>
-                    <button type="button" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">@Words.Of("Move selected")</button>
+                    <button type="button" class="secondary" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">@Words.Of("Move selected")</button>
                 }
                 @if (rows.Any(r => r.Child.MayLeaveFor(LeavingFor.School) is not null))
                 {
                     @* Alberta plan, task 18: the children who go to school leave together. *@
-                    <button type="button" disabled="@(selected.Count == 0)" data-testid="selected-left-for-school"
+                    <button type="button" class="secondary" disabled="@(selected.Count == 0)" data-testid="selected-left-for-school"
                             @onclick="() => SelectedLeftForSchool(room)">@Words.Of("Selected left for school")</button>
                 }
-                <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(bulkReport ? "true" : "false")"
+                <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(bulkReport ? "true" : "false")"
                         @onclick="() => bulkReport = !bulkReport">@Words.Of("Add to the report of selected")</button>
-                <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(photoForm ? "true" : "false")"
+                <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(photoForm ? "true" : "false")"
                         @onclick="() => TogglePhotoForm()">@Words.Of("Add a photo of selected")</button>
-                <button type="button" disabled="@(selected.Count == 0)" aria-expanded="@(observationForm ? "true" : "false")"
+                <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(observationForm ? "true" : "false")"
                         @onclick="ToggleObservationForm">@Words.Of("Log an observation of selected")</button>
             </div>
             @if (observationForm && selected.Count > 0)
