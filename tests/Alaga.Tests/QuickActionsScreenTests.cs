@@ -14,7 +14,8 @@ namespace Alaga.Tests;
 /// Two quick actions on one page, in a real browser. The browser hears a moment later that a page is busy,
 /// so a second choice or click can arrive while the first is still being worked on. The page must then show
 /// the last choice, do what a button does once, and never save one centre's text under another. A family's
-/// plain form is posted once, too (wwwroot/js/send-once.js).
+/// plain form is posted once, too (wwwroot/js/send-once.js), and a link pressed before a page is live opens
+/// its page.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -258,6 +259,101 @@ public class QuickActionsScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await using var db = await fixture.OpenDatabaseAsync(TenantScope.System);
         Assert.Single(await db.Messages.Where(m => m.Text == text).ToListAsync());
         Assert.Single(await db.MedicationAuthorizations.Where(m => m.Medication == medication).ToListAsync());
+    }
+
+    /// <summary>
+    /// A page says where it is when it asks the server to make it live. A link pressed before the answer is
+    /// there used to change the address only: the page that was left came back under it.
+    /// </summary>
+    [Fact]
+    public async Task ALinkPressedWhileThePageComesAlive_OpensItsPage()
+    {
+        var page = await SignedInAsync("owner@demo.alaga.test");
+        using var answers = new HeldAnswers();
+        await page.RouteWebSocketAsync(url => url.Contains("/_blazor?", StringComparison.Ordinal), answers.Hold);
+
+        await page.GotoAsync(WebUrl("/app"));
+        await answers.Asked.WaitAsync(TimeSpan.FromSeconds(30));
+        await page.GetByTestId("menu").GetByRole(AriaRole.Link, new() { Name = "Attendance", Exact = true }).ClickAsync();
+        await page.WaitForURLAsync(WebUrl("/app/attendance"));
+        await Assertions.Expect(page.Locator("main[data-render-mode=static]").GetByTestId("children-in")).ToBeVisibleAsync();
+        answers.Release();
+
+        await Assertions.Expect(page.Locator("main[data-render-mode=interactive]").GetByTestId("children-in")).ToBeVisibleAsync();
+        await Assertions.Expect(page).ToHaveTitleAsync(new Regex("^Attendance "));
+        Assert.Equal(WebUrl("/app/attendance"), page.Url);
+
+        // The way back goes where it should, too.
+        await page.GoBackAsync();
+        await Assertions.Expect(page.Locator("main[data-render-mode=interactive]").GetByTestId("centre-name").First).ToBeVisibleAsync();
+        Assert.Equal(WebUrl("/app"), page.Url);
+    }
+
+    /// <summary>What the server sends from the moment a page asks to be made live, kept until it is released.</summary>
+    private sealed class HeldAnswers : IDisposable
+    {
+        private static readonly byte[] Ask = Encoding.ASCII.GetBytes("StartCircuit");
+
+        private readonly TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly List<Action> held = [];
+        private bool holding;
+
+        public Task Asked => asked.Task;
+
+        public void Hold(IWebSocketRoute page)
+        {
+            var server = page.ConnectToServer();
+            page.OnMessage(frame =>
+            {
+                if (Count(frame, Ask) > 0)
+                {
+                    lock (held)
+                    {
+                        holding = true;
+                    }
+                    asked.TrySetResult();
+                }
+                Pass(frame, server);
+            });
+            server.OnMessage(frame =>
+            {
+                lock (held)
+                {
+                    if (holding)
+                    {
+                        held.Add(() => Pass(frame, page));
+                    }
+                    else
+                    {
+                        Pass(frame, page);
+                    }
+                }
+            });
+        }
+
+        public void Release()
+        {
+            lock (held)
+            {
+                holding = false;
+                held.ForEach(pass => pass());
+                held.Clear();
+            }
+        }
+
+        public void Dispose() => Release();
+
+        private static void Pass(IWebSocketFrame frame, IWebSocketRoute to)
+        {
+            if (frame.Binary is { } bytes)
+            {
+                to.Send(bytes);
+            }
+            else
+            {
+                to.Send(frame.Text!);
+            }
+        }
     }
 
     private sealed record OutboxMessage(string To, string Subject);

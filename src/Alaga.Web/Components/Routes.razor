@@ -1,6 +1,9 @@
 @* The web app's router. Unlike the shared one the mobile app uses, it checks sign-in: a page
    marked [Authorize] sends a signed-out visitor to the sign-in page, and shows "Not allowed" to a
    signed-in person whose roles don't allow it. *@
+@inject NavigationManager Navigation
+@inject IJSRuntime Browser
+
 <Router AppAssembly="typeof(Program).Assembly"
         AdditionalAssemblies="new[] { typeof(Alaga.Shared._Imports).Assembly }"
         NotFoundPage="typeof(Alaga.Shared.Pages.NotFound)">
@@ -20,3 +23,31 @@
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
+
+@code {
+    /// <summary>
+    /// Opens the page of a link that was pressed in the instant this page came alive. The browser says where
+    /// it is when it asks for a live page, and tells of a link pressed after that only once the server's
+    /// answer is there (blazor.web.js 11.0.1, which was read for this). A link pressed in between changed the
+    /// address, but the server showed the page that the person had just left again, under the new address.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        try
+        {
+            var address = await Browser.GetValueAsync<string>("location.href");
+            if (address != Navigation.Uri)
+            {
+                Navigation.NavigateTo(address, replace: true);
+            }
+        }
+        catch (Exception e) when (e is JSDisconnectedException or OperationCanceledException)
+        {
+            // The page was closed meanwhile.
+        }
+    }
+}
