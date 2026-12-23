@@ -1,12 +1,14 @@
 ﻿@page "/app/family/{ChildId:guid}"
 @attribute [Authorize(Policy = AppAreas.ChildrenPolicy)]
 @attribute [ExcludeFromInteractiveRouting]
+@using Alaga.Ratios
 @using Alaga.Web.Children
 @using Alaga.Web.Family
 @inject FamilyService FamilyData
 @inject Alaga.Web.Announcements.AnnouncementService AnnouncementData
 @inject Alaga.Web.Incidents.IncidentService IncidentData
 @inject Alaga.Web.Medications.MedicationService MedicationData
+@inject Alaga.Web.Outings.OutingService OutingData
 
 @* Milestone 1.1, task 6: one of a parent's children, read only. Other contacts, the pickup list
    and staff notes about pickups are deliberately not shown here. *@
@@ -67,6 +69,23 @@ else
         </section>
     }
 
+    @if (outings.Any(o => o.IsAwaited))
+    {
+        @* Gaps in the plan, task 5: outings to say yes or no to, near the top because the child stays behind without an answer. *@
+        <section class="outings" aria-labelledby="outings-heading" data-testid="family-outings-awaited">
+            <h2 id="outings-heading">@L["Outings"]</h2>
+            <ul>
+                @foreach (var outing in outings.Where(o => o.IsAwaited))
+                {
+                    <li>
+                        <a href="@Alaga.Web.Outings.OutingService.FamilyPathOf(child.Id).TrimStart('/')">@OutingWords.Title(outing.Plan)</a>
+                        <span class="to-sign">@L["Please say whether {0} may go", child.FirstName]</span>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     @* The families' live screen (decision 2026-12-22). Not before the child's first day, unless they came early. *@
     @if (today is not null && (today.Moments.Count > 0 || child.StartDate is null || child.StartDate <= today.Date))
     {
@@ -99,6 +118,14 @@ else
         }
         <p><a href="@Alaga.Web.Medications.MedicationService.FamilyMedicationsPath(child.Id).TrimStart('/')" data-testid="family-medications-link">@L["Authorize a medication, or see past ones"]</a></p>
     </section>
+
+    @if (outings.Count > 0 && !outings.Any(o => o.IsAwaited))
+    {
+        <section aria-labelledby="outings-heading" data-testid="family-outings">
+            <h2 id="outings-heading">@L["Outings"]</h2>
+            <p><a href="@Alaga.Web.Outings.OutingService.FamilyPathOf(child.Id).TrimStart('/')">@L["{0}'s outings, and what you said", child.FirstName]</a></p>
+        </section>
+    }
 
     <FamilyAnnouncements Items="announcements" />
 
@@ -195,6 +222,7 @@ else
     private IReadOnlyList<Alaga.Web.Announcements.FamilyAnnouncement> announcements = [];
     private IReadOnlyList<Alaga.Web.Incidents.FamilyIncident> incidents = [];
     private Alaga.Web.Medications.FamilyMedications? medications;
+    private IReadOnlyList<Alaga.Web.Outings.FamilyOuting> outings = [];
 
     protected override async Task OnParametersSetAsync()
     {
@@ -207,5 +235,6 @@ else
         announcements = child is null ? [] : await AnnouncementData.ForFamilyAsync(ChildId);
         incidents = child is null ? [] : await IncidentData.ForFamilyAsync(ChildId) ?? [];
         medications = child is null ? null : await MedicationData.ForFamilyAsync(ChildId);
+        outings = child is null ? [] : (await OutingData.ForFamilyAsync(ChildId))?.Outings ?? [];
     }
 }

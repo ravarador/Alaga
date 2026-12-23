@@ -11,8 +11,8 @@ namespace Alaga.Data.Demo;
 /// of the demo data it only adds what is missing, by id, and never changes or removes anything. Each
 /// start also fills the open days since the first of last month that have no attendance and no punches
 /// at all, the weeks from then to next week that have no shift, and the invoices of last month and this
-/// one when there are none, so the demo has a full month to show whenever it is opened. A day or a month
-/// someone used the centre in is left as they left it.
+/// one when there are none, so the demo has a full month to show whenever it is opened, and plans an
+/// outing when none is to come. A day or a month someone used the centre in is left as they left it.
 /// </summary>
 internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProvider)
 {
@@ -56,6 +56,7 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         await SeedSafetyAsync(madeOn, today, At, cancellationToken);
         await SeedScheduleAsync(madeOn, today, now, cancellationToken);
         await SeedDaysAsync(madeOn, today, At, cancellationToken);
+        await SeedOutingsAsync(madeOn, today, now, cancellationToken);
         await SeedBillingAsync(centre, today, now, At, cancellationToken);
     }
 
@@ -480,6 +481,45 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
             }
         }
         // Together, so that no month is left with invoices and without what was paid.
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// The playground with its consents, once; and a walk to the library when no outing is to come. An outing
+    /// is added whole or not at all, so what somebody changed about one stays as they left it.
+    /// </summary>
+    private async Task SeedOutingsAsync(DateOnly madeOn, DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        void Add(CalgaryDemoData.DemoOuting outing)
+        {
+            var plan = outing.Plan;
+            var row = new Outing
+            {
+                Id = outing.Id, OrganisationId = Organisation, CentreId = Centre, Kind = plan.Kind, Place = plan.Place, Activity = plan.Activity,
+                Day = plan.Day, LeavesAt = plan.LeavesAt, BackAt = plan.BackAt, HowOften = plan.HowOften, Transportation = plan.Transportation,
+                Supervision = plan.Supervision, Contact = plan.Contact, Note = plan.Note, CreatedAtUtc = now, CreatedByName = Director,
+            };
+            row.Rooms.AddRange(outing.Rooms.Select(r => new OutingRoom
+            {
+                Id = r.Id, OrganisationId = Organisation, CentreId = Centre, OutingId = outing.Id, RoomId = r.Room.Id,
+            }));
+            db.Outings.Add(row);
+            db.OutingConsents.AddRange(outing.Consents.Select(c => new OutingConsent
+            {
+                Id = c.Id, OrganisationId = Organisation, OutingId = outing.Id, ChildId = c.Child.Id, MayGo = c.MayGo, SignedByName = c.Child.Guardian.Name,
+                SignedOn = c.SignedOn, RecordedAtUtc = now, RecordedByName = Director,
+            }));
+        }
+        var playground = CalgaryDemoData.Playground(madeOn);
+        if (!await db.Outings.AnyAsync(o => o.Id == playground.Id, cancellationToken))
+        {
+            Add(playground);
+        }
+        // Also when somebody called off the one to come.
+        if (!await db.Outings.AnyAsync(o => o.CentreId == Centre && o.Day >= today, cancellationToken))
+        {
+            Add(CalgaryDemoData.Library(today));
+        }
         await db.SaveChangesAsync(cancellationToken);
     }
 

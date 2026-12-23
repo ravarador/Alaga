@@ -75,6 +75,17 @@ else
                             AsOf="@Words.Of("As this tablet had them at {0}.", LocalTimeText(loadedAt))" OnClose="() => emergencyRecords = false" />
         }
     }
+    @if (state.Day.OutingsOf(room.Id) is { Count: > 0 } roomOutings)
+    {
+        @* Gaps in the plan, task 5: who may go. Like the records, it is in the day the tablet already holds. *@
+        <button type="button" class="outings-button" aria-expanded="@(outings ? "true" : "false")" data-testid="outings-button"
+                @onclick="() => outings = !outings">@(roomOutings.Any(o => o.Plan.Day == state.Day.Date) ? Words.Of("Outing today") : Words.Of("Outings"))</button>
+        @if (outings)
+        {
+            <OutingsPanel RoomName="@room.Name" Outings="roomOutings" Children="rows" Today="state.Day.Date" TakesRecords="state.Day.EmergencyRecords is not null"
+                          AsOf="@Words.Of("As of {0} on this tablet.", LocalTimeText(loadedAt))" OnClose="() => outings = false" />
+        }
+    }
 
     @foreach (var refused in state.Pending.Where(p => p.Status == EntryStatus.Refused).ToList())
     {
@@ -405,6 +416,7 @@ else
     private Guid? incidentFor;
     private Guid? medicationFor;
     private bool emergencyRecords;
+    private bool outings;
     private SavedClassroom? earlier;
     private bool bulkReport;
     private bool photoForm;

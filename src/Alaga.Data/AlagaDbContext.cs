@@ -236,6 +236,12 @@ public class AlagaDbContext(
 
     public DbSet<NotificationDevice> NotificationDevices => Set<NotificationDevice>();
 
+    public DbSet<Outing> Outings => Set<Outing>();
+
+    public DbSet<OutingRoom> OutingRooms => Set<OutingRoom>();
+
+    public DbSet<OutingConsent> OutingConsents => Set<OutingConsent>();
+
     /// <summary>Who this context's saves are recorded as in the audit log.</summary>
     public IAuditActor AuditActor { get; } = auditActor ?? FixedAuditActor.Unknown;
 
@@ -2475,6 +2481,125 @@ public class AlagaDbContext(
                 .OnDelete(DeleteBehavior.Restrict);
             // What stands at a centre on a day.
             entity.HasIndex(e => new { e.CentreId, e.LastDay, e.FirstDay });
+        });
+
+        modelBuilder.Entity<Outing>(entity =>
+        {
+            // What parents signed never changes: an outing is ended, and another takes its place (gaps in the plan, task 5).
+            entity.ToTable("Outings", t =>
+            {
+                t.HasTrigger("TR_Outings_Stays");
+                // One on a day has its day and times; a regular one says how often.
+                t.HasCheckConstraint("CK_Outings_Shape",
+                    "([Kind] = 'OneDay' AND [Day] IS NOT NULL AND [LeavesAt] IS NOT NULL AND [BackAt] IS NOT NULL AND [BackAt] > [LeavesAt] AND [HowOften] IS NULL)" +
+                    " OR ([Kind] = 'Regular' AND [Day] IS NULL AND [LeavesAt] IS NULL AND [BackAt] IS NULL AND [HowOften] IS NOT NULL AND LEN([HowOften]) > 0)");
+                t.HasCheckConstraint("CK_Outings_Words",
+                    "LEN([Place]) > 0 AND LEN([Activity]) > 0 AND LEN([Transportation]) > 0 AND LEN([Supervision]) > 0 AND LEN([Contact]) > 0 AND ([Note] IS NULL OR LEN([Note]) > 0)");
+                t.HasCheckConstraint("CK_Outings_CreatedByName", "LEN([CreatedByName]) > 0");
+                t.HasCheckConstraint("CK_Outings_Ended",
+                    "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND [EndedByName] IS NOT NULL AND LEN([EndedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Place).HasMaxLength(OutingRules.MaxPlaceLength);
+            entity.Property(e => e.Activity).HasMaxLength(OutingRules.MaxActivityLength);
+            entity.Property(e => e.HowOften).HasMaxLength(OutingRules.MaxHowOftenLength);
+            entity.Property(e => e.Transportation).HasMaxLength(OutingRules.MaxTransportationLength);
+            entity.Property(e => e.Supervision).HasMaxLength(OutingRules.MaxSupervisionLength);
+            entity.Property(e => e.Contact).HasMaxLength(OutingRules.MaxContactLength);
+            entity.Property(e => e.Note).HasMaxLength(OutingRules.MaxNoteLength);
+            entity.Property(e => e.CreatedByName).HasMaxLength(OutingRules.MaxNameLength);
+            entity.Property(e => e.EndedByName).HasMaxLength(OutingRules.MaxNameLength);
+            // Two directors at once: only one of them ends it, or puts another in its place.
+            entity.Property(e => e.EndedAtUtc).IsConcurrencyToken();
+            entity.HasAlternateKey(e => new { e.OrganisationId, e.Id });
+            entity.HasAlternateKey(e => new { e.CentreId, e.Id });
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // Only another of the same centre's, and each is replaced once.
+            entity.HasOne<Outing>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.ReplacesId })
+                .HasPrincipalKey(e => new { e.CentreId, e.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => e.ReplacesId).IsUnique();
+            entity.HasIndex(e => new { e.CentreId, e.Day });
+        });
+
+        modelBuilder.Entity<OutingRoom>(entity =>
+        {
+            entity.ToTable("OutingRooms");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The outing and the room must be the same centre's, and the centre the organisation's.
+            entity.HasOne<Centre>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.CentreId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Outing>()
+                .WithMany(o => o.Rooms)
+                .HasForeignKey(e => new { e.CentreId, e.OutingId })
+                .HasPrincipalKey(o => new { o.CentreId, o.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Room>()
+                .WithMany()
+                .HasForeignKey(e => new { e.CentreId, e.RoomId })
+                .HasPrincipalKey(r => new { r.CentreId, r.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.OutingId, e.RoomId }).IsUnique();
+        });
+
+        modelBuilder.Entity<OutingConsent>(entity =>
+        {
+            // Append-only: what a parent signs next is a new row, so the history is kept.
+            entity.ToTable("OutingConsents", t =>
+            {
+                t.HasTrigger("TR_OutingConsents_Stays");
+                t.HasCheckConstraint("CK_OutingConsents_Signed",
+                    "LEN([SignedByName]) > 0 AND ([SignedByRelationship] IS NULL OR LEN([SignedByRelationship]) > 0)");
+                // Signed in the app by the parent, or on paper and typed in by a director.
+                t.HasCheckConstraint("CK_OutingConsents_RecordedBy",
+                    "([SignedByUserId] IS NOT NULL AND [RecordedByName] IS NULL AND [RecordedByUserId] IS NULL)" +
+                    " OR ([SignedByUserId] IS NULL AND [RecordedByName] IS NOT NULL AND LEN([RecordedByName]) > 0)");
+            });
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SignedByName).HasMaxLength(OutingRules.MaxNameLength);
+            entity.Property(e => e.SignedByRelationship).HasMaxLength(OutingConsent.MaxRelationshipLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(OutingRules.MaxNameLength);
+            entity.HasQueryFilter(TenantFilter, e => IsSystemScope || e.OrganisationId == ScopeOrganisationId);
+
+            entity.HasOne<Organisation>()
+                .WithMany()
+                .HasForeignKey(e => e.OrganisationId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // The outing and the child must belong to the row's organisation.
+            entity.HasOne<Outing>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.OutingId })
+                .HasPrincipalKey(o => new { o.OrganisationId, o.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Child>()
+                .WithMany()
+                .HasForeignKey(e => new { e.OrganisationId, e.ChildId })
+                .HasPrincipalKey(c => new { c.OrganisationId, c.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            // A child's answers about an outing.
+            entity.HasIndex(e => new { e.OutingId, e.ChildId });
         });
 
         modelBuilder.Entity<LeavingPermission>(entity =>

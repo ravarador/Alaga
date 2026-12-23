@@ -17,7 +17,7 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223061004_FamilyNotifications";
+    public override string LastMigrationId => "20261223065150_Outings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3146,6 +3146,210 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Organisations");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.Outing", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Activity")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<TimeOnly?>("BackAt")
+                    .HasColumnType("time");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Contact")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("CreatedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("CreatedByUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly?>("Day")
+                    .HasColumnType("date");
+
+                b.Property<DateTimeOffset?>("EndedAtUtc")
+                    .IsConcurrencyToken()
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("EndedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("HowOften")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<TimeOnly?>("LeavesAt")
+                    .HasColumnType("time");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Place")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset?>("RemindedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid?>("ReplacesId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Supervision")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("Transportation")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReplacesId")
+                    .IsUnique()
+                    .HasFilter("[ReplacesId] IS NOT NULL");
+
+                b.HasIndex("CentreId", "Day");
+
+                b.HasIndex("CentreId", "ReplacesId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.ToTable("Outings", t =>
+                    {
+                        t.HasTrigger("TR_Outings_Stays");
+
+                        t.HasCheckConstraint("CK_Outings_CreatedByName", "LEN([CreatedByName]) > 0");
+
+                        t.HasCheckConstraint("CK_Outings_Ended", "([EndedAtUtc] IS NULL AND [EndedByName] IS NULL) OR ([EndedAtUtc] IS NOT NULL AND [EndedByName] IS NOT NULL AND LEN([EndedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_Outings_Shape", "([Kind] = 'OneDay' AND [Day] IS NOT NULL AND [LeavesAt] IS NOT NULL AND [BackAt] IS NOT NULL AND [BackAt] > [LeavesAt] AND [HowOften] IS NULL) OR ([Kind] = 'Regular' AND [Day] IS NULL AND [LeavesAt] IS NULL AND [BackAt] IS NULL AND [HowOften] IS NOT NULL AND LEN([HowOften]) > 0)");
+
+                        t.HasCheckConstraint("CK_Outings_Words", "LEN([Place]) > 0 AND LEN([Activity]) > 0 AND LEN([Transportation]) > 0 AND LEN([Supervision]) > 0 AND LEN([Contact]) > 0 AND ([Note] IS NULL OR LEN([Note]) > 0)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.OutingConsent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ChildId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<bool>("MayGo")
+                    .HasColumnType("bit");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OutingId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("RecordedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RecordedByName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<Guid?>("RecordedByUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("SignedByName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("SignedByRelationship")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<Guid?>("SignedByUserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateOnly>("SignedOn")
+                    .HasColumnType("date");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrganisationId", "ChildId");
+
+                b.HasIndex("OrganisationId", "OutingId");
+
+                b.HasIndex("OutingId", "ChildId");
+
+                b.ToTable("OutingConsents", t =>
+                    {
+                        t.HasTrigger("TR_OutingConsents_Stays");
+
+                        t.HasCheckConstraint("CK_OutingConsents_RecordedBy", "([SignedByUserId] IS NOT NULL AND [RecordedByName] IS NULL AND [RecordedByUserId] IS NULL) OR ([SignedByUserId] IS NULL AND [RecordedByName] IS NOT NULL AND LEN([RecordedByName]) > 0)");
+
+                        t.HasCheckConstraint("CK_OutingConsents_Signed", "LEN([SignedByName]) > 0 AND ([SignedByRelationship] IS NULL OR LEN([SignedByRelationship]) > 0)");
+                    });
+
+                b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.OutingRoom", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("CentreId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganisationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OutingId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("RoomId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CentreId", "OutingId");
+
+                b.HasIndex("CentreId", "RoomId");
+
+                b.HasIndex("OrganisationId", "CentreId");
+
+                b.HasIndex("OutingId", "RoomId")
+                    .IsUnique();
+
+                b.ToTable("OutingRooms");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.ParentFeeRule", b =>
@@ -6690,6 +6894,81 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Observation");
             });
 
+        modelBuilder.Entity("Alaga.Data.Entities.Outing", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Outing", null)
+                    .WithMany()
+                    .HasForeignKey("CentreId", "ReplacesId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.OutingConsent", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Child", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "ChildId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Outing", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "OutingId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.OutingRoom", b =>
+            {
+                b.HasOne("Alaga.Data.Entities.Organisation", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Outing", null)
+                    .WithMany("Rooms")
+                    .HasForeignKey("CentreId", "OutingId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Room", null)
+                    .WithMany()
+                    .HasForeignKey("CentreId", "RoomId")
+                    .HasPrincipalKey("CentreId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Alaga.Data.Entities.Centre", null)
+                    .WithMany()
+                    .HasForeignKey("OrganisationId", "CentreId")
+                    .HasPrincipalKey("OrganisationId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Alaga.Data.Entities.Photo", b =>
             {
                 b.HasOne("Alaga.Data.Entities.Organisation", null)
@@ -7546,6 +7825,11 @@ partial class AlagaDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Alaga.Data.Entities.Organisation", b =>
             {
                 b.Navigation("Centres");
+            });
+
+        modelBuilder.Entity("Alaga.Data.Entities.Outing", b =>
+            {
+                b.Navigation("Rooms");
             });
 
         modelBuilder.Entity("Alaga.Data.Entities.Photo", b =>

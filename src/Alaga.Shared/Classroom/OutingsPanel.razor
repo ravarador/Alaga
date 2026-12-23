@@ -1,0 +1,89 @@
+@using Alaga.Ratios
+
+@* Gaps in the plan, task 5: a room's outings on the tablet, and which children may go. It shows what the
+   tablet already holds, so it opens without a connection too. *@
+
+<section class="outings" aria-labelledby="outings-heading" data-testid="outings-panel">
+    <h3 id="outings-heading">@Words.Of("Outings: {0}", RoomName)</h3>
+    <p class="as-of" data-testid="outings-as-of">@AsOf</p>
+    @if (TakesRecords)
+    {
+        <p class="take" data-testid="outings-take-records">@Words.Of("Take the emergency records along: they open with the button above.")</p>
+    }
+
+    @foreach (var outing in Outings)
+    {
+        // One on a day to come says nothing yet about who is here.
+        var saysWhoIsHere = outing.Plan.Day is null || outing.Plan.Day == Today;
+        var goes = Children.ToLookup(c => outing.MayGo(c.Child.Id, Today));
+        <article @key="outing.Id" data-testid="outing">
+            <h4>
+                <span data-testid="outing-title">@OutingWords.Title(outing.Plan)</span>
+                @if (outing.Plan.Day == Today)
+                {
+                    <span class="today">@Words.Of("Today")</span>
+                }
+            </h4>
+            <h5 data-testid="outing-goes-heading">@Words.Of("May go ({0})", goes[true].Count())</h5>
+            <ul class="names" data-testid="outing-goes">
+                @foreach (var row in goes[true])
+                {
+                    <li @key="row.Child.Id">@row.Child.Name@if (saysWhoIsHere && !row.IsPresent) { <span class="muted">@($" {Words.Of("(not here now)")}")</span> }</li>
+                }
+            </ul>
+            @if (goes[false].Any())
+            {
+                <h5 class="stays" data-testid="outing-stays-heading">@Words.Of("Stay at the centre ({0})", goes[false].Count())</h5>
+                <ul class="names" data-testid="outing-stays">
+                    @foreach (var row in goes[false])
+                    {
+                        <li @key="row.Child.Id">@Words.Of("{0}: {1}", row.Child.Name, Why(outing, row.Child.Id))@if (saysWhoIsHere && !row.IsPresent) { <span class="muted">@($" {Words.Of("(not here now)")}")</span> }</li>
+                    }
+                </ul>
+            }
+            <details>
+                <summary>@Words.Of("What the families were told")</summary>
+                <dl>
+                    @foreach (var (heading, text) in OutingWords.Parts(outing.Plan))
+                    {
+                        <dt>@heading</dt>
+                        <dd>@text</dd>
+                    }
+                </dl>
+            </details>
+        </article>
+    }
+
+    <button type="button" class="secondary" @onclick="OnClose">@Words.Of("Close")</button>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string RoomName { get; set; } = "";
+
+    /// <summary>The room's outings, the first one first.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ClassroomOuting> Outings { get; set; } = [];
+
+    /// <summary>The room's children, and whether they are here.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ChildRow> Children { get; set; } = [];
+
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    /// <summary>The sentence that says how old this is.</summary>
+    [Parameter, EditorRequired] public string AsOf { get; set; } = "";
+
+    /// <summary>Whether the province asks staff to take the children's emergency records along.</summary>
+    [Parameter] public bool TakesRecords { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Why a child stays, to stand after the name and a colon.</summary>
+    private string Why(ClassroomOuting outing, Guid childId)
+    {
+        if (OutingRules.StandingOn(outing.Plan.Kind, outing.AnswerOf(childId), Today) == OutingStanding.Stays)
+        {
+            return Words.Of("the family said no");
+        }
+        var standing = OutingWords.Standing(outing.Plan.Kind, outing.AnswerOf(childId), Today);
+        return char.ToLowerInvariant(standing[0]) + standing[1..];
+    }
+}

@@ -106,7 +106,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     private sealed record Calgary(
         TestOrganisation Organisation, Guid ChildId, Guid SchoolChildId, Guid StaffId, Guid RoomId, Guid IncidentId, Guid RollCallId, Guid AllegationId, Guid PayerId, string SignUpToken, string WaitlistToken, string OfferToken,
         IReadOnlyDictionary<string, string> Owners, IReadOnlyDictionary<string, string> Parents, IReadOnlyDictionary<string, Guid> Forms,
-        IReadOnlyDictionary<string, Guid> Invoices, byte[] DoorKey);
+        IReadOnlyDictionary<string, Guid> Invoices, byte[] DoorKey, Guid OutingId);
 
     private static List<Visit> VisitsTo(Calgary calgary, string language) =>
     [
@@ -139,6 +139,8 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             new("#details-start", "Change details"), new("#contact-guardian", "Change {0}", "Kim Lind")),
         new("/app/observations", Visitor.Owner, Shows: "Ava"),
         new("/app/planner", Visitor.Owner, Shows: "Ramps and cars"),
+        new("/app/outings", Visitor.Owner, Shows: "Public library"),
+        new("/app/outings/{OutingId:guid}", Visitor.Owner, $"/app/outings/{calgary.OutingId}", "Ava Lind", new Press("[data-testid=outing-form]", "Change it")),
         new("/app/staff", Visitor.Owner, Shows: "Dana Fox", Presses: new Press("#staff-eighteen", "Change {0}", "Ann Low")),
         new("/app/staff/{StaffId:guid}", Visitor.Owner, $"/app/staff/{calgary.StaffId}", "Ben Low"),
         new("/app/staff/training", Visitor.Owner, Shows: "Staff meeting on helmets", Presses: new Press("[data-testid=training-policy-form]", "Change {0}", "Bikes and scooters")),
@@ -185,6 +187,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/family/{ChildId:guid}/incidents/{IncidentId:guid}", Visitor.Parent, $"/app/family/{calgary.ChildId}/incidents/{calgary.IncidentId}", "sandbox"),
         new("/app/family/{ChildId:guid}/medications", Visitor.Parent, $"/app/family/{calgary.ChildId}/medications", "Amoxicillin"),
         new("/app/family/{ChildId:guid}/messages", Visitor.Parent, $"/app/family/{calgary.ChildId}/messages", "She slept well."),
+        new("/app/family/{ChildId:guid}/outings", Visitor.Parent, $"/app/family/{calgary.ChildId}/outings", "Public library"),
         new("/app/family/{ChildId:guid}/portfolio", Visitor.Parent, $"/app/family/{calgary.ChildId}/portfolio", "Built a ramp"),
         new("/app/family/{ChildId:guid}/reports/{Date}", Visitor.Parent, $"/app/family/{calgary.ChildId}/reports/{Today.AddDays(-1):yyyy-MM-dd}", "Lentil soup"),
         new("/app/family/{ChildId:guid}/tell", Visitor.Parent, $"/app/family/{calgary.ChildId}/tell?what=pickup", "Omar Haddad"),
@@ -192,7 +195,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/tablet", Visitor.Tablet, Shows: "Ann Low"),
         new("/tablet/home", Visitor.Tablet, Shows: "Ava Lind", Presses:
         [
-            new("[data-testid=emergency-panel]", "Emergency records"),
+            new("[data-testid=emergency-panel]", "Emergency records"), new("[data-testid=outings-panel]", "Outings"),
             new("[data-testid=report]", "Report for {0}", "Ava Lind"), new("[data-testid=incident-form]", "Log an incident for {0}", "Ava Lind"),
             new("[data-testid=medication-form]", "Medication for {0}", "Ava Lind"), new("[data-testid=check-out]", "Check out {0}", "Ava Lind"),
             new("[data-testid=follow-up]", "Find out about {0}", "Bea Lind"),
@@ -255,12 +258,14 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                 }
                 if (who is Visitor.Owner)
                 {
-                    // The room's and the staff training's records for an inspector, and the emergency sheets. The families' enrollment forms are read by ProvinceWordingTests.
+                    // The room's and the staff training's records for an inspector, the emergency sheets, and an outing's papers. The families' enrollment forms are read by ProvinceWordingTests.
                     foreach (var (name, path, shows) in new[]
                     {
                         ("the room's records", $"/app/inspection/rooms/{calgary.RoomId}/pack.pdf?from={Today.AddDays(-7):yyyy-MM-dd}&to={Today:yyyy-MM-dd}", "Ava Lind"),
                         ("the staff training", $"/app/staff/training/{calgary.Organisation.CentreId}.pdf", "Bikes and scooters"),
                         ("the emergency sheets", $"/app/safety/emergency-records/{calgary.Organisation.CentreId}.pdf", "Ava Lind"),
+                        ("the consents to an outing", $"/app/outings/{calgary.OutingId}/consents.pdf", "Ava Lind"),
+                        ("the forms for an outing", $"/app/outings/{calgary.OutingId}/forms.pdf", "Ava Lind"),
                         ("the invoice", $"/app/billing/invoices/{calgary.Invoices[Languages.English]}.pdf", "Ava Lind"),
                     })
                     {
@@ -539,6 +544,15 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Add(new PlannedActivity { RoomId = bears.Id, Day = day, Title = "Ramps and cars", Description = "Blocks and ramps", Foundations = LearningFoundation.PlayAndPlayfulness, PlannedAtUtc = now, PlannedByName = "Ann Low" });
         }
 
+        // An outing in three days, which one family of the ten answered.
+        var library = Add(new Outing
+        {
+            Kind = OutingKind.OneDay, Place = "Public library", Activity = "Story time", Day = today.AddDays(3), LeavesAt = new(9, 30), BackAt = new(11, 30),
+            Transportation = "On foot, 10 minutes", Supervision = "3 staff", Contact = "403 555 0140", CreatedAtUtc = now, CreatedByName = "Dana Fox",
+        });
+        Add(new OutingRoom { OutingId = library.Id, RoomId = bears.Id });
+        Add(new OutingConsent { OutingId = library.Id, ChildId = bearCubs[0].Id, MayGo = true, SignedByName = "Kim Lind", SignedOn = today, RecordedAtUtc = now, RecordedByName = "Dana Fox" });
+
         // The schedule, with a day too thin; the menu; the news; a drill overdue; a roll call; a document nobody has signed.
         var monday = PlannerRules.MondayOf(today);
         foreach (var day in new[] { monday, monday.AddDays(7) })
@@ -679,6 +693,6 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             Id = Guid.NewGuid(), OrganisationName = "Prairie Child Care", OwnerName = "Olga Prairie", Email = $"olga-{Guid.NewGuid():N}@test.alaga.test", LinkHash = signUp.Hash, RequestedAtUtc = now, ExpiresAtUtc = now.AddDays(1),
         });
         await db.SaveChangesAsync();
-        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, kim.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms, invoices, front.SecretHash);
+        return new(organisation, ava.Id, mia.Id, ben.Id, bears.Id, incident.Id, rollCall.Id, allegation.Id, kim.Id, signUp.Token, waitlist.Token, offer.Token, owners, parents, forms, invoices, front.SecretHash, library.Id);
     }
 }

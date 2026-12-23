@@ -128,7 +128,8 @@ public sealed class ServerClassroomStore(
             EmergencyRecordRules.AppliesIn(centre.Province)
                 ? (await Safety.EmergencyRecordService.RecordsAsync(db, centreId, today, cancellationToken)).Select(r => r.Record).ToList()
                 : null,
-            said.SelectMany(s => s).ToList());
+            said.SelectMany(s => s).ToList(),
+            await Outings.OutingService.ForTabletAsync(db, centreId, today, cancellationToken));
     }
 
     public async Task<ClassroomSaveResult> SaveAsync(ClassroomEntry entry, CancellationToken cancellationToken = default)

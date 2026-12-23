@@ -58,6 +58,8 @@ public static class AppAreas
 
     public const string PlannerPolicy = "Area.Planner";
 
+    public const string OutingsPolicy = "Area.Outings";
+
     public const string StaffPolicy = "Area.Staff";
 
     public const string SchedulePolicy = "Area.Schedule";
@@ -125,6 +127,11 @@ public static class AppAreas
     public static readonly AppArea Planner = new(
         PlannerPolicy, "Planner", "/app/planner",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director, Role.Educator });
+
+    /// <summary>Outings and the parents' consent to them: owners, regional managers and directors (gaps in the plan, task 5).</summary>
+    public static readonly AppArea Outings = new(
+        OutingsPolicy, "Outings", Alaga.Web.Outings.OutingService.Path,
+        new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
     /// <summary>A parent's own pages (Milestone 1.1, task 6), server-rendered for their phone.</summary>
     public const string FamilyPath = "/app/family";
@@ -195,7 +202,7 @@ public static class AppAreas
         AuditLogPolicy, "Audit log", "/app/audit",
         new HashSet<Role> { Role.Owner, Role.RegionalManager, Role.Director });
 
-    public static IReadOnlyList<AppArea> All { get; } = [Home, Overview, Attendance, Rooms, Children, Observations, Planner, Staff, Schedule, Safety, Inspection, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
+    public static IReadOnlyList<AppArea> All { get; } = [Home, Overview, Attendance, Rooms, Children, Observations, Planner, Outings, Staff, Schedule, Safety, Inspection, Tablets, Menus, Reports, Announcements, Enrollment, Documents, Billing, People, Organisation, AuditLog];
 
     /// <summary>
     /// The menu for one person: the home page, then the areas their roles in the current
