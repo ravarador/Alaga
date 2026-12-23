@@ -80,13 +80,45 @@ public class MainMenuScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(menu).ToBeHiddenAsync();
 
         // So does a tap beside it, and that is all it does: it doesn't open the child whose card is there. The next tap does.
+        // The page is live first: the list is drawn anew as it comes alive, and a tap in that instant lands on nothing.
+        await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
         await MenuButton(page).ClickAsync();
         var (x, y) = await MiddleOfFirstBelowAsync(page.GetByTestId("child"), await BoxAsync(menu));
         await page.Mouse.ClickAsync(x, y);
         await Assertions.Expect(menu).ToBeHiddenAsync();
         Assert.Equal(WebUrl("/app/children"), await page.EvaluateAsync<string>("() => location.href"));
         await page.Mouse.ClickAsync(x, y);
-        await page.WaitForURLAsync(new Regex("/app/children/[0-9a-f-]{36}$"));
+        // Not WaitForURLAsync: after a tap by place it can look just before the address changes, and then miss the change.
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/app/children/[0-9a-f-]{36}$"));
+    }
+
+    [Fact]
+    public async Task OnAPhone_AMenuOpenedBeforeThePageIsLive_StaysOpen()
+    {
+        var page = await SignedInAsync("menu-waking", Role.Director, width: 390);
+        using var answers = await HeldAnswers.ForNextPageAsync(page);
+        await page.ReloadAsync();
+        await answers.AskedAsync();
+
+        // The page can be seen, and isn't live yet. Their own links are opened and closed again, and then the menu is opened.
+        var signOut = page.GetByRole(AriaRole.Button, new() { Name = "Sign out" });
+        await InitialsButton(page, "menu-waking").ClickAsync();
+        await Assertions.Expect(signOut).ToBeInViewportAsync();
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(signOut).ToHaveCountAsync(0);
+        var menu = page.GetByTestId("menu");
+        await MenuButton(page).ClickAsync();
+        await Assertions.Expect(Item(menu, "Children")).ToBeInViewportAsync();
+        await Assertions.Expect(page.Locator("main[data-render-mode=waking]")).ToBeVisibleAsync();
+
+        // Coming alive draws the page anew. What was open still is, and nothing else.
+        answers.Release();
+        await Assertions.Expect(page.Locator("main[data-render-mode=interactive]")).ToBeVisibleAsync();
+        await Assertions.Expect(Item(menu, "Children")).ToBeInViewportAsync();
+        await Assertions.Expect(signOut).ToHaveCountAsync(0);
+        await Item(menu, "Children").ClickAsync();
+        await page.WaitForURLAsync(WebUrl("/app/children"));
+        await Assertions.Expect(menu).ToBeHiddenAsync();
     }
 
     [Fact]

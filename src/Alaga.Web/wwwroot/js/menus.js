@@ -8,6 +8,23 @@ if ("popover" in HTMLElement.prototype) {
         }
     });
 
+    // A page is drawn anew as it comes alive, a moment after it is first seen. One that was opened before that would be
+    // gone, and the tap meant for it would land on what is beneath, so open the new one. The browser says when one is
+    // opened or closed, but not when it is taken out of the page.
+    let open = document.querySelector(":popover-open");
+    addEventListener("beforetoggle", event => {
+        if (event.target.popover && event.newState === "open") {
+            open = event.target;
+        } else if (event.target === open) {
+            open = null;
+        }
+    }, true);
+    new MutationObserver(() => {
+        if (open?.isConnected === false) {
+            document.getElementById(open.id)?.showPopover();
+        }
+    }).observe(document.body, { childList: true, subtree: true });
+
     // A tap beside an open one only closes it. The browser would also follow the link or press the button that is there.
     let beside = false;
     addEventListener("pointerdown", event => {
