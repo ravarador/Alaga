@@ -11,13 +11,13 @@
     }
     else
     {
-        <ul class="announcements">
+        <ul class="cards">
             @foreach (var item in Items)
             {
-                <li data-testid="family-announcement">
+                <li class="card" data-testid="family-announcement">
                     <strong data-testid="family-announcement-title">@item.Title</strong>
                     <span class="muted">@item.From, @item.CentreName@(item.RoomName is null ? "" : L[", to the families in {0}", item.RoomName]) · @Dates.Format(item.SentAt, "dddd, MMMM d, h:mm tt")</span>
-                    <p data-testid="family-announcement-text">@item.Text</p>
+                    <p class="multiline" data-testid="family-announcement-text">@item.Text</p>
                 </li>
             }
         </ul>

@@ -1,48 +1,33 @@
-.back {
-    margin: 0 0 1rem;
-}
-
 .conversation {
-    list-style: none;
-    padding: 0;
     display: grid;
     gap: 0.6rem;
-    max-width: 40rem;
+    max-width: 48rem;
+    margin: 1.25rem 0;
+    padding: 0;
+    list-style: none;
 }
 
+/* What the family wrote stands at the right, what the centre wrote at the left. */
 .conversation li {
-    padding: 0.9rem 1.1rem;
-    border-radius: var(--round);
-    border: 1px solid var(--line);
-}
-
-.conversation li.from-centre {
+    justify-self: start;
+    max-width: min(88%, 36rem);
+    padding: 0.6rem 0.9rem;
+    border-radius: var(--round) var(--round) var(--round) 0.25rem;
     background: var(--chip);
+    overflow-wrap: anywhere;
 }
 
 .conversation li.from-family {
-    margin-left: 2rem;
-}
-
-.conversation p {
-    margin: 0.3rem 0 0;
-    white-space: pre-wrap;
+    justify-self: end;
+    border-radius: var(--round) var(--round) 0.25rem;
+    background: var(--brand-bg);
 }
 
 .conversation .muted {
-    margin-left: 0.5rem;
+    margin-left: 0.4rem;
+    font-size: 0.9rem;
 }
 
-.send {
-    display: grid;
-    gap: 0.4rem;
-    max-width: 40rem;
-}
-
-.send button {
-    justify-self: start;
-}
-
-textarea {
-    width: 100%;
+.conversation p {
+    margin: 0.15rem 0 0;
 }

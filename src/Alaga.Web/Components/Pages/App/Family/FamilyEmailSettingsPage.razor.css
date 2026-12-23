@@ -1,25 +1,26 @@
-.back {
-    margin: 0 0 1rem;
+family-notifications {
+    display: block;
 }
 
-section {
-    max-width: 36rem;
-    margin-bottom: 2rem;
+/* As wide as the words need, so that a tick stands near what it is for. */
+.scroll {
+    max-width: 40rem;
 }
 
-.settings {
-    display: grid;
-    gap: 0.75rem;
-}
-
-tbody tr {
-    border-top: 1px solid var(--line);
+tbody th {
+    font-weight: 400;
+    vertical-align: middle;
 }
 
 thead th,
 tbody td {
     width: 1%;
+    padding-block: 0.25rem;
     text-align: center;
+}
+
+thead th {
+    padding-block: 0.65rem;
 }
 
 /* The whole cell takes the tap, not only the box. */
@@ -30,49 +31,6 @@ td label {
     min-height: 2.75rem;
 }
 
-input[type=checkbox] {
-    width: 1.4rem;
-    height: 1.4rem;
-    accent-color: var(--brand);
-}
-
-.devices {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    list-style: none;
-}
-
-.devices li {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.6rem 0.75rem;
-}
-
-.devices li + li {
-    border-top: 1px solid var(--line);
-}
-
-.devices .muted {
+.rows .muted {
     display: block;
-}
-
-.status {
-    margin: 0 0 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--round-note);
-    background: var(--ok-bg);
-    color: var(--ok);
-}
-
-button {
-    justify-self: start;
-}
-
-button.secondary {
-    flex: none;
 }

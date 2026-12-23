@@ -1,100 +1,20 @@
-/* Gaps in the plan, task 5. */
-.back {
+.card {
+    max-width: 48rem;
     margin: 0 0 1rem;
 }
 
-.outing {
-    max-width: 36rem;
-    margin: 0 0 1rem;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--brand);
-    border-radius: var(--round);
-}
-
-.outing.awaited {
-    border-left-color: var(--warn-line);
-}
-
-.outing h2 {
-    margin: 0;
-    font-size: 1.15rem;
-}
-
-.outing p {
-    margin: 0.35rem 0;
+.card h2 {
+    margin-bottom: 0.25rem;
 }
 
 .state {
     font-weight: 600;
 }
 
-dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.3rem 1rem;
-    margin: 0.6rem 0;
+.card dl {
+    margin: 0.6rem 0 1rem;
 }
 
-dt {
-    font-weight: 600;
-    color: var(--sub);
-}
-
-dd {
-    margin: 0;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-}
-
-/* On a phone, each heading over its text. */
-@media (max-width: 34rem) {
-    dl {
-        display: block;
-    }
-
-    dd {
-        margin-bottom: 0.45rem;
-    }
-}
-
-.answer {
-    display: grid;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
-}
-
-.answer label,
-.answer legend {
-    font-weight: 600;
-}
-
-fieldset {
-    display: grid;
-    gap: 0.5rem;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-.answer .radio {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-weight: normal;
-}
-
-.radio input {
-    width: 1.3rem;
-    height: 1.3rem;
-    flex: none;
-}
-
-button {
-    justify-self: start;
-}
-
-summary {
-    padding: 0.3rem 0;
+details form {
+    margin-top: 0.5rem;
 }

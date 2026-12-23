@@ -19,11 +19,11 @@
 }
 @foreach (var month in months)
 {
-    <section class="menu-month" data-testid="family-menu-month" aria-labelledby="@($"month-{month.Month:yyyyMM}")">
+    <section data-testid="family-menu-month" aria-labelledby="@($"month-{month.Month:yyyyMM}")">
         <h2 id="@($"month-{month.Month:yyyyMM}")">@month.CentreName, @month.MonthText</h2>
         @if (month.Conflicts.Count > 0)
         {
-            <div class="conflicts" role="note" data-testid="family-menu-conflicts">
+            <div class="to-check" role="note" data-testid="family-menu-conflicts">
                 <p><strong>@L["Meals to ask the centre about"]</strong>, @L["as their names match your child's allergies or dietary needs:"]</p>
                 <ul>
                     @foreach (var row in month.Conflicts)
@@ -39,21 +39,22 @@
         <ul class="days">
             @foreach (var day in month.Meals.Select(m => m.Date).Concat(month.Closed.Keys).Distinct().Order())
             {
-                <li data-testid="family-menu-day">
-                    <strong>@Dates.Format(day, "dddd, MMMM d")</strong>
+                <li class="@(day == month.Today ? "today" : null)" data-testid="family-menu-day">
+                    <strong class="when">@Dates.Format(day, "dddd, MMMM d")</strong>
                     @if (month.Closed.TryGetValue(day, out var closed))
                     {
-                        <p class="closed" data-testid="family-menu-closed">@closed</p>
+                        <p data-testid="family-menu-closed">@closed</p>
                     }
                     else
                     {
-                        <ul>
+                        <dl>
                             @foreach (var meal in month.Meals.Where(m => m.Date == day))
                             {
                                 var flagged = month.Conflicts.Any(c => c.Date == meal.Date && c.Meal == meal.Meal);
-                                <li class="@(flagged ? "flagged" : "")">@ReportWords.Meal(meal.Meal)@L[":"] @meal.Food@(flagged ? " ⚠" : "")</li>
+                                <dt>@ReportWords.Meal(meal.Meal)<span class="visually-hidden">@L[":"]</span></dt>
+                                <dd class="@(flagged ? "amber" : null)">@meal.Food@(flagged ? " ⚠" : "")</dd>
                             }
-                        </ul>
+                        </dl>
                     }
                 </li>
             }

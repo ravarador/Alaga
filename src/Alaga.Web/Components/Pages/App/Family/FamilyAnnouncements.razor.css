@@ -1,24 +1,9 @@
-.announcements {
-    list-style: none;
-    padding: 0;
-    display: grid;
-    gap: 0.6rem;
-    max-width: 40rem;
+/* What the centre itself says stands out from the rest of the page. */
+.card {
+    border-color: var(--brand-line);
+    background: var(--brand-bg);
 }
 
-.announcements li {
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--brand);
-    border-radius: var(--round);
-}
-
-.announcements .muted {
-    display: block;
-    color: var(--sub);
-}
-
-.announcements p {
-    margin: 0.3rem 0 0;
-    white-space: pre-wrap;
+.card p {
+    margin-top: 0.35rem;
 }

@@ -1,34 +1,5 @@
 /* Alberta plan, task 16: one of a parent's invoices, read on a phone. */
-.back {
+.card {
+    max-width: 48rem;
     margin: 0 0 1rem;
-}
-
-dl {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 0.25rem 1rem;
-    max-width: 36rem;
-}
-
-dt {
-    color: var(--sub);
-}
-
-dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-}
-
-.lines {
-    max-width: 36rem;
-}
-
-.how {
-    max-width: 36rem;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.late {
-    color: var(--bad);
 }

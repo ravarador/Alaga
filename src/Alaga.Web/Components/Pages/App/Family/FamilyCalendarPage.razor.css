@@ -1,23 +1,5 @@
-/* Gaps in the plan, task 7. */
-.back {
-    margin: 0 0 1rem;
-}
-
+/* Gaps in the plan, task 7. The longest day of the week stays on one line. */
 .days {
-    list-style: none;
-    padding: 0;
-    margin: 0.5rem 0 1.5rem;
-    max-width: 36rem;
-}
-
-.days li {
-    display: grid;
-    gap: 0.15rem;
-    padding: 0.6rem 0;
-    border-top: 1px solid var(--line);
-    overflow-wrap: anywhere;
-}
-
-.note {
-    white-space: pre-line;
+    --when: 14.5rem;
+    max-width: 48rem;
 }

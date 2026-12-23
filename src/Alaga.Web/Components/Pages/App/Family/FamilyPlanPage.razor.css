@@ -1,96 +1,15 @@
-/* Gaps in the plan, task 6. */
-.back {
+.card {
+    max-width: 48rem;
     margin: 0 0 1rem;
-}
-
-.plan {
-    max-width: 36rem;
-    margin: 0 0 1rem;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--brand);
-    border-radius: var(--round);
-}
-
-.plan p {
-    margin: 0.35rem 0;
 }
 
 .for {
+    margin-bottom: 0.25rem;
     font-weight: 600;
 }
 
-dl {
-    display: grid;
-    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
-    gap: 0.4rem 1rem;
-    margin: 0.6rem 0;
-}
-
-dt {
-    font-weight: 600;
-    color: var(--sub);
-}
-
-dd {
-    margin: 0;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-}
-
-/* On a phone, each heading over its text. */
-@media (max-width: 34rem) {
-    dl {
-        display: block;
-    }
-
-    dd {
-        margin-bottom: 0.6rem;
-    }
-}
-
-section p {
-    max-width: 36rem;
-}
-
-.agree {
-    display: grid;
-    gap: 0.5rem;
-    max-width: 36rem;
-    margin-top: 0.75rem;
-}
-
-.agree label {
-    font-weight: 600;
-}
-
-.agree .statement {
-    margin: 0;
-    padding: 0.6rem 0.8rem;
+.statement {
+    padding: 0.8rem 1rem;
     border-radius: var(--round-note);
     background: var(--soft);
-}
-
-.agree input {
-    font: inherit;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line2);
-    border-radius: var(--round);
-    min-width: 0;
-}
-
-button {
-    justify-self: start;
-}
-
-.notice,
-.to-do {
-    padding: 0.6rem 0.8rem;
-    border-radius: var(--round-note);
-    background: var(--ok-bg);
-    max-width: 36rem;
-}
-
-.to-do {
-    background: var(--warn-bg);
 }

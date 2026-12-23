@@ -23,7 +23,7 @@
 else
 {
     <h1>@L["Enrollment forms for {0}", view.Input.ChildFirstName]</h1>
-    <p class="place" data-testid="enrollment-place">
+    <p class="muted" data-testid="enrollment-place">
         @L["{0}, {1}, from {2}, {3}.", view.CentreName, view.RoomName, Dates.Format(view.StartDate, "MMMM d, yyyy"), InquiryService.Describe(view.Days)]
     </p>
 
@@ -32,7 +32,7 @@ else
         <p class="notice" role="status" data-testid="enrollment-signed">
             @L["Signed by {0} on {1}.", view.SignedByName ?? "", Dates.Format(signedAt, "MMMM d, yyyy 'at' h:mm tt")] @L["{0} has the signed forms.", view.CentreName]
         </p>
-        <p><a href="@($"app/family/enrollment/{view.Id}/pdf")" data-testid="enrollment-pdf">@L["Download the signed forms (PDF)"]</a></p>
+        <p><a class="button secondary" href="@($"app/family/enrollment/{view.Id}/pdf")" data-testid="enrollment-pdf">@L["Download the signed forms (PDF)"]</a></p>
     }
     else
     {
@@ -54,7 +54,7 @@ else
         }
 
         <EditForm Model="Input" method="post" OnSubmit="SubmitAsync" FormName="enrollment-forms" novalidate>
-            <fieldset>
+            <fieldset class="card">
                 <legend>@L["Your child"]</legend>
                 <div class="field">
                     <label for="child-first">@L["First name"]</label>
@@ -74,9 +74,9 @@ else
                 </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset class="card">
                 <legend>@L["Health"]</legend>
-                <div class="field">
+                <div class="field wide">
                     <label for="allergies">@L["Allergies (leave empty if none)"]</label>
                     <InputText id="allergies" @bind-Value="Input.Allergies" maxlength="@EnrollmentForm.MaxHealthLength" />
                 </div>
@@ -98,23 +98,33 @@ else
             @for (var n = 0; n < EnrollmentFormRules.PeopleSlots; n++)
             {
                 var i = n;
-                <fieldset data-testid="enrollment-person">
+                <fieldset class="card" data-testid="enrollment-person">
                     <legend>@(i == 0 ? L["Person {0}", i + 1] : L["Person {0} (optional)", i + 1])</legend>
-                    <label for="person-@i-name">@L["Full name"]</label>
-                    <InputText id="@($"person-{i}-name")" @bind-Value="Input.People[i].FullName" maxlength="@Contact.MaxNameLength" />
-                    <label for="person-@i-relationship">@L["Relationship to your child"]</label>
-                    <InputText id="@($"person-{i}-relationship")" @bind-Value="Input.People[i].Relationship" maxlength="@ChildContact.MaxRelationshipLength" />
-                    <label for="person-@i-phone">@L["Phone"]</label>
-                    <InputText id="@($"person-{i}-phone")" type="tel" @bind-Value="Input.People[i].Phone" maxlength="@Contact.MaxPhoneLength" />
-                    <label for="person-@i-email">@L["Email (optional)"]</label>
-                    <InputText id="@($"person-{i}-email")" type="email" @bind-Value="Input.People[i].Email" maxlength="@Contact.MaxEmailLength" />
-                    <label class="check"><InputCheckbox id="@($"person-{i}-guardian")" @bind-Value="Input.People[i].IsGuardian" /> @L["Parent or guardian"]</label>
-                    <label class="check"><InputCheckbox id="@($"person-{i}-emergency")" @bind-Value="Input.People[i].IsEmergencyContact" /> @L["Emergency contact"]</label>
-                    <label class="check"><InputCheckbox id="@($"person-{i}-pickup")" @bind-Value="Input.People[i].MayPickUp" /> @L["May pick up {0}", view.Input.ChildFirstName]</label>
+                    <div class="field">
+                        <label for="person-@i-name">@L["Full name"]</label>
+                        <InputText id="@($"person-{i}-name")" @bind-Value="Input.People[i].FullName" maxlength="@Contact.MaxNameLength" />
+                    </div>
+                    <div class="field">
+                        <label for="person-@i-relationship">@L["Relationship to your child"]</label>
+                        <InputText id="@($"person-{i}-relationship")" @bind-Value="Input.People[i].Relationship" maxlength="@ChildContact.MaxRelationshipLength" />
+                    </div>
+                    <div class="field">
+                        <label for="person-@i-phone">@L["Phone"]</label>
+                        <InputText id="@($"person-{i}-phone")" type="tel" @bind-Value="Input.People[i].Phone" maxlength="@Contact.MaxPhoneLength" />
+                    </div>
+                    <div class="field">
+                        <label for="person-@i-email">@L["Email (optional)"]</label>
+                        <InputText id="@($"person-{i}-email")" type="email" @bind-Value="Input.People[i].Email" maxlength="@Contact.MaxEmailLength" />
+                    </div>
+                    <div class="choices">
+                        <label class="check"><InputCheckbox id="@($"person-{i}-guardian")" @bind-Value="Input.People[i].IsGuardian" /> @L["Parent or guardian"]</label>
+                        <label class="check"><InputCheckbox id="@($"person-{i}-emergency")" @bind-Value="Input.People[i].IsEmergencyContact" /> @L["Emergency contact"]</label>
+                        <label class="check"><InputCheckbox id="@($"person-{i}-pickup")" @bind-Value="Input.People[i].MayPickUp" /> @L["May pick up {0}", view.Input.ChildFirstName]</label>
+                    </div>
                 </fieldset>
             }
 
-            <fieldset>
+            <fieldset class="card">
                 <legend>@L["Consents"]</legend>
                 <p class="question" id="photos-question">@L["May {0} take photos of {1} and share them with you?", view.CentreName, view.Input.ChildFirstName]</p>
                 <InputRadioGroup @bind-Value="Input.Photos">
@@ -128,7 +138,7 @@ else
                 </InputRadioGroup>
             </fieldset>
 
-            <fieldset>
+            <fieldset class="card">
                 <legend>@L["Sign"]</legend>
                 <p class="muted">@L["Check everything, then sign. Once signed, the forms can't be changed here: tell the centre if something changes."]</p>
                 <label class="check"><InputCheckbox id="confirm" @bind-Value="Input.Confirmed" /> @L["I confirm these forms are correct"]</label>
@@ -138,7 +148,7 @@ else
                 </div>
             </fieldset>
 
-            <div class="buttons">
+            <div class="actions">
                 <button type="submit" name="Input.Action" value="sign">@L["Sign and send"]</button>
                 <button type="submit" name="Input.Action" value="save" class="secondary">@L["Save for later"]</button>
             </div>

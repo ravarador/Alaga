@@ -30,22 +30,25 @@ else
     {
         <section aria-labelledby="@($"month-{month.Key:yyyyMM}")" data-testid="family-portfolio-month">
             <h2 id="@($"month-{month.Key:yyyyMM}")">@ObservationRules.Month(month.Key)</h2>
-            <ul class="portfolio">
+            <ul class="cards">
                 @foreach (var observation in month)
                 {
-                    <li data-testid="family-observation">
-                        <p class="heading">
-                            <strong data-testid="family-observation-day">@ObservationService.Day(observation.ObservedOn)</strong>
-                            @foreach (var foundation in observation.Foundations)
-                            {
-                                <span class="foundation" data-testid="family-observation-foundation">@foundation</span>
-                            }
-                        </p>
+                    <li class="card" data-testid="family-observation">
+                        <strong data-testid="family-observation-day">@ObservationService.Day(observation.ObservedOn)</strong>
+                        @if (observation.Foundations.Count > 0)
+                        {
+                            <p class="shows">
+                                @foreach (var foundation in observation.Foundations)
+                                {
+                                    <span class="chip blue" data-testid="family-observation-foundation">@foundation</span>
+                                }
+                            </p>
+                        }
                         @if (observation.PhotoUrl is { } url)
                         {
                             <img src="@url" alt="@L["Photo from {0}", ObservationService.Day(observation.ObservedOn)]" loading="lazy" data-testid="family-observation-photo" />
                         }
-                        <p data-testid="family-observation-text">@observation.Text</p>
+                        <p class="multiline" data-testid="family-observation-text">@observation.Text</p>
                     </li>
                 }
             </ul>

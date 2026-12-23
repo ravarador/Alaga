@@ -26,13 +26,16 @@ else
 {
     <div class="heading">
         <Avatar Name="@child.DisplayName" PhotoUrl="@child.PhotoUrl" Size="large" />
-        <h1 data-testid="child-name">@child.DisplayName</h1>
+        <div>
+            <h1 data-testid="child-name">@child.DisplayName</h1>
+            <p class="muted">@child.CentreName@(child.RoomName is null ? "" : $", {child.RoomName}")</p>
+        </div>
     </div>
 
     @if (supplyAlerts.Count > 0)
     {
         @* Milestone 1.3, task 5: what the centre asked the family to bring, at the top so it's seen first. *@
-        <section class="supplies" aria-labelledby="supplies-heading" data-testid="supply-alerts">
+        <section class="to-check" aria-labelledby="supplies-heading" data-testid="supply-alerts">
             <h2 id="supplies-heading">@L["Supply alerts"]</h2>
             <ul>
                 @foreach (var alert in supplyAlerts)
@@ -49,7 +52,7 @@ else
     @if (incidents.Count > 0)
     {
         @* Milestone 1.6, task 2: incident reports, those waiting for a signature first, then the rest, newest first. *@
-        <section class="incidents" aria-labelledby="incidents-heading" data-testid="family-incidents">
+        <section class="@(incidents.Any(i => i.SignedAt is null) ? "to-check" : "card asked")" aria-labelledby="incidents-heading" data-testid="family-incidents">
             <h2 id="incidents-heading">@L["Incident reports"]</h2>
             <ul>
                 @foreach (var incident in incidents.OrderBy(i => i.SignedAt is not null).ThenByDescending(i => i.OccurredAt))
@@ -62,7 +65,7 @@ else
                         }
                         else
                         {
-                            <span class="to-sign" data-testid="family-incident-state">@L["Please read and sign"]</span>
+                            <span class="amber" data-testid="family-incident-state">@L["Please read and sign"]</span>
                         }
                     </li>
                 }
@@ -73,11 +76,11 @@ else
     @if (plan is { IsAwaited: true })
     {
         @* Gaps in the plan, task 6: a plan for a severe allergy or a medical need that waits for a parent, first of all. *@
-        <section class="outings" aria-labelledby="plan-heading" data-testid="family-plan-awaited">
+        <section class="to-check" aria-labelledby="plan-heading" data-testid="family-plan-awaited">
             <h2 id="plan-heading">@L["Individualized plan"]</h2>
             <p>
                 <a href="@Alaga.Web.IndividualPlans.IndividualPlanService.FamilyPathOf(child.Id).TrimStart('/')">@L["What staff watch for and do for {0}", child.FirstName]</a>
-                <span class="to-sign">@(plan.Agreed is null ? L["Please read it and agree"] : L["Please go through it again"])</span>
+                <span class="amber">@(plan.Agreed is null ? L["Please read it and agree"] : L["Please go through it again"])</span>
             </p>
         </section>
     }
@@ -85,14 +88,14 @@ else
     @if (outings.Any(o => o.IsAwaited))
     {
         @* Gaps in the plan, task 5: outings to say yes or no to, near the top because the child stays behind without an answer. *@
-        <section class="outings" aria-labelledby="outings-heading" data-testid="family-outings-awaited">
+        <section class="to-check" aria-labelledby="outings-heading" data-testid="family-outings-awaited">
             <h2 id="outings-heading">@L["Outings"]</h2>
             <ul>
                 @foreach (var outing in outings.Where(o => o.IsAwaited))
                 {
                     <li>
                         <a href="@Alaga.Web.Outings.OutingService.FamilyPathOf(child.Id).TrimStart('/')">@OutingWords.Title(outing.Plan)</a>
-                        <span class="to-sign">@L["Please say whether {0} may go", child.FirstName]</span>
+                        <span class="amber">@L["Please say whether {0} may go", child.FirstName]</span>
                     </li>
                 }
             </ul>
@@ -102,13 +105,23 @@ else
     @* The families' live screen (decision 2026-12-22). Not before the child's first day, unless they came early. *@
     @if (today is not null && (today.Moments.Count > 0 || child.StartDate is null || child.StartDate <= today.Date))
     {
-        <section class="today" aria-labelledby="today-heading">
+        <section class="card" aria-labelledby="today-heading">
             <h2 id="today-heading">@L["Today"]</h2>
             <FamilyTodayPart Today="today" />
             @* Gaps in the plan, task 2. *@
-            <p class="tell"><a href="@Alaga.Web.Attendance.AttendanceNoticeService.FamilyPath(child.Id).TrimStart('/')" data-testid="family-tell-link">@L["Away, late or another pickup? Tell the centre"]</a></p>
+            <p class="tell"><a class="button secondary" href="@Alaga.Web.Attendance.AttendanceNoticeService.FamilyPath(child.Id).TrimStart('/')" data-testid="family-tell-link">@L["Away, late or another pickup? Tell the centre"]</a></p>
         </section>
     }
+
+    <ul class="ways">
+        <li><a href="@Alaga.Web.Messages.MessageService.FamilyMessagesPath(child.Id).TrimStart('/')" data-testid="family-messages-link">@L["Messages with {0} about {1}", child.CentreName, child.FirstName]</a></li>
+        @* Milestone 3.1, task 3: the observations the centre shared. *@
+        <li><a href="@Alaga.Web.Observations.ObservationService.FamilyPortfolioPath(child.Id).TrimStart('/')" data-testid="family-portfolio-link">@L["{0}'s portfolio: what the educators saw {0} do", child.FirstName]</a></li>
+        @if (outings.Count > 0 && !outings.Any(o => o.IsAwaited))
+        {
+            <li data-testid="family-outings"><a href="@Alaga.Web.Outings.OutingService.FamilyPathOf(child.Id).TrimStart('/')">@L["{0}'s outings, and what you said", child.FirstName]</a></li>
+        }
+    </ul>
 
     @* Milestone 1.6, task 4: the medication the family authorized the centre to give, and where to authorize more. *@
     <section aria-labelledby="medication-heading" data-testid="family-medication-summary">
@@ -122,35 +135,14 @@ else
         }
         else
         {
-            <ul>
+            <ul class="rows">
                 @foreach (var m in current)
                 {
-                    <li data-testid="family-current-medication"><strong>@m.Medication</strong>@L[":"] @m.ScheduleText, @m.DatesText@(m.Doses.Count == 0 ? "" : L[". Last given {0}", m.Doses[0].Text])</li>
+                    <li data-testid="family-current-medication"><span><strong>@m.Medication</strong>@L[":"] @m.ScheduleText, @m.DatesText@(m.Doses.Count == 0 ? "" : L[". Last given {0}", m.Doses[0].Text])</span></li>
                 }
             </ul>
         }
-        <p><a href="@Alaga.Web.Medications.MedicationService.FamilyMedicationsPath(child.Id).TrimStart('/')" data-testid="family-medications-link">@L["Authorize a medication, or see past ones"]</a></p>
-    </section>
-
-    @if (outings.Count > 0 && !outings.Any(o => o.IsAwaited))
-    {
-        <section aria-labelledby="outings-heading" data-testid="family-outings">
-            <h2 id="outings-heading">@L["Outings"]</h2>
-            <p><a href="@Alaga.Web.Outings.OutingService.FamilyPathOf(child.Id).TrimStart('/')">@L["{0}'s outings, and what you said", child.FirstName]</a></p>
-        </section>
-    }
-
-    <FamilyAnnouncements Items="announcements" />
-
-    <section aria-labelledby="messages-heading">
-        <h2 id="messages-heading">@L["Messages"]</h2>
-        <p><a href="@Alaga.Web.Messages.MessageService.FamilyMessagesPath(child.Id).TrimStart('/')" data-testid="family-messages-link">@L["Messages with {0} about {1}", child.CentreName, child.FirstName]</a></p>
-    </section>
-
-    <section aria-labelledby="portfolio-heading">
-        @* Milestone 3.1, task 3: the observations the centre shared. *@
-        <h2 id="portfolio-heading">@L["Portfolio"]</h2>
-        <p><a href="@Alaga.Web.Observations.ObservationService.FamilyPortfolioPath(child.Id).TrimStart('/')" data-testid="family-portfolio-link">@L["{0}'s portfolio: what the educators saw {0} do", child.FirstName]</a></p>
+        <p><a class="button secondary" href="@Alaga.Web.Medications.MedicationService.FamilyMedicationsPath(child.Id).TrimStart('/')" data-testid="family-medications-link">@L["Authorize a medication, or see past ones"]</a></p>
     </section>
 
     <section aria-labelledby="photos-heading">
@@ -165,9 +157,11 @@ else
         }
     </section>
 
+    <FamilyAnnouncements Items="announcements" />
+
     <section aria-labelledby="details-heading">
         <h2 id="details-heading">@L["Details"]</h2>
-        <dl class="details" data-testid="family-child-details">
+        <dl data-testid="family-child-details">
             <dt>@L["Full name"]</dt><dd>@child.FirstName @child.LastName</dd>
             <dt>@L["Date of birth"]</dt><dd>@Dates.Format(child.DateOfBirth, "MMMM d, yyyy") (@child.AgeText)</dd>
             <dt>@L["Centre"]</dt><dd>@child.CentreName</dd>
@@ -187,15 +181,15 @@ else
         else
         {
             <p>@L["What the centre has on file. Staff follow these instructions."]</p>
-            <ul class="alerts">
+            <ul class="cards">
                 @foreach (var alert in child.Alerts)
                 {
-                    <li class="@(alert.IsSevere ? "alert severe" : "alert")" data-testid="alert">
+                    <li class="card @(alert.IsSevere ? "bad" : null)" data-testid="alert">
                         <strong>@alert.Name</strong>
                         <span class="muted">@ChildrenService.KindText(alert.Kind)@(alert.IsSevere ? L[", severe"] : "")</span>
                         @if (alert.Instructions is not null)
                         {
-                            <p>@alert.Instructions</p>
+                            <p class="multiline">@alert.Instructions</p>
                         }
                     </li>
                 }
@@ -215,12 +209,16 @@ else
         }
         else
         {
-            <ul class="report-days" data-testid="report-days">
-                @foreach (var day in reportDays)
+            <div data-testid="report-days">
+                @ReportDays(reportDays.Take(ReportDaysShown))
+                @if (reportDays.Count > ReportDaysShown)
                 {
-                    <li><a href="@Alaga.Web.Reports.ReportSending.FamilyReportPath(child.Id, day).TrimStart('/')">@Dates.Format(day, "dddd, MMMM d, yyyy")</a></li>
+                    <details>
+                        <summary>@L["Earlier days"]</summary>
+                        @ReportDays(reportDays.Skip(ReportDaysShown))
+                    </details>
                 }
-            </ul>
+            </div>
         }
     </section>
 
@@ -228,6 +226,9 @@ else
 }
 
 @code {
+    /// <summary>Two weeks of reports are in sight, and the ones before that fold away.</summary>
+    private const int ReportDaysShown = 10;
+
     [Parameter] public Guid ChildId { get; set; }
 
     private FamilyChild? child;
@@ -256,4 +257,12 @@ else
         outings = child is null ? [] : (await OutingData.ForFamilyAsync(ChildId))?.Outings ?? [];
         plan = child is null ? null : await PlanData.ForFamilyAsync(ChildId);
     }
+
+    private RenderFragment ReportDays(IEnumerable<DateOnly> days) =>
+        @<ul class="ways">
+            @foreach (var day in days)
+            {
+                <li><a href="@Alaga.Web.Reports.ReportSending.FamilyReportPath(ChildId, day).TrimStart('/')">@Dates.Format(day, "dddd, MMMM d, yyyy")</a></li>
+            }
+        </ul>;
 }

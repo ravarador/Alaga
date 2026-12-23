@@ -37,9 +37,9 @@ else
     else
     {
         <p>@L["This is what the staff at {0} watch for, and what they do.", shown.CentreName]</p>
-        <section class="plan" aria-label="@L["What the plan says"]" data-testid="family-plan">
+        <section class="card" aria-label="@L["What the plan says"]" data-testid="family-plan">
             <p class="for">@IndividualPlanWords.For(content)</p>
-            <dl>
+            <dl class="multiline">
                 @foreach (var (heading, text) in IndividualPlanWords.Parts(content, shown.MedicationExpiresOn))
                 {
                     <dt>@heading</dt>
@@ -51,7 +51,7 @@ else
 
         @if (shown.MedicationExpiresOn is { } expires && IndividualPlanRules.IsExpiring(expires, shown.Today))
         {
-            <p class="to-do" role="note" data-testid="family-plan-expiring">
+            <p class="to-check" role="note" data-testid="family-plan-expiring">
                 @(IndividualPlanRules.IsExpired(expires, shown.Today)
                     ? L["The medication at the centre expired on {0}. Please bring a new one.", Dates.Format(expires, "MMMM d, yyyy")]
                     : L["The medication at the centre expires on {0}. Please bring a new one before then.", Dates.Format(expires, "MMMM d, yyyy")])
@@ -73,7 +73,7 @@ else
             </p>
             @if (shown.IsAwaited)
             {
-                <form method="post" @formname="agree-to-plan" @onsubmit="AgreeAsync" class="agree" data-testid="family-plan-form">
+                <form method="post" @formname="agree-to-plan" @onsubmit="AgreeAsync" data-testid="family-plan-form">
                     <AntiforgeryToken />
                     <input type="hidden" name="PlanId" value="@shown.PlanId" />
                     <p class="statement">@IndividualPlanWords.Statement(shown.ChildName, content.Medication is not null)</p>

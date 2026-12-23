@@ -37,10 +37,10 @@ else
     {
         <section aria-labelledby="told-heading">
             <h2 id="told-heading">@L["What the centre knows"]</h2>
-            <ul class="told">
+            <ul class="cards">
                 @foreach (var (notice, mayTakeBack, hasBegun) in told.Told)
                 {
-                    <li data-testid="family-told">
+                    <li class="card" data-testid="family-told">
                         <strong>@NoticeWords.WithDay(notice)</strong>
                         @if (NoticeWords.ForFamily(notice) is { } more)
                         {
@@ -60,14 +60,14 @@ else
         </section>
     }
 
-    <nav class="choices" aria-label="@L["What do you want to tell the centre?"]">
+    <nav class="tabs" aria-label="@L["What do you want to tell the centre?"]">
         @foreach (var choice in Choices)
         {
             <a href="@($"{AttendanceNoticeService.FamilyPath(ChildId).TrimStart('/')}?what={choice.ToString().ToLowerInvariant()}")" aria-current="@(choice == Kind ? "true" : null)" data-enhance-nav="false">@Text(choice)</a>
         }
     </nav>
 
-    <form method="post" @formname="tell" @onsubmit="TellAsync" class="tell" aria-label="@Text(Kind)" data-testid="tell-form">
+    <form method="post" @formname="tell" @onsubmit="TellAsync" aria-label="@Text(Kind)" data-testid="tell-form">
         <AntiforgeryToken />
         <input type="hidden" name="Id" value="@form.Id" />
         @if (Kind == AttendanceNoticeKind.Away)
@@ -84,7 +84,7 @@ else
                 <legend>@L["Why {0} is away", told.ChildName]</legend>
                 @foreach (var reason in Enum.GetValues<AwayReason>())
                 {
-                    <label class="radio"><input type="radio" name="Reason" value="@reason" checked="@(form.Reason == reason.ToString())" required /> @NoticeWords.Reason(reason)</label>
+                    <label class="check"><input type="radio" name="Reason" value="@reason" checked="@(form.Reason == reason.ToString())" required /> @NoticeWords.Reason(reason)</label>
                 }
             </fieldset>
         }

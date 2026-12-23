@@ -1,151 +1,31 @@
-﻿.back {
-    margin: 0 0 1rem;
-}
-
 .heading {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
     align-items: center;
+    gap: 1rem;
     margin-bottom: 1rem;
+    overflow-wrap: anywhere;
 }
 
-.heading h1 {
+.heading :is(h1, p) {
     margin: 0;
 }
 
-.details {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.3rem 1rem;
-}
-
-.details dt {
-    font-weight: 600;
-}
-
-.details dd {
-    margin: 0;
-}
-
-.alerts {
-    list-style: none;
-    padding: 0;
-    display: grid;
-    gap: 0.5rem;
-    max-width: 36rem;
-}
-
-.alert {
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-}
-
-.alert.severe {
-    border-color: var(--bad-line);
-    background: var(--bad-bg);
-}
-
-.alert strong {
-    margin-right: 0.5rem;
-}
-
-.alert p {
-    margin: 0.3rem 0 0;
-}
-
-.supplies {
-    max-width: 36rem;
-    margin-bottom: 1rem;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--warn-line);
-    border-radius: var(--round);
-    background: var(--warn-bg);
-}
-
-.supplies h2 {
-    margin: 0 0 0.4rem;
-    font-size: 1.1rem;
-}
-
-.supplies ul {
-    margin: 0;
-    padding-left: 1.2rem;
+/* What waits for the parent, each with what it is about under it. */
+.to-check ul,
+.asked ul {
     display: grid;
     gap: 0.4rem;
 }
 
-.supplies li span {
+:is(.to-check, .asked) :is(li, p) > span {
     display: block;
 }
 
-.incidents,
-.outings {
-    max-width: 36rem;
-    margin-bottom: 1rem;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--warn-line);
-    border-radius: var(--round);
-    background: var(--warn-bg);
-}
-
-.incidents h2,
-.outings h2 {
-    margin: 0 0 0.4rem;
-    font-size: 1.1rem;
-}
-
-.incidents ul,
-.outings ul {
-    margin: 0;
-    padding-left: 1.2rem;
-    display: grid;
-    gap: 0.4rem;
-}
-
-.incidents li span,
-.outings li span,
-.outings p span {
-    display: block;
-}
-
-.outings p {
-    margin: 0;
-}
-
-.today {
-    max-width: 36rem;
-    margin-bottom: 1rem;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--brand);
-    border-radius: var(--round);
-}
-
-.today h2 {
-    margin: 0 0 0.4rem;
-    font-size: 1.1rem;
+.asked > h2 {
+    margin-bottom: 0.3rem;
+    font-size: 1.05rem;
 }
 
 .tell {
-    margin: 0.75rem 0 0.2rem;
-}
-
-.tell a {
-    display: inline-block;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--brand);
-    border-radius: var(--round);
-    font-weight: 600;
-    color: var(--brand-d);
-    text-decoration: none;
-}
-
-.tell a:hover {
-    background: var(--brand-bg);
-}
-
-.to-sign {
-    color: var(--warn);
-    font-weight: 600;
+    margin-top: 0.9rem;
 }

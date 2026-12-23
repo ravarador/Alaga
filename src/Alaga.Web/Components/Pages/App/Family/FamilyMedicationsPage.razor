@@ -34,13 +34,13 @@ else
     }
     else
     {
-        <ul class="medications" data-testid="family-medications">
+        <ul class="cards" data-testid="family-medications">
             @foreach (var m in medications.Authorizations)
             {
                 var state = m.StateOn(medications.Today);
-                <li class="@(state is MedicationState.Current or MedicationState.Upcoming ? "medication" : "medication past")" data-testid="family-medication">
-                    <p class="heading"><strong data-testid="family-medication-name">@m.Medication</strong> <span class="state" data-testid="family-medication-state">@MedicationView.StateText(state)</span></p>
-                    <dl class="details">
+                <li class="card @(state is MedicationState.Current or MedicationState.Upcoming ? null : "past")" data-testid="family-medication">
+                    <p class="heading"><strong data-testid="family-medication-name">@m.Medication</strong> <span class="chip @(state switch { MedicationState.Current => "ok", MedicationState.Upcoming => "blue", _ => null })" data-testid="family-medication-state">@MedicationView.StateText(state)</span></p>
+                    <dl class="multiline">
                         <dt>@L["How much and when"]</dt><dd data-testid="family-medication-schedule">@m.ScheduleText</dd>
                         <dt>@L["Dates"]</dt><dd data-testid="family-medication-dates">@m.DatesText</dd>
                         @if (m.Instructions is not null)
@@ -60,8 +60,8 @@ else
                     }
                     else
                     {
-                        <h3 class="doses-heading">@L["Given"]</h3>
-                        <ul class="doses" data-testid="family-doses">
+                        <h3>@L["Given"]</h3>
+                        <ul data-testid="family-doses">
                             @foreach (var dose in m.Doses)
                             {
                                 <li data-testid="family-dose">@dose.Text@(dose.Note is null ? "" : $": {dose.Note}")</li>
@@ -73,7 +73,7 @@ else
         </ul>
     }
 
-    <form method="post" @formname="authorize-medication" @onsubmit="AuthorizeAsync" class="authorize" data-testid="authorize-medication">
+    <form method="post" @formname="authorize-medication" @onsubmit="AuthorizeAsync" data-testid="authorize-medication">
         <AntiforgeryToken />
         <h2>@L["Authorize a medication"]</h2>
         <p class="muted">@L["Bring the medication to the centre in its original container, labelled by the pharmacy. To change the amount, the times or the dates, authorize it again; to stop it, ask the centre's director."]</p>
@@ -85,18 +85,16 @@ else
             <label for="medication-amount">@L["How much each time"] <span class="optional">@L["(for example 5 mL)"]</span></label>
             <input id="medication-amount" name="Amount" value="@form.Amount" maxlength="@MedicationRules.MaxAmountLength" />
         </div>
-        <fieldset>
+        <fieldset class="times">
             <legend>@L["Times of day to give it"]</legend>
-            <div class="times">
-                @for (var i = 0; i < MedicationRules.MaxTimes; i++)
-                {
-                    var n = i + 1;
-                    <div class="field">
-                        <label for="@($"medication-time-{n}")">@(n == 1 ? L["Time"] : L["Time {0} (optional)", n])</label>
-                        <input id="@($"medication-time-{n}")" name="@($"Time{n}")" type="time" value="@form.Times.ElementAtOrDefault(i)" />
-                    </div>
-                }
-            </div>
+            @for (var i = 0; i < MedicationRules.MaxTimes; i++)
+            {
+                var n = i + 1;
+                <div class="field">
+                    <label for="@($"medication-time-{n}")">@(n == 1 ? L["Time"] : L["Time {0} (optional)", n])</label>
+                    <input id="@($"medication-time-{n}")" name="@($"Time{n}")" type="time" value="@form.Times.ElementAtOrDefault(i)" />
+                </div>
+            }
         </fieldset>
         <div class="field">
             <label for="medication-starts">@L["First day"]</label>

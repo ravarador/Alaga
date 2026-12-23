@@ -32,11 +32,11 @@ else
         }
         else if (On == FirstSent)
         {
-            <p class="status" role="status" data-testid="notifications-status">@L["Notifications are on here. The first one is on its way. If you don't see it, look in your phone's or computer's settings whether this browser or Alaga may show them."]</p>
+            <p class="notice" role="status" data-testid="notifications-status">@L["Notifications are on here. The first one is on its way. If you don't see it, look in your phone's or computer's settings whether this browser or Alaga may show them."]</p>
         }
         else if (On == FirstNotSent)
         {
-            <p class="status" role="status" data-testid="notifications-status">@L["Notifications are on here, but the first one couldn't be sent just now. The next ones may arrive all the same."]</p>
+            <p class="notice" role="status" data-testid="notifications-status">@L["Notifications are on here, but the first one couldn't be sent just now. The next ones may arrive all the same."]</p>
         }
         else if (On == NeedsNew)
         {
@@ -44,7 +44,7 @@ else
         }
         else if (On == Off)
         {
-            <p class="status" role="status" data-testid="notifications-status">@L["Notifications are off there now."]</p>
+            <p class="notice" role="status" data-testid="notifications-status">@L["Notifications are off there now."]</p>
         }
 
         <family-notifications data-key="@publicKey" data-on="@(devices.Any(d => d.IsThisOne) ? "true" : "false")" data-renew="@(On == NeedsNew ? "true" : "false")">
@@ -72,7 +72,7 @@ else
             <form method="post" @formname="notifications-off" @onsubmit="TurnOffAsync">
                 <AntiforgeryToken />
                 <h3>@L["Where you get them"]</h3>
-                <ul class="devices">
+                <ul class="rows">
                     @foreach (var device in devices)
                     {
                         var name = DeviceNames.InWords(device.Name);
@@ -100,33 +100,35 @@ else
             <p data-testid="email-settings-address">@L["Emails go to {0}. To change the address, ask the director.", string.Join(L[" and "], settings.Addresses)]</p>
         }
 
-        <form method="post" @formname="email-settings" @onsubmit="SaveAsync" class="settings">
+        <form method="post" @formname="email-settings" @onsubmit="SaveAsync">
             <AntiforgeryToken />
-            <table>
-                <thead>
-                    <tr>
-                        <td></td>
-                        <th scope="col" id="by-email">@L["Email"]</th>
-                        @if (devices.Count > 0)
-                        {
-                            <th scope="col" id="by-notification">@L["Notification"]</th>
-                        }
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var (field, text, email, notification) in Kinds(settings))
-                    {
+            <div class="scroll">
+                <table>
+                    <thead>
                         <tr>
-                            <th scope="row" id="@field">@text</th>
-                            <td><label><input type="checkbox" name="@field" value="on" checked="@email" aria-labelledby="@field by-email" /></label></td>
+                            <td></td>
+                            <th scope="col" id="by-email">@L["Email"]</th>
                             @if (devices.Count > 0)
                             {
-                                <td><label><input type="checkbox" name="@(field + Notify)" value="on" checked="@notification" aria-labelledby="@field by-notification" /></label></td>
+                                <th scope="col" id="by-notification">@L["Notification"]</th>
                             }
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach (var (field, text, email, notification) in Kinds(settings))
+                        {
+                            <tr>
+                                <th scope="row" id="@field">@text</th>
+                                <td><label><input type="checkbox" name="@field" value="on" checked="@email" aria-labelledby="@field by-email" /></label></td>
+                                @if (devices.Count > 0)
+                                {
+                                    <td><label><input type="checkbox" name="@(field + Notify)" value="on" checked="@notification" aria-labelledby="@field by-notification" /></label></td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
             @if (devices.Count > 0)
             {
                 @* A form without the column, from before a phone was added, leaves those settings as they are. *@
@@ -139,7 +141,7 @@ else
             }
             @if (Saved == true && problem is null)
             {
-                <p class="status" role="status" data-testid="email-settings-status">@L["Your settings are saved."]</p>
+                <p class="notice" role="status" data-testid="email-settings-status">@L["Your settings are saved."]</p>
             }
             <button type="submit">@L["Save the settings"]</button>
         </form>

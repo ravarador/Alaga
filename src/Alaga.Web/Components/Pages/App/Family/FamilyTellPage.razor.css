@@ -1,108 +1,19 @@
-.back {
-    margin: 0 0 1rem;
+.card p {
+    margin: 0;
 }
 
-.told {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 1.5rem;
-    display: grid;
-    gap: 0.75rem;
-    max-width: 36rem;
-}
-
-.told li {
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--brand);
-    border-radius: var(--round);
-}
-
-.told p {
-    margin: 0.25rem 0 0;
-}
-
-.told form {
+.card form {
     margin-top: 0.6rem;
 }
 
-/* One of three, side by side also on a phone. */
-.choices {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    max-width: 30rem;
-    margin-bottom: 1rem;
-    border: 1px solid var(--brand);
-    border-radius: var(--round);
-    overflow: hidden;
-}
-
-.choices a {
-    display: grid;
-    place-items: center;
-    padding: 0.6rem 0.4rem;
-    text-align: center;
-    font-weight: 600;
-    color: var(--brand-d);
-    text-decoration: none;
-}
-
-.choices a + a {
-    border-left: 1px solid var(--brand);
-}
-
-.choices a[aria-current] {
-    background: var(--brand);
-    color: #fff;
-}
-
-.choices a:focus-visible {
-    outline: 3px solid var(--warn-line);
-    outline-offset: -3px;
-}
-
-.tell {
-    display: grid;
-    gap: 0.5rem;
+/* The three stay beside one another on a phone: one with more words takes a second line. */
+.tabs {
+    flex-wrap: nowrap;
     max-width: 30rem;
 }
 
-.tell p {
-    margin: 0;
-}
-
-.tell label,
-.tell legend {
-    font-weight: 600;
-}
-
-fieldset {
-    display: grid;
-    gap: 0.5rem;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-.tell .radio {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-weight: normal;
-}
-
-.radio input {
-    width: 1.3rem;
-    height: 1.3rem;
-    flex: none;
-}
-
-.tell .optional {
-    color: var(--sub);
-    font-weight: normal;
-}
-
-button {
-    justify-self: start;
+.tabs a {
+    flex: 1 1 0;
+    padding-inline: 0.4rem;
+    line-height: 1.25;
 }

@@ -436,6 +436,11 @@ passkey-submit {
     :where(form, fieldset, div, section):where(:has(> .field)) > :where(.field) {
         grid-row: span 4;
         grid-template-rows: subgrid;
+        row-gap: 0;
+    }
+
+    :where(form, fieldset, div, section):where(:has(> .field)) > :where(.field) > :where(:not(:first-child)) {
+        margin-top: 0.3rem;
     }
 }
 
@@ -503,6 +508,17 @@ passkey-submit {
 :where(.card.bad) {
     border-color: var(--bad-line);
     background: #fff7f7;
+}
+
+/* A group of fields in a card has its name inside, as a heading: one that floats isn't drawn on the border. */
+:where(fieldset.card) > :where(legend) {
+    float: left;
+    width: 100%;
+    margin-bottom: 0.6rem;
+    font-family: var(--disp);
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
 }
 
 /* One that is a part of the page of its own, such as the form under a list. */
@@ -577,7 +593,7 @@ passkey-submit {
     text-align: left;
 }
 
-:where(thead th) {
+:where(thead th, thead td) {
     border-top: 0;
     background: var(--soft);
     color: #344054;
@@ -677,6 +693,125 @@ main dd {
     text-decoration: underline;
 }
 
+/* The pages or parts of one subject beside one another, those that don't fit under the others; the one shown is solid. */
+:where(.tabs) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    max-width: 48rem;
+    margin: 0.25rem 0 1.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--round-note);
+    background: var(--soft);
+}
+
+:where(.tabs > a) {
+    display: grid;
+    place-items: center;
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 0.5625rem;
+    color: var(--ink);
+    font-weight: 500;
+    text-align: center;
+    text-decoration: none;
+}
+
+:where(.tabs > a:hover) {
+    background: var(--chip);
+}
+
+:where(.tabs > a[aria-current]) {
+    background: var(--brand);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Where to go from here: a row for each, with a few words about it. The whole row can be pressed. */
+:where(.ways) {
+    max-width: 48rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--round);
+    background: var(--panel);
+    list-style: none;
+}
+
+:where(.ways > li) {
+    position: relative;
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.8rem 2.75rem 0.8rem 1rem;
+    overflow-wrap: anywhere;
+}
+
+:where(.ways > li + li) {
+    border-top: 1px solid var(--line);
+}
+
+:where(.ways > li > a) {
+    color: var(--ink);
+    text-decoration: none;
+}
+
+:where(.ways > li > a)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--round);
+}
+
+:where(.ways > li > a:hover) {
+    text-decoration: underline;
+}
+
+.ways > li > a:focus-visible {
+    outline: 0;
+}
+
+.ways > li > a:focus-visible::before {
+    outline: 3px solid #148f84;
+    outline-offset: -3px;
+}
+
+/* What is said about it is under its name on a phone, and at the end of the row where there is room. */
+:where(.ways > li > span) {
+    color: var(--sub);
+    font-size: 0.95rem;
+}
+
+:where(.ways > li > span)::first-letter {
+    text-transform: uppercase;
+}
+
+:where(.ways > li)::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 0.3rem);
+    right: 1.2rem;
+    width: 0.6rem;
+    height: 0.6rem;
+    border: solid var(--sub);
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+
+@media (min-width: 40rem) {
+    :where(.ways > li:has(> span)) {
+        grid-template-columns: minmax(11rem, max-content) minmax(0, 1fr);
+        align-items: baseline;
+        gap: 0 1.5rem;
+    }
+
+    :where(.ways > li > span) {
+        text-align: right;
+    }
+}
+
 /* What a page shows, such as a centre and a month, and what can be done with it. */
 :where(.controls) {
     display: flex;
@@ -773,7 +908,7 @@ main dd {
 
 @media (min-width: 40rem) {
     :where(.days > :has(> .when)) {
-        grid-template-columns: 10rem minmax(0, 1fr);
+        grid-template-columns: var(--when, 10rem) minmax(0, 1fr);
         gap: 0 1.125rem;
     }
 
@@ -1052,6 +1187,11 @@ progress::-moz-progress-bar {
 
 :where(div.card) + :where(div.card, .cards, .scroll, p) {
     margin-top: 1rem;
+}
+
+:where(.to-check) > :where(h2, h3) {
+    margin-bottom: 0.3rem;
+    font-size: 1.05rem;
 }
 
 /* What is first or last in a box has the box's own space around it. */

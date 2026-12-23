@@ -1,110 +1,33 @@
-.back {
-    margin: 0 0 1rem;
-}
-
-.medications {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 1.5rem;
-    display: grid;
-    gap: 0.75rem;
-    max-width: 40rem;
-}
-
-.medication {
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-left: 4px solid var(--brand);
-    border-radius: var(--round);
-}
-
-.medication.past {
-    border-left-color: var(--line2);
+.past {
+    background: var(--soft);
     color: var(--sub);
 }
 
 .heading {
-    margin: 0 0 0.4rem;
     display: flex;
-    gap: 0.6rem;
-    align-items: baseline;
     flex-wrap: wrap;
-}
-
-.state {
-    font-size: 0.9rem;
-    padding: 0.05rem 0.5rem;
-    border-radius: 999px;
-    background: var(--chip);
-}
-
-.details {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.3rem 1rem;
+    align-items: baseline;
+    gap: 0.25rem 0.625rem;
     margin: 0;
 }
 
-.details dt {
-    font-weight: 600;
+.heading strong {
+    font-size: 1.1rem;
 }
 
-.details dd {
-    margin: 0;
-    white-space: pre-wrap;
-}
-
-.authorize {
-    display: grid;
-    gap: 0.5rem;
-    max-width: 30rem;
-    padding: 0.9rem 1.1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--round);
-}
-
-.authorize h2 {
-    margin: 0;
-    font-size: 1.15rem;
-}
-
-.authorize p {
+.card :is(dl, h3, ul) {
     margin: 0;
 }
 
-fieldset {
-    border: 0;
-    padding: 0;
-    margin: 0;
+.card h3 {
+    margin-top: 0.4rem;
 }
 
+form {
+    margin-top: 1.75rem;
+}
+
+/* Two short times fit beside each other on a phone. */
 .times {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 0.4rem 0.75rem;
-    align-items: center;
-}
-
-.check input {
-    width: 1.3rem;
-    height: 1.3rem;
-    flex: none;
-}
-
-button {
-    justify-self: start;
-}
-
-.doses-heading {
-    margin: 0.6rem 0 0.2rem;
-    font-size: 1rem;
-}
-
-.doses {
-    margin: 0;
-    padding-left: 1.2rem;
-}
-
-.medication > .muted {
-    margin: 0.5rem 0 0;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
 }

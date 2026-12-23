@@ -16,12 +16,12 @@
         var when = Dates.Format(photo.TakenAt, ShowDay ? "dddd, MMMM d, h:mm tt" : "h:mm tt");
         var likedBy = photo.LikedBy ?? [];
         var comments = photo.Comments ?? [];
-        <li id="@($"photo-{photo.Id:N}")" data-testid="family-photo">
+        <li id="@($"photo-{photo.Id:N}")" class="card" data-testid="family-photo">
             @if (photo.Url is not null)
             {
                 <img src="@photo.Url" alt="@($"{photo.Caption ?? L["Photo"]}, {when}")" loading="lazy" />
             }
-            <span class="caption" data-testid="family-photo-caption">@(photo.Caption ?? L["Photo"])</span>
+            <strong data-testid="family-photo-caption">@(photo.Caption ?? L["Photo"])</strong>
             <span class="muted" data-testid="family-photo-time">@when</span>
 
             <form method="post" @formname="@($"like-{photo.Id:N}")" @onsubmit="() => LikeAsync(photo)" class="like">

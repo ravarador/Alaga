@@ -4217,6 +4217,9 @@
   <data name="Earlier answers" xml:space="preserve">
     <value>Réponses précédentes</value>
   </data>
+  <data name="Earlier days" xml:space="preserve">
+    <value>Jours précédents</value>
+  </data>
   <data name="Earlier plans" xml:space="preserve">
     <value>Plans précédents</value>
   </data>
