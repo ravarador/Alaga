@@ -37,10 +37,20 @@ public enum Whereabouts
 /// <summary>A child who came today or was expected to.</summary>
 /// <param name="RoomId">The room they are in, for a child who is here.</param>
 /// <param name="SinceUtc">When they came in to that room, were marked absent or left.</param>
-/// <param name="DueAt">The local time they usually arrive, or come back, for one who isn't here and has a usual week.</param>
+/// <param name="DueAt">The local time they come, or come back, for one who isn't here: what their family said, or the usual one.</param>
 /// <param name="LeftFor">Where they went, for one who left with nobody from their pickup list.</param>
 public sealed record ChildToday(
-    Guid Id, string Name, Whereabouts Where, Guid? RoomId = null, DateTimeOffset? SinceUtc = null, TimeOnly? DueAt = null, LeavingFor? LeftFor = null);
+    Guid Id, string Name, Whereabouts Where, Guid? RoomId = null, DateTimeOffset? SinceUtc = null, TimeOnly? DueAt = null, LeavingFor? LeftFor = null)
+{
+    /// <summary>What their family said about today, and what staff found out (gaps in the plan, task 2).</summary>
+    public IReadOnlyList<AttendanceNoticeRecord> Said { get; init; } = [];
+
+    /// <summary>Whether <see cref="DueAt"/> is what their family said.</summary>
+    public bool IsDueAsSaid { get; init; }
+
+    /// <summary>Why someone should find out about them now, or null.</summary>
+    public string? ToFindOut { get; init; }
+}
 
 /// <summary>A staff member signed in to a room, and whether they count toward its ratio now.</summary>
 public sealed record StaffToday(string Name, bool Counts);
@@ -99,6 +109,9 @@ public sealed record CentreToday(
 
     public IReadOnlyList<RoomToday> RoomsOver => Rooms.Where(r => r.Verdict.State == RoomState.Over).ToList();
 
+    /// <summary>The children who should have come, or gone home, a while ago, with nobody having said why (gaps in the plan, task 2).</summary>
+    public IReadOnlyList<ChildToday> ToFindOut => Children.Where(c => c.ToFindOut is not null).ToList();
+
     /// <summary>"66 of 68 children in", or that nobody was due and nobody came, as on a Saturday.</summary>
     public string InText => Children.Count == 0
         ? Words.Of("No children expected today")
@@ -146,7 +159,9 @@ public sealed record CentreToday(
         {
             { Where: Whereabouts.Here } when child.RoomId == room.Id => Words.Of("Here since {0}", since),
             { Where: Whereabouts.Here } => Words.Of("In {0} since {1}", Rooms.FirstOrDefault(r => r.Id == child.RoomId)?.Name ?? Words.Of("another room"), since),
+            { Where: Whereabouts.Absent, SinceUtc: null } => Words.Of("Away today"),
             { Where: Whereabouts.Absent } => Words.Of("Absent today"),
+            { IsDueAsSaid: true, DueAt: { } said } => Words.Of("Not here yet, coming at about {0}", Time(said)),
             { Where: Whereabouts.LeftForSchool, DueAt: { } back } => Words.Of("Left for school at {0}, usually back at {1}", since, Time(back)),
             { Where: Whereabouts.LeftForSchool or Whereabouts.GoneHome } => LeavingWords.LeftAt(child.LeftFor, since),
             { Where: Whereabouts.DueLater, SinceUtc: not null, DueAt: { } back } => Words.Of("Left at {0}, usually back at {1}", since, Time(back)),
@@ -164,12 +179,12 @@ public sealed record CentreToday(
         ArgumentNullException.ThrowIfNull(day);
         ArgumentNullException.ThrowIfNull(due);
         ArgumentNullException.ThrowIfNull(onTheClock);
-        var state = new ClassroomState(day);
+        var state = new ClassroomState(day with { Children = [.. day.Children.Select(c => c with { Usual = VisitsOf(due, c.Id) })] });
         var presence = state.Presence;
         var local = state.LocalTime(nowUtc);
 
-        var children = day.Children
-            .Select(c => Place(c, presence.Children.GetValueOrDefault(c.Id), due.ContainsKey(c.Id), due.GetValueOrDefault(c.Id), state, local))
+        var children = state.Day.Children
+            .Select(c => Place(c, presence.Children.GetValueOrDefault(c.Id), state, local))
             .OfType<ChildToday>()
             .ToList();
         var ownRoom = day.Children.ToDictionary(c => c.Id, c => c.RoomId);
@@ -200,28 +215,34 @@ public sealed record CentreToday(
                 .ToList());
     }
 
+    /// <summary>A child's usual visits today, as the tablet takes them: none for one not expected, and null when their times aren't known.</summary>
+    /// <param name="expected">The children expected today (<see cref="Expected"/>).</param>
+    internal static IReadOnlyList<DayVisit>? VisitsOf(IReadOnlyDictionary<Guid, ScheduleDay?> expected, Guid childId) =>
+        expected.TryGetValue(childId, out var times) ? times?.Visits.Select(v => new DayVisit(v.From, v.Until)).ToList() : [];
+
     /// <summary>Where a child is, or null for one who hasn't come and wasn't expected.</summary>
-    /// <param name="times">Their usual times today, if they are known.</param>
-    private static ChildToday? Place(ClassroomChild child, ChildPresence? seen, bool isExpected, ScheduleDay? times, ClassroomState state, TimeOnly now)
+    private static ChildToday? Place(ClassroomChild child, ChildPresence? seen, ClassroomState state, TimeOnly now)
     {
-        ChildToday At(Whereabouts where, TimeOnly? dueAt = null) => new(child.Id, child.Name, where, seen?.RoomId, seen?.SinceUtc, dueAt, seen?.LeftFor);
+        var expected = ChildExpectation.Of(state, child, seen, now);
+        ChildToday At(Whereabouts where) => new(child.Id, child.Name, where, seen?.RoomId, seen?.SinceUtc, expected.DueAt, seen?.LeftFor)
+        {
+            Said = expected.Said, IsDueAsSaid = expected is { IsSaid: true, DueAt: not null }, ToFindOut = expected.ShouldAsk ? expected.Text : null,
+        };
         switch (seen?.Status)
         {
             case ChildStatus.Present:
                 return At(Whereabouts.Here);
             case ChildStatus.Absent:
-                return At(Whereabouts.Absent);
+                // Unless their family said since that they come after all.
+                return At(expected.DueAt is not { } comes ? Whereabouts.Absent : comes > now ? Whereabouts.DueLater : Whereabouts.NotHereYet);
             case ChildStatus.CheckedOut:
                 var gone = seen.LeftFor == LeavingFor.School ? Whereabouts.LeftForSchool : Whereabouts.GoneHome;
-                var leftAt = state.LocalTime(seen.SinceUtc);
                 // Another visit to come today: after school, for most.
-                return times?.Visits.Where(v => v.From > leftAt).ToList() is [var next, ..]
-                    ? At(next.From <= now ? Whereabouts.NotHereYet : gone == Whereabouts.GoneHome ? Whereabouts.DueLater : gone, next.From)
-                    : At(gone);
-            case null when isExpected && child.RoomId is not null:
-                // The visit that isn't over yet; once the last one is, that one.
-                var arrives = times?.Visits.FirstOrDefault(v => v.Until > now, times.Visits[^1]).From;
-                return At(arrives > now ? Whereabouts.DueLater : Whereabouts.NotHereYet, arrives);
+                return At(expected.DueAt is not { } next ? gone : next <= now ? Whereabouts.NotHereYet : gone == Whereabouts.GoneHome ? Whereabouts.DueLater : gone);
+            case null when !child.IsNotDueToday || expected.DueAt is not null:
+                return expected.IsAway ? At(Whereabouts.Absent)
+                    : child.RoomId is null ? null
+                    : At(expected.DueAt > now ? Whereabouts.DueLater : Whereabouts.NotHereYet);
             default:
                 return null;
         }
@@ -331,7 +352,8 @@ public sealed class CentreTodayService(
             UnlockedBy: null,
             (await attendance.DayAsync(centreId, today, cancellationToken)).Events,
             await reports.EntriesAsync(centreId, today, cancellationToken),
-            Unread: await MessageService.UnreadAsync(db, centreId, cancellationToken));
+            Unread: await MessageService.UnreadAsync(db, centreId, cancellationToken),
+            Notices: (await AttendanceNoticeService.StandingAsync(db, centreId, today, today, cancellationToken)).SelectMany(s => s).ToList());
         // Someone who forgot to clock out yesterday isn't here this morning.
         var (morning, _) = AttendanceService.DayInUtc(today, CentreTime.Zone(centre.TimeZoneId));
         var onTheClock = (await TimeClockService.OnTheClockAsync(db, centreId, cancellationToken))

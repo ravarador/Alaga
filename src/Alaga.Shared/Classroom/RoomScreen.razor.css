@@ -170,11 +170,43 @@ input[type=checkbox] {
     color: #1a7f37;
 }
 
-.child-row button {
+/* What to do about a child, beside their name, or under it when there's no room. */
+.child-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem 0.75rem;
     margin-left: auto;
 }
 
 .room-message {
+    font-weight: 600;
+}
+
+/* Gaps in the plan, task 2: what the family said about today, and a child who should have come or gone by now. */
+.child-notices {
+    flex-basis: 100%;
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 2.35rem;
+}
+
+.child-notices li {
+    padding: 0.1rem 0;
+}
+
+.child-notices .expected {
+    color: #57606a;
+}
+
+.child-notices .expected.ask {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border: 2px solid #d4a72c;
+    border-radius: 4px;
+    background: #fff8c5;
+    color: #6b4700;
     font-weight: 600;
 }
 

@@ -1,0 +1,193 @@
+@using System.Globalization
+@using Alaga.Ratios
+@inject TimeProvider Time
+
+@* Gaps in the plan, task 2: a child isn't here and nobody said why, or is still here after the time they
+   go home. The panel shows who to call, and staff write down what they found out: away, later, picked up
+   later, or that nobody answered. It needs a connection, as the office and the other tablets are waiting
+   for it, so the room screen sends it and the panel waits for the answer, keeping what was typed. It
+   keeps one id while it is sent again, so sending twice stores it once.
+   Letting someone who isn't on the pickup list take the child isn't done here: a director does that. *@
+
+<section class="follow-up" data-testid="follow-up" aria-label="@Title">
+    <h4>@Title</h4>
+
+    @if (People.Count == 0)
+    {
+        <p class="muted" data-testid="follow-up-nobody">@Words.Of("No contacts are on file for {0}. Tell the director.", Child.Name)</p>
+    }
+    else
+    {
+        <ul class="people">
+            @foreach (var person in People)
+            {
+                <li data-testid="follow-up-person">
+                    <strong>@person.Name</strong> <span class="muted">@person.Relationship</span>
+                    <span class="phone">@(string.IsNullOrWhiteSpace(person.Phone) ? Words.Of("No phone number on file") : person.Phone)</span>
+                </li>
+            }
+        </ul>
+    }
+
+    <fieldset disabled="@busy">
+        <legend>@Words.Of("What did you find out?")</legend>
+        @foreach (var choice in Choices)
+        {
+            <label class="choice">
+                <input type="radio" name="@Id("what")" checked="@(kind == choice)" @onchange="() => Choose(choice)" />
+                @Text(choice)
+            </label>
+        }
+    </fieldset>
+
+    @if (kind is { } chosen)
+    {
+        @if (chosen == AttendanceNoticeKind.Away)
+        {
+            <label for="@Id("reason")">@Words.Of("Why")</label>
+            <select id="@Id("reason")" @bind="reason" disabled="@busy">
+                <option value="">@Words.Of("Choose a reason")</option>
+                @foreach (var option in Enum.GetValues<AwayReason>())
+                {
+                    <option value="@option">@NoticeWords.Reason(option)</option>
+                }
+            </select>
+            <label for="@Id("until")">@Words.Of("Last day away")</label>
+            <input id="@Id("until")" type="date" @bind="lastDay" min="@State.Day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" disabled="@busy" />
+        }
+        else
+        {
+            <label for="@Id("time")">@TimeLabel(chosen)</label>
+            <input id="@Id("time")" type="time" value="@at" @onchange="e => at = e.Value?.ToString()" disabled="@busy" />
+        }
+
+        @if (chosen != AttendanceNoticeKind.NoAnswer)
+        {
+            <label for="@Id("who")">@Words.Of("Who said so")</label>
+            <select id="@Id("who")" @bind="who" disabled="@busy">
+                <option value="">@Words.Of("Choose a person")</option>
+                @foreach (var person in People)
+                {
+                    <option value="@person.Name">@person.Name (@person.Relationship)</option>
+                }
+                <option value="@SomeoneElse">@Words.Of("Someone else")</option>
+            </select>
+            @if (who == SomeoneElse)
+            {
+                <label for="@Id("other")">@Words.Of("Their full name")</label>
+                <input id="@Id("other")" @bind="other" maxlength="@AttendanceNoticeRules.MaxNameLength" disabled="@busy" />
+            }
+            <label for="@Id("how")">@Words.Of("How they told you")</label>
+            <select id="@Id("how")" @bind="how" disabled="@busy">
+                @foreach (var option in Enum.GetValues<HeardBy>().Where(h => h != HeardBy.FamilyPage))
+                {
+                    <option value="@option">@NoticeWords.How(option)</option>
+                }
+            </select>
+        }
+
+        <label for="@Id("note")">@Words.Of("Anything else, for staff only (optional)")</label>
+        <input id="@Id("note")" @bind="note" maxlength="@AttendanceNoticeRules.MaxNoteLength" disabled="@busy" />
+    }
+
+    @if (problem is not null)
+    {
+        <p class="error" role="alert" data-testid="follow-up-problem">@problem</p>
+    }
+    <div class="actions">
+        <button type="button" @onclick="SaveAsync" disabled="@(busy || kind is null)">@(busy ? Words.Of("Saving…") : Words.Of("Save"))</button>
+        <button type="button" class="secondary" @onclick="OnCancel" disabled="@busy">@Words.Of("Cancel")</button>
+    </div>
+</section>
+
+@code {
+    private const string SomeoneElse = "-";
+
+    [Parameter, EditorRequired] public ClassroomChild Child { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ClassroomState State { get; set; } = null!;
+
+    /// <summary>Whether the child is here and should have been picked up; otherwise they aren't here.</summary>
+    [Parameter] public bool IsHere { get; set; }
+
+    /// <summary>Sends what was found out; the answer is null when it was stored, otherwise why not.</summary>
+    [Parameter, EditorRequired] public Func<AttendanceNoticeRecord, Task<string?>> OnSave { get; set; } = null!;
+
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary>One id for what is written down, kept while it is sent again.</summary>
+    private readonly Guid id = Guid.NewGuid();
+    private AttendanceNoticeKind? kind;
+    private AwayReason? reason;
+    private DateOnly? lastDay;
+    private string? at;
+    private string? who;
+    private string? other;
+    private HeardBy how = HeardBy.Phone;
+    private string? note;
+    private string? problem;
+    private bool busy;
+
+    private string Title => IsHere ? Words.Of("Nobody has come for {0} yet", Child.Name) : Words.Of("Find out about {0}", Child.Name);
+
+    /// <summary>Who staff may speak with: never someone who may not pick the child up, nor someone named for today only.</summary>
+    private IReadOnlyList<PickupPerson> People => Child.PickupList.Where(p => p.Status != PickupStatus.MayNotPickUp && p.NamedBy is null).ToList();
+
+    private IReadOnlyList<AttendanceNoticeKind> Choices => IsHere
+        ? [AttendanceNoticeKind.Pickup, AttendanceNoticeKind.NoAnswer]
+        : [AttendanceNoticeKind.Away, AttendanceNoticeKind.Late, AttendanceNoticeKind.NoAnswer];
+
+    private static string Text(AttendanceNoticeKind choice) => choice switch
+    {
+        AttendanceNoticeKind.Away => Words.Of("[find out] Not coming today"),
+        AttendanceNoticeKind.Late => Words.Of("[find out] Coming later"),
+        AttendanceNoticeKind.Pickup => Words.Of("[find out] Someone is on their way"),
+        _ => Words.Of("[find out] Nobody answered"),
+    };
+
+    private static string TimeLabel(AttendanceNoticeKind choice) => choice switch
+    {
+        AttendanceNoticeKind.Late => Words.Of("About when they arrive"),
+        AttendanceNoticeKind.Pickup => Words.Of("About when they are picked up"),
+        _ => Words.Of("When you tried"),
+    };
+
+    private string Id(string part) => $"follow-up-{Child.Id:N}-{part}";
+
+    private void Choose(AttendanceNoticeKind choice)
+    {
+        kind = choice;
+        problem = null;
+        lastDay ??= State.Day.Date;
+        at = choice == AttendanceNoticeKind.NoAnswer ? State.LocalTime(Time.GetUtcNow()).ToString("HH:mm", CultureInfo.InvariantCulture) : null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (busy || kind is not { } chosen)
+        {
+            return;
+        }
+        problem = null;
+        var today = State.Day.Date;
+        TimeOnly? time = TimeOnly.TryParseExact(at, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local) ? local : null;
+        var found = AttendanceNoticeRules.Tidy(new AttendanceNoticeRecord(
+            id, Child.Id, chosen, today, lastDay ?? today, time, reason, null, note, who == SomeoneElse ? other : who, how));
+        var program = State.Day.Program;
+        problem = AttendanceNoticeRules.Check(
+            found, today, State.LocalTime(Time.GetUtcNow()), today, program.IsOpen24Hours ? null : program.OpensAt, program.IsOpen24Hours ? null : program.ClosesAt);
+        if (problem is not null)
+        {
+            return;
+        }
+        busy = true;
+        try
+        {
+            problem = await OnSave(found);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

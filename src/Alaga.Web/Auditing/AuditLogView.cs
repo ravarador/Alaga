@@ -484,6 +484,54 @@ public static class AuditWords
                 ? Words.Of("Leaving without a pickup person allowed: {0}", currentName ?? Words.Of("a child"))
                 : Words.Of("Leaving without a pickup person ended: {0}", currentName ?? Words.Of("a child")), leavingDetails);
         }
+        if (entityType == "AttendanceNotice")
+        {
+            // Gaps in the plan, task 2: "Word from the family: Maya Santos", with what was said, by whom and
+            // how; that nobody answered; or that it was taken back. The name comes as "Maya Santos|Away on …".
+            var (noticeChild, noticeText) = currentName?.Split('|', 2) is [var about, var words] ? (about, words) : (currentName ?? Words.Of("a child"), null);
+            var noticeDetails = new List<string>();
+            if (noticeText is not null)
+            {
+                noticeDetails.Add(noticeText);
+            }
+            if (action != AuditAction.Added)
+            {
+                if (Value(changes, "TakenBackByName", "new") is { } takenBackBy)
+                {
+                    noticeDetails.Add(Words.Of("Taken back by: {0}", takenBackBy));
+                }
+                if (Value(changes, "TakenBackFrom", "new") is { } takenBackFrom)
+                {
+                    noticeDetails.Add(Words.Of("From: {0}", takenBackFrom));
+                }
+                return (Words.Of("Word from the family taken back: {0}", noticeChild), noticeDetails);
+            }
+            if (Value(changes, "Note", "new") is { } noticeNote)
+            {
+                noticeDetails.Add(Words.Of("Note: {0}", noticeNote));
+            }
+            if (Value(changes, "Kind", "new") == nameof(Alaga.Ratios.AttendanceNoticeKind.NoAnswer))
+            {
+                return (Words.Of("The family didn't answer: {0}", noticeChild), noticeDetails);
+            }
+            if (Enum.TryParse<Alaga.Ratios.AwayReason>(Value(changes, "Reason", "new"), out var awayReason))
+            {
+                noticeDetails.Insert(noticeText is null ? 0 : 1, Words.Of("Reason: {0}", Alaga.Shared.Classroom.NoticeWords.Reason(awayReason)));
+            }
+            if (Value(changes, "PersonPhone", "new") is { } noticePhone)
+            {
+                noticeDetails.Add(Words.Of("Phone: {0}", noticePhone));
+            }
+            if (Value(changes, "ToldBy", "new") is { } toldBy)
+            {
+                noticeDetails.Add(Words.Of("Said by: {0}", toldBy));
+            }
+            if (Enum.TryParse<Alaga.Ratios.HeardBy>(Value(changes, "Heard", "new"), out var heard))
+            {
+                noticeDetails.Add(Alaga.Shared.Classroom.NoticeWords.How(heard));
+            }
+            return (Words.Of("Word from the family: {0}", noticeChild), noticeDetails);
+        }
         if (entityType == "ChildSchedule")
         {
             // Milestone 3.4, task 1: "Usual week recorded: Maya Santos", with the days and from when.
@@ -1769,12 +1817,19 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
         // the child was released to, as "Maya Santos|Ana Santos".
         var attendance = batch.Where(e => e.EntityType == "AttendanceEvent")
             .Select(e => (e.EntityId, Child: AuditWords.IdIn(e.Changes, "ChildId"), Staff: AuditWords.IdIn(e.Changes, "StaffMemberId"),
-                PickedUpBy: AuditWords.IdIn(e.Changes, "PickedUpByContactId")))
+                PickedUpBy: AuditWords.IdIn(e.Changes, "PickedUpByContactId") ?? AuditWords.IdIn(e.Changes, "PickedUpByNoticeId")))
             .ToList();
         var pickupIds = attendance.Select(a => a.PickedUpBy).OfType<Guid>().Distinct().ToList();
         var pickupNames = pickupIds.Count == 0
             ? []
             : await db.Contacts.Where(c => pickupIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.FullName, cancellationToken);
+        // Someone a parent named for that day, who isn't on the pickup list (gaps in the plan, task 2).
+        foreach (var named in pickupIds.Count == 0
+            ? []
+            : await db.AttendanceNotices.Where(n => pickupIds.Contains(n.Id) && n.PersonName != null).Select(n => new { n.Id, n.PersonName }).ToListAsync(cancellationToken))
+        {
+            pickupNames[named.Id] = named.PersonName!;
+        }
         var people = attendance.SelectMany(a => new[] { a.Child, a.Staff }).OfType<Guid>().Distinct().ToList();
         if (people.Count > 0)
         {
@@ -1789,6 +1844,16 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
                         ? $"{name}|{contactName}"
                         : name;
                 }
+            }
+        }
+        // What a family said is named by its child and by what was said, from the row: taking it back changes neither.
+        var noticeIds = batch.Where(e => e.EntityType == "AttendanceNotice").Select(e => Guid.TryParse(e.EntityId, out var id) ? id : (Guid?)null).OfType<Guid>().Distinct().ToList();
+        if (noticeIds.Count > 0)
+        {
+            foreach (var notice in await db.AttendanceNotices.Where(n => noticeIds.Contains(n.Id))
+                .Join(db.Children, n => n.ChildId, c => c.Id, (n, c) => new { Notice = n, Name = c.FirstName + " " + c.LastName }).ToListAsync(cancellationToken))
+            {
+                names[("AttendanceNotice", notice.Notice.Id.ToString())] = $"{notice.Name}|{Alaga.Shared.Classroom.NoticeWords.WithDay(notice.Notice.ToRecord())}";
             }
         }
         // A daily report entry, a report sent, a supply alert sent or a photo consent answer is named by its child.
@@ -1983,6 +2048,8 @@ public sealed class AuditLogReader(IDbContextFactory<AlagaDbContext> dbFactory, 
             "Child" => AuditWords.CentreIn(entry.Changes) ?? await CentreOfChildAsync(db, id, cancellationToken),
             "AttendanceEvent" => AuditWords.CentreIn(entry.Changes),
             "LeavingPermission" => AuditWords.CentreIn(entry.Changes),
+            "AttendanceNotice" => AuditWords.CentreIn(entry.Changes)
+                ?? await db.AttendanceNotices.Where(n => n.Id == id).Select(n => (Guid?)n.CentreId).SingleOrDefaultAsync(cancellationToken),
             "ReportEntry" => AuditWords.CentreIn(entry.Changes),
             "Incident" => AuditWords.CentreIn(entry.Changes)
                 ?? await db.Incidents.Where(i => i.Id == id).Select(i => (Guid?)i.CentreId).SingleOrDefaultAsync(cancellationToken),

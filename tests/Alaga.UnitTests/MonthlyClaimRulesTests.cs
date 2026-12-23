@@ -571,6 +571,36 @@ public class MonthlyClaimRulesTests
             AuditWords.Describe("MonthlyClaim", AuditAction.Modified, """{"TakenBackByName":{"old":null,"new":"Olive"}}""", "November 2026").Summary);
     }
 
+    [Fact]
+    public void DaysTheFamilySaidTheyreAway_CountAsAbsent_WhenTheChildWouldHaveCome()
+    {
+        // Gaps in the plan, task 2. Away from Friday, November 6 to Thursday, November 12, with a weekend and Remembrance Day in it.
+        var week = Week(new(8, 0), new(16, 0));
+        AttendanceNoticeRecord away = new(Guid.NewGuid(), Child, AttendanceNoticeKind.Away, new(2026, 11, 6), new(2026, 11, 12), Reason: AwayReason.Vacation)
+        {
+            RecordedAtUtc = new(2026, 11, 1, 12, 0, 0, TimeSpan.Zero),
+        };
+        IReadOnlyList<DateOnly> Days(IReadOnlyCollection<AttendanceNoticeRecord> notices, IReadOnlyList<UsualWeekRow> weeks, DateOnly? to = null) =>
+            [.. ClaimChildren.AwayDays(notices, weeks, November, to ?? new(2026, 11, 30)).Order()];
+        DateOnly[] expected = [new(2026, 11, 6), new(2026, 11, 9), new(2026, 11, 10), new(2026, 11, 12)];
+        Assert.Equal(expected, Days([away], [week]));
+        // Not a day still to come, nor one they came after all, nor without knowing which days they come.
+        Assert.Equal(expected[..2], Days([away], [week], to: new(2026, 11, 9)));
+        Assert.Equal(expected[..1], Days([away with { TakenBackAtUtc = Later, TakenBackFrom = new(2026, 11, 9) }], [week]));
+        Assert.Empty(Days([away], []));
+        // A week that starts later is the best there is for a day before it.
+        Assert.Equal(expected, Days([away], [Week(new(8, 0), new(16, 0), new(2026, 11, 16))]));
+
+        // So the days the family told about explain why the child came less than usual.
+        var came = Came(Weekdays().Where(d => d < new DateOnly(2026, 11, 6) || d > new DateOnly(2026, 11, 20)), 8, 16);
+        var absences = Weekdays().Where(d => d > new DateOnly(2026, 11, 12) && d <= new DateOnly(2026, 11, 20));
+        ClaimChild Of(IEnumerable<DateOnly> absent) => ClaimChildren.Line(Facts(week), [.. came.Stays], absent.ToHashSet(), [], November, Dec10, Calgary);
+        Assert.Contains(Of([]).Notes, n => n.Text.Contains("don't explain it", StringComparison.Ordinal));
+        var line = Of(absences.Concat(Days([away], [week])));
+        Assert.Empty(line.Notes);
+        Assert.Equal("Absent", line.Days.Single(d => d.Day == new DateOnly(2026, 11, 9)).Times);
+    }
+
     // Helpers.
 
     /// <summary>November's weekdays without Remembrance Day, or another month's without its holidays.</summary>

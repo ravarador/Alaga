@@ -116,9 +116,12 @@ public sealed class ApiClassroomStore : IClassroomStore
     public Task<ClassroomSaveResult> SaveObservationAsync(ClassroomObservation observation, CancellationToken cancellationToken = default) =>
         SaveAsync(HttpMethod.Post, "/observations", observation, cancellationToken);
 
+    public Task<ClassroomSaveResult> SaveNoticeAsync(AttendanceNoticeRecord notice, CancellationToken cancellationToken = default) =>
+        SaveAsync(HttpMethod.Post, "/notices", notice, cancellationToken);
+
     /// <summary>
-    /// Calls when a push notification reaches the app (task 6): today, a family's message. Other
-    /// tablets' check-ins send no push, so the room screen also loads the day again after each send
+    /// Calls when a push notification reaches the app (task 6): a family's message, or their word about
+    /// today. Other tablets' check-ins send no push, so the room screen also loads the day again after each send
     /// and every ten minutes. Without <see cref="ClassroomPushes"/> it never calls.
     /// </summary>
     public IDisposable WatchChanges(Func<Task> onChanged) => pushes?.Watch(onChanged) ?? NoWatcher.Instance;

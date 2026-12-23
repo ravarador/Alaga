@@ -16,11 +16,15 @@ namespace Alaga.Web.Attendance;
 /// <paramref name="EventId"/> and keeps it while it retries, so sending twice is safe.
 /// </summary>
 /// <param name="OccurredAtUtc">When it happened, by the device's clock.</param>
+/// <param name="PickedUpBy">
+/// For a check-out, who the child was released to: a contact on the pickup list, by its id, or someone a
+/// parent named for that day, by the id of their word (gaps in the plan, task 2).
+/// </param>
 /// <param name="LeftFor">For a check-out with nobody from the pickup list, where the child went (Alberta plan, task 18).</param>
 public sealed record AttendanceInput(
     Guid EventId, Guid CentreId, AttendanceKind Kind, DateTimeOffset OccurredAtUtc,
     Guid? ChildId = null, Guid? StaffMemberId = null, Guid? RoomId = null,
-    string? Note = null, Guid? UndoesEventId = null, Guid? PickedUpByContactId = null, LeavingFor? LeftFor = null);
+    string? Note = null, Guid? UndoesEventId = null, Guid? PickedUpBy = null, LeavingFor? LeftFor = null);
 
 public enum AttendanceOutcome
 {
@@ -87,6 +91,7 @@ public sealed class AttendanceService(
         }
 
         var centre = await db.Centres.AsNoTracking().SingleAsync(c => c.Id == input.CentreId, cancellationToken);
+        var isNamed = input.PickedUpBy is { } by && await db.AttendanceNotices.AnyAsync(n => n.Id == by, cancellationToken);
         db.AttendanceEvents.Add(new AttendanceEvent
         {
             Id = input.EventId,
@@ -98,7 +103,8 @@ public sealed class AttendanceService(
             RoomId = input.RoomId,
             Note = input.Kind == AttendanceKind.ChildAbsent && !string.IsNullOrWhiteSpace(input.Note) ? input.Note.Trim() : null,
             UndoesEventId = input.UndoesEventId,
-            PickedUpByContactId = input.PickedUpByContactId,
+            PickedUpByContactId = isNamed ? null : input.PickedUpBy,
+            PickedUpByNoticeId = isNamed ? input.PickedUpBy : null,
             LeftFor = input.LeftFor,
             OccurredAtUtc = input.OccurredAtUtc.ToUniversalTime(),
             ReceivedAtUtc = time.GetUtcNow(),
@@ -197,7 +203,7 @@ public sealed class AttendanceService(
         && stored.StaffMemberId == input.StaffMemberId
         && stored.RoomId == input.RoomId
         && stored.UndoesEventId == input.UndoesEventId
-        && stored.PickedUpByContactId == input.PickedUpByContactId
+        && (stored.PickedUpByContactId ?? stored.PickedUpByNoticeId) == input.PickedUpBy
         && stored.LeftFor == input.LeftFor
         && stored.OccurredAtUtc == input.OccurredAtUtc;
 
@@ -247,7 +253,7 @@ public sealed class AttendanceService(
         {
             return "That room isn't at this centre.";
         }
-        if (input.PickedUpByContactId is { } contactId)
+        if (input.PickedUpBy is { } personId)
         {
             if (input.Kind != AttendanceKind.ChildCheckedOut)
             {
@@ -256,13 +262,18 @@ public sealed class AttendanceService(
             // The pickup list is checked here too, so no device can release a child to someone
             // who may not pick them up (Milestone 1.2, task 7).
             var link = await db.ChildContacts.AsNoTracking()
-                .Where(l => l.ChildId == input.ChildId && l.ContactId == contactId)
+                .Where(l => l.ChildId == input.ChildId && l.ContactId == personId)
                 .Select(l => new { l.Pickup, Contact = l.Contact.FullName, Child = l.Child.FirstName + " " + l.Child.LastName })
                 .SingleOrDefaultAsync(cancellationToken);
             switch (link?.Pickup)
             {
                 case null:
-                    return "That person isn't on this child's pickup list.";
+                    if (await AttendanceNoticeService.CheckReleaseAsync(
+                        db, input.CentreId, input.ChildId!.Value, personId, input.OccurredAtUtc, cancellationToken) is { } notNamed)
+                    {
+                        return notNamed;
+                    }
+                    break;
                 case PickupPermission.MayNotPickUp:
                     return $"{link.Contact} may not pick up {link.Child}.";
                 case PickupPermission.NotOnPickupList:
@@ -275,7 +286,7 @@ public sealed class AttendanceService(
             {
                 return Words.Of("Only a check-out says where the child went.");
             }
-            if (input.PickedUpByContactId is not null)
+            if (input.PickedUpBy is not null)
             {
                 return Words.Of("A child leaves with someone from the pickup list, or for school or on their own, not both.");
             }

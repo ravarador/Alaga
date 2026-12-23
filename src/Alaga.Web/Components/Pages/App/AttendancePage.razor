@@ -1,6 +1,7 @@
 @page "/app/attendance"
 @attribute [Authorize(Policy = AppAreas.AttendancePolicy)]
 @implements IDisposable
+@using Alaga.Ratios
 @using Alaga.Shared.Classroom
 @using Alaga.Web.Attendance
 @using Alaga.Web.Classroom
@@ -58,6 +59,20 @@ else
             <p class="warning" role="alert" data-testid="attendance-centre-warning">@finding.Text</p>
         }
 
+        @* Gaps in the plan, task 2. The room's tablet has the parents' phone numbers and a place to write down the answer; so does the child's page. *@
+        @if (today.ToFindOut.Count > 0)
+        {
+            <section class="find-out" aria-labelledby="find-out-heading" data-testid="attendance-find-out">
+                <h2 id="find-out-heading">@L["To find out: nobody said why"]</h2>
+                <ul>
+                    @foreach (var child in today.ToFindOut)
+                    {
+                        <li @key="child.Id" data-testid="attendance-find-out-child"><a href="@($"/app/children/{child.Id}")">@child.Name</a>: @child.ToFindOut</li>
+                    }
+                </ul>
+            </section>
+        }
+
         <div class="board">
             <div>
                 @if (today.Rooms.Count == 0)
@@ -102,6 +117,10 @@ else
                                             <li @key="child.Id" data-testid="attendance-child">
                                                 <a href="@($"/app/children/{child.Id}")">@child.Name</a>
                                                 <span class="muted" data-testid="attendance-child-status">@today.StatusOf(child, room)</span>
+                                                @foreach (var notice in child.Said)
+                                                {
+                                                    <span class="said" data-testid="attendance-child-said">@Said(notice)</span>
+                                                }
                                             </li>
                                         }
                                     </ul>
@@ -188,6 +207,13 @@ else
     }
 
     private string LocalTime(DateTimeOffset utc) => Dates.Format(TimeZoneInfo.ConvertTime(utc, today!.Zone), "h:mm tt");
+
+    /// <summary>What a family said about today, and who said it, as on the classroom tablet.</summary>
+    private string Said(AttendanceNoticeRecord notice)
+    {
+        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(today!.AsOfUtc, today.Zone).DateTime);
+        return string.Join(" ", new[] { NoticeWords.Today(notice, day) + ".", NoticeWords.More(notice), NoticeWords.Source(notice, day, today.Zone) + "." }.OfType<string>());
+    }
 
     private static string Class(RoomToday room) => room.Verdict.State switch
     {

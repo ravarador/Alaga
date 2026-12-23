@@ -5,7 +5,9 @@
    order, is shown in red at the top before anyone is chosen. The server checks the list again, so
    a release to someone who may not pick up is refused there too.
    Alberta plan, task 18: a child whose parent allowed it can also leave for school, or on their own
-   from the time the parent set. The server checks that too. *@
+   from the time the parent set. The server checks that too.
+   Gaps in the plan, task 2: someone a parent named for today only is on the list too, first, with who
+   named them. Staff don't know them, so the panel says to check their photo ID. *@
 
 <section class="check-out" aria-label="@Words.Of("Check out {0}", Child.Name)" data-testid="check-out">
     <h3>@Words.Of("Check out {0}", Child.Name)</h3>
@@ -65,7 +67,11 @@
                     <div class="who">
                         <span class="name" data-testid="pickup-name">@person.Name</span>
                         <span class="relationship">@person.Relationship</span>
-                        <span class="pickup-status" data-testid="pickup-status">@StatusText(person.Status)</span>
+                        <span class="pickup-status" data-testid="pickup-status">@StatusText(person)</span>
+                        @if (person.NamedBy is not null)
+                        {
+                            <strong class="check-id" data-testid="pickup-check-id">@Words.Of("Check their photo ID")</strong>
+                        }
                         @if (!string.IsNullOrWhiteSpace(person.Phone))
                         {
                             <span class="phone">@person.Phone</span>
@@ -116,8 +122,9 @@
             : Words.Of("{0} isn't on {1}'s pickup list. Don't release {1} until a guardian confirms; a director can add {0} to the list.", person.Name, Child.Name);
     }
 
-    private static string StatusText(PickupStatus status) => status switch
+    private static string StatusText(PickupPerson person) => person.Status switch
     {
+        PickupStatus.MayPickUp when person.NamedBy is { } parent => Words.Of("May pick up today only, as {0} said", parent),
         PickupStatus.MayPickUp => Words.Of("On the pickup list"),
         PickupStatus.MayNotPickUp => Words.Of("[pickup status] May not pick up"),
         _ => Words.Of("Not on the pickup list"),

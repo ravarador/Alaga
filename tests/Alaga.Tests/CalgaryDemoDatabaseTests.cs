@@ -103,6 +103,14 @@ public class CalgaryDemoDatabaseTests(AspireAppFixture fixture)
         Assert.Equal(Demo.Children.Where(c => c.BeforeSchool).Select(c => c.Id).Order(), twice.Order());
         Assert.Equal(Demo.Permissions.Select(p => p.Id).Order(), (await db.LeavingPermissions.Where(p => p.CentreId == Demo.CentreId).Select(p => p.Id).ToListAsync()).Order());
 
+        // What two families said about the week after: the demo parent's is their own, so they can take it back (gaps in the plan, task 2).
+        var said = (await db.AttendanceNotices.Where(n => n.CentreId == Demo.CentreId).ToListAsync()).ToDictionary(n => n.Id);
+        var away = said[Demo.Notices.Single(n => n.Child == Demo.Nina).Id];
+        Assert.Equal((DayOfWeek.Monday, DayOfWeek.Friday, null), (away.FirstDay.DayOfWeek, away.LastDay.DayOfWeek, away.RecordedByUserId));
+        Assert.InRange(away.FirstDay, made, made.AddDays(7));
+        var pickup = said[Demo.Notices.Single(n => n.Child == Demo.Poppy).Id];
+        Assert.Equal((away.FirstDay.AddDays(2), "Annika Berg", parent!.Id), (pickup.FirstDay, pickup.PersonName, pickup.RecordedByUserId));
+
         // For last month's claim: the staff's wages, and a meeting its director added by hand.
         var wages = Demo.Wages.Select(w => w.Id).ToList();
         Assert.Equal(Demo.Wages.Count, await db.StaffWages.CountAsync(w => wages.Contains(w.Id)));

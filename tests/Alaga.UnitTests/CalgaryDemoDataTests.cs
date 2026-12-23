@@ -70,6 +70,7 @@ public class CalgaryDemoDataTests
             .Concat([Demo.RestrictedContactId, Demo.AnikaAllergyId, Demo.OscarAsthmaId, Demo.JoyTimeOffId])
             .Concat(Demo.Staff.Select(s => s.Id)).Concat(Demo.Credentials.Select(c => c.Id)).Concat(Demo.Observations.Select(o => o.Id))
             .Concat(Demo.Wages.Select(w => w.Id)).Append(Demo.TalaMeetingId).Concat(Demo.Trainings.SelectMany(t => t.People.Select(t.PersonId).Append(t.Id)))
+            .Concat(Demo.Permissions.Select(p => p.Id)).Concat(Demo.Notices.Select(n => n.Id))
             .Concat(Demo.PlannedActivities.Select(a => a.Id)).Concat(Demo.Waitlist.Select(i => i.Id))
             .Concat(Demo.Incidents.SelectMany(i => i.Done.Select(d => i.StepId(d.Kind)).Append(i.Id)))
             .Concat(days.SelectMany(d => Demo.AttendanceOn(d, made).Select(e => e.Id)))
@@ -373,7 +374,8 @@ public class CalgaryDemoDataTests
     [Fact]
     public void EveryPhoneNumber_IsOneKeptForFiction_AndDifferent()
     {
-        var phones = Demo.Children.SelectMany(c => new[] { Demo.GuardianPhone(c), Demo.EmergencyPhone(c) }).ToList();
+        var phones = Demo.Children.SelectMany(c => new[] { Demo.GuardianPhone(c), Demo.EmergencyPhone(c) })
+            .Concat(Demo.Notices.Select(n => n.Person?.Phone).OfType<string>()).ToList();
         Assert.All(phones, p => Assert.Matches("^403-555-01[0-9]{2}$", p));
         Assert.Equal(phones.Count, phones.Distinct().Count());
     }

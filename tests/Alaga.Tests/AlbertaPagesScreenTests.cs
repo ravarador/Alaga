@@ -184,6 +184,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         new("/app/family/{ChildId:guid}/messages", Visitor.Parent, $"/app/family/{calgary.ChildId}/messages", "She slept well."),
         new("/app/family/{ChildId:guid}/portfolio", Visitor.Parent, $"/app/family/{calgary.ChildId}/portfolio", "Built a ramp"),
         new("/app/family/{ChildId:guid}/reports/{Date}", Visitor.Parent, $"/app/family/{calgary.ChildId}/reports/{Today.AddDays(-1):yyyy-MM-dd}", "Lentil soup"),
+        new("/app/family/{ChildId:guid}/tell", Visitor.Parent, $"/app/family/{calgary.ChildId}/tell?what=pickup", "Omar Haddad"),
 
         new("/tablet", Visitor.Tablet, Shows: "Ann Low"),
         new("/tablet/home", Visitor.Tablet, Shows: "Ava Lind", Presses:
@@ -191,6 +192,7 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             new("[data-testid=emergency-panel]", "Emergency records"),
             new("[data-testid=report]", "Report for {0}", "Ava Lind"), new("[data-testid=incident-form]", "Log an incident for {0}", "Ava Lind"),
             new("[data-testid=medication-form]", "Medication for {0}", "Ava Lind"), new("[data-testid=check-out]", "Check out {0}", "Ava Lind"),
+            new("[data-testid=follow-up]", "Find out about {0}", "Bea Lind"),
         ]),
     ];
 
@@ -448,8 +450,10 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         }
         var ava = AddChild("Ava", "Lind", bears, today.AddMonths(-42));
         var bearCubs = Enumerable.Range(1, 9).Select(i => AddChild($"Bear{i}", "Lind", bears, today.AddMonths(-40))).Append(ava).ToList();
-        AddChild("Leo", "Lind", cubs, today.AddMonths(-14));
+        var leo = AddChild("Leo", "Lind", cubs, today.AddMonths(-14));
         var mia = AddChild("Mia", "Lind", club, today.AddYears(-8));
+        // Not here, and no usual week says whether she comes today: staff can find out on any day.
+        Add(new Child { FirstName = "Bea", LastName = "Lind", RoomId = bears.Id, DateOfBirth = today.AddMonths(-41), StartDate = today.AddMonths(-2), CreatedAtUtc = now });
 
         // Ten in Bears with one educator, at Level 1: too few, and not certified as they need to be.
         void Attend(AttendanceKind kind, DateTimeOffset at, Child? child = null, StaffMember? member = null, Room? room = null) => Add(new AttendanceEvent
@@ -493,6 +497,18 @@ public class AlbertaPagesScreenTests(AspireAppFixture fixture) : IAsyncLifetime
             payers[language] = contact;
         }
         var kim = payers[Languages.English];
+
+        // A neighbour picks Ava up today, and Leo is away: what their families said.
+        Add(new AttendanceNotice
+        {
+            ChildId = ava.Id, Kind = AttendanceNoticeKind.Pickup, FirstDay = today, LastDay = today, PersonName = "Omar Haddad", PersonRelationship = "Neighbour",
+            ToldBy = "Kim Lind", Heard = HeardBy.FamilyPage, RecordedAtUtc = now, RecordedByName = "Kim Lind", RecordedByUserId = kim.UserId,
+        });
+        Add(new AttendanceNotice
+        {
+            ChildId = leo.Id, Kind = AttendanceNoticeKind.Away, FirstDay = today, LastDay = today.AddDays(3), Reason = AwayReason.Sick,
+            ToldBy = "Kim Lind", Heard = HeardBy.Phone, RecordedAtUtc = now, RecordedByName = "Dana Fox",
+        });
         var medication = Add(new MedicationAuthorization
         {
             ChildId = ava.Id, Medication = "Amoxicillin", Amount = "5 mL", Times = "13:30", Instructions = "With food", StartsOn = today.AddDays(-2), EndsOn = today.AddDays(5),

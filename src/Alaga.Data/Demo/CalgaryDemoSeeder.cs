@@ -42,7 +42,7 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         var madeOn = CentreTime.DayAt(centre.CreatedAtUtc, centre.TimeZoneId);
         DateTimeOffset At(DateOnly day, TimeOnly time) => new(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(time), zone), TimeSpan.Zero);
 
-        await SeedChildrenAsync(madeOn, now, cancellationToken);
+        await SeedChildrenAsync(madeOn, today, now, cancellationToken);
         await SeedStaffAsync(madeOn, now, cancellationToken);
         await SeedProgramAsync(madeOn, now, At, cancellationToken);
         await SeedSafetyAsync(madeOn, today, At, cancellationToken);
@@ -52,7 +52,7 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
     }
 
     /// <summary>The rooms, the children in them, the people on each child's file, and what the centre knows about each child.</summary>
-    private async Task SeedChildrenAsync(DateOnly madeOn, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task SeedChildrenAsync(DateOnly madeOn, DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await AddMissingAsync(CalgaryDemoData.Rooms.Select(r => new Room
         {
@@ -140,6 +140,18 @@ internal sealed class CalgaryDemoSeeder(AlagaDbContext db, TimeProvider timeProv
         {
             Id = p.Id, OrganisationId = Organisation, CentreId = Centre, ChildId = p.Child.Id, LeavesFor = p.LeavesFor, IsGiven = true, LeavesAt = p.LeavesAt,
             How = p.How, GivenBy = $"{p.Child.Guardian.Name}, on the enrolment form", RecordedAtUtc = now, RecordedByName = RecordedBy,
+        }), cancellationToken);
+        await AddMissingAsync(CalgaryDemoData.Notices.Select(n =>
+        {
+            var day = CalgaryDemoData.Monday(today).AddDays(7 + n.Weekday);
+            var isTheirPage = n.Heard == HeardBy.FamilyPage;
+            return new AttendanceNotice
+            {
+                Id = n.Id, OrganisationId = Organisation, CentreId = Centre, ChildId = n.Child.Id, Kind = n.Kind, FirstDay = day, LastDay = day.AddDays(n.Days - 1),
+                At = n.At, Reason = n.Reason, PersonName = n.Person?.Name, PersonRelationship = n.Person?.Relationship, PersonPhone = n.Person?.Phone,
+                ToldBy = n.Child.Guardian.Name, Heard = n.Heard, RecordedAtUtc = now,
+                RecordedByName = isTheirPage ? n.Child.Guardian.Name : Director, RecordedByUserId = isTheirPage ? parentId : null,
+            };
         }), cancellationToken);
         await AddMissingAsync(CalgaryDemoData.Children.Select(c => new ImmunizationRecord
         {

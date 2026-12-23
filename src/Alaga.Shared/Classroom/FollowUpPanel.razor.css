@@ -1,0 +1,96 @@
+.follow-up {
+    flex-basis: 100%;
+    border: 2px solid #9a6700;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0;
+    background: #fff;
+    display: grid;
+    gap: 0.4rem;
+}
+
+.follow-up h4 {
+    margin: 0;
+}
+
+.people {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.people li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    padding: 0.25rem 0;
+}
+
+.phone {
+    font-weight: 600;
+}
+
+fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+}
+
+legend {
+    font-weight: 600;
+    padding: 0;
+    margin-bottom: 0.25rem;
+}
+
+/* Touch-sized, as the other classroom panels. */
+.choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+}
+
+.choice input {
+    width: 1.4rem;
+    height: 1.4rem;
+    margin: 0;
+}
+
+select,
+input:not([type=radio]) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 30rem;
+    min-height: 2.5rem;
+    font: inherit;
+}
+
+input[type=time],
+input[type=date] {
+    width: auto;
+    justify-self: start;
+}
+
+button {
+    min-height: 2.75rem;
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+}
+
+.actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.muted {
+    color: #59636e;
+    margin: 0;
+}
+
+.error {
+    color: #cf222e;
+    margin: 0;
+}

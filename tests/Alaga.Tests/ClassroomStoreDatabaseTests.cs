@@ -187,6 +187,32 @@ public class ClassroomStoreDatabaseTests(AspireAppFixture fixture)
     }
 
     [Fact]
+    public async Task SomeoneWhoPickedAChildUp_CanBeTakenOffTheChild_AndTheCheckOutStillSaysWho()
+    {
+        var place = await SavedPlaceAsync("Classroom former pickup");
+        var family = await AddFamilyAsync(place);
+        var (_, _, grace) = await UnlockedAsync(place);
+        var store = await StoreForAsync(grace);
+        await store.SaveAsync(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedIn, RecentTimes.MinutesAgo(1), ChildId: place.Maya.Id, RoomId: place.BusyBees.Id));
+        var release = new ClassroomEntry(Guid.NewGuid(), AttendanceKind.ChildCheckedOut, DateTimeOffset.UtcNow, ChildId: place.Maya.Id, PickedUpBy: family.Ana.Id);
+        Assert.Equal(ClassroomSaveResult.Ok, await store.SaveAsync(release));
+
+        var director = SignedInDatabase.Person(place.Organisation.Id, Role.Director, place.Centre.Id, "Test director");
+        var children = new ChildrenService(
+            new SignedInDatabase(fixture, director), new CurrentUser { User = director }, TimeProvider.System, Photos, new FileSystemPhotoStore(Path.GetTempPath()));
+        await using var db = await fixture.OpenDatabaseAsync(TenantScope.ForOrganisation(place.Organisation.Id));
+        var links = await db.ChildContacts.AsNoTracking().Where(l => l.ChildId == place.Maya.Id).ToDictionaryAsync(l => l.ContactId, l => l.Id);
+        await children.RemoveContactAsync(links[family.Ana.Id]);
+        await children.RemoveContactAsync(links[family.Ben.Id]);
+
+        // Neither is on Maya's list now. Ben never picked anyone up, so nothing of him is kept.
+        Assert.Equal([family.Daniel.Id], await db.ChildContacts.Where(l => l.ChildId == place.Maya.Id).Select(l => l.ContactId).ToListAsync());
+        Assert.Equal("Ana Santos", (await db.Contacts.AsNoTracking().SingleAsync(c => c.Id == family.Ana.Id)).FullName);
+        Assert.False(await db.Contacts.AnyAsync(c => c.Id == family.Ben.Id));
+        Assert.Equal(family.Ana.Id, (await db.AttendanceEvents.SingleAsync(e => e.Id == release.Id)).PickedUpByContactId);
+    }
+
+    [Fact]
     public async Task WhatAParentAllowed_ReachesTheTablet_AndSoDoesItsEnd()
     {
         // Alberta plan, task 18: Maya goes to school from here. The office records it while the tablet is open.

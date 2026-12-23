@@ -69,6 +69,10 @@ button {
     color: #57606a;
 }
 
+.pickup-person .check-id {
+    color: #6b4700;
+}
+
 .pickup-person.may .pickup-status {
     color: #1a7f37;
     font-weight: 600;

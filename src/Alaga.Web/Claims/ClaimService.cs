@@ -3,6 +3,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Ratios;
 using Alaga.Ratios.Localization;
+using Alaga.Web.Attendance;
 using Alaga.Web.Billing;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
@@ -328,6 +329,7 @@ public sealed class ClaimService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
             .Select(c => new { c.Id, c.CentreId, c.FirstName, c.PreferredName, c.LastName, c.DateOfBirth, c.StartDate, c.RoomId })
             .ToListAsync(cancellationToken);
         var weeks = await ChildScheduleService.AllAsync(db, [.. children.Select(c => c.Id)], cancellationToken);
+        var notices = await AttendanceNoticeService.StandingAsync(db, centreId, first, last, cancellationToken);
         var programs = (await db.Rooms.AsNoTracking().Where(r => r.CentreId == centreId).Select(r => new { r.Id, r.AgeGroup }).ToListAsync(cancellationToken))
             .ToDictionary(r => r.Id, r => AgeGroups.ProgramOf(r.AgeGroup));
         CareProgram? ProgramOf(Guid? roomId) => roomId is { } id && programs.TryGetValue(id, out var program) ? program : null;
@@ -352,7 +354,9 @@ public sealed class ClaimService(IDbContextFactory<AlagaDbContext> dbFactory, Cu
                 && (child.CentreId == centreId || movedOut is not null);
             if (isHere || stays[child.Id].Any() || byHand[child.Id].Any())
             {
-                lines.Add(ClaimChildren.Line(facts, [.. stays[child.Id]], absences[child.Id].ToHashSet(), [.. byHand[child.Id]], first, today, zone));
+                var upTo = BillingData.Earlier(facts.LastDay, today < last ? today : last) ?? last;
+                var away = ClaimChildren.AwayDays([.. notices[child.Id]], facts.Weeks, facts.FirstDay is { } started && started > first ? started : first, upTo);
+                lines.Add(ClaimChildren.Line(facts, [.. stays[child.Id]], absences[child.Id].Concat(away).ToHashSet(), [.. byHand[child.Id]], first, today, zone));
             }
         }
         return [.. lines.OrderBy(c => c.Program is null).ThenBy(c => c.Program).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)];

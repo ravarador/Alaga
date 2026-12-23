@@ -161,6 +161,10 @@ public static class TabletPushing
     public static readonly PushNote FamilyMessage = new(
         "New message from a family", "Unlock the tablet to read it.", "message");
 
+    /// <summary>A child is away or late today, or someone else picks them up (gaps in the plan, task 2).</summary>
+    public static readonly PushNote FamilyNotice = new(
+        "A family told you about today", "Unlock the tablet to see who is away, late or picked up by someone else.", "notice");
+
     /// <summary>
     /// Sends the note to every tablet at the centre that gave a push ID and isn't revoked. A push
     /// ID Firebase no longer knows is dropped. Returns how many were sent.

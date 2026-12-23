@@ -1,4 +1,5 @@
 using Alaga.Data.Entities;
+using Alaga.Ratios;
 using Alaga.Ratios.Localization;
 using Alaga.Web.Children;
 using Alaga.Web.Safety;
@@ -90,8 +91,7 @@ public static class ClaimChildren
         {
             return null;
         }
-        var earliest = weeks.OrderBy(w => w.StartsOn).ThenByDescending(w => w.RecordedAtUtc).First();
-        var holidays = Holidays(from, to);
+        var (earliest, holidays) = (Earliest(weeks), Holidays(from, to));
         var total = 0;
         for (var day = from; day <= to; day = day.AddDays(1))
         {
@@ -104,9 +104,24 @@ public static class ClaimChildren
     public static IReadOnlyDictionary<DateOnly, string> Holidays(DateOnly from, DateOnly to) =>
         Enumerable.Range(from.Year, Math.Max(0, to.Year - from.Year) + 1).SelectMany(AlbertaWorkingDays.Holidays).ToDictionary(h => h.Key, h => h.Value);
 
+    /// <summary>
+    /// The days from one to another that a child's family said they were away, of those they would have come:
+    /// absent on these, although nobody at the centre marked them so (gaps in the plan, task 2).
+    /// </summary>
+    public static IEnumerable<DateOnly> AwayDays(IReadOnlyCollection<AttendanceNoticeRecord> notices, IReadOnlyList<UsualWeekRow> weeks, DateOnly from, DateOnly to)
+    {
+        ArgumentNullException.ThrowIfNull(weeks);
+        if (weeks.Count == 0)
+        {
+            return [];
+        }
+        var (earliest, holidays) = (Earliest(weeks), Holidays(from, to));
+        return AttendanceNoticeRules.AwayDays(notices, from, to).Where(day => !holidays.ContainsKey(day) && MinutesOn(weeks, earliest, day) > 0);
+    }
+
     /// <summary>A child's line.</summary>
     /// <param name="stays">The child's own, of this month.</param>
-    /// <param name="absences">The days of this month they were marked absent.</param>
+    /// <param name="absences">The days of this month they were marked absent, or their family said they were away.</param>
     public static ClaimChild Line(
         ClaimChildFacts child, IReadOnlyCollection<ChildStay> stays, IReadOnlySet<DateOnly> absences, IReadOnlyList<ClaimAdjustment> byHand,
         DateOnly month, DateOnly today, TimeZoneInfo zone)
@@ -203,7 +218,7 @@ public static class ClaimChildren
         if (isOver)
         {
             // Days off sick or on vacation don't change the registration, so a day marked absent counts as usual here.
-            var earliest = child.Weeks.OrderBy(w => w.StartsOn).ThenByDescending(w => w.RecordedAtUtc).First();
+            var earliest = Earliest(child.Weeks);
             var away = line.Days.Where(d => d.Minutes == 0 && absences.Contains(d.Day)).Sum(d => MinutesOn(child.Weeks, earliest, d.Day));
             if (BandOf(line.AttendedMinutes + away) < band)
             {
@@ -218,6 +233,9 @@ public static class ClaimChildren
         }
         return notes;
     }
+
+    /// <summary>The first usual week on file, which a day before it is taken to be like.</summary>
+    private static UsualWeekRow Earliest(IReadOnlyList<UsualWeekRow> weeks) => weeks.OrderBy(w => w.StartsOn).ThenByDescending(w => w.RecordedAtUtc).First();
 
     private static int MinutesOn(IReadOnlyList<UsualWeekRow> weeks, UsualWeekRow earliest, DateOnly day) =>
         (UsualWeekRules.InForce(weeks, day) ?? earliest).On(day.DayOfWeek) is { } times ? times.Visits.Sum(v => (int)(v.Until - v.From).TotalMinutes) : 0;

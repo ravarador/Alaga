@@ -129,6 +129,10 @@ public class CalgaryChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(page.GetByTestId("schedule-duty-gap")).ToHaveTextAsync(
             $"{PlannerRules.Day(weekAfter.AddDays(3))}, 3:00 PM to 6:00 PM. Neither the program supervisor nor anyone designated to take their place is on duty. Alta. Reg. 143/2008, Schedule 1, s. 26(1) to (4).");
 
+        // Nina's family is on vacation, so the check doesn't count her.
+        await Assertions.Expect(page.GetByTestId("schedule-children-away")).ToHaveTextAsync(
+            "Not expected, as their family said they're away: Nina Volkov (Monday, Tuesday, Wednesday, Thursday, Friday).");
+
         // Joy asked for Friday off. Once it is approved, the check says what Bears would lack.
         await Assertions.Expect(page.GetByTestId("schedule-request-text")).ToHaveTextAsync($"Joy Adeyemi: {PlannerRules.Day(weekAfter.AddDays(4))}");
         await page.GetByRole(AriaRole.Button, new() { NameRegex = new("^Approve Joy Adeyemi's time off") }).ClickAsync();
@@ -271,6 +275,12 @@ public class CalgaryChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         await Assertions.Expect(parent.GetByTestId("family-report")).ToContainTextAsync(Demo.ReportOn(last, made).First().Lunch!);
         await parent.GotoAsync(WebUrl($"/app/family/{Demo.Poppy.Id}/portfolio"));
         await Assertions.Expect(parent.GetByTestId("family-observation")).ToHaveCountAsync(2);
+
+        // A friend picks Poppy up next week, as her parent told the centre: they can take that back.
+        var pickup = $"Annika Berg (Family friend) picks up on {PlannerRules.Day(Demo.Monday(made).AddDays(9))}, at about 3:30 PM";
+        await parent.GotoAsync(WebUrl($"/app/family/{Demo.Poppy.Id}/tell"));
+        await Assertions.Expect(parent.GetByTestId("family-told")).ToContainTextAsync(pickup);
+        await Assertions.Expect(parent.GetByRole(AriaRole.Button, new() { Name = $"{pickup}: take it back" })).ToBeVisibleAsync();
 
         var ontario = await SignedInAsync("owner@demo.alaga.test");
         await Assertions.Expect(ontario.GetByTestId("centres")).Not.ToContainTextAsync("Prairie Sky");

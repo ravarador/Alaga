@@ -40,6 +40,8 @@ public static class AppClassroomEndpoints
             SavedAsync(context, tablets, () => store.SaveDoseAsync(dose, context.RequestAborted)));
         classroom.MapPost("/observations", (ClassroomObservation observation, HttpContext context, TabletService tablets, IClassroomStore store) =>
             SavedAsync(context, tablets, () => store.SaveObservationAsync(observation, context.RequestAborted)));
+        classroom.MapPost("/notices", (AttendanceNoticeRecord notice, HttpContext context, TabletService tablets, IClassroomStore store) =>
+            SavedAsync(context, tablets, () => store.SaveNoticeAsync(notice, context.RequestAborted)));
         return endpoints;
     }
 

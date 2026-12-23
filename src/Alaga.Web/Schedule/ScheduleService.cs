@@ -3,6 +3,7 @@ using Alaga.Data;
 using Alaga.Data.Entities;
 using Alaga.Data.Rules;
 using Alaga.Ratios;
+using Alaga.Web.Attendance;
 using Alaga.Web.Children;
 using Alaga.Web.Identity;
 using Alaga.Web.Planner;
@@ -46,16 +47,20 @@ public sealed record ScheduleStaff(Guid Id, string FullName, StaffKind Kind, IRe
     public bool HasNotStartedBy(DateOnly day) => StartDate is { } first && day < first;
 }
 
+/// <summary>A child whose family said they're away, with the days of the week shown they would have come.</summary>
+public sealed record ChildAway(string Name, IReadOnlyList<DateOnly> Days);
+
 /// <summary>
 /// A centre's week, Monday to Friday, with the staff working there that week and the day today at
 /// the centre; each day's ratio check (task 3), and the children it can't count, who have no usual
 /// week; the time off requests waiting for a decision, and the approved time off in the week (task 5).
 /// </summary>
+/// <param name="ChildrenAway">The children it doesn't expect on some days of the week, as their family said (gaps in the plan, task 2).</param>
 public sealed record ScheduleWeek(
     Guid CentreId, string CentreName, string Province, DateOnly Monday, DateOnly Today, IReadOnlyList<DateOnly> Days,
     IReadOnlyList<ScheduleRoom> Rooms, IReadOnlyList<ScheduleStaff> Staff,
     IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted,
-    IReadOnlyList<TimeOffRow> Waiting, IReadOnlyList<TimeOffRow> TimeOff)
+    IReadOnlyList<TimeOffRow> Waiting, IReadOnlyList<TimeOffRow> TimeOff, IReadOnlyList<ChildAway> ChildrenAway)
 {
     public IEnumerable<ShiftRow> Shifts => Staff.SelectMany(s => s.Shifts);
 
@@ -221,20 +226,21 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Where(s => !timeOff.Any(t => t.StaffId == s.StaffId && t.Covers(s.Day)))
             .Where(s => !dates.TryGetValue(s.StaffId, out var d) || !(d.StartDate > s.Day || d.EndDate < s.Day))
             .ToList();
-        var (checks, uncounted) = await CheckAsync(db, centre, days, worked, cancellationToken);
+        var (checks, uncounted, away) = await CheckAsync(db, centre, days, worked, cancellationToken);
         return new ScheduleWeek(centreId, centre.Name, centre.Province, monday, today, days,
             rooms,
             staff.OrderBy(s => s.FullName, StringComparer.CurrentCultureIgnoreCase)
                 .Select(s => new ScheduleStaff(s.Id, s.FullName, s.Kind, shifts.Where(x => x.StaffId == s.Id).OrderBy(x => x.Day).ThenBy(x => x.StartsAt).ToList(), s.StartDate, s.EndDate))
                 .ToList(),
-            checks, uncounted, waiting, timeOff);
+            checks, uncounted, waiting, timeOff, away);
     }
 
     /// <summary>
     /// Task 3: each day's ratio check, from the children's usual weeks and the shifts, with the rule
-    /// pack in force on the Monday; and the children with a room who have no usual week, by name.
+    /// pack in force on the Monday; and the children with a room who have no usual week, or whose family
+    /// said they're away on a day they usually come, by name.
     /// </summary>
-    private static async Task<(IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted)> CheckAsync(
+    private static async Task<(IReadOnlyList<DayCheck> Checks, IReadOnlyList<string> Uncounted, IReadOnlyList<ChildAway> Away)> CheckAsync(
         AlagaDbContext db, CentreRow centre, IReadOnlyList<DateOnly> days, IReadOnlyList<ShiftRow> shifts, CancellationToken cancellationToken)
     {
         var rooms = (await db.Rooms.AsNoTracking().Where(r => r.CentreId == centre.Id).OrderBy(r => r.Name).ToListAsync(cancellationToken))
@@ -246,10 +252,12 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .Select(c => new { c.Id, c.FirstName, c.PreferredName, c.LastName, c.RoomId, c.DateOfBirth, c.StartDate })
             .ToListAsync(cancellationToken);
         var weeks = await ChildScheduleService.AllAsync(db, children.Select(c => c.Id).ToList(), cancellationToken);
+        var notices = await AttendanceNoticeService.StandingAsync(db, centre.Id, days[0], days[^1], cancellationToken);
         var checkChildren = children
             .Select(c => new CheckChild($"{(string.IsNullOrWhiteSpace(c.PreferredName) ? c.FirstName : c.PreferredName)} {c.LastName}",
-                c.RoomId, c.DateOfBirth, c.StartDate, weeks.GetValueOrDefault(c.Id) ?? []))
+                c.RoomId, c.DateOfBirth, c.StartDate, weeks.GetValueOrDefault(c.Id) ?? [], AttendanceNoticeRules.AwayDays([.. notices[c.Id]], days[0], days[^1])))
             .ToList();
+        var away = checkChildren.Select(c => new ChildAway(c.Name, c.AwayOn(days))).Where(c => c.Days.Count > 0).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         var uncounted = checkChildren.Where(c => c.Weeks.Count == 0).Select(c => c.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
         var staffIds = shifts.Select(s => s.StaffId).Distinct().ToList();
         var staff = await db.Staff.AsNoTracking().Where(s => staffIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, cancellationToken);
@@ -277,11 +285,11 @@ public sealed class ScheduleService(IDbContextFactory<AlagaDbContext> dbFactory,
             .FirstOrDefaultAsync(cancellationToken);
         if (pack is null || rooms.Count == 0)
         {
-            return ([], uncounted);
+            return ([], uncounted, away);
         }
         var rules = GuardRuleBook.ToGuardRules(pack, pack.RatioRules);
         var programDay = new ProgramDay(centre.OpensAt, centre.ClosesAt, centre.IsOpen24Hours);
-        return (days.Select(d => ScheduleCheck.Check(d, programDay, rooms, checkChildren, checkShifts, rules)).ToList(), uncounted);
+        return (days.Select(d => ScheduleCheck.Check(d, programDay, rooms, checkChildren, checkShifts, rules)).ToList(), uncounted, away);
     }
 
     /// <summary>Plans a shift at a centre. Nothing when saved; otherwise what is wrong.</summary>

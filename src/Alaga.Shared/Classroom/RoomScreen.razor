@@ -242,6 +242,7 @@ else
                 @foreach (var row in rows)
                 {
                     var child = row.Child;
+                    var expected = ChildExpectation.Of(state, child, row.Presence, state.LocalTime(now));
                     var checkboxId = $"select-{child.Id:N}";
                     <li class="@(row.IsPresent && row.Presence!.RoomId == room.Id ? "child-row here" : "child-row")" data-testid="child-row">
                         <input type="checkbox" id="@checkboxId" checked="@selected.Contains(child.Id)"
@@ -251,71 +252,100 @@ else
                         <HealthBadges Badges="child.Badges" />
                         <PickupFlags Names="child.MayNotPickUp" />
                         <NoPhotosFlag Show="child.NoPhotos" />
-                        <span class="child-status" data-testid="child-status">@StatusText(row, room)</span>
+                        <span class="child-status" data-testid="child-status">@StatusText(row, room, expected)</span>
                         <SavingNote Entry="row.Pending" Now="now" Description="@(row.Pending is null ? null : Describe(row.Pending))" />
-                        @if (!row.IsPresent)
-                        {
-                            <button type="button" aria-label="@Words.Of("Check in {0}", child.Name)" @onclick="() => CheckIn(child, room)">@Words.Of("Check in")</button>
-                        }
-                        else if (row.Presence!.RoomId == room.Id)
-                        {
-                            <button type="button" class="secondary" aria-label="@Words.Of("Check out {0}", child.Name)" aria-expanded="@(checkingOut == child.Id ? "true" : "false")"
-                                    @onclick="() => ToggleCheckOut(child.Id)">@Words.Of("Check out")</button>
-                        }
-                        @if (state.ReportIsOpen(child.Id))
-                        {
-                            <button type="button" class="secondary" aria-label="@Words.Of("Report for {0}", child.Name)" aria-expanded="@(reportFor == child.Id ? "true" : "false")"
-                                    @onclick="() => ToggleReport(child.Id)">@Words.Of("Report")</button>
-                        }
-                        @if (SleepCheckFor(child, room) is { } sleep)
-                        {
-                            @* Milestone 1.6, task 3: a sleeping child's next check, and the button to record one. *@
-                            <span class="@(sleep.Due.IsLate ? "sleep-check late" : "sleep-check")" data-testid="sleep-check-due" role="@(sleep.Due.IsLate ? "alert" : null)">
-                                @(sleep.Due.IsLate ? Words.Of("Sleep check late: was due at {0}", LocalTimeText(sleep.Due.DueAtUtc)) : Words.Of("Sleep check due at {0}", LocalTimeText(sleep.Due.DueAtUtc)))
-                            </span>
-                            @if (state.ReportFor(child.Id).LastOrDefault(e => e.Kind == ReportEntryKind.SleepCheck) is { } lastCheck)
+                        <div class="child-buttons">
+                            @if (!row.IsPresent)
                             {
-                                @* The check just made, until the store confirms it, as for any other entry. *@
-                                <SavingNote Entry="state.PendingReport(lastCheck.Id)" Now="now"
-                                            Description="@Words.Of("{0}: {1}", child.Name, ReportWords.Describe(lastCheck, state.TimeZone).TrimEnd('.'))" />
+                                <button type="button" aria-label="@Words.Of("Check in {0}", child.Name)" @onclick="() => CheckIn(child, room)">@Words.Of("Check in")</button>
                             }
-                            @if (sleep.AsksPosition && choosingPosition == child.Id)
+                            else if (row.Presence!.RoomId == room.Id)
                             {
-                                <span role="group" aria-label="@Words.Of("How is {0} lying?", child.Name)" class="positions">
-                                    @foreach (var position in Enum.GetValues<SleepPosition>())
-                                    {
-                                        <button type="button" aria-label="@Words.Of("{0} is {1}", child.Name, ReportWords.Position(position))"
-                                                @onclick="() => RecordSleepCheck(child, position)">@char.ToUpperInvariant(ReportWords.Position(position)[0])@ReportWords.Position(position)[1..]</button>
-                                    }
-                                    <button type="button" class="secondary" @onclick="() => choosingPosition = null">@Words.Of("Cancel")</button>
+                                <button type="button" class="secondary" aria-label="@Words.Of("Check out {0}", child.Name)" aria-expanded="@(checkingOut == child.Id ? "true" : "false")"
+                                        @onclick="() => ToggleCheckOut(child.Id)">@Words.Of("Check out")</button>
+                            }
+                            @if (expected.CanFollowUp)
+                            {
+                                @* Gaps in the plan, task 2: nobody said why the child isn't here, or still is. *@
+                                <button type="button" class="@(expected.ShouldAsk ? "follow-up-button ask" : "follow-up-button secondary")" aria-label="@Words.Of("Find out about {0}", child.Name)"
+                                        aria-expanded="@(followingUp == child.Id ? "true" : "false")" data-testid="follow-up-button" @onclick="() => ToggleFollowUp(child.Id)">@Words.Of("Find out")</button>
+                            }
+                            @if (state.ReportIsOpen(child.Id))
+                            {
+                                <button type="button" class="secondary" aria-label="@Words.Of("Report for {0}", child.Name)" aria-expanded="@(reportFor == child.Id ? "true" : "false")"
+                                        @onclick="() => ToggleReport(child.Id)">@Words.Of("Report")</button>
+                            }
+                            @if (SleepCheckFor(child, room) is { } sleep)
+                            {
+                                @* Milestone 1.6, task 3: a sleeping child's next check, and the button to record one. *@
+                                <span class="@(sleep.Due.IsLate ? "sleep-check late" : "sleep-check")" data-testid="sleep-check-due" role="@(sleep.Due.IsLate ? "alert" : null)">
+                                    @(sleep.Due.IsLate ? Words.Of("Sleep check late: was due at {0}", LocalTimeText(sleep.Due.DueAtUtc)) : Words.Of("Sleep check due at {0}", LocalTimeText(sleep.Due.DueAtUtc)))
                                 </span>
+                                @if (state.ReportFor(child.Id).LastOrDefault(e => e.Kind == ReportEntryKind.SleepCheck) is { } lastCheck)
+                                {
+                                    @* The check just made, until the store confirms it, as for any other entry. *@
+                                    <SavingNote Entry="state.PendingReport(lastCheck.Id)" Now="now"
+                                                Description="@Words.Of("{0}: {1}", child.Name, ReportWords.Describe(lastCheck, state.TimeZone).TrimEnd('.'))" />
+                                }
+                                @if (sleep.AsksPosition && choosingPosition == child.Id)
+                                {
+                                    <span role="group" aria-label="@Words.Of("How is {0} lying?", child.Name)" class="positions">
+                                        @foreach (var position in Enum.GetValues<SleepPosition>())
+                                        {
+                                            <button type="button" aria-label="@Words.Of("{0} is {1}", child.Name, ReportWords.Position(position))"
+                                                    @onclick="() => RecordSleepCheck(child, position)">@char.ToUpperInvariant(ReportWords.Position(position)[0])@ReportWords.Position(position)[1..]</button>
+                                        }
+                                        <button type="button" class="secondary" @onclick="() => choosingPosition = null">@Words.Of("Cancel")</button>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <button type="button" aria-label="@Words.Of("Sleep check for {0}", child.Name)" data-testid="sleep-check-button"
+                                            @onclick="() => StartSleepCheck(child, sleep.AsksPosition)">@Words.Of("Sleep check")</button>
+                                }
                             }
-                            else
+                            @if (state.ReportIsOpen(child.Id))
                             {
-                                <button type="button" aria-label="@Words.Of("Sleep check for {0}", child.Name)" data-testid="sleep-check-button"
-                                        @onclick="() => StartSleepCheck(child, sleep.AsksPosition)">@Words.Of("Sleep check")</button>
+                                <button type="button" class="secondary" aria-label="@Words.Of("Log an incident for {0}", child.Name)" aria-expanded="@(incidentFor == child.Id ? "true" : "false")"
+                                        data-testid="incident-button" @onclick="() => ToggleIncident(child.Id)">@Words.Of("Incident")</button>
+                                <button type="button" class="secondary" aria-label="@Words.Of("Medication for {0}", child.Name)" aria-expanded="@(medicationFor == child.Id ? "true" : "false")"
+                                        data-testid="medication-button" @onclick="() => ToggleMedication(child.Id)">@Words.Of("Medication")</button>
                             }
-                        }
-                        @if (state.ReportIsOpen(child.Id))
+                            @{
+                                var unread = state.Day.UnreadMessages.GetValueOrDefault(child.Id);
+                            }
+                            <button type="button" class="@(unread > 0 ? "messages-button unread" : "messages-button secondary")"
+                                    aria-label="@(unread > 0 ? Words.Of("Messages for {0} ({1} new)", child.Name, unread) : Words.Of("Messages for {0}", child.Name))"
+                                    aria-expanded="@(messagesFor == child.Id ? "true" : "false")"
+                                    data-testid="messages-button"
+                                    @onclick="() => ToggleMessages(child.Id)">✉@(unread > 0 ? $" {unread}" : "")</button>
+                        </div>
+                        @if (expected.Text is not null || expected.Said.Count > 0)
                         {
-                            <button type="button" class="secondary" aria-label="@Words.Of("Log an incident for {0}", child.Name)" aria-expanded="@(incidentFor == child.Id ? "true" : "false")"
-                                    data-testid="incident-button" @onclick="() => ToggleIncident(child.Id)">@Words.Of("Incident")</button>
-                            <button type="button" class="secondary" aria-label="@Words.Of("Medication for {0}", child.Name)" aria-expanded="@(medicationFor == child.Id ? "true" : "false")"
-                                    data-testid="medication-button" @onclick="() => ToggleMedication(child.Id)">@Words.Of("Medication")</button>
+                            <ul class="child-notices">
+                                @if (expected.Text is { } text)
+                                {
+                                    <li class="@(expected.ShouldAsk ? "expected ask" : "expected")" data-testid="child-expected">@text</li>
+                                }
+                                @foreach (var notice in expected.Said)
+                                {
+                                    <li @key="notice.Id" data-testid="child-notice">
+                                        <strong>@NoticeWords.Today(notice, state.Day.Date).</strong> @NoticeWords.More(notice)
+                                        <span class="muted">@NoticeWords.Source(notice, state.Day.Date, state.TimeZone)</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @if (followingUp == child.Id && expected.CanFollowUp)
+                        {
+                            <FollowUpPanel Child="child" State="state" IsHere="row.IsPresent" OnSave="notice => SaveNoticeAsync(notice, child)"
+                                           OnCancel="() => followingUp = null" />
                         }
                         @if (checkingOut == child.Id && row.IsPresent)
                         {
                             <CheckOutPanel Child="child" LocalNow="state.LocalTime(now)" OnRelease="person => Release(child, person)"
                                            OnLeave="leavesFor => Leave(child, leavesFor)" OnCancel="() => checkingOut = null" />
                         }
-                        @{
-                            var unread = state.Day.UnreadMessages.GetValueOrDefault(child.Id);
-                        }
-                        <button type="button" class="@(unread > 0 ? "messages-button unread" : "messages-button secondary")"
-                                aria-label="@(unread > 0 ? Words.Of("Messages for {0} ({1} new)", child.Name, unread) : Words.Of("Messages for {0}", child.Name))"
-                                aria-expanded="@(messagesFor == child.Id ? "true" : "false")"
-                                data-testid="messages-button"
-                                @onclick="() => ToggleMessages(child.Id)">✉@(unread > 0 ? $" {unread}" : "")</button>
                         @if (messagesFor == child.Id)
                         {
                             <MessagesPanel Child="child" Zone="state.TimeZone" Day="state.Day" OnClose="() => messagesFor = null" />
@@ -361,14 +391,15 @@ else
     private Guid? moveTo;
     private string? message;
     private Guid? choosingPosition;
-    private DateTimeOffset sleepChecksShownAt;
+    private DateTimeOffset shownAgainAt;
 
-    /// <summary>How often an idle screen shows sleep checks again, so one falling due or late shows by itself.</summary>
-    private static readonly TimeSpan SleepCheckRefresh = TimeSpan.FromSeconds(15);
+    /// <summary>How often an idle screen is shown again, so a sleep check falling due, or a child who should have come, shows by itself.</summary>
+    private static readonly TimeSpan ShowAgainEvery = TimeSpan.FromSeconds(15);
 
     /// <summary>A second sleep check this soon, with no position to choose, is the same look at the child tapped twice.</summary>
     private static readonly TimeSpan SameSleepCheck = TimeSpan.FromSeconds(10);
     private Guid? checkingOut;
+    private Guid? followingUp;
     private Guid? reportFor;
     private Guid? messagesFor;
     private Guid? incidentFor;
@@ -605,6 +636,7 @@ else
         reportFor = null;
         incidentFor = null;
         medicationFor = null;
+        followingUp = null;
         message = null;
         moveTo = null;
         KeepStaffChoice();
@@ -699,6 +731,43 @@ else
         catch (Exception)
         {
             return Words.Of("The incident report wasn't saved: no connection to the server. Incident reports need a connection; try again when it's back.");
+        }
+    }
+
+    /// <summary>Opens or closes the panel to find out about a child who isn't here, or still is (gaps in the plan, task 2).</summary>
+    private void ToggleFollowUp(Guid childId)
+    {
+        followingUp = followingUp == childId ? null : childId;
+        message = null;
+    }
+
+    /// <summary>
+    /// Sends what staff found out and waits for the answer. Once stored, the panel closes and the day is
+    /// loaded again to show it. The answer is why it wasn't stored.
+    /// </summary>
+    private async Task<string?> SaveNoticeAsync(AttendanceNoticeRecord notice, ClassroomChild child)
+    {
+        try
+        {
+            var result = await Store.SaveNoticeAsync(notice);
+            if (!result.Saved)
+            {
+                return Words.Of("This wasn't saved: {0}", result.Reason);
+            }
+            followingUp = null;
+            message = Words.Of("Saved for {0}: {1}.", child.Name, NoticeWords.Today(notice, state!.Day.Date));
+            await LoadAsync();
+            StateHasChanged();
+            return null;
+        }
+        catch (ClassroomLockedException locked)
+        {
+            await LockedAsync(locked);
+            return null;
+        }
+        catch (Exception)
+        {
+            return Words.Of("This wasn't saved: no connection to the server. The office and the other tablets need to see it, so try again when the connection is back.");
         }
     }
 
@@ -1207,11 +1276,12 @@ else
             await RefreshAsync();
             return;
         }
-        if (state is not null && !state.ToSend.Any() && state.Day.Rooms.Any(r => r.SleepCheckMinutes is not null)
-            && Time.GetUtcNow() - sleepChecksShownAt >= SleepCheckRefresh)
+        if (state is not null && !state.ToSend.Any() && (now - shownAgainAt).Duration() >= ShowAgainEvery
+            && (state.Day.Rooms.Any(r => r.SleepCheckMinutes is not null) || state.Day.Children.Any(c => c.Usual is { Count: > 0 }) || state.Day.Notices is { Count: > 0 }))
         {
-            // A sleep check falls due, or late, with nobody touching the screen (Milestone 1.6, task 3).
-            sleepChecksShownAt = Time.GetUtcNow();
+            // A sleep check falls due, or late, or a child should have come by now, with nobody touching
+            // the screen (Milestone 1.6, task 3; gaps in the plan, task 2).
+            shownAgainAt = now;
             StateHasChanged();
             return;
         }
@@ -1232,12 +1302,13 @@ else
         StateHasChanged();
     }
 
-    private string StatusText(ChildRow row, ClassroomRoom room)
+    private string StatusText(ChildRow row, ClassroomRoom room, ChildExpectation expected)
     {
         var presence = row.Presence;
         if (presence is null)
         {
-            return Words.Of("Not here yet");
+            // Their family said so; no need for staff to mark them absent as well.
+            return expected.IsAway ? Words.Of("Away today") : Words.Of("Not here yet");
         }
         var at = LocalTimeText(presence.SinceUtc);
         return presence.Status switch
