@@ -6,13 +6,10 @@
 
 @* The signed-in person's menu: beside the page on a computer. On a phone a button says which part of the app this is and
    opens the menu over the page (a popover, which the browser opens and closes; js/menus.js closes it once a link is
-   followed). A parent has two or three places to go, so those are always in sight, above the page. *@
-<nav class="@(IsShort ? "main-menu short" : "main-menu")" aria-label="@L["Main menu"]">
-    @if (!IsShort)
-    {
-        <button type="button" class="here" popovertarget="main-menu">@here</button>
-    }
-    <div id="main-menu" class="links" popover="@(IsShort ? null : "auto")" data-testid="menu">
+   followed). *@
+<nav class="main-menu" aria-label="@L["Main menu"]">
+    <button type="button" class="here" popovertarget="main-menu">@here</button>
+    <div id="main-menu" class="links" popover="auto" data-testid="menu">
         @foreach (var area in areas)
         {
             <NavLink href="@area.PathFor(User)" Match="@(area == AppAreas.Home ? NavLinkMatch.All : NavLinkMatch.Prefix)">@L[area.LabelFor(User)]</NavLink>
@@ -30,9 +27,6 @@
     private string here = "";
 
     [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = default!;
-
-    /// <summary>For a parent, whose menu is short: always in sight, above the page.</summary>
-    [Parameter] public bool IsShort { get; set; }
 
     protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
 

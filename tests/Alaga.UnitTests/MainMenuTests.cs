@@ -9,7 +9,7 @@ namespace Alaga.UnitTests;
 
 /// <summary>
 /// The menu's button on a phone, where the menu itself is closed: it says which part of the app the open
-/// page is in. A parent has no such button, since their few places stay in sight.
+/// page is in. A parent has no menu, so no button either (<see cref="AppAreas.IsFamily"/>).
 /// </summary>
 public class MainMenuTests : BunitContext
 {
@@ -55,21 +55,9 @@ public class MainMenuTests : BunitContext
         Assert.Equal(links.Id, Button(menu).GetAttribute("popovertarget"));
     }
 
-    [Fact]
-    public void AParent_HasTheirPlacesInSight_AndNoButton()
-    {
-        var menu = Render(Role.Parent, isShort: true);
-
-        Assert.Empty(menu.FindAll("button"));
-        var links = menu.Find("[data-testid=menu]");
-        // A popover would stay hidden until something opens it.
-        Assert.False(links.HasAttribute("popover"));
-        Assert.Equal(["Today", "My children"], links.QuerySelectorAll("a").Select(a => a.TextContent));
-    }
-
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<MainMenu> menu) => menu.Find("nav > button");
 
-    private IRenderedComponent<MainMenu> Render(Role role, bool isShort = false)
+    private IRenderedComponent<MainMenu> Render(Role role)
     {
         var user = new ClaimsPrincipal(new ClaimsIdentity(
             [
@@ -77,6 +65,6 @@ public class MainMenuTests : BunitContext
                 new Claim(AlagaClaims.Role, AlagaClaims.RoleValue(role, Guid.NewGuid())),
             ],
             authenticationType: "Identity.Application"));
-        return Render<MainMenu>(menu => menu.Add(m => m.User, user).Add(m => m.IsShort, isShort));
+        return Render<MainMenu>(menu => menu.Add(m => m.User, user));
     }
 }

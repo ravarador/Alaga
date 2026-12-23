@@ -185,7 +185,7 @@ public class FamilyEmailSettingsScreenTests(AspireAppFixture fixture) : IAsyncLi
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(DemoData.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app"));
+        await page.WaitForLandingAsync();
         return page;
     }
 

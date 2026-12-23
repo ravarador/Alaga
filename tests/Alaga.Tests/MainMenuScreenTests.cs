@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Alaga.Data.Demo;
 using Alaga.Data.Entities;
+using Alaga.Shared;
 using Microsoft.Playwright;
 
 namespace Alaga.Tests;
@@ -9,7 +10,7 @@ namespace Alaga.Tests;
 /// The frame around every signed-in page, in a real browser. On a computer the menu stands beside the
 /// page and the person's own links are at the top. On a phone a button that says which part of the app
 /// this is opens the menu over the page, and the person's initials open their own links. A parent has
-/// few places to go, so those stay in sight.
+/// no menu: signing in takes them to their children, and every page leads back there.
 /// </summary>
 [Collection(AspireAppCollection.Name)]
 public class MainMenuScreenTests(AspireAppFixture fixture) : IAsyncLifetime
@@ -147,20 +148,55 @@ public class MainMenuScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     [Theory]
     [InlineData(390)]
     [InlineData(1280)]
-    public async Task AParentsPlaces_StayInSightAboveThePage(int width)
+    public async Task AParent_StartsAtTheirChildren_AndEveryPageLeadsBackThere(int width)
     {
-        var page = await SignedInAsync($"menu-parent-{width}", Role.Parent, width);
+        var name = $"menu-parent-{width}";
+        var page = await SignedInAsync(name, Role.Parent, width);
 
-        var menu = page.GetByTestId("menu");
-        await Assertions.Expect(menu.GetByRole(AriaRole.Link)).ToHaveTextAsync(["Today", "My children"]);
-        await Item(menu, "My children").ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app/family"));
-        await Assertions.Expect(Item(menu, "Today")).ToBeInViewportAsync();
-        await Assertions.Expect(Item(menu, "My children")).ToBeInViewportAsync();
-        await Assertions.Expect(MenuButton(page)).ToHaveCountAsync(0);
-        var above = await BoxAsync(menu);
-        var main = await BoxAsync(page.Locator("main"));
-        Assert.True(above.Y + above.Height <= main.Y, $"The menu ends at {above.Y + above.Height} and the page starts at {main.Y}.");
+        await AtTheirChildrenAsync();
+        await Assertions.Expect(page.GetByRole(AriaRole.Navigation)).ToHaveCountAsync(0);
+
+        // Their own links are where everyone's are.
+        if (width == 390)
+        {
+            await InitialsButton(page, name).ClickAsync();
+        }
+        await page.GetByRole(AriaRole.Link, new() { Name = "Passkeys" }).ClickAsync();
+        await page.WaitForURLAsync(WebUrl("/app/account/passkeys"));
+        await Assertions.Expect(page.GetByRole(AriaRole.Navigation)).ToHaveCountAsync(0);
+        await page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Link, new() { Name = "My children" }).ClickAsync();
+        await AtTheirChildrenAsync();
+
+        await page.GotoAsync(WebUrl("/door"));
+        await page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Link, new() { Name = "My children" }).ClickAsync();
+        await AtTheirChildrenAsync();
+
+        await page.GotoAsync(WebUrl("/app/audit"));
+        await Assertions.Expect(page.GetByTestId("not-allowed")).ToBeVisibleAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "Back to My children" }).ClickAsync();
+        await AtTheirChildrenAsync();
+
+        // So does the product's name, and the address of Today.
+        await page.GotoAsync(WebUrl("/app/family/calendar"));
+        await page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Link, new() { Name = Product.Name, Exact = true }).ClickAsync();
+        await AtTheirChildrenAsync();
+        await page.GotoAsync(WebUrl("/app"));
+        await AtTheirChildrenAsync();
+
+        async Task AtTheirChildrenAsync()
+        {
+            await page.WaitForURLAsync(WebUrl("/app/family"));
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "My children", Exact = true })).ToBeVisibleAsync();
+        }
+    }
+
+    [Fact]
+    public async Task AnEducatorWhoIsAlsoAParent_KeepsTodayAndTheMenu()
+    {
+        var page = await SignedInAsync("menu-both", Role.Parent, width: 1280, alsoRole: Role.Educator);
+
+        Assert.Equal(WebUrl("/app"), page.Url);
+        await Assertions.Expect(page.GetByTestId("menu").GetByRole(AriaRole.Link)).ToHaveTextAsync(["Today", "Rooms", "Children", "Observations", "Planner"]);
     }
 
     private static ILocator Item(ILocator menu, string name) => menu.GetByRole(AriaRole.Link, new() { Name = name, Exact = true });
@@ -195,16 +231,20 @@ public class MainMenuScreenTests(AspireAppFixture fixture) : IAsyncLifetime
         throw new Xunit.Sdk.XunitException($"Nothing is in sight beneath the menu, which ends at {menu.Y + menu.Height} of {Height}.");
     }
 
-    private async Task<IPage> SignedInAsync(string name, Role role, int width)
+    private async Task<IPage> SignedInAsync(string name, Role role, int width, Role? alsoRole = null)
     {
         var email = await TestAccounts.CreateAccountAsync(fixture, name, role, DemoData.OrganisationId, DemoData.CentreId);
+        if (alsoRole is { } second)
+        {
+            await TestAccounts.AddRoleAsync(fixture, email, second, DemoData.OrganisationId, DemoData.CentreId);
+        }
         var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true, ViewportSize = new() { Width = width, Height = Height } });
         var page = await context.NewPageAsync();
         await page.GotoAsync(WebUrl("/signin"));
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(DemoData.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
-        await page.WaitForURLAsync(WebUrl("/app"));
+        await page.WaitForLandingAsync();
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         return page;
     }

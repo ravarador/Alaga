@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Security.Claims;
 using Alaga.Data.Entities;
 using Alaga.Web.Identity;
+using Alaga.Web.Support;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 
@@ -32,14 +33,14 @@ public class AppAreasTests
     [InlineData(Role.RegionalManager, new[] { "Today", "Centres", "Attendance", "Rooms", "Children", "Observations", "Planner", "Calendar", "Outings", "Staff", "Schedule", "Safety", "Inspection", "Tablets", "Menus", "Daily reports", "Announcements", "Concerns", "Enrollment", "Documents", "People", "Audit log" })]
     [InlineData(Role.Educator, new[] { "Today", "Rooms", "Children", "Observations", "Planner" })]
     [InlineData(Role.BillingAdmin, new[] { "Today", "Billing" })]
-    [InlineData(Role.Parent, new[] { "Today", "My children" })]
+    [InlineData(Role.Parent, new string[0])]
     public void EachRole_SeesItsMenu(Role role, string[] expected)
     {
         Assert.Equal(expected, MenuLabels(WithRoles(role)));
     }
 
     [Fact]
-    public void AParentsMenu_TakesThemToTheirOwnServerRenderedPages()
+    public void AParentsChildren_AreOnTheirOwnServerRenderedPages()
     {
         Assert.Equal("/app/family", AppAreas.Children.PathFor(WithRoles(Role.Parent)));
         Assert.Equal("/app/children", AppAreas.Children.PathFor(WithRoles(Role.Director)));
@@ -58,6 +59,35 @@ public class AppAreasTests
         var menus = roles.Select(r => string.Join("|", MenuLabels(WithRoles(r)))).ToList();
 
         Assert.Equal(roles.Length, menus.Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(new[] { Role.Parent }, "/app/family")]
+    // Parent at two centres.
+    [InlineData(new[] { Role.Parent, Role.Parent }, "/app/family")]
+    [InlineData(new[] { Role.Director }, "/app")]
+    [InlineData(new[] { Role.BillingAdmin }, "/app")]
+    // Staff who are also parents keep Today and the menu.
+    [InlineData(new[] { Role.Parent, Role.Educator }, "/app")]
+    [InlineData(new[] { Role.Parent, Role.BillingAdmin }, "/app")]
+    [InlineData(new Role[0], "/app")]
+    public void AParentsHomeIsTheirChildren_AnyoneElsesIsToday(Role[] roles, string expected)
+    {
+        var user = WithRoles(roles);
+
+        Assert.Equal(expected, AppAreas.HomeFor(user));
+        // Whoever starts at Today has a menu to go on from.
+        Assert.Equal(expected == "/app", MenuLabels(user).Contains("Today"));
+    }
+
+    [Fact]
+    public void SupportStaffWhoAreParents_KeepTheMenu_WhichLeadsToTheirConsole()
+    {
+        var user = WithRoles(Role.Parent);
+        user.Identities.First().AddClaim(new Claim(SupportClaims.Staff, "true"));
+
+        Assert.Equal("/app", AppAreas.HomeFor(user));
+        Assert.Equal(["Today", "My children"], MenuLabels(user));
     }
 
     [Theory]

@@ -98,7 +98,7 @@ public sealed class AppPushEndToEndTests(AspireAppFixture fixture) : IAsyncLifet
         await parent.GetByLabel("Email").FillAsync(ParentEmail);
         await parent.GetByLabel("Password").FillAsync(DemoData.Password);
         await parent.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
-        await parent.WaitForURLAsync(new Uri(Site, "/app").ToString());
+        await parent.WaitForURLAsync(new Uri(Site, "/app/family").ToString());
         await parent.GotoAsync(new Uri(Site, $"/app/family/{DemoData.Maya.Id}/messages").ToString());
         await Assertions.Expect(parent.GetByRole(AriaRole.Heading, new() { Name = "Messages about Maya Santos" })).ToBeVisibleAsync();
         await parent.GetByLabel(new Regex("^Write to ")).FillAsync("Push test: Maya has her inhaler in her bag.");

@@ -102,8 +102,8 @@ public class FrenchChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         }
 
         // Camille signs in to Alaga in French, and finds it there too.
-        var camille = await SignedInAsync(DemoData.FrenchParent.Email, familyPage: true);
-        await camille.GotoAsync(WebUrl("/app/family"));
+        var camille = await SignedInAsync(DemoData.FrenchParent.Email);
+        Assert.Equal(WebUrl("/app/family"), camille.Url);
         await Assertions.Expect(camille.Locator("html")).ToHaveAttributeAsync("lang", "fr");
         await Assertions.Expect(camille.Locator("h1")).ToHaveTextAsync("Mes enfants");
         await Assertions.Expect(camille.Locator("main")).ToContainTextAsync("Chloe Gagnon");
@@ -136,7 +136,7 @@ public class FrenchChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
 
     private sealed record OutboxMessage(string To, string Subject, string Body, string? Link);
 
-    private async Task<IPage> SignedInAsync(string email, bool familyPage = false)
+    private async Task<IPage> SignedInAsync(string email)
     {
         var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true });
         var page = await context.NewPageAsync();
@@ -144,14 +144,7 @@ public class FrenchChecklistTests(AspireAppFixture fixture) : IAsyncLifetime
         await page.GetByLabel("Email").FillAsync(email);
         await page.GetByLabel("Password").FillAsync(DemoData.Password);
         await page.GetByRole(AriaRole.Button, new() { Name = "Sign in", Exact = true }).ClickAsync();
-        if (familyPage)
-        {
-            await page.WaitForURLAsync(url => url.Contains("/app", StringComparison.Ordinal));
-        }
-        else
-        {
-            await page.WaitForURLAsync(WebUrl("/app"));
-        }
+        await page.WaitForLandingAsync();
         return page;
     }
 

@@ -1,11 +1,14 @@
 @inherits LayoutComponentBase
-@using Alaga.Data.Entities
 @using Alaga.Shared.Children
 @using Alaga.Web.Identity
 
-@* The layout of every signed-in page: product name, organisation, the person's menu, sign out. *@
+@* The layout of every signed-in page: product name, organisation, the person's menu, sign out. A parent has no menu:
+   the product's name leads to their children, and each of their pages has a way back. *@
 <AuthorizeView>
-    <div class="@(IsFamily(context.User) ? "app-shell family" : "app-shell")">
+    @{
+        var isFamily = AppAreas.IsFamily(context.User);
+    }
+    <div class="@(isFamily ? "app-shell family" : "app-shell")">
         <div class="banners">
             <AuthorizeView Policy="@AppAreas.TabletsPolicy" Context="manager">
                 <Authorized>
@@ -18,7 +21,7 @@
             <SupportBanner User="context.User" />
         </div>
         <header class="app-header">
-            <a class="product" href="/app"><Alaga.Shared.Layout.BrandMark />@Product.Name</a>
+            <a class="product" href="@AppAreas.HomeFor(context.User)"><Alaga.Shared.Layout.BrandMark />@Product.Name</a>
             <OrganisationSwitcher User="context.User" />
             @* On a phone the person's initials open the rest: a popover, like the menu. *@
             <button type="button" class="me" popovertarget="account">
@@ -35,7 +38,10 @@
                 </span>
             </div>
         </header>
-        <MainMenu User="context.User" IsShort="IsFamily(context.User)" />
+        @if (!isFamily)
+        {
+            <MainMenu User="context.User" />
+        }
         <main class="app-main" data-render-mode="@PageState.Of(RendererInfo, AssignedRenderMode)">
             @Body
         </main>
@@ -47,9 +53,3 @@
     <a href="." class="reload">@L["Reload"]</a>
     <span class="dismiss">🗙</span>
 </div>
-
-@code {
-    /// <summary>Whether they are a parent and nothing else here: their pages are made for a phone, with a short menu above them.</summary>
-    private static bool IsFamily(System.Security.Claims.ClaimsPrincipal user) =>
-        AlagaClaims.RolesOf(user) is { Count: > 0 } roles && roles.All(r => r.Role == Role.Parent);
-}
