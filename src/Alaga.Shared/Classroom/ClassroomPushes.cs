@@ -5,7 +5,7 @@ namespace Alaga.Shared.Classroom;
 /// <summary>
 /// Push notifications that reached the app while it is open (Milestone 1.7, task 6). The room
 /// screen watches through <see cref="ApiClassroomStore.WatchChanges"/> and loads the day again, so
-/// a family's message shows without waiting for the next ten-minute reload.
+/// a family's message shows without waiting for the app's next question to the website.
 /// </summary>
 public sealed class ClassroomPushes
 {
