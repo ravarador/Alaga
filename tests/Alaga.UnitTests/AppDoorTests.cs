@@ -89,7 +89,7 @@ public sealed class AppDoorTests : BunitContext
     public AppDoorTests()
     {
         var secrets = new MemorySecrets { Values = { [AppDevice.SiteKey] = Site.ToString(), [AppDevice.CredentialKey] = "device-credential" } };
-        device = new AppDevice(secrets, new MemoryDeviceCopy(), time, address => new HttpClient(site, disposeHandler: false) { BaseAddress = address }, keepScreenOn: screenOn.Add);
+        device = new AppDevice(secrets, new MemoryDeviceCopy(), time, () => site, keepScreenOn: screenOn.Add);
         Services.AddSingleton(device);
         Services.AddSingleton<TimeProvider>(time);
     }

@@ -32,7 +32,7 @@ public sealed class AppPushTests
     }
 
     private static AppDevice Device(MemorySecrets secrets, FakeSite site) =>
-        new(secrets, new MemoryDeviceCopy(), TimeProvider.System, address => new HttpClient(site) { BaseAddress = address });
+        new(secrets, new MemoryDeviceCopy(), TimeProvider.System, () => site);
 
     private static string? SentPushId(string body) => JsonDocument.Parse(body).RootElement.GetProperty("pushId").GetString();
 

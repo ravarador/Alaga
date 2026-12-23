@@ -69,7 +69,7 @@ public sealed class AppPushEndToEndTests(AspireAppFixture fixture) : IAsyncLifet
         var pushId = $"e2e-{Guid.NewGuid():N}";
         var name = $"Push tablet {Guid.NewGuid().ToString()[..6]}";
         var secrets = new Secrets();
-        var device = new AppDevice(secrets, new FileClassroomDeviceCopy(folder), TimeProvider.System, site => new HttpClient { BaseAddress = site });
+        var device = new AppDevice(secrets, new FileClassroomDeviceCopy(folder), TimeProvider.System, () => new HttpClientHandler());
 
         // Firebase gives the ID before the tablet is set up: kept, nothing sent.
         Assert.False(await device.SetPushIdAsync(pushId));
