@@ -74,7 +74,8 @@ button[aria-expanded=true] {
     gap: 0.75rem;
     max-width: 78rem;
     margin: 0 auto;
-    padding: 1rem;
+    /* The end of the list can go above what floats at the foot of the screen. */
+    padding: 1rem 1rem 6rem;
 }
 
 .room > * {
@@ -279,8 +280,10 @@ button[aria-expanded=true] {
 
 /* ---------- the children ---------- */
 
-/* It stays on top while the list moves, where there is room for it. */
+/* Its buttons are there before anybody is selected, not to be pressed yet. If they came with the first child selected,
+   the list would move down just as a finger is on its way to the second. */
 .group-actions {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -304,20 +307,43 @@ button[aria-expanded=true] {
 }
 
 .group-actions .with-field .field {
-    flex: 1 1 10rem;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1 1 8.5rem;
+    min-width: 0;
 }
 
-/* With nobody selected there is nothing to do here yet. */
-.group-actions.none > :not(span) {
-    display: none;
+/* It may be longer than its field: there is nothing above the button beside it. */
+.group-actions .with-field label {
+    white-space: nowrap;
 }
 
+/* Where the screen goes when a form opens: to the end of the buttons, with the first of the form under them. */
+.group-actions ::deep > h4 {
+    bottom: 0;
+    margin: 0;
+    scroll-margin: 1rem 0 16rem;
+}
+
+/* With somebody selected they stay on top while the list moves, where there is room for them. */
 @media (min-width: 45rem) and (min-height: 40rem) {
     .group-actions:not(.none, .still) {
         position: sticky;
         top: 0.5rem;
         z-index: 2;
         box-shadow: 0 0 0 0.5rem var(--panel);
+    }
+
+    /* What the keyboard goes to isn't left under them. In French, on an upright tablet, they are 21rem high. */
+    .group-actions:not(.none, .still) ~ .child-list ::deep :focus-visible {
+        scroll-margin-top: 23rem;
+    }
+
+    /* A form opens under them where they are then, at the top of the screen. */
+    .group-actions ::deep > h4 {
+        top: 0;
+        bottom: auto;
+        scroll-margin: 0.5rem 0 calc(100vh - 1rem);
+        scroll-margin: 0.5rem 0 calc(100dvh - 1rem);
     }
 }
 
@@ -533,4 +559,30 @@ button[aria-expanded=true] {
     stroke: currentColor;
     stroke-width: 2;
     stroke-linejoin: round;
+}
+
+/* ---------- what came of a button ---------- */
+
+/* At the foot of the screen, wherever the list is. */
+.said {
+    position: fixed;
+    right: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    left: 1rem;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    width: fit-content;
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 0.6rem 0.6rem 0.6rem 1rem;
+    border: 1px solid var(--ok-line);
+    box-shadow: var(--shadow);
+}
+
+.said > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }

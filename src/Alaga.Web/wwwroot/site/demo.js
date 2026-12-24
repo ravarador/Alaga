@@ -4503,16 +4503,12 @@ function roomPanel(d, rid, x) {
   <section class="tstaff"><h2>Staff in ${esc(r.name)}</h2>${x.adults.length ? `<ul>${x.adults.map(m => `<li>${avatar(m.name, 'sm', 'blue')}<b>${esc(m.name)}</b>${btn('Sign out', 'staffout', { id: m.id }, 'small')}</li>`).join('')}</ul>` : empty('Nobody is signed in to this room.')}
   <div class="pick"><label class="f"><span class="fl">Staff member</span><select data-ch="pickstaff"><option value="">Choose a person</option>${others.map(m => `<option value="${m.id}"${d.ui.pickStaff === m.id ? ' selected' : ''}>${esc(m.name)}${S.on[m.id] ? ` (in ${esc(room(S.on[m.id]).name)})` : ''}</option>`).join('')}</select></label>${btn(`Sign in to ${esc(r.name)}`, 'staffin')}</div></section>
   <section class="tkids"><div class="phead"><h2>Children</h2>${btn('Emergency records', 'emergency', {}, 'small')}</div>
-  <div class="selbar ${sel.length ? 'some' : ''}"><b>${sel.length} selected</b>${
-    sel.length
-      ? `<div class="acts">${btn('Check in selected', 'selin', {}, 'small')}${ks.some(k => k.school) ? btn('Selected left for school', 'selschool', {}, 'small') : ''}${btn('Add to the report of selected', 'panel', { t: 'report', sel: 1 }, 'small')}${btn('Add a photo of selected', 'panel', { t: 'photo', sel: 1 }, 'small')}${btn('Log an observation of selected', 'panel', { t: 'obs', sel: 1 }, 'small')}${btn('Mark selected absent', 'panel', { t: 'absent', sel: 1 }, 'small')}<label class="f inline"><span class="fl">Move to</span><select data-ch="move"><option value="">Choose a room</option>${roomsOf(
-          r.centre,
-        )
-          .filter(q => q.id !== rid)
-          .map(q => `<option value="${q.id}">${esc(q.name)}</option>`)
-          .join('')}</select></label></div>`
-      : ''
-  }</div>
+  <div class="selbar ${sel.length ? 'some' : ''}"><b>${sel.length} selected</b><fieldset class="acts" aria-label="What to do with the children selected"${sel.length ? '' : ' disabled'}>${btn('Check in selected', 'selin', {}, 'small')}${ks.some(k => k.school) ? btn('Selected left for school', 'selschool', {}, 'small') : ''}${btn('Add to the report of selected', 'panel', { t: 'report', sel: 1 }, 'small')}${btn('Add a photo of selected', 'panel', { t: 'photo', sel: 1 }, 'small')}${btn('Log an observation of selected', 'panel', { t: 'obs', sel: 1 }, 'small')}${btn('Mark selected absent', 'panel', { t: 'absent', sel: 1 }, 'small')}<label class="f inline"><span class="fl">Move to</span><select data-ch="move"><option value="">Choose a room</option>${roomsOf(
+    r.centre,
+  )
+    .filter(q => q.id !== rid)
+    .map(q => `<option value="${q.id}">${esc(q.name)}</option>`)
+    .join('')}</select></label></fieldset></div>
   ${d.ui.panel?.sel && sel.length ? `<div class="card panel">${PANELS[d.ui.panel.t](d, sel)}</div>` : ''}
   <ul class="kids">${ks.map(k => kidCard(d, k, sel)).join('')}</ul></section>`;
 }

@@ -152,7 +152,13 @@ public class OlderTabletScreenTests(AspireAppFixture fixture) : IAsyncLifetime
     private async Task<IPage> OlderBrowserAsync()
     {
         var context = await browser.NewContextAsync(new() { IgnoreHTTPSErrors = true, ViewportSize = new() { Width = 1280, Height = 800 } });
-        await context.RouteAsync(url => new Uri(url).AbsolutePath.EndsWith(".css", StringComparison.Ordinal), async route =>
+        await PassOverNewerStylesAsync(context);
+        return await context.NewPageAsync();
+    }
+
+    /// <summary>Also for the tests of other screens that an older tablet shows.</summary>
+    internal static Task PassOverNewerStylesAsync(IBrowserContext context) =>
+        context.RouteAsync(url => new Uri(url).AbsolutePath.EndsWith(".css", StringComparison.Ordinal), async route =>
         {
             var styles = await (await route.FetchAsync()).TextAsync();
             await route.FulfillAsync(new()
@@ -161,8 +167,6 @@ public class OlderTabletScreenTests(AspireAppFixture fixture) : IAsyncLifetime
                 Body = styles.Replace(":has(", ":unknown-has(", StringComparison.Ordinal).Replace("dvh", "unknownvh", StringComparison.Ordinal),
             });
         });
-        return await context.NewPageAsync();
-    }
 
     private async Task RegisterAsync(IPage page, TestOrganisation organisation)
     {

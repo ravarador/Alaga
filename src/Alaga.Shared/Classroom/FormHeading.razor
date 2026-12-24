@@ -1,0 +1,21 @@
+@* The heading of a form that can open out of sight of its button. A screen reader says it; on the screen it only marks where to go,
+   and the button already says what the form is. Where that is, the screen that shows it decides (RoomScreen.razor.css). *@
+
+<h4 class="visually-hidden" tabindex="-1" data-testid="form-heading" @ref="heading">@Text</h4>
+
+@code {
+    private ElementReference heading;
+
+    [Parameter, EditorRequired] public string Text { get; set; } = null!;
+
+    /// <summary>Whether the screen goes to the form once it is open.</summary>
+    [Parameter] public bool TakesFocus { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && TakesFocus)
+        {
+            await heading.FocusAsync();
+        }
+    }
+}

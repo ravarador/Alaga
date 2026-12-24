@@ -273,6 +273,101 @@ public class RoomScreenTests : BunitContext
     }
 
     [Fact]
+    public void AFormForTheSelected_TakesTheScreenToIt_WhenItsButtonOpensIt()
+    {
+        // The buttons stay on top while the list moves, and the form opens above the list.
+        var screen = Render<RoomScreen>();
+        screen.Find("button[aria-label='Check in Toddler 1']").Click();
+        screen.Find("input[aria-label='Select Toddler 1']").Change(true);
+        var opened = 0;
+        foreach (var (button, form) in new[]
+        {
+            ("Add to the report of selected", "report-form"), ("Add a photo of selected", "photo-form"), ("Log an observation of selected", "tablet-observation-form"),
+            ("Add to the report of selected", "report-form"),
+        })
+        {
+            Button(screen, button).Click();
+            JSInterop.VerifyFocusAsyncInvoke(++opened);
+            Assert.Equal(button, screen.Find("[data-testid=form-heading]").TextContent);
+            // One at a time: the form before it has closed.
+            Assert.Equal([form], screen.FindAll("[data-testid=report-form], [data-testid=photo-form], [data-testid=tablet-observation-form]").Select(f => f.GetAttribute("data-testid")));
+            Assert.Equal(button, Assert.Single(screen.FindAll(".group-actions [aria-expanded=true]")).TextContent);
+        }
+
+        // Selecting somebody else shows the form again, while whoever does it is looking at the list.
+        screen.Find("input[aria-label='Select Toddler 1']").Change(false);
+        Assert.Empty(screen.FindAll("[data-testid=report-form], [data-testid=form-heading]"));
+        screen.Find("input[aria-label='Select Toddler 2']").Change(true);
+        Assert.Single(screen.FindAll("[data-testid=report-form]"));
+        JSInterop.VerifyFocusAsyncInvoke(opened);
+
+        Button(screen, "Add to the report of selected").Click();
+        Assert.Empty(screen.FindAll("[data-testid=report-form], [data-testid=form-heading]"));
+        JSInterop.VerifyFocusAsyncInvoke(opened);
+    }
+
+    [Fact]
+    public void TheButtonsForTheSelected_StayOnTop_ButNotOverAnOpenPlanOrForm()
+    {
+        // What each class does is in RoomScreen.razor.css, and GroupActionsScreenTests sees it in a browser.
+        store.Day = WithPlans(store.Day);
+        var screen = Render<RoomScreen>();
+        string[] Classes() => [.. screen.Find("[data-testid=group-actions]").ClassList.Order(StringComparer.Ordinal)];
+        string[] Buttons() => [.. screen.FindAll("[data-testid=group-actions] button").Select(b => b.TextContent)];
+        Assert.Equal(["group-actions", "none"], Classes());
+        // All there from the start, so that they push nothing down once somebody is selected.
+        var buttons = Buttons();
+        Assert.Equal(
+            [
+                "Check in selected", "Add to the report of selected", "Add a photo of selected", "Log an observation of selected", "Mark selected absent",
+                "Move selected",
+            ],
+            buttons);
+        Assert.All(screen.FindAll("[data-testid=group-actions] button"), b => Assert.True(b.HasAttribute("disabled")));
+
+        screen.Find("input[aria-label='Select Toddler 1']").Change(true);
+        Assert.Equal(["group-actions"], Classes());
+        Assert.Equal(buttons, Buttons());
+        Assert.All(screen.FindAll("[data-testid=group-actions] button"), b => Assert.False(b.HasAttribute("disabled")));
+
+        screen.Find("button[aria-label='Plan for Toddler 1']").Click();
+        Assert.Equal(["group-actions", "still"], Classes());
+        Button(screen, "Close").Click();
+        Assert.Equal(["group-actions"], Classes());
+        Button(screen, "Log an observation of selected").Click();
+        Assert.Equal(["group-actions", "still"], Classes());
+        Button(screen, "Log an observation of selected").Click();
+        Assert.Equal(["group-actions"], Classes());
+    }
+
+    [Fact]
+    public void WhatCameOfAButton_IsStillSaid_WhenTheLastChildHasLeftTheRoom()
+    {
+        var baby = new ClassroomChild(Guid.NewGuid(), "Baby Reyes", TinySteps.Id, new DateOnly(2026, 3, 1), []);
+        store.Day = store.Day with { Children = [baby] };
+        var screen = Render<RoomScreen>();
+        void Move(ClassroomRoom from, ClassroomRoom to)
+        {
+            screen.FindAll("[data-testid=room-tab]").Single(t => t.TextContent.Contains(from.Name)).Click();
+            screen.Find("input[aria-label='Select Baby Reyes']").Change(true);
+            screen.Find("#move-to").Change(to.Id.ToString());
+            Button(screen, "Move selected").Click();
+        }
+
+        screen.FindAll("[data-testid=room-tab]").Single(t => t.TextContent.Contains("Tiny Steps")).Click();
+        screen.Find("button[aria-label='Check in Baby Reyes']").Click();
+        Move(TinySteps, BusyBees);
+        Move(BusyBees, TinySteps);
+
+        screen.WaitForAssertion(() => Assert.Equal("No children belong to Busy Bees.", screen.Find("[data-testid=no-children]").TextContent));
+        Assert.Equal("Moved to Tiny Steps: 1 child.", screen.Find("[data-testid=room-message]").TextContent);
+
+        // It is over the end of the list, so it can be put away.
+        screen.Find("[data-testid=room-said] button").Click();
+        Assert.Empty(screen.FindAll("[data-testid=room-said]"));
+    }
+
+    [Fact]
     public async Task AnEntryFromAnotherTablet_ShowsWithoutATap_AndTheScreenStopsWatchingWhenClosed()
     {
         var screen = Render<RoomScreen>();

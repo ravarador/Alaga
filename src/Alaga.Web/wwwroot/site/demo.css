@@ -2398,8 +2398,19 @@ li.done > .tick {
   border-radius: 12px;
   background: var(--soft);
 }
+/* There before anybody is selected, not to be pressed yet: so the list doesn't move when the first child is. */
 .selbar .acts {
   flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.selbar .acts:disabled > * {
+  opacity: 0.55;
+}
+.selbar .acts:disabled .btn {
+  cursor: default;
 }
 /* As in the app: with somebody selected, the bar stays on top while the list moves, where there is room for it. */
 @container scr (min-width: 720px) {
@@ -2410,7 +2421,8 @@ li.done > .tick {
     box-shadow: 0 0 0 8px var(--panel);
   }
 }
-.f-tablet .scroll:has(.selbar.some) .kid :is(button, input, select, textarea, a) {
+/* What the keyboard goes to isn't left under it. A tap on a picture goes to its box too, and must not move the list. */
+.f-tablet .scroll:has(.selbar.some) .kid :focus-visible {
   scroll-margin-top: 230px;
 }
 .kids {
