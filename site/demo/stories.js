@@ -155,7 +155,12 @@ const TASKS = {
     id: 'place',
     title: 'From a first question to a signed place',
     steps: [
-      { p: 'family', text: `${called('family')} asks for a place for ${P.asks.first}.`, go: () => goPhone('family', 'inquiry'), done: () => S.wait.some(w => w.mine) },
+      {
+        p: 'family',
+        text: `${called('family')} asks for a place for ${P.asks.first}.`,
+        go: () => goPhone('family', 'inquiry'),
+        done: () => S.wait.some(w => w.mine),
+      },
       {
         p: 'director',
         text: `${called('director')} offers ${P.asks.first} a place, on Enrollment.`,
@@ -285,7 +290,12 @@ const TASKS = {
       id: 'dayoff',
       title: 'A day off, and the gap it leaves',
       steps: [
-        { p: 'director', text: `Approve ${firstName(staff(away).name)}'s Friday off, on Schedule.`, go: () => goGap('[data-sec="off"]'), done: () => gapDay().off },
+        {
+          p: 'director',
+          text: `Approve ${firstName(staff(away).name)}'s Friday off, on Schedule.`,
+          go: () => goGap('[data-sec="off"]'),
+          done: () => gapDay().off,
+        },
         {
           p: 'director',
           text: take,

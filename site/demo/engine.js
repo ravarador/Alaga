@@ -448,12 +448,7 @@ function claimRows(c, ym) {
   const people = staffOf(c)
     .filter(m => m.level && m.since < monthEnd(ym))
     .map(m => {
-      const h =
-        Math.round(
-          (days.filter(d => wobble(m.id, d) > 0.03).reduce((t, d) => t + paidMins(m) - 5 + wobble(d, m.id) * 12, 0) /
-            60) *
-            100,
-        ) / 100;
+      const h = Math.round((days.filter(d => wobble(m.id, d) > 0.03).reduce((t, d) => t + paidMins(m) - 5 + wobble(d, m.id) * 12, 0) / 60) * 100) / 100;
       return { m, h: m.kind === 'supervisor' ? 0 : h, admin: m.kind === 'supervisor' ? h : 0 };
     });
   return { kids, people };

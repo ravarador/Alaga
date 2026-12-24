@@ -135,7 +135,7 @@ svg {
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px 28px;
+  gap: 6px 20px;
   padding: 12px max(24px, calc((100vw - 1440px) / 2 + 24px)) 8px;
 }
 .top :focus-visible,
@@ -288,7 +288,7 @@ svg {
   left: calc(13px + (100% - 26px) * var(--x));
   transform: translateX(-50%);
   min-height: 32px;
-  padding: 0 9px;
+  padding: 0 7px;
   border: 0;
   border-radius: 8px;
   background: none;
@@ -3046,9 +3046,6 @@ p.pad {
 
 /* ---------- sizes of the whole page ---------- */
 @media (min-width: 1260px) and (max-width: 1439px), (max-width: 939px) {
-  .top {
-    column-gap: 20px;
-  }
   .again {
     width: 44px;
     padding: 0;
@@ -3297,6 +3294,16 @@ p.pad {
   .foot {
     right: 12px;
     bottom: 12px;
+  }
+}
+@media (max-width: 349px) {
+  .brand span {
+    display: none; /* the switch needs its place */
+  }
+  #moments button,
+  #moments button:first-child,
+  #moments button:last-child {
+    padding: 0 2px;
   }
 }
 @media (pointer: coarse) {

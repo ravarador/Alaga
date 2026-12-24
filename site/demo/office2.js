@@ -25,7 +25,10 @@ OFFICE.staff = d => {
 const trainingWords = c => {
   const asked = staffOf(c).filter(m => P.toTrain(m).length),
     todo = asked.filter(m => toTrain(m).length).length;
-  return { todo, text: todo ? `${todo} of ${n1(asked.length, 'staff member')} ${todo === 1 ? 'has' : 'have'} training to do.` : 'everyone is trained on every policy.' };
+  return {
+    todo,
+    text: todo ? `${todo} of ${n1(asked.length, 'staff member')} ${todo === 1 ? 'has' : 'have'} training to do.` : 'everyone is trained on every policy.',
+  };
 };
 const trainedWords = m => {
   const all = P.toTrain(m).length,
@@ -58,7 +61,9 @@ OFFICE.staffer = d => {
       'Record the credential',
     ),
   )}</section>
-  <section><h2>Training on policies</h2><p class="${trained.left ? 'warnt' : 'okt'}"><b>${cap(trained.text)}</b></p><ul class="plain">${P.toTrain(m).map(p => `<li>${p}: ${m.trained[p] ? `trained ${D.date(m.trained[p])}` : '<b class="warnt">to do</b>'}</li>`).join('')}</ul>${link('Record a training', 'training')}</section>`;
+  <section><h2>Training on policies</h2><p class="${trained.left ? 'warnt' : 'okt'}"><b>${cap(trained.text)}</b></p><ul class="plain">${P.toTrain(m)
+    .map(p => `<li>${p}: ${m.trained[p] ? `trained ${D.date(m.trained[p])}` : '<b class="warnt">to do</b>'}</li>`)
+    .join('')}</ul>${link('Record a training', 'training')}</section>`;
 };
 SEND.credential = (d, v, o) => {
   const m = staff(o.id),
@@ -67,7 +72,13 @@ SEND.credential = (d, v, o) => {
   if (f.ends && (v.type !== 'cert' || P.certExpires) && (!v.ends || v.ends <= v.on)) return f.until;
   A.credential(
     o.id,
-    { type: v.type, on: v.on, ends: v.type === 'cert' && !P.certExpires ? null : v.ends || null, no: v.no.trim(), level: v.type === 'cert' ? Math.max(1, m.level) : 0 },
+    {
+      type: v.type,
+      on: v.on,
+      ends: v.type === 'cert' && !P.certExpires ? null : v.ends || null,
+      no: v.no.trim(),
+      level: v.type === 'cert' ? Math.max(1, m.level) : 0,
+    },
     me(d),
   );
   d.open.cred = false;
@@ -583,7 +594,7 @@ SEND.policy = (d, v, o) => {
 OFFICE.documents = d => {
   const c = d.centre,
     list = S.docs.filter(x => x.centre === c);
-  return `<h1>Documents</h1>${pickCentre(d)}<p class="lead">Families are asked to read each document and sign that they did. Publishing a changed document makes a new version, and families sign again.</p>
+  return `<h1>Documents</h1>${pickCentre(d)}<p class="lead">Families are asked to read each document and sign that they did. ${P.newVersion}</p>
   ${fold(
     d,
     'pub',

@@ -174,8 +174,8 @@ function drawTop() {
     '#people',
     Object.entries(P.people)
       .map(
-      ([p, x]) =>
-        `<button type="button" class="pers" data-a="be" data-p="${p}" aria-pressed="${!UI.side && UI.p === p}">${avatar(x.name, '', TONE[p])}<span><b>${esc(x.role)}</b><span>${esc(x.name)}</span></span>${S.unseen[p] && !visible().includes(p) ? `<i class="n hot" aria-label="${S.unseen[p]} new">${S.unseen[p]}</i>` : ''}</button>`,
+        ([p, x]) =>
+          `<button type="button" class="pers" data-a="be" data-p="${p}" aria-pressed="${!UI.side && UI.p === p}">${avatar(x.name, '', TONE[p])}<span><b>${esc(x.role)}</b><span>${esc(x.name)}</span></span>${S.unseen[p] && !visible().includes(p) ? `<i class="n hot" aria-label="${S.unseen[p]} new">${S.unseen[p]}</i>` : ''}</button>`,
       )
       .join(''),
   );
@@ -216,12 +216,14 @@ function drawSide() {
   );
   redraw(
     '#tries',
-    `<summary><b>Things to try</b><span>${doneN} of ${all.length} done</span>${icon('down', 18)}</summary><ul>${all.map(s => {
-    const at = storyAt(s),
-      fin = at === s.steps.length,
-      open = UI.openStory === s.id;
-    return `<li class="story ${fin ? 'fin' : ''} ${open ? 'open' : ''}"><button type="button" class="stitle" data-a="story" data-id="${s.id}" aria-expanded="${open}"><span class="tick">${fin ? icon('check', 15) : ''}</span><span>${s.title}</span><span class="cnt">${fin ? 'Done' : at ? `${at} of ${s.steps.length}` : ''}</span></button>${open ? `<ol>${s.steps.map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span class="tick">${i < at ? icon('check', 13) : i + 1}</span><div><p>${x.text}</p>${i === at ? `<button type="button" class="btn small main" data-a="step" data-id="${s.id}" data-i="${i}">Take me to ${called(x.p)}${icon('arrow', 15)}</button>` : ''}</div></li>`).join('')}</ol>${fin ? '<p class="fint">Done. Pick another, or look around.</p>' : ''}` : ''}</li>`;
-  }).join('')}</ul>`,
+    `<summary><b>Things to try</b><span>${doneN} of ${all.length} done</span>${icon('down', 18)}</summary><ul>${all
+      .map(s => {
+        const at = storyAt(s),
+          fin = at === s.steps.length,
+          open = UI.openStory === s.id;
+        return `<li class="story ${fin ? 'fin' : ''} ${open ? 'open' : ''}"><button type="button" class="stitle" data-a="story" data-id="${s.id}" aria-expanded="${open}"><span class="tick">${fin ? icon('check', 15) : ''}</span><span>${s.title}</span><span class="cnt">${fin ? 'Done' : at ? `${at} of ${s.steps.length}` : ''}</span></button>${open ? `<ol>${s.steps.map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span class="tick">${i < at ? icon('check', 13) : i + 1}</span><div><p>${x.text}</p>${i === at ? `<button type="button" class="btn small main" data-a="step" data-id="${s.id}" data-i="${i}">Take me to ${called(x.p)}${icon('arrow', 15)}</button>` : ''}</div></li>`).join('')}</ol>${fin ? '<p class="fint">Done. Pick another, or look around.</p>' : ''}` : ''}</li>`;
+      })
+      .join('')}</ul>`,
   );
   const strip = $('#strip'),
     idle = UI.side && !cur && !UI.nostrip && nextStory();
@@ -320,8 +322,10 @@ function toast(p, text, open) {
 
 /* ---------- from one province to the other ---------- */
 /* Each has a day of its own, which waits as you left it while you look at the other. The same person's same page is on the
-   screen there, at the same time of day, or later if you had been further. */
+   screen there, at the same time of day, or later if you had been further. Who opened nothing there comes back to the page
+   they left. */
 let waiting = {};
+const stayed = d => d.came?.route === d.route && d.came.web === d.ui.web;
 function travel(id) {
   if (id === P.id) return;
   const was = { S, EV, devs, story: UI.openStory },
@@ -339,7 +343,7 @@ function travel(id) {
   UI.arrived = false;
   UI.toasts = [];
   if (!P.people[UI.p]) UI.p = 'director';
-  for (const p of visible()) if (was.devs[p]) samePage(p, was.devs[p]);
+  for (const p of visible()) if (was.devs[p] && !stayed(was.devs[p])) samePage(p, was.devs[p]);
 }
 /* A page about one child, invoice or incident gives way to the list it is in, and one only the other province has too. */
 function samePage(p, { route, ui }) {
@@ -348,6 +352,7 @@ function samePage(p, { route, ui }) {
   if (d.route.page !== route.page) d.route = route.app ? { page: route.page, app: route.app } : { page: list(route) };
   if (ui.web && d.ui.web?.page !== ui.web.page) d.ui.web = { page: list(ui.web) };
   if (ui.who) d.ui.who ||= P.who;
+  d.came = { route: d.route, web: d.ui.web };
   d.top = 1;
 }
 
@@ -654,9 +659,11 @@ function remember() {
     }
   arriving = false;
 }
-/* An address without a province is Alberta's, as every one was before Ontario had a centre here. */
+/* With nothing in the address it is the centre the home page shows first: Alberta's to a visitor whose device keeps Alberta's
+   time, otherwise Ontario's. An address without a province is Alberta's, as every one was before Ontario had a centre here. */
 const addressed = () => {
   const [id, ...rest] = location.hash.slice(1).split('-');
+  if (!id) return [Intl.DateTimeFormat().resolvedOptions().timeZone === 'America/Edmonton' ? 'alberta' : 'ontario'];
   return ['ontario', 'alberta'].includes(id) ? [id, ...rest] : ['alberta', id, ...rest];
 };
 function fromHash() {

@@ -274,7 +274,12 @@ Object.assign(A, {
   occurrenceStep(id, key, step, by) {
     const o = occOf(id);
     o.steps[key] = { ...step, by };
-    audit(by, `${OCC_STEPS[key].done}: ${occName(o)}`, [`Done: ${D.at(step.at)}`, step.ref && `Reference: ${step.ref}`, step.note && `Note: ${step.note}`], o.centre);
+    audit(
+      by,
+      `${OCC_STEPS[key].done}: ${occName(o)}`,
+      [`Done: ${D.at(step.at)}`, step.ref && `Reference: ${step.ref}`, step.note && `Note: ${step.note}`],
+      o.centre,
+    );
   },
   occurrenceUpdate(id, update, by) {
     const o = occOf(id);
@@ -433,7 +438,9 @@ OFFICE.hazard = d => {
         : `<section class="card"><p class="muted">It goes to the families of every child enrolled at ${esc(centre)} as an announcement, by email and on their page. Change it as you need.</p>${form(d, 'tellhazard', { h: h.id }, x => x.area('text', 'Message to the families', hazardLetter(h), 9), 'Send to the families')}</section>`
   }</section>
   <h2>What happened next</h2>${h.next.length ? `<ol class="cards">${h.next.map(s => `<li class="card"><p><b>${s.what}</b>, ${D.at(s.at)}, by ${esc(s.by)}.</p>${s.note ? `<p>${nl(s.note)}</p>` : ''}</li>`).join('')}</ol>` : empty('Nothing yet.')}${
-    h.removed ? '' : `<section class="card">${form(d, 'hazardnext', { h: h.id }, x => x.area('note', 'What was done'), 'Add the update', btn('Mark it removed', 'unhazard', { h: h.id }))}</section>`
+    h.removed
+      ? ''
+      : `<section class="card">${form(d, 'hazardnext', { h: h.id }, x => x.area('note', 'What was done'), 'Add the update', btn('Mark it removed', 'unhazard', { h: h.id }))}</section>`
   }`;
 };
 /* The first draft of what the families are told. */
@@ -503,7 +510,10 @@ Object.assign(FOUND, {
     lines: staffOf(c)
       .map(m => [m, toTrain(m)])
       .filter(([, left]) => left.length)
-      .map(([m, left]) => `${link(esc(m.name), 'staffer', { id: m.id })}: ${left.length} ${left.length === 1 ? 'policy' : 'policies'} to do: ${left.map(esc).join(', ')}.`),
+      .map(
+        ([m, left]) =>
+          `${link(esc(m.name), 'staffer', { id: m.id })}: ${left.length} ${left.length === 1 ? 'policy' : 'policies'} to do: ${left.map(esc).join(', ')}.`,
+      ),
     good: 'Everyone is trained on every policy.',
     foot: `As of today, whatever the period (${ONT_REG}, s. 58(1.1)). ${link('Record a training', 'training')}`,
   }),

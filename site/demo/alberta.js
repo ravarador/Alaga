@@ -147,6 +147,7 @@ PLACES.alberta = {
 
   /* ---------- the words that are Alberta's ---------- */
   kinds: { supervisor: 'Program supervisor', employee: 'Employee', other: 'Other staff, such as a cook' },
+  newVersion: 'Publishing a changed document makes a new version, and families sign again.',
   goals: ['Well-being', 'Play and playfulness', 'Communication and literacies', 'Diversity and social responsibility'],
   goalWords: { shows: 'Flight goals it shows (optional)', supports: 'Flight goals it supports (optional)', needed: '' },
   portfolio: first => `What the educators saw ${first} do. Some show goals of "Flight: Alberta's Early Learning and Care Framework".`,
@@ -161,7 +162,7 @@ PLACES.alberta = {
   ],
   emergencyRecords: true, // on the classroom tablet too
   zone: 'Alberta time',
-  // Alberta has no day by which an immunization record is to be renewed (src/Alaga.Web/Immunization/ImmunizationRules.cs)
+  // Alberta has no day by which an immunization record is to be renewed (src/Alaga.Web/Children/Immunizations.cs)
   immunization: k => (k.immun.got ? `Record received ${D.date(k.immun.got)}` : 'No record received yet'),
 
   /* ---------- the people you can be ---------- */
@@ -237,7 +238,8 @@ PLACES.alberta = {
     educator:
       'Caleb works in the Foxes room. The tablet stays in the classroom, and each person unlocks it with their own PIN. In a browser he sees only Rooms, Children, Observations and Planner.',
     parent: "Sara is Poppy's mother. She sees Poppy only: the day as it happens, messages, documents, invoices and emails.",
-    owner: 'Marisol owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
+    owner:
+      'Marisol owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
     regional: 'Devon looks after two of the three centres. Same pages as a director, for both centres, without billing or the organisation page.',
     billing: "Owen sends the invoices for all three centres. He never sees children's profiles, photos, messages or health notes.",
     family:
@@ -245,7 +247,15 @@ PLACES.alberta = {
     together: "Priya's office, Caleb's tablet and Sara's phone share one day. Change something on one and watch the others.",
   },
   /* What the new family types: the child, and the second person on the enrollment forms. */
-  asks: { first: 'Milo', last: 'Moreau', months: 20, notes: 'Milo naps once a day, after lunch.', second: 'Louis Moreau', rel: 'Grandfather', phones: ['403-555-0477', '403-555-0478'] },
+  asks: {
+    first: 'Milo',
+    last: 'Moreau',
+    months: 20,
+    notes: 'Milo naps once a day, after lunch.',
+    second: 'Louis Moreau',
+    rel: 'Grandfather',
+    phones: ['403-555-0477', '403-555-0478'],
+  },
   /* The day off in "Things to try": who asks for it, and who can take the shift. */
   gap: { away: 'mehdi', note: 'Moving house', spare: 'sophie', from: 'cubs', to: 'owls', s: '08:30', e: '17:00' },
   tasks: () => [
@@ -313,7 +323,8 @@ PLACES.alberta = {
       check = { hannah: 25 }[m.id] ?? 240 + ((m.name.length * 53) % 600),
       fresh = m.id === 'sophie';
     if (m.level) m.creds.push({ id: id('c'), type: 'cert', on: addDays(m.since, -130), ends: null, no: paper });
-    if (!fresh) m.creds.push({ id: id('c'), type: 'aid', on: addMonths(back(-aid), -36), ends: back(-aid), no: `DEMO-FA-${4000 + m.creds.length + m.name.length * 7}` });
+    if (!fresh)
+      m.creds.push({ id: id('c'), type: 'aid', on: addMonths(back(-aid), -36), ends: back(-aid), no: `DEMO-FA-${4000 + m.creds.length + m.name.length * 7}` });
     m.creds.push({
       id: id('c'),
       type: 'check',
@@ -338,7 +349,13 @@ PLACES.alberta = {
       severe: true,
       todo: 'Anaphylactic. EpiPen in the red bag by the Foxes door; call 911, then her mother.',
     });
-    K.k17.health.push({ id: id('h'), kind: 'Medical condition', what: 'Asthma', severe: false, todo: 'Blue inhaler in his cubby, two puffs if he is wheezing.' });
+    K.k17.health.push({
+      id: id('h'),
+      kind: 'Medical condition',
+      what: 'Asthma',
+      severe: false,
+      todo: 'Blue inhaler in his cubby, two puffs if he is wheezing.',
+    });
     K.k41.health.push({ id: id('h'), kind: 'Allergy', what: 'Milk', severe: false, todo: 'Oat milk with his name on it, in the kitchen fridge.' });
     K.k60.health.push({ id: id('h'), kind: 'Dietary need', what: 'Halal', severe: false, todo: 'The kitchen sends a separate plate when there is meat.' });
     K.k7.contacts.push({
@@ -441,7 +458,11 @@ PLACES.alberta = {
   },
   /* What people do by themselves today, besides coming and going. */
   today(add) {
-    add(485, 'message', { kid: 'k4', from: 'Sara Lindgren', text: 'Poppy slept badly last night, so she may be tired early. Could she nap a bit sooner today?' });
+    add(485, 'message', {
+      kid: 'k4',
+      from: 'Sara Lindgren',
+      text: 'Poppy slept badly last night, so she may be tired early. Could she nap a bit sooner today?',
+    });
     add(571, 'message', { kid: 'k6', from: 'Ritu Bhatt', text: "Anika's new EpiPen is in her bag. The old one runs out this month." });
     add(577, 'reply', { kid: 'k6', by: 'Hannah Weiss', text: 'Thank you. The new one is in the red bag by the door now, and the old one is in her backpack.' });
     add(641, 'photo', { kids: ['k4', 'k7'], img: 'yard', text: 'Looking for birds in the yard', by: 'Caleb Ross' });
@@ -591,6 +612,9 @@ PLACES.alberta = {
 
   mayRest: g => g.rest > 0,
   restMax: 240, // minutes
+  restHint:
+    'During the rest period the room may run at its rest ratio, while the children are lying down. The classroom tablet goes back to the full ratio once a nap ends.',
+  napHint: 'While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one.',
   ratio: g => `1:${g.n}`,
   qualify: g => `1 of ${g.of} staff`,
   roomRules: d =>
@@ -698,7 +722,11 @@ PLACES.alberta = {
       add(
         'check',
         c.ends < t ? 'over' : c.ends <= soon ? 'soon' : '',
-        c.ends < t ? `A new check was due by ${D.date(c.ends)}.` : c.ends <= soon ? `A new check is due by ${D.date(c.ends)}.` : `Good until ${D.date(c.ends)}.`,
+        c.ends < t
+          ? `A new check was due by ${D.date(c.ends)}.`
+          : c.ends <= soon
+            ? `A new check is due by ${D.date(c.ends)}.`
+            : `Good until ${D.date(c.ends)}.`,
         c.ends,
       );
     return out;
@@ -855,7 +883,8 @@ const ALTA_STEPS = {
 function altaSafety(S, { day, id, at, last }) {
   const ym = monthOf(day),
     leads = { cal: 'Priya Nair', air: 'Grace Okafor', coc: 'Marion Tessier' },
-    drill = (c, d, secs, kids, staff) => S.drills.push({ id: id('l'), centre: c, kind: 'Fire drill', at: at(d, 620), secs, kids, staff, note: '', by: leads[c] });
+    drill = (c, d, secs, kids, staff) =>
+      S.drills.push({ id: id('l'), centre: c, kind: 'Fire drill', at: at(d, 620), secs, kids, staff, note: '', by: leads[c] });
   for (let i = 6; i >= 1; i--)
     for (const c of Object.keys(ALTA_CENTRES))
       drill(c, firstOpen(monthOf(addMonths(ym + '-01', -i)) + '-10'), 185 + i * 5, c === 'cal' ? 19 : 12, c === 'cal' ? 7 : 5);

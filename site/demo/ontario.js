@@ -3,13 +3,37 @@
 const ONT_REG = 'O. Reg. 137/15';
 /* Ontario's age groups, in months: O. Reg. 137/15, s. 8 and Schedule 1. `staff` for `n` children, `rest` children for each
    staff member while the ratio is reduced (0 where it never is), at most `max` in a group. PublicDemoTests compares them with
-   the app's (src/Alaga.Ratios/OntarioRules.cs), which says where each was read and what is still UNVERIFIED. */
+   the app's (src/Alaga.Data/Rules/OntarioRules.cs), which says where each was read and what is still UNVERIFIED. */
 const ONT_GROUPS = {
   inf: { name: 'Infant', a: 'an infant group', who: 'infants', from: 0, to: 18, staff: 3, n: 10, rest: 0, max: 10, of: '1 of 3', naps: false },
   tod: { name: 'Toddler', a: 'a toddler group', who: 'toddlers', from: 18, to: 30, staff: 1, n: 5, rest: 8, max: 15, of: '1 of 3', naps: true },
   pre: { name: 'Preschool', a: 'a preschool group', who: 'preschool children', from: 30, to: 72, staff: 1, n: 8, rest: 12, max: 24, of: '2 of 3', naps: true },
-  kin: { name: 'Kindergarten', a: 'a kindergarten group', who: 'kindergarten children', from: 44, to: 84, staff: 1, n: 13, rest: 20, max: 26, of: '1 of 2', naps: false },
-  sch: { name: 'Primary/junior school age', a: 'a primary/junior school age group', who: 'school-age children', from: 68, to: 156, staff: 1, n: 15, rest: 23, max: 30, of: '1 of 2', naps: false },
+  kin: {
+    name: 'Kindergarten',
+    a: 'a kindergarten group',
+    who: 'kindergarten children',
+    from: 44,
+    to: 84,
+    staff: 1,
+    n: 13,
+    rest: 20,
+    max: 26,
+    of: '1 of 2',
+    naps: false,
+  },
+  sch: {
+    name: 'Primary/junior school age',
+    a: 'a primary/junior school age group',
+    who: 'school-age children',
+    from: 68,
+    to: 156,
+    staff: 1,
+    n: 15,
+    rest: 23,
+    max: 30,
+    of: '1 of 2',
+    naps: false,
+  },
 };
 /* The public holidays the centres close for, a weekend's on the next weekday that isn't one. PublicDemoTests compares them
    with the app's (src/Alaga.Web/CentreCalendars/HolidayList.cs). */
@@ -151,7 +175,8 @@ function ontGuard(r, kids, counting, t) {
     });
     if (window && !g.rest) msgs.push({ text: `${cap(g.a)} never runs at a reduced ratio.`, src: `${ONT_REG}, s. 8(1) and (4).` });
   }
-  if (kids.length > g.max) msgs.push({ bad: true, text: `${r.name} has ${children}; ${g.a} may have at most ${g.max}.`, src: `${ONT_REG}, s. 8(1) and Schedule 1.` });
+  if (kids.length > g.max)
+    msgs.push({ bad: true, text: `${r.name} has ${children}; ${g.a} may have at most ${g.max}.`, src: `${ONT_REG}, s. 8(1) and Schedule 1.` });
   return { g, until, needed, needs, most: Math.min(g.max, r.cap, Math.floor((Math.max(1, counting) * n) / staff)), msgs };
 }
 /* S. 8(6): two adults in the building from 6 children who aren't in an infant group, or from 4 infants. */
@@ -235,8 +260,14 @@ PLACES.ontario = {
   documents: ['Parent handbook', 'Program statement'],
   pages: {
     'Program statement': [
-      ['How children learn here', 'Children learn through play, with other children and with adults who listen to them. We follow "How does learning happen?", Ontario\'s guide for the early years.'],
-      ['Belonging and well-being', 'Each room keeps the same educators through the year. Children go outside every day, rest when they need to and eat together.'],
+      [
+        'How children learn here',
+        'Children learn through play, with other children and with adults who listen to them. We follow "How does learning happen?", Ontario\'s guide for the early years.',
+      ],
+      [
+        'Belonging and well-being',
+        'Each room keeps the same educators through the year. Children go outside every day, rest when they need to and eat together.',
+      ],
       ['Families', 'You see what your child did the same day. Tell us what your child loves at home, and we bring it into the room.'],
       ['What we never do', 'We never shame a child, leave a child alone as a punishment, or use food, sleep or the washroom as a reward or a punishment.'],
     ],
@@ -245,6 +276,7 @@ PLACES.ontario = {
   emergencyRecords: false,
   zone: 'Eastern time',
   policyHint: `Ontario requires a written policy that explains how you decide the order of offers from your waitlist, and lets families see their child's place while keeping everyone's details private (${ONT_REG}, s. 75.1(2)). `,
+  newVersion: 'Publishing a changed handbook or program statement makes a new version, and families sign again.',
   menuHint: `Ontario asks for the menus of this week and the next on the wall, with each substitution noted on every copy (${ONT_REG}, s. 43(1)).`,
   hoursHint: 'Reduced ratios at arrival and departure follow them',
   drillLog: `Records of fire drills and of fire alarm and equipment tests are to be kept at least 12 months (${ONT_REG}, s. 68(1)(e)). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record.`,
@@ -327,13 +359,22 @@ PLACES.ontario = {
     educator:
       'Liam works in the Busy Bees room. The tablet stays in the classroom, and each person unlocks it with their own PIN. In a browser he sees only Rooms, Children, Observations and Planner.',
     parent: "Ana is Maya's mother. She sees Maya only: the day as it happens, messages, documents and emails.",
-    owner: 'Colette owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
+    owner:
+      'Colette owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
     regional: 'Tobias looks after two of the three centres. Same pages as a director, for both centres, without billing or the organisation page.',
     family:
       "Meera isn't a customer yet and has no account. She fills in the centre's inquiry form, and everything after that reaches her by email. In the app she chooses a password once she accepts a place; the demo skips that.",
     together: "Grace's office, Liam's tablet and Ana's phone share one day. Change something on one and watch the others.",
   },
-  asks: { first: 'Kiran', last: 'Rao', months: 20, notes: 'Kiran naps once a day, after lunch.', second: 'Sunil Rao', rel: 'Grandfather', phones: ['416-555-0477', '416-555-0478'] },
+  asks: {
+    first: 'Kiran',
+    last: 'Rao',
+    months: 20,
+    notes: 'Kiran naps once a day, after lunch.',
+    second: 'Sunil Rao',
+    rel: 'Grandfather',
+    phones: ['416-555-0477', '416-555-0478'],
+  },
   gap: { away: 'jordan', note: 'Moving day', spare: 'marek', from: 'explorers', to: 'tiny', s: '08:30', e: '16:30' },
   tasks: () => [
     TASKS.lunch(),
@@ -392,13 +433,16 @@ PLACES.ontario = {
     // what is on file about someone on the staff
     const back = n => addDays(day, -n),
       n = m.name.length,
-      file = (type, on, no, ends = null) => m.creds.push({ id: id('c'), type, on, ends, no }),
+      file = (type, on, no, ends = null) => {
+        const own = id('c');
+        m.creds.push({ id: own, type, on, ends, no: no.replace('#', own.slice(1)) });
+      },
       registered = back(40 + ((n * 23) % 280)),
       check = addDays(m.since, -12),
       aid = { liam: 20, jordan: -10 }[m.id] ?? 150 + ((n * 37) % 600);
     if (m.level) file('cert', registered, paper, addMonths(registered, 12));
-    if (m.kind === 'supervisor' || m.kind === 'employee') file('aid', addMonths(back(-aid), -36), `FA-DEMO-${2000 + n * 7}`, back(-aid));
-    file('check', check, `VSC-DEMO-${3000 + n * 11}`);
+    if (m.kind === 'supervisor' || m.kind === 'employee') file('aid', addMonths(back(-aid), -36), 'FA-DEMO-#', back(-aid));
+    file('check', check, 'VSC-DEMO-#');
     // A declaration each year after the check. Keisha's next one is due soon.
     let signed = null;
     for (let d = addMonths(check, 12); d <= day; d = addMonths(d, 12)) signed = d;
@@ -422,7 +466,13 @@ PLACES.ontario = {
       severe: true,
       todo: 'Two EpiPen Jr in the red bag on the Busy Bees coat hook. Give one, call 911, then her mother.',
     });
-    K.k21.health.push({ id: id('h'), kind: 'Medical condition', what: 'Asthma', severe: false, todo: 'Blue inhaler and spacer in his cubby, two puffs if he is wheezing.' });
+    K.k21.health.push({
+      id: id('h'),
+      kind: 'Medical condition',
+      what: 'Asthma',
+      severe: false,
+      todo: 'Blue inhaler and spacer in his cubby, two puffs if he is wheezing.',
+    });
     K.k48.health.push({ id: id('h'), kind: 'Allergy', what: 'Penicillin', severe: false, todo: 'Tell anyone who treats him.' });
     K.k61.health.push({ id: id('h'), kind: 'Dietary need', what: 'Vegetarian', severe: false, todo: 'The kitchen sends a plate with her name on it.' });
     K.k14.contacts.push({
@@ -573,7 +623,11 @@ PLACES.ontario = {
   },
   /* What people do by themselves today, besides coming and going. */
   today(add) {
-    add(485, 'message', { kid: 'k11', from: 'Ana Santos', text: 'My mother is picking Maya up today, at about 4:30. Is there anything we should bring back tomorrow?' });
+    add(485, 'message', {
+      kid: 'k11',
+      from: 'Ana Santos',
+      text: 'My mother is picking Maya up today, at about 4:30. Is there anything we should bring back tomorrow?',
+    });
     add(566, 'message', { kid: 'k17', from: 'Nadia Haddad', text: 'Amir has new indoor shoes. They have a red star on the heel.' });
     add(573, 'reply', { kid: 'k17', by: 'Keisha Rowe', text: 'Found them, thank you. They are in his cubby with his name on them.' });
     add(641, 'photo', { kids: ['k11', 'k13'], img: 'blocks', text: 'The tallest tower this week', by: 'Liam Fraser' });
@@ -595,7 +649,10 @@ PLACES.ontario = {
     if (adults.some(m => m.kind === 'supervisor')) msgs.push({ text: "The supervisor doesn't count toward the ratio right now.", src: `${ONT_REG}, s. 8(5).` });
     if (students)
       msgs.push({
-        text: students === 1 ? "1 student who isn't an employee doesn't count toward the ratio." : `${students} students who aren't employees don't count toward the ratio.`,
+        text:
+          students === 1
+            ? "1 student who isn't an employee doesn't count toward the ratio."
+            : `${students} students who aren't employees don't count toward the ratio.`,
         src: `${ONT_REG}, s. 11.`,
       });
     if (kids.length && students && students === adults.length)
@@ -639,6 +696,8 @@ PLACES.ontario = {
 
   mayRest: g => g.naps,
   restMax: 120, // minutes
+  restHint: 'During the rest period, a toddler or preschool room may run at a reduced ratio.',
+  napHint: `While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (${ONT_REG}, s. 33.1).`,
   ratio: g => `${g.staff}:${g.n}`,
   qualify: g => `${g.of} staff`,
   roomRules: () => '',
@@ -655,21 +714,28 @@ PLACES.ontario = {
     return `At ${D.time(first.t)}: ${P.tooFew(ontAdults(byRoom(first.t)), first.kids, `${here} scheduled`)} ${ONT_REG}, s. 8(6).`;
   },
   duty: () => [],
-  scheduleNote: `Each hour shows the most children expected from their usual weeks, then the fewest staff scheduled who count toward the ratio (${ONT_REG}, s. 8 and Schedule 1). A break isn't placed in the day, so plan cover for it.`,
+  scheduleNote: `Each hour shows the most children expected from their usual weeks, and the fewest staff scheduled who count toward the ratio (${ONT_REG}, s. 8 and Schedule 1). A break isn't placed in the day, so plan cover for it.`,
 
   /* ---------- staff records: src/Alaga.Web/Staff/StaffCredentials.cs ---------- */
   credStates(m) {
     const t = S.day,
       out = [],
       add = (type, text, alert = '', ends = null) => out.push({ type, alert, text, ends, latest: cred(m, type) }),
-      dated = (type, due, over, soon, fine) => add(type, due < t ? over : due <= addDays(t, 30) ? soon : fine, due < t ? 'over' : due <= addDays(t, 30) ? 'soon' : '', due),
+      dated = (type, due, over, soon, fine) =>
+        add(type, due < t ? over : due <= addDays(t, 30) ? soon : fine, due < t ? 'over' : due <= addDays(t, 30) ? 'soon' : '', due),
       reg = cred(m, 'cert'),
       aid = cred(m, 'aid'),
       check = cred(m, 'check'),
       signed = cred(m, 'decl');
     if (reg) {
       const on = D.date(reg.ends);
-      dated('cert', reg.ends, `Renewal was due ${on}: check the College's public register before counting them as qualified.`, `Renewal due ${on}.`, `Registered; renewal due ${on}.`);
+      dated(
+        'cert',
+        reg.ends,
+        `Renewal was due ${on}: check the College's public register before counting them as qualified.`,
+        `Renewal due ${on}.`,
+        `Registered; renewal due ${on}.`,
+      );
     } else add('cert', 'Not needed: not recorded as a registered early childhood educator.');
     if (m.kind === 'supervisor' || m.kind === 'employee') {
       const on = D.date(aid.ends);
@@ -682,7 +748,13 @@ PLACES.ontario = {
       since = counts ? signed.on : check.on,
       next = addDays(addMonths(since, 12), 15),
       on = D.date(next);
-    dated('check', renew, `A new check was due by ${by} (${ONT_REG}, s. 62(1)(a)).`, `A new check is due by ${by}.`, `Dated ${D.date(check.on)}; a new check is due by ${by}.`);
+    dated(
+      'check',
+      renew,
+      `A new check was due by ${by} (${ONT_REG}, s. 62(1)(a)).`,
+      `A new check is due by ${by}.`,
+      `Dated ${D.date(check.on)}; a new check is due by ${by}.`,
+    );
     if (next >= renew) add('decl', `Not needed before the new check, due by ${by}: none is needed in a year with a check (s. 62(1)(b)).`);
     else
       dated(
@@ -784,12 +856,28 @@ function ontSafety(S, { day, id, at, last }) {
   const ym = monthOf(day),
     leads = { mst: 'Grace Mensah', lak: 'Helene Roy', hil: 'Omar Siddique' },
     drill = (c, kind, on, secs, note = '') =>
-      S.drills.push({ id: id('l'), centre: c, kind, at: on, secs, kids: secs ? { mst: 14, lak: 11, hil: 10 }[c] : null, staff: secs ? 5 : null, note, by: leads[c] });
+      S.drills.push({
+        id: id('l'),
+        centre: c,
+        kind,
+        at: on,
+        secs,
+        kids: secs ? { mst: 14, lak: 11, hil: 10 }[c] : null,
+        staff: secs ? 5 : null,
+        note,
+        by: leads[c],
+      });
   for (const c of Object.keys(ONT_CENTRES)) {
     // a fire drill every month; Main Street missed the last one
     for (let i = 6; i >= (c === 'mst' ? 2 : 1); i--) drill(c, 'Fire drill', at(firstOpen(monthOf(addMonths(ym + '-01', -i)) + '-10'), 615), 150 + i * 7);
     if (c !== 'mst' && +day.slice(8) > 12) drill(c, 'Fire drill', at(firstOpen(ym + '-08'), 615), 158);
-    drill(c, 'Fire alarm system test', at(firstOpen(monthOf(addMonths(ym + '-01', -2)) + '-03'), 960), null, 'Yearly inspection by the alarm company; all devices sounded.');
+    drill(
+      c,
+      'Fire alarm system test',
+      at(firstOpen(monthOf(addMonths(ym + '-01', -2)) + '-03'), 960),
+      null,
+      'Yearly inspection by the alarm company; all devices sounded.',
+    );
     if (day > '2027-02-10') drill(c, 'Missing child drill', at(openDay(addDays(day, -25), -1), 640), 264, 'The child was "found" in the coat room.');
   }
 
@@ -806,15 +894,17 @@ function ontSafety(S, { day, id, at, last }) {
       by: 'Grace Mensah',
       started: aware + 17,
       steps: {},
-      notices: notice ? [{ summary: notice[0], action: did, by: 'Grace Mensah', at: notice[1] }] : [],
+      notices: notice ? [{ summary: notice[0], action: notice[1], by: 'Grace Mensah', at: notice[2] }] : [],
       updates: [],
     };
     for (const [key, when, ref = ''] of steps) o.steps[key] = { at: when, ref, note: '', by: 'Grace Mensah' };
     S.occ.unshift(o);
   };
-  const flood = at(firstOpen(addDays(day, -118)), 460),
-    gate = at(firstOpen(addDays(day, -47)), 620),
-    dayAfter = (when, mins) => at(openDay(dayOf(when), 1), mins);
+  // Both happened on a day whose next day the centre was open too.
+  const openPair = d => (isOpen(d) && isOpen(addDays(d, 1)) ? d : openPair(addDays(d, 1))),
+    flood = at(openPair(addDays(day, -118)), 460),
+    gate = at(openPair(addDays(day, -47)), 620),
+    dayAfter = (when, mins) => at(addDays(dayOf(when), 1), mins);
   occurrence(
     5,
     'Flood',
@@ -827,7 +917,11 @@ function ontSafety(S, { day, id, at, last }) {
       ['report', dayAfter(flood, 580), 'DEMO-SO-0977'],
       ['post', dayAfter(flood, 760)],
     ],
-    ['A pipe burst in the infant room before opening. The room was closed for the day and the infants were cared for in another room until picked up.', dayAfter(flood, 700)],
+    [
+      'A pipe burst in the infant room before opening. The room was closed for the day and the infants were cared for in another room until picked up.',
+      'The water was turned off, the room closed for the day, and the plumber called; families of the infants were phoned to pick up early.',
+      dayAfter(flood, 700),
+    ],
   );
   occurrence(
     4,
@@ -841,7 +935,11 @@ function ontSafety(S, { day, id, at, last }) {
       ['report', gate + 180, 'DEMO-SO-1042'],
       ['post', dayAfter(gate, 495)],
     ],
-    ['A toddler left the outdoor play space through a gate that had not latched and was found next to the fence within two minutes, unhurt.', gate + 300],
+    [
+      'A toddler left the outdoor play space through a gate that had not latched and was found next to the fence within two minutes, unhurt.',
+      'The child was brought inside and checked over; the parents were called; a staff member kept the gate closed for the rest of the day.', // names nobody
+      gate + 300,
+    ],
   );
   // The one that is still open: the ministry is to have the report within 24 hours of the supervisor becoming aware.
   occurrence(
@@ -849,13 +947,27 @@ function ontSafety(S, { day, id, at, last }) {
     'Outbreak',
     at(last, 1015),
     at(day, 400),
-    "The public health unit emailed at the end of the day: after three children in Little Explorers were ill in two days, it has declared an outbreak of a stomach illness. The email was read this morning.",
+    'The public health unit emailed at the end of the day: after three children in Little Explorers were ill in two days, it has declared an outbreak of a stomach illness. The email was read this morning.',
     'Little Explorers stays apart from the other rooms. Its toys, tables and door handles are cleaned twice a day, and everyone washes their hands at the door.',
     [['tell', at(day, 415)]],
   );
 
   const hazard = (where, what, did, found, common, removed) =>
-    S.hazards.push({ id: id('y'), centre: 'mst', where, what, did, found: dayOf(found), common, by: 'Grace Mensah', at: found, told: null, removed: null, next: [], ...removed });
+    S.hazards.push({
+      id: id('y'),
+      centre: 'mst',
+      where,
+      what,
+      did,
+      found: dayOf(found),
+      common,
+      by: 'Grace Mensah',
+      at: found,
+      told: null,
+      removed: null,
+      next: [],
+      ...removed,
+    });
   hazard(
     'Outdoor play space, north gate',
     "The gate's latch doesn't always close on its own.",

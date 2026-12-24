@@ -216,7 +216,7 @@ OFFICE.rooms = d => {
           ...(edit ? [btn('Change', 'editroom', { id: r.id }, 'small')] : []),
         ]) +
         (edit && d.ui.edit === r.id
-          ? `<tr class="editing"><td colspan="6">${form(d, 'room', { id: r.id }, x => `<div class="cols">${x.text('cap', 'Licensed capacity', r.cap, { mode: 'numeric' })}${!P.mayRest(g) ? '' : x.text('rest', 'Rest period starts (optional)', r.rest ? hhmm(r.rest[0]) : '', { type: 'time' }) + x.text('len', 'Rest period lasts (minutes)', r.rest ? r.rest[1] : '', { mode: 'numeric' })}${x.text('check', 'Check each sleeping child every (minutes)', r.check || '', { mode: 'numeric' })}</div>`, 'Save the room', btn('Cancel', 'editroom', {}))}</td></tr>`
+          ? `<tr class="editing"><td colspan="6">${form(d, 'room', { id: r.id }, x => `<div class="cols">${x.text('cap', 'Licensed capacity', r.cap, { mode: 'numeric' })}${!P.mayRest(g) ? '' : x.text('rest', 'Rest period starts (optional)', r.rest ? hhmm(r.rest[0]) : '', { type: 'time' }) + x.text('len', 'Rest period lasts (minutes)', r.rest ? r.rest[1] : '', { mode: 'numeric' })}${x.text('check', 'Check each sleeping child every (minutes)', r.check || '', { mode: 'numeric' })}</div><p class="muted">${P.mayRest(g) ? `${P.restHint} ` : ''}${P.napHint}</p>`, 'Save the room', btn('Cancel', 'editroom', {}))}</td></tr>`
           : '')
       );
     }),
@@ -486,11 +486,13 @@ OFFICE.observations = d => {
   const none = ks.filter(k => !list.some(o => o.kids.includes(k.id)));
   return `<h1>Observations</h1>${pickCentre(d)}${pick}<h2>${esc(r.name)}, ${D.month(m)}</h2><p class="steps">${btn(icon('back', 16) + D.month(prev), 'month', { m: prev }, 'small')}${m < monthOf(S.day) ? btn(D.month(nx) + icon('next', 16), 'month', { m: nx }, 'small') : ''}</p>
   <p>${n1(list.length, 'observation')} of ${n1(ks.length, 'child', 'children')} in ${esc(r.name)}.</p>
-  <ul class="goals">${P.goals.map(g => {
-    const n = list.filter(o => o.goals.includes(g)).length,
-      mx = Math.max(1, ...P.goals.map(q => list.filter(o => o.goals.includes(q)).length));
-    return `<li><span>${g}</span><span class="bar wide"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></li>`;
-  }).join('')}</ul>
+  <ul class="goals">${P.goals
+    .map(g => {
+      const n = list.filter(o => o.goals.includes(g)).length,
+        mx = Math.max(1, ...P.goals.map(q => list.filter(o => o.goals.includes(q)).length));
+      return `<li><span>${g}</span><span class="bar wide"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></li>`;
+    })
+    .join('')}</ul>
   <h2>Children</h2>${none.length ? `<p class="muted">No observation yet: ${esc(listOf(none.map(k => k.name)))}.</p>` : ''}<ul class="rows">${ks.map(k => `<li>${link(esc(k.name), 'child', { id: k.id })}<span>${n1(list.filter(o => o.kids.includes(k.id)).length, 'observation')}</span></li>`).join('')}</ul>`;
 };
 ACT.month = (d, o) => {

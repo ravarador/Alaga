@@ -309,6 +309,7 @@ PLACES.alberta = {
 
   /* ---------- the words that are Alberta's ---------- */
   kinds: { supervisor: 'Program supervisor', employee: 'Employee', other: 'Other staff, such as a cook' },
+  newVersion: 'Publishing a changed document makes a new version, and families sign again.',
   goals: ['Well-being', 'Play and playfulness', 'Communication and literacies', 'Diversity and social responsibility'],
   goalWords: { shows: 'Flight goals it shows (optional)', supports: 'Flight goals it supports (optional)', needed: '' },
   portfolio: first => `What the educators saw ${first} do. Some show goals of "Flight: Alberta's Early Learning and Care Framework".`,
@@ -323,7 +324,7 @@ PLACES.alberta = {
   ],
   emergencyRecords: true, // on the classroom tablet too
   zone: 'Alberta time',
-  // Alberta has no day by which an immunization record is to be renewed (src/Alaga.Web/Immunization/ImmunizationRules.cs)
+  // Alberta has no day by which an immunization record is to be renewed (src/Alaga.Web/Children/Immunizations.cs)
   immunization: k => (k.immun.got ? `Record received ${D.date(k.immun.got)}` : 'No record received yet'),
 
   /* ---------- the people you can be ---------- */
@@ -399,7 +400,8 @@ PLACES.alberta = {
     educator:
       'Caleb works in the Foxes room. The tablet stays in the classroom, and each person unlocks it with their own PIN. In a browser he sees only Rooms, Children, Observations and Planner.',
     parent: "Sara is Poppy's mother. She sees Poppy only: the day as it happens, messages, documents, invoices and emails.",
-    owner: 'Marisol owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
+    owner:
+      'Marisol owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
     regional: 'Devon looks after two of the three centres. Same pages as a director, for both centres, without billing or the organisation page.',
     billing: "Owen sends the invoices for all three centres. He never sees children's profiles, photos, messages or health notes.",
     family:
@@ -407,7 +409,15 @@ PLACES.alberta = {
     together: "Priya's office, Caleb's tablet and Sara's phone share one day. Change something on one and watch the others.",
   },
   /* What the new family types: the child, and the second person on the enrollment forms. */
-  asks: { first: 'Milo', last: 'Moreau', months: 20, notes: 'Milo naps once a day, after lunch.', second: 'Louis Moreau', rel: 'Grandfather', phones: ['403-555-0477', '403-555-0478'] },
+  asks: {
+    first: 'Milo',
+    last: 'Moreau',
+    months: 20,
+    notes: 'Milo naps once a day, after lunch.',
+    second: 'Louis Moreau',
+    rel: 'Grandfather',
+    phones: ['403-555-0477', '403-555-0478'],
+  },
   /* The day off in "Things to try": who asks for it, and who can take the shift. */
   gap: { away: 'mehdi', note: 'Moving house', spare: 'sophie', from: 'cubs', to: 'owls', s: '08:30', e: '17:00' },
   tasks: () => [
@@ -475,7 +485,8 @@ PLACES.alberta = {
       check = { hannah: 25 }[m.id] ?? 240 + ((m.name.length * 53) % 600),
       fresh = m.id === 'sophie';
     if (m.level) m.creds.push({ id: id('c'), type: 'cert', on: addDays(m.since, -130), ends: null, no: paper });
-    if (!fresh) m.creds.push({ id: id('c'), type: 'aid', on: addMonths(back(-aid), -36), ends: back(-aid), no: `DEMO-FA-${4000 + m.creds.length + m.name.length * 7}` });
+    if (!fresh)
+      m.creds.push({ id: id('c'), type: 'aid', on: addMonths(back(-aid), -36), ends: back(-aid), no: `DEMO-FA-${4000 + m.creds.length + m.name.length * 7}` });
     m.creds.push({
       id: id('c'),
       type: 'check',
@@ -500,7 +511,13 @@ PLACES.alberta = {
       severe: true,
       todo: 'Anaphylactic. EpiPen in the red bag by the Foxes door; call 911, then her mother.',
     });
-    K.k17.health.push({ id: id('h'), kind: 'Medical condition', what: 'Asthma', severe: false, todo: 'Blue inhaler in his cubby, two puffs if he is wheezing.' });
+    K.k17.health.push({
+      id: id('h'),
+      kind: 'Medical condition',
+      what: 'Asthma',
+      severe: false,
+      todo: 'Blue inhaler in his cubby, two puffs if he is wheezing.',
+    });
     K.k41.health.push({ id: id('h'), kind: 'Allergy', what: 'Milk', severe: false, todo: 'Oat milk with his name on it, in the kitchen fridge.' });
     K.k60.health.push({ id: id('h'), kind: 'Dietary need', what: 'Halal', severe: false, todo: 'The kitchen sends a separate plate when there is meat.' });
     K.k7.contacts.push({
@@ -603,7 +620,11 @@ PLACES.alberta = {
   },
   /* What people do by themselves today, besides coming and going. */
   today(add) {
-    add(485, 'message', { kid: 'k4', from: 'Sara Lindgren', text: 'Poppy slept badly last night, so she may be tired early. Could she nap a bit sooner today?' });
+    add(485, 'message', {
+      kid: 'k4',
+      from: 'Sara Lindgren',
+      text: 'Poppy slept badly last night, so she may be tired early. Could she nap a bit sooner today?',
+    });
     add(571, 'message', { kid: 'k6', from: 'Ritu Bhatt', text: "Anika's new EpiPen is in her bag. The old one runs out this month." });
     add(577, 'reply', { kid: 'k6', by: 'Hannah Weiss', text: 'Thank you. The new one is in the red bag by the door now, and the old one is in her backpack.' });
     add(641, 'photo', { kids: ['k4', 'k7'], img: 'yard', text: 'Looking for birds in the yard', by: 'Caleb Ross' });
@@ -753,6 +774,9 @@ PLACES.alberta = {
 
   mayRest: g => g.rest > 0,
   restMax: 240, // minutes
+  restHint:
+    'During the rest period the room may run at its rest ratio, while the children are lying down. The classroom tablet goes back to the full ratio once a nap ends.',
+  napHint: 'While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one.',
   ratio: g => `1:${g.n}`,
   qualify: g => `1 of ${g.of} staff`,
   roomRules: d =>
@@ -860,7 +884,11 @@ PLACES.alberta = {
       add(
         'check',
         c.ends < t ? 'over' : c.ends <= soon ? 'soon' : '',
-        c.ends < t ? `A new check was due by ${D.date(c.ends)}.` : c.ends <= soon ? `A new check is due by ${D.date(c.ends)}.` : `Good until ${D.date(c.ends)}.`,
+        c.ends < t
+          ? `A new check was due by ${D.date(c.ends)}.`
+          : c.ends <= soon
+            ? `A new check is due by ${D.date(c.ends)}.`
+            : `Good until ${D.date(c.ends)}.`,
         c.ends,
       );
     return out;
@@ -1017,7 +1045,8 @@ const ALTA_STEPS = {
 function altaSafety(S, { day, id, at, last }) {
   const ym = monthOf(day),
     leads = { cal: 'Priya Nair', air: 'Grace Okafor', coc: 'Marion Tessier' },
-    drill = (c, d, secs, kids, staff) => S.drills.push({ id: id('l'), centre: c, kind: 'Fire drill', at: at(d, 620), secs, kids, staff, note: '', by: leads[c] });
+    drill = (c, d, secs, kids, staff) =>
+      S.drills.push({ id: id('l'), centre: c, kind: 'Fire drill', at: at(d, 620), secs, kids, staff, note: '', by: leads[c] });
   for (let i = 6; i >= 1; i--)
     for (const c of Object.keys(ALTA_CENTRES))
       drill(c, firstOpen(monthOf(addMonths(ym + '-01', -i)) + '-10'), 185 + i * 5, c === 'cal' ? 19 : 12, c === 'cal' ? 7 : 5);
@@ -1065,13 +1094,37 @@ function altaSafety(S, { day, id, at, last }) {
 const ONT_REG = 'O. Reg. 137/15';
 /* Ontario's age groups, in months: O. Reg. 137/15, s. 8 and Schedule 1. `staff` for `n` children, `rest` children for each
    staff member while the ratio is reduced (0 where it never is), at most `max` in a group. PublicDemoTests compares them with
-   the app's (src/Alaga.Ratios/OntarioRules.cs), which says where each was read and what is still UNVERIFIED. */
+   the app's (src/Alaga.Data/Rules/OntarioRules.cs), which says where each was read and what is still UNVERIFIED. */
 const ONT_GROUPS = {
   inf: { name: 'Infant', a: 'an infant group', who: 'infants', from: 0, to: 18, staff: 3, n: 10, rest: 0, max: 10, of: '1 of 3', naps: false },
   tod: { name: 'Toddler', a: 'a toddler group', who: 'toddlers', from: 18, to: 30, staff: 1, n: 5, rest: 8, max: 15, of: '1 of 3', naps: true },
   pre: { name: 'Preschool', a: 'a preschool group', who: 'preschool children', from: 30, to: 72, staff: 1, n: 8, rest: 12, max: 24, of: '2 of 3', naps: true },
-  kin: { name: 'Kindergarten', a: 'a kindergarten group', who: 'kindergarten children', from: 44, to: 84, staff: 1, n: 13, rest: 20, max: 26, of: '1 of 2', naps: false },
-  sch: { name: 'Primary/junior school age', a: 'a primary/junior school age group', who: 'school-age children', from: 68, to: 156, staff: 1, n: 15, rest: 23, max: 30, of: '1 of 2', naps: false },
+  kin: {
+    name: 'Kindergarten',
+    a: 'a kindergarten group',
+    who: 'kindergarten children',
+    from: 44,
+    to: 84,
+    staff: 1,
+    n: 13,
+    rest: 20,
+    max: 26,
+    of: '1 of 2',
+    naps: false,
+  },
+  sch: {
+    name: 'Primary/junior school age',
+    a: 'a primary/junior school age group',
+    who: 'school-age children',
+    from: 68,
+    to: 156,
+    staff: 1,
+    n: 15,
+    rest: 23,
+    max: 30,
+    of: '1 of 2',
+    naps: false,
+  },
 };
 /* The public holidays the centres close for, a weekend's on the next weekday that isn't one. PublicDemoTests compares them
    with the app's (src/Alaga.Web/CentreCalendars/HolidayList.cs). */
@@ -1213,7 +1266,8 @@ function ontGuard(r, kids, counting, t) {
     });
     if (window && !g.rest) msgs.push({ text: `${cap(g.a)} never runs at a reduced ratio.`, src: `${ONT_REG}, s. 8(1) and (4).` });
   }
-  if (kids.length > g.max) msgs.push({ bad: true, text: `${r.name} has ${children}; ${g.a} may have at most ${g.max}.`, src: `${ONT_REG}, s. 8(1) and Schedule 1.` });
+  if (kids.length > g.max)
+    msgs.push({ bad: true, text: `${r.name} has ${children}; ${g.a} may have at most ${g.max}.`, src: `${ONT_REG}, s. 8(1) and Schedule 1.` });
   return { g, until, needed, needs, most: Math.min(g.max, r.cap, Math.floor((Math.max(1, counting) * n) / staff)), msgs };
 }
 /* S. 8(6): two adults in the building from 6 children who aren't in an infant group, or from 4 infants. */
@@ -1297,8 +1351,14 @@ PLACES.ontario = {
   documents: ['Parent handbook', 'Program statement'],
   pages: {
     'Program statement': [
-      ['How children learn here', 'Children learn through play, with other children and with adults who listen to them. We follow "How does learning happen?", Ontario\'s guide for the early years.'],
-      ['Belonging and well-being', 'Each room keeps the same educators through the year. Children go outside every day, rest when they need to and eat together.'],
+      [
+        'How children learn here',
+        'Children learn through play, with other children and with adults who listen to them. We follow "How does learning happen?", Ontario\'s guide for the early years.',
+      ],
+      [
+        'Belonging and well-being',
+        'Each room keeps the same educators through the year. Children go outside every day, rest when they need to and eat together.',
+      ],
       ['Families', 'You see what your child did the same day. Tell us what your child loves at home, and we bring it into the room.'],
       ['What we never do', 'We never shame a child, leave a child alone as a punishment, or use food, sleep or the washroom as a reward or a punishment.'],
     ],
@@ -1307,6 +1367,7 @@ PLACES.ontario = {
   emergencyRecords: false,
   zone: 'Eastern time',
   policyHint: `Ontario requires a written policy that explains how you decide the order of offers from your waitlist, and lets families see their child's place while keeping everyone's details private (${ONT_REG}, s. 75.1(2)). `,
+  newVersion: 'Publishing a changed handbook or program statement makes a new version, and families sign again.',
   menuHint: `Ontario asks for the menus of this week and the next on the wall, with each substitution noted on every copy (${ONT_REG}, s. 43(1)).`,
   hoursHint: 'Reduced ratios at arrival and departure follow them',
   drillLog: `Records of fire drills and of fire alarm and equipment tests are to be kept at least 12 months (${ONT_REG}, s. 68(1)(e)). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record.`,
@@ -1389,13 +1450,22 @@ PLACES.ontario = {
     educator:
       'Liam works in the Busy Bees room. The tablet stays in the classroom, and each person unlocks it with their own PIN. In a browser he sees only Rooms, Children, Observations and Planner.',
     parent: "Ana is Maya's mother. She sees Maya only: the day as it happens, messages, documents and emails.",
-    owner: 'Colette owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
+    owner:
+      'Colette owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
     regional: 'Tobias looks after two of the three centres. Same pages as a director, for both centres, without billing or the organisation page.',
     family:
       "Meera isn't a customer yet and has no account. She fills in the centre's inquiry form, and everything after that reaches her by email. In the app she chooses a password once she accepts a place; the demo skips that.",
     together: "Grace's office, Liam's tablet and Ana's phone share one day. Change something on one and watch the others.",
   },
-  asks: { first: 'Kiran', last: 'Rao', months: 20, notes: 'Kiran naps once a day, after lunch.', second: 'Sunil Rao', rel: 'Grandfather', phones: ['416-555-0477', '416-555-0478'] },
+  asks: {
+    first: 'Kiran',
+    last: 'Rao',
+    months: 20,
+    notes: 'Kiran naps once a day, after lunch.',
+    second: 'Sunil Rao',
+    rel: 'Grandfather',
+    phones: ['416-555-0477', '416-555-0478'],
+  },
   gap: { away: 'jordan', note: 'Moving day', spare: 'marek', from: 'explorers', to: 'tiny', s: '08:30', e: '16:30' },
   tasks: () => [
     TASKS.lunch(),
@@ -1454,13 +1524,16 @@ PLACES.ontario = {
     // what is on file about someone on the staff
     const back = n => addDays(day, -n),
       n = m.name.length,
-      file = (type, on, no, ends = null) => m.creds.push({ id: id('c'), type, on, ends, no }),
+      file = (type, on, no, ends = null) => {
+        const own = id('c');
+        m.creds.push({ id: own, type, on, ends, no: no.replace('#', own.slice(1)) });
+      },
       registered = back(40 + ((n * 23) % 280)),
       check = addDays(m.since, -12),
       aid = { liam: 20, jordan: -10 }[m.id] ?? 150 + ((n * 37) % 600);
     if (m.level) file('cert', registered, paper, addMonths(registered, 12));
-    if (m.kind === 'supervisor' || m.kind === 'employee') file('aid', addMonths(back(-aid), -36), `FA-DEMO-${2000 + n * 7}`, back(-aid));
-    file('check', check, `VSC-DEMO-${3000 + n * 11}`);
+    if (m.kind === 'supervisor' || m.kind === 'employee') file('aid', addMonths(back(-aid), -36), 'FA-DEMO-#', back(-aid));
+    file('check', check, 'VSC-DEMO-#');
     // A declaration each year after the check. Keisha's next one is due soon.
     let signed = null;
     for (let d = addMonths(check, 12); d <= day; d = addMonths(d, 12)) signed = d;
@@ -1484,7 +1557,13 @@ PLACES.ontario = {
       severe: true,
       todo: 'Two EpiPen Jr in the red bag on the Busy Bees coat hook. Give one, call 911, then her mother.',
     });
-    K.k21.health.push({ id: id('h'), kind: 'Medical condition', what: 'Asthma', severe: false, todo: 'Blue inhaler and spacer in his cubby, two puffs if he is wheezing.' });
+    K.k21.health.push({
+      id: id('h'),
+      kind: 'Medical condition',
+      what: 'Asthma',
+      severe: false,
+      todo: 'Blue inhaler and spacer in his cubby, two puffs if he is wheezing.',
+    });
     K.k48.health.push({ id: id('h'), kind: 'Allergy', what: 'Penicillin', severe: false, todo: 'Tell anyone who treats him.' });
     K.k61.health.push({ id: id('h'), kind: 'Dietary need', what: 'Vegetarian', severe: false, todo: 'The kitchen sends a plate with her name on it.' });
     K.k14.contacts.push({
@@ -1635,7 +1714,11 @@ PLACES.ontario = {
   },
   /* What people do by themselves today, besides coming and going. */
   today(add) {
-    add(485, 'message', { kid: 'k11', from: 'Ana Santos', text: 'My mother is picking Maya up today, at about 4:30. Is there anything we should bring back tomorrow?' });
+    add(485, 'message', {
+      kid: 'k11',
+      from: 'Ana Santos',
+      text: 'My mother is picking Maya up today, at about 4:30. Is there anything we should bring back tomorrow?',
+    });
     add(566, 'message', { kid: 'k17', from: 'Nadia Haddad', text: 'Amir has new indoor shoes. They have a red star on the heel.' });
     add(573, 'reply', { kid: 'k17', by: 'Keisha Rowe', text: 'Found them, thank you. They are in his cubby with his name on them.' });
     add(641, 'photo', { kids: ['k11', 'k13'], img: 'blocks', text: 'The tallest tower this week', by: 'Liam Fraser' });
@@ -1657,7 +1740,10 @@ PLACES.ontario = {
     if (adults.some(m => m.kind === 'supervisor')) msgs.push({ text: "The supervisor doesn't count toward the ratio right now.", src: `${ONT_REG}, s. 8(5).` });
     if (students)
       msgs.push({
-        text: students === 1 ? "1 student who isn't an employee doesn't count toward the ratio." : `${students} students who aren't employees don't count toward the ratio.`,
+        text:
+          students === 1
+            ? "1 student who isn't an employee doesn't count toward the ratio."
+            : `${students} students who aren't employees don't count toward the ratio.`,
         src: `${ONT_REG}, s. 11.`,
       });
     if (kids.length && students && students === adults.length)
@@ -1701,6 +1787,8 @@ PLACES.ontario = {
 
   mayRest: g => g.naps,
   restMax: 120, // minutes
+  restHint: 'During the rest period, a toddler or preschool room may run at a reduced ratio.',
+  napHint: `While a child in this room naps, the classroom tablet asks for a check when one is due, and shows a late one. Ontario requires checks of each sleeping child in infant and toddler groups, as often as your sleep policy says (${ONT_REG}, s. 33.1).`,
   ratio: g => `${g.staff}:${g.n}`,
   qualify: g => `${g.of} staff`,
   roomRules: () => '',
@@ -1717,21 +1805,28 @@ PLACES.ontario = {
     return `At ${D.time(first.t)}: ${P.tooFew(ontAdults(byRoom(first.t)), first.kids, `${here} scheduled`)} ${ONT_REG}, s. 8(6).`;
   },
   duty: () => [],
-  scheduleNote: `Each hour shows the most children expected from their usual weeks, then the fewest staff scheduled who count toward the ratio (${ONT_REG}, s. 8 and Schedule 1). A break isn't placed in the day, so plan cover for it.`,
+  scheduleNote: `Each hour shows the most children expected from their usual weeks, and the fewest staff scheduled who count toward the ratio (${ONT_REG}, s. 8 and Schedule 1). A break isn't placed in the day, so plan cover for it.`,
 
   /* ---------- staff records: src/Alaga.Web/Staff/StaffCredentials.cs ---------- */
   credStates(m) {
     const t = S.day,
       out = [],
       add = (type, text, alert = '', ends = null) => out.push({ type, alert, text, ends, latest: cred(m, type) }),
-      dated = (type, due, over, soon, fine) => add(type, due < t ? over : due <= addDays(t, 30) ? soon : fine, due < t ? 'over' : due <= addDays(t, 30) ? 'soon' : '', due),
+      dated = (type, due, over, soon, fine) =>
+        add(type, due < t ? over : due <= addDays(t, 30) ? soon : fine, due < t ? 'over' : due <= addDays(t, 30) ? 'soon' : '', due),
       reg = cred(m, 'cert'),
       aid = cred(m, 'aid'),
       check = cred(m, 'check'),
       signed = cred(m, 'decl');
     if (reg) {
       const on = D.date(reg.ends);
-      dated('cert', reg.ends, `Renewal was due ${on}: check the College's public register before counting them as qualified.`, `Renewal due ${on}.`, `Registered; renewal due ${on}.`);
+      dated(
+        'cert',
+        reg.ends,
+        `Renewal was due ${on}: check the College's public register before counting them as qualified.`,
+        `Renewal due ${on}.`,
+        `Registered; renewal due ${on}.`,
+      );
     } else add('cert', 'Not needed: not recorded as a registered early childhood educator.');
     if (m.kind === 'supervisor' || m.kind === 'employee') {
       const on = D.date(aid.ends);
@@ -1744,7 +1839,13 @@ PLACES.ontario = {
       since = counts ? signed.on : check.on,
       next = addDays(addMonths(since, 12), 15),
       on = D.date(next);
-    dated('check', renew, `A new check was due by ${by} (${ONT_REG}, s. 62(1)(a)).`, `A new check is due by ${by}.`, `Dated ${D.date(check.on)}; a new check is due by ${by}.`);
+    dated(
+      'check',
+      renew,
+      `A new check was due by ${by} (${ONT_REG}, s. 62(1)(a)).`,
+      `A new check is due by ${by}.`,
+      `Dated ${D.date(check.on)}; a new check is due by ${by}.`,
+    );
     if (next >= renew) add('decl', `Not needed before the new check, due by ${by}: none is needed in a year with a check (s. 62(1)(b)).`);
     else
       dated(
@@ -1846,12 +1947,28 @@ function ontSafety(S, { day, id, at, last }) {
   const ym = monthOf(day),
     leads = { mst: 'Grace Mensah', lak: 'Helene Roy', hil: 'Omar Siddique' },
     drill = (c, kind, on, secs, note = '') =>
-      S.drills.push({ id: id('l'), centre: c, kind, at: on, secs, kids: secs ? { mst: 14, lak: 11, hil: 10 }[c] : null, staff: secs ? 5 : null, note, by: leads[c] });
+      S.drills.push({
+        id: id('l'),
+        centre: c,
+        kind,
+        at: on,
+        secs,
+        kids: secs ? { mst: 14, lak: 11, hil: 10 }[c] : null,
+        staff: secs ? 5 : null,
+        note,
+        by: leads[c],
+      });
   for (const c of Object.keys(ONT_CENTRES)) {
     // a fire drill every month; Main Street missed the last one
     for (let i = 6; i >= (c === 'mst' ? 2 : 1); i--) drill(c, 'Fire drill', at(firstOpen(monthOf(addMonths(ym + '-01', -i)) + '-10'), 615), 150 + i * 7);
     if (c !== 'mst' && +day.slice(8) > 12) drill(c, 'Fire drill', at(firstOpen(ym + '-08'), 615), 158);
-    drill(c, 'Fire alarm system test', at(firstOpen(monthOf(addMonths(ym + '-01', -2)) + '-03'), 960), null, 'Yearly inspection by the alarm company; all devices sounded.');
+    drill(
+      c,
+      'Fire alarm system test',
+      at(firstOpen(monthOf(addMonths(ym + '-01', -2)) + '-03'), 960),
+      null,
+      'Yearly inspection by the alarm company; all devices sounded.',
+    );
     if (day > '2027-02-10') drill(c, 'Missing child drill', at(openDay(addDays(day, -25), -1), 640), 264, 'The child was "found" in the coat room.');
   }
 
@@ -1868,15 +1985,17 @@ function ontSafety(S, { day, id, at, last }) {
       by: 'Grace Mensah',
       started: aware + 17,
       steps: {},
-      notices: notice ? [{ summary: notice[0], action: did, by: 'Grace Mensah', at: notice[1] }] : [],
+      notices: notice ? [{ summary: notice[0], action: notice[1], by: 'Grace Mensah', at: notice[2] }] : [],
       updates: [],
     };
     for (const [key, when, ref = ''] of steps) o.steps[key] = { at: when, ref, note: '', by: 'Grace Mensah' };
     S.occ.unshift(o);
   };
-  const flood = at(firstOpen(addDays(day, -118)), 460),
-    gate = at(firstOpen(addDays(day, -47)), 620),
-    dayAfter = (when, mins) => at(openDay(dayOf(when), 1), mins);
+  // Both happened on a day whose next day the centre was open too.
+  const openPair = d => (isOpen(d) && isOpen(addDays(d, 1)) ? d : openPair(addDays(d, 1))),
+    flood = at(openPair(addDays(day, -118)), 460),
+    gate = at(openPair(addDays(day, -47)), 620),
+    dayAfter = (when, mins) => at(addDays(dayOf(when), 1), mins);
   occurrence(
     5,
     'Flood',
@@ -1889,7 +2008,11 @@ function ontSafety(S, { day, id, at, last }) {
       ['report', dayAfter(flood, 580), 'DEMO-SO-0977'],
       ['post', dayAfter(flood, 760)],
     ],
-    ['A pipe burst in the infant room before opening. The room was closed for the day and the infants were cared for in another room until picked up.', dayAfter(flood, 700)],
+    [
+      'A pipe burst in the infant room before opening. The room was closed for the day and the infants were cared for in another room until picked up.',
+      'The water was turned off, the room closed for the day, and the plumber called; families of the infants were phoned to pick up early.',
+      dayAfter(flood, 700),
+    ],
   );
   occurrence(
     4,
@@ -1903,7 +2026,11 @@ function ontSafety(S, { day, id, at, last }) {
       ['report', gate + 180, 'DEMO-SO-1042'],
       ['post', dayAfter(gate, 495)],
     ],
-    ['A toddler left the outdoor play space through a gate that had not latched and was found next to the fence within two minutes, unhurt.', gate + 300],
+    [
+      'A toddler left the outdoor play space through a gate that had not latched and was found next to the fence within two minutes, unhurt.',
+      'The child was brought inside and checked over; the parents were called; a staff member kept the gate closed for the rest of the day.', // names nobody
+      gate + 300,
+    ],
   );
   // The one that is still open: the ministry is to have the report within 24 hours of the supervisor becoming aware.
   occurrence(
@@ -1911,13 +2038,27 @@ function ontSafety(S, { day, id, at, last }) {
     'Outbreak',
     at(last, 1015),
     at(day, 400),
-    "The public health unit emailed at the end of the day: after three children in Little Explorers were ill in two days, it has declared an outbreak of a stomach illness. The email was read this morning.",
+    'The public health unit emailed at the end of the day: after three children in Little Explorers were ill in two days, it has declared an outbreak of a stomach illness. The email was read this morning.',
     'Little Explorers stays apart from the other rooms. Its toys, tables and door handles are cleaned twice a day, and everyone washes their hands at the door.',
     [['tell', at(day, 415)]],
   );
 
   const hazard = (where, what, did, found, common, removed) =>
-    S.hazards.push({ id: id('y'), centre: 'mst', where, what, did, found: dayOf(found), common, by: 'Grace Mensah', at: found, told: null, removed: null, next: [], ...removed });
+    S.hazards.push({
+      id: id('y'),
+      centre: 'mst',
+      where,
+      what,
+      did,
+      found: dayOf(found),
+      common,
+      by: 'Grace Mensah',
+      at: found,
+      told: null,
+      removed: null,
+      next: [],
+      ...removed,
+    });
   hazard(
     'Outdoor play space, north gate',
     "The gate's latch doesn't always close on its own.",
@@ -2187,8 +2328,8 @@ function newState(day) {
     S.clock[sid] = { in: null, out: null };
   }
 
-  /* Shifts for three weeks. One of more than five hours has 30 minutes of unpaid break. */
-  for (const wk of [0, 7, 14])
+  /* Shifts from last week to the week after next. One of more than five hours has 30 minutes of unpaid break. */
+  for (const wk of [-7, 0, 7, 14])
     for (const w of WEEK) {
       const d = addDays(monday(day), wk + w - 1);
       if (!isOpen(d)) continue;
@@ -2205,7 +2346,8 @@ function newState(day) {
   S.off.push({ id: id('o'), staff: P.gap.away, from: friday, to: friday, note: P.gap.note, state: 'asked' });
 
   /* Who is expected today. */
-  for (const k of Object.values(S.kids)) S.att[k.id] = { st: k.week[dow(day)] ? 'due' : 'off', room: k.room, since: null, in: null, out: null, to: null, why: '' };
+  for (const k of Object.values(S.kids))
+    S.att[k.id] = { st: k.week[dow(day)] ? 'due' : 'off', room: k.room, since: null, in: null, out: null, to: null, why: '' };
 
   /* Menus, activities, and when the daily reports go out. */
   for (const c of codes) {
@@ -2349,7 +2491,12 @@ function dayEvents(day, S) {
       continue;
     }
     const eats = (t, meal, i, x) =>
-      note(t, months < 12 ? { kind: 'Drink', ml: 120 + 30 * Math.floor(wobble(day, kid, x) * 4), what: 'formula' } : { kind: 'Meal', meal, food: menu[i], ate: ate(x) });
+      note(
+        t,
+        months < 12
+          ? { kind: 'Drink', ml: 120 + 30 * Math.floor(wobble(day, kid, x) * 4), what: 'formula' }
+          : { kind: 'Meal', meal, food: menu[i], ate: ate(x) },
+      );
     if (a < 520) eats(525 + (j % 5), 'Breakfast', 0, 'b');
     eats(590 + (j % 4), 'Morning snack', 1, 's');
     if (months < 30) note(565 + j * 2, { kind: 'Diaper', result: 'wet' });
@@ -2821,12 +2968,7 @@ function claimRows(c, ym) {
   const people = staffOf(c)
     .filter(m => m.level && m.since < monthEnd(ym))
     .map(m => {
-      const h =
-        Math.round(
-          (days.filter(d => wobble(m.id, d) > 0.03).reduce((t, d) => t + paidMins(m) - 5 + wobble(d, m.id) * 12, 0) /
-            60) *
-            100,
-        ) / 100;
+      const h = Math.round((days.filter(d => wobble(m.id, d) > 0.03).reduce((t, d) => t + paidMins(m) - 5 + wobble(d, m.id) * 12, 0) / 60) * 100) / 100;
       return { m, h: m.kind === 'supervisor' ? 0 : h, admin: m.kind === 'supervisor' ? h : 0 };
     });
   return { kids, people };
@@ -3815,7 +3957,7 @@ OFFICE.rooms = d => {
           ...(edit ? [btn('Change', 'editroom', { id: r.id }, 'small')] : []),
         ]) +
         (edit && d.ui.edit === r.id
-          ? `<tr class="editing"><td colspan="6">${form(d, 'room', { id: r.id }, x => `<div class="cols">${x.text('cap', 'Licensed capacity', r.cap, { mode: 'numeric' })}${!P.mayRest(g) ? '' : x.text('rest', 'Rest period starts (optional)', r.rest ? hhmm(r.rest[0]) : '', { type: 'time' }) + x.text('len', 'Rest period lasts (minutes)', r.rest ? r.rest[1] : '', { mode: 'numeric' })}${x.text('check', 'Check each sleeping child every (minutes)', r.check || '', { mode: 'numeric' })}</div>`, 'Save the room', btn('Cancel', 'editroom', {}))}</td></tr>`
+          ? `<tr class="editing"><td colspan="6">${form(d, 'room', { id: r.id }, x => `<div class="cols">${x.text('cap', 'Licensed capacity', r.cap, { mode: 'numeric' })}${!P.mayRest(g) ? '' : x.text('rest', 'Rest period starts (optional)', r.rest ? hhmm(r.rest[0]) : '', { type: 'time' }) + x.text('len', 'Rest period lasts (minutes)', r.rest ? r.rest[1] : '', { mode: 'numeric' })}${x.text('check', 'Check each sleeping child every (minutes)', r.check || '', { mode: 'numeric' })}</div><p class="muted">${P.mayRest(g) ? `${P.restHint} ` : ''}${P.napHint}</p>`, 'Save the room', btn('Cancel', 'editroom', {}))}</td></tr>`
           : '')
       );
     }),
@@ -4085,11 +4227,13 @@ OFFICE.observations = d => {
   const none = ks.filter(k => !list.some(o => o.kids.includes(k.id)));
   return `<h1>Observations</h1>${pickCentre(d)}${pick}<h2>${esc(r.name)}, ${D.month(m)}</h2><p class="steps">${btn(icon('back', 16) + D.month(prev), 'month', { m: prev }, 'small')}${m < monthOf(S.day) ? btn(D.month(nx) + icon('next', 16), 'month', { m: nx }, 'small') : ''}</p>
   <p>${n1(list.length, 'observation')} of ${n1(ks.length, 'child', 'children')} in ${esc(r.name)}.</p>
-  <ul class="goals">${P.goals.map(g => {
-    const n = list.filter(o => o.goals.includes(g)).length,
-      mx = Math.max(1, ...P.goals.map(q => list.filter(o => o.goals.includes(q)).length));
-    return `<li><span>${g}</span><span class="bar wide"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></li>`;
-  }).join('')}</ul>
+  <ul class="goals">${P.goals
+    .map(g => {
+      const n = list.filter(o => o.goals.includes(g)).length,
+        mx = Math.max(1, ...P.goals.map(q => list.filter(o => o.goals.includes(q)).length));
+      return `<li><span>${g}</span><span class="bar wide"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></li>`;
+    })
+    .join('')}</ul>
   <h2>Children</h2>${none.length ? `<p class="muted">No observation yet: ${esc(listOf(none.map(k => k.name)))}.</p>` : ''}<ul class="rows">${ks.map(k => `<li>${link(esc(k.name), 'child', { id: k.id })}<span>${n1(list.filter(o => o.kids.includes(k.id)).length, 'observation')}</span></li>`).join('')}</ul>`;
 };
 ACT.month = (d, o) => {
@@ -4163,7 +4307,10 @@ OFFICE.staff = d => {
 const trainingWords = c => {
   const asked = staffOf(c).filter(m => P.toTrain(m).length),
     todo = asked.filter(m => toTrain(m).length).length;
-  return { todo, text: todo ? `${todo} of ${n1(asked.length, 'staff member')} ${todo === 1 ? 'has' : 'have'} training to do.` : 'everyone is trained on every policy.' };
+  return {
+    todo,
+    text: todo ? `${todo} of ${n1(asked.length, 'staff member')} ${todo === 1 ? 'has' : 'have'} training to do.` : 'everyone is trained on every policy.',
+  };
 };
 const trainedWords = m => {
   const all = P.toTrain(m).length,
@@ -4196,7 +4343,9 @@ OFFICE.staffer = d => {
       'Record the credential',
     ),
   )}</section>
-  <section><h2>Training on policies</h2><p class="${trained.left ? 'warnt' : 'okt'}"><b>${cap(trained.text)}</b></p><ul class="plain">${P.toTrain(m).map(p => `<li>${p}: ${m.trained[p] ? `trained ${D.date(m.trained[p])}` : '<b class="warnt">to do</b>'}</li>`).join('')}</ul>${link('Record a training', 'training')}</section>`;
+  <section><h2>Training on policies</h2><p class="${trained.left ? 'warnt' : 'okt'}"><b>${cap(trained.text)}</b></p><ul class="plain">${P.toTrain(m)
+    .map(p => `<li>${p}: ${m.trained[p] ? `trained ${D.date(m.trained[p])}` : '<b class="warnt">to do</b>'}</li>`)
+    .join('')}</ul>${link('Record a training', 'training')}</section>`;
 };
 SEND.credential = (d, v, o) => {
   const m = staff(o.id),
@@ -4205,7 +4354,13 @@ SEND.credential = (d, v, o) => {
   if (f.ends && (v.type !== 'cert' || P.certExpires) && (!v.ends || v.ends <= v.on)) return f.until;
   A.credential(
     o.id,
-    { type: v.type, on: v.on, ends: v.type === 'cert' && !P.certExpires ? null : v.ends || null, no: v.no.trim(), level: v.type === 'cert' ? Math.max(1, m.level) : 0 },
+    {
+      type: v.type,
+      on: v.on,
+      ends: v.type === 'cert' && !P.certExpires ? null : v.ends || null,
+      no: v.no.trim(),
+      level: v.type === 'cert' ? Math.max(1, m.level) : 0,
+    },
     me(d),
   );
   d.open.cred = false;
@@ -4721,7 +4876,7 @@ SEND.policy = (d, v, o) => {
 OFFICE.documents = d => {
   const c = d.centre,
     list = S.docs.filter(x => x.centre === c);
-  return `<h1>Documents</h1>${pickCentre(d)}<p class="lead">Families are asked to read each document and sign that they did. Publishing a changed document makes a new version, and families sign again.</p>
+  return `<h1>Documents</h1>${pickCentre(d)}<p class="lead">Families are asked to read each document and sign that they did. ${P.newVersion}</p>
   ${fold(
     d,
     'pub',
@@ -5747,7 +5902,12 @@ Object.assign(A, {
   occurrenceStep(id, key, step, by) {
     const o = occOf(id);
     o.steps[key] = { ...step, by };
-    audit(by, `${OCC_STEPS[key].done}: ${occName(o)}`, [`Done: ${D.at(step.at)}`, step.ref && `Reference: ${step.ref}`, step.note && `Note: ${step.note}`], o.centre);
+    audit(
+      by,
+      `${OCC_STEPS[key].done}: ${occName(o)}`,
+      [`Done: ${D.at(step.at)}`, step.ref && `Reference: ${step.ref}`, step.note && `Note: ${step.note}`],
+      o.centre,
+    );
   },
   occurrenceUpdate(id, update, by) {
     const o = occOf(id);
@@ -5906,7 +6066,9 @@ OFFICE.hazard = d => {
         : `<section class="card"><p class="muted">It goes to the families of every child enrolled at ${esc(centre)} as an announcement, by email and on their page. Change it as you need.</p>${form(d, 'tellhazard', { h: h.id }, x => x.area('text', 'Message to the families', hazardLetter(h), 9), 'Send to the families')}</section>`
   }</section>
   <h2>What happened next</h2>${h.next.length ? `<ol class="cards">${h.next.map(s => `<li class="card"><p><b>${s.what}</b>, ${D.at(s.at)}, by ${esc(s.by)}.</p>${s.note ? `<p>${nl(s.note)}</p>` : ''}</li>`).join('')}</ol>` : empty('Nothing yet.')}${
-    h.removed ? '' : `<section class="card">${form(d, 'hazardnext', { h: h.id }, x => x.area('note', 'What was done'), 'Add the update', btn('Mark it removed', 'unhazard', { h: h.id }))}</section>`
+    h.removed
+      ? ''
+      : `<section class="card">${form(d, 'hazardnext', { h: h.id }, x => x.area('note', 'What was done'), 'Add the update', btn('Mark it removed', 'unhazard', { h: h.id }))}</section>`
   }`;
 };
 /* The first draft of what the families are told. */
@@ -5976,7 +6138,10 @@ Object.assign(FOUND, {
     lines: staffOf(c)
       .map(m => [m, toTrain(m)])
       .filter(([, left]) => left.length)
-      .map(([m, left]) => `${link(esc(m.name), 'staffer', { id: m.id })}: ${left.length} ${left.length === 1 ? 'policy' : 'policies'} to do: ${left.map(esc).join(', ')}.`),
+      .map(
+        ([m, left]) =>
+          `${link(esc(m.name), 'staffer', { id: m.id })}: ${left.length} ${left.length === 1 ? 'policy' : 'policies'} to do: ${left.map(esc).join(', ')}.`,
+      ),
     good: 'Everyone is trained on every policy.',
     foot: `As of today, whatever the period (${ONT_REG}, s. 58(1.1)). ${link('Record a training', 'training')}`,
   }),
@@ -7179,7 +7344,12 @@ const TASKS = {
     id: 'place',
     title: 'From a first question to a signed place',
     steps: [
-      { p: 'family', text: `${called('family')} asks for a place for ${P.asks.first}.`, go: () => goPhone('family', 'inquiry'), done: () => S.wait.some(w => w.mine) },
+      {
+        p: 'family',
+        text: `${called('family')} asks for a place for ${P.asks.first}.`,
+        go: () => goPhone('family', 'inquiry'),
+        done: () => S.wait.some(w => w.mine),
+      },
       {
         p: 'director',
         text: `${called('director')} offers ${P.asks.first} a place, on Enrollment.`,
@@ -7309,7 +7479,12 @@ const TASKS = {
       id: 'dayoff',
       title: 'A day off, and the gap it leaves',
       steps: [
-        { p: 'director', text: `Approve ${firstName(staff(away).name)}'s Friday off, on Schedule.`, go: () => goGap('[data-sec="off"]'), done: () => gapDay().off },
+        {
+          p: 'director',
+          text: `Approve ${firstName(staff(away).name)}'s Friday off, on Schedule.`,
+          go: () => goGap('[data-sec="off"]'),
+          done: () => gapDay().off,
+        },
         {
           p: 'director',
           text: take,
@@ -7555,8 +7730,8 @@ function drawTop() {
     '#people',
     Object.entries(P.people)
       .map(
-      ([p, x]) =>
-        `<button type="button" class="pers" data-a="be" data-p="${p}" aria-pressed="${!UI.side && UI.p === p}">${avatar(x.name, '', TONE[p])}<span><b>${esc(x.role)}</b><span>${esc(x.name)}</span></span>${S.unseen[p] && !visible().includes(p) ? `<i class="n hot" aria-label="${S.unseen[p]} new">${S.unseen[p]}</i>` : ''}</button>`,
+        ([p, x]) =>
+          `<button type="button" class="pers" data-a="be" data-p="${p}" aria-pressed="${!UI.side && UI.p === p}">${avatar(x.name, '', TONE[p])}<span><b>${esc(x.role)}</b><span>${esc(x.name)}</span></span>${S.unseen[p] && !visible().includes(p) ? `<i class="n hot" aria-label="${S.unseen[p]} new">${S.unseen[p]}</i>` : ''}</button>`,
       )
       .join(''),
   );
@@ -7597,12 +7772,14 @@ function drawSide() {
   );
   redraw(
     '#tries',
-    `<summary><b>Things to try</b><span>${doneN} of ${all.length} done</span>${icon('down', 18)}</summary><ul>${all.map(s => {
-    const at = storyAt(s),
-      fin = at === s.steps.length,
-      open = UI.openStory === s.id;
-    return `<li class="story ${fin ? 'fin' : ''} ${open ? 'open' : ''}"><button type="button" class="stitle" data-a="story" data-id="${s.id}" aria-expanded="${open}"><span class="tick">${fin ? icon('check', 15) : ''}</span><span>${s.title}</span><span class="cnt">${fin ? 'Done' : at ? `${at} of ${s.steps.length}` : ''}</span></button>${open ? `<ol>${s.steps.map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span class="tick">${i < at ? icon('check', 13) : i + 1}</span><div><p>${x.text}</p>${i === at ? `<button type="button" class="btn small main" data-a="step" data-id="${s.id}" data-i="${i}">Take me to ${called(x.p)}${icon('arrow', 15)}</button>` : ''}</div></li>`).join('')}</ol>${fin ? '<p class="fint">Done. Pick another, or look around.</p>' : ''}` : ''}</li>`;
-  }).join('')}</ul>`,
+    `<summary><b>Things to try</b><span>${doneN} of ${all.length} done</span>${icon('down', 18)}</summary><ul>${all
+      .map(s => {
+        const at = storyAt(s),
+          fin = at === s.steps.length,
+          open = UI.openStory === s.id;
+        return `<li class="story ${fin ? 'fin' : ''} ${open ? 'open' : ''}"><button type="button" class="stitle" data-a="story" data-id="${s.id}" aria-expanded="${open}"><span class="tick">${fin ? icon('check', 15) : ''}</span><span>${s.title}</span><span class="cnt">${fin ? 'Done' : at ? `${at} of ${s.steps.length}` : ''}</span></button>${open ? `<ol>${s.steps.map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span class="tick">${i < at ? icon('check', 13) : i + 1}</span><div><p>${x.text}</p>${i === at ? `<button type="button" class="btn small main" data-a="step" data-id="${s.id}" data-i="${i}">Take me to ${called(x.p)}${icon('arrow', 15)}</button>` : ''}</div></li>`).join('')}</ol>${fin ? '<p class="fint">Done. Pick another, or look around.</p>' : ''}` : ''}</li>`;
+      })
+      .join('')}</ul>`,
   );
   const strip = $('#strip'),
     idle = UI.side && !cur && !UI.nostrip && nextStory();
@@ -7701,8 +7878,10 @@ function toast(p, text, open) {
 
 /* ---------- from one province to the other ---------- */
 /* Each has a day of its own, which waits as you left it while you look at the other. The same person's same page is on the
-   screen there, at the same time of day, or later if you had been further. */
+   screen there, at the same time of day, or later if you had been further. Who opened nothing there comes back to the page
+   they left. */
 let waiting = {};
+const stayed = d => d.came?.route === d.route && d.came.web === d.ui.web;
 function travel(id) {
   if (id === P.id) return;
   const was = { S, EV, devs, story: UI.openStory },
@@ -7720,7 +7899,7 @@ function travel(id) {
   UI.arrived = false;
   UI.toasts = [];
   if (!P.people[UI.p]) UI.p = 'director';
-  for (const p of visible()) if (was.devs[p]) samePage(p, was.devs[p]);
+  for (const p of visible()) if (was.devs[p] && !stayed(was.devs[p])) samePage(p, was.devs[p]);
 }
 /* A page about one child, invoice or incident gives way to the list it is in, and one only the other province has too. */
 function samePage(p, { route, ui }) {
@@ -7729,6 +7908,7 @@ function samePage(p, { route, ui }) {
   if (d.route.page !== route.page) d.route = route.app ? { page: route.page, app: route.app } : { page: list(route) };
   if (ui.web && d.ui.web?.page !== ui.web.page) d.ui.web = { page: list(ui.web) };
   if (ui.who) d.ui.who ||= P.who;
+  d.came = { route: d.route, web: d.ui.web };
   d.top = 1;
 }
 
@@ -8035,9 +8215,11 @@ function remember() {
     }
   arriving = false;
 }
-/* An address without a province is Alberta's, as every one was before Ontario had a centre here. */
+/* With nothing in the address it is the centre the home page shows first: Alberta's to a visitor whose device keeps Alberta's
+   time, otherwise Ontario's. An address without a province is Alberta's, as every one was before Ontario had a centre here. */
 const addressed = () => {
   const [id, ...rest] = location.hash.slice(1).split('-');
+  if (!id) return [Intl.DateTimeFormat().resolvedOptions().timeZone === 'America/Edmonton' ? 'alberta' : 'ontario'];
   return ['ontario', 'alberta'].includes(id) ? [id, ...rest] : ['alberta', id, ...rest];
 };
 function fromHash() {

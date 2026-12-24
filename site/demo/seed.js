@@ -147,8 +147,8 @@ function newState(day) {
     S.clock[sid] = { in: null, out: null };
   }
 
-  /* Shifts for three weeks. One of more than five hours has 30 minutes of unpaid break. */
-  for (const wk of [0, 7, 14])
+  /* Shifts from last week to the week after next. One of more than five hours has 30 minutes of unpaid break. */
+  for (const wk of [-7, 0, 7, 14])
     for (const w of WEEK) {
       const d = addDays(monday(day), wk + w - 1);
       if (!isOpen(d)) continue;
@@ -165,7 +165,8 @@ function newState(day) {
   S.off.push({ id: id('o'), staff: P.gap.away, from: friday, to: friday, note: P.gap.note, state: 'asked' });
 
   /* Who is expected today. */
-  for (const k of Object.values(S.kids)) S.att[k.id] = { st: k.week[dow(day)] ? 'due' : 'off', room: k.room, since: null, in: null, out: null, to: null, why: '' };
+  for (const k of Object.values(S.kids))
+    S.att[k.id] = { st: k.week[dow(day)] ? 'due' : 'off', room: k.room, since: null, in: null, out: null, to: null, why: '' };
 
   /* Menus, activities, and when the daily reports go out. */
   for (const c of codes) {
@@ -309,7 +310,12 @@ function dayEvents(day, S) {
       continue;
     }
     const eats = (t, meal, i, x) =>
-      note(t, months < 12 ? { kind: 'Drink', ml: 120 + 30 * Math.floor(wobble(day, kid, x) * 4), what: 'formula' } : { kind: 'Meal', meal, food: menu[i], ate: ate(x) });
+      note(
+        t,
+        months < 12
+          ? { kind: 'Drink', ml: 120 + 30 * Math.floor(wobble(day, kid, x) * 4), what: 'formula' }
+          : { kind: 'Meal', meal, food: menu[i], ate: ate(x) },
+      );
     if (a < 520) eats(525 + (j % 5), 'Breakfast', 0, 'b');
     eats(590 + (j % 4), 'Morning snack', 1, 's');
     if (months < 30) note(565 + j * 2, { kind: 'Diaper', result: 'wet' });
