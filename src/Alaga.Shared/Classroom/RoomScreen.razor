@@ -552,6 +552,7 @@ else
     private bool writingQueue;
     private bool queueChanged;
     private bool sendRestored;
+    private bool closed;
 
     /// <summary>How long the screen waits before sending an entry again after sending failed.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(5);
@@ -1555,12 +1556,19 @@ else
 
     public void Dispose()
     {
+        closed = true;
         ticker?.Dispose();
         watcher?.Dispose();
     }
 
     private async Task LockedAsync(ClassroomLockedException locked)
     {
+        if (closed)
+        {
+            // Somebody locked the tablet, or handed it to the parents, while this room was still loading or
+            // saving. The tablet already shows what comes next, and that stays.
+            return;
+        }
         if (OnLocked.HasDelegate)
         {
             await OnLocked.InvokeAsync(locked.Message);
