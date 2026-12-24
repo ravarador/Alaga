@@ -68,6 +68,7 @@ public class PlatformTests(AspireAppFixture fixture)
     [InlineData("/alberta", "<h1>Alberta's rules, section by section.</h1>")]
     [InlineData("/billing", "already worked out.</h1>")]
     [InlineData("/start", "<h1>Start with one room.</h1>")]
+    [InlineData("/demo", "<b>Alaga</b></a> <span>demo</span></h1>")]
     public async Task WebServesTheWebsitePages(string address, string expectedHeading)
     {
         using var http = App.CreateHttpClient("web");
@@ -85,6 +86,8 @@ public class PlatformTests(AspireAppFixture fixture)
     [Theory]
     [InlineData("/site/site.css", "text/css")]
     [InlineData("/site/site.js", "text/javascript")]
+    [InlineData("/site/demo.css", "text/css")]
+    [InlineData("/site/demo.js", "text/javascript")]
     public async Task WebServesTheWebsiteFiles(string address, string mediaType)
     {
         using var http = App.CreateHttpClient("web");

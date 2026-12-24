@@ -19,7 +19,11 @@ public class PublicSiteTests
         ["/alberta"] = "alberta.html",
         ["/billing"] = "billing.html",
         ["/start"] = "start.html",
+        ["/demo"] = Demo,
     };
+
+    // A page of its own kind, with its own look and script. What it says and does is in PublicDemoTests.
+    private const string Demo = "demo.html";
 
     // Addresses outside the website that its pages may link to.
     private static readonly string[] AppPages = ["/status"];
@@ -33,13 +37,14 @@ public class PublicSiteTests
     public void PageIsACompleteDocument(string file)
     {
         var page = Load(file);
+        var shared = file == Demo ? "demo" : "site";
 
         Assert.Equal("en", page.DocumentElement.GetAttribute("lang"));
         Assert.Contains("Alaga", page.Title);
         Assert.Single(page.QuerySelectorAll("h1"));
         Assert.False(string.IsNullOrWhiteSpace(page.QuerySelector("meta[name=description]")?.GetAttribute("content")));
-        Assert.NotNull(page.QuerySelector("link[rel=stylesheet][href='/site/site.css']"));
-        Assert.NotNull(page.QuerySelector("script[src='/site/site.js']"));
+        Assert.NotNull(page.QuerySelector($"link[rel=stylesheet][href='/site/{shared}.css']"));
+        Assert.NotNull(page.QuerySelector($"script[src='/site/{shared}.js']"));
     }
 
     [Theory]
@@ -162,12 +167,12 @@ public class PublicSiteTests
         Assert.Contains(FormattableString.Invariant($"Full time, December${limits.FullTimeLimit:0.00}"), Load("index.html").GetElementById("features")!.TextContent);
     }
 
-    [Fact]
-    public void SharedFilesArePresent()
-    {
-        Assert.True(File.Exists(Path.Combine(SiteFolder, "site.css")));
-        Assert.True(File.Exists(Path.Combine(SiteFolder, "site.js")));
-    }
+    [Theory]
+    [InlineData("site.css")]
+    [InlineData("site.js")]
+    [InlineData("demo.css")]
+    [InlineData("demo.js")]
+    public void SharedFilesArePresent(string file) => Assert.True(File.Exists(Path.Combine(SiteFolder, file)));
 
     // Each row's cells: the heading first, then the numbers.
     private static List<List<string>> Rows(string file, string rows) =>

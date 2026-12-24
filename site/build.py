@@ -4,14 +4,19 @@
     python site/build.py          writes the web app's copy to src/Alaga.Web/wwwroot/site (commit it)
     python site/build.py preview  writes a stand-alone preview to site/out, with relative links
 
-The web app serves the pages at /, /day, /rules, /alberta, /billing and /start (see src/Alaga.Web/PublicSite.cs).
+The web app serves the pages at /, /day, /rules, /alberta, /billing, /start and /demo (see src/Alaga.Web/PublicSite.cs).
+
+The demo, at /demo, is a page of its own kind: site/demo holds its page, its look and its script, which is in several
+files that go into one here, in the order of DEMO.
 """
-import re, sys, pathlib
+import re, shutil, sys, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SRC = ROOT / 'src'
 PREVIEW = len(sys.argv) > 1 and sys.argv[1] == 'preview'
 OUT = ROOT / 'out' if PREVIEW else ROOT.parent / 'src' / 'Alaga.Web' / 'wwwroot' / 'site'
+APP_FONTS = ROOT.parent / 'src' / 'Alaga.Shared' / 'wwwroot' / 'fonts'
+DEMO = ['core', 'data', 'mail', 'seed', 'engine', 'ui', 'office1', 'office2', 'office3', 'tablet', 'family', 'shell']
 OUT.mkdir(parents=True, exist_ok=True)
 
 FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@500;600&display=swap">'
@@ -20,9 +25,9 @@ DESCRIPTION = ('Alaga is childcare management software for licensed centres in O
 # A page about something else has its own.
 DESCRIPTIONS = {'alberta.html': ('Alaga checks an Alberta centre by Alta. Reg. 143/2008: ratios for daycare, out-of-school care and '
                                  'preschool care, who must be on duty, emergency records, incident reports, the monthly claim and each family\'s invoice.')}
-NAV = [('index.html', 'Product'), ('day.html', 'A day in the app'), ('rules.html', 'Ontario rules'), ('alberta.html', 'Alberta rules'), ('billing.html', 'Billing'), ('start.html', 'Getting started')]
+NAV = [('index.html', 'Product'), ('day.html', 'A day in the app'), ('demo.html', 'Demo'), ('rules.html', 'Ontario rules'), ('alberta.html', 'Alberta rules'), ('billing.html', 'Billing'), ('start.html', 'Getting started')]
 # The web app serves each page at a clean address.
-WEB_PATHS = {'index.html': '/', 'day.html': '/day', 'rules.html': '/rules', 'alberta.html': '/alberta', 'billing.html': '/billing', 'start.html': '/start'}
+WEB_PATHS = {'index.html': '/', 'day.html': '/day', 'rules.html': '/rules', 'alberta.html': '/alberta', 'billing.html': '/billing', 'start.html': '/start', 'demo.html': '/demo'}
 WEB_TITLES = {'index.html': 'Alaga · Childcare management software for Ontario and Alberta'}
 
 if PREVIEW:
@@ -61,11 +66,15 @@ PILOT = ('<section id="pilot" style="padding-top:0"><div class="wrap"><div class
          '</div></div></section>')
 
 def web_links(page):
-    """Points page links at the web app's addresses: day.html#x becomes /day#x, index.html becomes /."""
+    """Points page links at the web app's addresses: day.html#x becomes /day#x, index.html becomes /, and site.css becomes /site/site.css."""
     def to_web(m):
         return 'href="%s%s"' % (WEB_PATHS[m.group(1)], m.group(2) or '')
-    page = re.sub(r'href="((?:index|day|rules|alberta|billing|start)\.html)(#[^"]*)?"', to_web, page)
-    return page.replace('href="site.css"', 'href="/site/site.css"').replace('src="site.js"', 'src="/site/site.js"')
+    page = re.sub(r'href="((?:index|day|rules|alberta|billing|start|demo)\.html)(#[^"]*)?"', to_web, page)
+    return re.sub(r'(href|src)="((?:site|demo)\.(?:css|js))"', r'\1="/site/\2"', page)
+
+def write(name, text):
+    (OUT / name).write_text(text, encoding='utf-8', newline='\n')
+    print('built', name, len(text))
 
 for f in sorted(SRC.glob('*.html')):
     s = f.read_text(encoding='utf-8')
@@ -88,8 +97,19 @@ for f in sorted(SRC.glob('*.html')):
     if not PREVIEW:
         page = web_links(page)
     assert '{{' not in page, f.name
-    (OUT / f.name).write_text(page, encoding='utf-8', newline='\n')
-    print('built', f.name, len(page))
+    write(f.name, page)
 for a in ('site.css', 'site.js'):
-    (OUT / a).write_text((ROOT / a).read_text(encoding='utf-8'), encoding='utf-8', newline='\n')
+    write(a, (ROOT / a).read_text(encoding='utf-8'))
+
+read_demo = lambda name: (ROOT / 'demo' / name).read_text(encoding='utf-8')
+page, look = read_demo('page.html'), read_demo('style.css')
+if PREVIEW:
+    page = re.sub(r'<a href="/status">.*?</a>', '', page)
+    shutil.copytree(APP_FONTS, OUT / 'fonts', dirs_exist_ok=True)
+else:
+    page, look = web_links(page), look.replace('url(fonts/', 'url(/_content/Alaga.Shared/fonts/')
+FROM = '/* Written by site/build.py from site/demo: change it there. */\n'
+write('demo.html', page)
+write('demo.css', FROM + look)
+write('demo.js', FROM + "(() => {\n'use strict';\n" + '\n'.join(read_demo(n + '.js') for n in DEMO) + '})();\n')
 print('wrote', OUT)
