@@ -1067,6 +1067,38 @@ public class RoomScreenTests : BunitContext
         Assert.Equal(before, navigation.Uri);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATabletLockedWhileItsRoomWasLoadingOrSaving_HearsNothingMoreOfThatRoom(bool loading)
+    {
+        // Somebody unlocks the tablet and locks it again at once, or hands it to the parents with their
+        // code on it. The room they left finds the tablet locked, which the app did itself.
+        var answer = new TaskCompletionSource<ClassroomSaveResult>();
+        var why = new List<string>();
+        if (loading)
+        {
+            store.BeforeLoad = () => answer.Task;
+        }
+        store.Next = _ => answer.Task;
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        var before = navigation.Uri;
+        var inTheApp = Render<RoomScreen>(p => p.Add(s => s.OnLocked, (string message) => why.Add(message)));
+        var onTheWeb = Render<RoomScreen>(p => p.Add(s => s.LockedUrl, "/tablet"));
+        if (!loading)
+        {
+            inTheApp.Find("button[aria-label='Check in Toddler 1']").Click();
+            onTheWeb.Find("button[aria-label='Check in Toddler 1']").Click();
+        }
+
+        await DisposeComponentsAsync();
+        answer.SetException(new ClassroomLockedException("This tablet is locked."));
+        await Renderer.Dispatcher.InvokeAsync(() => { });
+
+        Assert.Empty(why);
+        Assert.Equal(before, navigation.Uri);
+    }
+
     [Fact]
     public void WhenTheDayCantLoad_TheScreenSaysSo_AndTriesAgain()
     {
@@ -2552,21 +2584,28 @@ public class RoomScreenTests : BunitContext
             public void Dispose() => action();
         }
 
-        public Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default)
+        /// <summary>What loading the day waits for; null answers at once.</summary>
+        public Func<Task>? BeforeLoad { get; set; }
+
+        public async Task<ClassroomDay> LoadDayAsync(CancellationToken cancellationToken = default)
         {
             if (FailLoads > 0)
             {
                 FailLoads--;
                 throw new HttpRequestException("No connection");
             }
+            if (BeforeLoad is not null)
+            {
+                await BeforeLoad();
+            }
             // Received in the order sent, as the server would stamp them.
-            return Task.FromResult(Day with
+            return Day with
             {
                 Events = [.. AtTheDoor, .. Saved.Concat(SavedElsewhere).Select((e, i) => e.ToRecord(e.OccurredAtUtc.AddTicks(i)))],
                 Reports = [.. SavedReports.Select((e, i) => e with { ReceivedAtUtc = e.OccurredAtUtc.AddTicks(i) })],
                 DayPhotos = [.. SavedPhotos.Select(p => new ClassroomPhoto(p.Id, p.TakenAtUtc, p.Caption, p.ChildIds, $"app/photos/{p.Id:N}",
                     Reactions.Where(r => r.PhotoId == p.Id).Select(r => r.Reaction).ToList()))],
-            });
+            };
         }
 
         public async Task<ClassroomSaveResult> SaveReportAsync(ReportEntryRecord entry, CancellationToken cancellationToken = default)
