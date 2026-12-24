@@ -444,9 +444,11 @@ Moved up from Phase 5 by the decision of 2026-12-22. The research, the sources a
 this order are in "Alaga beyond Ontario: expansion plan"
 (https://claude.ai/artifact/G5rYWg5oQWqjWwhESjTZn7), which only Ravni can open. A rule goes into
 code with its section of Alberta's Early Learning and Child Care Regulation (Alta. Reg. 143/2008)
-or the provincial page it came from. An Alberta director still has to check them: the questions,
+or the provincial page it came from. An Alberta director still has to check them: the 59 questions,
 with room for the answers, are in "Alberta rules in Alaga: for a director to check"
 (https://claude.ai/artifact/DjyaCEqnzy96Aiez79LMSo), which only Ravni can open until they share it.
+Its column "Claude recommendation/answer" is Claude's, not a director's. What those answers would
+change is listed below, under "Waiting for a director".
 
 | Task | State | Pull request |
 | --- | --- | --- |
@@ -473,6 +475,40 @@ with room for the answers, are in "Alberta rules in Alaga: for a director to che
 | After the tasks: the families' live screen (decision 2026-12-22). Done: a child's page has "Today": whether they are at the centre and since when, and their day as it is logged, the newest line first: check-in and check-out, each entry of the day's report, medication given, and the photos the family may see. While the page is open it changes by itself, also when staff correct or remove something: within half a second of the tablet's "Save" when timed twelve times on one machine. It doesn't say who logged a line or who picked the child up, and it has no sleep checks, room moves or other children. The page asks the server for what is new and is answered when there is something (the design spike, section 2: live parts refresh by fetching): when a phone loses its signal the page says so, and it catches up once the signal is back. Out of sight it asks nothing. A guardian who may no longer see the child is told nothing more. On the tablet, the form of an entry says that the family sees it as soon as it's saved. The day's report still goes out at the centre's send time. On the website, the phones on the home page and the day page show what the app shows, in its words; they no longer say who changed a diaper or who picked a child up, and no longer show a notification, which the app doesn't send. `FamilyTodayTests` checks the lines, their order and the wording in both languages; `FamilyTodayDatabaseTests` who may see a child's day and when a waiting page is answered; `FamilyTodayScreenTests` a tablet beside a parent's phone, a lost connection and one that brings nothing back, a page out of sight, access taken away, signing out in another window, two siblings, and French at a phone's width; `WebBrowserTests` the website's three screens | Merged | #141 |
 | 18. Children who leave for school, or on their own, with nobody from the pickup list. A gap found on December 22, 2026: the tablet could release a child only to a person on the list, and 408 of Calgary's 857 licensed centres offer out-of-school care (the province's list of September 2026). Done: the page of a child aged two or older has "Leaving for school or on their own", where the centre's owner or director records what a parent allowed: for school, and about when; or on their own, and not before when; with what staff should know and who in the family said so. The tablet then offers "Left for school" or "Left on their own" at check-out, the second only from the parent's time, and "Selected left for school" for a group, which leaves out a child nobody allowed to go and says who. A tablet that is open hears of it at once. The server checks the permission again, also for an entry from a tablet that was offline. The tablet, Attendance, the family's page, a room's records for an inspector and the audit log then say "left for school" or "left on their own". A permission is never changed: its end is a new row, with who said so. In Ontario a child may go without a listed person only with a parent's written permission and a set time (O. Reg. 137/15, s. 50(a)); nothing about it was found in Alberta's regulation or licensing handbook, so it is a question for the director. `LeavingRulesTests` checks the rules and the words; `RoomScreenTests` the tablet's buttons, before and after the parent's time; `LeavingPermissionDatabaseTests` who may record one, what the server refuses, that rows stay, and that another organisation sees none; `LeavingScreenTests` the office, a tablet, Attendance and a parent's phone side by side in a browser, and the page in French at a phone's width | Merged | #143 |
 | 19. A usual week with two visits a day, for a child who comes before school and after it. Done: the form of a usual week has "Comes twice a day, before and after school", with a second arrival and leaving for each day. The hours between the visits don't count, neither in the schedule's ratio check nor in the hours of a usual week on the monthly claim and in fees. Between them, Attendance says "Left for school at 8:21 AM, usually back at 3:15 PM", and from then on "Not back yet, usually comes at 3:15 PM". In the demo Calgary centre, Aiden Murray and Zainab Osman come twice a day and leave for school in between, and Dylan Price may go home on his own; a demo centre from before gets this at its next start, unless somebody has recorded a week for the child since. Found on the way and fixed: on a phone, the longer labels on a child's page, in French, pushed the page past the screen, so they now go above their fields; and the buttons and messages of the usual week and of moving to another centre had no style. `UsualWeekRulesTests`, `CentreTodayTests`, `ScheduleCheckTests` and `MonthlyClaimRulesTests` check the rules; `ChildScheduleDatabaseTests` what the database keeps and refuses; `CalgaryDemoDatabaseTests` the demo centre, new and from before; `ChildScheduleScreenTests` the form in a browser | Merged | #143 |
+
+### Waiting for a director
+
+On December 23, 2026 Ravni asked Claude to answer the 59 questions the way an Alberta director would,
+and then decided that nothing changes until a real director has answered. 38 of the answers leave
+Alaga as it is. The other 21 would change it as below, and nothing of it is built. Each one's state
+is "Needs from Ravni": a director's answer to the question with that number.
+
+Sections are those of Schedule 1 of Alta. Reg. 143/2008, and "handbook" is the province's Child Care
+Licensing Handbook for facility-based programs (September 2025).
+
+| Question | What would change | Where it comes from |
+| --- | --- | --- |
+| 3 | The rest ratio ends when a child gets up, not when one wakes | Handbook, p. 11 |
+| 9 | Staff in a larger daycare can mark the program supervisor as counting toward the ratio at drop-off and pick-up, for an unexpected absence or in an emergency. Alaga keeps the times and the reason | S. 27(7); handbook, p. 8 |
+| 10 | An outing with 7 or more children asks for two adult staff members | S. 28(1) |
+| 12 | A reminder that a stand-in below Level 3 needs the province's approval once the supervisor is away for a month or longer. And for out-of-school care without daycare, Alaga says that Level 3 comes from the handbook: today it cites s. 26(3), which names no level | S. 26(2) and (3); handbook, p. 36 |
+| 16 | After a late record check, the next three years count from the day it was due | S. 25(1)(a) |
+| 17 | Someone under 18 needs a record check within 8 weeks too, not by their 18th birthday | S. 25(2) |
+| 18 | The tablet's note that someone can't be alone with children stays until their record check is in, not only for their first 6 months | S. 25(2) |
+| 19 | The child abuse hotline is on the emergency records, beside 911 and the poison control centre | S. 5(1); handbook, p. 31 |
+| 23 | A director can mark any incident as critical | alberta.ca, "Childcare – Report an incident, concern or complaint": one "where the potential risk to children is high" |
+| 39 | The price list names more of the fees that can't be billed on their own | The Affordability Grant's funding guide (June 2026), pp. 7, 27 and 29 |
+| 52 | The consent to a plan and to a medication says for how long it is given, and that it is given only by the label's directions | Handbook, p. 13 |
+| 56 | Volunteers and practicum students are asked for training on the centre's policies too, with one on reporting an incident | Handbook, pp. 12 and 34 |
+| 41 | Each child has a receipt for the year, for the family's taxes | Claude's advice, from the Canada Revenue Agency's pages |
+| 42 | A returned payment stays on record, marked as returned, and its invoice is open again | Claude's advice |
+| 43 | The download of the fees also has each child's date of birth, the parents' contacts, the expected hours and the attendance | The funding guide, p. 9, for what to keep; one download is Claude's advice |
+| 44 | A centre can switch the live day off for its families and send only the evening's report | Claude's advice |
+| 45 | A temperature or a health note reaches the family once staff tick that they called | Claude's advice |
+| 47 | Each centre sets after how many minutes staff are asked to call a family, with fewer for a child who comes from school | Claude's advice |
+| 48 | A centre can switch on, for one family, that the other parent hears about a pickup by someone else | Claude's advice |
+| 49 | Staff confirm a parent's own check-in or check-out with one tap, and a child who leaves counts until they do | Claude's advice |
+| 58 | Educators can write down a concern that a parent raised at the door | Claude's advice |
 
 ## Gaps in the plan
 
