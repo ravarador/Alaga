@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Rewrite;
 namespace Alaga.Web;
 
 /// <summary>
-/// Alaga's public website: six plain pages that <c>site/build.py</c> writes to <c>wwwroot/site</c>.
+/// Alaga's public website: plain pages that <c>site/build.py</c> writes to <c>wwwroot/site</c>.
 /// They're served at clean addresses, and the Blazor app keeps everything else, such as /status.
+/// One of them is the demo, a day at a made-up centre that runs wholly in the visitor's browser: it
+/// has no part in the app and none of its data.
 /// </summary>
 public static class PublicSite
 {
@@ -17,6 +19,7 @@ public static class PublicSite
         ["/alberta"] = "site/alberta.html",
         ["/billing"] = "site/billing.html",
         ["/start"] = "site/start.html",
+        ["/demo"] = "site/demo.html",
     };
 
     /// <summary>Points the website's addresses at its pages. Call it before <c>UseRouting</c>, so the static files are matched.</summary>

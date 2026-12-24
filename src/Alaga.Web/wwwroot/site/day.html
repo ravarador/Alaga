@@ -42,6 +42,8 @@
 .ch h3{font:700 clamp(24px,2.3vw,30px)/1.15 var(--disp);margin-bottom:10px}
 .ch p{margin:0;font-size:18px;color:#2a3342}
 .ch p b{color:var(--ink)}
+.ch .after{margin-top:18px}
+.ch .more{color:var(--ink)}
 .inline{display:none}
 .side{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--hh) + 20px)}
 .clock{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -154,7 +156,7 @@
 </style>
 </head>
 <body>
-<header class="site-h"><div class="wrap"><a class="brand" href="/"><i aria-hidden="true"></i>Alaga</a><button class="navtoggle" type="button" aria-expanded="false" aria-controls="nav"><i aria-hidden="true"></i>Menu</button><nav class="nav" id="nav" aria-label="Main"><a href="/">Product</a><a href="/day" aria-current="page">A day in the app</a><a href="/rules">Ontario rules</a><a href="/alberta">Alberta rules</a><a href="/billing">Billing</a><a href="/start">Getting started</a><a class="btn" href="#pilot">Apply to pilot</a></nav></div></header>
+<header class="site-h"><div class="wrap"><a class="brand" href="/"><i aria-hidden="true"></i>Alaga</a><button class="navtoggle" type="button" aria-expanded="false" aria-controls="nav"><i aria-hidden="true"></i>Menu</button><nav class="nav" id="nav" aria-label="Main"><a href="/">Product</a><a href="/day" aria-current="page">A day in the app</a><a href="/demo">Demo</a><a href="/rules">Ontario rules</a><a href="/alberta">Alberta rules</a><a href="/billing">Billing</a><a href="/start">Getting started</a><a class="btn" href="#pilot">Apply to pilot</a></nav></div></header>
 <main>
 <div class="wrap dhero">
   <div>
@@ -184,7 +186,7 @@
       <article class="ch" id="ch-5" data-t="750"><time>12:30<small> pm</small></time><span class="who app-edu">Educator app</span><h3>Rest time and sleep checks</h3><p>Each check comes up at <b>the interval in your centre's sleep policy</b>, with who checked and when. If one is late, the tablet says so before anyone has to remember.</p><div class="inline"></div></article>
       <article class="ch" id="ch-6" data-t="910"><time>3:10<small> pm</small></time><span class="who app-edu">Educator app</span><h3>A photo that waits</h3><p>Ana takes a sandbox photo with Leo, Sam and Ivy in it. <b>Ivy has no photo consent</b>, so the group photo stays with the centre, and the app offers to share one without her.</p><div class="inline"></div></article>
       <article class="ch" id="ch-7" data-t="1005"><time>4:45<small> pm</small></time><span class="who app-edu">Educator app</span><h3>Running late, and who's picking up</h3><p>Sam's grandma writes that she's ten minutes late, and Ana answers from the tablet, not her own phone. Ivy's dad named her uncle for today. <b>The tablet says so beside Ivy's name</b>, and reminds Ana to check his photo ID.</p><div class="inline"></div></article>
-      <article class="ch" id="ch-8" data-t="1080"><time>6:00<small> pm</small></time><span class="who app-dir">Director web app</span><h3>Closed, and already written up</h3><p>The last child is checked out, and the day's reports went home at 5:30. <b>Your first page has the day in four numbers</b>: who came and who was absent, rooms and ratios, report entries, and messages nobody has read.</p><div class="inline"></div></article>
+      <article class="ch" id="ch-8" data-t="1080"><time>6:00<small> pm</small></time><span class="who app-dir">Director web app</span><h3>Closed, and already written up</h3><p>The last child is checked out, and the day's reports went home at 5:30. <b>Your first page has the day in four numbers</b>: who came and who was absent, rooms and ratios, report entries, and messages nobody has read.</p><p class="after"><a class="more" href="/demo">Now try a day yourself, in the demo</a></p><div class="inline"></div></article>
     </div>
 
     <div class="side" aria-hidden="true">
@@ -308,7 +310,7 @@
 
 <section id="pilot" style="padding-top:0"><div class="wrap"><div class="pilot"><div><h2>Become a pilot centre.</h2><p>We're choosing a few licensed centres in Ontario and Alberta to use it free from May 2027 and shape what gets built next.</p><ul><li>Free through the pilot, then a founding-centre discount</li><li>We set it up and import your children and families</li><li>Start with one room, and add the rest when it's saving time</li></ul><p><a class="more" href="/start">How a pilot starts</a></p></div><form data-preview data-note="Pilot applications aren't open yet, so nothing was sent. Please check back soon."><label for="cn">Centre name</label><input id="cn" type="text" autocomplete="organization" placeholder="Your centre"><label for="pv">Province</label><select id="pv" required><option value="">Choose one</option><option>Ontario</option><option>Alberta</option><option>Another province or territory</option></select><label for="em">Work email</label><input id="em" type="email" placeholder="director@yourcentre.ca" autocomplete="email" required><button class="btn" type="submit">Apply to pilot</button></form></div></div></section>
 </main>
-<footer class="site-f"><div class="wrap"><div><a class="brand" href="/"><i aria-hidden="true"></i>Alaga</a><p>Childcare management software for licensed centres in Ontario and Alberta. In development, with pilot centres from May 2027.</p></div><nav aria-label="Footer"><a href="/">Product</a><a href="/day">A day in the app</a><a href="/rules">Ontario rules</a><a href="/alberta">Alberta rules</a><a href="/billing">Billing</a><a href="/start">Getting started</a><a href="#pilot">Apply to pilot</a><a href="/status">System status</a></nav><p class="f-fine">© 2026 Alaga · Made in Ontario · Records stored in Canada · Children, families and numbers shown are made-up examples</p></div></footer>
+<footer class="site-f"><div class="wrap"><div><a class="brand" href="/"><i aria-hidden="true"></i>Alaga</a><p>Childcare management software for licensed centres in Ontario and Alberta. In development, with pilot centres from May 2027.</p></div><nav aria-label="Footer"><a href="/">Product</a><a href="/day">A day in the app</a><a href="/demo">Demo</a><a href="/rules">Ontario rules</a><a href="/alberta">Alberta rules</a><a href="/billing">Billing</a><a href="/start">Getting started</a><a href="#pilot">Apply to pilot</a><a href="/status">System status</a></nav><p class="f-fine">© 2026 Alaga · Made in Ontario · Records stored in Canada · Children, families and numbers shown are made-up examples</p></div></footer>
 <script>
 (function(){
   var $ = function (id) { return document.getElementById(id); };
