@@ -6,11 +6,11 @@ const MARK =
     '$1',
   );
 const avatar = (name, size = '', tone = '') => `<span class="av ${size} ${tone}" aria-hidden="true">${esc(initials(name))}</span>`;
-const devs = {};
-const newDev = p => ({ p, route: { page: START[p] }, drafts: {}, open: {}, errs: {}, note: null, centre: 'cal', ui: {} });
+let devs = {};
+const newDev = p => ({ p, route: { page: START[p] }, drafts: {}, open: {}, errs: {}, note: null, centre: P.main, ui: {} });
 const START = { director: 'attendance', educator: 'tablet', parent: 'child', owner: 'centres', regional: 'centres', billing: 'billing', family: 'inquiry' };
 const dev = p => (devs[p] ||= newDev(p));
-const me = d => PEOPLE[d.p].name;
+const me = d => P.people[d.p].name;
 
 /* Buttons and links that act: data-a names the action, data-* its details. */
 const at$ = o =>

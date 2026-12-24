@@ -1,4 +1,5 @@
-/* The simulated day: rules, what people do, and what follows from it. Every screen reads and changes this one S. */
+/* The simulated day: what people do, and what follows from it. Every screen reads and changes this one S. The rules are
+   the province's own, in alberta.js and ontario.js. */
 let S,
   EV = [];
 const nid = p => p + S.seq++;
@@ -18,6 +19,8 @@ const staffOf = c =>
   Object.values(S.staff)
     .filter(m => m.centre === c && !m.gone)
     .sort((a, b) => a.name.localeCompare(b.name));
+/* The child whose parent has the phone. */
+const theirs = () => kid(P.kid).first;
 const mother = k => k.contacts.find(c => c.guardian) || k.contacts[0];
 const ageMonths = (dob, on) => {
   const a = du(dob),
@@ -31,7 +34,7 @@ const ageText = (dob, on) => {
     r = m % 12;
   return n1(y, 'year') + (r ? ' ' + n1(r, 'month') : '');
 };
-const audit = (who, what, lines = [], centre = 'cal') => {
+const audit = (who, what, lines = [], centre = P.main) => {
   S.audit.unshift({ id: nid('z'), at: nowAt(), who, what, lines: lines.filter(Boolean), centre });
   if (S.audit.length > 400) S.audit.length = 400;
 };
@@ -153,7 +156,7 @@ function tick(to) {
    one email an hour. */
 function tellOfPhotos(to) {
   for (;;) {
-    const untold = S.photos.filter(p => p.day === S.day && p.kids.includes('k4') && !p.told);
+    const untold = S.photos.filter(p => p.day === S.day && p.kids.includes(P.kid) && !p.told);
     const t = Math.max(Math.min(...untold.map(p => p.t)) + 5, (S.toldOfPhotos ?? -60) + 60);
     if (!untold.length || t > to) return;
     const now = untold.filter(p => p.t + 5 <= t);
@@ -173,20 +176,20 @@ function startDay(day, at) {
   quiet--;
   S.unseen = {};
 }
-/* What is in Sara's inbox when the day starts. */
+/* What is in the parent's inbox when the day starts. */
 function earlierMail() {
-  const invoice = S.inv.find(v => v.kid === 'k4' && v.month === monthOf(S.day)),
-    [announcement] = S.ann,
-    [last] = pastDays('k4', 1);
+  const invoice = S.inv.find(v => v.kid === P.kid && v.month === monthOf(S.day)),
+    announcement = S.ann.find(a => a.centre === P.main && a.wait == null),
+    [last] = pastDays(P.kid, 1);
   if (invoice) mailTo('parent', MAIL.invoice(invoice), invoice.at, true);
   mailTo('parent', MAIL.announcement(announcement), announcement.at, true);
-  mailTo('parent', MAIL.report(last, pastReport('k4', last)), stamp(last, 1050), true);
+  mailTo('parent', MAIL.report(last, pastReport(P.kid, last)), stamp(last, 1050), true);
   S.mail.parent.sort((a, b) => b.at - a.at);
 }
 let quiet = 0;
 const nextEvent = () => EV[S.evi];
 
-/* ---------- the ratio guard: Alta. Reg. 143/2008, Schedule 1, ss. 25 to 30.1 ---------- */
+/* ---------- who is where ---------- */
 const kidsIn = rid =>
   Object.values(S.kids)
     .filter(k => S.att[k.id].st === 'in' && S.att[k.id].room === rid)
@@ -195,163 +198,16 @@ const staffIn = rid =>
   Object.values(S.staff)
     .filter(m => S.on[m.id] === rid)
     .sort((a, b) => a.name.localeCompare(b.name));
-const certified = m => m.level > 0;
 const cred = (m, type) => m.creds.filter(c => c.type === type).sort((a, b) => (a.on < b.on ? 1 : -1))[0];
 const hasAid = (m, on = S.day) => {
   const c = cred(m, 'aid');
   return !!c && c.ends >= on;
 };
-const mayBeAlone = m => addMonths(m.since, 6) < S.day || (!!cred(m, 'check') && (m.kind !== 'employee' || certified(m)));
 const openNap = k => S.entries[k].find(e => e.kind === 'Nap' && e.end == null);
-const isResting = (k, r) => {
-  if (openNap(k)) return true;
-  const from = r.rest ? r.rest[0] : null;
-  return from != null && S.now >= from && S.entries[k].some(e => e.kind === 'Nap' && e.end != null && e.end >= from) ? false : null;
-};
-/* S. 27(6): the supervisor counts only while the program's licensed capacity needs fewer than 7 full-time staff. */
-const supervisorCounts = c =>
-  roomsOf(c)
-    .filter(r => r.group !== 'osc')
-    .reduce((t, r) => t + Math.ceil(r.cap / GROUPS[r.group].n), 0) < 7;
-const countsIn = (m, r) => m.kind === 'employee' || (m.kind === 'supervisor' && (r.group === 'osc' || supervisorCounts(r.centre)));
-const groupOfAge = m => ['inf', 'tod', 'pre', 'kin'].find(g => m < GROUPS[g].to) || 'kin';
-
-function roomNow(rid) {
-  const r = room(rid),
-    kids = kidsIn(rid),
-    adults = staffIn(rid),
-    msgs = [],
-    children = n1(kids.length, 'child', 'children');
-  const src = r.group === 'osc' ? `${REG}, s. 27.1.` : `${REG}, s. 27(1).`;
-  let gid = r.group;
-  if (r.group !== 'osc' && kids.length) {
-    // s. 27(3): the group most of the children are in sets the ratio
-    const by = {};
-    for (const k of kids) {
-      const g = groupOfAge(ageMonths(k.dob, S.day));
-      by[g] = (by[g] || 0) + 1;
-    }
-    const order = ['inf', 'tod', 'pre', 'kin'].filter(g => by[g]),
-      most = order.find(g => by[g] * 2 > kids.length);
-    gid = most || order[0];
-    if (gid !== r.group)
-      msgs.push({
-        text: most
-          ? `${r.name} follows the ratio for ${GROUPS[gid].name.toLowerCase()}: ${by[gid]} of its ${kids.length} children are that age.`
-          : `${r.name} follows the ratio for ${GROUPS[gid].name.toLowerCase()}, the youngest here: no age group has more than half of the children.`,
-        src: `${REG}, s. 27(3).`,
-      });
-    if (by.inf && order.length > 1 && S.now >= 510 && S.now < 990 && allKids(r.centre).filter(k => ageMonths(k.dob, S.day) < 19).length >= 3)
-      msgs.push({
-        bad: true,
-        text: `${r.name} has ${n1(by.inf, 'infant')} in a group of mixed ages. From 8:30 AM to 4:30 PM, a centre with 3 or more infants keeps each infant age group on its own, unless it has an exemption.`,
-        src: `${REG}, s. 27(4).`,
-      });
-  }
-  if (r.group === 'osc') {
-    const y = kids.filter(k => ageMonths(k.dob, S.day) < 48).length;
-    if (y)
-      msgs.push({
-        bad: true,
-        text: `${r.name} has ${n1(y, 'child', 'children')} under 4 years. Out-of-school care is for children that age and older.`,
-        src: `${REG}, s. 1.`,
-      });
-  }
-  const g = GROUPS[gid],
-    counting = adults.filter(m => countsIn(m, r)).length;
-  const inRest = !!r.rest && S.now >= r.rest[0] && S.now < r.rest[0] + r.rest[1],
-    state = kids.map(k => isResting(k.id, r));
-  let rest = false,
-    until = null;
-  if (g.rest) {
-    if (inRest && state.every(x => x !== false)) {
-      rest = true;
-      until = r.rest[0] + r.rest[1];
-    } else if (kids.length && state.every(x => x === true)) rest = true;
-  }
-  const per = rest ? g.rest : g.n,
-    needed = Math.ceil(kids.length / per);
-  if (counting < needed) {
-    msgs.unshift({
-      bad: true,
-      text: rest
-        ? `${r.name} needs ${needed} staff for ${children}, even at the rest ratio of 1:${g.rest}; ${counting} signed in.`
-        : `${r.name} needs ${needed} staff for ${children}; ${counting} signed in.`,
-      src: rest ? `${REG}, s. 27(2).` : src,
-    });
-    const up = state.filter(x => x === false).length;
-    if (!rest && inRest && up)
-      msgs.push({
-        text: up === 1 ? "The rest ratio doesn't apply while 1 child is up." : `The rest ratio doesn't apply while ${up} children are up.`,
-        src: `${REG}, s. 27(2).`,
-      });
-  }
-  if (kids.length > g.max) msgs.push({ bad: true, text: `${r.name} has ${children}; ${g.name.toLowerCase()} may have at most ${g.max}.`, src });
-  if (adults.some(m => m.kind === 'supervisor' && !countsIn(m, r)))
-    msgs.push({
-      text: 'The supervisor counts toward the ratio only while children are being dropped off or picked up, or when another staff member is unexpectedly absent.',
-      src: `${REG}, s. 27(6) and (7).`,
-    });
-  if (kids.length && adults.length && adults.every(m => !mayBeAlone(m)))
-    msgs.push({
-      text: `${adults[0].name} may not be alone with the children yet: another staff member has to supervise this room too.`,
-      src: `${REG}, ss. 25 and 29(2).`,
-    });
-  const over = msgs.some(m => m.bad),
-    limit = !over && (counting < Math.ceil((kids.length + 1) / per) || kids.length + 1 > g.max);
-  const spare = Math.min(g.max, counting * g.n) - kids.length;
-  const line = rest
-    ? until
-      ? `${g.name}: rest ratio 1:${g.rest} until ${D.time(until)}, groups of up to ${g.max}`
-      : `${g.name}: rest ratio 1:${g.rest} while every child is asleep, groups of up to ${g.max}`
-    : `${g.name}: ratio 1:${g.n}, groups of up to ${g.max}`;
-  const short = over
-    ? 'Over ratio'
-    : !kids.length && !adults.length
-      ? 'Nobody here now'
-      : spare > 0
-        ? `Within ratio, room for ${spare} more`
-        : rest
-          ? 'Within the rest ratio'
-          : 'At the limit';
-  return {
-    r,
-    kids,
-    adults,
-    counting,
-    needed,
-    msgs,
-    over,
-    limit,
-    rest,
-    until,
-    line,
-    short,
-    full: Math.min(1, kids.length / Math.max(1, Math.min(g.max, Math.max(1, counting) * per))),
-    empty: !kids.length && !adults.length,
-  };
-}
 const onDuty = c => Object.values(S.staff).filter(m => m.centre === c && (S.on[m.id] || (S.clock[m.id].in != null && S.clock[m.id].out == null)));
-function premises(c) {
-  // ss. 25(3), 26 and 28(1): who has to be there whatever the rooms say
-  const n = roomsOf(c).reduce((t, r) => t + kidsIn(r.id).length, 0),
-    here = onDuty(c),
-    out = [];
-  if (!n) return out;
-  if ((n >= 7 && here.length < 2) || !here.length) {
-    const need = n >= 7 ? 2 : 1;
-    out.push({
-      bad: true,
-      text: `The centre needs at least ${n1(need, 'adult staff member')} on duty for ${n1(n, 'child', 'children')}; ${here.length === 1 ? '1 is' : here.length + ' are'} here.`,
-      src: `${REG}, s. 28(1).`,
-    });
-  }
-  if (!here.some(m => m.kind === 'supervisor' || m.stands))
-    out.push({ bad: true, text: 'Neither the program supervisor nor anyone designated to take their place is on duty.', src: `${REG}, s. 26(1) to (4).` });
-  if (!here.some(m => hasAid(m)))
-    out.push({ bad: true, text: 'No staff member with a valid first aid certificate on file is on duty.', src: `${REG}, s. 25(3).` });
-  return out;
-}
+/* The ratio guard: how a room stands right now, and what else has to be so while children are at the centre. */
+const roomNow = rid => P.roomNow(rid);
+const premises = c => P.premises(c);
 function dayCounts(c) {
   const list = allKids(c)
       .map(k => S.att[k.id])
@@ -423,7 +279,7 @@ function pastReport(k, day) {
     s1 = s0 + 68 + Math.floor(w('m') * 34);
   const out = [{ t: 591 + Math.floor(w('s') * 6), text: `Morning snack: ${menu[1]}. Ate ${EATEN[2 + Math.floor(w('s2') * 3)].toLowerCase()}.` }];
   if (c.week[dow(day)][0][0] < 520) out.push({ t: 526, text: `Breakfast: ${menu[0]}. Ate ${EATEN[2 + Math.floor(w('b') * 3)].toLowerCase()}.` });
-  const acts = ACTIVITIES[c.room];
+  const acts = P.activities[c.room];
   if (acts) out.push({ t: 632, text: `Activity: ${acts[(dow(day) + Math.floor(w('x') * 5)) % 5]}` });
   out.push({ t: 710, text: `Lunch: ${menu[2]}. Ate ${EATEN[1 + Math.floor(w('l') * 4)].toLowerCase()}.` });
   if (ageMonths(c.dob, day) < 45) out.push({ t: s0, text: `Napped ${D.time(s0)} to ${D.time(s1)} (${span(s1 - s0)}).` });
@@ -504,61 +360,24 @@ function scheduleCheck(c, week) {
     const here = (k, q) => k.week[w].some(([a, l]) => q + 14 >= a && q < l),
       kidsAt = (rid, q) => kidsUsual.filter(k => k.room === rid && here(k, q)).length,
       on = (q, f) => shifts.filter(x => x.s <= q && x.e >= q + 15 && f(staff(x.staff), x)).length;
+    const byRoom = q => Object.fromEntries(rooms.map(r => [r.id, kidsAt(r.id, q)])),
+      all = q => rooms.reduce((t, r) => t + kidsAt(r.id, q), 0);
     const rows = rooms.map(r => ({
       r,
       cells: cell(
         q => kidsAt(r.id, q),
-        q => on(q, (m, x) => x.room === r.id && countsIn(m, r)),
-        (a, b) => b * GROUPS[r.group].n >= a,
+        q => on(q, (m, x) => x.room === r.id && P.counts(m, r)),
+        (a, b, q) => b >= P.staffNeeded(r, a, q),
       ),
     }));
-    const all = q => rooms.reduce((t, r) => t + kidsAt(r.id, q), 0),
-      total = {
-        cells: cell(
-          all,
-          q => on(q, () => true),
-          (a, b) => b >= (a >= 7 ? 2 : a ? 1 : 0),
-        ),
-      };
-    const need = { day: q => rooms.some(r => r.group !== 'osc' && kidsAt(r.id, q)), osc: q => rooms.some(r => r.group === 'osc' && kidsAt(r.id, q)) };
-    const osc = rooms.some(r => r.group === 'osc');
-    const duty = [
-      {
-        name: 'Daycare: Level 2 or higher',
-        cells: cell(
-          q => (need.day(q) && q >= 510 && q < 990 ? 1 : 0),
-          q => on(q, (m, x) => m.level >= 2 && x.room && room(x.room).group !== 'osc'),
-          (a, b, q) => !a || b >= Math.ceil(on(q, (m, x) => x.room && room(x.room).group !== 'osc') / 3),
-        ),
-      },
-    ];
-    if (osc)
-      duty.push({
-        name: 'Out-of-school care: Level 2 or higher',
-        cells: cell(
-          q => (need.osc(q) ? 1 : 0),
-          q => on(q, (m, x) => m.level >= 2 && x.room && room(x.room).group === 'osc'),
-          (a, b, q) => !a || b >= Math.ceil(on(q, (m, x) => x.room && room(x.room).group === 'osc') / 4),
-        ),
-      });
-    duty.push(
-      {
-        name: 'Supervisor, or someone in their place',
-        cells: cell(
-          q => (all(q) ? 1 : 0),
-          q => on(q, m => m.kind === 'supervisor' || m.stands),
-          (a, b) => !a || b > 0,
-        ),
-      },
-      {
-        name: 'First aid',
-        cells: cell(
-          q => (all(q) ? 1 : 0),
-          q => on(q, m => hasAid(m, d)),
-          (a, b) => !a || b > 0,
-        ),
-      },
-    );
+    const total = {
+      cells: cell(
+        all,
+        q => on(q, () => true),
+        (a, b, q) => b >= P.adultsNeeded(byRoom(q)),
+      ),
+    };
+    const duty = P.duty(rooms, d, { cell, on, kidsAt, all });
     const run = (cells, text) => {
       // join hours that touch into one line
       let s = null;
@@ -571,15 +390,8 @@ function scheduleCheck(c, week) {
         }
       }
     };
-    for (const row of rows)
-      run(row.cells, cs => {
-        const k = Math.max(...cs.map(x => x.kids)),
-          n = Math.ceil(k / GROUPS[row.r.group].n);
-        return `${row.r.name} needs ${n} staff for up to ${n1(k, 'child', 'children')}, and has ${Math.min(...cs.map(x => x.staff))} scheduled. ${REG}, ${row.r.group === 'osc' ? 's. 27.1' : 's. 27(1)'}.`;
-      });
-    run(duty[duty.length - 2].cells, () => `Neither the program supervisor nor anyone designated to take their place is on duty. ${REG}, s. 26(1) to (4).`);
-    run(duty[duty.length - 1].cells, () => `Nobody on shift has a valid first aid certificate on file. ${REG}, s. 25(3).`);
-    run(duty[0].cells, () => `Fewer than one in three of the daycare staff on shift is at Level 2 or higher. ${REG}, s. 30(a).`);
+    for (const { r, cells } of rows) run(cells, some => P.roomProblem(r, some));
+    for (const { cells, text } of duty) run(cells, () => text);
     return { d, rows, total, duty, problems };
   });
 }
@@ -613,6 +425,12 @@ function toSend(c, ym) {
     })
     .sort((a, b) => (a.payer?.name || '').localeCompare(b.payer?.name || ''));
 }
+/* A usual day's work in minutes, without the unpaid break. */
+const paidMins = m => {
+  const [s, e] = m.shift,
+    again = P.second[m.id];
+  return e - s - (e - s > 300 ? 30 : 0) + (again ? again[1] - again[0] : 0);
+};
 const lastMonth = () => monthOf(addMonths(monthOf(S.day) + '-01', -1));
 const claimDue = ym => addDays(monthEnd(ym), 60);
 function claimRows(c, ym) {
@@ -621,7 +439,7 @@ function claimRows(c, ym) {
   const kids = allKids(c)
     .filter(k => k.start < monthEnd(ym) && !k.newFrom)
     .map(k => {
-      const here = k.id === 'k15' ? [] : days.filter(d => k.week[dow(d)] && wobble(k.id, d, 'claim') > 0.05);
+      const here = P.away.includes(k.id) ? [] : days.filter(d => k.week[dow(d)] && wobble(k.id, d, 'claim') > 0.05);
       const h = here.reduce((t, d) => t + k.week[dow(d)].reduce((x, [a, l]) => x + l - a, 0) - 12 + wobble(d, k.id) * 18, 0) / 60;
       return { k, usual: usualHours(k), n: here.length, h: Math.round(h * 100) / 100 };
     });
@@ -630,7 +448,7 @@ function claimRows(c, ym) {
     .map(m => {
       const h =
         Math.round(
-          (days.filter(d => wobble(m.id, d) > 0.03).reduce((t, d) => t + (m.id === 'ben' ? 315 : m.shift[1] - m.shift[0] - 30) - 5 + wobble(d, m.id) * 12, 0) /
+          (days.filter(d => wobble(m.id, d) > 0.03).reduce((t, d) => t + paidMins(m) - 5 + wobble(d, m.id) * 12, 0) /
             60) *
             100,
         ) / 100;
@@ -646,77 +464,32 @@ function centreNumbers(c) {
   let days = 0;
   for (let d = ym + '-01'; d < S.day; d = addDays(d, 1)) if (isOpen(d)) days++;
   const quarters = Math.round((days * 44 + Math.max(0, Math.floor((S.now - OPENS) / 15))) * rooms.length * 0.78),
-    over = (S.overQ?.[c] || 0) + (c === 'cal' && days > 2 ? 3 : c === 'air' && days > 4 ? 1 : 0);
+    over = (S.overQ?.[c] || 0) + (P.overs[c] && days > P.overs[c][0] ? P.overs[c][1] : 0);
   const owed = allKids(c)
       .map(k => owedBy(k.id))
       .filter(x => x > 0)
       .reduce((a, b) => a + b, 0),
-    insp = inspection(c);
-  return { kids, places, pct: Math.round((kids / places) * 100), quarters, over, checks: insp.staff.length, follow: insp.total - insp.staff.length, owed };
+    found = P.found(c),
+    checks = found.find(x => x.key === 'staff').lines.length;
+  return {
+    kids,
+    places,
+    pct: Math.round((kids / places) * 100),
+    quarters,
+    over,
+    checks,
+    follow: found.reduce((t, x) => t + x.lines.length, 0) - checks,
+    owed,
+  };
 }
 
-/* ---------- what an inspector would look for ---------- */
-const unsigned = c => S.inc.filter(i => kid(i.kid).centre === c && !i.signed);
-const CREDS = { cert: 'Early childhood educator certificate', aid: 'First aid certificate', check: 'Criminal record check with a vulnerable sector search' };
-function credStates(m) {
-  const t = S.day,
-    soon = addDays(t, 30),
-    out = [],
-    add = (type, alert, text, ends = null) => out.push({ type, alert, text, ends, latest: cred(m, type) });
-  if (m.kind === 'other') add('cert', '', 'Not needed for their kind of staff.');
-  else if (!m.level) {
-    const due = addMonths(m.since, 6);
-    add(
-      'cert',
-      due < soon ? 'soon' : '',
-      `Not certified yet. Level 1 is due by ${D.date(due)}, six months after the first day. Until they have it, they may not be alone with children (${REG}, ss. 29(2) and 30.2(2)).`,
-      due,
-    );
-  } else add('cert', '', `Level ${m.level}, with no expiry date.`);
-  const a = cred(m, 'aid'),
-    educators = staffOf(m.centre).filter(x => x.level),
-    have = educators.filter(x => hasAid(x)).length,
-    short = have < Math.ceil(educators.length / 2);
-  if (!a) add('aid', '', `None on file. Not everyone needs one: at least one in two educators does (${REG}, s. 25(1)(b)).`);
-  else if (a.ends < t)
-    add(
-      'aid',
-      short ? 'over' : '',
-      `Expired ${D.date(a.ends)}, so it no longer counts toward the one in two educators who need one (${REG}, s. 25(1)(b)).`,
-      a.ends,
-    );
-  else add('aid', a.ends <= soon ? 'soon' : '', a.ends <= soon ? `Expires ${D.date(a.ends)}.` : `Valid until ${D.date(a.ends)}.`, a.ends);
-  const c = cred(m, 'check');
-  if (!c) add('check', 'missing', 'None on file.');
-  else
-    add(
-      'check',
-      c.ends < t ? 'over' : c.ends <= soon ? 'soon' : '',
-      c.ends < t ? `A new check was due by ${D.date(c.ends)}.` : c.ends <= soon ? `A new check is due by ${D.date(c.ends)}.` : `Good until ${D.date(c.ends)}.`,
-      c.ends,
-    );
-  return out;
-}
-const SHORT = { cert: 'Level 1 certificate', aid: 'First aid', check: 'Record check' };
+/* ---------- staff records, and drills ---------- */
 const credAlerts = m =>
-  credStates(m)
+  P.credStates(m)
     .filter(x => x.alert)
-    .map(x => `${SHORT[x.type]}: ${x.alert === 'soon' ? 'due ' + D.date(x.ends) : x.alert === 'over' ? 'overdue' : 'missing'}`);
-const missingRecords = c => allKids(c).filter(k => !k.contacts.some(x => x.emergency));
-const occLeft = o => o.steps.filter(s => !s.at).length + (o.critical && o.plan === 'asked' && !o.planDone ? 0 : 0);
+    .map(x => `${P.credShort[x.type]}: ${x.alert === 'soon' ? 'due ' + D.date(x.ends) : x.alert === 'over' ? 'overdue' : 'missing'}`);
+const toTrain = m => P.toTrain(m).filter(p => !m.trained[p]);
 const drillThisMonth = (c, kind = 'Fire drill') => S.drills.find(d => d.centre === c && d.kind === kind && monthOf(dayOf(d.at)) === monthOf(S.day));
-function inspection(c) {
-  const out = {
-    incidents: unsigned(c).filter(i => dayOf(i.at) < S.day),
-    staff: staffOf(c).filter(m => credStates(m).some(x => x.alert === 'over' || x.alert === 'missing')),
-    sleep: (S.gaps || []).filter(g => kid(g.kid).centre === c),
-    left: c === 'cal' ? [{ kid: 'k9', day: openDay(addDays(S.day, -14), 1) }] : [],
-    records: missingRecords(c),
-    occ: S.occ.filter(o => o.centre === c && occLeft(o)),
-  };
-  out.total = out.incidents.length + out.staff.length + out.sleep.length + out.left.length + out.records.length + out.occ.length;
-  return out;
-}
 
 /* ---------- what people do ---------- */
 const by0 = by => by || 'Alaga';
@@ -754,7 +527,7 @@ const A = {
         [o.how === 'pickup' ? `Released to: ${a.to}` : o.how === 'school' ? 'Left for school' : 'Left on their own'],
         c.centre,
       );
-    if (by && k === 'k4') nudge('parent', `Poppy was checked out at ${D.time(S.now)}`);
+    if (by && k === P.kid) nudge('parent', `${theirs()} was checked out at ${D.time(S.now)}`);
   },
   absent(k, why, by) {
     const a = S.att[k];
@@ -810,7 +583,7 @@ const A = {
     S.entries[k].push(x);
     S.entries[k].sort((a, b) => a.t - b.t);
     audit(by, `Daily report: ${kid(k).name}`, [entryWords(x)], kid(k).centre);
-    if (k === 'k4') {
+    if (k === P.kid) {
       if (e.kind === 'Supply alert') mailTo('parent', MAIL.supply(entryWords(x), nowAt()));
       else nudge('parent', entryWords(x));
     }
@@ -822,7 +595,7 @@ const A = {
     const was = entryWords(x);
     Object.assign(x, e);
     audit(by, `Daily report changed: ${kid(k).name}`, [`Was: ${was}`, `Now: ${entryWords(x)}`], kid(k).centre);
-    if (k === 'k4') nudge('parent', entryWords(x));
+    if (k === P.kid) nudge('parent', entryWords(x));
   },
   removeEntry(k, eid, by) {
     const x = S.entries[k].find(y => y.id === eid);
@@ -836,7 +609,7 @@ const A = {
       n.end = S.now;
       n.mine = 1;
       audit(by, `Nap ended: ${kid(k).name}`, [entryWords(n)], kid(k).centre);
-      if (k === 'k4') nudge('parent', entryWords(n));
+      if (k === P.kid) nudge('parent', entryWords(n));
     }
   },
   sleepCheck(k, pos, by) {
@@ -847,7 +620,7 @@ const A = {
     const x = { id: nid('f'), day: S.day, t: S.now, likes: [], notes: [], ...p };
     S.photos.unshift(x);
     if (!auto) audit(p.by, `Photo shared: ${listOf(p.kids.map(k => kid(k).name))}`, [p.text && `Caption: ${p.text}`], kid(p.kids[0]).centre);
-    if (p.kids.includes('k4') && !quiet) nudge('parent', 'A new photo of Poppy');
+    if (p.kids.includes(P.kid) && !quiet) nudge('parent', `A new photo of ${theirs()}`);
     return x;
   },
   like(pid, who) {
@@ -868,20 +641,20 @@ const A = {
       [o.text, o.shared ? 'Shared with the family' : 'Not shared with the family'],
       kid(o.kids[0]).centre,
     );
-    if (o.shared && o.kids.includes('k4')) nudge('parent', "New in Poppy's portfolio");
+    if (o.shared && o.kids.includes(P.kid)) nudge('parent', `New in ${theirs()}'s portfolio`);
     return x;
   },
   shareObs(oid, by) {
     const o = S.obs.find(x => x.id === oid);
     o.shared = !o.shared;
     audit(by, o.shared ? 'Observation shared with the family' : 'Observation no longer shared', [o.text], kid(o.kids[0]).centre);
-    if (o.shared && o.kids.includes('k4')) nudge('parent', "New in Poppy's portfolio");
+    if (o.shared && o.kids.includes(P.kid)) nudge('parent', `New in ${theirs()}'s portfolio`);
   },
   incident(i, by) {
     const x = { id: nid('i'), logged: nowAt(), signed: null, by, ...i };
     S.inc.unshift(x);
     audit(by, `Incident report: ${kid(i.kid).name}`, [`What happened: ${i.what}`], kid(i.kid).centre);
-    if (i.kid === 'k4') mailTo('parent', MAIL.incident(x));
+    if (i.kid === P.kid) mailTo('parent', MAIL.incident(x));
     nudge('director', `Incident report for ${kid(i.kid).first}`);
     return x;
   },
@@ -907,7 +680,7 @@ const A = {
     const a = S.auths.find(x => x.id === aid);
     S.given.push({ id: nid('x'), auth: aid, kid: a.kid, t, note, by });
     if (!auto) audit(by, `Medication given: ${kid(a.kid).name}`, [`${a.name}, ${a.amount}, at ${D.time(t)}`, note && `Note: ${note}`], kid(a.kid).centre);
-    if (a.kid === 'k4') nudge('parent', `${a.name} was given at ${D.time(t)}`);
+    if (a.kid === P.kid) nudge('parent', `${a.name} was given at ${D.time(t)}`);
   },
   message(k, from, name, text) {
     S.msgs[k].forEach(m => {
@@ -916,9 +689,9 @@ const A = {
     const m = { id: nid('m'), at: nowAt(), from, name, text, seen: false };
     S.msgs[k].push(m);
     audit(name, `Message about ${kid(k).name}`, [], kid(k).centre);
-    if (from === 'staff' && k === 'k4') {
+    if (from === 'staff' && k === P.kid) {
       if (S.prefs.reply) mailTo('parent', MAIL.message(m));
-      else nudge('parent', 'A reply about Poppy');
+      else nudge('parent', `A reply about ${theirs()}`);
     }
     if (from === 'family') {
       nudge('educator', `${name} wrote about ${kid(k).first}`);
@@ -943,7 +716,7 @@ const A = {
       [`To: ${a.to === 'all' ? `every family at ${S.centres[a.centre].name}` : `the families in ${room(a.to).name}`}`],
       a.centre,
     );
-    if (kids.some(k => k.id === 'k4')) {
+    if (kids.some(k => k.id === P.kid)) {
       if (S.prefs.announce) mailTo('parent', MAIL.announcement(a));
       else nudge('parent', a.title);
     }
@@ -955,12 +728,12 @@ const A = {
       if (!S.entries[k.id].length || (auto && S.sent[k.id])) continue;
       S.sent[k.id] = { at: S.now, auto: !!auto };
       n++;
-      if (k.id === 'k4' && S.prefs.report)
+      if (k.id === P.kid && S.prefs.report)
         mailTo(
           'parent',
           MAIL.report(
             S.day,
-            S.entries.k4.map(e => ({ t: e.t, text: entryWords(e) })),
+            S.entries[k.id].map(e => ({ t: e.t, text: entryWords(e) })),
           ),
         );
     }
@@ -982,7 +755,7 @@ const A = {
     }
     S.docs.unshift(d);
     audit(by, `Document published: ${d.title}`, [`Version ${d.ver}`, d.what && `What changed: ${d.what}`], o.centre);
-    if (o.centre === 'cal') nudge('parent', `${d.title}, to read and sign`);
+    if (o.centre === P.main) nudge('parent', `${d.title}, to read and sign`);
     return d;
   },
   signDoc(did, k, name) {
@@ -991,7 +764,7 @@ const A = {
     nudge('director', `${name} signed the ${S.docs.find(d => d.id === did).kind.toLowerCase()}`);
   },
   inquire(o) {
-    const w = { id: nid('w'), centre: 'cal', priority: 'None', closed: null, at: nowAt(), mine: 1, ...o };
+    const w = { id: nid('w'), centre: P.main, priority: 'None', closed: null, at: nowAt(), mine: 1, ...o };
     S.wait.push(w);
     audit(o.parent, `Inquiry received: ${o.first} ${o.last}`, [`Wants to start: ${D.date(o.want)}`]);
     mailTo('family', MAIL.inquiry(w));
@@ -1064,7 +837,7 @@ const A = {
       S.inv.push(v);
       if (v.emailed) emails++;
       for (const l of x.lines) if (l.charge) S.charges.find(g => g.id === l.charge).inv = v.id;
-      if (x.k.id === 'k4') mailTo('parent', MAIL.invoice(v));
+      if (x.k.id === P.kid) mailTo('parent', MAIL.invoice(v));
     }
     if (list.length)
       audit(by, `${n1(list.length, 'invoice')} sent for ${D.month(ym)}`, [`In all: ${money(list.reduce((t, x) => t + x.total, 0))}`, `Emails: ${emails}`], c);
@@ -1074,7 +847,7 @@ const A = {
     const p = { id: nid('y'), by, ...o };
     S.pays.push(p);
     audit(by, `Payment recorded: ${o.payer}`, [money(o.amount), `Day: ${D.date(o.day)}`, `How: ${o.how}`, o.ref && `Reference: ${o.ref}`], o.centre);
-    if (o.kid === 'k4') nudge('parent', 'A payment was recorded');
+    if (o.kid === P.kid) nudge('parent', 'A payment was recorded');
   },
   unpay(pid, by) {
     const p = S.pays.find(x => x.id === pid);
@@ -1109,7 +882,7 @@ const A = {
       [`Day: ${o.from === o.to ? D.day(o.from) : `${D.day(o.from)} to ${D.day(o.to)}`}`],
       staff(o.staff).centre,
     );
-    if (o.staff === 'caleb') nudge('educator', `Your time off was ${yes ? 'approved' : 'declined'}`);
+    if (o.staff === P.who) nudge('educator', `Your time off was ${yes ? 'approved' : 'declined'}`);
   },
   askOff(m, from, to, note) {
     S.off.push({ id: nid('o'), staff: m, from, to, note, state: 'asked' });
@@ -1141,7 +914,7 @@ const A = {
     audit(
       by,
       `Credential recorded: ${staff(m).name}`,
-      [CREDS[c.type], `Certified on: ${D.date(c.on)}`, c.ends && `Expires: ${D.date(c.ends)}`, c.no && `Number: ${c.no}`],
+      [P.creds[c.type], `Certified on: ${D.date(c.on)}`, c.ends && `Expires: ${D.date(c.ends)}`, c.no && `Number: ${c.no}`],
       staff(m).centre,
     );
   },
@@ -1153,7 +926,7 @@ const A = {
     kid(k).health.push({ id: nid('h'), ...h });
     audit(by, `Health alert added: ${kid(k).name}`, [`${h.kind}: ${h.what}${h.severe ? ' (severe)' : ''}`], kid(k).centre);
     nudge('educator', `New health alert for ${kid(k).first}`);
-    if (k === 'k4') nudge('parent', "Poppy's health record changed");
+    if (k === P.kid) nudge('parent', `${theirs()}'s health record changed`);
   },
   unhealth(k, hid, by) {
     const c = kid(k),
@@ -1203,7 +976,7 @@ const A = {
   publishMenu(c, ym, by) {
     S.menuPub[c][ym] = true;
     audit(by, `Menu published to families: ${D.month(ym)}`, [], c);
-    if (c === 'cal') nudge('parent', `The menu for ${D.month(ym)} is up`);
+    if (c === P.main) nudge('parent', `The menu for ${D.month(ym)} is up`);
   },
   roll(c, why, by) {
     const people = roomsOf(c).flatMap(r => [
@@ -1224,37 +997,6 @@ const A = {
     const x = S.rolls.find(y => y.id === rid);
     x.end = { at: nowAt(), by };
     audit(by, `Emergency roll call ended: ${x.why}`, [`${x.people.filter(p => p.ok).length} of ${x.people.length} accounted for`], x.centre);
-  },
-  occStep(oid, sid, note, by) {
-    const o = S.occ.find(x => x.id === oid),
-      s = o.steps.find(x => x.id === sid);
-    Object.assign(s, { at: nowAt(), note, by });
-    if (/written/.test(s.text)) o.written = nowAt();
-    if (/^Report it/.test(s.text)) o.reported = nowAt();
-    audit(by, `${o.kind}: ${s.text}`, [note && `Note: ${note}`], o.centre);
-  },
-  startOcc(o, by) {
-    const crit = /Intruder|Missing|Death|without custody/.test(o.kind),
-      src = 'Child care licensing handbook (September 2025), Part 3',
-      st = (text, s) => ({ id: nid('t'), text, src: s, at: null, note: '', by: '' });
-    const x = {
-      id: nid('q'),
-      critical: crit,
-      reported: null,
-      written: null,
-      plan: null,
-      due: openDay(openDay(S.day, 1), 1),
-      steps: [
-        st('Tell the parents of each child involved, right away', src),
-        st("Report it right away in the Child Care Licensing Portal. If you can't, phone Childcare Connect", `${REG}, s. 7(2)`),
-        st('Send the full written incident report within two working days', src),
-        ...(crit ? [st('Start a safety plan right away, and record whether your licensing officer asks for it', 'alberta.ca, Report an incident')] : []),
-      ],
-      ...o,
-    };
-    S.occ.unshift(x);
-    audit(by, `Incident to report started: ${o.kind}`, [], o.centre);
-    return x;
   },
   drill(o, by) {
     S.drills.push({ id: nid('l'), by, ...o });
@@ -1287,33 +1029,13 @@ const A = {
   },
 };
 const wid = w => w.id;
-const PRICES = {
-  full: { name: 'Full time: 100 hours a month or more', max: 326.25 },
-  part: { name: 'Part time: 50 to 99 hours a month', max: 230 },
-  under: { name: 'Under 50 hours a month' },
-  before: { name: 'Before and after school', for: 'Out-of-school care' },
-  after: { name: 'After school', for: 'Out-of-school care' },
-  lunch: { name: 'Hot lunch', for: 'Meals or snacks', unit: 'a month' },
-  trip: { name: 'Field trip', for: 'Field trips', unit: 'each time' },
-};
 /* The waitlist: by the age group the child will be in on the day they'd start, then priority, then who asked first. */
 function waitGroups(c) {
   const g = {};
-  for (const w of S.wait.filter(x => x.centre === c && !x.closed)) {
-    const m = ageMonths(w.dob, w.want),
-      key = w.care === 'Out-of-school care' ? 'osc' : m < 12 ? 'inf0' : groupOfAge(m);
-    (g[key] ||= []).push(w);
-  }
-  return ['inf0', 'inf', 'tod', 'pre', 'kin', 'osc']
+  for (const w of S.wait.filter(x => x.centre === c && !x.closed)) (g[P.waitGroup(w, ageMonths(w.dob, w.want))] ||= []).push(w);
+  return P.waits
     .filter(k => g[k])
-    .map(k => ({
-      key: k,
-      title:
-        k === 'osc'
-          ? 'Out-of-school care'
-          : `Daycare: ${k === 'inf0' ? 'infants under 12 months' : GROUPS[k].name.charAt(0).toLowerCase() + GROUPS[k].name.slice(1)}`,
-      list: g[k].sort((a, b) => (a.priority === 'None') - (b.priority === 'None') || a.at - b.at),
-    }));
+    .map(k => ({ key: k, title: P.waitTitle(k), list: g[k].sort((a, b) => (a.priority === 'None') - (b.priority === 'None') || a.at - b.at) }));
 }
 const placeOf = w => {
   for (const g of waitGroups(w.centre)) {

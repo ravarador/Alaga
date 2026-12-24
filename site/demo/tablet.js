@@ -1,18 +1,18 @@
 /* The classroom tablet: a PIN, then the room. Taps here show in the office and on the family's phone. */
 const by$ = d => staff(d.ui.who)?.name || '';
-const TAB_CENTRE = 'cal';
+const tabletName = () => `${room(P.room).name} tablet`;
 function tablet(d) {
   if (d.route.page === 'web') return educatorWeb(d);
   if (!d.ui.who) return lockScreen(d);
   const m = staff(d.ui.who),
-    rid = d.ui.room || (d.ui.room = 'foxes'),
+    rid = d.ui.room || (d.ui.room = P.room),
     x = roomNow(rid),
     c = S.clock[m.id],
     clocked = c.in != null && c.out == null,
-    alerts = premises(TAB_CENTRE);
-  return `<div class="app tab"><header class="thead"><div><b>${esc(m.name)}</b><span class="muted">Unlocked on Foxes tablet</span></div>
+    alerts = premises(P.main);
+  return `<div class="app tab"><header class="thead"><div><b>${esc(m.name)}</b><span class="muted">Unlocked on ${esc(tabletName())}</span></div>
   <div class="tclock"><span><b>${clocked ? `On the clock since ${D.time(c.in)}` : c.out != null ? `Clocked out at ${D.time(c.out)}` : 'Clocked out'}</b></span>${btn(clocked ? 'Clock out' : 'Clock in', 'clock', {}, 'small')}${btn('Time off', 'timeoff', {}, 'small')}${btn(icon('lock', 16) + 'Lock', 'lock', {}, 'small')}</div></header>
-  <nav class="rtabs" aria-label="Rooms">${roomsOf(TAB_CENTRE)
+  <nav class="rtabs" aria-label="Rooms">${roomsOf(P.main)
     .map(r => {
       const y = roomNow(r.id);
       return `<button type="button" class="rtab ${y.over ? 'over' : ''}" data-a="tabroom" data-id="${r.id}" aria-pressed="${r.id === rid}">${esc(r.name)}<span>${y.kids.length}</span></button>`;
@@ -23,11 +23,11 @@ function tablet(d) {
   ${d.ui.emergency ? `<section class="card"><div class="phead"><h2>Emergency records: ${esc(x.r.name)}</h2>${btn('Close', 'emergency', {}, 'small')}</div><p class="muted">In the room now (${x.kids.length}), as this tablet had them at ${D.time(S.now)}.</p>${emergencySheet(x.kids)}</section>` : roomPanel(d, rid, x)}</div></div>`;
 }
 function lockScreen(d) {
-  const list = staffOf(TAB_CENTRE).filter(m => m.pin),
+  const list = staffOf(P.main).filter(m => m.pin),
     pick = d.ui.pick,
     t = S.tries[pick],
     out = t?.until > S.now;
-  return `<div class="app tab lockp"><h1>Foxes tablet</h1><p class="muted">${esc(S.centres.cal.name)}</p>${
+  return `<div class="app tab lockp"><h1>${esc(tabletName())}</h1><p class="muted">${esc(ours())}</p>${
     pick
       ? `<div class="pinbox"><div class="mate">${avatar(staff(pick).name, 'lg')}<h2>${esc(staff(pick).name)}</h2></div>
     <p class="dots" role="status" aria-label="${(d.ui.pin || '').length} digits entered">${[0, 1, 2, 3].map(i => `<i class="${i < (d.ui.pin || '').length ? 'on' : ''}"></i>`).join('')}${(d.ui.pin || '').length > 4 ? [4, 5].map(i => `<i class="${i < d.ui.pin.length ? 'on' : ''}"></i>`).join('') : ''}</p>
@@ -61,7 +61,7 @@ ACT.unlock = d => {
   if (d.ui.pin === m.pin) {
     delete S.tries[m.id];
     d.ui.who = m.id;
-    d.ui.room = m.room && room(m.room)?.centre === TAB_CENTRE ? m.room : 'foxes';
+    d.ui.room = m.room && room(m.room)?.centre === P.main ? m.room : P.room;
     d.ui.pick = null;
     d.ui.pin = '';
     d.ui.sel = [];
@@ -141,7 +141,7 @@ function roomPanel(d, rid, x) {
   ${x.msgs.map(m => box(m.bad ? 'bad' : 'warn', `<p>${icon('alert')}<span><b>${esc(m.text)}</b> <span class="src">${esc(m.src)}</span></span></p>`, m.bad ? 'alert' : '')).join('')}
   <section class="tstaff"><h2>Staff in ${esc(r.name)}</h2>${x.adults.length ? `<ul>${x.adults.map(m => `<li>${avatar(m.name, 'sm', 'blue')}<b>${esc(m.name)}</b>${btn('Sign out', 'staffout', { id: m.id }, 'small')}</li>`).join('')}</ul>` : empty('Nobody is signed in to this room.')}
   <div class="pick"><label class="f"><span class="fl">Staff member</span><select data-ch="pickstaff"><option value="">Choose a person</option>${others.map(m => `<option value="${m.id}"${d.ui.pickStaff === m.id ? ' selected' : ''}>${esc(m.name)}${S.on[m.id] ? ` (in ${esc(room(S.on[m.id]).name)})` : ''}</option>`).join('')}</select></label>${btn(`Sign in to ${esc(r.name)}`, 'staffin')}</div></section>
-  <section class="tkids"><div class="phead"><h2>Children</h2>${btn('Emergency records', 'emergency', {}, 'small')}</div>
+  <section class="tkids"><div class="phead"><h2>Children</h2>${P.emergencyRecords ? btn('Emergency records', 'emergency', {}, 'small') : ''}</div>
   <div class="selbar ${sel.length ? 'some' : ''}"><b>${sel.length} selected</b><fieldset class="acts" aria-label="What to do with the children selected"${sel.length ? '' : ' disabled'}>${btn('Check in selected', 'selin', {}, 'small')}${ks.some(k => k.school) ? btn('Selected left for school', 'selschool', {}, 'small') : ''}${btn('Add to the report of selected', 'panel', { t: 'report', sel: 1 }, 'small')}${btn('Add a photo of selected', 'panel', { t: 'photo', sel: 1 }, 'small')}${btn('Log an observation of selected', 'panel', { t: 'obs', sel: 1 }, 'small')}${btn('Mark selected absent', 'panel', { t: 'absent', sel: 1 }, 'small')}<label class="f inline"><span class="fl">Move to</span><select data-ch="move"><option value="">Choose a room</option>${roomsOf(
     r.centre,
   )
@@ -206,7 +206,7 @@ ACT.sel = (d, o) => {
 ACT.checkin = (d, o) => {
   A.checkIn(o.id, d.ui.room, by$(d));
   ok(d, `${kid(o.id).name} is checked in.`);
-  if (o.id === 'k4') nudge('parent', 'Poppy was checked in');
+  if (o.id === P.kid) nudge('parent', `${theirs()} was checked in`);
 };
 /* "Checked in: 3 children. 1 child was already here." */
 const summary = (done, list, all, one, more) =>
@@ -262,7 +262,7 @@ const names = ids => esc(listOf(ids.map(k => kid(k).name)));
 const cancel = btn('Cancel', 'closepanel');
 const KINDS = ['Meal', 'Drink', 'Nap', 'Diaper', 'Toilet', 'Mood', 'Activity', 'Health', 'Note', 'Supply alert'];
 const mealNow = () => (S.now < 570 ? 'Breakfast' : S.now < 660 ? 'Morning snack' : S.now < 840 ? 'Lunch' : 'Afternoon snack');
-const menuFood = meal => (S.menus[TAB_CENTRE][S.day] || [])[MEALS.indexOf(meal)] || '';
+const menuFood = meal => (S.menus[P.main][S.day] || [])[MEALS.indexOf(meal)] || '';
 const PANELS = {
   report(d, ids) {
     const one = ids.length === 1 && !d.ui.panel.sel,
@@ -316,7 +316,7 @@ const PANELS = {
   },
   incident(d, ids) {
     const k = kid(ids[0]);
-    return `<h3>Incident report for ${esc(k.name)}</h3>${form(d, 'incident', { k: k.id }, x => `<div class="cols">${x.text('at', 'When it happened', hhmm(Math.max(OPENS, S.now - 5)), { type: 'time' })}${x.text('where', 'Where', 'The yard')}</div>${x.area('what', 'What happened', 'Tripped on the edge of the sandbox and scraped a knee.', 2)}${x.text('injury', 'Injury (leave empty if there was none)', 'A small scrape on the left knee.')}${x.text('aid', 'First aid given', 'Cleaned with water and covered with a bandage.')}${x.text('told', 'Who at the centre was told (for example, the director)', 'Priya Nair')}`, 'Save the incident report', cancel)}`;
+    return `<h3>Incident report for ${esc(k.name)}</h3>${form(d, 'incident', { k: k.id }, x => `<div class="cols">${x.text('at', 'When it happened', hhmm(Math.max(OPENS, S.now - 5)), { type: 'time' })}${x.text('where', 'Where', 'The yard')}</div>${x.area('what', 'What happened', 'Tripped on the edge of the sandbox and scraped a knee.', 2)}${x.text('injury', 'Injury (leave empty if there was none)', 'A small scrape on the left knee.')}${x.text('aid', 'First aid given', 'Cleaned with water and covered with a bandage.')}${x.text('told', 'Who at the centre was told (for example, the director)', P.people.director.name)}`, 'Save the incident report', cancel)}`;
   },
   med(d, ids) {
     const k = kid(ids[0]),
@@ -375,7 +375,7 @@ const PANELS = {
     }`;
   },
   obs(d, ids) {
-    return `<h3>Observation of ${names(ids)}</h3>${form(d, 'tabobs', {}, x => `${x.area('text', 'What you saw', '', 3)}${x.checks('goals', 'Flight goals it shows (optional)', GOALS)}${x.check('shared', `Share with the ${ids.length > 1 ? 'families' : 'family'}`, true)}`, 'Log the observation', cancel)}`;
+    return `<h3>Observation of ${names(ids)}</h3>${form(d, 'tabobs', {}, x => `${x.area('text', 'What you saw', '', 3)}${x.checks('goals', P.goalWords.shows, P.goals)}${x.check('shared', `Share with the ${ids.length > 1 ? 'families' : 'family'}`, true)}`, 'Log the observation', cancel)}`;
   },
   absent(d, ids) {
     return `<h3>Mark absent: ${names(ids)}</h3>${form(d, 'absent', {}, x => x.text('why', 'Reason for absence (optional)', '', { ph: 'For example, a cold' }), 'Mark selected absent', cancel)}`;
@@ -566,6 +566,7 @@ SEND.photo = (d, v) => {
 };
 SEND.tabobs = (d, v) => {
   if (!v.text.trim()) return 'Write what you saw.';
+  if (P.goalWords.needed && !v.goals?.length) return P.goalWords.needed;
   A.observe({ kids: [...d.ui.sel], text: v.text.trim(), goals: v.goals || [], shared: !!v.shared }, by$(d));
   d.ui.panel = null;
   d.ui.sel = [];
