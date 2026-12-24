@@ -179,7 +179,7 @@ function startDay(day, at) {
 /* What is in the parent's inbox when the day starts. */
 function earlierMail() {
   const invoice = S.inv.find(v => v.kid === P.kid && v.month === monthOf(S.day)),
-    announcement = S.ann.find(a => a.centre === P.main && a.wait == null),
+    announcement = S.ann.find(a => a.centre === P.main && a.wait == null && (a.to === 'all' || a.to === kid(P.kid).room)),
     [last] = pastDays(P.kid, 1);
   if (invoice) mailTo('parent', MAIL.invoice(invoice), invoice.at, true);
   mailTo('parent', MAIL.announcement(announcement), announcement.at, true);
@@ -347,18 +347,19 @@ function scheduleCheck(c, week) {
       hours.map(h => {
         let mx = 0,
           mn = 99,
-          bad = false;
+          first = null; // the first quarter of an hour that breaks the rule
         for (let q = h; q < h + 60; q += 15) {
           const a = kf(q),
             b = sf(q);
           mx = Math.max(mx, a);
           mn = Math.min(mn, b);
-          if (!ok(a, b, q)) bad = true;
+          if (!ok(a, b, q)) first ||= { t: q, kids: a, staff: b };
         }
-        return { h, kids: mx, staff: mn, bad };
+        return { h, kids: mx, staff: mn, bad: !!first, first };
       });
     const here = (k, q) => k.week[w].some(([a, l]) => q + 14 >= a && q < l),
-      kidsAt = (rid, q) => kidsUsual.filter(k => k.room === rid && here(k, q)).length,
+      expected = (rid, q) => kidsUsual.filter(k => k.room === rid && here(k, q)),
+      kidsAt = (rid, q) => expected(rid, q).length,
       on = (q, f) => shifts.filter(x => x.s <= q && x.e >= q + 15 && f(staff(x.staff), x)).length;
     const byRoom = q => Object.fromEntries(rooms.map(r => [r.id, kidsAt(r.id, q)])),
       all = q => rooms.reduce((t, r) => t + kidsAt(r.id, q), 0);
@@ -367,7 +368,7 @@ function scheduleCheck(c, week) {
       cells: cell(
         q => kidsAt(r.id, q),
         q => on(q, (m, x) => x.room === r.id && P.counts(m, r)),
-        (a, b, q) => b >= P.staffNeeded(r, a, q),
+        (a, b, q) => P.hourFine(r, expected(r.id, q), b, q),
       ),
     }));
     const total = {
@@ -390,7 +391,8 @@ function scheduleCheck(c, week) {
         }
       }
     };
-    for (const { r, cells } of rows) run(cells, some => P.roomProblem(r, some));
+    for (const { r, cells } of rows) run(cells, some => P.roomProblem(r, some, q => expected(r.id, q)));
+    run(total.cells, some => P.premisesProblem(some, byRoom));
     for (const { cells, text } of duty) run(cells, () => text);
     return { d, rows, total, duty, problems };
   });
@@ -914,7 +916,12 @@ const A = {
     audit(
       by,
       `Credential recorded: ${staff(m).name}`,
-      [P.creds[c.type], `Certified on: ${D.date(c.on)}`, c.ends && `Expires: ${D.date(c.ends)}`, c.no && `Number: ${c.no}`],
+      [
+        P.creds[c.type],
+        `${P.credForm(c.type).on}: ${D.date(c.on)}`,
+        c.ends && `${c.type === 'cert' ? 'Renewal due' : 'Expires'}: ${D.date(c.ends)}`,
+        c.no && `Number: ${c.no}`,
+      ],
       staff(m).centre,
     );
   },

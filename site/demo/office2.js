@@ -64,7 +64,7 @@ SEND.credential = (d, v, o) => {
   const m = staff(o.id),
     f = P.credForm(v.type);
   if (!v.on || v.on > S.day) return f.when;
-  if (f.ends && v.type !== 'cert' && (!v.ends || v.ends <= v.on)) return f.until;
+  if (f.ends && (v.type !== 'cert' || P.certExpires) && (!v.ends || v.ends <= v.on)) return f.until;
   A.credential(
     o.id,
     { type: v.type, on: v.on, ends: v.type === 'cert' && !P.certExpires ? null : v.ends || null, no: v.no.trim(), level: v.type === 'cert' ? Math.max(1, m.level) : 0 },
@@ -235,7 +235,7 @@ const FOUND = {
   }),
   sleep: (c, rule = '') => ({
     title: 'Gaps in sleep checks',
-    lines: S.gaps.filter(g => kid(g.kid).centre === c).map(g => `${link(esc(kid(g.kid).name), 'child', { id: g.kid })}: ${g.text}`),
+    lines: S.gaps.filter(g => kid(g.kid).centre === c).map(g => `${link(esc(kid(g.kid).name), 'child', { id: g.kid })}, ${g.text}`),
     good: "No sleeping child went unchecked for longer than their room's interval.",
     foot: `Each room's interval is the one set now in Rooms, from the centre's sleep policy${rule}.`,
   }),
@@ -259,7 +259,7 @@ OFFICE.inspection = d => {
   ${found
     .map(
       x =>
-        `<section class="card"><h2>${x.title} <span class="muted">(${x.lines.length})</span></h2>${x.lines.length ? `<ul class="plain">${x.lines.map(l => `<li>${l}</li>`).join('')}</ul>` : `<p class="okt">${icon('check', 16)}${x.good}</p>`}<p class="muted">${x.foot}</p></section>`,
+        `<section class="card"><h2>${x.title} <span class="muted">(${x.lines.length})</span></h2>${x.lines.length ? `<ul class="plain">${x.lines.map(l => `<li>${l}</li>`).join('')}</ul>` : `<p class="okt">${icon('check', 16)}${x.good}</p>`}${x.foot ? `<p class="muted">${x.foot}</p>` : ''}</section>`,
     )
     .join('\n  ')}
   <section class="card"><h2>Room records</h2><p>One page with everything an inspector asks for about a room's day.</p><ul class="rows">${roomsOf(c)
@@ -360,7 +360,7 @@ OFFICE.menus = d => {
     wk = d.ui.week || monday(S.day),
     months = monthsOf(wk),
     bad = months.flatMap(m => menuConflicts(c, m));
-  return `<h1>Menus</h1>${pickCentre(d)}<h2>Week of ${D.dayYear(wk)}</h2>${weekNav(wk)}
+  return `<h1>Menus</h1>${pickCentre(d)}${P.menuHint ? `<p>${P.menuHint}</p>` : ''}<h2>Week of ${D.dayYear(wk)}</h2>${weekNav(wk)}
   ${form(
     d,
     'menu',
@@ -499,7 +499,7 @@ OFFICE.enrollment = d => {
       : ''
   }
   ${closed.length ? `<h2>Off the waitlist</h2><ul class="cards">${closed.map(w => `<li class="card"><p><b>${esc(w.first)} ${esc(w.last)}</b></p><p class="muted">${esc(w.closed.why)}. ${D.date(dayOf(w.closed.at))}, by ${esc(w.closed.by)}.</p>${btn('Put back on the waitlist', 'reopen', { id: w.id }, 'small')}</li>`).join('')}</ul>` : ''}
-  <section class="card"><h2>Waitlist policy</h2><p class="muted">Families see this text on the inquiry form and on their waitlist link.</p>${form(d, 'policy', { c }, x => x.area('text', 'Policy', S.policy[c] || '', 5), 'Save the policy')}</section>`;
+  <section class="card"><h2>Waitlist policy</h2><p class="muted">${P.policyHint || ''}Families see this text on the inquiry form and on their waitlist link.</p>${form(d, 'policy', { c }, x => x.area('text', 'Policy', S.policy[c] || '', 5), 'Save the policy')}</section>`;
 };
 function waitCard(d, w, n) {
   const o = latestOffer(w),
@@ -564,7 +564,7 @@ SEND.offer = (d, v, o) => {
   const m = ageMonths(w.dob, v.start),
     g = P.groups[r.group];
   if (m < g.from || m >= g.to)
-    return `${w.first} will be ${ageText(w.dob, v.start)} on that day, and ${r.name} is for ${g.name.toLowerCase()}. Choose another room or day.`;
+    return `${w.first} will be ${ageText(w.dob, v.start)} on that day, and ${r.name} is for ${g.who || g.name.toLowerCase()}. Choose another room or day.`;
   if (taken(r.id) >= r.cap) return `${r.name} is full.`;
   A.offer(o.id, { room: r.id, start: v.start, answer: v.answer, days: v.days.map(Number) }, me(d));
   d.ui.offering = null;
@@ -662,7 +662,7 @@ OFFICE.organisation = d =>
       c =>
         `<li class="card"><p><b>${esc(c.name)}</b></p>${dl([
           ['Province', `${P.name}. It sets the centre's rules, such as its age groups and ratios`],
-          ['Hours', `${D.time(OPENS)} to ${D.time(CLOSES)}, ${P.zone}`],
+          ['Hours', `${D.time(OPENS)} to ${D.time(CLOSES)}, ${P.zone}${P.hoursHint ? `. ${P.hoursHint}` : ''}`],
           ['Address', esc(c.address)],
           [
             'Rooms',

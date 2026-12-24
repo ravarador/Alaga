@@ -143,7 +143,7 @@ PLACES.alberta = {
      (src/Alaga.Data/Rules/AlbertaFeeRules.cs). Until the new ones are in the demo, its day is never later than this. */
   lastDay: '2027-02-26',
   billing: true,
-  without: [], // pages that are only the other province's
+  without: ['occurrence', 'analysis', 'hazard'], // pages that are only the other province's
 
   /* ---------- the words that are Alberta's ---------- */
   kinds: { supervisor: 'Program supervisor', employee: 'Employee', other: 'Other staff, such as a cook' },
@@ -607,7 +607,8 @@ PLACES.alberta = {
     ),
 
   /* ---------- the schedule's check ---------- */
-  staffNeeded: (r, kids) => Math.ceil(kids / ALTA_GROUPS[r.group].n),
+  staffNeeded: (r, n) => Math.ceil(n / ALTA_GROUPS[r.group].n),
+  hourFine: (r, kids, staff) => staff >= P.staffNeeded(r, kids.length),
   adultsNeeded: byRoom => {
     const n = Object.values(byRoom).reduce((a, b) => a + b, 0);
     return n >= 7 ? 2 : n ? 1 : 0;
@@ -615,6 +616,10 @@ PLACES.alberta = {
   roomProblem(r, hours) {
     const kids = Math.max(...hours.map(x => x.kids));
     return `${r.name} needs ${P.staffNeeded(r, kids)} staff for up to ${n1(kids, 'child', 'children')}, and has ${Math.min(...hours.map(x => x.staff))} scheduled. ${ALTA_REG}, ${r.group === 'osc' ? 's. 27.1' : 's. 27(1)'}.`;
+  },
+  premisesProblem(hours, byRoom) {
+    const { t, staff } = hours[0].first;
+    return `The centre needs at least ${n1(P.adultsNeeded(byRoom(t)), 'adult staff member')} on duty; ${staff === 1 ? '1 is' : `${staff} are`} scheduled at ${D.time(t)}. ${ALTA_REG}, s. 28(1).`;
   },
   /* Who else has to be on shift: a row for each rule, and what to say when nobody is. */
   duty(rooms, d, { cell, on, kidsAt, all }) {
@@ -742,8 +747,8 @@ PLACES.alberta = {
       fire = drillThisMonth(c);
     return [
       fire
-        ? { ok: true, text: `Fire drill: held ${D.at(fire.at)}.` }
-        : { ok: false, text: `Fire drill: none yet in ${D.month(ym)}; due by ${D.day(monthEnd(ym)).split(', ')[1]}.` },
+        ? { tone: 'okt', text: `Fire drill: held ${D.at(fire.at)}.` }
+        : { tone: 'warnt', text: `Fire drill: none yet in ${D.month(ym)}; due by ${D.monthDay(monthEnd(ym))}.` },
     ];
   },
 };

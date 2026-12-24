@@ -44,6 +44,8 @@ function newState(day) {
     invNo: 1,
     drills: [],
     occ: [],
+    hazards: [],
+    analyses: {},
     rolls: [],
     tabs: [],
     tries: {},
@@ -269,11 +271,16 @@ function dayEvents(day, S) {
   for (const m of team) if (m.shift) sh(m.id, m.shift[0], m.shift[1], m.room);
   for (const [id, [s, e, room]] of Object.entries(P.second)) sh(id, s, e, room);
   for (const [t, id, room] of P.breaks) add(t, room ? 'staffin' : 'staffout', { s: id, room });
-  /* Who writes something down in a room: whoever works there then, and doesn't go home in the next ten minutes. */
-  const by = (room, t) => {
-    const works = ([s, e]) => t >= s && t < e - 10;
-    return team.find(m => (m.room === room && works(m.shift)) || (P.second[m.id]?.[2] === room && works(P.second[m.id]))).name;
+  /* Where someone is at a minute of the day: in the room of their shift, or where a break has sent them. */
+  const roomAt = (m, t) => {
+    const works = x => x && t >= x[0] && t < x[1] - 10,
+      again = P.second[m.id];
+    if (!works(m.shift)) return works(again) ? again[2] : null;
+    const sent = P.breaks.filter(([at, id]) => id === m.id && at <= t).pop();
+    return sent ? sent[2] : m.room;
   };
+  /* Who writes something down in a room: whoever is there then, and doesn't go home in the next ten minutes. */
+  const by = (room, t) => team.find(m => roomAt(m, t) === room).name;
   const menu = S.menus[P.main][day] || menuOf(day);
   for (const r of P.kids) {
     const kid = 'k' + r[0],

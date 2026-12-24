@@ -47,6 +47,16 @@ const goGap = to => {
   showPart('director', to);
 };
 const badDay = () => openDay(S.day, 1);
+/* Ontario's: the serious occurrence that is still open, and the hazard that is still there. */
+const outbreak = () => S.occ.find(o => o.centre === P.main && o.sub === 'Outbreak');
+const goOutbreak = (part, typed) => {
+  const { id } = outbreak(),
+    step = part !== 'notice';
+  goOffice('director', 'occurrence', { id }, { occ: id + part });
+  showPart('director', step ? '.steplist' : '[data-sec="notice"]');
+  if (typed) dev('director').drafts[step ? `occstep.${id}.${part}` : `notice.${id}`] = typed;
+};
+const gate = () => S.hazards.find(h => h.centre === P.main && !h.common);
 const TASKS = {
   lunch: () => ({
     id: 'lunch',
@@ -212,6 +222,60 @@ const TASKS = {
         },
         done: () => S.pays.some(p => p.kid === P.kid && p.day === S.day),
       },
+    ],
+  }),
+  occurrence: summary => ({
+    id: 'occurrence',
+    title: 'An outbreak, reported in time',
+    steps: [
+      {
+        p: 'director',
+        text: 'On Safety, open the outbreak. The ministry wants a report within 24 hours.',
+        go: () => {
+          goOffice('director', 'safety');
+          showPart('director', '[data-sec="occurrences"]');
+        },
+        see: {
+          ...see('director', 'occurrence'),
+          get id() {
+            return outbreak().id;
+          },
+        },
+      },
+      {
+        p: 'director',
+        text: "It is reported in the ministry's own system. Record that here, with the number it gave.",
+        go: () => goOutbreak('report', { ref: 'DEMO-SO-1187' }),
+        done: () => !!outbreak().steps.report,
+      },
+      {
+        p: 'director',
+        text: 'Save the notice that goes on the wall. It names nobody.',
+        go: () => goOutbreak('notice', { summary }),
+        done: () => outbreak().notices.length > 0,
+      },
+      {
+        p: 'director',
+        text: 'Record that it is posted. Alaga says until which day it stays up.',
+        go: () => goOutbreak('post'),
+        done: () => !!outbreak().steps.post,
+      },
+    ],
+  }),
+  hazard: () => ({
+    id: 'hazard',
+    title: 'A hazard, and telling the families',
+    steps: [
+      {
+        p: 'director',
+        text: 'On Safety, open the north gate, and send its message to the families.',
+        go: () => {
+          goOffice('director', 'hazard', { id: gate().id });
+          showPart('director', '[data-sec="families"]');
+        },
+        done: () => !!gate().told,
+      },
+      { p: 'parent', text: `${called('parent')} reads it on her phone.`, go: () => goPhone('parent', 'home'), see: see('parent', 'home') },
     ],
   }),
   dayoff(take) {

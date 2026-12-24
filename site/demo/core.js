@@ -45,6 +45,7 @@ const D = {
   day: s => `${DAYS[dow(s)]}, ${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}`,
   dayYear: s => `${D.day(s)}, ${du(s).getUTCFullYear()}`,
   date: s => `${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}, ${du(s).getUTCFullYear()}`,
+  monthDay: s => `${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}`,
   short: s => `${MONTHS[du(s).getUTCMonth()].slice(0, 3)} ${du(s).getUTCDate()}`,
   shortYear: s => `${D.short(s)}, ${du(s).getUTCFullYear()}`,
   month: ym => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`,

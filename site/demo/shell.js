@@ -98,7 +98,7 @@ function keepFocus(root, change) {
       find = `${a.tagName.toLowerCase()}${Object.entries(a.dataset)
         .map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`)
         .join('')}`;
-    else if (a.tagName === 'SUMMARY' && a.parentNode.dataset.o) find = `details[data-o="${CSS.escape(a.parentNode.dataset.o)}"]>summary`;
+    else if (a.tagName === 'SUMMARY') find = a.parentNode === root ? 'summary' : `details[data-o="${CSS.escape(a.parentNode.dataset.o)}"]>summary`;
     try {
       sel = [a.selectionStart, a.selectionEnd];
     } catch {
@@ -139,27 +139,48 @@ function skyAt(t) {
     f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
   return `rgb(${[1, 2, 3].map(j => Math.round(a[j] + (b[j] - a[j]) * f)).join(' ')})`;
 }
+/* Draws a part again, and leaves someone who uses the keyboard on the button they were on. */
+const redraw = (q, html) => {
+  const part = $(q);
+  keepFocus(part, () => {
+    part.innerHTML = html;
+  });
+};
 let lastP = '';
 function drawTop() {
   const m = MOMENTS.reduce((a, x) => (S.now >= x[0] ? x[0] : a), 0);
-  $('#clock').innerHTML =
-    `<button type="button" class="playbtn" data-a="play" aria-label="${UI.play ? 'Pause the day' : 'Play the day'}">${icon(UI.play ? 'pause' : 'play', 20)}<span>${UI.play ? 'Pause' : S.now >= CLOSES ? 'Play again' : 'Play the day'}</span></button><p class="nowtime"><b id="nowt">${D.time(S.now)}</b><span class="long">${D.day(S.day)}</span><span class="short">${DAYS[dow(S.day)].slice(0, 3)}, ${D.short(S.day)}</span></p>`;
+  redraw(
+    '#place',
+    Object.values(PLACES)
+      .map(x => `<button type="button" data-a="place" data-id="${x.id}" aria-pressed="${x === P}">${x.name}</button>`)
+      .join(''),
+  );
+  redraw(
+    '#clock',
+    `<button type="button" class="playbtn" data-a="play" aria-label="${UI.play ? 'Pause the day' : 'Play the day'}">${icon(UI.play ? 'pause' : 'play', 20)}<span>${UI.play ? 'Pause' : S.now >= CLOSES ? 'Play again' : 'Play the day'}</span></button><p class="nowtime"><b id="nowt">${D.time(S.now)}</b><span class="long">${D.day(S.day)}</span><span class="short">${DAYS[dow(S.day)].slice(0, 3)}, ${D.short(S.day)}</span></p>`,
+  );
   const r = $('#slide');
   if (document.activeElement !== r || UI.play) r.value = S.now;
   r.setAttribute('aria-valuetext', D.time(S.now));
   r.style.setProperty('--at', `${((S.now - OPENS) / (CLOSES - OPENS)) * 100}%`);
-  $('#moments').innerHTML = MOMENTS.map(
-    ([t, n]) =>
-      `<button type="button" data-a="jump" data-t="${t}" style="--x:${((t - OPENS) / (CLOSES - OPENS)).toFixed(3)}" aria-pressed="${t === m}">${n}</button>`,
-  ).join('');
-  $('#people').innerHTML = Object.entries(P.people)
-    .map(
+  redraw(
+    '#moments',
+    MOMENTS.map(
+      ([t, n]) =>
+        `<button type="button" data-a="jump" data-t="${t}" style="--x:${((t - OPENS) / (CLOSES - OPENS)).toFixed(3)}" aria-pressed="${t === m}">${n}</button>`,
+    ).join(''),
+  );
+  redraw(
+    '#people',
+    Object.entries(P.people)
+      .map(
       ([p, x]) =>
         `<button type="button" class="pers" data-a="be" data-p="${p}" aria-pressed="${!UI.side && UI.p === p}">${avatar(x.name, '', TONE[p])}<span><b>${esc(x.role)}</b><span>${esc(x.name)}</span></span>${S.unseen[p] && !visible().includes(p) ? `<i class="n hot" aria-label="${S.unseen[p]} new">${S.unseen[p]}</i>` : ''}</button>`,
-    )
-    .join('');
-  if (lastP !== UI.p + UI.side) {
-    lastP = UI.p + UI.side;
+      )
+      .join(''),
+  );
+  if (lastP !== P.id + UI.p + UI.side) {
+    lastP = P.id + UI.p + UI.side;
     const bar = $('#people'),
       on = $('[aria-pressed=true]', bar);
     if (on) {
@@ -187,27 +208,39 @@ function drawSide() {
   const all = stories(),
     doneN = all.filter(s => storyAt(s) === s.steps.length).length,
     cur = all.find(s => s.id === UI.openStory);
-  $('#about').innerHTML = UI.side
-    ? `<h2>Side by side</h2><p>${P.about.together}</p>`
-    : `<h2>You are ${esc(P.people[UI.p].name)}</h2><p>${P.about[UI.p].replace(P.centres[P.main].name, esc(ours()))}</p>${UI.p === 'educator' ? swapper() : ''}`;
-  $('#tries').innerHTML = `<summary><b>Things to try</b><span>${doneN} of ${all.length} done</span>${icon('down', 18)}</summary><ul>${all.map(s => {
+  redraw(
+    '#about',
+    UI.side
+      ? `<h2>Side by side</h2><p>${P.about.together}</p>`
+      : `<h2>You are ${esc(P.people[UI.p].name)}</h2><p>${P.about[UI.p].replace(P.centres[P.main].name, esc(ours()))}</p>${UI.p === 'educator' ? swapper() : ''}`,
+  );
+  redraw(
+    '#tries',
+    `<summary><b>Things to try</b><span>${doneN} of ${all.length} done</span>${icon('down', 18)}</summary><ul>${all.map(s => {
     const at = storyAt(s),
       fin = at === s.steps.length,
       open = UI.openStory === s.id;
     return `<li class="story ${fin ? 'fin' : ''} ${open ? 'open' : ''}"><button type="button" class="stitle" data-a="story" data-id="${s.id}" aria-expanded="${open}"><span class="tick">${fin ? icon('check', 15) : ''}</span><span>${s.title}</span><span class="cnt">${fin ? 'Done' : at ? `${at} of ${s.steps.length}` : ''}</span></button>${open ? `<ol>${s.steps.map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span class="tick">${i < at ? icon('check', 13) : i + 1}</span><div><p>${x.text}</p>${i === at ? `<button type="button" class="btn small main" data-a="step" data-id="${s.id}" data-i="${i}">Take me to ${called(x.p)}${icon('arrow', 15)}</button>` : ''}</div></li>`).join('')}</ol>${fin ? '<p class="fint">Done. Pick another, or look around.</p>' : ''}` : ''}</li>`;
-  }).join('')}</ul>`;
+  }).join('')}</ul>`,
+  );
   const strip = $('#strip'),
     idle = UI.side && !cur && !UI.nostrip && nextStory();
   strip.hidden = (!cur && !idle) || (narrow() && $('#tries').open);
   document.body.dataset.strip = strip.hidden ? '' : '1';
   if (idle)
-    strip.innerHTML = `<p><b>Things to try</b><span>${idle.title}</span></p><div><button type="button" class="btn small main" data-a="story" data-id="${idle.id}">Start</button><button type="button" class="x" data-a="nostrip" aria-label="Close">${icon('close', 18)}</button></div>`;
+    redraw(
+      '#strip',
+      `<p><b>Things to try</b><span>${idle.title}</span></p><div><button type="button" class="btn small main" data-a="story" data-id="${idle.id}">Start</button><button type="button" class="x" data-a="nostrip" aria-label="Close">${icon('close', 18)}</button></div>`,
+    );
   if (cur) {
     const at = storyAt(cur),
       x = cur.steps[at];
-    strip.innerHTML = x
-      ? `<p><b>${cur.title}</b><span>${at + 1} of ${cur.steps.length}. ${x.text}</span></p><div>${onStep(x) ? '' : `<button type="button" class="btn small main" data-a="step" data-id="${cur.id}" data-i="${at}">Take me there</button>`}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Stop this one">${icon('close', 18)}</button></div>`
-      : `<p><b>${cur.title}</b><span>Done.</span></p><div>${nextStory() ? `<button type="button" class="btn small main" data-a="story" data-id="${nextStory().id}">Next: ${nextStory().title}</button>` : ''}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Close">${icon('close', 18)}</button></div>`;
+    redraw(
+      '#strip',
+      x
+        ? `<p><b>${cur.title}</b><span>${at + 1} of ${cur.steps.length}. ${x.text}</span></p><div>${onStep(x) ? '' : `<button type="button" class="btn small main" data-a="step" data-id="${cur.id}" data-i="${at}">Take me there</button>`}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Stop this one">${icon('close', 18)}</button></div>`
+        : `<p><b>${cur.title}</b><span>Done.</span></p><div>${nextStory() ? `<button type="button" class="btn small main" data-a="story" data-id="${nextStory().id}">Next: ${nextStory().title}</button>` : ''}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Close">${icon('close', 18)}</button></div>`,
+    );
   }
 }
 const onStep = x => visible().includes(x.p) && UI.arrived === x.p; // side by side, the next step can be on another screen
@@ -285,6 +318,39 @@ function toast(p, text, open) {
   }, 9000);
 }
 
+/* ---------- from one province to the other ---------- */
+/* Each has a day of its own, which waits as you left it while you look at the other. The same person's same page is on the
+   screen there, at the same time of day, or later if you had been further. */
+let waiting = {};
+function travel(id) {
+  if (id === P.id) return;
+  const was = { S, EV, devs, story: UI.openStory },
+    there = waiting[id];
+  waiting[P.id] = was;
+  P = PLACES[id];
+  if (there) {
+    ({ S, EV, devs } = there);
+    if (S.now < was.S.now) jump(was.S.now);
+  } else {
+    devs = {};
+    startDay(today(), was.S.now);
+  }
+  UI.openStory = there?.story || null;
+  UI.arrived = false;
+  UI.toasts = [];
+  if (!P.people[UI.p]) UI.p = 'director';
+  for (const p of visible()) if (was.devs[p]) samePage(p, was.devs[p]);
+}
+/* A page about one child, invoice or incident gives way to the list it is in, and one only the other province has too. */
+function samePage(p, { route, ui }) {
+  const d = dev(p),
+    list = ({ page, id }) => (id || P.without.includes(page) ? (P.people[p].device === 'phone' ? START[p] : PARENT[page]) : page);
+  if (d.route.page !== route.page) d.route = route.app ? { page: route.page, app: route.app } : { page: list(route) };
+  if (ui.web && d.ui.web?.page !== ui.web.page) d.ui.web = { page: list(ui.web) };
+  if (ui.who) d.ui.who ||= P.who;
+  d.top = 1;
+}
+
 /* ---------- what the demo's own buttons do ---------- */
 function be(p) {
   UI.p = p;
@@ -336,6 +402,7 @@ function play(on) {
   }, 750);
 }
 const SHELL = {
+  place: o => travel(o.id),
   play: () => play(!UI.play),
   jump: o => jump(+o.t),
   be: o => be(o.p),
@@ -349,6 +416,7 @@ const SHELL = {
   },
   again: () => {
     play(false);
+    waiting = {};
     restart(START_AT);
     UI.openStory = null;
     toast(null, 'A fresh day. Everything you changed is cleared.');
@@ -573,13 +641,11 @@ const PAGES = {
    goes to the page before. Where the address itself led adds no step to go back to. */
 let arriving = true;
 function remember() {
-  const d = dev(UI.p),
-    h = UI.side
-      ? 'together'
-      : [UI.p, d.route.page, d.route.id]
-          .filter(Boolean)
-          .join('-')
-          .replace(/[^\w-]/g, '');
+  const { page, id } = dev(UI.p).route,
+    h = [P.id === 'alberta' ? '' : P.id, ...(UI.side ? ['together'] : [UI.p, page, id])]
+      .filter(Boolean)
+      .join('-')
+      .replace(/[^\w-]/g, '');
   if (location.hash.slice(1) !== h)
     try {
       history[arriving ? 'replaceState' : 'pushState'](null, '', '#' + h);
@@ -588,18 +654,23 @@ function remember() {
     }
   arriving = false;
 }
+/* An address without a province is Alberta's, as every one was before Ontario had a centre here. */
+const addressed = () => {
+  const [id, ...rest] = location.hash.slice(1).split('-');
+  return ['ontario', 'alberta'].includes(id) ? [id, ...rest] : ['alberta', id, ...rest];
+};
 function fromHash() {
-  const h = location.hash.slice(1);
+  const [place, p, page, ...id] = addressed();
   arriving = true;
-  if (h === 'together') {
+  if ([p, page, ...id].some(x => x && (/\W/.test(x) || x in {})) || (p && p !== 'together' && !PLACES[place].people[p])) return; // not an address the demo wrote
+  travel(place);
+  if (!p) return;
+  if (p === 'together') {
     if (!UI.side) SHELL.side();
     return;
   }
-  const parts = h.split('-'),
-    [p, page, ...id] = parts;
-  if (!P.people[p] || /[^\w-]/.test(h) || parts.some(x => x in {})) return; // not an address the demo wrote
   be(p);
-  if (page && PAGES[p](page)) {
+  if (page && PAGES[p](page) && !P.without.includes(page)) {
     const d = dev(p);
     d.route = { page, ...(id.length ? { id: id.join('-') } : {}), ...(page === 'mail' ? { app: 'mail' } : {}) };
   }
@@ -610,7 +681,7 @@ function today() {
   return d >= P.lastDay ? P.lastDay : firstOpen(d);
 }
 function start() {
-  P = PLACES.alberta;
+  P = PLACES[addressed()[0]];
   startDay(today(), START_AT);
   fromHash();
   $('#tries').open = innerWidth >= 1100;

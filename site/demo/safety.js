@@ -48,11 +48,12 @@ const DRILLS = [
   'Fire protection equipment test',
   'Other emergency drill (lockdown, shelter in place)',
 ];
+const isDrill = kind => !kind.endsWith('test'); // a test takes no time to get out, and no children
 function drills(d) {
   const c = d.centre,
     list = S.drills.filter(x => x.centre === c).sort((a, b) => b.at - a.at);
   return `<section><h2>Drills and tests</h2>${P.drillsDue(c)
-    .map(x => `<p class="${x.ok ? 'okt' : 'warnt'}"><b>${x.text}</b></p>`)
+    .map(x => `<p${x.tone ? ` class="${x.tone}"` : ''}><b>${x.text}</b>${x.src ? ` <span class="src">(${x.src})</span>` : ''}</p>`)
     .join('')}
   ${fold(
     d,
@@ -63,19 +64,19 @@ function drills(d) {
       'drill',
       { c },
       x =>
-        `<div class="cols">${x.select('kind', 'Drill or test', DRILLS, 'Fire drill')}${x.text('at', 'Time held today', hhmm(Math.max(OPENS, S.now - 5)), { type: 'time' })}${x.text('min', 'Minutes taken', '3', { mode: 'numeric' })}${x.text('sec', 'Seconds taken', '20', { mode: 'numeric' })}${x.text('kids', 'Children who took part', dayCounts(c).in, { mode: 'numeric' })}${x.text('staff', 'Staff who took part', onDuty(c).length, { mode: 'numeric' })}</div>${x.text('note', 'Drill notes (optional)')}`,
+        `<div class="cols">${x.select('kind', 'Drill or test', DRILLS, 'Fire drill', { live: true })}${x.text('at', 'Time held today', hhmm(Math.max(OPENS, S.now - 5)), { type: 'time' })}${isDrill(x.v('kind', 'Fire drill')) ? `${x.text('min', 'Minutes taken', '3', { mode: 'numeric' })}${x.text('sec', 'Seconds taken', '20', { mode: 'numeric' })}${x.text('kids', 'Children who took part', dayCounts(c).in, { mode: 'numeric' })}${x.text('staff', 'Staff who took part', onDuty(c).length, { mode: 'numeric' })}` : ''}</div>${x.text('note', 'Drill notes (optional)')}`,
       'Record it',
     ),
-  )}
+  )}${P.drillLog ? `<p class="muted">${P.drillLog}</p>` : ''}
   ${table(
     ['What', 'When', 'Time taken', 'Children', 'Staff', 'Recorded by'],
     list.map(x =>
       tr([
         `<span class="wrap2">${esc(x.kind)}${x.note ? `<span class="sub">${esc(x.note)}</span>` : ''}</span>`,
         `<span class="wrap2">${D.at(x.at)}</span>`,
-        `${Math.floor(x.secs / 60)} min ${x.secs % 60} s`,
-        x.kids,
-        x.staff,
+        x.secs ? `${Math.floor(x.secs / 60)} min ${x.secs % 60} s` : '',
+        x.kids ?? '',
+        x.staff ?? '',
         esc(x.by),
       ]),
     ),
@@ -84,13 +85,11 @@ function drills(d) {
 }
 SEND.drill = (d, v, o) => {
   const t = toMins(v.at),
-    secs = (parseInt(v.min, 10) || 0) * 60 + (parseInt(v.sec, 10) || 0);
+    n = s => parseInt(s, 10) || 0,
+    took = isDrill(v.kind) ? { secs: n(v.min) * 60 + n(v.sec), kids: n(v.kids), staff: n(v.staff) } : {};
   if (!(t <= S.now)) return 'Enter a time today that has passed.';
-  if (secs <= 0) return 'Enter how long it took.';
-  A.drill(
-    { centre: o.c, kind: v.kind, at: stamp(S.day, t), secs, kids: parseInt(v.kids, 10) || 0, staff: parseInt(v.staff, 10) || 0, note: v.note.trim() },
-    me(d),
-  );
+  if (took.secs <= 0) return 'Enter how long it took.';
+  A.drill({ centre: o.c, kind: v.kind, at: stamp(S.day, t), ...took, note: v.note.trim() }, me(d));
   d.open.drill = false;
   ok(d, `${v.kind} recorded.`);
 };

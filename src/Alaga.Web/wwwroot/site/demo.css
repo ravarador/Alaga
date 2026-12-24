@@ -133,7 +133,7 @@ svg {
   background: var(--deep);
   color: #eaf6f4;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px 28px;
   padding: 12px max(24px, calc((100vw - 1440px) / 2 + 24px)) 8px;
@@ -170,6 +170,30 @@ svg {
 .brand span {
   color: #a9d3cd;
   font-weight: 600;
+}
+#place {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 22px;
+  background: rgba(0, 0, 0, 0.24);
+}
+#place button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 19px;
+  background: none;
+  color: #c4e2dd;
+  font-size: 15px;
+  font-weight: 600;
+}
+#place button:hover {
+  color: #fff;
+}
+#place button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--brand-d);
 }
 #clock {
   display: flex;
@@ -3021,9 +3045,22 @@ p.pad {
 }
 
 /* ---------- sizes of the whole page ---------- */
+@media (min-width: 1260px) and (max-width: 1439px), (max-width: 939px) {
+  .top {
+    column-gap: 20px;
+  }
+  .again {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .again span {
+    display: none;
+  }
+}
 @media (max-width: 1259px) {
   .top {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
   }
   .daybar {
     grid-row: 2;
@@ -3031,7 +3068,7 @@ p.pad {
   }
   .again {
     grid-row: 1;
-    grid-column: 3;
+    grid-column: 4;
   }
   .pers {
     flex: 1 0 auto;
@@ -3102,14 +3139,21 @@ p.pad {
     max-width: 760px;
   }
 }
-@media (max-width: 859px) {
-  .again {
+@media (max-width: 799px) {
+  .playbtn {
     width: 44px;
     padding: 0;
     justify-content: center;
   }
-  .again span {
+  .playbtn span,
+  .nowtime .long {
     display: none;
+  }
+  .nowtime .short {
+    display: inline;
+  }
+  .nowtime {
+    min-width: 0;
   }
 }
 @media (min-width: 720px) and (max-width: 1099px) {
@@ -3126,13 +3170,19 @@ p.pad {
 }
 @media (max-width: 639px) {
   .top {
-    gap: 2px 12px;
+    gap: 6px 12px;
     padding: 8px 12px 2px;
   }
-  .brand {
+  .brand,
+  #place {
     grid-row: 1;
-    grid-column: 1/3;
+    grid-column: 1/-1;
+  }
+  .brand {
     font-size: 19px;
+  }
+  #place {
+    justify-self: end;
   }
   .brand svg {
     width: 28px;
@@ -3141,40 +3191,25 @@ p.pad {
   #clock {
     display: contents;
   }
-  .nowtime {
-    grid-row: 1;
-    grid-column: 2;
-    text-align: right;
-    min-width: 0;
-  }
-  .playbtn {
+  .playbtn,
+  .nowtime,
+  #slide,
+  .again {
     grid-row: 2;
-    grid-column: 1;
-    align-self: start;
-    width: 44px;
-    padding: 0;
-    justify-content: center;
+    align-self: center;
   }
-  .playbtn span {
-    display: none;
+  .nowtime b {
+    font-size: 19px;
   }
   .daybar {
     display: contents;
   }
   #slide {
-    grid-row: 2;
-    grid-column: 2/-1;
-    align-self: center;
+    grid-column: 3;
   }
   #moments {
     grid-row: 3;
     grid-column: 1/-1;
-  }
-  .nowtime .long {
-    display: none;
-  }
-  .nowtime .short {
-    display: inline;
   }
   #moments {
     display: flex;
@@ -3270,6 +3305,7 @@ p.pad {
   }
   .btn.small,
   .nv,
+  #place button,
   #moments button,
   .x {
     min-height: 44px;

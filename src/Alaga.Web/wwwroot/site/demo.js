@@ -48,6 +48,7 @@ const D = {
   day: s => `${DAYS[dow(s)]}, ${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}`,
   dayYear: s => `${D.day(s)}, ${du(s).getUTCFullYear()}`,
   date: s => `${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}, ${du(s).getUTCFullYear()}`,
+  monthDay: s => `${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}`,
   short: s => `${MONTHS[du(s).getUTCMonth()].slice(0, 3)} ${du(s).getUTCDate()}`,
   shortYear: s => `${D.short(s)}, ${du(s).getUTCFullYear()}`,
   month: ym => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`,
@@ -304,7 +305,7 @@ PLACES.alberta = {
      (src/Alaga.Data/Rules/AlbertaFeeRules.cs). Until the new ones are in the demo, its day is never later than this. */
   lastDay: '2027-02-26',
   billing: true,
-  without: [], // pages that are only the other province's
+  without: ['occurrence', 'analysis', 'hazard'], // pages that are only the other province's
 
   /* ---------- the words that are Alberta's ---------- */
   kinds: { supervisor: 'Program supervisor', employee: 'Employee', other: 'Other staff, such as a cook' },
@@ -768,7 +769,8 @@ PLACES.alberta = {
     ),
 
   /* ---------- the schedule's check ---------- */
-  staffNeeded: (r, kids) => Math.ceil(kids / ALTA_GROUPS[r.group].n),
+  staffNeeded: (r, n) => Math.ceil(n / ALTA_GROUPS[r.group].n),
+  hourFine: (r, kids, staff) => staff >= P.staffNeeded(r, kids.length),
   adultsNeeded: byRoom => {
     const n = Object.values(byRoom).reduce((a, b) => a + b, 0);
     return n >= 7 ? 2 : n ? 1 : 0;
@@ -776,6 +778,10 @@ PLACES.alberta = {
   roomProblem(r, hours) {
     const kids = Math.max(...hours.map(x => x.kids));
     return `${r.name} needs ${P.staffNeeded(r, kids)} staff for up to ${n1(kids, 'child', 'children')}, and has ${Math.min(...hours.map(x => x.staff))} scheduled. ${ALTA_REG}, ${r.group === 'osc' ? 's. 27.1' : 's. 27(1)'}.`;
+  },
+  premisesProblem(hours, byRoom) {
+    const { t, staff } = hours[0].first;
+    return `The centre needs at least ${n1(P.adultsNeeded(byRoom(t)), 'adult staff member')} on duty; ${staff === 1 ? '1 is' : `${staff} are`} scheduled at ${D.time(t)}. ${ALTA_REG}, s. 28(1).`;
   },
   /* Who else has to be on shift: a row for each rule, and what to say when nobody is. */
   duty(rooms, d, { cell, on, kidsAt, all }) {
@@ -903,8 +909,8 @@ PLACES.alberta = {
       fire = drillThisMonth(c);
     return [
       fire
-        ? { ok: true, text: `Fire drill: held ${D.at(fire.at)}.` }
-        : { ok: false, text: `Fire drill: none yet in ${D.month(ym)}; due by ${D.day(monthEnd(ym)).split(', ')[1]}.` },
+        ? { tone: 'okt', text: `Fire drill: held ${D.at(fire.at)}.` }
+        : { tone: 'warnt', text: `Fire drill: none yet in ${D.month(ym)}; due by ${D.monthDay(monthEnd(ym))}.` },
     ];
   },
 };
@@ -1051,6 +1057,878 @@ function altaSafety(S, { day, id, at, last }) {
     did: 'Cold pack and a sling. The family was called at once and came within fifteen minutes.',
     plan: null,
     steps: [step('tell', at(hurt, 640)), step('report', at(hurt, 670), 'DEMO-INC-1893'), step('written', sent)],
+  });
+}
+
+/* The centre in Toronto: who is there, what its day is like, and Ontario's rules. Nobody here is real: phone numbers are
+   555 numbers, emails end in example.com. */
+const ONT_REG = 'O. Reg. 137/15';
+/* Ontario's age groups, in months: O. Reg. 137/15, s. 8 and Schedule 1. `staff` for `n` children, `rest` children for each
+   staff member while the ratio is reduced (0 where it never is), at most `max` in a group. PublicDemoTests compares them with
+   the app's (src/Alaga.Ratios/OntarioRules.cs), which says where each was read and what is still UNVERIFIED. */
+const ONT_GROUPS = {
+  inf: { name: 'Infant', a: 'an infant group', who: 'infants', from: 0, to: 18, staff: 3, n: 10, rest: 0, max: 10, of: '1 of 3', naps: false },
+  tod: { name: 'Toddler', a: 'a toddler group', who: 'toddlers', from: 18, to: 30, staff: 1, n: 5, rest: 8, max: 15, of: '1 of 3', naps: true },
+  pre: { name: 'Preschool', a: 'a preschool group', who: 'preschool children', from: 30, to: 72, staff: 1, n: 8, rest: 12, max: 24, of: '2 of 3', naps: true },
+  kin: { name: 'Kindergarten', a: 'a kindergarten group', who: 'kindergarten children', from: 44, to: 84, staff: 1, n: 13, rest: 20, max: 26, of: '1 of 2', naps: false },
+  sch: { name: 'Primary/junior school age', a: 'a primary/junior school age group', who: 'school-age children', from: 68, to: 156, staff: 1, n: 15, rest: 23, max: 30, of: '1 of 2', naps: false },
+};
+/* The public holidays the centres close for, a weekend's on the next weekday that isn't one. PublicDemoTests compares them
+   with the app's (src/Alaga.Web/CentreCalendars/HolidayList.cs). */
+const ONT_HOLIDAYS = [
+  ...['2026-09-07', '2026-10-12', '2026-12-25', '2026-12-28'],
+  ...['2027-01-01', '2027-02-15', '2027-03-26', '2027-05-24', '2027-07-01', '2027-09-06', '2027-10-11', '2027-12-27', '2027-12-28'],
+];
+/* When Ontario asks for training on every policy, missing child drills, and families told of hazards: O. Reg. 197/26. */
+const ONT_2027 = '2027-01-01';
+const ONT_CENTRES = {
+  mst: { id: 'mst', name: 'Sunrise Main Street', address: '25 Example Street, Toronto', phone: '416-555-0190' },
+  lak: { id: 'lak', name: 'Sunrise Lakeshore', address: '8 Sample Road, Toronto', phone: '416-555-0290' },
+  hil: { id: 'hil', name: 'Sunrise Hillside', address: '140 Placeholder Avenue, Toronto', phone: '416-555-0390' },
+};
+const ONT_ROOMS = [
+  // id, centre, name, group, capacity, rest start and minutes, sleep check minutes
+  ['bees', 'mst', 'Busy Bees', 'tod', 15, [750, 120], 15],
+  ['kinder', 'mst', 'Kinder Club', 'kin', 26, null, 0],
+  ['explorers', 'mst', 'Little Explorers', 'pre', 24, [780, 90], 0],
+  ['tiny', 'mst', 'Tiny Steps', 'inf', 10, null, 15],
+  ['ducklings', 'lak', 'Ducklings', 'tod', 15, [750, 120], 15],
+  ['harbour', 'lak', 'Harbour Club', 'sch', 30, null, 0],
+  ['sunflowers', 'lak', 'Sunflowers', 'pre', 16, [780, 90], 0],
+  ['acorns', 'hil', 'Acorns', 'tod', 10, [750, 120], 15],
+  ['chickadees', 'hil', 'Chickadees', 'inf', 10, null, 15],
+  ['maples', 'hil', 'Maples', 'pre', 16, [780, 90], 0],
+];
+/* n, first, last, age in months, room, arrives, leaves, mother, emergency contact, relationship */
+const ONT_KIDS = `1|Isla|Campbell|9|tiny|8:05|16:20|Fiona Campbell|Rory Campbell|Uncle
+2|Arjun|Patel|12|tiny|8:15|16:00|Nisha Patel|Ramesh Patel|Grandfather
+3|Lily|Nguyen|7|tiny|8:45|16:15|Thuy Nguyen|Minh Nguyen|Uncle
+4|Owen|Kowalski|14|tiny|8:30|15:50|Dorota Kowalski|Adam Kowalski|Uncle
+11|Maya|Santos|22|bees|8:00|16:30|Ana Santos|Lucia Ferreira|Grandmother
+12|Leo|Okafor|26|bees|7:10|15:20|Adaeze Okafor|Ngozi Okafor|Grandmother
+13|Aria|Chen|20|bees|7:40|16:10|Wen Chen|Bo Chen|Uncle
+14|Olivia|Martin|24|bees|8:15|17:00|Rachel Martin|Greg Martin|Grandfather
+15|Kai|Nakamura|21|bees|7:25|15:10|Naomi Nakamura|Kenji Nakamura|Grandfather
+16|Sofia|Rossi|27|bees|9:05|17:20|Giulia Rossi|Marco Rossi|Uncle
+17|Amir|Haddad|29|bees|9:00|15:25|Nadia Haddad|Samir Haddad|Uncle
+18|Chloe|Gagnon|25|bees|9:10|17:10|Camille Gagnon|Luc Gagnon|Grandfather
+21|Noah|Tremblay|40|explorers|8:10|16:15|Sylvie Tremblay|Paul Tremblay|Grandfather
+22|Zara|Ahmed|48|explorers|8:20|16:10|Saima Ahmed|Bilal Ahmed|Uncle
+23|Ethan|Singh|36|explorers|8:30|15:30|Harpreet Singh|Gurpreet Singh|Uncle
+24|Beatriz|Moura|44|explorers|8:05|16:20|Clara Moura|Tiago Moura|Uncle
+25|Hamza|Qureshi|52|explorers|8:40|16:00|Hina Qureshi|Asad Qureshi|Uncle
+26|Freya|Dalgaard|46|explorers|8:25|15:50|Astrid Dalgaard|Nils Dalgaard|Grandfather
+27|Isaac|Owusu|57|explorers|8:50|16:25|Akosua Owusu|Yaw Owusu|Uncle
+31|Malik|Adeoti|64|kinder|15:15|17:20|Bisi Adeoti|Tunde Adeoti|Uncle
+32|Sienna|Marchand|58|kinder|15:20|17:30|Lise Marchand|Guy Marchand|Grandfather
+33|Davi|Carvalho|71|kinder|15:20|17:00|Livia Carvalho|Rui Carvalho|Uncle
+34|Yuna|Baek|62|kinder|15:25|17:40|Jiwon Baek|Minho Baek|Uncle
+35|Eloise|Pham|67|kinder|15:25|17:45|Linh Pham|Tuan Pham|Grandfather
+36|Micah|Stone|55|kinder|15:20|17:10|Abby Stone|Ron Stone|Grandfather
+41|Hana|Kim|44|sunflowers|8:10|16:05|Sora Kim|Daniel Kim|Uncle
+42|Lucas|Silva|50|sunflowers|8:20|16:15|Marta Silva|Jorge Silva|Grandfather
+43|Priyanka|Raman|41|sunflowers|8:30|15:45|Deepa Raman|Vijay Raman|Uncle
+44|Elliot|Barnes|47|sunflowers|8:35|16:10|Joan Barnes|Peter Barnes|Grandfather
+45|Mina|Sato|38|sunflowers|8:45|16:20|Rie Sato|Ken Sato|Uncle
+46|Jonas|Meyer|53|sunflowers|8:55|15:50|Heike Meyer|Franz Meyer|Grandfather
+47|Sadia|Karim|20|ducklings|7:50|16:00|Farhana Karim|Imran Karim|Uncle
+48|Otis|Bell|23|ducklings|8:05|16:20|Tara Bell|Walter Bell|Grandfather
+49|Lena|Fischer|26|ducklings|8:20|16:50|Ute Fischer|Karl Fischer|Grandfather
+51|Mateo|Vargas|28|ducklings|8:35|15:40|Elena Vargas|Ramon Vargas|Grandfather
+52|Ayla|Demir|21|ducklings|8:45|16:10|Selin Demir|Emre Demir|Uncle
+53|Nolan|Hughes|80|harbour|15:20|17:15|Erin Hughes|Dale Hughes|Grandfather
+54|Ife|Balogun|96|harbour|15:20|17:30|Tola Balogun|Segun Balogun|Uncle
+55|Clara|Jansen|88|harbour|15:25|17:05|Mieke Jansen|Pieter Jansen|Grandfather
+56|Samir|Nasser|110|harbour|15:25|17:40|Rima Nasser|Fadi Nasser|Uncle
+61|Mia|Dubois|22|acorns|7:50|16:00|Josee Dubois|Alain Dubois|Grandfather
+62|Anton|Ilic|25|acorns|8:05|16:20|Vesna Ilic|Goran Ilic|Uncle
+63|Esme|Fowler|27|acorns|8:20|16:45|Holly Fowler|Roger Fowler|Grandfather
+64|Bilal|Rashid|19|acorns|8:35|15:40|Amal Rashid|Tariq Rashid|Uncle
+65|Juno|Albrecht|9|chickadees|8:10|15:55|Silke Albrecht|Horst Albrecht|Grandfather
+66|Dev|Malhotra|13|chickadees|8:25|16:05|Anjali Malhotra|Rohan Malhotra|Uncle
+67|Nia|Thompson|16|chickadees|8:40|16:20|Kerry Thompson|Lloyd Thompson|Grandfather
+68|Oskar|Lindholm|34|maples|8:15|16:05|Britta Lindholm|Sven Lindholm|Grandfather
+69|Imogen|Clancy|40|maples|8:25|16:15|Nora Clancy|Pat Clancy|Grandfather
+70|Yusuf|Aydin|45|maples|8:30|15:45|Leyla Aydin|Kemal Aydin|Grandfather
+71|Cora|Whitman|52|maples|8:55|16:10|Jill Whitman|Ned Whitman|Uncle`;
+/* id, centre, name, kind, registered early childhood educator (1) or not, PIN, room, starts, ends, registration, hired (months ago) */
+const ONT_STAFF = `grace|mst|Grace Mensah|supervisor|1|2580||9:30|18:00|DEMO-10001|26
+liam|mst|Liam Fraser|employee|1|1357|bees|7:00|15:30|DEMO-10002|14
+keisha|mst|Keisha Rowe|employee|1|9513|bees|9:00|17:30|DEMO-10004|21
+amara|mst|Amara Osei|employee|1|2468|tiny|8:00|16:30|DEMO-10003|19
+jordan|mst|Jordan Lee|employee|0|3690|tiny|8:30|16:30||7
+imani|mst|Imani Clarke|employee|1|7531|explorers|8:00|16:30|DEMO-10005|17
+marek|mst|Marek Nowicki|employee|0|6284|explorers|9:30|18:00||9
+dominic|mst|Dominic Reid|employee|1|8642|kinder|7:00|9:00|DEMO-10006|16
+sam|mst|Sam Rivera|student|0|1470|explorers|8:30|12:30||0
+rosa|mst|Rosa Bianchi|other|0||||||27
+helene|lak|Helene Roy|supervisor|1|4826||9:00|17:30|DEMO-20001|28
+farid|lak|Farid Nouri|employee|1|3957|ducklings|7:30|16:00|DEMO-20002|14
+kelly|lak|Kelly Burke|employee|0|7193|ducklings|9:00|17:30||9
+sunita|lak|Sunita Joshi|employee|1|8375|sunflowers|8:00|16:30|DEMO-20003|17
+andre|lak|Andre Pereira|employee|1|6249|harbour|14:30|18:00|DEMO-20004|22
+omar|hil|Omar Siddique|supervisor|1|5162||9:00|17:30|DEMO-30001|30
+tess|hil|Tess Moran|employee|1|2749|acorns|7:30|16:00|DEMO-30002|20
+paulo|hil|Paulo Ribeiro|employee|0|9438|acorns|9:00|17:30||8
+yasmin|hil|Yasmin Farouk|employee|1|1684|chickadees|8:00|16:30|DEMO-30003|15
+noel|hil|Noel Gauthier|employee|1|6527|maples|8:00|16:30|DEMO-30004|18`;
+
+/* ---------- the ratio guard (src/Alaga.Ratios/RatioGuard.cs) ---------- */
+/* S. 8(4): the ratio is reduced in the rest period, for toddler and preschool groups, and for the first 90 minutes after a
+   centre opens and the last 60 before it closes. When the one it is in now ends, or null. */
+const ontWindow = (r, g, t) => {
+  if (g.naps && r.rest && t >= r.rest[0] && t < r.rest[0] + r.rest[1]) return r.rest[0] + r.rest[1];
+  if (t < OPENS + 90) return OPENS + 90;
+  return t >= CLOSES - 60 && t < CLOSES ? CLOSES : null;
+};
+/* How a room with these children, and this many staff who count, stands at a minute of the day. */
+function ontGuard(r, kids, counting, t) {
+  const own = ONT_GROUPS[r.group],
+    ages = kids.map(k => ageMonths(k.dob, S.day)),
+    young = ages.filter(m => m < own.from).length,
+    children = n1(kids.length, 'child', 'children'),
+    msgs = [];
+  let g = own;
+  if (young) {
+    const youngest = Math.min(...ages);
+    g = Object.values(ONT_GROUPS)
+      .filter(x => youngest >= x.from && youngest < x.to)
+      .pop();
+    msgs.push({
+      bad: true,
+      text: `${r.name} has ${n1(young, 'child', 'children')} younger than ${own.a}. ${cap(own.a)} may include younger children only with the Ministry director's approval; until then ${g.name.toLowerCase()} rules apply to the whole room.`,
+      src: `${ONT_REG}, s. 7(2) and s. 8(2) and (3).`,
+    });
+  }
+  const window = ontWindow(r, g, t),
+    until = g.rest ? window : null,
+    [staff, n] = until ? [1, g.rest] : [g.staff, g.n],
+    needs = x => Math.ceil((x * staff) / n),
+    needed = needs(kids.length);
+  if (counting < needed) {
+    msgs.push({
+      bad: true,
+      text: `${r.name} needs ${needed} staff for ${children}${until ? `, even at the reduced ratio of 1:${g.rest}` : ''}; ${counting} signed in.`,
+      src: until ? `${ONT_REG}, s. 8(1) and (4).` : `${ONT_REG}, s. 8(1) and Schedule 1.`,
+    });
+    if (window && !g.rest) msgs.push({ text: `${cap(g.a)} never runs at a reduced ratio.`, src: `${ONT_REG}, s. 8(1) and (4).` });
+  }
+  if (kids.length > g.max) msgs.push({ bad: true, text: `${r.name} has ${children}; ${g.a} may have at most ${g.max}.`, src: `${ONT_REG}, s. 8(1) and Schedule 1.` });
+  return { g, until, needed, needs, most: Math.min(g.max, r.cap, Math.floor((Math.max(1, counting) * n) / staff)), msgs };
+}
+/* S. 8(6): two adults in the building from 6 children who aren't in an infant group, or from 4 infants. */
+const ontAdults = byRoom => {
+  let infants = 0,
+    others = 0;
+  for (const [id, n] of Object.entries(byRoom))
+    if (room(id).group === 'inf') infants += n;
+    else others += n;
+  return Math.max(others >= 6 ? 2 : others && 1, infants >= 4 ? 2 : infants && 1);
+};
+const ontGroupOf = months => Object.keys(ONT_GROUPS).find(g => months < ONT_GROUPS[g].to) || 'sch';
+
+/* The ages, in months, of the visits in Ontario's routine immunization schedule: the day the next record is due
+   (src/Alaga.Web/Children/Immunizations.cs). */
+const ONT_VISITS = [2, 4, 6, 12, 18, 48];
+const ontNextVisit = (dob, on) => ONT_VISITS.map(m => addMonths(dob, m)).find(d => d > on) || null;
+
+PLACES.ontario = {
+  id: 'ontario',
+  name: 'Ontario',
+  org: 'Sunrise Childcare (demo)',
+  main: 'mst',
+  room: 'bees', // the classroom tablet's
+  who: 'liam', // the educator who holds it
+  kid: 'k11', // the child whose parent has the phone
+  phones: '416-555-',
+  centres: ONT_CENTRES,
+  groups: ONT_GROUPS,
+  rooms: ONT_ROOMS,
+  kids: ONT_KIDS.split('\n').map(r => r.split('|')),
+  staff: ONT_STAFF.split('\n').map(r => r.split('|')),
+  holidays: ONT_HOLIDAYS,
+  // The list of holidays reaches six months further. What changes on January 1, 2027 is in the demo, and starts that day.
+  lastDay: '2027-06-30',
+  billing: false, // Alaga doesn't make invoices for Ontario's centres yet
+  without: ['sheet', 'occ', 'invoices', 'invoice', 'payments', 'childfees', 'charges', 'prices', 'claim'],
+
+  /* ---------- the words that are Ontario's ---------- */
+  kinds: {
+    supervisor: 'Supervisor',
+    employee: 'Employee',
+    student: 'Student or volunteer (not an employee)',
+    other: 'Other staff, such as a cook',
+  },
+  goals: ['Belonging', 'Well-being', 'Engagement', 'Expression'],
+  goalWords: {
+    shows: 'Foundations it shows',
+    supports: 'Foundations it supports (optional)',
+    needed: 'Choose at least one foundation it shows.',
+  },
+  portfolio: first =>
+    `What the centre's educators saw ${first} do, and how it shows the four foundations of Ontario's "How does learning happen?": belonging, well-being, engagement and expression.`,
+  /* Each policy and procedure the regulation has a centre keep: src/Alaga.Web/Staff/TrainingRules.cs */
+  policies: [
+    'Supervising children',
+    'When a child goes missing',
+    'Safe arrival and dismissal',
+    'Severe allergies (anaphylaxis)',
+    'Giving medication',
+    'Sleep supervision',
+    'Playground safety',
+    'Serious occurrences',
+    'Fire safety and evacuation',
+    'Emergencies',
+    'Program statement and prohibited practices',
+    'Volunteers and students',
+    "Parents' issues and concerns",
+    'Police record checks',
+    'Staff training and development',
+    'Checking that policies are followed',
+    'Waiting list',
+  ],
+  creds: {
+    cert: 'College of Early Childhood Educators registration',
+    aid: 'Standard first aid with infant and child CPR',
+    check: 'Vulnerable sector check',
+    decl: 'Offence declaration',
+  },
+  credShort: { cert: 'RECE registration', aid: 'First aid', check: 'Vulnerable sector check', decl: 'Offence declaration' },
+  documents: ['Parent handbook', 'Program statement'],
+  pages: {
+    'Program statement': [
+      ['How children learn here', 'Children learn through play, with other children and with adults who listen to them. We follow "How does learning happen?", Ontario\'s guide for the early years.'],
+      ['Belonging and well-being', 'Each room keeps the same educators through the year. Children go outside every day, rest when they need to and eat together.'],
+      ['Families', 'You see what your child did the same day. Tell us what your child loves at home, and we bring it into the room.'],
+      ['What we never do', 'We never shame a child, leave a child alone as a punishment, or use food, sleep or the washroom as a reward or a punishment.'],
+    ],
+  },
+  careKinds: [],
+  emergencyRecords: false,
+  zone: 'Eastern time',
+  policyHint: `Ontario requires a written policy that explains how you decide the order of offers from your waitlist, and lets families see their child's place while keeping everyone's details private (${ONT_REG}, s. 75.1(2)). `,
+  menuHint: `Ontario asks for the menus of this week and the next on the wall, with each substitution noted on every copy (${ONT_REG}, s. 43(1)).`,
+  hoursHint: 'Reduced ratios at arrival and departure follow them',
+  drillLog: `Records of fire drills and of fire alarm and equipment tests are to be kept at least 12 months (${ONT_REG}, s. 68(1)(e)). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record.`,
+  immunization(k) {
+    // S. 35: src/Alaga.Web/Children/Immunizations.cs
+    const { got, due, exempt, school } = k.immun;
+    if (school) return "Attends school, so s. 35(1) doesn't apply.";
+    if (!got)
+      return k.start > S.day
+        ? `No immunization record or exemption yet: needed before the first day, ${D.date(k.start)}.`
+        : `No immunization record or exemption on file. ${ONT_REG}, s. 35 asks for one before a child starts.`;
+    if (exempt) return `Medical exemption: the Statement of Medical Exemption was received ${D.date(got)}.`;
+    if (!due) return `Immunization record received ${D.date(got)}. No update due before school.`;
+    if (due <= S.day) return `Updated immunization record overdue since ${D.date(due)}: ask the family for it. Last record received ${D.date(got)}.`;
+    if (daysBetween(S.day, due) <= 30) return `Updated immunization record due ${D.date(due)}. Last record received ${D.date(got)}.`;
+    return `Immunization record received ${D.date(got)}. Updated record due ${D.date(due)}.`;
+  },
+
+  /* ---------- the people you can be ---------- */
+  people: {
+    // `at` lists the centres they work with.
+    director: {
+      name: 'Grace Mensah',
+      role: 'Director',
+      email: 'grace.mensah@example.com',
+      at: ['mst'],
+      device: 'browser',
+      where: 'Sunrise Main Street',
+      what: 'Runs one centre from the office.',
+    },
+    educator: {
+      name: 'Liam Fraser',
+      role: 'Educator',
+      email: 'liam.fraser@example.com',
+      at: ['mst'],
+      device: 'tablet',
+      where: 'Busy Bees room',
+      what: 'Works on the classroom tablet.',
+    },
+    parent: {
+      name: 'Ana Santos',
+      role: 'Parent',
+      email: 'ana.santos@example.com',
+      at: ['mst'],
+      device: 'phone',
+      where: "Maya's mother",
+      what: "Follows Maya's day by phone.",
+    },
+    owner: {
+      name: 'Colette Adair',
+      role: 'Owner',
+      email: 'colette.adair@example.com',
+      at: ['mst', 'lak', 'hil'],
+      device: 'browser',
+      where: 'All 3 centres',
+      what: 'Sees every centre side by side.',
+    },
+    regional: {
+      name: 'Tobias Renner',
+      role: 'Regional manager',
+      email: 'tobias.renner@example.com',
+      at: ['lak', 'mst'],
+      device: 'browser',
+      where: '2 of the 3 centres',
+      what: 'Looks after Lakeshore and Main Street.',
+    },
+    family: {
+      name: 'Meera Rao',
+      role: 'New family',
+      email: 'meera.rao@example.com',
+      at: ['mst'],
+      device: 'phone',
+      where: 'Looking for a place',
+      what: 'Asks for a place, then gets an offer.',
+    },
+  },
+  about: {
+    director:
+      "Grace runs Sunrise Main Street, so the rules you see are Ontario's. She sees every page for her own centre: who is here, ratios, staff, safety and families.",
+    educator:
+      'Liam works in the Busy Bees room. The tablet stays in the classroom, and each person unlocks it with their own PIN. In a browser he sees only Rooms, Children, Observations and Planner.',
+    parent: "Ana is Maya's mother. She sees Maya only: the day as it happens, messages, documents and emails.",
+    owner: 'Colette owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
+    regional: 'Tobias looks after two of the three centres. Same pages as a director, for both centres, without billing or the organisation page.',
+    family:
+      "Meera isn't a customer yet and has no account. She fills in the centre's inquiry form, and everything after that reaches her by email. In the app she chooses a password once she accepts a place; the demo skips that.",
+    together: "Grace's office, Liam's tablet and Ana's phone share one day. Change something on one and watch the others.",
+  },
+  asks: { first: 'Kiran', last: 'Rao', months: 20, notes: 'Kiran naps once a day, after lunch.', second: 'Sunil Rao', rel: 'Grandfather', phones: ['416-555-0477', '416-555-0478'] },
+  gap: { away: 'jordan', note: 'Moving day', spare: 'marek', from: 'explorers', to: 'tiny', s: '08:30', e: '16:30' },
+  tasks: () => [
+    TASKS.lunch(),
+    TASKS.ratio('keisha', 'In Busy Bees, sign Keisha out. Any time but the rest period, 12:30 to 2:30 PM, when the ratio is lower.'),
+    TASKS.pickup('k14', 'Then release her to her mother, Rachel.'),
+    TASKS.message(),
+    TASKS.incident(),
+    TASKS.place(),
+    TASKS.occurrence(
+      'The public health unit declared an outbreak of a stomach illness in one of our preschool rooms, after three children were ill in two days.',
+    ),
+    TASKS.hazard(),
+    TASKS.dayoff("That leaves Tiny Steps one short. Take Marek's Friday shift out of Little Explorers."),
+    TASKS.menu("A lunch Maya can't have", 'peanuts'),
+  ],
+
+  /* ---------- the day ---------- */
+  afterSchool: ['kinder', 'harbour'],
+  days: { k27: [1, 3, 5] }, // Isaac comes on Mondays, Wednesdays and Fridays
+  mornings: { k31: [435, 505], k33: [445, 505], k36: [440, 505] }, // before school too
+  second: { dominic: [885, 1080, 'kinder'] }, // back for the afternoon
+  early: { staff: 'keisha', week: 7, day: 4, until: 900 }, // leaves early next Thursday
+  forgot: 'marek', // to clock out, two weeks ago
+  pickups: { k11: 'e', k12: 'e', k22: 'e', k46: 'e', k63: 'e' }, // fetched by the emergency contact
+  breaks: [
+    [720, 'marek', 'tiny'],
+    [720, 'amara', null],
+    [750, 'amara', 'tiny'],
+    [750, 'jordan', null],
+    [765, 'keisha', null],
+    [780, 'jordan', 'tiny'],
+    [780, 'marek', 'explorers'],
+    [785, 'imani', null],
+    [795, 'keisha', 'bees'],
+    [815, 'imani', 'explorers'],
+  ],
+  times: { tiny: { lunch: 700, activity: 645 }, bees: { lunch: 710 }, explorers: { lunch: 717 } },
+  away: [],
+  noPhotos: ['k12'],
+  noEmail: ['Thuy Nguyen', 'Astrid Dalgaard', 'Abby Stone', 'Selin Demir', 'Jill Whitman'],
+  badLunch: 'Rice noodles with peanut sauce',
+  overs: { mst: [2, 3], lak: [4, 1] }, // quarter hours over ratio this month, once so many days have passed
+  activities: {
+    bees: ['Water table', 'Painting with sponges', 'Building a block road', 'Music circle', 'Story walk'],
+    tiny: ['Baskets of soft things to touch', 'Songs with shakers', 'Mirror play on the mat', 'Stacking cups', 'Stroller walk to the park'],
+    explorers: ['Marble ramps', 'Planting beans in jars', 'Baking scones with Rosa', 'Building a ferry from boxes', 'Drawing maps of the playground'],
+    kinder: ['Board games', 'Clay animals', 'Obstacle course in the gym', 'Paper airplanes', 'Comic strips'],
+  },
+  activityText: {
+    'Building a block road': 'For the toy cars, with ramps.',
+    'Music circle': 'Shakers and the hello song; each child picks a verse.',
+    'Story walk': 'Around the block, stopping at each page of the story.',
+    'Building a ferry from boxes': 'The big boxes are in the hallway. Everyone makes a ticket first.',
+  },
+  papers(m, { day, id, paper }) {
+    // what is on file about someone on the staff
+    const back = n => addDays(day, -n),
+      n = m.name.length,
+      file = (type, on, no, ends = null) => m.creds.push({ id: id('c'), type, on, ends, no }),
+      registered = back(40 + ((n * 23) % 280)),
+      check = addDays(m.since, -12),
+      aid = { liam: 20, jordan: -10 }[m.id] ?? 150 + ((n * 37) % 600);
+    if (m.level) file('cert', registered, paper, addMonths(registered, 12));
+    if (m.kind === 'supervisor' || m.kind === 'employee') file('aid', addMonths(back(-aid), -36), `FA-DEMO-${2000 + n * 7}`, back(-aid));
+    file('check', check, `VSC-DEMO-${3000 + n * 11}`);
+    // A declaration each year after the check. Keisha's next one is due soon.
+    let signed = null;
+    for (let d = addMonths(check, 12); d <= day; d = addMonths(d, 12)) signed = d;
+    if (m.id === 'keisha') signed = back(356);
+    if (signed) file('decl', signed, '');
+    if (m.kind === 'student') return;
+    const [supervising, missing, ...older] = this.policies;
+    for (const p of older) if (m.id !== 'jordan' || !/allergies|medication/.test(p)) m.trained[p] = back(m.id === 'jordan' ? 60 : 75);
+    m.trained['Playground safety'] = back(45);
+    // The two policies that are new in 2027 are taught at a staff meeting that January. Jordan missed it.
+    const met = '2027-01-13';
+    if (day > met && m.id !== 'jordan') m.trained[supervising] = m.trained[missing] = met;
+  },
+  /* What is particular to this morning. S is the day being made. */
+  fill(S, { day, id, at, back, last, ob, wait, log, person }) {
+    const K = S.kids;
+    K.k11.health.push({
+      id: id('h'),
+      kind: 'Allergy',
+      what: 'Peanuts',
+      severe: true,
+      todo: 'Two EpiPen Jr in the red bag on the Busy Bees coat hook. Give one, call 911, then her mother.',
+    });
+    K.k21.health.push({ id: id('h'), kind: 'Medical condition', what: 'Asthma', severe: false, todo: 'Blue inhaler and spacer in his cubby, two puffs if he is wheezing.' });
+    K.k48.health.push({ id: id('h'), kind: 'Allergy', what: 'Penicillin', severe: false, todo: 'Tell anyone who treats him.' });
+    K.k61.health.push({ id: id('h'), kind: 'Dietary need', what: 'Vegetarian', severe: false, todo: 'The kitchen sends a plate with her name on it.' });
+    K.k14.contacts.push({
+      id: 'k14f',
+      name: 'Victor Martin',
+      rel: 'Father',
+      phone: '',
+      email: '',
+      guardian: false,
+      emergency: false,
+      pickup: 'never',
+      note: `Court order of ${D.date(addMonths(day, -5))} (demo). Copy in the office file. Call the director if he arrives.`,
+    });
+    for (const k of ['k31', 'k33', 'k36']) K[k].school = 'Dominic walks him to the school across the street';
+    for (const k of Object.values(K)) {
+      // the record was there before the first day, and was renewed after each visit since
+      if (this.afterSchool.includes(k.room)) k.immun = { school: true };
+      else {
+        let got = addDays(k.start, -3),
+          due = ontNextVisit(k.dob, got);
+        while (due && due <= day) {
+          got = addDays(due, 6) < day ? addDays(due, 6) : day;
+          due = ontNextVisit(k.dob, got);
+        }
+        k.immun = { got, due };
+      }
+    }
+    K.k15.immun = { got: addDays(day, -200), due: addDays(day, -10) };
+    K.k16.immun = { got: K.k16.start, exempt: true };
+
+    ob(2, ['k11', 'k13'], 'Built a tower of six blocks with Aria and counted them out loud together.', [0, 2], 'Liam Fraser');
+    ob(4, ['k11'], 'Was upset at drop-off and settled with her blanket and a story after about ten minutes.', [1], 'Keisha Rowe', false);
+    ob(9, ['k11'], 'Poured water between two cups at the water table, slowly, without spilling.', [1, 2], 'Liam Fraser');
+    ob(28, ['k11'], 'Waved and said "bye-bye" to each friend at pickup.', [0, 3], 'Keisha Rowe');
+    ob(1, ['k12'], 'Climbed the low steps and slid down on his own, then went again.', [1], 'Liam Fraser', false);
+    ob(5, ['k14', 'k18'], 'Pretended to cook soup for the educators and served it in bowls.', [3, 0], 'Keisha Rowe');
+    ob(3, ['k21'], 'Lined up the marbles by size and told us which one was the biggest.', [2, 3], 'Imani Clarke');
+    ob(2, ['k22', 'k24'], 'Took turns being the captain of the box ferry, and wrote tickets for everyone.', [0, 3], 'Imani Clarke');
+    ob(6, ['k1'], 'Reached for the mirror, saw herself and laughed.', [3], 'Amara Osei');
+
+    const fell = back(3),
+      bumped = back(9);
+    S.inc.push(
+      {
+        id: id('i'),
+        kid: 'k13',
+        at: at(fell, 645),
+        where: 'The playground',
+        what: 'Tripped on the edge of the sandbox.',
+        injury: 'A small scrape on the left knee.',
+        aid: 'Cleaned with water, and a bandage.',
+        told: 'Grace Mensah',
+        by: 'Keisha Rowe',
+        logged: at(fell, 656),
+        signed: null,
+      },
+      {
+        id: id('i'),
+        kid: 'k21',
+        at: at(bumped, 632),
+        where: 'Little Explorers',
+        what: 'Bumped his forehead on a shelf while picking up a marble.',
+        injury: 'A small red mark above the left eyebrow.',
+        aid: 'Cold pack for ten minutes.',
+        told: 'Grace Mensah',
+        by: 'Imani Clarke',
+        logged: at(bumped, 645),
+        signed: { name: 'Sylvie Tremblay', at: at(bumped, 978) },
+      },
+    );
+    S.left.push({ kid: 'k25', day: openDay(addDays(day, -14), 1), in: 520 });
+    S.gaps.push({ kid: 'k1', text: `${D.date(back(3))}: no check for 40 minutes, from 1:00 PM to 1:40 PM. Tiny Steps checks every 15 minutes.` });
+    S.auths.push({
+      id: id('a'),
+      kid: 'k24',
+      name: 'Amoxicillin',
+      amount: '4 mL',
+      times: [720],
+      from: back(2),
+      to: addDays(day, 5),
+      note: 'With food.',
+      by: 'Clara Moura',
+      on: at(back(2), 492),
+    });
+    const cold = [10, 11, 0, 1, 2, 3].includes(du(day).getUTCMonth());
+    S.ann.push(
+      {
+        id: id('n'),
+        centre: 'mst',
+        to: 'explorers',
+        title: 'A stomach illness in Little Explorers',
+        text: 'Three children in Little Explorers were ill this week, and public health has declared an outbreak. Please keep your child home if they are ill, and until 48 hours after it stops. The room is cleaned twice a day and stays apart from the others.',
+        at: at(day, 415),
+        by: 'Grace Mensah',
+        emails: 6,
+      },
+      {
+        id: id('n'),
+        centre: 'mst',
+        to: 'all',
+        title: cold ? 'Boots at the door' : 'Sun hats and water',
+        text: cold
+          ? "Boots stay at the door now. Please leave a pair of indoor shoes with your child's name on them in the cubby."
+          : "We are outside most of the day now. Please send a sun hat and a water bottle with your child's name on them.",
+        at: at(back(3), 552),
+        by: 'Grace Mensah',
+        emails: 22,
+      },
+    );
+    const signs = (kind, title, on, not) => {
+      const doc = { id: id('d'), centre: 'mst', kind, title, ver: 1, at: at(back(on), 600), by: 'Grace Mensah', what: '', signed: {} };
+      Object.values(K)
+        .filter(k => k.centre === 'mst' && !not.includes(k.id))
+        .forEach((k, i) => {
+          doc.signed[k.id] = { name: k.contacts[0].name, at: at(back(on - 1 - (i % 6)), 1000 + ((i * 17) % 200)) };
+        });
+      S.docs.push(doc);
+    };
+    const year = +day.slice(0, 4) + (day.slice(5, 7) > '06' ? 1 : 0);
+    signs('Parent handbook', `Parent handbook ${year}`, 8, ['k11', 'k15', 'k32']);
+    signs('Program statement', `Program statement ${year}`, 20, ['k32']);
+
+    wait('Mila', 'Kowalczyk', 4, 3, 'Ewa Kowalczyk', 'Parental leave ends then.', 34);
+    wait('Theo', 'Haddad', 15, 4, 'Nadia Haddad', "Amir's younger brother.", 6, { priority: 'Sibling at the centre', days: [1, 2, 3] });
+    wait('Elena', 'Petrova', 38, 2, 'Irina Petrova', '', 19);
+    wait('Tomas', 'Duarte', 20, 1, 'Ines Duarte', 'Three days a week would work too.', 11);
+    S.policy.mst =
+      "Brothers and sisters of children already at Sunrise Main Street, and children of our staff, are offered a place first. Everyone else is offered a place in the order they asked, as a place opens in their child's age group. There is no fee to join or stay on the waitlist. Use the link in your email to see your child's place at any time.";
+    S.policy.lak = S.policy.hil = 'Everyone in the order they asked. There is no fee to join or stay on the waitlist.';
+
+    // The outbreak keeps three children home today, on the days they come.
+    for (const k of ['k23', 'k25', 'k26']) if (S.att[k].st === 'due') Object.assign(S.att[k], { st: 'absent', why: 'Stomach illness' });
+    ontSafety(S, { day, id, at, last });
+
+    person('Helene Roy', 'helene.roy@example.com', 'Director', 'Sunrise Lakeshore');
+    person('Omar Siddique', 'omar.siddique@example.com', 'Director', 'Sunrise Hillside');
+    for (const k of ['k12', 'k13', 'k14', 'k21', 'k22']) person(K[k].contacts[0].name, K[k].contacts[0].email, 'Parent', 'Sunrise Main Street');
+    log(back(3), 552, 'Grace Mensah', `Announcement sent: ${S.ann[1].title}`, ['To: every family at Sunrise Main Street']);
+    log(back(3), 656, 'Keisha Rowe', 'Incident report: Aria Chen', ['What happened: Tripped on the edge of the sandbox.']);
+    log(back(2), 492, 'Clara Moura', 'Medication authorized for Beatriz Moura: Amoxicillin', ['Amount: 4 mL', 'Times: 12:00 PM']);
+    log(back(2), 905, 'Liam Fraser', 'Observation logged: Maya Santos, Aria Chen');
+    log(last, 890, 'Liam Fraser', 'Observation logged: Leo Okafor');
+    log(last, 941, 'Jordan Lee', 'Time off asked for', [`Day: ${D.day(S.off[0].from)}`, 'Note: Moving day']);
+    const came = Object.values(K).filter(k => k.centre === 'mst' && k.week[dow(last)]).length - 3; // three were ill
+    log(last, 1050, 'Alaga', `Daily reports sent: ${came} children`, ['Scheduled for 5:30 PM']);
+    log(day, 415, 'Grace Mensah', 'Announcement sent: A stomach illness in Little Explorers', ['To: the families in Little Explorers']);
+    log(day, 417, 'Grace Mensah', 'Serious occurrence started: Category 5: Unplanned disruption of service (Outbreak)');
+  },
+  /* What people do by themselves today, besides coming and going. */
+  today(add) {
+    add(485, 'message', { kid: 'k11', from: 'Ana Santos', text: 'My mother is picking Maya up today, at about 4:30. Is there anything we should bring back tomorrow?' });
+    add(566, 'message', { kid: 'k17', from: 'Nadia Haddad', text: 'Amir has new indoor shoes. They have a red star on the heel.' });
+    add(573, 'reply', { kid: 'k17', by: 'Keisha Rowe', text: 'Found them, thank you. They are in his cubby with his name on them.' });
+    add(641, 'photo', { kids: ['k11', 'k13'], img: 'blocks', text: 'The tallest tower this week', by: 'Liam Fraser' });
+    add(655, 'photo', { kids: ['k22', 'k24'], img: 'paint', text: 'A sail for the box ferry', by: 'Imani Clarke' });
+    add(722, 'dose', { auth: 'k24', by: 'Imani Clarke' });
+  },
+
+  /* ---------- the rules, as each room and the building stand now ---------- */
+  /* The supervisor never counts in the demo: each centre is licensed for so many children that it needs 7 or more full-time
+     staff (s. 8(5)). A student who isn't an employee never counts either (s. 11). */
+  counts: m => m.kind === 'employee',
+  roomNow(rid) {
+    const r = room(rid),
+      kids = kidsIn(rid),
+      adults = staffIn(rid),
+      counting = adults.filter(m => P.counts(m)).length,
+      { g, until, needed, needs, most, msgs } = ontGuard(r, kids, counting, S.now),
+      students = adults.filter(m => m.kind === 'student').length;
+    if (adults.some(m => m.kind === 'supervisor')) msgs.push({ text: "The supervisor doesn't count toward the ratio right now.", src: `${ONT_REG}, s. 8(5).` });
+    if (students)
+      msgs.push({
+        text: students === 1 ? "1 student who isn't an employee doesn't count toward the ratio." : `${students} students who aren't employees don't count toward the ratio.`,
+        src: `${ONT_REG}, s. 11.`,
+      });
+    if (kids.length && students && students === adults.length)
+      msgs.push({ bad: true, text: "Children are left with only a volunteer or a student who isn't an employee.", src: `${ONT_REG}, s. 11(1).` });
+    const over = msgs.some(m => m.bad),
+      empty = !kids.length && !adults.length,
+      limit = !over && (counting < needs(kids.length + 1) || kids.length + 1 > g.max),
+      spare = most - kids.length;
+    return {
+      r,
+      kids,
+      adults,
+      counting,
+      needed,
+      msgs,
+      over,
+      limit,
+      line: until
+        ? `Reduced ${g.name.toLowerCase()} ratio 1:${g.rest} until ${D.time(until)}, groups of up to ${g.max}`
+        : `${g.name} ratio ${g.staff}:${g.n}, groups of up to ${g.max}`,
+      short: over
+        ? 'Over ratio'
+        : empty
+          ? 'Nobody here now'
+          : limit
+            ? 'At the limit'
+            : `Within ratio, ${spare > 0 ? `room for ${spare} more` : 'no room for another child'}`,
+      full: Math.min(1, kids.length / Math.max(1, most)),
+      empty,
+    };
+  },
+  premises(c) {
+    // s. 8(6): everyone in the building is one of the adults, the cook and the student too
+    const byRoom = Object.fromEntries(roomsOf(c).map(r => [r.id, kidsIn(r.id).length])),
+      kids = Object.values(byRoom).reduce((a, b) => a + b, 0),
+      need = ontAdults(byRoom),
+      here = onDuty(c).length;
+    return here >= need ? [] : [{ bad: true, text: P.tooFew(need, kids, `${here === 1 ? '1 is' : `${here} are`} here`), src: `${ONT_REG}, s. 8(6).` }];
+  },
+  tooFew: (need, kids, here) => `The centre needs at least ${n1(need, 'adult')} on the premises for ${n1(kids, 'child', 'children')}; ${here}.`,
+
+  mayRest: g => g.naps,
+  restMax: 120, // minutes
+  ratio: g => `${g.staff}:${g.n}`,
+  qualify: g => `${g.of} staff`,
+  roomRules: () => '',
+
+  /* ---------- the schedule's check ---------- */
+  hourFine: (r, kids, staff, t) => !ontGuard(r, kids, staff, t).msgs.some(m => m.bad),
+  adultsNeeded: ontAdults,
+  roomProblem(r, [{ first }], kidsAt) {
+    const { text, src } = ontGuard(r, kidsAt(first.t), first.staff, first.t).msgs.find(m => m.bad);
+    return `At ${D.time(first.t)}: ${text.replace(' signed in.', ' scheduled.')} ${src}`;
+  },
+  premisesProblem([{ first }], byRoom) {
+    const here = first.staff === 1 ? '1 is' : `${first.staff} are`;
+    return `At ${D.time(first.t)}: ${P.tooFew(ontAdults(byRoom(first.t)), first.kids, `${here} scheduled`)} ${ONT_REG}, s. 8(6).`;
+  },
+  duty: () => [],
+  scheduleNote: `Each hour shows the most children expected from their usual weeks, then the fewest staff scheduled who count toward the ratio (${ONT_REG}, s. 8 and Schedule 1). A break isn't placed in the day, so plan cover for it.`,
+
+  /* ---------- staff records: src/Alaga.Web/Staff/StaffCredentials.cs ---------- */
+  credStates(m) {
+    const t = S.day,
+      out = [],
+      add = (type, text, alert = '', ends = null) => out.push({ type, alert, text, ends, latest: cred(m, type) }),
+      dated = (type, due, over, soon, fine) => add(type, due < t ? over : due <= addDays(t, 30) ? soon : fine, due < t ? 'over' : due <= addDays(t, 30) ? 'soon' : '', due),
+      reg = cred(m, 'cert'),
+      aid = cred(m, 'aid'),
+      check = cred(m, 'check'),
+      signed = cred(m, 'decl');
+    if (reg) {
+      const on = D.date(reg.ends);
+      dated('cert', reg.ends, `Renewal was due ${on}: check the College's public register before counting them as qualified.`, `Renewal due ${on}.`, `Registered; renewal due ${on}.`);
+    } else add('cert', 'Not needed: not recorded as a registered early childhood educator.');
+    if (m.kind === 'supervisor' || m.kind === 'employee') {
+      const on = D.date(aid.ends);
+      dated('aid', aid.ends, `Expired ${on}: ${ONT_REG}, s. 58(2) asks for a valid certification.`, `Expires ${on}.`, `Valid until ${on}.`);
+    } else add('aid', aid ? `Valid until ${D.date(aid.ends)}; not needed for their kind of staff.` : 'Not needed for their kind of staff (s. 58(2)).');
+    // s. 62: a new check every five years, and a declaration each year in between, no later than 15 days after the anniversary
+    const renew = addMonths(check.on, 60),
+      by = D.date(renew),
+      counts = signed && signed.on >= check.on,
+      since = counts ? signed.on : check.on,
+      next = addDays(addMonths(since, 12), 15),
+      on = D.date(next);
+    dated('check', renew, `A new check was due by ${by} (${ONT_REG}, s. 62(1)(a)).`, `A new check is due by ${by}.`, `Dated ${D.date(check.on)}; a new check is due by ${by}.`);
+    if (next >= renew) add('decl', `Not needed before the new check, due by ${by}: none is needed in a year with a check (s. 62(1)(b)).`);
+    else
+      dated(
+        'decl',
+        next,
+        `A declaration was due by ${on} (${ONT_REG}, s. 62(2)).`,
+        `A declaration is due by ${on}.`,
+        `${counts ? 'Last declaration' : 'Check'} ${D.date(since)}; the next declaration is due by ${on}.`,
+      );
+    return out;
+  },
+  qualified: m => (m.level ? 'Registered early childhood educator (RECE)' : 'Not qualified'),
+  staffing: list => `<p>${list.length} current staff, ${list.filter(m => m.level).length} qualified.</p>`,
+  credLabelsVary: true,
+  certExpires: true,
+  credForm: type =>
+    ({
+      cert: {
+        dated: 'Registered or renewed on',
+        on: 'Registered or renewed on',
+        ends: 'Renewal due',
+        lasts: 12,
+        no: 'College registration number',
+        when: 'Enter the day: registered or renewed on.',
+        until: 'Enter the day the registration is due for renewal, as the College shows it.',
+      },
+      aid: {
+        dated: 'Certified on',
+        on: 'Certified on',
+        ends: 'Expires on',
+        lasts: 36,
+        no: 'Certificate number',
+        when: 'Enter the day: certified on.',
+        until: 'Enter the day the certificate expires, as printed on it.',
+      },
+      check: { dated: 'Date of the check', on: 'Date of the check', no: 'Check number', when: 'Enter the day: date of the check.' },
+      decl: { dated: 'Signed on', on: 'Signed on', no: 'Reference', when: 'Enter the day: signed on.' },
+    })[type],
+  toTrain: m => (m.kind === 'student' ? [] : P.policies),
+  trainingIsAsked: () => S.day >= ONT_2027,
+  trainingAsks: () =>
+    `<p>${P.trainingIsAsked() ? 'Ontario' : 'From January 1, 2027, Ontario'} asks that your staff be trained on every policy and procedure the regulation has you keep (${ONT_REG}, s. 58(1.1)). It doesn't say how often, so your own training policy sets that.</p>`,
+
+  /* ---------- the waitlist: by the age group the child will be in on the day they'd start ---------- */
+  waits: Object.keys(ONT_GROUPS),
+  groupOf: (w, months) => ontGroupOf(months),
+  waitGroup: (w, months) => ontGroupOf(months),
+  waitTitle: g => ONT_GROUPS[g].name,
+
+  /* ---------- the inspection page ---------- */
+  found: c => [
+    FOUND.incidents(c),
+    FOUND.staff(c),
+    ...(P.trainingIsAsked() ? [FOUND.training(c)] : []),
+    FOUND.sleep(c, ` (${ONT_REG}, s. 33.1)`),
+    FOUND.left(c),
+    FOUND.immunization(c),
+    FOUND.documents(c),
+    FOUND.occurrences(c),
+  ],
+
+  /* ---------- the safety page ---------- */
+  safety: [rollCalls, seriousOccurrences, yearlyAnalysis, drills, hazards],
+  drillsDue(c) {
+    // s. 68(2): a fire drill every month. S. 68.2(3): a missing child drill every three months, from 2027.
+    const ym = monthOf(S.day),
+      end = monthEnd(ym),
+      held = drillThisMonth(c),
+      missed = drillsMissed(c),
+      say = (text, tone, src) => ({ text, tone, src }),
+      fire = `${ONT_REG}, s. 68(2)`,
+      missing = `${ONT_REG}, s. 68.2(3), from January 1, 2027`,
+      out = [
+        held
+          ? say(`Fire drill: done this month, ${D.monthDay(dayOf(held.at))}.`, 'okt', fire)
+          : say(`Fire drill: none yet in ${D.month(ym)}; due by ${D.monthDay(end)}.`, daysBetween(S.day, end) <= 7 ? 'warnt' : '', fire),
+      ];
+    if (missed.length) out.push(say(`None recorded in: ${missed.map(D.month).join(', ')}.`, 'badt', fire));
+    if (S.day < ONT_2027) return [...out, say('Missing child drills are required from January 1, 2027, at least once every 3 months.', '', missing)];
+    const lastOne = S.drills
+        .filter(x => x.centre === c && x.kind === 'Missing child drill' && dayOf(x.at) >= ONT_2027)
+        .map(x => dayOf(x.at))
+        .sort()
+        .pop(),
+      due = lastOne ? addMonths(lastOne, 3) : '2027-03-31';
+    return [
+      ...out,
+      say(
+        `Missing child drill: due by ${D.date(due)} (${lastOne ? `last on ${D.date(lastOne)}` : 'none recorded yet'}).`,
+        daysBetween(S.day, due) <= 14 ? 'warnt' : lastOne ? 'okt' : '',
+        missing,
+      ),
+    ];
+  },
+};
+
+/* The drills held, the serious occurrences and the hazards. */
+function ontSafety(S, { day, id, at, last }) {
+  const ym = monthOf(day),
+    leads = { mst: 'Grace Mensah', lak: 'Helene Roy', hil: 'Omar Siddique' },
+    drill = (c, kind, on, secs, note = '') =>
+      S.drills.push({ id: id('l'), centre: c, kind, at: on, secs, kids: secs ? { mst: 14, lak: 11, hil: 10 }[c] : null, staff: secs ? 5 : null, note, by: leads[c] });
+  for (const c of Object.keys(ONT_CENTRES)) {
+    // a fire drill every month; Main Street missed the last one
+    for (let i = 6; i >= (c === 'mst' ? 2 : 1); i--) drill(c, 'Fire drill', at(firstOpen(monthOf(addMonths(ym + '-01', -i)) + '-10'), 615), 150 + i * 7);
+    if (c !== 'mst' && +day.slice(8) > 12) drill(c, 'Fire drill', at(firstOpen(ym + '-08'), 615), 158);
+    drill(c, 'Fire alarm system test', at(firstOpen(monthOf(addMonths(ym + '-01', -2)) + '-03'), 960), null, 'Yearly inspection by the alarm company; all devices sounded.');
+    if (day > '2027-02-10') drill(c, 'Missing child drill', at(openDay(addDays(day, -25), -1), 640), 264, 'The child was "found" in the coat room.');
+  }
+
+  const occurrence = (kind, sub, happened, aware, what, did, steps, notice) => {
+    const o = {
+      id: id('q'),
+      centre: 'mst',
+      cat: kind,
+      sub,
+      at: happened,
+      aware,
+      what,
+      did,
+      by: 'Grace Mensah',
+      started: aware + 17,
+      steps: {},
+      notices: notice ? [{ summary: notice[0], action: did, by: 'Grace Mensah', at: notice[1] }] : [],
+      updates: [],
+    };
+    for (const [key, when, ref = ''] of steps) o.steps[key] = { at: when, ref, note: '', by: 'Grace Mensah' };
+    S.occ.unshift(o);
+  };
+  const flood = at(firstOpen(addDays(day, -118)), 460),
+    gate = at(firstOpen(addDays(day, -47)), 620),
+    dayAfter = (when, mins) => at(openDay(dayOf(when), 1), mins);
+  occurrence(
+    5,
+    'Flood',
+    flood,
+    flood,
+    'Before opening, a pipe burst in the Tiny Steps washroom and water covered the floor. The infants were cared for in Little Explorers until their families came.',
+    'The water was turned off, the room closed for the day, and the plumber called; families of the infants were phoned to pick up early.',
+    [
+      ['tell', flood + 60],
+      ['report', dayAfter(flood, 580), 'DEMO-SO-0977'],
+      ['post', dayAfter(flood, 760)],
+    ],
+    ['A pipe burst in the infant room before opening. The room was closed for the day and the infants were cared for in another room until picked up.', dayAfter(flood, 700)],
+  );
+  occurrence(
+    4,
+    'Missing, child found',
+    gate,
+    gate,
+    "During outdoor play, Leo Okafor walked through the north gate, which hadn't latched, and was found on the sidewalk by the fence within two minutes.",
+    'Leo was brought inside and checked over; his parents were called; a staff member kept the gate closed for the rest of the day.',
+    [
+      ['tell', gate + 60],
+      ['report', gate + 180, 'DEMO-SO-1042'],
+      ['post', dayAfter(gate, 495)],
+    ],
+    ['A toddler left the outdoor play space through a gate that had not latched and was found next to the fence within two minutes, unhurt.', gate + 300],
+  );
+  // The one that is still open: the ministry is to have the report within 24 hours of the supervisor becoming aware.
+  occurrence(
+    5,
+    'Outbreak',
+    at(last, 1015),
+    at(day, 400),
+    "The public health unit emailed at the end of the day: after three children in Little Explorers were ill in two days, it has declared an outbreak of a stomach illness. The email was read this morning.",
+    'Little Explorers stays apart from the other rooms. Its toys, tables and door handles are cleaned twice a day, and everyone washes their hands at the door.',
+    [['tell', at(day, 415)]],
+  );
+
+  const hazard = (where, what, did, found, common, removed) =>
+    S.hazards.push({ id: id('y'), centre: 'mst', where, what, did, found: dayOf(found), common, by: 'Grace Mensah', at: found, told: null, removed: null, next: [], ...removed });
+  hazard(
+    'Outdoor play space, north gate',
+    "The gate's latch doesn't always close on its own.",
+    'A staff member stays at the gate during outdoor play until a self-closing latch is fitted; the latch is ordered.',
+    gate + 75,
+    false,
+  );
+  const shut = at(firstOpen(addDays(day, -30)), 545);
+  hazard('Kitchen', 'Cleaning products were in the unlocked cupboard under the sink.', 'Moved to the locked cabinet.', shut, true, {
+    removed: dayOf(shut),
+    next: [{ what: 'Removed', at: shut + 50, by: 'Grace Mensah', note: 'Everything is in the locked cabinet; staff reminded at the team meeting.' }],
   });
 }
 
@@ -1206,6 +2084,8 @@ function newState(day) {
     invNo: 1,
     drills: [],
     occ: [],
+    hazards: [],
+    analyses: {},
     rolls: [],
     tabs: [],
     tries: {},
@@ -1431,11 +2311,16 @@ function dayEvents(day, S) {
   for (const m of team) if (m.shift) sh(m.id, m.shift[0], m.shift[1], m.room);
   for (const [id, [s, e, room]] of Object.entries(P.second)) sh(id, s, e, room);
   for (const [t, id, room] of P.breaks) add(t, room ? 'staffin' : 'staffout', { s: id, room });
-  /* Who writes something down in a room: whoever works there then, and doesn't go home in the next ten minutes. */
-  const by = (room, t) => {
-    const works = ([s, e]) => t >= s && t < e - 10;
-    return team.find(m => (m.room === room && works(m.shift)) || (P.second[m.id]?.[2] === room && works(P.second[m.id]))).name;
+  /* Where someone is at a minute of the day: in the room of their shift, or where a break has sent them. */
+  const roomAt = (m, t) => {
+    const works = x => x && t >= x[0] && t < x[1] - 10,
+      again = P.second[m.id];
+    if (!works(m.shift)) return works(again) ? again[2] : null;
+    const sent = P.breaks.filter(([at, id]) => id === m.id && at <= t).pop();
+    return sent ? sent[2] : m.room;
   };
+  /* Who writes something down in a room: whoever is there then, and doesn't go home in the next ten minutes. */
+  const by = (room, t) => team.find(m => roomAt(m, t) === room).name;
   const menu = S.menus[P.main][day] || menuOf(day);
   for (const r of P.kids) {
     const kid = 'k' + r[0],
@@ -1667,7 +2552,7 @@ function startDay(day, at) {
 /* What is in the parent's inbox when the day starts. */
 function earlierMail() {
   const invoice = S.inv.find(v => v.kid === P.kid && v.month === monthOf(S.day)),
-    announcement = S.ann.find(a => a.centre === P.main && a.wait == null),
+    announcement = S.ann.find(a => a.centre === P.main && a.wait == null && (a.to === 'all' || a.to === kid(P.kid).room)),
     [last] = pastDays(P.kid, 1);
   if (invoice) mailTo('parent', MAIL.invoice(invoice), invoice.at, true);
   mailTo('parent', MAIL.announcement(announcement), announcement.at, true);
@@ -1835,18 +2720,19 @@ function scheduleCheck(c, week) {
       hours.map(h => {
         let mx = 0,
           mn = 99,
-          bad = false;
+          first = null; // the first quarter of an hour that breaks the rule
         for (let q = h; q < h + 60; q += 15) {
           const a = kf(q),
             b = sf(q);
           mx = Math.max(mx, a);
           mn = Math.min(mn, b);
-          if (!ok(a, b, q)) bad = true;
+          if (!ok(a, b, q)) first ||= { t: q, kids: a, staff: b };
         }
-        return { h, kids: mx, staff: mn, bad };
+        return { h, kids: mx, staff: mn, bad: !!first, first };
       });
     const here = (k, q) => k.week[w].some(([a, l]) => q + 14 >= a && q < l),
-      kidsAt = (rid, q) => kidsUsual.filter(k => k.room === rid && here(k, q)).length,
+      expected = (rid, q) => kidsUsual.filter(k => k.room === rid && here(k, q)),
+      kidsAt = (rid, q) => expected(rid, q).length,
       on = (q, f) => shifts.filter(x => x.s <= q && x.e >= q + 15 && f(staff(x.staff), x)).length;
     const byRoom = q => Object.fromEntries(rooms.map(r => [r.id, kidsAt(r.id, q)])),
       all = q => rooms.reduce((t, r) => t + kidsAt(r.id, q), 0);
@@ -1855,7 +2741,7 @@ function scheduleCheck(c, week) {
       cells: cell(
         q => kidsAt(r.id, q),
         q => on(q, (m, x) => x.room === r.id && P.counts(m, r)),
-        (a, b, q) => b >= P.staffNeeded(r, a, q),
+        (a, b, q) => P.hourFine(r, expected(r.id, q), b, q),
       ),
     }));
     const total = {
@@ -1878,7 +2764,8 @@ function scheduleCheck(c, week) {
         }
       }
     };
-    for (const { r, cells } of rows) run(cells, some => P.roomProblem(r, some));
+    for (const { r, cells } of rows) run(cells, some => P.roomProblem(r, some, q => expected(r.id, q)));
+    run(total.cells, some => P.premisesProblem(some, byRoom));
     for (const { cells, text } of duty) run(cells, () => text);
     return { d, rows, total, duty, problems };
   });
@@ -2402,7 +3289,12 @@ const A = {
     audit(
       by,
       `Credential recorded: ${staff(m).name}`,
-      [P.creds[c.type], `Certified on: ${D.date(c.on)}`, c.ends && `Expires: ${D.date(c.ends)}`, c.no && `Number: ${c.no}`],
+      [
+        P.creds[c.type],
+        `${P.credForm(c.type).on}: ${D.date(c.on)}`,
+        c.ends && `${c.type === 'cert' ? 'Renewal due' : 'Expires'}: ${D.date(c.ends)}`,
+        c.no && `Number: ${c.no}`,
+      ],
       staff(m).centre,
     );
   },
@@ -2738,6 +3630,9 @@ const PARENT = {
   timesheets: 'schedule',
   sheet: 'safety',
   occ: 'safety',
+  occurrence: 'safety',
+  analysis: 'safety',
+  hazard: 'safety',
   roll: 'safety',
   records: 'inspection',
   invoices: 'billing',
@@ -3307,7 +4202,7 @@ SEND.credential = (d, v, o) => {
   const m = staff(o.id),
     f = P.credForm(v.type);
   if (!v.on || v.on > S.day) return f.when;
-  if (f.ends && v.type !== 'cert' && (!v.ends || v.ends <= v.on)) return f.until;
+  if (f.ends && (v.type !== 'cert' || P.certExpires) && (!v.ends || v.ends <= v.on)) return f.until;
   A.credential(
     o.id,
     { type: v.type, on: v.on, ends: v.type === 'cert' && !P.certExpires ? null : v.ends || null, no: v.no.trim(), level: v.type === 'cert' ? Math.max(1, m.level) : 0 },
@@ -3478,7 +4373,7 @@ const FOUND = {
   }),
   sleep: (c, rule = '') => ({
     title: 'Gaps in sleep checks',
-    lines: S.gaps.filter(g => kid(g.kid).centre === c).map(g => `${link(esc(kid(g.kid).name), 'child', { id: g.kid })}: ${g.text}`),
+    lines: S.gaps.filter(g => kid(g.kid).centre === c).map(g => `${link(esc(kid(g.kid).name), 'child', { id: g.kid })}, ${g.text}`),
     good: "No sleeping child went unchecked for longer than their room's interval.",
     foot: `Each room's interval is the one set now in Rooms, from the centre's sleep policy${rule}.`,
   }),
@@ -3502,7 +4397,7 @@ OFFICE.inspection = d => {
   ${found
     .map(
       x =>
-        `<section class="card"><h2>${x.title} <span class="muted">(${x.lines.length})</span></h2>${x.lines.length ? `<ul class="plain">${x.lines.map(l => `<li>${l}</li>`).join('')}</ul>` : `<p class="okt">${icon('check', 16)}${x.good}</p>`}<p class="muted">${x.foot}</p></section>`,
+        `<section class="card"><h2>${x.title} <span class="muted">(${x.lines.length})</span></h2>${x.lines.length ? `<ul class="plain">${x.lines.map(l => `<li>${l}</li>`).join('')}</ul>` : `<p class="okt">${icon('check', 16)}${x.good}</p>`}${x.foot ? `<p class="muted">${x.foot}</p>` : ''}</section>`,
     )
     .join('\n  ')}
   <section class="card"><h2>Room records</h2><p>One page with everything an inspector asks for about a room's day.</p><ul class="rows">${roomsOf(c)
@@ -3603,7 +4498,7 @@ OFFICE.menus = d => {
     wk = d.ui.week || monday(S.day),
     months = monthsOf(wk),
     bad = months.flatMap(m => menuConflicts(c, m));
-  return `<h1>Menus</h1>${pickCentre(d)}<h2>Week of ${D.dayYear(wk)}</h2>${weekNav(wk)}
+  return `<h1>Menus</h1>${pickCentre(d)}${P.menuHint ? `<p>${P.menuHint}</p>` : ''}<h2>Week of ${D.dayYear(wk)}</h2>${weekNav(wk)}
   ${form(
     d,
     'menu',
@@ -3742,7 +4637,7 @@ OFFICE.enrollment = d => {
       : ''
   }
   ${closed.length ? `<h2>Off the waitlist</h2><ul class="cards">${closed.map(w => `<li class="card"><p><b>${esc(w.first)} ${esc(w.last)}</b></p><p class="muted">${esc(w.closed.why)}. ${D.date(dayOf(w.closed.at))}, by ${esc(w.closed.by)}.</p>${btn('Put back on the waitlist', 'reopen', { id: w.id }, 'small')}</li>`).join('')}</ul>` : ''}
-  <section class="card"><h2>Waitlist policy</h2><p class="muted">Families see this text on the inquiry form and on their waitlist link.</p>${form(d, 'policy', { c }, x => x.area('text', 'Policy', S.policy[c] || '', 5), 'Save the policy')}</section>`;
+  <section class="card"><h2>Waitlist policy</h2><p class="muted">${P.policyHint || ''}Families see this text on the inquiry form and on their waitlist link.</p>${form(d, 'policy', { c }, x => x.area('text', 'Policy', S.policy[c] || '', 5), 'Save the policy')}</section>`;
 };
 function waitCard(d, w, n) {
   const o = latestOffer(w),
@@ -3807,7 +4702,7 @@ SEND.offer = (d, v, o) => {
   const m = ageMonths(w.dob, v.start),
     g = P.groups[r.group];
   if (m < g.from || m >= g.to)
-    return `${w.first} will be ${ageText(w.dob, v.start)} on that day, and ${r.name} is for ${g.name.toLowerCase()}. Choose another room or day.`;
+    return `${w.first} will be ${ageText(w.dob, v.start)} on that day, and ${r.name} is for ${g.who || g.name.toLowerCase()}. Choose another room or day.`;
   if (taken(r.id) >= r.cap) return `${r.name} is full.`;
   A.offer(o.id, { room: r.id, start: v.start, answer: v.answer, days: v.days.map(Number) }, me(d));
   d.ui.offering = null;
@@ -3905,7 +4800,7 @@ OFFICE.organisation = d =>
       c =>
         `<li class="card"><p><b>${esc(c.name)}</b></p>${dl([
           ['Province', `${P.name}. It sets the centre's rules, such as its age groups and ratios`],
-          ['Hours', `${D.time(OPENS)} to ${D.time(CLOSES)}, ${P.zone}`],
+          ['Hours', `${D.time(OPENS)} to ${D.time(CLOSES)}, ${P.zone}${P.hoursHint ? `. ${P.hoursHint}` : ''}`],
           ['Address', esc(c.address)],
           [
             'Rooms',
@@ -3957,6 +4852,7 @@ const owing = c =>
     .map(k => ({ k, owe: owedBy(k.id) }))
     .filter(x => Math.abs(x.owe) > 0.004);
 OFFICE.billing = d => {
+  if (!P.billing) return "<h1>Billing</h1><p>Alaga doesn't make invoices for centres in Ontario yet.</p>";
   const c = d.centre,
     nm = nextMonth(),
     send = toSend(c, nm),
@@ -4385,11 +5281,12 @@ const DRILLS = [
   'Fire protection equipment test',
   'Other emergency drill (lockdown, shelter in place)',
 ];
+const isDrill = kind => !kind.endsWith('test'); // a test takes no time to get out, and no children
 function drills(d) {
   const c = d.centre,
     list = S.drills.filter(x => x.centre === c).sort((a, b) => b.at - a.at);
   return `<section><h2>Drills and tests</h2>${P.drillsDue(c)
-    .map(x => `<p class="${x.ok ? 'okt' : 'warnt'}"><b>${x.text}</b></p>`)
+    .map(x => `<p${x.tone ? ` class="${x.tone}"` : ''}><b>${x.text}</b>${x.src ? ` <span class="src">(${x.src})</span>` : ''}</p>`)
     .join('')}
   ${fold(
     d,
@@ -4400,19 +5297,19 @@ function drills(d) {
       'drill',
       { c },
       x =>
-        `<div class="cols">${x.select('kind', 'Drill or test', DRILLS, 'Fire drill')}${x.text('at', 'Time held today', hhmm(Math.max(OPENS, S.now - 5)), { type: 'time' })}${x.text('min', 'Minutes taken', '3', { mode: 'numeric' })}${x.text('sec', 'Seconds taken', '20', { mode: 'numeric' })}${x.text('kids', 'Children who took part', dayCounts(c).in, { mode: 'numeric' })}${x.text('staff', 'Staff who took part', onDuty(c).length, { mode: 'numeric' })}</div>${x.text('note', 'Drill notes (optional)')}`,
+        `<div class="cols">${x.select('kind', 'Drill or test', DRILLS, 'Fire drill', { live: true })}${x.text('at', 'Time held today', hhmm(Math.max(OPENS, S.now - 5)), { type: 'time' })}${isDrill(x.v('kind', 'Fire drill')) ? `${x.text('min', 'Minutes taken', '3', { mode: 'numeric' })}${x.text('sec', 'Seconds taken', '20', { mode: 'numeric' })}${x.text('kids', 'Children who took part', dayCounts(c).in, { mode: 'numeric' })}${x.text('staff', 'Staff who took part', onDuty(c).length, { mode: 'numeric' })}` : ''}</div>${x.text('note', 'Drill notes (optional)')}`,
       'Record it',
     ),
-  )}
+  )}${P.drillLog ? `<p class="muted">${P.drillLog}</p>` : ''}
   ${table(
     ['What', 'When', 'Time taken', 'Children', 'Staff', 'Recorded by'],
     list.map(x =>
       tr([
         `<span class="wrap2">${esc(x.kind)}${x.note ? `<span class="sub">${esc(x.note)}</span>` : ''}</span>`,
         `<span class="wrap2">${D.at(x.at)}</span>`,
-        `${Math.floor(x.secs / 60)} min ${x.secs % 60} s`,
-        x.kids,
-        x.staff,
+        x.secs ? `${Math.floor(x.secs / 60)} min ${x.secs % 60} s` : '',
+        x.kids ?? '',
+        x.staff ?? '',
         esc(x.by),
       ]),
     ),
@@ -4421,13 +5318,11 @@ function drills(d) {
 }
 SEND.drill = (d, v, o) => {
   const t = toMins(v.at),
-    secs = (parseInt(v.min, 10) || 0) * 60 + (parseInt(v.sec, 10) || 0);
+    n = s => parseInt(s, 10) || 0,
+    took = isDrill(v.kind) ? { secs: n(v.min) * 60 + n(v.sec), kids: n(v.kids), staff: n(v.staff) } : {};
   if (!(t <= S.now)) return 'Enter a time today that has passed.';
-  if (secs <= 0) return 'Enter how long it took.';
-  A.drill(
-    { centre: o.c, kind: v.kind, at: stamp(S.day, t), secs, kids: parseInt(v.kids, 10) || 0, staff: parseInt(v.staff, 10) || 0, note: v.note.trim() },
-    me(d),
-  );
+  if (took.secs <= 0) return 'Enter how long it took.';
+  A.drill({ centre: o.c, kind: v.kind, at: stamp(S.day, t), ...took, note: v.note.trim() }, me(d));
   d.open.drill = false;
   ok(d, `${v.kind} recorded.`);
 };
@@ -4573,6 +5468,560 @@ Object.assign(A, {
     S.occ.unshift(x);
     audit(by, `Incident to report started: ${o.kind}`, [], o.centre);
     return x;
+  },
+});
+
+/* What only Ontario's centres record: serious occurrences, with the yearly analysis of them, and hazards. Then what their
+   Inspection page looks for. The rules are the app's own, in src/Alaga.Web/Safety and src/Alaga.Web/Inspection. */
+
+/* ---------- serious occurrences: SeriousOccurrences.cs ---------- */
+/* The five kinds, each with the licensing manual's sub-categories. */
+const OCC_KINDS = {
+  1: ['Category 1: Death of a child', []],
+  2: ['Category 2: Abuse or neglect, or an allegation of it', []],
+  3: ['Category 3: Life-threatening injury or illness', ['Injury', 'Illness']],
+  4: ['Category 4: Missing or temporarily unsupervised child', ['Missing, child found', 'Missing, child still missing']],
+  5: [
+    'Category 5: Unplanned disruption of service',
+    [
+      ...['Fire', 'Flood', 'Gas leak', 'Carbon monoxide detected', 'Outbreak', 'Lockdown'],
+      ...['Other emergency relocation or temporary closure', 'Public Health ordered closure'],
+    ],
+  ],
+};
+const occName = o => OCC_KINDS[o.cat][0] + (o.sub ? ` (${o.sub})` : '');
+const occOf = id => S.occ.find(o => o.id === id);
+/* The filing checklist, in order. The children's aid society is for abuse or neglect alone. */
+const OCC_STEPS = {
+  report: {
+    text: 'Report it to the ministry in the Child Care Licensing System (CCLS) within 24 hours',
+    src: `${ONT_REG}, s. 38(1)(b)`,
+    ref: 'CCLS report number',
+    done: 'Reported to the ministry',
+  },
+  aid: {
+    text: "Report it to the children's aid society. Each person who suspects abuse or neglect reports it themselves, and doesn't rely on anyone else to",
+    src: 'Child, Youth and Family Services Act, 2017, s. 125; licensing manual, appendix "Reportable serious occurrences"',
+    ref: "Children's aid worker or file number",
+    done: "Reported to the children's aid society",
+  },
+  tell: {
+    text: 'Tell the families of the children involved, as soon as possible',
+    src: `Licensing practice (not found in ${ONT_REG}: UNVERIFIED as a duty)`,
+    done: 'Families told',
+  },
+  post: {
+    text: 'Post a summary of the report and the action taken, where it can be seen, for at least 10 business days',
+    src: `${ONT_REG}, s. 38(1)(c)`,
+    done: 'Summary posted',
+  },
+};
+const occSteps = o => Object.keys(OCC_STEPS).filter(key => key !== 'aid' || o.cat === 2);
+const occToDo = o => occSteps(o).filter(key => !o.steps[key]).length;
+
+/* S. 38(1)(b): the ministry has a report within 24 hours of the licensee or supervisor becoming aware. */
+const occDue = o => o.aware + 1440;
+const longSpan = mins => {
+  const h = Math.floor((mins % 1440) / 60);
+  return mins < 2880 ? span(mins) : `${Math.floor(mins / 1440)} days${h ? ` ${h} h` : ''}`;
+};
+function occClock(o) {
+  const due = occDue(o),
+    sent = o.steps.report?.at,
+    left = due - nowAt();
+  if (sent != null)
+    return sent <= due
+      ? { tone: 'okt', text: `Reported to the ministry ${D.at(sent)}, within the 24 hours.` }
+      : { tone: 'badt', text: `Reported to the ministry ${D.at(sent)}, ${longSpan(sent - due)} after the 24 hours.` };
+  return left > 0
+    ? { tone: 'warnt', text: `${longSpan(left)} left to report to the ministry: due by ${D.at(due)}.` }
+    : { tone: 'badt', late: true, text: `Report to the ministry overdue by ${longSpan(-left)}: it was due by ${D.at(due)}.` };
+}
+
+/* S. 38(1)(c): the summary stays up at least 10 business days after the day it goes up. Ontario's holidays on weekdays, which
+   aren't business days: OntarioBusinessDays.cs. PublicDemoTests compares them. */
+const ONT_NOT_BUSINESS = {
+  '2026-09-07': 'Labour Day',
+  '2026-10-12': 'Thanksgiving Day',
+  '2026-11-11': 'Remembrance Day',
+  '2026-12-25': 'Christmas Day',
+  '2027-01-01': "New Year's Day",
+  '2027-02-15': 'Family Day',
+  '2027-03-26': 'Good Friday',
+  '2027-03-29': 'Easter Monday',
+  '2027-05-24': 'Victoria Day',
+  '2027-07-01': 'Canada Day',
+  '2027-09-06': 'Labour Day',
+  '2027-10-11': 'Thanksgiving Day',
+  '2027-11-11': 'Remembrance Day',
+  '2027-12-27': 'Christmas Day (observed)',
+};
+function postingText(o) {
+  const posted = o.steps.post,
+    from = posted ? dayOf(posted.at) : S.day,
+    names = [];
+  let day = from;
+  for (let n = 0; n < 10; ) {
+    day = addDays(day, 1);
+    if (dow(day) % 6 === 0) continue; // a Saturday or a Sunday
+    if (ONT_NOT_BUSINESS[day]) names.push(`${ONT_NOT_BUSINESS[day]} (${D.monthDay(day)})`);
+    else n++;
+  }
+  const others = names.length > 1 ? `, ${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}` : names.map(x => ` or ${x}`).join('');
+  return `${posted ? `Posted ${D.dayYear(from)}. Keep` : `If posted today, ${D.dayYear(from)}, keep`} it up until the end of ${D.dayYear(day)}: 10 business days after the day it goes up, not counting weekends${others}, as ${ONT_REG}, s. 38(1)(c) asks.`;
+}
+
+function seriousOccurrences(d) {
+  const c = d.centre,
+    list = S.occ.filter(o => o.centre === c).sort((a, b) => b.aware - a.aware);
+  return `<section data-sec="occurrences"><h2>Serious occurrences at ${esc(S.centres[c].name)}</h2>${
+    list.length
+      ? `<ul class="cards">${list
+          .map(o => {
+            const n = occToDo(o),
+              clock = occClock(o);
+            return `<li class="card ${clock.late ? 'badb' : n ? 'warnb' : ''}"><p>${link(`<b>${esc(occName(o))}</b>`, 'occurrence', { id: o.id })}, ${D.at(o.at)}.</p><p class="${clock.tone}"><b>${clock.text}</b></p><p class="${n ? '' : 'muted'}">${n ? `${n1(n, 'checklist item')} left.` : 'Checklist done.'}</p></li>`;
+          })
+          .join('')}</ul>`
+      : empty('None recorded.')
+  }
+  ${fold(
+    d,
+    'occurrence',
+    'Start a serious occurrence',
+    `<p>The ministry is to have a report within 24 hours of the licensee or supervisor becoming aware of it <span class="src">(${ONT_REG}, s. 38(1)(b))</span>. Starting it here keeps the clock and the checklist; the report itself is made in the Child Care Licensing System.</p>${form(
+      d,
+      'occurrence',
+      { c },
+      x => {
+        const [, subs] = OCC_KINDS[x.v('cat')] || ['', []],
+          moment = (n, day, time) =>
+            `<div class="cols">${x.text(n + 'day', day, S.day, { type: 'date' })}${x.text(n + 'at', time, hhmm(S.now), { type: 'time' })}</div>`;
+        return `${x.select('cat', 'Kind of serious occurrence', [['', 'Choose…'], ...Object.entries(OCC_KINDS).map(([k, [name]]) => [k, name])], '', { live: true })}${subs.length ? x.select('sub', `Sub-category${occNeedsSub(+x.v('cat')) ? '' : ' (optional)'}`, [['', 'Choose…'], ...subs]) : ''}
+        ${moment('', 'Day it happened', 'Time it happened')}${moment('aware', 'Day you became aware', 'Time you became aware')}${x.area('what', 'What happened')}${x.area('did', 'What was done straight away')}`;
+      },
+      'Start the serious occurrence',
+    )}`,
+  )}</section>`;
+}
+const occNeedsSub = cat => cat === 3 || cat === 5;
+/* A day and a time from a form, as a moment. */
+const momentOf = (day, time) => (day && time ? stamp(day, toMins(time)) : null);
+SEND.occurrence = (d, v, o) => {
+  const cat = +v.cat,
+    at = momentOf(v.day, v.at),
+    aware = momentOf(v.awareday, v.awareat);
+  if (!cat) return 'Choose the kind of serious occurrence.';
+  if (occNeedsSub(cat) && !v.sub) return cat === 5 ? 'Choose what kind of disruption it was.' : 'Choose what kind of injury or illness it was.';
+  if (at == null) return 'Say when it happened: the day and the time.';
+  if (at > nowAt()) return "When it happened can't be in the future.";
+  if (aware == null) return 'Say when you became aware of it: the day and the time.';
+  if (aware > nowAt()) return "When you became aware can't be in the future.";
+  if (aware < at) return "You can't have become aware of it before it happened.";
+  if (!v.what.trim()) return 'Say what happened.';
+  if (!v.did.trim()) return 'Say what was done straight away.';
+  const x = A.occurrence({ centre: o.c, cat, sub: v.sub || '', at, aware, what: v.what.trim(), did: v.did.trim() }, me(d));
+  d.open.occurrence = false;
+  d.route = { page: 'occurrence', id: x.id };
+  d.top = 1;
+};
+
+OFFICE.occurrence = d => {
+  const o = occOf(d.route.id);
+  if (!o) return gone('Safety', 'safety');
+  const clock = occClock(o),
+    centre = S.centres[o.centre].name,
+    [notice, ...before] = o.notices,
+    row = ([key, step]) => {
+      const done = o.steps[key],
+        extra = [done?.ref, done?.note].filter(Boolean).map(x => ` · ${esc(x)}`);
+      return `<li class="${done ? 'done' : ''}"><span class="tick">${done ? icon('check', 16) : ''}</span><div><p><b>${step.text}</b></p><p class="src">${step.src}</p>${
+        done
+          ? `<p class="okt">Done ${D.at(done.at)}${extra.join('')}. Recorded by ${esc(done.by)}.</p>`
+          : d.ui.occ === o.id + key
+            ? form(
+                d,
+                'occstep',
+                { o: o.id, k: key },
+                x =>
+                  `<div class="cols">${x.text('day', 'Day it was done', S.day, { type: 'date' })}${x.text('at', 'Time it was done', hhmm(S.now), { type: 'time' })}${step.ref ? x.text('ref', `${step.ref} (optional)`) : ''}</div>${x.text('note', 'Step note (optional)')}`,
+                'Record it as done',
+                btn('Cancel', 'occopen'),
+              )
+            : btn('Mark done', 'occopen', { k: o.id + key }, 'main')
+      }</div></li>`;
+    };
+  return `${back('Safety', 'safety')}<h1>${esc(occName(o))}</h1><p>At ${esc(centre)}. Happened ${D.at(o.at)}; the licensee or supervisor became aware ${D.at(o.aware)}. Started by ${esc(o.by)}, ${D.at(o.started)}.</p>
+  <p class="${clock.tone}" role="${clock.late ? 'alert' : 'status'}"><b>${clock.text}</b></p>
+  <h2>What happened</h2><p>${nl(o.what)}</p><h3>What was done straight away</h3><p>${nl(o.did)}</p>
+  <h2>Filing checklist</h2><ol class="steplist">${occSteps(o)
+    .map(key => row([key, OCC_STEPS[key]]))
+    .join('')}</ol>
+  <section data-sec="notice"><h2>Posting notice</h2><p>${postingText(o)}</p>${
+    notice
+      ? `${noticeSheet(o, notice)}<p class="muted">Prepared by ${esc(notice.by)}, ${D.at(notice.at)}${before.length ? `; it replaces ${before.length === 1 ? 'an earlier one' : `${before.length} earlier ones`}` : ''}. In the app this is a PDF to print.</p>`
+      : empty('No notice prepared yet.')
+  }${
+    d.ui.occ === o.id + 'notice'
+      ? `<section class="card"><p class="muted">Anyone at the centre can read it: don't name children, families or staff.</p>${form(
+          d,
+          'notice',
+          { o: o.id },
+          x => `${x.area('summary', 'Summary of the report', notice?.summary || '', 4)}${x.area('action', 'Action taken', notice?.action || o.did)}`,
+          'Save the notice',
+          btn('Cancel', 'occopen'),
+        )}</section>`
+      : btn(notice ? 'Prepare a new notice' : 'Prepare the posting notice', 'occopen', { k: o.id + 'notice' })
+  }</section>
+  <h2>Updates</h2>${o.updates.length ? `<ul class="plain">${o.updates.map(u => `<li>${D.at(u.at)}: ${esc(u.note)}${u.ref ? ` (${esc(u.ref)})` : ''}. <span class="muted">Recorded by ${esc(u.by)}.</span></li>`).join('')}</ul>` : empty('No updates yet.')}${
+    d.ui.occ === o.id + 'update'
+      ? `<section class="card">${form(
+          d,
+          'occupdate',
+          { o: o.id },
+          x =>
+            `<div class="cols">${x.text('day', 'Day of the update', S.day, { type: 'date' })}${x.text('at', 'Time of the update', hhmm(S.now), { type: 'time' })}${x.text('ref', 'Reference (optional)')}</div>${x.area('note', "What's new")}`,
+          'Add the update',
+          btn('Cancel', 'occopen'),
+        )}</section>`
+      : btn('Add an update', 'occopen', { k: o.id + 'update' })
+  }`;
+};
+/* The notice as it goes on the wall. */
+const noticeSheet = (o, notice) =>
+  `<div class="paper"><h3>Serious occurrence notification</h3><p>${esc(S.centres[o.centre].name)}</p>${dl([
+    ['Type of serious occurrence', esc(occName(o))],
+    ['Date of the occurrence', D.dayYear(dayOf(o.at))],
+    ['Reported to the ministry', o.steps.report ? D.dayYear(dayOf(o.steps.report.at)) : 'Not yet'],
+    ['Summary of the report', nl(notice.summary)],
+    ['Action taken', nl(notice.action)],
+    ['Posting period', postingText(o)],
+  ])}<p class="muted">Posted under ${ONT_REG}, s. 38(1)(c). Prepared by ${esc(notice.by)} with Alaga.</p></div>`;
+/* Which part of an occurrence is open to fill in: a step of the checklist, the notice or an update. */
+ACT.occopen = (d, o) => {
+  d.ui.occ = o.k || null;
+  d.note = null;
+  d.errs = {};
+};
+const wrongMoment = (o, at) =>
+  at == null
+    ? 'Say when it was done: the day and the time.'
+    : at > nowAt()
+      ? "It can't have been done in the future."
+      : at < o.at
+        ? "That's before the occurrence happened."
+        : '';
+SEND.occstep = (d, v, { o: id, k: key }) => {
+  const o = occOf(id),
+    at = momentOf(v.day, v.at),
+    wrong = wrongMoment(o, at);
+  if (wrong) return wrong;
+  if (key === 'post' && !o.notices.length) return 'Prepare the posting notice first.';
+  A.occurrenceStep(id, key, { at, ref: (v.ref || '').trim(), note: v.note.trim() }, me(d));
+  d.ui.occ = null;
+  ok(d, `Recorded: ${OCC_STEPS[key].done}.`);
+};
+SEND.occupdate = (d, v, { o: id }) => {
+  const at = momentOf(v.day, v.at),
+    wrong = wrongMoment(occOf(id), at);
+  if (wrong) return wrong;
+  if (!v.note.trim()) return 'Say what the update is.';
+  A.occurrenceUpdate(id, { at, ref: v.ref.trim(), note: v.note.trim() }, me(d));
+  d.ui.occ = null;
+  ok(d, 'Added the update.');
+};
+SEND.notice = (d, v, { o: id }) => {
+  if (!v.summary.trim()) return 'Write the summary of the report.';
+  if (!v.action.trim()) return 'Say what action was taken.';
+  A.occurrenceNotice(id, { summary: v.summary.trim(), action: v.action.trim() }, me(d));
+  d.ui.occ = null;
+  ok(d, 'Saved the posting notice.');
+};
+Object.assign(A, {
+  occurrence(o, by) {
+    const x = { id: nid('q'), by, started: nowAt(), steps: {}, notices: [], updates: [], ...o };
+    S.occ.unshift(x);
+    audit(by, `Serious occurrence started: ${occName(x)}`, [`Happened: ${D.at(x.at)}`], x.centre);
+    return x;
+  },
+  occurrenceStep(id, key, step, by) {
+    const o = occOf(id);
+    o.steps[key] = { ...step, by };
+    audit(by, `${OCC_STEPS[key].done}: ${occName(o)}`, [`Done: ${D.at(step.at)}`, step.ref && `Reference: ${step.ref}`, step.note && `Note: ${step.note}`], o.centre);
+  },
+  occurrenceUpdate(id, update, by) {
+    const o = occOf(id);
+    o.updates.push({ ...update, by });
+    o.updates.sort((a, b) => a.at - b.at);
+    audit(by, `Update to a serious occurrence: ${occName(o)}`, [update.note], o.centre);
+  },
+  occurrenceNotice(id, notice, by) {
+    const o = occOf(id);
+    o.notices.unshift({ ...notice, by, at: nowAt() });
+    audit(by, `Posting notice prepared: ${occName(o)}`, [notice.summary], o.centre);
+  },
+});
+
+/* ---------- the yearly analysis: OccurrenceAnalysis.cs ---------- */
+const occIn = (c, year) => S.occ.filter(o => o.centre === c && dayOf(o.at).startsWith(year)).sort((a, b) => a.at - b.at);
+const analysed = (c, year) => (S.analyses[c + year] ||= []);
+function yearlyAnalysis(d) {
+  const c = d.centre,
+    years = [...new Set([S.day, ...S.occ.filter(o => o.centre === c).map(o => dayOf(o.at))].map(x => x.slice(0, 4)))].sort().reverse();
+  return `<section><h2>Yearly analysis of serious occurrences</h2><p>Each year's serious occurrences counted, what repeats, and your patterns and actions, for the program adviser's licensing visit.</p><ul class="plain">${years
+    .map(y => `<li>${link(`${y}: ${n1(occIn(c, y).length, 'serious occurrence')}`, 'analysis', { id: c + y })}</li>`)
+    .join('')}</ul></section>`;
+}
+/* The parts of the day: what each is called, how a sentence says it, and the hour it ends. */
+const DAY_PARTS = [
+  ['Before 9 AM', 'before 9 AM', 9],
+  ['9 AM to noon', 'between 9 AM and noon', 12],
+  ['Noon to 3 PM', 'between noon and 3 PM', 15],
+  ['3 PM and later', 'at 3 PM or later', 24],
+];
+const partOf = o => DAY_PARTS.findIndex(x => minsOf(o.at) < x[2] * 60);
+const reportedIn = o => (!o.steps.report ? 2 : o.steps.report.at <= occDue(o) ? 0 : 1); // in time, late, or not at all
+OFFICE.analysis = d => {
+  const id = d.route.id || P.main + S.day.slice(0, 4),
+    c = id.slice(0, 3),
+    year = id.slice(3),
+    centre = S.centres[c];
+  if (!centre || !/^20\d\d$/.test(year) || !P.people[d.p].at.includes(c)) return gone('Safety', 'safety');
+  const list = occIn(c, year),
+    count = (labels, of) => labels.map((label, i) => [label, list.filter(o => of(o) === i).length]),
+    kinds = [...new Set(list.map(occName))].map(k => [k, list.filter(o => occName(o) === k).length]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)),
+    subs = kinds.filter(([k]) => list.some(o => o.sub && occName(o) === k)),
+    months = count(MONTHS, o => +dayOf(o.at).slice(5, 7) - 1),
+    parts = count(
+      DAY_PARTS.map(x => x[0]),
+      partOf,
+    ),
+    reports = count(['Within the 24 hours', 'After the 24 hours', 'No report recorded'], reportedIn),
+    busiest = parts.findIndex(x => x[1] * 2 > list.length),
+    repeats = [
+      ...kinds.filter(x => x[1] > 1).map(([k, n]) => `${n} of the same kind: ${esc(k)}.`),
+      ...months.filter(x => x[1] > 1).map(([m, n]) => `${n} in ${m}.`),
+      ...(list.length > 2 && busiest >= 0 ? [`${parts[busiest][1]} of ${list.length} happened ${DAY_PARTS[busiest][1]}.`] : []),
+      ...(reports[1][1] ? [`${reports[1][1]} ${reports[1][1] === 1 ? 'was' : 'were'} reported to the ministry after the 24 hours.`] : []),
+      ...(reports[2][1] ? [`${reports[2][1]} ${reports[2][1] === 1 ? 'has' : 'have'} no ministry report recorded.`] : []),
+    ],
+    [written] = analysed(c, year),
+    numbers = (title, rows) =>
+      `<section class="card"><h3>${title}</h3><ul class="lines2">${rows.map(([label, n]) => `<li><span>${esc(label)}</span><b>${n}</b></li>`).join('')}</ul></section>`;
+  return `${back('Safety', 'safety')}<h1>Serious occurrences in ${year} at ${esc(centre.name)}</h1><p class="count"><b>${list.length}</b> serious occurrence${list.length === 1 ? '' : 's'}</p>
+  <h2>The year in numbers</h2><div class="grid">${numbers(
+    'By category',
+    count(
+      Object.values(OCC_KINDS).map(x => x[0]),
+      o => o.cat - 1,
+    ),
+  )}${subs.length ? numbers('By sub-category', subs) : ''}${numbers('By month', months)}${numbers('By time of day', parts)}${numbers('Reported to the ministry', reports)}</div>
+  <h3>What repeats</h3>${repeats.length ? `<ul class="plain">${repeats.map(x => `<li>${x}</li>`).join('')}</ul>` : empty('Nothing repeats.')}
+  <section class="card"><h2>Your analysis</h2>${written ? `<p class="muted">Last saved by ${esc(written.by)}, ${D.at(written.at)}.</p>` : ''}${form(d, 'analysis', { c, y: year }, x => `${x.area('patterns', 'Patterns you see', written?.patterns || '', 4)}${x.area('actions', 'What will be done', written?.actions || '', 4)}`, 'Save the analysis')}<p class="muted">In the app, the program adviser gets this page as a PDF.</p></section>
+  <h2>Each serious occurrence</h2>${
+    list.length
+      ? `<ol class="cards">${list
+          .map(
+            o =>
+              `<li class="card"><p>${link(`<b>${esc(occName(o))}</b>`, 'occurrence', { id: o.id })}, ${D.dayYear(dayOf(o.at))}.</p><p class="muted">${['Reported within the 24 hours', 'Reported after the 24 hours', 'No ministry report recorded'][reportedIn(o)]}.</p><p>${nl(o.what)}</p><p><b>Done straight away:</b> ${nl(o.did)}</p></li>`,
+          )
+          .join('')}</ol>`
+      : empty(`None in ${year}.`)
+  }`;
+};
+SEND.analysis = (d, v, o) => {
+  if (!v.patterns.trim()) return 'Write the patterns you see, or that there are none.';
+  if (!v.actions.trim()) return 'Write what will be done, or that nothing more is needed.';
+  analysed(o.c, o.y).unshift({ patterns: v.patterns.trim(), actions: v.actions.trim(), by: me(d), at: nowAt() });
+  audit(me(d), `Yearly analysis saved: serious occurrences in ${o.y}`, [], o.c);
+  ok(d, 'Analysis saved.');
+};
+
+/* ---------- hazards: Hazards.cs ---------- */
+const hazardOf = id => S.hazards.find(h => h.id === id);
+/* S. 24.3: the families are told of a hazard, unless it is a common one, from January 1, 2027. */
+const hazardDue = h => !h.told && !h.common && S.day >= ONT_2027;
+function hazards(d) {
+  const c = d.centre,
+    list = S.hazards.filter(h => h.centre === c).sort((a, b) => b.at - a.at),
+    open = list.filter(h => !h.removed),
+    shut = list.filter(h => h.removed),
+    told = h =>
+      h.told
+        ? 'Families told.'
+        : h.common
+          ? "Common hazard: families needn't be told."
+          : hazardDue(h)
+            ? 'Families not told yet.'
+            : 'Families not told (required from January 1, 2027).';
+  return `<section data-sec="hazards"><h2>Hazards</h2><p>From January 1, 2027, a centre makes best efforts to remove or reduce the risk of hazards, and tells the families of enrolled children about a hazard and the steps taken, unless it is a common one managed by standard safety measures <span class="src">(${ONT_REG}, s. 24.3)</span>.</p>${
+    open.length
+      ? `<ul class="cards">${open.map(h => `<li class="card ${hazardDue(h) ? 'badb' : ''}"><p>${link(`<b>${esc(h.where)}</b>`, 'hazard', { id: h.id })}, found ${D.date(h.found)}.</p><p>${esc(h.what)}</p><p class="${h.told ? 'okt' : hazardDue(h) ? 'badt' : 'muted'}">${told(h)}</p></li>`).join('')}</ul>`
+      : empty('No hazards open.')
+  }
+  ${shut.length ? fold(d, 'shut', `Removed hazards (${shut.length})`, `<ul class="plain">${shut.map(h => `<li>${link(esc(h.where), 'hazard', { id: h.id })}, found ${D.date(h.found)}, removed ${D.date(h.removed)}.</li>`).join('')}</ul>`) : ''}
+  ${fold(
+    d,
+    'hazard',
+    'Record a hazard',
+    form(
+      d,
+      'hazard',
+      { c },
+      x =>
+        `<div class="cols">${x.text('where', 'Where it is', '', { ph: 'Outdoor play space, by the north gate' })}${x.text('found', 'Day found', S.day, { type: 'date' })}</div>${x.area('what', 'What the hazard is')}${x.area('did', 'What has been or will be done')}${x.check('common', "A common hazard managed by standard safety measures (such as cleaning products locked away or outlet covers): the families don't need to be told")}`,
+      'Record the hazard',
+    ),
+  )}</section>`;
+}
+SEND.hazard = (d, v, o) => {
+  if (!v.where.trim()) return 'Say where it is.';
+  if (!v.what.trim()) return 'Say what the hazard is.';
+  if (!v.did.trim()) return 'Say what has been or will be done about it.';
+  if (!v.found) return 'Give the day it was found.';
+  if (v.found > S.day) return "It can't have been found in the future.";
+  const h = A.hazard({ centre: o.c, where: v.where.trim(), what: v.what.trim(), did: v.did.trim(), found: v.found, common: !!v.common }, me(d));
+  d.open.hazard = false;
+  d.route = { page: 'hazard', id: h.id };
+  d.top = 1;
+};
+OFFICE.hazard = d => {
+  const h = hazardOf(d.route.id);
+  if (!h) return gone('Safety', 'safety');
+  const centre = S.centres[h.centre].name,
+    rule = h.told
+      ? `The families were told on ${D.date(h.told.on)}.`
+      : h.common
+        ? `A common hazard managed by standard safety measures: the families don't need to be told (${ONT_REG}, s. 24.3(3)).`
+        : hazardDue(h)
+          ? `Tell the families about this hazard and the steps taken (${ONT_REG}, s. 24.3(2)).`
+          : `Telling the families about a hazard and the steps taken is required from January 1, 2027 (${ONT_REG}, s. 24.3(2)). You can tell them now.`;
+  return `${back('Safety', 'safety')}<h1>Hazard: ${esc(h.where)}</h1><p>At ${esc(centre)}. Found ${D.date(h.found)}; recorded by ${esc(h.by)}, ${D.at(h.at)}.${h.removed ? ' <b>Removed.</b>' : ''}</p>
+  <h2>What the hazard is</h2><p>${nl(h.what)}</p><h3>What has been or will be done</h3><p>${nl(h.did)}</p>
+  <section data-sec="families"><h2>Telling the families</h2><p class="${h.told ? 'okt' : hazardDue(h) ? 'badt' : ''}">${rule}</p>${
+    h.told
+      ? fold(d, 'sent' + h.id, 'What they were sent', `<p>${nl(h.told.text)}</p>`)
+      : h.removed
+        ? ''
+        : `<section class="card"><p class="muted">It goes to the families of every child enrolled at ${esc(centre)} as an announcement, by email and on their page. Change it as you need.</p>${form(d, 'tellhazard', { h: h.id }, x => x.area('text', 'Message to the families', hazardLetter(h), 9), 'Send to the families')}</section>`
+  }</section>
+  <h2>What happened next</h2>${h.next.length ? `<ol class="cards">${h.next.map(s => `<li class="card"><p><b>${s.what}</b>, ${D.at(s.at)}, by ${esc(s.by)}.</p>${s.note ? `<p>${nl(s.note)}</p>` : ''}</li>`).join('')}</ol>` : empty('Nothing yet.')}${
+    h.removed ? '' : `<section class="card">${form(d, 'hazardnext', { h: h.id }, x => x.area('note', 'What was done'), 'Add the update', btn('Mark it removed', 'unhazard', { h: h.id }))}</section>`
+  }`;
+};
+/* The first draft of what the families are told. */
+const hazardLetter = h =>
+  [
+    `We found a hazard at ${S.centres[h.centre].name}.`,
+    `Where: ${h.where}`,
+    `What it is: ${h.what}`,
+    `What we have done or will do: ${h.did}`,
+    "Please speak to the centre's director with any questions.",
+  ].join('\n\n');
+SEND.tellhazard = (d, v, o) => {
+  if (!v.text.trim()) return 'Write what the families are told.';
+  const { emails } = A.tellHazard(o.h, v.text.trim(), me(d));
+  ok(d, `The families were told, with ${n1(emails, 'email')}.`);
+};
+SEND.hazardnext = (d, v, o) => {
+  if (!v.note.trim()) return 'Say what was done.';
+  A.hazardNext(o.h, 'Update', v.note.trim(), me(d));
+  ok(d, 'Update added.');
+};
+ACT.unhazard = (d, o) => {
+  const key = 'hazardnext.' + o.h,
+    note = (d.drafts[key]?.note || '').trim();
+  d.errs[key] = note ? '' : 'Say how it was removed or made safe.';
+  if (!note) return;
+  delete d.drafts[key];
+  A.hazardNext(o.h, 'Removed', note, me(d));
+  ok(d, 'Marked removed.');
+};
+Object.assign(A, {
+  hazard(h, by) {
+    const x = { id: nid('y'), by, at: nowAt(), told: null, removed: null, next: [], ...h };
+    S.hazards.push(x);
+    audit(by, `Hazard recorded: ${x.where}`, [x.what], x.centre);
+    return x;
+  },
+  hazardNext(id, what, note, by) {
+    const h = hazardOf(id);
+    h.next.push({ what, at: nowAt(), by, note });
+    if (what === 'Removed') h.removed = S.day;
+    audit(by, `Hazard, ${what.toLowerCase()}: ${h.where}`, [note], h.centre);
+  },
+  tellHazard(id, text, by) {
+    const h = hazardOf(id);
+    h.told = { on: S.day, text };
+    A.hazardNext(id, 'Families told', '', by);
+    return A.announce({ centre: h.centre, to: 'all', title: `Hazard at ${S.centres[h.centre].name}: ${h.where}`, text }, by);
+  },
+});
+
+/* ---------- the Inspection page's Ontario sections ---------- */
+/* The months since the first recorded fire drill that had none, of the last 12, before this one: Drills.cs. */
+function drillsMissed(c) {
+  const held = new Set(S.drills.filter(x => x.centre === c && x.kind === 'Fire drill').map(x => monthOf(dayOf(x.at)))),
+    now = monthOf(S.day),
+    missed = [];
+  for (let i = 12; i > 0; i--) {
+    const ym = monthOf(addMonths(now + '-01', -i));
+    if (!held.has(ym) && [...held].some(x => x < ym)) missed.push(ym);
+  }
+  return missed;
+}
+Object.assign(FOUND, {
+  training: c => ({
+    title: 'Staff not trained on every policy',
+    lines: staffOf(c)
+      .map(m => [m, toTrain(m)])
+      .filter(([, left]) => left.length)
+      .map(([m, left]) => `${link(esc(m.name), 'staffer', { id: m.id })}: ${left.length} ${left.length === 1 ? 'policy' : 'policies'} to do: ${left.map(esc).join(', ')}.`),
+    good: 'Everyone is trained on every policy.',
+    foot: `As of today, whatever the period (${ONT_REG}, s. 58(1.1)). ${link('Record a training', 'training')}`,
+  }),
+  immunization: c => ({
+    title: 'Immunization records',
+    lines: allKids(c)
+      .filter(k => !k.immun.school && (!k.immun.got || (k.immun.due && k.immun.due <= S.day)))
+      .map(k => `${link(esc(k.name), 'child', { id: k.id })} (${esc(room(k.room).name)}): ${P.immunization(k)}`),
+    good: "No child's immunization record is missing or overdue today.",
+  }),
+  documents: c => ({
+    title: 'Parent handbook and program statement',
+    lines: P.documents.flatMap(kind => {
+      const doc = S.docs.find(x => x.centre === c && x.kind === kind);
+      if (!doc)
+        return kind === 'Parent handbook'
+          ? `No parent handbook is published in Alaga, so families' receipt of it isn't on record (${ONT_REG}, s. 45).`
+          : `No program statement is published in Alaga, so families' receipt of it isn't on record (${ONT_REG}, s. 45(1)(b) and s. 46).`;
+      return allKids(c)
+        .filter(k => !doc.signed[k.id])
+        .map(k => `${link(esc(k.name), 'child', { id: k.id })}: ${esc(doc.kind)}, version ${doc.ver}: not signed by ${esc(mother(k).name)}.`);
+    }),
+    good: 'Every family has signed the current handbook and program statement.',
+  }),
+  occurrences(c) {
+    const since = monthOf(addDays(S.day, -30));
+    return {
+      title: 'Serious occurrences, drills and hazards',
+      lines: [
+        ...S.occ
+          .filter(o => o.centre === c && occToDo(o))
+          .map(
+            o =>
+              `${link(esc(occName(o)), 'occurrence', { id: o.id })}, ${D.at(o.at)}: ${n1(occToDo(o), 'filing checklist item')} left.${occClock(o).late ? ' ' + occClock(o).text : ''}`,
+          ),
+        ...drillsMissed(c)
+          .filter(ym => ym >= since)
+          .map(ym => link(`No fire drill recorded in ${D.month(ym)} (${ONT_REG}, s. 68(2)).`, 'safety')),
+        ...S.hazards
+          .filter(h => h.centre === c && !h.removed && hazardDue(h))
+          .map(h => `${link(esc(h.where), 'hazard', { id: h.id })}, found ${D.date(h.found)}: the families are still to be told (${ONT_REG}, s. 24.3(2)).`),
+      ],
+      good: 'No serious occurrence is open, no required drill was missed, and the families were told of every hazard.',
+      foot: "Serious occurrences and hazards as they stand today; drills missed in the period's months.",
+    };
   },
 });
 
@@ -5622,6 +7071,16 @@ const goGap = to => {
   showPart('director', to);
 };
 const badDay = () => openDay(S.day, 1);
+/* Ontario's: the serious occurrence that is still open, and the hazard that is still there. */
+const outbreak = () => S.occ.find(o => o.centre === P.main && o.sub === 'Outbreak');
+const goOutbreak = (part, typed) => {
+  const { id } = outbreak(),
+    step = part !== 'notice';
+  goOffice('director', 'occurrence', { id }, { occ: id + part });
+  showPart('director', step ? '.steplist' : '[data-sec="notice"]');
+  if (typed) dev('director').drafts[step ? `occstep.${id}.${part}` : `notice.${id}`] = typed;
+};
+const gate = () => S.hazards.find(h => h.centre === P.main && !h.common);
 const TASKS = {
   lunch: () => ({
     id: 'lunch',
@@ -5787,6 +7246,60 @@ const TASKS = {
         },
         done: () => S.pays.some(p => p.kid === P.kid && p.day === S.day),
       },
+    ],
+  }),
+  occurrence: summary => ({
+    id: 'occurrence',
+    title: 'An outbreak, reported in time',
+    steps: [
+      {
+        p: 'director',
+        text: 'On Safety, open the outbreak. The ministry wants a report within 24 hours.',
+        go: () => {
+          goOffice('director', 'safety');
+          showPart('director', '[data-sec="occurrences"]');
+        },
+        see: {
+          ...see('director', 'occurrence'),
+          get id() {
+            return outbreak().id;
+          },
+        },
+      },
+      {
+        p: 'director',
+        text: "It is reported in the ministry's own system. Record that here, with the number it gave.",
+        go: () => goOutbreak('report', { ref: 'DEMO-SO-1187' }),
+        done: () => !!outbreak().steps.report,
+      },
+      {
+        p: 'director',
+        text: 'Save the notice that goes on the wall. It names nobody.',
+        go: () => goOutbreak('notice', { summary }),
+        done: () => outbreak().notices.length > 0,
+      },
+      {
+        p: 'director',
+        text: 'Record that it is posted. Alaga says until which day it stays up.',
+        go: () => goOutbreak('post'),
+        done: () => !!outbreak().steps.post,
+      },
+    ],
+  }),
+  hazard: () => ({
+    id: 'hazard',
+    title: 'A hazard, and telling the families',
+    steps: [
+      {
+        p: 'director',
+        text: 'On Safety, open the north gate, and send its message to the families.',
+        go: () => {
+          goOffice('director', 'hazard', { id: gate().id });
+          showPart('director', '[data-sec="families"]');
+        },
+        done: () => !!gate().told,
+      },
+      { p: 'parent', text: `${called('parent')} reads it on her phone.`, go: () => goPhone('parent', 'home'), see: see('parent', 'home') },
     ],
   }),
   dayoff(take) {
@@ -5966,7 +7479,7 @@ function keepFocus(root, change) {
       find = `${a.tagName.toLowerCase()}${Object.entries(a.dataset)
         .map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`)
         .join('')}`;
-    else if (a.tagName === 'SUMMARY' && a.parentNode.dataset.o) find = `details[data-o="${CSS.escape(a.parentNode.dataset.o)}"]>summary`;
+    else if (a.tagName === 'SUMMARY') find = a.parentNode === root ? 'summary' : `details[data-o="${CSS.escape(a.parentNode.dataset.o)}"]>summary`;
     try {
       sel = [a.selectionStart, a.selectionEnd];
     } catch {
@@ -6007,27 +7520,48 @@ function skyAt(t) {
     f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
   return `rgb(${[1, 2, 3].map(j => Math.round(a[j] + (b[j] - a[j]) * f)).join(' ')})`;
 }
+/* Draws a part again, and leaves someone who uses the keyboard on the button they were on. */
+const redraw = (q, html) => {
+  const part = $(q);
+  keepFocus(part, () => {
+    part.innerHTML = html;
+  });
+};
 let lastP = '';
 function drawTop() {
   const m = MOMENTS.reduce((a, x) => (S.now >= x[0] ? x[0] : a), 0);
-  $('#clock').innerHTML =
-    `<button type="button" class="playbtn" data-a="play" aria-label="${UI.play ? 'Pause the day' : 'Play the day'}">${icon(UI.play ? 'pause' : 'play', 20)}<span>${UI.play ? 'Pause' : S.now >= CLOSES ? 'Play again' : 'Play the day'}</span></button><p class="nowtime"><b id="nowt">${D.time(S.now)}</b><span class="long">${D.day(S.day)}</span><span class="short">${DAYS[dow(S.day)].slice(0, 3)}, ${D.short(S.day)}</span></p>`;
+  redraw(
+    '#place',
+    Object.values(PLACES)
+      .map(x => `<button type="button" data-a="place" data-id="${x.id}" aria-pressed="${x === P}">${x.name}</button>`)
+      .join(''),
+  );
+  redraw(
+    '#clock',
+    `<button type="button" class="playbtn" data-a="play" aria-label="${UI.play ? 'Pause the day' : 'Play the day'}">${icon(UI.play ? 'pause' : 'play', 20)}<span>${UI.play ? 'Pause' : S.now >= CLOSES ? 'Play again' : 'Play the day'}</span></button><p class="nowtime"><b id="nowt">${D.time(S.now)}</b><span class="long">${D.day(S.day)}</span><span class="short">${DAYS[dow(S.day)].slice(0, 3)}, ${D.short(S.day)}</span></p>`,
+  );
   const r = $('#slide');
   if (document.activeElement !== r || UI.play) r.value = S.now;
   r.setAttribute('aria-valuetext', D.time(S.now));
   r.style.setProperty('--at', `${((S.now - OPENS) / (CLOSES - OPENS)) * 100}%`);
-  $('#moments').innerHTML = MOMENTS.map(
-    ([t, n]) =>
-      `<button type="button" data-a="jump" data-t="${t}" style="--x:${((t - OPENS) / (CLOSES - OPENS)).toFixed(3)}" aria-pressed="${t === m}">${n}</button>`,
-  ).join('');
-  $('#people').innerHTML = Object.entries(P.people)
-    .map(
+  redraw(
+    '#moments',
+    MOMENTS.map(
+      ([t, n]) =>
+        `<button type="button" data-a="jump" data-t="${t}" style="--x:${((t - OPENS) / (CLOSES - OPENS)).toFixed(3)}" aria-pressed="${t === m}">${n}</button>`,
+    ).join(''),
+  );
+  redraw(
+    '#people',
+    Object.entries(P.people)
+      .map(
       ([p, x]) =>
         `<button type="button" class="pers" data-a="be" data-p="${p}" aria-pressed="${!UI.side && UI.p === p}">${avatar(x.name, '', TONE[p])}<span><b>${esc(x.role)}</b><span>${esc(x.name)}</span></span>${S.unseen[p] && !visible().includes(p) ? `<i class="n hot" aria-label="${S.unseen[p]} new">${S.unseen[p]}</i>` : ''}</button>`,
-    )
-    .join('');
-  if (lastP !== UI.p + UI.side) {
-    lastP = UI.p + UI.side;
+      )
+      .join(''),
+  );
+  if (lastP !== P.id + UI.p + UI.side) {
+    lastP = P.id + UI.p + UI.side;
     const bar = $('#people'),
       on = $('[aria-pressed=true]', bar);
     if (on) {
@@ -6055,27 +7589,39 @@ function drawSide() {
   const all = stories(),
     doneN = all.filter(s => storyAt(s) === s.steps.length).length,
     cur = all.find(s => s.id === UI.openStory);
-  $('#about').innerHTML = UI.side
-    ? `<h2>Side by side</h2><p>${P.about.together}</p>`
-    : `<h2>You are ${esc(P.people[UI.p].name)}</h2><p>${P.about[UI.p].replace(P.centres[P.main].name, esc(ours()))}</p>${UI.p === 'educator' ? swapper() : ''}`;
-  $('#tries').innerHTML = `<summary><b>Things to try</b><span>${doneN} of ${all.length} done</span>${icon('down', 18)}</summary><ul>${all.map(s => {
+  redraw(
+    '#about',
+    UI.side
+      ? `<h2>Side by side</h2><p>${P.about.together}</p>`
+      : `<h2>You are ${esc(P.people[UI.p].name)}</h2><p>${P.about[UI.p].replace(P.centres[P.main].name, esc(ours()))}</p>${UI.p === 'educator' ? swapper() : ''}`,
+  );
+  redraw(
+    '#tries',
+    `<summary><b>Things to try</b><span>${doneN} of ${all.length} done</span>${icon('down', 18)}</summary><ul>${all.map(s => {
     const at = storyAt(s),
       fin = at === s.steps.length,
       open = UI.openStory === s.id;
     return `<li class="story ${fin ? 'fin' : ''} ${open ? 'open' : ''}"><button type="button" class="stitle" data-a="story" data-id="${s.id}" aria-expanded="${open}"><span class="tick">${fin ? icon('check', 15) : ''}</span><span>${s.title}</span><span class="cnt">${fin ? 'Done' : at ? `${at} of ${s.steps.length}` : ''}</span></button>${open ? `<ol>${s.steps.map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span class="tick">${i < at ? icon('check', 13) : i + 1}</span><div><p>${x.text}</p>${i === at ? `<button type="button" class="btn small main" data-a="step" data-id="${s.id}" data-i="${i}">Take me to ${called(x.p)}${icon('arrow', 15)}</button>` : ''}</div></li>`).join('')}</ol>${fin ? '<p class="fint">Done. Pick another, or look around.</p>' : ''}` : ''}</li>`;
-  }).join('')}</ul>`;
+  }).join('')}</ul>`,
+  );
   const strip = $('#strip'),
     idle = UI.side && !cur && !UI.nostrip && nextStory();
   strip.hidden = (!cur && !idle) || (narrow() && $('#tries').open);
   document.body.dataset.strip = strip.hidden ? '' : '1';
   if (idle)
-    strip.innerHTML = `<p><b>Things to try</b><span>${idle.title}</span></p><div><button type="button" class="btn small main" data-a="story" data-id="${idle.id}">Start</button><button type="button" class="x" data-a="nostrip" aria-label="Close">${icon('close', 18)}</button></div>`;
+    redraw(
+      '#strip',
+      `<p><b>Things to try</b><span>${idle.title}</span></p><div><button type="button" class="btn small main" data-a="story" data-id="${idle.id}">Start</button><button type="button" class="x" data-a="nostrip" aria-label="Close">${icon('close', 18)}</button></div>`,
+    );
   if (cur) {
     const at = storyAt(cur),
       x = cur.steps[at];
-    strip.innerHTML = x
-      ? `<p><b>${cur.title}</b><span>${at + 1} of ${cur.steps.length}. ${x.text}</span></p><div>${onStep(x) ? '' : `<button type="button" class="btn small main" data-a="step" data-id="${cur.id}" data-i="${at}">Take me there</button>`}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Stop this one">${icon('close', 18)}</button></div>`
-      : `<p><b>${cur.title}</b><span>Done.</span></p><div>${nextStory() ? `<button type="button" class="btn small main" data-a="story" data-id="${nextStory().id}">Next: ${nextStory().title}</button>` : ''}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Close">${icon('close', 18)}</button></div>`;
+    redraw(
+      '#strip',
+      x
+        ? `<p><b>${cur.title}</b><span>${at + 1} of ${cur.steps.length}. ${x.text}</span></p><div>${onStep(x) ? '' : `<button type="button" class="btn small main" data-a="step" data-id="${cur.id}" data-i="${at}">Take me there</button>`}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Stop this one">${icon('close', 18)}</button></div>`
+        : `<p><b>${cur.title}</b><span>Done.</span></p><div>${nextStory() ? `<button type="button" class="btn small main" data-a="story" data-id="${nextStory().id}">Next: ${nextStory().title}</button>` : ''}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Close">${icon('close', 18)}</button></div>`,
+    );
   }
 }
 const onStep = x => visible().includes(x.p) && UI.arrived === x.p; // side by side, the next step can be on another screen
@@ -6153,6 +7699,39 @@ function toast(p, text, open) {
   }, 9000);
 }
 
+/* ---------- from one province to the other ---------- */
+/* Each has a day of its own, which waits as you left it while you look at the other. The same person's same page is on the
+   screen there, at the same time of day, or later if you had been further. */
+let waiting = {};
+function travel(id) {
+  if (id === P.id) return;
+  const was = { S, EV, devs, story: UI.openStory },
+    there = waiting[id];
+  waiting[P.id] = was;
+  P = PLACES[id];
+  if (there) {
+    ({ S, EV, devs } = there);
+    if (S.now < was.S.now) jump(was.S.now);
+  } else {
+    devs = {};
+    startDay(today(), was.S.now);
+  }
+  UI.openStory = there?.story || null;
+  UI.arrived = false;
+  UI.toasts = [];
+  if (!P.people[UI.p]) UI.p = 'director';
+  for (const p of visible()) if (was.devs[p]) samePage(p, was.devs[p]);
+}
+/* A page about one child, invoice or incident gives way to the list it is in, and one only the other province has too. */
+function samePage(p, { route, ui }) {
+  const d = dev(p),
+    list = ({ page, id }) => (id || P.without.includes(page) ? (P.people[p].device === 'phone' ? START[p] : PARENT[page]) : page);
+  if (d.route.page !== route.page) d.route = route.app ? { page: route.page, app: route.app } : { page: list(route) };
+  if (ui.web && d.ui.web?.page !== ui.web.page) d.ui.web = { page: list(ui.web) };
+  if (ui.who) d.ui.who ||= P.who;
+  d.top = 1;
+}
+
 /* ---------- what the demo's own buttons do ---------- */
 function be(p) {
   UI.p = p;
@@ -6204,6 +7783,7 @@ function play(on) {
   }, 750);
 }
 const SHELL = {
+  place: o => travel(o.id),
   play: () => play(!UI.play),
   jump: o => jump(+o.t),
   be: o => be(o.p),
@@ -6217,6 +7797,7 @@ const SHELL = {
   },
   again: () => {
     play(false);
+    waiting = {};
     restart(START_AT);
     UI.openStory = null;
     toast(null, 'A fresh day. Everything you changed is cleared.');
@@ -6441,13 +8022,11 @@ const PAGES = {
    goes to the page before. Where the address itself led adds no step to go back to. */
 let arriving = true;
 function remember() {
-  const d = dev(UI.p),
-    h = UI.side
-      ? 'together'
-      : [UI.p, d.route.page, d.route.id]
-          .filter(Boolean)
-          .join('-')
-          .replace(/[^\w-]/g, '');
+  const { page, id } = dev(UI.p).route,
+    h = [P.id === 'alberta' ? '' : P.id, ...(UI.side ? ['together'] : [UI.p, page, id])]
+      .filter(Boolean)
+      .join('-')
+      .replace(/[^\w-]/g, '');
   if (location.hash.slice(1) !== h)
     try {
       history[arriving ? 'replaceState' : 'pushState'](null, '', '#' + h);
@@ -6456,18 +8035,23 @@ function remember() {
     }
   arriving = false;
 }
+/* An address without a province is Alberta's, as every one was before Ontario had a centre here. */
+const addressed = () => {
+  const [id, ...rest] = location.hash.slice(1).split('-');
+  return ['ontario', 'alberta'].includes(id) ? [id, ...rest] : ['alberta', id, ...rest];
+};
 function fromHash() {
-  const h = location.hash.slice(1);
+  const [place, p, page, ...id] = addressed();
   arriving = true;
-  if (h === 'together') {
+  if ([p, page, ...id].some(x => x && (/\W/.test(x) || x in {})) || (p && p !== 'together' && !PLACES[place].people[p])) return; // not an address the demo wrote
+  travel(place);
+  if (!p) return;
+  if (p === 'together') {
     if (!UI.side) SHELL.side();
     return;
   }
-  const parts = h.split('-'),
-    [p, page, ...id] = parts;
-  if (!P.people[p] || /[^\w-]/.test(h) || parts.some(x => x in {})) return; // not an address the demo wrote
   be(p);
-  if (page && PAGES[p](page)) {
+  if (page && PAGES[p](page) && !P.without.includes(page)) {
     const d = dev(p);
     d.route = { page, ...(id.length ? { id: id.join('-') } : {}), ...(page === 'mail' ? { app: 'mail' } : {}) };
   }
@@ -6478,7 +8062,7 @@ function today() {
   return d >= P.lastDay ? P.lastDay : firstOpen(d);
 }
 function start() {
-  P = PLACES.alberta;
+  P = PLACES[addressed()[0]];
   startDay(today(), START_AT);
   fromHash();
   $('#tries').open = innerWidth >= 1100;

@@ -14,6 +14,7 @@ const owing = c =>
     .map(k => ({ k, owe: owedBy(k.id) }))
     .filter(x => Math.abs(x.owe) > 0.004);
 OFFICE.billing = d => {
+  if (!P.billing) return "<h1>Billing</h1><p>Alaga doesn't make invoices for centres in Ontario yet.</p>";
   const c = d.centre,
     nm = nextMonth(),
     send = toSend(c, nm),
