@@ -1,14 +1,12 @@
-/* Written by site/build.py from site/demo: change it there. */
+/* Put together from other files: a change made here is lost. */
 (() => {
 'use strict';
-/* Alaga demo: helpers shared by every screen. Everything here is made up; nothing is sent anywhere. */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const nl = s => esc(s).replace(/\n/g, '<br>');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const WEEK = [1, 2, 3, 4, 5];
 
-/* Dates are 'YYYY-MM-DD'; a moment is minutes counted from 1970 in the centre's own local time. */
 const du = s => {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d));
@@ -44,7 +42,6 @@ const stamp = (day, mins) => du(day) / 6e4 + mins;
 const dayOf = at => isoOf(new Date(Math.floor(at / 1440) * 864e5));
 const minsOf = at => ((at % 1440) + 1440) % 1440;
 const D = {
-  // the words the app uses for dates
   day: s => `${DAYS[dow(s)]}, ${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}`,
   dayYear: s => `${D.day(s)}, ${du(s).getUTCFullYear()}`,
   date: s => `${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}, ${du(s).getUTCFullYear()}`,
@@ -89,7 +86,6 @@ const initials = name =>
     .toUpperCase();
 const firstName = name => name.split(' ')[0];
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
-/* The same made-up small differences every time, so a page doesn't change when it is drawn again. */
 const wobble = (...keys) => {
   let h = 2166136261;
   for (const c of keys.join('|')) {
@@ -132,13 +128,9 @@ const PATHS = {
 const icon = (name, size = 20, label) =>
   `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${PATHS[name]}</svg>`;
 
-/* The demo can show two made-up organisations, one for each province whose rules Alaga knows: alberta.js and ontario.js
-   say who is there, what their day is like and which rules they go by. P is the one on the screen. Every screen reads it,
-   so what only one of them has is asked of it. */
 const PLACES = {};
 let P;
 
-/* What both kitchens serve, and both classrooms write down. */
 const LUNCHES = [
   'Beef barley soup and a bun',
   'Pasta with lentil sauce',
@@ -159,19 +151,14 @@ const MEALS = ['Breakfast', 'Morning snack', 'Lunch', 'Afternoon snack', 'Dinner
 const OPENS = 420,
   CLOSES = 1080;
 
-/* The centre in Calgary: who is there, what its day is like, and Alberta's rules. Nobody here is real: phone numbers are
-   555 numbers, emails end in example.com. */
 const ALTA_REG = 'Alta. Reg. 143/2008, Schedule 1';
 const ALTA_GROUPS = {
-  // Alberta's age groups: Alta. Reg. 143/2008, Schedule 1, ss. 27 to 27.1
   inf: { name: 'Infants 12 to under 19 months', n: 4, rest: 8, max: 8, of: 3, from: 12, to: 19, care: 'Daycare' },
   tod: { name: '19 months to under 3 years', n: 6, rest: 12, max: 12, of: 3, from: 19, to: 36, care: 'Daycare' },
   pre: { name: '3 to under 4 years', n: 8, rest: 16, max: 16, of: 3, from: 36, to: 48, care: 'Daycare' },
   kin: { name: '4 years and older', n: 10, rest: 20, max: 20, of: 3, from: 48, to: 84, care: 'Daycare' },
   osc: { name: 'Out-of-school care', n: 15, rest: 0, max: 30, of: 4, from: 48, to: 156, care: 'Out-of-school care' },
 };
-/* Alberta's general holidays, from before the days the demo shows until well after them. PublicDemoTests compares them
-   with the app's (src/Alaga.Web/Safety/AlbertaWorkingDays.cs). */
 const ALTA_HOLIDAYS = [
   ...['2026-09-07', '2026-10-12', '2026-11-11', '2026-12-25'],
   ...['2027-01-01', '2027-02-15', '2027-03-26', '2027-05-24', '2027-07-01', '2027-09-06', '2027-10-11', '2027-11-11', '2027-12-25'],
@@ -182,7 +169,6 @@ const ALTA_CENTRES = {
   coc: { id: 'coc', name: 'Prairie Sky Cochrane', address: '8 Placeholder Way, Cochrane', phone: '403-555-0390' },
 };
 const ALTA_ROOMS = [
-  // id, centre, name, group, capacity, rest start and minutes, sleep check minutes
   ['bears', 'cal', 'Bears', 'pre', 16, [780, 90], 0],
   ['cubs', 'cal', 'Cubs', 'inf', 8, null, 15],
   ['foxes', 'cal', 'Foxes', 'tod', 12, [750, 120], 0],
@@ -195,7 +181,6 @@ const ALTA_ROOMS = [
   ['kestrels', 'coc', 'Kestrels', 'pre', 16, [780, 90], 0],
   ['sparrows', 'coc', 'Sparrows', 'tod', 12, [750, 120], 0],
 ];
-/* n, first, last, age in months, room, arrives, leaves, mother, emergency contact, relationship */
 const ALTA_KIDS = `1|Wren|Halliday|14|cubs|8:05|16:20|Nora Halliday|Paul Halliday|Grandfather
 2|Idris|Farah|15|cubs|8:15|16:00|Amina Farah|Yusuf Farah|Uncle
 3|Juniper|Cole|17|cubs|8:45|16:15|Dana Cole|Megan Cole|Aunt
@@ -248,7 +233,6 @@ const ALTA_KIDS = `1|Wren|Halliday|14|cubs|8:05|16:20|Nora Halliday|Paul Hallida
 61|Violet|Sorensen|58|eagles|8:45|15:55|Inge Sorensen|Erik Sorensen|Uncle
 62|Kai|Nakamura|60|eagles|8:50|16:15|Emi Nakamura|Ryo Nakamura|Grandfather
 63|Wyatt|Brandt|52|eagles|9:00|16:00|Lotte Brandt|Dieter Brandt|Grandfather`;
-/* id, centre, name, kind, level, PIN, room, starts, ends, certificate, hired (months ago), wage */
 const ALTA_STAFF = `priya|cal|Priya Nair|supervisor|3|2580||9:30|18:00|DEMO-AB-3001|16|33.50
 caleb|cal|Caleb Ross|employee|3|1357|foxes|7:00|15:30|DEMO-AB-3002|13|27.25
 tala|cal|Tala Cruz|employee|2|2468|cubs|8:00|16:30|DEMO-AB-3003|19|23.75
@@ -271,7 +255,6 @@ samira|coc|Samira Khan|employee|2|6527|eagles|8:00|16:30|DEMO-AB-5005|18|23.25`;
 const LEVELS = { 1: 'Level 1 early childhood educator', 2: 'Level 2 early childhood educator', 3: 'Level 3 early childhood educator' };
 const PAY_TEXT = "Send an e-transfer to pay@prairiesky.example with your child's name, or bring a cheque to the office.";
 const certified = m => m.level > 0;
-/* S. 27(6): the supervisor counts only while the program's licensed capacity needs fewer than 7 full-time staff. */
 const altaSupervisorCounts = c =>
   roomsOf(c)
     .filter(r => r.group !== 'osc')
@@ -299,14 +282,10 @@ PLACES.alberta = {
   kids: ALTA_KIDS.split('\n').map(r => r.split('|')),
   staff: ALTA_STAFF.split('\n').map(r => r.split('|')),
   holidays: ALTA_HOLIDAYS,
-  /* The demo goes by Alberta's rules as they were in December 2026. On March 1, 2027 the rules for reporting incidents
-     change (src/Alaga.Web/Safety/ReportableIncidents.cs), and on April 1 the limits on parent fees
-     (src/Alaga.Data/Rules/AlbertaFeeRules.cs). Until the new ones are in the demo, its day is never later than this. */
   lastDay: '2027-02-26',
   billing: true,
   without: ['occurrence', 'analysis', 'hazard'], // pages that are only the other province's
 
-  /* ---------- the words that are Alberta's ---------- */
   kinds: { supervisor: 'Program supervisor', employee: 'Employee', other: 'Other staff, such as a cook' },
   newVersion: 'Publishing a changed document makes a new version, and families sign again.',
   goals: ['Well-being', 'Play and playfulness', 'Communication and literacies', 'Diversity and social responsibility'],
@@ -323,12 +302,9 @@ PLACES.alberta = {
   ],
   emergencyRecords: true, // on the classroom tablet too
   zone: 'Alberta time',
-  // Alberta has no day by which an immunization record is to be renewed (src/Alaga.Web/Children/Immunizations.cs)
   immunization: k => (k.immun.got ? `Record received ${D.date(k.immun.got)}` : 'No record received yet'),
 
-  /* ---------- the people you can be ---------- */
   people: {
-    // `at` lists the centres they work with.
     director: {
       name: 'Priya Nair',
       role: 'Director',
@@ -407,7 +383,6 @@ PLACES.alberta = {
       "Tessa isn't a customer yet and has no account. She fills in the centre's inquiry form, and everything after that reaches her by email. In the app she chooses a password once she accepts a place; the demo skips that.",
     together: "Priya's office, Caleb's tablet and Sara's phone share one day. Change something on one and watch the others.",
   },
-  /* What the new family types: the child, and the second person on the enrollment forms. */
   asks: {
     first: 'Milo',
     last: 'Moreau',
@@ -417,7 +392,6 @@ PLACES.alberta = {
     rel: 'Grandfather',
     phones: ['403-555-0477', '403-555-0478'],
   },
-  /* The day off in "Things to try": who asks for it, and who can take the shift. */
   gap: { away: 'mehdi', note: 'Moving house', spare: 'sophie', from: 'cubs', to: 'owls', s: '08:30', e: '17:00' },
   tasks: () => [
     TASKS.lunch(),
@@ -431,7 +405,6 @@ PLACES.alberta = {
     TASKS.menu("A lunch Anika can't have", 'walnuts'),
   ],
 
-  /* ---------- the day ---------- */
   afterSchool: ['club'],
   days: { k13: [2, 4] }, // Diego comes on Tuesdays and Thursdays
   mornings: { k21: [435, 505], k22: [435, 505] }, // before school too
@@ -478,7 +451,6 @@ PLACES.alberta = {
     'Finger painting with two colours': 'Two colours only, so they see the third one appear.',
   },
   papers(m, { day, id, paper }) {
-    // what is on file about someone on the staff
     const back = n => addDays(day, -n),
       aid = { hannah: 20, mehdi: -10 }[m.id] ?? 200 + ((m.name.length * 37) % 500),
       check = { hannah: 25 }[m.id] ?? 240 + ((m.name.length * 53) % 600),
@@ -500,7 +472,6 @@ PLACES.alberta = {
     });
     m.stands = ['caleb', 'rosa', 'ahmed'].includes(m.id);
   },
-  /* What is particular to this morning. S is the day being made. */
   fill(S, { day, id, at, back, last, next, ob, wait, log, person }) {
     const K = S.kids;
     K.k6.health.push({
@@ -617,7 +588,6 @@ PLACES.alberta = {
     log(last, 1005, 'Priya Nair', 'Incident to report: reported in the licensing portal', ['Confirmation: DEMO-INC-2077']);
     log(last, 1050, 'Alaga', 'Daily reports sent: 25 children', ['Scheduled for 5:30 PM']);
   },
-  /* What people do by themselves today, besides coming and going. */
   today(add) {
     add(485, 'message', {
       kid: 'k4',
@@ -631,7 +601,6 @@ PLACES.alberta = {
     add(721, 'dose', { auth: 'k12', by: 'Joy Adeyemi' });
   },
 
-  /* ---------- the ratio guard: Alta. Reg. 143/2008, Schedule 1, ss. 25 to 30.1 ---------- */
   counts: (m, r) => m.kind === 'employee' || (m.kind === 'supervisor' && (r.group === 'osc' || altaSupervisorCounts(r.centre))),
   roomNow(rid) {
     const r = room(rid),
@@ -642,7 +611,6 @@ PLACES.alberta = {
     const src = r.group === 'osc' ? `${ALTA_REG}, s. 27.1.` : `${ALTA_REG}, s. 27(1).`;
     let gid = r.group;
     if (r.group !== 'osc' && kids.length) {
-      // s. 27(3): the group most of the children are in sets the ratio
       const by = {};
       for (const k of kids) {
         const g = altaGroupOfAge(ageMonths(k.dob, S.day));
@@ -747,7 +715,6 @@ PLACES.alberta = {
     };
   },
   premises(c) {
-    // ss. 25(3), 26 and 28(1): who has to be there whatever the rooms say
     const n = roomsOf(c).reduce((t, r) => t + kidsIn(r.id).length, 0),
       here = onDuty(c),
       out = [];
@@ -791,7 +758,6 @@ PLACES.alberta = {
       ) + `<p class="muted">${ALTA_REG}.</p>`,
     ),
 
-  /* ---------- the schedule's check ---------- */
   staffNeeded: (r, n) => Math.ceil(n / ALTA_GROUPS[r.group].n),
   hourFine: (r, kids, staff) => staff >= P.staffNeeded(r, kids.length),
   adultsNeeded: byRoom => {
@@ -806,7 +772,6 @@ PLACES.alberta = {
     const { t, staff } = hours[0].first;
     return `The centre needs at least ${n1(P.adultsNeeded(byRoom(t)), 'adult staff member')} on duty; ${staff === 1 ? '1 is' : `${staff} are`} scheduled at ${D.time(t)}. ${ALTA_REG}, s. 28(1).`;
   },
-  /* Who else has to be on shift: a row for each rule, and what to say when nobody is. */
   duty(rooms, d, { cell, on, kidsAt, all }) {
     const osc = m => m.room && room(m.room).group === 'osc',
       day = m => m.room && room(m.room).group !== 'osc',
@@ -848,7 +813,6 @@ PLACES.alberta = {
   },
   scheduleNote: `Rooms show the most children expected in the hour, then the fewest staff scheduled who count toward the ratio (${ALTA_REG}, ss. 27 to 28). The last rows show how many on shift meet each rule. A break isn't placed in the day, so plan cover for it.`,
 
-  /* ---------- staff records ---------- */
   credStates(m) {
     const t = S.day,
       soon = addDays(t, 30),
@@ -917,7 +881,6 @@ PLACES.alberta = {
   trainingIsAsked: () => false, // the licensing handbook asks for no record of it
   trainingAsks: () => '',
 
-  /* ---------- the waitlist: by the age group the child will be in on the day they'd start ---------- */
   waits: ['inf0', 'inf', 'tod', 'pre', 'kin', 'osc'],
   groupOf: (w, months) => (w.care === 'Out-of-school care' ? 'osc' : altaGroupOfAge(months)),
   waitGroup: (w, months) => (w.care !== 'Out-of-school care' && months < 12 ? 'inf0' : P.groupOf(w, months)),
@@ -926,10 +889,8 @@ PLACES.alberta = {
       ? 'Out-of-school care'
       : `Daycare: ${g === 'inf0' ? 'infants under 12 months' : ALTA_GROUPS[g].name.charAt(0).toLowerCase() + ALTA_GROUPS[g].name.slice(1)}`,
 
-  /* ---------- the inspection page ---------- */
   found: c => [FOUND.incidents(c), FOUND.staff(c), FOUND.sleep(c), FOUND.left(c), FOUND.records(c), FOUND.reports(c)],
 
-  /* ---------- the safety page ---------- */
   safety: [rollCalls, emergencyRecords, incidentsToReport, drills],
   drillsDue(c) {
     const ym = monthOf(S.day),
@@ -942,7 +903,6 @@ PLACES.alberta = {
   },
 };
 
-/* The province's highest fees, and what else a centre may charge for. */
 const PRICES = {
   full: { name: 'Full time: 100 hours a month or more', max: 326.25 },
   part: { name: 'Part time: 50 to 99 hours a month', max: 230 },
@@ -952,7 +912,6 @@ const PRICES = {
   lunch: { name: 'Hot lunch', for: 'Meals or snacks', unit: 'a month' },
   trip: { name: 'Field trip', for: 'Field trips', unit: 'each time' },
 };
-/* What the families owe and paid, and what the province was asked for. */
 function altaMoney(S, { day, id, at }) {
   const K = S.kids;
   for (const c of Object.keys(ALTA_CENTRES)) {
@@ -1033,7 +992,6 @@ function altaMoney(S, { day, id, at }) {
   for (const c of Object.keys(ALTA_CENTRES)) S.claims[c][prev2] = { on: prev + '-14', no: `DEMO-CLAIM-${{ cal: 280, air: 281, coc: 282 }[c]}` };
 }
 
-/* Drills, and the incidents reported to the province. */
 const ALTA_BOOK = 'Child care licensing handbook (September 2025), Part 3';
 const ALTA_STEPS = {
   tell: ['Tell the parents of each child involved, right away', ALTA_BOOK],
@@ -1088,12 +1046,7 @@ function altaSafety(S, { day, id, at, last }) {
   });
 }
 
-/* The centre in Toronto: who is there, what its day is like, and Ontario's rules. Nobody here is real: phone numbers are
-   555 numbers, emails end in example.com. */
 const ONT_REG = 'O. Reg. 137/15';
-/* Ontario's age groups, in months: O. Reg. 137/15, s. 8 and Schedule 1. `staff` for `n` children, `rest` children for each
-   staff member while the ratio is reduced (0 where it never is), at most `max` in a group. PublicDemoTests compares them with
-   the app's (src/Alaga.Data/Rules/OntarioRules.cs), which says where each was read and what is still UNVERIFIED. */
 const ONT_GROUPS = {
   inf: { name: 'Infant', a: 'an infant group', who: 'infants', from: 0, to: 18, staff: 3, n: 10, rest: 0, max: 10, of: '1 of 3', naps: false },
   tod: { name: 'Toddler', a: 'a toddler group', who: 'toddlers', from: 18, to: 30, staff: 1, n: 5, rest: 8, max: 15, of: '1 of 3', naps: true },
@@ -1125,13 +1078,10 @@ const ONT_GROUPS = {
     naps: false,
   },
 };
-/* The public holidays the centres close for, a weekend's on the next weekday that isn't one. PublicDemoTests compares them
-   with the app's (src/Alaga.Web/CentreCalendars/HolidayList.cs). */
 const ONT_HOLIDAYS = [
   ...['2026-09-07', '2026-10-12', '2026-12-25', '2026-12-28'],
   ...['2027-01-01', '2027-02-15', '2027-03-26', '2027-05-24', '2027-07-01', '2027-09-06', '2027-10-11', '2027-12-27', '2027-12-28'],
 ];
-/* When Ontario asks for training on every policy, missing child drills, and families told of hazards: O. Reg. 197/26. */
 const ONT_2027 = '2027-01-01';
 const ONT_CENTRES = {
   mst: { id: 'mst', name: 'Sunrise Main Street', address: '25 Example Street, Toronto', phone: '416-555-0190' },
@@ -1139,7 +1089,6 @@ const ONT_CENTRES = {
   hil: { id: 'hil', name: 'Sunrise Hillside', address: '140 Placeholder Avenue, Toronto', phone: '416-555-0390' },
 };
 const ONT_ROOMS = [
-  // id, centre, name, group, capacity, rest start and minutes, sleep check minutes
   ['bees', 'mst', 'Busy Bees', 'tod', 15, [750, 120], 15],
   ['kinder', 'mst', 'Kinder Club', 'kin', 26, null, 0],
   ['explorers', 'mst', 'Little Explorers', 'pre', 24, [780, 90], 0],
@@ -1151,7 +1100,6 @@ const ONT_ROOMS = [
   ['chickadees', 'hil', 'Chickadees', 'inf', 10, null, 15],
   ['maples', 'hil', 'Maples', 'pre', 16, [780, 90], 0],
 ];
-/* n, first, last, age in months, room, arrives, leaves, mother, emergency contact, relationship */
 const ONT_KIDS = `1|Isla|Campbell|9|tiny|8:05|16:20|Fiona Campbell|Rory Campbell|Uncle
 2|Arjun|Patel|12|tiny|8:15|16:00|Nisha Patel|Ramesh Patel|Grandfather
 3|Lily|Nguyen|7|tiny|8:45|16:15|Thuy Nguyen|Minh Nguyen|Uncle
@@ -1203,7 +1151,6 @@ const ONT_KIDS = `1|Isla|Campbell|9|tiny|8:05|16:20|Fiona Campbell|Rory Campbell
 69|Imogen|Clancy|40|maples|8:25|16:15|Nora Clancy|Pat Clancy|Grandfather
 70|Yusuf|Aydin|45|maples|8:30|15:45|Leyla Aydin|Kemal Aydin|Grandfather
 71|Cora|Whitman|52|maples|8:55|16:10|Jill Whitman|Ned Whitman|Uncle`;
-/* id, centre, name, kind, registered early childhood educator (1) or not, PIN, room, starts, ends, registration, hired (months ago) */
 const ONT_STAFF = `grace|mst|Grace Mensah|supervisor|1|2580||9:30|18:00|DEMO-10001|26
 liam|mst|Liam Fraser|employee|1|1357|bees|7:00|15:30|DEMO-10002|14
 keisha|mst|Keisha Rowe|employee|1|9513|bees|9:00|17:30|DEMO-10004|21
@@ -1225,15 +1172,11 @@ paulo|hil|Paulo Ribeiro|employee|0|9438|acorns|9:00|17:30||8
 yasmin|hil|Yasmin Farouk|employee|1|1684|chickadees|8:00|16:30|DEMO-30003|15
 noel|hil|Noel Gauthier|employee|1|6527|maples|8:00|16:30|DEMO-30004|18`;
 
-/* ---------- the ratio guard (src/Alaga.Ratios/RatioGuard.cs) ---------- */
-/* S. 8(4): the ratio is reduced in the rest period, for toddler and preschool groups, and for the first 90 minutes after a
-   centre opens and the last 60 before it closes. When the one it is in now ends, or null. */
 const ontWindow = (r, g, t) => {
   if (g.naps && r.rest && t >= r.rest[0] && t < r.rest[0] + r.rest[1]) return r.rest[0] + r.rest[1];
   if (t < OPENS + 90) return OPENS + 90;
   return t >= CLOSES - 60 && t < CLOSES ? CLOSES : null;
 };
-/* How a room with these children, and this many staff who count, stands at a minute of the day. */
 function ontGuard(r, kids, counting, t) {
   const own = ONT_GROUPS[r.group],
     ages = kids.map(k => ageMonths(k.dob, S.day)),
@@ -1269,7 +1212,6 @@ function ontGuard(r, kids, counting, t) {
     msgs.push({ bad: true, text: `${r.name} has ${children}; ${g.a} may have at most ${g.max}.`, src: `${ONT_REG}, s. 8(1) and Schedule 1.` });
   return { g, until, needed, needs, most: Math.min(g.max, r.cap, Math.floor((Math.max(1, counting) * n) / staff)), msgs };
 }
-/* S. 8(6): two adults in the building from 6 children who aren't in an infant group, or from 4 infants. */
 const ontAdults = byRoom => {
   let infants = 0,
     others = 0;
@@ -1280,8 +1222,6 @@ const ontAdults = byRoom => {
 };
 const ontGroupOf = months => Object.keys(ONT_GROUPS).find(g => months < ONT_GROUPS[g].to) || 'sch';
 
-/* The ages, in months, of the visits in Ontario's routine immunization schedule: the day the next record is due
-   (src/Alaga.Web/Children/Immunizations.cs). */
 const ONT_VISITS = [2, 4, 6, 12, 18, 48];
 const ontNextVisit = (dob, on) => ONT_VISITS.map(m => addMonths(dob, m)).find(d => d > on) || null;
 
@@ -1300,12 +1240,10 @@ PLACES.ontario = {
   kids: ONT_KIDS.split('\n').map(r => r.split('|')),
   staff: ONT_STAFF.split('\n').map(r => r.split('|')),
   holidays: ONT_HOLIDAYS,
-  // The list of holidays reaches six months further. What changes on January 1, 2027 is in the demo, and starts that day.
   lastDay: '2027-06-30',
   billing: false, // Alaga doesn't make invoices for Ontario's centres yet
   without: ['sheet', 'occ', 'invoices', 'invoice', 'payments', 'childfees', 'charges', 'prices', 'claim'],
 
-  /* ---------- the words that are Ontario's ---------- */
   kinds: {
     supervisor: 'Supervisor',
     employee: 'Employee',
@@ -1320,7 +1258,6 @@ PLACES.ontario = {
   },
   portfolio: first =>
     `What the centre's educators saw ${first} do, and how it shows the four foundations of Ontario's "How does learning happen?": belonging, well-being, engagement and expression.`,
-  /* Each policy and procedure the regulation has a centre keep: src/Alaga.Web/Staff/TrainingRules.cs */
   policies: [
     'Supervising children',
     'When a child goes missing',
@@ -1371,7 +1308,6 @@ PLACES.ontario = {
   hoursHint: 'Reduced ratios at arrival and departure follow them',
   drillLog: `Records of fire drills and of fire alarm and equipment tests are to be kept at least 12 months (${ONT_REG}, s. 68(1)(e)). Alaga keeps them all, and they can't be changed: correct a mistake with a note on a new record.`,
   immunization(k) {
-    // S. 35: src/Alaga.Web/Children/Immunizations.cs
     const { got, due, exempt, school } = k.immun;
     if (school) return "Attends school, so s. 35(1) doesn't apply.";
     if (!got)
@@ -1385,9 +1321,7 @@ PLACES.ontario = {
     return `Immunization record received ${D.date(got)}. Updated record due ${D.date(due)}.`;
   },
 
-  /* ---------- the people you can be ---------- */
   people: {
-    // `at` lists the centres they work with.
     director: {
       name: 'Grace Mensah',
       role: 'Director',
@@ -1481,7 +1415,6 @@ PLACES.ontario = {
     TASKS.menu("A lunch Maya can't have", 'peanuts'),
   ],
 
-  /* ---------- the day ---------- */
   afterSchool: ['kinder', 'harbour'],
   days: { k27: [1, 3, 5] }, // Isaac comes on Mondays, Wednesdays and Fridays
   mornings: { k31: [435, 505], k33: [445, 505], k36: [440, 505] }, // before school too
@@ -1520,7 +1453,6 @@ PLACES.ontario = {
     'Building a ferry from boxes': 'The big boxes are in the hallway. Everyone makes a ticket first.',
   },
   papers(m, { day, id, paper }) {
-    // what is on file about someone on the staff
     const back = n => addDays(day, -n),
       n = m.name.length,
       file = (type, on, no, ends = null) => {
@@ -1533,7 +1465,6 @@ PLACES.ontario = {
     if (m.level) file('cert', registered, paper, addMonths(registered, 12));
     if (m.kind === 'supervisor' || m.kind === 'employee') file('aid', addMonths(back(-aid), -36), 'FA-DEMO-#', back(-aid));
     file('check', check, 'VSC-DEMO-#');
-    // A declaration each year after the check. Keisha's next one is due soon.
     let signed = null;
     for (let d = addMonths(check, 12); d <= day; d = addMonths(d, 12)) signed = d;
     if (m.id === 'keisha') signed = back(356);
@@ -1542,11 +1473,9 @@ PLACES.ontario = {
     const [supervising, missing, ...older] = this.policies;
     for (const p of older) if (m.id !== 'jordan' || !/allergies|medication/.test(p)) m.trained[p] = back(m.id === 'jordan' ? 60 : 75);
     m.trained['Playground safety'] = back(45);
-    // The two policies that are new in 2027 are taught at a staff meeting that January. Jordan missed it.
     const met = '2027-01-13';
     if (day > met && m.id !== 'jordan') m.trained[supervising] = m.trained[missing] = met;
   },
-  /* What is particular to this morning. S is the day being made. */
   fill(S, { day, id, at, back, last, ob, wait, log, person }) {
     const K = S.kids;
     K.k11.health.push({
@@ -1578,7 +1507,6 @@ PLACES.ontario = {
     });
     for (const k of ['k31', 'k33', 'k36']) K[k].school = 'Dominic walks him to the school across the street';
     for (const k of Object.values(K)) {
-      // the record was there before the first day, and was renewed after each visit since
       if (this.afterSchool.includes(k.room)) k.immun = { school: true };
       else {
         let got = addDays(k.start, -3),
@@ -1693,7 +1621,6 @@ PLACES.ontario = {
       "Brothers and sisters of children already at Sunrise Main Street, and children of our staff, are offered a place first. Everyone else is offered a place in the order they asked, as a place opens in their child's age group. There is no fee to join or stay on the waitlist. Use the link in your email to see your child's place at any time.";
     S.policy.lak = S.policy.hil = 'Everyone in the order they asked. There is no fee to join or stay on the waitlist.';
 
-    // The outbreak keeps three children home today, on the days they come.
     for (const k of ['k23', 'k25', 'k26']) if (S.att[k].st === 'due') Object.assign(S.att[k], { st: 'absent', why: 'Stomach illness' });
     ontSafety(S, { day, id, at, last });
 
@@ -1711,7 +1638,6 @@ PLACES.ontario = {
     log(day, 415, 'Grace Mensah', 'Announcement sent: A stomach illness in Little Explorers', ['To: the families in Little Explorers']);
     log(day, 417, 'Grace Mensah', 'Serious occurrence started: Category 5: Unplanned disruption of service (Outbreak)');
   },
-  /* What people do by themselves today, besides coming and going. */
   today(add) {
     add(485, 'message', {
       kid: 'k11',
@@ -1725,9 +1651,6 @@ PLACES.ontario = {
     add(722, 'dose', { auth: 'k24', by: 'Imani Clarke' });
   },
 
-  /* ---------- the rules, as each room and the building stand now ---------- */
-  /* The supervisor never counts in the demo: each centre is licensed for so many children that it needs 7 or more full-time
-     staff (s. 8(5)). A student who isn't an employee never counts either (s. 11). */
   counts: m => m.kind === 'employee',
   roomNow(rid) {
     const r = room(rid),
@@ -1775,7 +1698,6 @@ PLACES.ontario = {
     };
   },
   premises(c) {
-    // s. 8(6): everyone in the building is one of the adults, the cook and the student too
     const byRoom = Object.fromEntries(roomsOf(c).map(r => [r.id, kidsIn(r.id).length])),
       kids = Object.values(byRoom).reduce((a, b) => a + b, 0),
       need = ontAdults(byRoom),
@@ -1792,7 +1714,6 @@ PLACES.ontario = {
   qualify: g => `${g.of} staff`,
   roomRules: () => '',
 
-  /* ---------- the schedule's check ---------- */
   hourFine: (r, kids, staff, t) => !ontGuard(r, kids, staff, t).msgs.some(m => m.bad),
   adultsNeeded: ontAdults,
   roomProblem(r, [{ first }], kidsAt) {
@@ -1806,7 +1727,6 @@ PLACES.ontario = {
   duty: () => [],
   scheduleNote: `Each hour shows the most children expected from their usual weeks, and the fewest staff scheduled who count toward the ratio (${ONT_REG}, s. 8 and Schedule 1). A break isn't placed in the day, so plan cover for it.`,
 
-  /* ---------- staff records: src/Alaga.Web/Staff/StaffCredentials.cs ---------- */
   credStates(m) {
     const t = S.day,
       out = [],
@@ -1831,7 +1751,6 @@ PLACES.ontario = {
       const on = D.date(aid.ends);
       dated('aid', aid.ends, `Expired ${on}: ${ONT_REG}, s. 58(2) asks for a valid certification.`, `Expires ${on}.`, `Valid until ${on}.`);
     } else add('aid', aid ? `Valid until ${D.date(aid.ends)}; not needed for their kind of staff.` : 'Not needed for their kind of staff (s. 58(2)).');
-    // s. 62: a new check every five years, and a declaration each year in between, no later than 15 days after the anniversary
     const renew = addMonths(check.on, 60),
       by = D.date(renew),
       counts = signed && signed.on >= check.on,
@@ -1888,13 +1807,11 @@ PLACES.ontario = {
   trainingAsks: () =>
     `<p>${P.trainingIsAsked() ? 'Ontario' : 'From January 1, 2027, Ontario'} asks that your staff be trained on every policy and procedure the regulation has you keep (${ONT_REG}, s. 58(1.1)). It doesn't say how often, so your own training policy sets that.</p>`,
 
-  /* ---------- the waitlist: by the age group the child will be in on the day they'd start ---------- */
   waits: Object.keys(ONT_GROUPS),
   groupOf: (w, months) => ontGroupOf(months),
   waitGroup: (w, months) => ontGroupOf(months),
   waitTitle: g => ONT_GROUPS[g].name,
 
-  /* ---------- the inspection page ---------- */
   found: c => [
     FOUND.incidents(c),
     FOUND.staff(c),
@@ -1906,10 +1823,8 @@ PLACES.ontario = {
     FOUND.occurrences(c),
   ],
 
-  /* ---------- the safety page ---------- */
   safety: [rollCalls, seriousOccurrences, yearlyAnalysis, drills, hazards],
   drillsDue(c) {
-    // s. 68(2): a fire drill every month. S. 68.2(3): a missing child drill every three months, from 2027.
     const ym = monthOf(S.day),
       end = monthEnd(ym),
       held = drillThisMonth(c),
@@ -1941,7 +1856,6 @@ PLACES.ontario = {
   },
 };
 
-/* The drills held, the serious occurrences and the hazards. */
 function ontSafety(S, { day, id, at, last }) {
   const ym = monthOf(day),
     leads = { mst: 'Grace Mensah', lak: 'Helene Roy', hil: 'Omar Siddique' },
@@ -1958,7 +1872,6 @@ function ontSafety(S, { day, id, at, last }) {
         by: leads[c],
       });
   for (const c of Object.keys(ONT_CENTRES)) {
-    // a fire drill every month; Main Street missed the last one
     for (let i = 6; i >= (c === 'mst' ? 2 : 1); i--) drill(c, 'Fire drill', at(firstOpen(monthOf(addMonths(ym + '-01', -i)) + '-10'), 615), 150 + i * 7);
     if (c !== 'mst' && +day.slice(8) > 12) drill(c, 'Fire drill', at(firstOpen(ym + '-08'), 615), 158);
     drill(
@@ -1990,7 +1903,6 @@ function ontSafety(S, { day, id, at, last }) {
     for (const [key, when, ref = ''] of steps) o.steps[key] = { at: when, ref, note: '', by: 'Grace Mensah' };
     S.occ.unshift(o);
   };
-  // Both happened on a day whose next day the centre was open too.
   const openPair = d => (isOpen(d) && isOpen(addDays(d, 1)) ? d : openPair(addDays(d, 1))),
     flood = at(openPair(addDays(day, -118)), 460),
     gate = at(openPair(addDays(day, -47)), 620),
@@ -2031,7 +1943,6 @@ function ontSafety(S, { day, id, at, last }) {
       gate + 300,
     ],
   );
-  // The one that is still open: the ministry is to have the report within 24 hours of the supervisor becoming aware.
   occurrence(
     5,
     'Outbreak',
@@ -2072,13 +1983,10 @@ function ontSafety(S, { day, id, at, last }) {
   });
 }
 
-/* What the emails to a family say, in the app's own words. Each names what writes it in src/Alaga.Web: when that
-   changes, change it here too. In a body, LINK stands where the app's email has its link. */
 const LINK = Symbol('link');
 const ours = () => S.centres[P.main].name;
 const sentAt = at => `Sent at ${D.time(minsOf(at))} on ${D.day(dayOf(at))}.`;
 const MAIL = {
-  // Reports/ReportSending.cs
   report: (day, entries) => ({
     subject: `${theirs()}'s daily report for ${D.day(day)}`,
     body: [
@@ -2088,13 +1996,11 @@ const MAIL = {
     ],
     link: day === S.day ? { text: `Open ${theirs()}'s page`, to: 'child' } : { text: 'Open the report', to: 'report', id: day },
   }),
-  // Reports/SupplyAlertSending.cs
   supply: (alert, at) => ({
     subject: `Supply alert for ${theirs()}`,
     body: [`${ours()} asks you to bring something for ${theirs()}:`, alert, `${sentAt(at)}\nYou can also see it in Alaga:`],
     link: { text: `Open ${theirs()}'s page`, to: 'child' },
   }),
-  // Incidents/IncidentService.cs
   incident: i => ({
     subject: `Incident report for ${theirs()}: please read and sign`,
     body: [
@@ -2104,13 +2010,11 @@ const MAIL = {
     ],
     link: { text: 'Read the report', to: 'incident', id: i.id },
   }),
-  // Messages/MessageService.cs
   message: m => ({
     subject: `New message from ${ours()} about ${theirs()}`,
     body: [`${m.name} at ${ours()} wrote about ${theirs()}:`, m.text, `${sentAt(m.at)}\nTo answer, open the conversation in Alaga:`],
     link: { text: 'Open the messages', to: 'messages' },
   }),
-  // Announcements/AnnouncementSending.cs
   announcement: a => ({
     subject: `${ours()}: ${a.title}`,
     body: [
@@ -2121,7 +2025,6 @@ const MAIL = {
     ],
     link: { text: 'Open Alaga', to: 'home' },
   }),
-  // Photos/PhotoEmailSending.cs
   photos: n => ({
     subject: n === 1 ? `A new photo of ${theirs()}` : `${n} new photos of ${theirs()}`,
     body: [
@@ -2131,7 +2034,6 @@ const MAIL = {
     ],
     link: { text: `Open ${theirs()}'s page`, to: 'child' },
   }),
-  // Billing/InvoiceEmails.cs
   invoice: v => ({
     subject: `Invoice ${v.no} from ${ours()}: ${money(v.total)} by ${MONTHS[du(v.due).getUTCMonth()]} ${du(v.due).getUTCDate()}`,
     body: [
@@ -2143,7 +2045,6 @@ const MAIL = {
     ],
     link: { text: 'Open the invoice', to: 'invoice', id: v.id },
   }),
-  // Enrollment/InquiryService.cs
   inquiry: w => ({
     subject: `Your inquiry to ${ours()}`,
     body: [
@@ -2155,7 +2056,6 @@ const MAIL = {
     ],
     link: { text: `See ${w.first}'s place`, to: 'place', id: w.id },
   }),
-  // Enrollment/Offers.cs
   offer: (w, o) => ({
     subject: `A place for ${w.first} at ${ours()}`,
     body: [
@@ -2166,7 +2066,6 @@ const MAIL = {
     ],
     link: { text: 'See the offer and answer', to: 'offer', id: o.id },
   }),
-  // Enrollment/EnrollmentForms.cs. The app has the family choose a password first; the demo has none to choose.
   forms: (w, f) => ({
     subject: `Next: ${w.first}'s enrollment forms for ${ours()}`,
     body: [
@@ -2178,8 +2077,6 @@ const MAIL = {
   }),
 };
 
-/* A fresh day: everything that was already on file this morning, and what will happen by itself as the clock moves. What
-   only one of the two places has, its own file adds: `fill` to the morning, `today` to the day. */
 function newState(day) {
   const S = {
     day,
@@ -2327,7 +2224,6 @@ function newState(day) {
     S.clock[sid] = { in: null, out: null };
   }
 
-  /* Shifts from last week to the week after next. One of more than five hours has 30 minutes of unpaid break. */
   for (const wk of [-7, 0, 7, 14])
     for (const w of WEEK) {
       const d = addDays(monday(day), wk + w - 1);
@@ -2344,11 +2240,9 @@ function newState(day) {
   if (!isOpen(friday)) friday = addDays(friday, 7);
   S.off.push({ id: id('o'), staff: P.gap.away, from: friday, to: friday, note: P.gap.note, state: 'asked' });
 
-  /* Who is expected today. */
   for (const k of Object.values(S.kids))
     S.att[k.id] = { st: k.week[dow(day)] ? 'due' : 'off', room: k.room, since: null, in: null, out: null, to: null, why: '' };
 
-  /* Menus, activities, and when the daily reports go out. */
   for (const c of codes) {
     S.menus[c] = {};
     S.menuPub[c] = { [monthOf(day)]: true };
@@ -2371,7 +2265,6 @@ function newState(day) {
         S.plan.push({ id: id('p'), room, day: d, title, text: P.activityText[title] || '', goals: g });
       });
 
-  /* The classroom tablets, and the people who can sign in. */
   for (const c of codes)
     P.rooms
       .filter(r => r[1] === c)
@@ -2407,7 +2300,6 @@ function newState(day) {
   return S;
 }
 
-/* One month of care for a child, as invoice lines; null while the family's fee isn't chosen. */
 function feeLines(S, k, ym) {
   const f = S.fees[k.centre],
     b = S.bill[k.id],
@@ -2427,7 +2319,6 @@ function feeLines(S, k, ym) {
   if (b.subsidy) lines.push({ text: 'Paid by the province: Child Care Subsidy', amt: -b.subsidy.amount });
   return lines;
 }
-/* Usual hours a month: the usual week, times 52 weeks over 12 months, as the app counts them for the province's fee groups. */
 const usualHours = k =>
   Math.round(
     (Object.values(k.week)
@@ -2438,7 +2329,6 @@ const usualHours = k =>
       100,
   ) / 100;
 
-/* What happens by itself today, in order. The visitor can do any of it first; then it is skipped. */
 function dayEvents(day, S) {
   const ev = [],
     add = (t, k, o) => ev.push({ t, k, ...o }),
@@ -2452,7 +2342,6 @@ function dayEvents(day, S) {
   for (const m of team) if (m.shift) sh(m.id, m.shift[0], m.shift[1], m.room);
   for (const [id, [s, e, room]] of Object.entries(P.second)) sh(id, s, e, room);
   for (const [t, id, room] of P.breaks) add(t, room ? 'staffin' : 'staffout', { s: id, room });
-  /* Where someone is at a minute of the day: in the room of their shift, or where a break has sent them. */
   const roomAt = (m, t) => {
     const works = x => x && t >= x[0] && t < x[1] - 10,
       again = P.second[m.id];
@@ -2460,7 +2349,6 @@ function dayEvents(day, S) {
     const sent = P.breaks.filter(([at, id]) => id === m.id && at <= t).pop();
     return sent ? sent[2] : m.room;
   };
-  /* Who writes something down in a room: whoever is there then, and doesn't go home in the next ten minutes. */
   const by = (room, t) => team.find(m => roomAt(m, t) === room).name;
   const menu = S.menus[P.main][day] || menuOf(day);
   for (const r of P.kids) {
@@ -2485,7 +2373,6 @@ function dayEvents(day, S) {
     };
     const ate = x => EATEN[2 + Math.floor(wobble(day, kid, x) * 3)];
     if (a > 900) {
-      // comes after school
       note(935, { kind: 'Meal', meal: 'Afternoon snack', food: menu[3], ate: 'All' });
       continue;
     }
@@ -2517,8 +2404,6 @@ function dayEvents(day, S) {
   return ev.map((e, i) => ({ ...e, i })).sort((x, y) => x.t - y.t || x.i - y.i);
 }
 
-/* The simulated day: what people do, and what follows from it. Every screen reads and changes this one S. The rules are
-   the province's own, in alberta.js and ontario.js. */
 let S,
   EV = [];
 const nid = p => p + S.seq++;
@@ -2538,7 +2423,6 @@ const staffOf = c =>
   Object.values(S.staff)
     .filter(m => m.centre === c && !m.gone)
     .sort((a, b) => a.name.localeCompare(b.name));
-/* The child whose parent has the phone. */
 const theirs = () => kid(P.kid).first;
 const mother = k => k.contacts.find(c => c.guardian) || k.contacts[0];
 const ageMonths = (dob, on) => {
@@ -2561,7 +2445,6 @@ const feed = (centre, text) => {
   S.feed.unshift({ at: S.now, text, centre });
   if (S.feed.length > 300) S.feed.length = 300;
 };
-/* Puts an email in someone's inbox. With a time of its own it is an earlier one, which nobody is told about now. */
 const mailTo = (who, mail, at, read = false) => {
   S.mail[who].unshift({ id: nid('e'), at: at ?? nowAt(), read, ...mail });
   if (at == null && typeof onNudge === 'function') onNudge(who, 'mail', mail.subject);
@@ -2570,7 +2453,6 @@ const nudge = (who, what) => {
   if (typeof onNudge === 'function') onNudge(who, 'app', what);
 };
 
-/* ---------- time ---------- */
 const EVENTS = {
   clockin: e => {
     const c = S.clock[e.s];
@@ -2649,7 +2531,6 @@ function advance(to) {
   tick(to);
   S.now = to;
 }
-/* What was set for a time that has now come: daily reports, announcements, and the email about new photos. */
 function tick(to) {
   const set = [
     ...Object.entries(S.sendAt)
@@ -2671,8 +2552,6 @@ function tick(to) {
   }
   tellOfPhotos(to);
 }
-/* As the app does (Photos/PhotoEmailSending.cs): five minutes after a photo, so that a few go in one email, and at most
-   one email an hour. */
 function tellOfPhotos(to) {
   for (;;) {
     const untold = S.photos.filter(p => p.day === S.day && p.kids.includes(P.kid) && !p.told);
@@ -2695,7 +2574,6 @@ function startDay(day, at) {
   quiet--;
   S.unseen = {};
 }
-/* What is in the parent's inbox when the day starts. */
 function earlierMail() {
   const invoice = S.inv.find(v => v.kid === P.kid && v.month === monthOf(S.day)),
     announcement = S.ann.find(a => a.centre === P.main && a.wait == null && (a.to === 'all' || a.to === kid(P.kid).room)),
@@ -2708,7 +2586,6 @@ function earlierMail() {
 let quiet = 0;
 const nextEvent = () => EV[S.evi];
 
-/* ---------- who is where ---------- */
 const kidsIn = rid =>
   Object.values(S.kids)
     .filter(k => S.att[k.id].st === 'in' && S.att[k.id].room === rid)
@@ -2724,7 +2601,6 @@ const hasAid = (m, on = S.day) => {
 };
 const openNap = k => S.entries[k].find(e => e.kind === 'Nap' && e.end == null);
 const onDuty = c => Object.values(S.staff).filter(m => m.centre === c && (S.on[m.id] || (S.clock[m.id].in != null && S.clock[m.id].out == null)));
-/* The ratio guard: how a room stands right now, and what else has to be so while children are at the centre. */
 const roomNow = rid => P.roomNow(rid);
 const premises = c => P.premises(c);
 function dayCounts(c) {
@@ -2740,7 +2616,6 @@ function dayCounts(c) {
   return { in: n('in'), total: list.length, rest: parts.join(', '), entries: allKids(c).reduce((t, k) => t + S.entries[k.id].length, 0) };
 }
 
-/* ---------- words ---------- */
 function entryWords(e) {
   switch (e.kind) {
     case 'Meal':
@@ -2773,7 +2648,6 @@ const sleepLate = k => {
   return { due: lastT + r.check, late: S.now > lastT + r.check, last: n.checks[n.checks.length - 1] };
 };
 function timeline(k) {
-  // what the family sees of today, newest first
   const a = S.att[k],
     out = S.entries[k].map(e => ({ t: e.t, text: entryWords(e), e }));
   for (const [t, text] of a.log || []) out.push({ t, text });
@@ -2790,7 +2664,6 @@ const menuOf = day => {
   return [BREAKFASTS[n % 5], SNACKS[(n + 2) % 5][0], LUNCHES[(n + 1) % 5], SNACKS[(n + 2) % 5][1], ''];
 }; // the kitchen's five-day turn
 function pastReport(k, day) {
-  // an earlier day's report, made up the same way every time
   const c = kid(k),
     w = x => wobble(k, day, x),
     menu = menuOf(day),
@@ -2850,7 +2723,6 @@ function menuConflicts(c, ym) {
   return out;
 }
 
-/* ---------- schedule ---------- */
 const offWork = (sid, d) => S.off.some(o => o.staff === sid && o.state === 'yes' && o.from <= d && o.to >= d);
 const shiftsOn = (c, d) => S.shifts.filter(x => x.day === d && staff(x.staff)?.centre === c && !offWork(x.staff, d));
 function scheduleCheck(c, week) {
@@ -2899,7 +2771,6 @@ function scheduleCheck(c, week) {
     };
     const duty = P.duty(rooms, d, { cell, on, kidsAt, all });
     const run = (cells, text) => {
-      // join hours that touch into one line
       let s = null;
       for (let i = 0; i <= cells.length; i++) {
         const bad = cells[i]?.bad;
@@ -2917,7 +2788,6 @@ function scheduleCheck(c, week) {
   });
 }
 
-/* ---------- money ---------- */
 const owedBy = kidId =>
   Math.round(
     (S.inv.filter(v => v.kid === kidId).reduce((t, v) => t + v.total, 0) - S.pays.filter(p => p.kid === kidId).reduce((t, p) => t + p.amount, 0)) * 100,
@@ -2933,7 +2803,6 @@ const invoiceState = v => {
 };
 const nextMonth = () => monthOf(addMonths(monthOf(S.day) + '-01', 1));
 function toSend(c, ym) {
-  // invoices not made yet for a month, as they would be now
   return allKids(c)
     .filter(k => !S.inv.some(v => v.kid === k.id && v.month === ym) && k.start <= ym + '-31' && !k.newFrom)
     .map(k => {
@@ -2946,7 +2815,6 @@ function toSend(c, ym) {
     })
     .sort((a, b) => (a.payer?.name || '').localeCompare(b.payer?.name || ''));
 }
-/* A usual day's work in minutes, without the unpaid break. */
 const paidMins = m => {
   const [s, e] = m.shift,
     again = P.second[m.id];
@@ -2999,7 +2867,6 @@ function centreNumbers(c) {
   };
 }
 
-/* ---------- staff records, and drills ---------- */
 const credAlerts = m =>
   P.credStates(m)
     .filter(x => x.alert)
@@ -3007,7 +2874,6 @@ const credAlerts = m =>
 const toTrain = m => P.toTrain(m).filter(p => !m.trained[p]);
 const drillThisMonth = (c, kind = 'Fire drill') => S.drills.find(d => d.centre === c && d.kind === kind && monthOf(dayOf(d.at)) === monthOf(S.day));
 
-/* ---------- what people do ---------- */
 const logDay = (k, text) => {
   (S.att[k].log ||= []).push([S.now, text]);
 };
@@ -3549,7 +3415,6 @@ const A = {
   },
 };
 const wid = w => w.id;
-/* The waitlist: by the age group the child will be in on the day they'd start, then priority, then who asked first. */
 function waitGroups(c) {
   const g = {};
   for (const w of S.wait.filter(x => x.centre === c && !x.closed)) (g[P.waitGroup(w, ageMonths(w.dob, w.want))] ||= []).push(w);
@@ -3581,7 +3446,6 @@ const usualWords = k => {
     .join(' ');
 };
 
-/* Small pieces every screen uses: avatars, forms that keep what you typed, tables, notices. */
 const TONE = { director: 'teal', educator: 'blue', parent: 'rose', owner: 'plum', regional: 'moss', billing: 'clay', family: 'sky' };
 const MARK =
   '<svg class="mark" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#0f766e"/><path d="M22.600 19.800a7.600 7.600 0 1 1 .3-7.100" fill="none" stroke="#fff" stroke-width="3.400" stroke-linecap="round"/><circle cx="16" cy="16.200" r="2.500" fill="#fff"/></svg>'.replace(
@@ -3595,7 +3459,6 @@ const START = { director: 'attendance', educator: 'tablet', parent: 'child', own
 const dev = p => (devs[p] ||= newDev(p));
 const me = d => P.people[d.p].name;
 
-/* Buttons and links that act: data-a names the action, data-* its details. */
 const at$ = o =>
   Object.entries(o || {})
     .map(([k, v]) => (v == null || v === false ? '' : ` data-${k}="${esc(v)}"`))
@@ -3604,10 +3467,8 @@ const btn = (label, a, o = {}, cls = '') => `<button type="button" class="btn ${
 const link = (label, page, o = {}, cls = '') => `<button type="button" class="lnk ${cls}" data-a="go" data-page="${page}"${at$(o)}>${label}</button>`;
 const back = (label, page, o = {}) =>
   `<p class="crumb"><button type="button" class="lnk" data-a="go" data-page="${page}"${at$(o)}>${icon('back', 16)}${esc(label)}</button></p>`;
-/* A page whose incident, invoice or roll call is gone, as after a reload: what was made in the day goes with it. */
 const gone = (label, page) => `${back(label, page)}<p class="muted">This isn't here any more: the day has started again since.</p>`;
 
-/* A form remembers what was typed while the page around it is drawn again. */
 function form(d, name, o, body, submit, extra = '') {
   const key = [name, ...Object.values(o || {})].join('.'),
     draft = d.drafts[key] || {};
@@ -3677,7 +3538,6 @@ const tel = p => (p ? `<span class="tel">${esc(p)}</span>` : 'No phone number on
 const mailText = m => esc(m).replace('@', '<wbr>@');
 const empty = text => `<p class="muted">${text}</p>`;
 
-/* Flags beside a child's name. */
 const healthFlags = k => k.health.map(h => chip(`${h.severe ? icon('alert', 14) + 'Severe: ' : ''}${esc(h.what)}`, h.severe ? 'bad' : 'warn')).join('');
 const pickupFlags = k =>
   k.contacts
@@ -3687,7 +3547,6 @@ const pickupFlags = k =>
 const photoFlag = k => (k.consent.ok ? '' : chip(`${icon('camera', 14)}No photos`, 'plum'));
 const flags = k => healthFlags(k) + pickupFlags(k) + photoFlag(k);
 
-/* Drawn stand-ins for photos, so no real child is shown. */
 const PHOTOS = {
   yard: [
     'The yard',
@@ -3709,11 +3568,9 @@ const PHOTOS = {
 const picture = (img, cls = '') =>
   `<svg class="pic ${cls}" viewBox="0 0 320 200" role="img" aria-label="${esc(PHOTOS[img][0])}, a drawing in place of a photo" preserveAspectRatio="xMidYMid slice">${PHOTOS[img][1]}</svg>`;
 
-/* A conversation about one child. */
 const thread = (k, mine) =>
   `<ol class="thread">${S.msgs[k].map(m => `<li class="${m.from === mine ? 'mine' : ''}"><p class="who"><b>${m.from === mine && mine === 'family' ? 'You' : esc(m.name)}${m.from === 'family' && mine !== 'family' ? ' (family)' : m.from === 'staff' && mine === 'family' ? ', ' + esc(S.centres[kid(k).centre].name) : ''}</b> <span>${D.brief(m.at)}</span></p><p>${nl(m.text)}</p></li>`).join('')}</ol>`;
 
-/* What each part of a page does when it is pressed (ACT) or sent (SEND). */
 const ACT = {
   go(d, o) {
     const { a, page, ...rest } = o;
@@ -3736,7 +3593,6 @@ const num = s => {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 };
 
-/* The office pages, part 1: today, centres, attendance, rooms, children, observations, planner. */
 const OFF = 'owner regional director',
   EDU = OFF + ' educator';
 const MENU = [
@@ -4277,7 +4133,6 @@ SEND.plan = (d, v, o) => {
   ok(d, `Planned for ${D.day(v.day)}.`);
 };
 
-/* The office pages, part 2: staff, schedule, inspection, tablets, menus, reports, families, records. */
 OFFICE.staff = d => {
   const c = d.centre,
     list = staffOf(c),
@@ -4300,7 +4155,6 @@ OFFICE.staff = d => {
     'wide',
   )}`;
 };
-/* How many of a centre's staff have training to do, of those who are asked to be trained. */
 const trainingWords = c => {
   const asked = staffOf(c).filter(m => P.toTrain(m).length),
     todo = asked.filter(m => toTrain(m).length).length;
@@ -4504,7 +4358,6 @@ OFFICE.timesheets = d => {
   return `${back('Schedule', 'schedule')}<h1>Timesheets</h1>${pickCentre(d)}<h2>${D.day(from)} to ${D.day(to)}</h2>${table(['Staff member', 'Worked', 'Scheduled', 'Difference', 'To check'], rows, 'tight')}<p class="muted">From the time clock on the classroom tablets. In the app this downloads as a file for payroll.</p>`;
 };
 
-/* What an inspector would find missing, a part at a time. Each place's `found` lists the parts its province asks for. */
 const FOUND = {
   incidents: c => ({
     title: 'Incident reports not signed',
@@ -4988,7 +4841,6 @@ ACT.moreaudit = d => {
   d.ui.audit = (d.ui.audit || 25) + 25;
 };
 
-/* The office pages, part 3: billing. The owner, the director and the billing admin see these. */
 const BPAGES = [
   ['invoices', 'Invoices'],
   ['payments', 'Payments'],
@@ -5383,12 +5235,9 @@ SEND.claim = (d, v, o) => {
   d.top = 1;
 };
 
-/* The Safety pages: the roll call and the drills, which both provinces have; then what is only Alberta's, the emergency
-   records and the incidents to report. Each place's `safety` lists the parts its page has. */
 OFFICE.safety = d => `<h1>Safety</h1>${pickCentre(d)}
   ${P.safety.map(part => part(d)).join('\n  ')}`;
 
-/* ---------- the roll call ---------- */
 function rollCalls(d) {
   const c = d.centre,
     rolls = S.rolls.filter(r => r.centre === c);
@@ -5425,7 +5274,6 @@ ACT.endroll = (d, o) => {
   ok(d, 'The roll call is ended and kept on file.');
 };
 
-/* ---------- drills and tests ---------- */
 const DRILLS = [
   'Fire drill',
   'Missing child drill',
@@ -5479,7 +5327,6 @@ SEND.drill = (d, v, o) => {
   ok(d, `${v.kind} recorded.`);
 };
 
-/* ---------- Alberta: the emergency records ---------- */
 const missingRecords = c => allKids(c).filter(k => !k.contacts.some(x => x.emergency));
 function emergencyRecords(d) {
   const c = d.centre,
@@ -5527,7 +5374,6 @@ FOUND.records = c => ({
   foot: 'The sheets are on the Safety page.',
 });
 
-/* ---------- Alberta: the incidents to report ---------- */
 const occLeft = o => o.steps.filter(s => !s.at).length;
 function incidentsToReport(d) {
   const c = d.centre,
@@ -5623,11 +5469,7 @@ Object.assign(A, {
   },
 });
 
-/* What only Ontario's centres record: serious occurrences, with the yearly analysis of them, and hazards. Then what their
-   Inspection page looks for. The rules are the app's own, in src/Alaga.Web/Safety and src/Alaga.Web/Inspection. */
 
-/* ---------- serious occurrences: SeriousOccurrences.cs ---------- */
-/* The five kinds, each with the licensing manual's sub-categories. */
 const OCC_KINDS = {
   1: ['Category 1: Death of a child', []],
   2: ['Category 2: Abuse or neglect, or an allegation of it', []],
@@ -5643,7 +5485,6 @@ const OCC_KINDS = {
 };
 const occName = o => OCC_KINDS[o.cat][0] + (o.sub ? ` (${o.sub})` : '');
 const occOf = id => S.occ.find(o => o.id === id);
-/* The filing checklist, in order. The children's aid society is for abuse or neglect alone. */
 const OCC_STEPS = {
   report: {
     text: 'Report it to the ministry in the Child Care Licensing System (CCLS) within 24 hours',
@@ -5671,7 +5512,6 @@ const OCC_STEPS = {
 const occSteps = o => Object.keys(OCC_STEPS).filter(key => key !== 'aid' || o.cat === 2);
 const occToDo = o => occSteps(o).filter(key => !o.steps[key]).length;
 
-/* S. 38(1)(b): the ministry has a report within 24 hours of the licensee or supervisor becoming aware. */
 const occDue = o => o.aware + 1440;
 const longSpan = mins => {
   const h = Math.floor((mins % 1440) / 60);
@@ -5690,8 +5530,6 @@ function occClock(o) {
     : { tone: 'badt', late: true, text: `Report to the ministry overdue by ${longSpan(-left)}: it was due by ${D.at(due)}.` };
 }
 
-/* S. 38(1)(c): the summary stays up at least 10 business days after the day it goes up. Ontario's holidays on weekdays, which
-   aren't business days: OntarioBusinessDays.cs. PublicDemoTests compares them. */
 const ONT_NOT_BUSINESS = {
   '2026-09-07': 'Labour Day',
   '2026-10-12': 'Thanksgiving Day',
@@ -5757,7 +5595,6 @@ function seriousOccurrences(d) {
   )}</section>`;
 }
 const occNeedsSub = cat => cat === 3 || cat === 5;
-/* A day and a time from a form, as a moment. */
 const momentOf = (day, time) => (day && time ? stamp(day, toMins(time)) : null);
 SEND.occurrence = (d, v, o) => {
   const cat = +v.cat,
@@ -5839,7 +5676,6 @@ OFFICE.occurrence = d => {
       : btn('Add an update', 'occopen', { k: o.id + 'update' })
   }`;
 };
-/* The notice as it goes on the wall. */
 const noticeSheet = (o, notice) =>
   `<div class="paper"><h3>Serious occurrence notification</h3><p>${esc(S.centres[o.centre].name)}</p>${dl([
     ['Type of serious occurrence', esc(occName(o))],
@@ -5849,7 +5685,6 @@ const noticeSheet = (o, notice) =>
     ['Action taken', nl(notice.action)],
     ['Posting period', postingText(o)],
   ])}<p class="muted">Posted under ${ONT_REG}, s. 38(1)(c). Prepared by ${esc(notice.by)} with Alaga.</p></div>`;
-/* Which part of an occurrence is open to fill in: a step of the checklist, the notice or an update. */
 ACT.occopen = (d, o) => {
   d.ui.occ = o.k || null;
   d.note = null;
@@ -5919,7 +5754,6 @@ Object.assign(A, {
   },
 });
 
-/* ---------- the yearly analysis: OccurrenceAnalysis.cs ---------- */
 const occIn = (c, year) => S.occ.filter(o => o.centre === c && dayOf(o.at).startsWith(year)).sort((a, b) => a.at - b.at);
 const analysed = (c, year) => (S.analyses[c + year] ||= []);
 function yearlyAnalysis(d) {
@@ -5929,7 +5763,6 @@ function yearlyAnalysis(d) {
     .map(y => `<li>${link(`${y}: ${n1(occIn(c, y).length, 'serious occurrence')}`, 'analysis', { id: c + y })}</li>`)
     .join('')}</ul></section>`;
 }
-/* The parts of the day: what each is called, how a sentence says it, and the hour it ends. */
 const DAY_PARTS = [
   ['Before 9 AM', 'before 9 AM', 9],
   ['9 AM to noon', 'between 9 AM and noon', 12],
@@ -5994,9 +5827,7 @@ SEND.analysis = (d, v, o) => {
   ok(d, 'Analysis saved.');
 };
 
-/* ---------- hazards: Hazards.cs ---------- */
 const hazardOf = id => S.hazards.find(h => h.id === id);
-/* S. 24.3: the families are told of a hazard, unless it is a common one, from January 1, 2027. */
 const hazardDue = h => !h.told && !h.common && S.day >= ONT_2027;
 function hazards(d) {
   const c = d.centre,
@@ -6068,7 +5899,6 @@ OFFICE.hazard = d => {
       : `<section class="card">${form(d, 'hazardnext', { h: h.id }, x => x.area('note', 'What was done'), 'Add the update', btn('Mark it removed', 'unhazard', { h: h.id }))}</section>`
   }`;
 };
-/* The first draft of what the families are told. */
 const hazardLetter = h =>
   [
     `We found a hazard at ${S.centres[h.centre].name}.`,
@@ -6117,8 +5947,6 @@ Object.assign(A, {
   },
 });
 
-/* ---------- the Inspection page's Ontario sections ---------- */
-/* The months since the first recorded fire drill that had none, of the last 12, before this one: Drills.cs. */
 function drillsMissed(c) {
   const held = new Set(S.drills.filter(x => x.centre === c && x.kind === 'Fire drill').map(x => monthOf(dayOf(x.at)))),
     now = monthOf(S.day),
@@ -6187,7 +6015,6 @@ Object.assign(FOUND, {
   },
 });
 
-/* The classroom tablet: a PIN, then the room. Taps here show in the office and on the family's phone. */
 const by$ = d => staff(d.ui.who)?.name || '';
 const tabletName = () => `${room(P.room).name} tablet`;
 function tablet(d) {
@@ -6397,7 +6224,6 @@ ACT.checkin = (d, o) => {
   ok(d, `${kid(o.id).name} is checked in.`);
   if (o.id === P.kid) nudge('parent', `${theirs()} was checked in`);
 };
-/* "Checked in: 3 children. 1 child was already here." */
 const summary = (done, list, all, one, more) =>
   `${done}: ${n1(list.length, 'child', 'children')}.${all.length > list.length ? ` ${all.length - list.length === 1 ? `1 child ${one}` : `${all.length - list.length} children ${more}`}.` : ''}`;
 ACT.selin = d => {
@@ -6768,7 +6594,6 @@ SEND.absent = (d, v) => {
   d.ui.sel = [];
   ok(d, summary('Marked absent', l, all, 'was checked in, so not marked absent', 'were checked in, so not marked absent'));
 };
-/* The educator's few pages in a browser. */
 const educatorWeb = d => {
   const keep = d.route;
   d.route = { ...(d.ui.web ||= { page: 'rooms' }) };
@@ -6777,7 +6602,6 @@ const educatorWeb = d => {
   return html;
 };
 
-/* The phones: a parent's family pages and mail, and the pages a new family opens from a link. */
 const pcrumb = (label, page) => back(label, page);
 function phone(d) {
   const mail = d.p === 'parent' ? 'parent' : 'family',
@@ -6798,7 +6622,6 @@ const mailBody = m => {
   const open = `<p>${btn(esc(m.link.text), 'openlink', { to: m.link.to, id: m.link.id ?? '' }, 'main')}</p>${m.aside ? `<p class="muted">${esc(m.aside)}</p>` : ''}`;
   return m.body.map(b => (b === LINK ? open : `<p>${nl(b)}</p>`)).join('') + (m.body.includes(LINK) ? '' : open);
 };
-/* The first words of an email, for the inbox. */
 const peek = m =>
   m.body
     .filter(b => b !== LINK)
@@ -7055,7 +6878,6 @@ SEND.prefs = (d, v) => {
   ok(d, 'Your settings are saved.');
 };
 
-/* A family that isn't at the centre yet. */
 const NEW = {};
 const mineWait = () => S.wait.filter(w => w.mine);
 function newFamilyPages(d) {
@@ -7183,8 +7005,6 @@ SEND.enroll = (d, v, o) => {
   d.top = 1;
 };
 
-/* Things to try: short tasks that take the visitor from one person's screen to another's. Both places share most of them,
-   each with its own people; a place's `tasks` puts its list together. */
 const see = (p, page, id) => ({ p, page, id });
 const openTablet = (roomId, panel) => {
   const d = dev('educator');
@@ -7214,7 +7034,6 @@ const goPhone = (p, page, o = {}) => {
   d.top = 1;
   d.note = null;
 };
-/* Shows a part of the page rather than its top. */
 const showPart = (p, part) => {
   dev(p).top = 0;
   dev(p).scrollTo = part;
@@ -7232,7 +7051,6 @@ const goGap = to => {
   showPart('director', to);
 };
 const badDay = () => openDay(S.day, 1);
-/* Ontario's: the serious occurrence that is still open, and the hazard that is still there. */
 const outbreak = () => S.occ.find(o => o.centre === P.main && o.sub === 'Outbreak');
 const goOutbreak = (part, typed) => {
   const { id } = outbreak(),
@@ -7530,7 +7348,6 @@ const storyAt = s => {
 };
 const nextStory = () => stories().find(s => storyAt(s) < s.steps.length);
 function markSeen() {
-  // a "look at it" step is done once that page is on the screen, after the steps before it
   for (const s of stories()) {
     const i = storyAt(s),
       x = s.steps[i];
@@ -7550,7 +7367,6 @@ function markSeen() {
   return false;
 }
 
-/* The demo around the app: which province's centre you see, who you are, what time it is, and things to try. */
 const UI = { p: 'director', side: false, play: false, toasts: [], openStory: null, info: '' };
 const MOMENTS = [
   [440, 'Opening'],
@@ -7561,7 +7377,6 @@ const MOMENTS = [
   [1075, 'Closing'],
 ];
 const START_AT = 695;
-/* ---------- drawing ---------- */
 const $ = (q, el = document) => el.querySelector(q);
 const TRIO = ['director', 'educator', 'parent'];
 const visible = () => (UI.side ? TRIO : [UI.p]);
@@ -7624,7 +7439,6 @@ function drawDev(p) {
     const to = d.scrollTo && $(d.scrollTo, sc),
       box = getComputedStyle(sc).overflowY !== 'visible' ? sc : null,
       bar = $('.selbar.some', sc),
-      // A form for the selected children opens under their bar, which can stay on top of the list.
       gap = bar && to?.matches('.selbar ~ *') && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight + 20 : 12;
     if (box) {
       box.scrollTop = to ? Math.max(0, to.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - gap) : 0;
@@ -7667,7 +7481,6 @@ function keepFocus(root, change) {
         try {
           b.setSelectionRange(...sel);
         } catch {
-          /* not a text field */
         }
     }
   }
@@ -7691,7 +7504,6 @@ function skyAt(t) {
     f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
   return `rgb(${[1, 2, 3].map(j => Math.round(a[j] + (b[j] - a[j]) * f)).join(' ')})`;
 }
-/* Draws a part again, and leaves someone who uses the keyboard on the button they were on. */
 const redraw = (q, html) => {
   const part = $(q);
   keepFocus(part, () => {
@@ -7816,7 +7628,6 @@ function draw() {
   remember();
 }
 
-/* ---------- news for someone who isn't on the screen ---------- */
 let tn = 0;
 const WHERE = [
   [/over ratio/, 'attendance'],
@@ -7872,10 +7683,6 @@ function toast(p, text, open) {
   }, 9000);
 }
 
-/* ---------- from one province to the other ---------- */
-/* Each has a day of its own, which waits as you left it while you look at the other. The same person's same page is on the
-   screen there, at the same time of day, or later if you had been further. Who opened nothing there comes back to the page
-   they left. */
 let waiting = {};
 const stayed = d => d.came?.route === d.route && d.came.web === d.ui.web;
 function travel(id) {
@@ -7897,7 +7704,6 @@ function travel(id) {
   if (!P.people[UI.p]) UI.p = 'director';
   for (const p of visible()) if (was.devs[p] && !stayed(was.devs[p])) samePage(p, was.devs[p]);
 }
-/* A page about one child, invoice or incident gives way to the list it is in, and one only the other province has too. */
 function samePage(p, { route, ui }) {
   const d = dev(p),
     list = ({ page, id }) => (id || P.without.includes(page) ? (P.people[p].device === 'phone' ? START[p] : PARENT[page]) : page);
@@ -7908,7 +7714,6 @@ function samePage(p, { route, ui }) {
   d.top = 1;
 }
 
-/* ---------- what the demo's own buttons do ---------- */
 function be(p) {
   UI.p = p;
   UI.side = false;
@@ -8017,13 +7822,11 @@ ACT.persona = (d, o) => {
   goPhone(o.p, o.page);
 };
 
-/* ---------- listening ---------- */
 const devOf = el => {
   const f = el.closest('[data-dev]');
   return f && dev(f.dataset.dev);
 };
 function inSight(e) {
-  // on the screen, inside its device, and not under the bar that stays at the top
   const r = e.getBoundingClientRect(),
     sc = e.closest('.scroll'),
     own = getComputedStyle(sc).overflowY !== 'visible',
@@ -8184,7 +7987,6 @@ document.addEventListener('keydown', e => {
   draw();
 });
 
-/* ---------- the address, and starting ---------- */
 const PAGES = {
   director: k => OFFICE[k] && may('director', k),
   owner: k => OFFICE[k] && may('owner', k),
@@ -8194,8 +7996,6 @@ const PAGES = {
   parent: k => FAM[k] || k === 'mail',
   family: k => NEW[k] || k === 'mail',
 };
-/* The address says whose screen is shown and which page, so a page can be sent to someone and the browser's Back button
-   goes to the page before. Where the address itself led adds no step to go back to. */
 let arriving = true;
 function remember() {
   const { page, id } = dev(UI.p).route,
@@ -8207,12 +8007,9 @@ function remember() {
     try {
       history[arriving ? 'replaceState' : 'pushState'](null, '', '#' + h);
     } catch {
-      /* a browser may refuse so many in a row: the address stays as it was */
     }
   arriving = false;
 }
-/* With nothing in the address it is the centre the home page shows first: Alberta's to a visitor whose device keeps Alberta's
-   time, otherwise Ontario's. An address without a province is Alberta's, as every one was before Ontario had a centre here. */
 const addressed = () => {
   const [id, ...rest] = location.hash.slice(1).split('-');
   if (!id) return [Intl.DateTimeFormat().resolvedOptions().timeZone === 'America/Edmonton' ? 'alberta' : 'ontario'];

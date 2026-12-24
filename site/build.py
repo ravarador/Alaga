@@ -7,7 +7,8 @@
 The web app serves the pages at /, /day, /rules, /alberta, /billing, /start and /demo (see src/Alaga.Web/PublicSite.cs).
 
 The demo, at /demo, is a page of its own kind: site/demo holds its page, its look and its script, which is in several
-files that go into one here, in the order of DEMO.
+files that go into one here, in the order of DEMO. Its notes name files of the app's code, and anyone can read what the
+website serves, so the notes stay here.
 """
 import re, shutil, sys, pathlib
 
@@ -108,8 +109,13 @@ if PREVIEW:
     shutil.copytree(APP_FONTS, OUT / 'fonts', dirs_exist_ok=True)
 else:
     page, look = web_links(page), look.replace('url(fonts/', 'url(/_content/Alaga.Shared/fonts/')
-FROM = '/* Written by site/build.py from site/demo: change it there. */\n'
+
+def without_notes(text):
+    """Leaves out every note on lines of its own. One behind code stays, so it can't name a file (PublicSiteTests)."""
+    return re.sub(r'^[ \t]*(?://[^\n]*|/\*(?:(?!\*/).)*\*/)[ \t]*\n', '', text, flags=re.M | re.S)
+
+FROM = '/* Put together from other files: a change made here is lost. */\n'
 write('demo.html', page)
-write('demo.css', FROM + look)
-write('demo.js', FROM + "(() => {\n'use strict';\n" + '\n'.join(read_demo(n + '.js') for n in DEMO) + '})();\n')
+write('demo.css', FROM + without_notes(look))
+write('demo.js', FROM + "(() => {\n'use strict';\n" + '\n'.join(without_notes(read_demo(n + '.js')) for n in DEMO) + '})();\n')
 print('wrote', OUT)

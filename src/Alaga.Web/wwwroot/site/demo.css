@@ -1,5 +1,4 @@
-/* Written by site/build.py from site/demo: change it there. */
-/* The app's own fonts (src/Alaga.Shared/wwwroot/app.css), so the page asks nothing of another site. */
+/* Put together from other files: a change made here is lost. */
 @font-face {
   font-family: 'Red Hat Text';
   src: url(/_content/Alaga.Shared/fonts/red-hat-text-latin.woff2) format('woff2');
@@ -128,7 +127,6 @@ svg {
   display: none !important;
 }
 
-/* ---------- the demo's own bar: the clock and the day ---------- */
 .top {
   background: var(--deep);
   color: #eaf6f4;
@@ -329,7 +327,6 @@ svg {
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* ---------- who you are ---------- */
 .whobar {
   position: sticky;
   top: 0;
@@ -493,7 +490,6 @@ svg {
   color: #fff;
 }
 
-/* ---------- the stage and the column beside it ---------- */
 .wrap {
   max-width: 1440px;
   margin: 0 auto;
@@ -646,7 +642,6 @@ li.done > .tick {
   color: var(--ink);
 }
 
-/* ---------- the devices ---------- */
 .stage {
   min-width: 0;
   display: grid;
@@ -838,7 +833,6 @@ li.done > .tick {
   color: var(--sub);
 }
 
-/* ---------- pieces every screen shares ---------- */
 .app {
   font-size: 15.5px;
   line-height: 1.5;
@@ -1258,7 +1252,6 @@ li.done > .tick {
   margin-top: 0;
 }
 
-/* forms */
 .form {
   display: grid;
   gap: 14px;
@@ -1298,11 +1291,9 @@ li.done > .tick {
   background: #fff
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23475467' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 9 6.5 6.5L18.5 9'/%3E%3C/svg%3E")
     no-repeat right 11px center;
-  /* Safari cuts a long choice short with dots only when what doesn't fit is hidden. */
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Safari makes a date or a time a little taller than a text, and on a phone puts it in the middle of its field. */
 .f input:is([type='date'], [type='time']) {
   appearance: none;
 }
@@ -1519,7 +1510,6 @@ li.done > .tick {
   color: var(--sub);
 }
 
-/* tables */
 .tw {
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -1750,7 +1740,6 @@ li.done > .tick {
   height: 28px;
 }
 
-/* ---------- the office in a browser ---------- */
 .office {
   display: grid;
   grid-template-columns: 196px minmax(0, 1fr);
@@ -2218,7 +2207,6 @@ li.done > .tick {
   }
 }
 
-/* ---------- the classroom tablet ---------- */
 .app.tab {
   min-height: 100%;
   background: #eef2f6;
@@ -2422,7 +2410,6 @@ li.done > .tick {
   border-radius: 12px;
   background: var(--soft);
 }
-/* There before anybody is selected, not to be pressed yet: so the list doesn't move when the first child is. */
 .selbar .acts {
   flex-basis: 100%;
   min-width: 0;
@@ -2436,7 +2423,6 @@ li.done > .tick {
 .selbar .acts:disabled .btn {
   cursor: default;
 }
-/* As in the app: with somebody selected, the bar stays on top while the list moves, where there is room for it. */
 @container scr (min-width: 720px) {
   .f-tablet .selbar.some {
     position: sticky;
@@ -2445,7 +2431,6 @@ li.done > .tick {
     box-shadow: 0 0 0 8px var(--panel);
   }
 }
-/* What the keyboard goes to isn't left under it. A tap on a picture goes to its box too, and must not move the list. */
 .f-tablet .scroll:has(.selbar.some) .kid :focus-visible {
   scroll-margin-top: 230px;
 }
@@ -2663,7 +2648,6 @@ li.done > .tick {
   }
 }
 
-/* ---------- the family's phone ---------- */
 .ph {
   font-size: 16px;
 }
@@ -2884,7 +2868,6 @@ p.pad {
   scroll-margin: 14px 0;
 }
 
-/* ---------- three at once ---------- */
 .stage.three {
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) 350px;
   gap: 22px;
@@ -2930,7 +2913,6 @@ p.pad {
   display: none;
 }
 
-/* ---------- news and the step you are on ---------- */
 .foot {
   position: fixed;
   z-index: 30;
@@ -3044,7 +3026,6 @@ p.pad {
   }
 }
 
-/* ---------- sizes of the whole page ---------- */
 @media (min-width: 1260px) and (max-width: 1439px), (max-width: 939px) {
   .again {
     width: 44px;

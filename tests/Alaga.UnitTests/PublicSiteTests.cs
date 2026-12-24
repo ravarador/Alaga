@@ -189,6 +189,16 @@ public class PublicSiteTests
     [InlineData("demo.js")]
     public void SharedFilesArePresent(string file) => Assert.True(File.Exists(Path.Combine(SiteFolder, file)));
 
+    /// <summary>Anyone can read what the website serves. The notes that name files of the app's code stay in site/.</summary>
+    [Fact]
+    public void NoFileNamesTheAppsCode()
+    {
+        var files = Directory.GetFiles(SiteFolder);
+
+        Assert.NotEmpty(files);
+        Assert.All(files, file => Assert.DoesNotMatch(@"\w\.(cs|cshtml|csproj|razor|py|ps1|md)\b|\b(src|tests|docs)/", File.ReadAllText(file)));
+    }
+
     // Each row's cells: the heading first, then the numbers.
     private static List<List<string>> Rows(string file, string rows) =>
         [.. Load(file).QuerySelectorAll(rows).Select(row => row.Children.Select(cell => cell.TextContent.Trim()).ToList())];

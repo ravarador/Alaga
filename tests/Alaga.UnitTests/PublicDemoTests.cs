@@ -32,8 +32,8 @@ public class PublicDemoTests
         var (source, built) = (Page(Source("page.html")), Page(Built("demo.html")));
 
         Assert.NotEmpty(scripts);
-        Assert.All(scripts, file => Assert.True(Script.Contains(Source(Path.GetFileName(file)), StringComparison.Ordinal), $"Run python site/build.py: demo.js hasn't all of {Path.GetFileName(file)}."));
-        Assert.EndsWith(Source("style.css").Replace("url(fonts/", "url(/_content/Alaga.Shared/fonts/", StringComparison.Ordinal), Built("demo.css"));
+        Assert.All(scripts, file => Assert.True(Script.Contains(WithoutNotes(Source(Path.GetFileName(file))), StringComparison.Ordinal), $"Run python site/build.py: demo.js hasn't all of {Path.GetFileName(file)}."));
+        Assert.EndsWith(WithoutNotes(Source("style.css")).Replace("url(fonts/", "url(/_content/Alaga.Shared/fonts/", StringComparison.Ordinal), Built("demo.css"));
         Assert.Equal(source.Title, built.Title);
         Assert.Equal(source.Body!.TextContent, built.Body!.TextContent);
         Assert.Equal(Policy(source), Policy(built));
@@ -313,6 +313,10 @@ public class PublicDemoTests
     private static IDocument Page(string html) => new HtmlParser().ParseDocument(html);
 
     private static string Source(string file) => Read(Path.Combine(SourceFolder, file));
+
+    /// <summary>As build.py copies a file: every note on lines of its own stays behind.</summary>
+    private static string WithoutNotes(string text) =>
+        Regex.Replace(text, @"^[ \t]*(?://[^\n]*|/\*(?:(?!\*/).)*\*/)[ \t]*\n", "", RegexOptions.Multiline | RegexOptions.Singleline);
 
     private static string Built(string file) => Read(Path.Combine(Root, "src", "Alaga.Web", "wwwroot", "site", file));
 
