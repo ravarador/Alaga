@@ -309,6 +309,8 @@ passkey-submit {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23475467' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 9 6.5 6.5L18.5 9'/%3E%3C/svg%3E");
     background-position: right 0.7rem center;
     background-repeat: no-repeat;
+    /* In Safari a long choice runs on past its field unless what doesn't fit is hidden, and makes the page wider. */
+    overflow: hidden;
     text-overflow: ellipsis;
 }
 
@@ -435,13 +437,19 @@ passkey-submit {
 /* Fields in one row keep level when the label of one of them takes a second line: they share the rows of the grid. */
 @supports (grid-template-rows: subgrid) {
     :where(form, fieldset, div, section):where(:has(> .field)) > :where(.field) {
-        grid-row: span 4;
+        grid-row: span 5;
         grid-template-rows: subgrid;
         row-gap: 0;
     }
 
     :where(form, fieldset, div, section):where(:has(> .field)) > :where(.field) > :where(:not(:first-child)) {
         margin-top: 0.3rem;
+    }
+
+    /* Safari leaves out the space under a field whose last row is empty. */
+    :where(form, fieldset, div, section):where(:has(> .field)) > :where(.field)::after {
+        content: "";
+        grid-row: 5;
     }
 }
 

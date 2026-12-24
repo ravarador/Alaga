@@ -235,10 +235,6 @@ else
 
         <section class="children card" aria-labelledby="children-heading">
             <h3 id="children-heading">@Words.Of("Children")</h3>
-            @if (message is not null)
-            {
-                <p class="notice" role="status" data-testid="room-message">@message</p>
-            }
             @if (PlanReader is { } planReader && PlansToRead(rows, planReader) is { Count: > 0 } toRead)
             {
                 @* Gaps in the plan, task 6: everyone who works with a child reads their plan before it is needed. *@
@@ -257,8 +253,9 @@ else
             }
             else
             {
-                @* It stays on top while the list moves, but not over an open plan, whose first lines matter most. *@
-                <div class="@($"group-actions{(planFor is null ? "" : " still")}{(selected.Count == 0 ? " none" : "")}")" data-testid="group-actions">
+                @* With somebody selected it stays on top while the list moves, but not over an open plan, whose first lines matter
+                   most, nor over its own form, which needs the room. *@
+                <div class="@($"group-actions{(planFor is null && OpenForm is null ? "" : " still")}{(selected.Count == 0 ? " none" : "")}")" data-testid="group-actions">
                     <span data-testid="selected-count">@Words.Of("{0} selected", selected.Count)</span>
                     <button type="button" disabled="@(selected.Count == 0)" @onclick="() => CheckInSelected(room)">@Words.Of("Check in selected")</button>
                     @if (rows.Any(r => r.Child.MayLeaveFor(LeavingFor.School) is not null))
@@ -268,9 +265,9 @@ else
                                 @onclick="() => SelectedLeftForSchool(room)">@Words.Of("Selected left for school")</button>
                     }
                     <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(bulkReport ? "true" : "false")"
-                            @onclick="() => bulkReport = !bulkReport">@Words.Of("Add to the report of selected")</button>
+                            @onclick="ToggleBulkReport">@Words.Of("Add to the report of selected")</button>
                     <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(photoForm ? "true" : "false")"
-                            @onclick="() => TogglePhotoForm()">@Words.Of("Add a photo of selected")</button>
+                            @onclick="TogglePhotoForm">@Words.Of("Add a photo of selected")</button>
                     <button type="button" class="secondary" disabled="@(selected.Count == 0)" aria-expanded="@(observationForm ? "true" : "false")"
                             @onclick="ToggleObservationForm">@Words.Of("Log an observation of selected")</button>
                     <div class="with-field">
@@ -295,6 +292,10 @@ else
                             </div>
                             <button type="button" class="secondary" disabled="@(selected.Count == 0)" @onclick="() => MoveSelected(room)">@Words.Of("Move selected")</button>
                         </div>
+                    }
+                    @if (OpenForm is { } form)
+                    {
+                        <FormHeading @key="formsOpened" Text="@form" TakesFocus="formFromButton" />
                     }
                 </div>
                 @if (observationForm && selected.Count > 0)
@@ -481,6 +482,15 @@ else
                 </ul>
             }
         </section>
+
+        @if (message is not null)
+        {
+            @* Wherever the list is, it is at the foot of the screen. There it moves nothing, as a finger may be on its way to the next child. *@
+            <div class="said notice" data-testid="room-said">
+                <span role="status" data-testid="room-message">@message</span>
+                <button type="button" class="secondary" @onclick="() => message = null">@Words.Of("[a notice, read] OK")</button>
+            </div>
+        }
     </div>
 }
 
@@ -523,6 +533,8 @@ else
     private bool allergies;
     private bool outings;
     private SavedClassroom? earlier;
+    private int formsOpened;
+    private bool formFromButton;
     private bool bulkReport;
     private bool photoForm;
     private bool savingPhoto;
@@ -797,6 +809,8 @@ else
         {
             selected.Remove(childId);
         }
+        // A form that shows again because somebody is selected again doesn't take the screen away from the list.
+        formFromButton = false;
     }
 
     // From here on, what a button does first looks at whether it was done already. The screen changes a
@@ -1193,21 +1207,31 @@ else
         Record(new ClassroomEntry(Guid.NewGuid(), AttendanceKind.StaffSignedOut, Time.GetUtcNow(), StaffMemberId: member.Id));
     }
 
-    private void TogglePhotoForm()
+    private void ToggleBulkReport() => ShowForm(report: !bulkReport);
+
+    private void TogglePhotoForm() => ShowForm(photo: !photoForm);
+
+    private void ToggleObservationForm() => ShowForm(observation: !observationForm);
+
+    /// <summary>
+    /// Shows one form for the children selected, or none. Its button stays on top while the list moves, and the
+    /// form opens above the list, which may be far out of sight by then: so the screen goes to it.
+    /// </summary>
+    private void ShowForm(bool report = false, bool photo = false, bool observation = false)
     {
-        photoForm = !photoForm;
-        bulkReport = false;
-        observationForm = false;
+        (bulkReport, photoForm, observationForm) = (report, photo, observation);
+        formFromButton = true;
+        formsOpened++;
         message = null;
     }
 
-    private void ToggleObservationForm()
-    {
-        observationForm = !observationForm;
-        photoForm = false;
-        bulkReport = false;
-        message = null;
-    }
+    /// <summary>The form open for the children selected, in the words of its button; null when there is none.</summary>
+    private string? OpenForm =>
+        selected.Count == 0 ? null
+        : bulkReport ? Words.Of("Add to the report of selected")
+        : photoForm ? Words.Of("Add a photo of selected")
+        : observationForm ? Words.Of("Log an observation of selected")
+        : null;
 
     /// <summary>
     /// Sends an observation of the selected children (Milestone 3.1, task 2), with its photo when
