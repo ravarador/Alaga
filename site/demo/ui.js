@@ -145,7 +145,6 @@ const ACT = {
   },
 };
 const SEND = {};
-const LIVE = {};
 const ok = (d, text) => {
   d.note = { text };
 };

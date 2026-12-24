@@ -137,7 +137,6 @@ const icon = (name, size = 20, label) =>
    so what only one of them has is asked of it. */
 const PLACES = {};
 let P;
-const inOntario = () => P.id === 'ontario';
 
 /* What both kitchens serve, and both classrooms write down. */
 const LUNCHES = [
@@ -3009,7 +3008,6 @@ const toTrain = m => P.toTrain(m).filter(p => !m.trained[p]);
 const drillThisMonth = (c, kind = 'Fire drill') => S.drills.find(d => d.centre === c && d.kind === kind && monthOf(dayOf(d.at)) === monthOf(S.day));
 
 /* ---------- what people do ---------- */
-const by0 = by => by || 'Alaga';
 const logDay = (k, text) => {
   (S.att[k].log ||= []).push([S.now, text]);
 };
@@ -3730,7 +3728,6 @@ const ACT = {
   },
 };
 const SEND = {};
-const LIVE = {};
 const ok = (d, text) => {
   d.note = { text };
 };
@@ -6574,8 +6571,7 @@ const PANELS = {
   },
 };
 function entryForm(d, ids, ed) {
-  const e = ed || {},
-    key = ed ? 'change' : 'entry';
+  const e = ed || {};
   return form(
     d,
     'entry',

@@ -382,8 +382,7 @@ const PANELS = {
   },
 };
 function entryForm(d, ids, ed) {
-  const e = ed || {},
-    key = ed ? 'change' : 'entry';
+  const e = ed || {};
   return form(
     d,
     'entry',

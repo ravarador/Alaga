@@ -3,7 +3,6 @@
    so what only one of them has is asked of it. */
 const PLACES = {};
 let P;
-const inOntario = () => P.id === 'ontario';
 
 /* What both kitchens serve, and both classrooms write down. */
 const LUNCHES = [

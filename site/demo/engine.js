@@ -489,7 +489,6 @@ const toTrain = m => P.toTrain(m).filter(p => !m.trained[p]);
 const drillThisMonth = (c, kind = 'Fire drill') => S.drills.find(d => d.centre === c && d.kind === kind && monthOf(dayOf(d.at)) === monthOf(S.day));
 
 /* ---------- what people do ---------- */
-const by0 = by => by || 'Alaga';
 const logDay = (k, text) => {
   (S.att[k].log ||= []).push([S.now, text]);
 };
