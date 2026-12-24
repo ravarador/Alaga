@@ -17,11 +17,11 @@ The product name shown in the apps is kept in one place, `src/Alaga.Shared/Produ
 | `src/Alaga.Api` | ASP.NET Core backend. Every app talks to this. |
 | `src/Alaga.Data` | EF Core database model (`AlagaDbContext`) and migrations. |
 | `src/Alaga.MigrationService` | Runs at each start: brings the database up to date, records the start, then exits. The API waits for it. |
-| `src/Alaga.Web` | Blazor Web App for owners, directors and billing. It also serves the public website (`wwwroot/site`) at `/`, `/day`, `/rules`, `/alberta`, `/billing` and `/start`. |
+| `src/Alaga.Web` | Blazor Web App for owners, directors and billing. It also serves the public website (`wwwroot/site`) at `/`, `/day`, `/rules`, `/alberta`, `/billing` and `/start`, and the demo at `/demo`. |
 | `src/Alaga.Shared` | Razor class library of pages and components shared by Web and Mobile. |
 | `src/Alaga.Mobile` | .NET MAUI Blazor Hybrid app: the classroom tablet for Android (Milestone 1.7). iOS comes with the TestFlight build. |
-| `site` | Source of the public website: six pages, their shared look (`site.css`) and script (`site.js`), and `build.py`, which writes them into the web app. |
-| `tests/Alaga.UnitTests` | Fast tests with no Docker: formatting rules, the status page component (bUnit), the website's pages and links, and the API contract. |
+| `site` | Source of the public website: six pages, their shared look (`site.css`) and script (`site.js`), the demo (`demo`), and `build.py`, which writes them all into the web app. |
+| `tests/Alaga.UnitTests` | Fast tests with no Docker: formatting rules, the status page component (bUnit), the website's pages and links, the demo's numbers against the app's rules, and the API contract. |
 | `tests/Alaga.Tests` | Integration and browser tests. Starts the whole Aspire app with a real SQL Server container and clicks through it in Chromium (Playwright). |
 
 `Alaga.slnx` holds everything. `Alaga.Server.slnf` holds everything except the MAUI app, for machines without the MAUI workload (and for CI).
@@ -109,6 +109,15 @@ python site/build.py
 It puts the shared header, footer and pilot section into each page and writes them to `src/Alaga.Web/wwwroot/site`. `python site/build.py preview` writes a stand-alone copy with relative links to `site/out` instead, for previewing without the app.
 
 The pilot form doesn't send anything yet: it tells the visitor that applications aren't open.
+
+### The demo
+
+`/demo` is one made-up day at Prairie Sky Calgary, which a visitor sees as seven people without signing in. It runs wholly in the browser: it isn't connected to the app or the database, keeps nothing, and starts again when the page is loaded. Its source is in `site/demo`: `page.html`, `style.css`, and a script in several files, which `build.py` joins in the order of its `DEMO` list. After a change, run `python site/build.py` and commit both.
+
+- `data.js` has the centres, rooms and children, `seed.js` how the day starts, `engine.js` the rules and what each action does, and `mail.js` the emails, in the app's words.
+- `office1.js` to `office3.js`, `tablet.js` and `family.js` draw the screens. `shell.js` has the bar at the top, the people and "Things to try".
+- When a screen or a rule changes in the app, change it here too. `PublicDemoTests` fails when a ratio, a limit on fees, a holiday or the last day no longer agrees with the app.
+- The demo's day is today, or the next day the centre is open, and never later than `LAST_DAY` in `shell.js`: the rules in the demo hold only until then.
 
 ## Change the database
 
