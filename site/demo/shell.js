@@ -1,4 +1,4 @@
-/* The demo around the app: who you are, what time it is, and things to try. */
+/* The demo around the app: which province's centre you see, who you are, what time it is, and things to try. */
 const UI = { p: 'director', side: false, play: false, toasts: [], openStory: null, info: '' };
 const MOMENTS = [
   [440, 'Opening'],
@@ -9,298 +9,6 @@ const MOMENTS = [
   [1075, 'Closing'],
 ];
 const START_AT = 695;
-const ABOUT = {
-  director:
-    "Priya runs Prairie Sky Calgary, so the rules you see are Alberta's. She sees every page for her own centre: who is here, ratios, staff, safety, families and money.",
-  educator:
-    'Caleb works in the Foxes room. The tablet stays in the classroom, and each person unlocks it with their own PIN. In a browser he sees only Rooms, Children, Observations and Planner.',
-  parent: "Sara is Poppy's mother. She sees Poppy only: the day as it happens, messages, documents, invoices and emails.",
-  owner: 'Marisol owns the organisation. She sees all three centres side by side, and can open every page of each one. Change the centre at the top of a page.',
-  regional: 'Devon looks after two of the three centres. Same pages as a director, for both centres, without billing or the organisation page.',
-  billing: "Owen sends the invoices for all three centres. He never sees children's profiles, photos, messages or health notes.",
-  family:
-    "Tessa isn't a customer yet and has no account. She fills in the centre's inquiry form, and everything after that reaches her by email. In the app she chooses a password once she accepts a place; the demo skips that.",
-};
-const see = (p, page, id) => ({ p, page, id });
-const openTablet = (roomId, panel) => {
-  const d = dev('educator');
-  d.route = { page: 'tablet' };
-  d.ui.who ||= 'caleb';
-  d.ui.room = roomId;
-  d.ui.emergency = false;
-  d.ui.off = false;
-  d.ui.sel = [];
-  d.ui.panel = panel || null;
-  if (panel?.t === 'msgs')
-    S.msgs[panel.k].forEach(m => {
-      if (m.from === 'family') m.seen = true;
-    });
-  d.scrollTo = panel ? '.kid.open' : '.ratio';
-};
-const goOffice = (p, page, o = {}, ui = {}) => {
-  const d = dev(p);
-  d.route = { page, ...o };
-  Object.assign(d.ui, ui);
-  d.top = 1;
-  d.note = null;
-};
-const goPhone = (p, page, o = {}) => {
-  const d = dev(p);
-  d.route = { page, ...o };
-  d.top = 1;
-  d.note = null;
-};
-const mail1 = (who, to) => S.mail[who].find(m => m.link?.to === to);
-const nextFri = () => S.off.find(o => o.staff === 'mehdi')?.from || addDays(monday(S.day), 11);
-const gapDay = () => ({
-  off: S.off.some(o => o.staff === 'mehdi' && o.state === 'yes'),
-  free: !S.shifts.some(x => x.staff === 'sophie' && x.day === nextFri() && x.room === 'cubs'),
-});
-const goGap = to => {
-  goOffice('director', 'schedule', {}, { week: monday(nextFri()), day: nextFri() });
-  const d = dev('director');
-  d.centre = 'cal';
-  d.top = 0;
-  d.scrollTo = to;
-};
-const nutDay = () => openDay(S.day, 1);
-const STORIES = [
-  {
-    id: 'lunch',
-    title: 'A lunch reaches the family',
-    steps: [
-      {
-        p: 'educator',
-        text: "On the tablet, save Poppy's lunch in her report.",
-        go: () => openTablet('foxes', { t: 'report', k: 'k4' }),
-        done: () => S.entries.k4.some(e => e.mine),
-      },
-      { p: 'parent', text: "Look at Sara's phone: it is there already.", go: () => goPhone('parent', 'child'), see: see('parent', 'child') },
-    ],
-  },
-  {
-    id: 'ratio',
-    title: 'A room goes over ratio',
-    steps: [
-      { p: 'educator', text: 'In Foxes, sign Hannah out while seven children are up.', go: () => openTablet('foxes'), done: () => S.steps.over },
-      {
-        p: 'director',
-        text: 'Priya sees it on Attendance, with the rule it breaks.',
-        go: () => goOffice('director', 'attendance'),
-        see: see('director', 'attendance'),
-      },
-      { p: 'educator', text: 'Sign Hannah back in to Foxes.', go: () => openTablet('foxes'), done: () => S.steps.over && !roomNow('foxes').over },
-    ],
-  },
-  {
-    id: 'pickup',
-    title: 'The wrong person comes for Theo',
-    steps: [
-      {
-        p: 'educator',
-        text: 'Check out Theo, and press "Marcus Blackwood is here".',
-        go: () => openTablet('foxes', { t: 'checkout', k: 'k7' }),
-        done: () => S.steps.blocked,
-      },
-      {
-        p: 'educator',
-        text: 'Then release him to his mother, Hazel.',
-        go: () => openTablet('foxes', { t: 'checkout', k: 'k7' }),
-        done: () => S.steps.blocked && S.att.k7.st === 'out',
-      },
-    ],
-  },
-  {
-    id: 'message',
-    title: 'A parent writes, the room answers',
-    steps: [
-      {
-        p: 'educator',
-        text: 'Press Messages beside Poppy, and answer Sara.',
-        go: () => openTablet('foxes', { t: 'msgs', k: 'k4' }),
-        done: () => S.msgs.k4.some(m => m.from === 'staff'),
-      },
-      { p: 'parent', text: 'Read the answer on her phone.', go: () => goPhone('parent', 'messages'), see: see('parent', 'messages') },
-    ],
-  },
-  {
-    id: 'incident',
-    title: 'A scraped knee, signed for',
-    steps: [
-      {
-        p: 'educator',
-        text: 'Save an incident report for Poppy.',
-        go: () => openTablet('foxes', { t: 'incident', k: 'k4' }),
-        done: () => S.inc.some(i => i.kid === 'k4'),
-      },
-      {
-        p: 'parent',
-        text: 'Sara reads it and signs.',
-        go: () => {
-          const i = S.inc.find(x => x.kid === 'k4');
-          goPhone('parent', i ? 'incident' : 'child', i ? { id: i.id } : {});
-        },
-        done: () => S.inc.some(i => i.kid === 'k4' && i.signed),
-      },
-      {
-        p: 'director',
-        text: "Priya finds the signature on Poppy's page.",
-        go: () => {
-          goOffice('director', 'child', { id: 'k4' });
-          dev('director').scrollTo = '[data-sec="incidents"]';
-          dev('director').top = 0;
-        },
-        see: see('director', 'child', 'k4'),
-      },
-    ],
-  },
-  {
-    id: 'place',
-    title: 'From a first question to a signed place',
-    steps: [
-      { p: 'family', text: 'Tessa asks for a place for Milo.', go: () => goPhone('family', 'inquiry'), done: () => S.wait.some(w => w.mine) },
-      {
-        p: 'director',
-        text: 'Priya offers Milo a place, on Enrollment.',
-        go: () => {
-          const w = S.wait.find(x => x.mine && !x.closed);
-          goOffice('director', 'enrollment', {}, w && !latestOffer(w) ? { offering: w.id } : {});
-          if (w) {
-            dev('director').scrollTo = '.mineb';
-            dev('director').top = 0;
-          }
-        },
-        done: () => S.offers.some(o => S.wait.find(w => w.id === o.wait)?.mine),
-      },
-      {
-        p: 'family',
-        text: 'Tessa accepts, from the email.',
-        go: () => {
-          const m = mail1('family', 'offer');
-          goPhone('family', 'mail', m ? { app: 'mail', id: m.id } : { app: 'mail' });
-          if (m) m.read = true;
-        },
-        done: () => S.forms.length > 0,
-      },
-      {
-        p: 'family',
-        text: 'She fills in the enrollment forms and signs.',
-        go: () => {
-          const f = S.forms[S.forms.length - 1];
-          goPhone('family', f ? 'forms' : 'inquiry', f ? { id: f.id } : {});
-        },
-        done: () => S.forms.some(f => f.signed),
-      },
-    ],
-  },
-  {
-    id: 'money',
-    title: "Next month's invoices",
-    steps: [
-      {
-        p: 'billing',
-        text: 'Owen sends every invoice for the month at once.',
-        go: () => {
-          goOffice('billing', 'invoices', {}, { bm: nextMonth() });
-          dev('billing').centre = 'cal';
-        },
-        done: () => S.inv.some(v => v.month === nextMonth() && v.kid === 'k4'),
-      },
-      {
-        p: 'parent',
-        text: 'Sara opens hers from the email.',
-        go: () => {
-          const m = mail1('parent', 'invoice');
-          goPhone('parent', 'mail', { app: 'mail', id: m.id });
-          m.read = true;
-        },
-        see: see('parent', 'invoice'),
-      },
-      {
-        p: 'billing',
-        text: 'Record the e-transfer she sends.',
-        go: () => {
-          goOffice('billing', 'payments');
-          const d = dev('billing');
-          d.centre = 'cal';
-          const owe = owedBy('k4');
-          if (owe > 0) d.drafts['pay.cal'] = { kid: 'k4', amount: owe.toFixed(2) };
-        },
-        done: () => S.pays.some(p => p.kid === 'k4' && p.day === S.day),
-      },
-    ],
-  },
-  {
-    id: 'dayoff',
-    title: 'A day off, and the gap it leaves',
-    steps: [
-      { p: 'director', text: "Approve Mehdi's Friday off, on Schedule.", go: () => goGap('[data-sec="off"]'), done: () => gapDay().off },
-      {
-        p: 'director',
-        text: "That leaves Owls with nobody. Take Sophie's Friday shift out of Cubs.",
-        go: () => {
-          goGap('[data-row="sophie"]');
-          dev('director').far = 1;
-        },
-        done: () => gapDay().off && gapDay().free,
-      },
-      {
-        p: 'director',
-        text: 'Add Sophie to Owls that Friday, 8:30 AM to 5:00 PM.',
-        go: () => {
-          goGap('form[data-f="shift"]');
-          dev('director').drafts.shift = { who: 'sophie', day: nextFri(), room: 'owls', s: '08:30', e: '17:00', brk: '30' };
-        },
-        done: () => gapDay().off && !scheduleCheck('cal', monday(nextFri())).find(x => x.d === nextFri()).problems.length,
-      },
-    ],
-  },
-  {
-    id: 'menu',
-    title: "A lunch Anika can't have",
-    steps: [
-      {
-        p: 'director',
-        text: 'On Menus, find the lunch with walnuts.',
-        go: () => goOffice('director', 'menus', {}, { week: monday(nutDay()) }),
-        see: see('director', 'menus'),
-      },
-      {
-        p: 'director',
-        text: 'Change that lunch, and save the menu.',
-        go: () => goOffice('director', 'menus', {}, { week: monday(nutDay()) }),
-        done: () => !menuConflicts('cal', monthOf(nutDay())).length,
-      },
-    ],
-  },
-];
-const stepDone = (s, i) => !!(s.steps[i].done ? s.steps[i].done() : S.steps[s.id + i]);
-const storyAt = s => {
-  let i = 0;
-  while (i < s.steps.length && stepDone(s, i)) i++;
-  return i;
-};
-function markSeen() {
-  // a "look at it" step is done once that page is on the screen, after the steps before it
-  for (const s of STORIES) {
-    const i = storyAt(s),
-      x = s.steps[i];
-    if (!x?.see) continue;
-    const d = devs[x.see.p];
-    if (
-      visible().includes(x.see.p) &&
-      d?.route.page === x.see.page &&
-      (!x.see.id || d.route.id === x.see.id) &&
-      d.route.app !== 'mail' &&
-      (i > 0 || UI.openStory === s.id)
-    ) {
-      S.steps[s.id + i] = 1;
-      return true;
-    }
-  }
-  return false;
-}
-
 /* ---------- drawing ---------- */
 const $ = (q, el = document) => el.querySelector(q);
 const TRIO = ['director', 'educator', 'parent'];
@@ -315,15 +23,15 @@ let shown = '';
 function drawStage() {
   const list = visible(),
     stage = $('#stage'),
-    key = list.join();
+    key = P.id + list.join();
   document.body.dataset.view = UI.side ? 'three' : 'one';
-  document.body.dataset.device = UI.side ? '' : PEOPLE[UI.p].device;
+  document.body.dataset.device = UI.side ? '' : P.people[UI.p].device;
   if (shown !== key) {
     stage.className = 'stage ' + (UI.side ? 'three' : 'one');
     shown = key;
     stage.innerHTML = list
       .map(p => {
-        const x = PEOPLE[p];
+        const x = P.people[p];
         return `<section class="spot ${x.device}" aria-label="${esc(x.name)}, ${x.role}">${UI.side ? `<p class="tagline">${avatar(x.name, 'sm', TONE[p])}<b>${esc(x.name)}</b><span>${x.role}</span></p>` : ''}<div class="frame f-${x.device}" data-dev="${p}"><div class="screen">${FRAMES[x.device]}</div></div></section>`;
       })
       .join('');
@@ -334,7 +42,7 @@ function drawDev(p) {
   const d = dev(p),
     f = $(`.frame[data-dev="${p}"]`),
     sc = $('.scroll', f),
-    x = PEOPLE[p];
+    x = P.people[p];
   if (!f) return;
   let html,
     dock = '';
@@ -359,7 +67,7 @@ function drawDev(p) {
   d.far = 0;
   if (p === 'educator') f.classList.toggle('as-web', d.route.page === 'web');
   if (x.device === 'phone') $('.stime', f).textContent = D.time(S.now).replace(/ [AP]M/, '');
-  if (x.device !== 'phone') $('.url', f).textContent = 'Alaga · ' + ORG;
+  if (x.device !== 'phone') $('.url', f).textContent = 'Alaga · ' + P.org;
   if (d.top || d.scrollTo) {
     const to = d.scrollTo && $(d.scrollTo, sc),
       box = getComputedStyle(sc).overflowY !== 'visible' ? sc : null,
@@ -390,7 +98,7 @@ function keepFocus(root, change) {
       find = `${a.tagName.toLowerCase()}${Object.entries(a.dataset)
         .map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`)
         .join('')}`;
-    else if (a.tagName === 'SUMMARY' && a.parentNode.dataset.o) find = `details[data-o="${CSS.escape(a.parentNode.dataset.o)}"]>summary`;
+    else if (a.tagName === 'SUMMARY') find = a.parentNode === root ? 'summary' : `details[data-o="${CSS.escape(a.parentNode.dataset.o)}"]>summary`;
     try {
       sel = [a.selectionStart, a.selectionEnd];
     } catch {
@@ -431,27 +139,48 @@ function skyAt(t) {
     f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
   return `rgb(${[1, 2, 3].map(j => Math.round(a[j] + (b[j] - a[j]) * f)).join(' ')})`;
 }
+/* Draws a part again, and leaves someone who uses the keyboard on the button they were on. */
+const redraw = (q, html) => {
+  const part = $(q);
+  keepFocus(part, () => {
+    part.innerHTML = html;
+  });
+};
 let lastP = '';
 function drawTop() {
   const m = MOMENTS.reduce((a, x) => (S.now >= x[0] ? x[0] : a), 0);
-  $('#clock').innerHTML =
-    `<button type="button" class="playbtn" data-a="play" aria-label="${UI.play ? 'Pause the day' : 'Play the day'}">${icon(UI.play ? 'pause' : 'play', 20)}<span>${UI.play ? 'Pause' : S.now >= CLOSES ? 'Play again' : 'Play the day'}</span></button><p class="nowtime"><b id="nowt">${D.time(S.now)}</b><span class="long">${D.day(S.day)}</span><span class="short">${DAYS[dow(S.day)].slice(0, 3)}, ${D.short(S.day)}</span></p>`;
+  redraw(
+    '#place',
+    Object.values(PLACES)
+      .map(x => `<button type="button" data-a="place" data-id="${x.id}" aria-pressed="${x === P}">${x.name}</button>`)
+      .join(''),
+  );
+  redraw(
+    '#clock',
+    `<button type="button" class="playbtn" data-a="play" aria-label="${UI.play ? 'Pause the day' : 'Play the day'}">${icon(UI.play ? 'pause' : 'play', 20)}<span>${UI.play ? 'Pause' : S.now >= CLOSES ? 'Play again' : 'Play the day'}</span></button><p class="nowtime"><b id="nowt">${D.time(S.now)}</b><span class="long">${D.day(S.day)}</span><span class="short">${DAYS[dow(S.day)].slice(0, 3)}, ${D.short(S.day)}</span></p>`,
+  );
   const r = $('#slide');
   if (document.activeElement !== r || UI.play) r.value = S.now;
   r.setAttribute('aria-valuetext', D.time(S.now));
   r.style.setProperty('--at', `${((S.now - OPENS) / (CLOSES - OPENS)) * 100}%`);
-  $('#moments').innerHTML = MOMENTS.map(
-    ([t, n]) =>
-      `<button type="button" data-a="jump" data-t="${t}" style="--x:${((t - OPENS) / (CLOSES - OPENS)).toFixed(3)}" aria-pressed="${t === m}">${n}</button>`,
-  ).join('');
-  $('#people').innerHTML = Object.entries(PEOPLE)
-    .map(
-      ([p, x]) =>
-        `<button type="button" class="pers" data-a="be" data-p="${p}" aria-pressed="${!UI.side && UI.p === p}">${avatar(x.name, '', TONE[p])}<span><b>${esc(x.role)}</b><span>${esc(x.name)}</span></span>${S.unseen[p] && !visible().includes(p) ? `<i class="n hot" aria-label="${S.unseen[p]} new">${S.unseen[p]}</i>` : ''}</button>`,
-    )
-    .join('');
-  if (lastP !== UI.p + UI.side) {
-    lastP = UI.p + UI.side;
+  redraw(
+    '#moments',
+    MOMENTS.map(
+      ([t, n]) =>
+        `<button type="button" data-a="jump" data-t="${t}" style="--x:${((t - OPENS) / (CLOSES - OPENS)).toFixed(3)}" aria-pressed="${t === m}">${n}</button>`,
+    ).join(''),
+  );
+  redraw(
+    '#people',
+    Object.entries(P.people)
+      .map(
+        ([p, x]) =>
+          `<button type="button" class="pers" data-a="be" data-p="${p}" aria-pressed="${!UI.side && UI.p === p}">${avatar(x.name, '', TONE[p])}<span><b>${esc(x.role)}</b><span>${esc(x.name)}</span></span>${S.unseen[p] && !visible().includes(p) ? `<i class="n hot" aria-label="${S.unseen[p]} new">${S.unseen[p]}</i>` : ''}</button>`,
+      )
+      .join(''),
+  );
+  if (lastP !== P.id + UI.p + UI.side) {
+    lastP = P.id + UI.p + UI.side;
     const bar = $('#people'),
       on = $('[aria-pressed=true]', bar);
     if (on) {
@@ -476,38 +205,52 @@ const swapper = () => {
 };
 const narrow = () => innerWidth < 1100 && !UI.side; // the list then sits above the screen, and the step you are on in a strip at the bottom
 function drawSide() {
-  const doneN = STORIES.filter(s => storyAt(s) === s.steps.length).length,
-    cur = STORIES.find(s => s.id === UI.openStory);
-  $('#about').innerHTML = UI.side
-    ? "<h2>Side by side</h2><p>Priya's office, Caleb's tablet and Sara's phone share one day. Change something on one and watch the others.</p>"
-    : `<h2>You are ${esc(PEOPLE[UI.p].name)}</h2><p>${ABOUT[UI.p].replace('Prairie Sky Calgary', esc(S.centres.cal.name))}</p>${UI.p === 'educator' ? swapper() : ''}`;
-  $('#tries').innerHTML = `<summary><b>Things to try</b><span>${doneN} of ${STORIES.length} done</span>${icon('down', 18)}</summary><ul>${STORIES.map(s => {
-    const at = storyAt(s),
-      fin = at === s.steps.length,
-      open = UI.openStory === s.id;
-    return `<li class="story ${fin ? 'fin' : ''} ${open ? 'open' : ''}"><button type="button" class="stitle" data-a="story" data-id="${s.id}" aria-expanded="${open}"><span class="tick">${fin ? icon('check', 15) : ''}</span><span>${s.title}</span><span class="cnt">${fin ? 'Done' : at ? `${at} of ${s.steps.length}` : ''}</span></button>${open ? `<ol>${s.steps.map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span class="tick">${i < at ? icon('check', 13) : i + 1}</span><div><p>${x.text}</p>${i === at ? `<button type="button" class="btn small main" data-a="step" data-id="${s.id}" data-i="${i}">Take me to ${firstName(PEOPLE[x.p].name)}${icon('arrow', 15)}</button>` : ''}</div></li>`).join('')}</ol>${fin ? '<p class="fint">Done. Pick another, or look around.</p>' : ''}` : ''}</li>`;
-  }).join('')}</ul>`;
+  const all = stories(),
+    doneN = all.filter(s => storyAt(s) === s.steps.length).length,
+    cur = all.find(s => s.id === UI.openStory);
+  redraw(
+    '#about',
+    UI.side
+      ? `<h2>Side by side</h2><p>${P.about.together}</p>`
+      : `<h2>You are ${esc(P.people[UI.p].name)}</h2><p>${P.about[UI.p].replace(P.centres[P.main].name, esc(ours()))}</p>${UI.p === 'educator' ? swapper() : ''}`,
+  );
+  redraw(
+    '#tries',
+    `<summary><b>Things to try</b><span>${doneN} of ${all.length} done</span>${icon('down', 18)}</summary><ul>${all
+      .map(s => {
+        const at = storyAt(s),
+          fin = at === s.steps.length,
+          open = UI.openStory === s.id;
+        return `<li class="story ${fin ? 'fin' : ''} ${open ? 'open' : ''}"><button type="button" class="stitle" data-a="story" data-id="${s.id}" aria-expanded="${open}"><span class="tick">${fin ? icon('check', 15) : ''}</span><span>${s.title}</span><span class="cnt">${fin ? 'Done' : at ? `${at} of ${s.steps.length}` : ''}</span></button>${open ? `<ol>${s.steps.map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span class="tick">${i < at ? icon('check', 13) : i + 1}</span><div><p>${x.text}</p>${i === at ? `<button type="button" class="btn small main" data-a="step" data-id="${s.id}" data-i="${i}">Take me to ${called(x.p)}${icon('arrow', 15)}</button>` : ''}</div></li>`).join('')}</ol>${fin ? '<p class="fint">Done. Pick another, or look around.</p>' : ''}` : ''}</li>`;
+      })
+      .join('')}</ul>`,
+  );
   const strip = $('#strip'),
     idle = UI.side && !cur && !UI.nostrip && nextStory();
   strip.hidden = (!cur && !idle) || (narrow() && $('#tries').open);
   document.body.dataset.strip = strip.hidden ? '' : '1';
   if (idle)
-    strip.innerHTML = `<p><b>Things to try</b><span>${idle.title}</span></p><div><button type="button" class="btn small main" data-a="story" data-id="${idle.id}">Start</button><button type="button" class="x" data-a="nostrip" aria-label="Close">${icon('close', 18)}</button></div>`;
+    redraw(
+      '#strip',
+      `<p><b>Things to try</b><span>${idle.title}</span></p><div><button type="button" class="btn small main" data-a="story" data-id="${idle.id}">Start</button><button type="button" class="x" data-a="nostrip" aria-label="Close">${icon('close', 18)}</button></div>`,
+    );
   if (cur) {
     const at = storyAt(cur),
       x = cur.steps[at];
-    strip.innerHTML = x
-      ? `<p><b>${cur.title}</b><span>${at + 1} of ${cur.steps.length}. ${x.text}</span></p><div>${onStep(x) ? '' : `<button type="button" class="btn small main" data-a="step" data-id="${cur.id}" data-i="${at}">Take me there</button>`}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Stop this one">${icon('close', 18)}</button></div>`
-      : `<p><b>${cur.title}</b><span>Done.</span></p><div>${nextStory() ? `<button type="button" class="btn small main" data-a="story" data-id="${nextStory().id}">Next: ${nextStory().title}</button>` : ''}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Close">${icon('close', 18)}</button></div>`;
+    redraw(
+      '#strip',
+      x
+        ? `<p><b>${cur.title}</b><span>${at + 1} of ${cur.steps.length}. ${x.text}</span></p><div>${onStep(x) ? '' : `<button type="button" class="btn small main" data-a="step" data-id="${cur.id}" data-i="${at}">Take me there</button>`}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Stop this one">${icon('close', 18)}</button></div>`
+        : `<p><b>${cur.title}</b><span>Done.</span></p><div>${nextStory() ? `<button type="button" class="btn small main" data-a="story" data-id="${nextStory().id}">Next: ${nextStory().title}</button>` : ''}<button type="button" class="x" data-a="story" data-id="${cur.id}" aria-label="Close">${icon('close', 18)}</button></div>`,
+    );
   }
 }
 const onStep = x => visible().includes(x.p) && UI.arrived === x.p; // side by side, the next step can be on another screen
-const nextStory = () => STORIES.find(s => storyAt(s) < s.steps.length);
 function drawToasts() {
   $('#toasts').innerHTML = UI.toasts
     .map(
       t =>
-        `<div class="toast">${t.p ? avatar(PEOPLE[t.p].name, 'sm', TONE[t.p]) : ''}<p>${t.p ? `<b>${esc(firstName(PEOPLE[t.p].name))}'s ${PEOPLE[t.p].device === 'browser' ? 'screen' : PEOPLE[t.p].device}</b> ` : ''}${esc(t.text)}</p>${t.p ? `<button type="button" class="btn small" data-a="look" data-i="${t.i}">See it</button>` : ''}<button type="button" class="x" data-a="drop" data-i="${t.i}" aria-label="Dismiss">${icon('close', 16)}</button></div>`,
+        `<div class="toast">${t.p ? avatar(P.people[t.p].name, 'sm', TONE[t.p]) : ''}<p>${t.p ? `<b>${esc(called(t.p))}'s ${P.people[t.p].device === 'browser' ? 'screen' : P.people[t.p].device}</b> ` : ''}${esc(t.text)}</p>${t.p ? `<button type="button" class="btn small" data-a="look" data-i="${t.i}">See it</button>` : ''}<button type="button" class="x" data-a="drop" data-i="${t.i}" aria-label="Dismiss">${icon('close', 16)}</button></div>`,
     )
     .join('');
 }
@@ -558,14 +301,11 @@ function onNudge(p, kind, text) {
                   ? 'portfolio'
                   : 'child',
       );
-    else if (p === 'educator') openTablet('foxes', /wrote/.test(text) ? { t: 'msgs', k: 'k4' } : /Medication/.test(text) ? { t: 'med', k: 'k4' } : null);
+    else if (p === 'educator') openTablet(P.room, /wrote/.test(text) ? { t: 'msgs', k: P.kid } : /Medication/.test(text) ? { t: 'med', k: P.kid } : null);
     else {
       const w = WHERE.find(([re]) => re.test(text));
-      goOffice(p, w ? w[1] : 'today', w?.[1] === 'child' ? { id: 'k4' } : {});
-      if (w?.[1] === 'child') {
-        dev(p).top = 0;
-        dev(p).scrollTo = /wrote/.test(text) ? '#messages' : '[data-sec="incidents"]';
-      }
+      goOffice(p, w ? w[1] : 'today', w?.[1] === 'child' ? { id: P.kid } : {});
+      if (w?.[1] === 'child') showPart(p, /wrote/.test(text) ? '#messages' : '[data-sec="incidents"]');
     }
   });
 }
@@ -578,6 +318,42 @@ function toast(p, text, open) {
       drawToasts();
     }
   }, 9000);
+}
+
+/* ---------- from one province to the other ---------- */
+/* Each has a day of its own, which waits as you left it while you look at the other. The same person's same page is on the
+   screen there, at the same time of day, or later if you had been further. Who opened nothing there comes back to the page
+   they left. */
+let waiting = {};
+const stayed = d => d.came?.route === d.route && d.came.web === d.ui.web;
+function travel(id) {
+  if (id === P.id) return;
+  const was = { S, EV, devs, story: UI.openStory },
+    there = waiting[id];
+  waiting[P.id] = was;
+  P = PLACES[id];
+  if (there) {
+    ({ S, EV, devs } = there);
+    if (S.now < was.S.now) jump(was.S.now);
+  } else {
+    devs = {};
+    startDay(today(), was.S.now);
+  }
+  UI.openStory = there?.story || null;
+  UI.arrived = false;
+  UI.toasts = [];
+  if (!P.people[UI.p]) UI.p = 'director';
+  for (const p of visible()) if (was.devs[p] && !stayed(was.devs[p])) samePage(p, was.devs[p]);
+}
+/* A page about one child, invoice or incident gives way to the list it is in, and one only the other province has too. */
+function samePage(p, { route, ui }) {
+  const d = dev(p),
+    list = ({ page, id }) => (id || P.without.includes(page) ? (P.people[p].device === 'phone' ? START[p] : PARENT[page]) : page);
+  if (d.route.page !== route.page) d.route = route.app ? { page: route.page, app: route.app } : { page: list(route) };
+  if (ui.web && d.ui.web?.page !== ui.web.page) d.ui.web = { page: list(ui.web) };
+  if (ui.who) d.ui.who ||= P.who;
+  d.came = { route: d.route, web: d.ui.web };
+  d.top = 1;
 }
 
 /* ---------- what the demo's own buttons do ---------- */
@@ -602,7 +378,7 @@ function restart(at, said) {
   const keep = {};
   for (const [p, d] of Object.entries(devs)) keep[p] = d.route.id || d.route.app ? null : d.route;
   startDay(S.day, at);
-  for (const p of Object.keys(devs)) delete devs[p];
+  devs = {};
   for (const [p, r] of Object.entries(keep)) if (r) dev(p).route = r;
   if (keep.educator && keep.educator.page === 'tablet') dev('educator').ui.who = null;
   UI.toasts = [];
@@ -631,6 +407,7 @@ function play(on) {
   }, 750);
 }
 const SHELL = {
+  place: o => travel(o.id),
   play: () => play(!UI.play),
   jump: o => jump(+o.t),
   be: o => be(o.p),
@@ -639,11 +416,12 @@ const SHELL = {
     if (UI.side) {
       S.unseen = {};
       if (!['tablet'].includes(dev('educator').route.page)) dev('educator').route = { page: 'tablet' };
-      dev('educator').ui.who ||= 'caleb';
+      dev('educator').ui.who ||= P.who;
     }
   },
   again: () => {
     play(false);
+    waiting = {};
     restart(START_AT);
     UI.openStory = null;
     toast(null, 'A fresh day. Everything you changed is cleared.');
@@ -653,7 +431,7 @@ const SHELL = {
     UI.arrived = false;
   },
   step: o => {
-    const s = STORIES.find(x => x.id === o.id),
+    const s = stories().find(x => x.id === o.id),
       x = s.steps[+o.i];
     play(false);
     UI.openStory = s.id;
@@ -868,13 +646,11 @@ const PAGES = {
    goes to the page before. Where the address itself led adds no step to go back to. */
 let arriving = true;
 function remember() {
-  const d = dev(UI.p),
-    h = UI.side
-      ? 'together'
-      : [UI.p, d.route.page, d.route.id]
-          .filter(Boolean)
-          .join('-')
-          .replace(/[^\w-]/g, '');
+  const { page, id } = dev(UI.p).route,
+    h = [P.id === 'alberta' ? '' : P.id, ...(UI.side ? ['together'] : [UI.p, page, id])]
+      .filter(Boolean)
+      .join('-')
+      .replace(/[^\w-]/g, '');
   if (location.hash.slice(1) !== h)
     try {
       history[arriving ? 'replaceState' : 'pushState'](null, '', '#' + h);
@@ -883,33 +659,36 @@ function remember() {
     }
   arriving = false;
 }
+/* With nothing in the address it is the centre the home page shows first: Alberta's to a visitor whose device keeps Alberta's
+   time, otherwise Ontario's. An address without a province is Alberta's, as every one was before Ontario had a centre here. */
+const addressed = () => {
+  const [id, ...rest] = location.hash.slice(1).split('-');
+  if (!id) return [Intl.DateTimeFormat().resolvedOptions().timeZone === 'America/Edmonton' ? 'alberta' : 'ontario'];
+  return ['ontario', 'alberta'].includes(id) ? [id, ...rest] : ['alberta', id, ...rest];
+};
 function fromHash() {
-  const h = location.hash.slice(1);
+  const [place, p, page, ...id] = addressed();
   arriving = true;
-  if (h === 'together') {
+  if ([p, page, ...id].some(x => x && (/\W/.test(x) || x in {})) || (p && p !== 'together' && !PLACES[place].people[p])) return; // not an address the demo wrote
+  travel(place);
+  if (!p) return;
+  if (p === 'together') {
     if (!UI.side) SHELL.side();
     return;
   }
-  const parts = h.split('-'),
-    [p, page, ...id] = parts;
-  if (!PEOPLE[p] || /[^\w-]/.test(h) || parts.some(x => x in {})) return; // not an address the demo wrote
   be(p);
-  if (page && PAGES[p](page)) {
+  if (page && PAGES[p](page) && !P.without.includes(page)) {
     const d = dev(p);
     d.route = { page, ...(id.length ? { id: id.join('-') } : {}), ...(page === 'mail' ? { app: 'mail' } : {}) };
   }
 }
-/* The demo goes by Alberta's rules as they were in December 2026. On March 1, 2027 the rules for reporting incidents
-   change (src/Alaga.Web/Safety/ReportableIncidents.cs), and on April 1 the limits on parent fees
-   (src/Alaga.Data/Rules/AlbertaFeeRules.cs). Until the new ones are in the demo, its day is never later than this. */
-const LAST_DAY = '2027-02-26';
 function today() {
   const t = new Date(),
     d = isoOf(new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())));
-  if (d >= LAST_DAY) return LAST_DAY;
-  return isOpen(d) ? d : openDay(d, 1);
+  return d >= P.lastDay ? P.lastDay : firstOpen(d);
 }
 function start() {
+  P = PLACES[addressed()[0]];
   startDay(today(), START_AT);
   fromHash();
   $('#tries').open = innerWidth >= 1100;

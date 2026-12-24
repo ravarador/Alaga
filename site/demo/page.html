@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Try the demo · Alaga</title>
-<meta name="description" content="A clickable demo of Alaga with made-up people. See one day at a childcare centre as its director, an educator with the classroom tablet, a parent on the phone, the owner of three centres, or a family looking for a place.">
+<meta name="description" content="A clickable demo of Alaga with made-up people. See one day at a childcare centre in Calgary or in Toronto as its director, an educator with the classroom tablet, a parent on the phone, the owner of three centres, or a family looking for a place.">
 <!-- The browser holds the page to what its foot says: it loads its own files only, and can't send anything anywhere. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <link rel="stylesheet" href="demo.css">
@@ -12,6 +12,7 @@
 <body>
 <header class="top">
   <h1 class="brand"><a href="index.html"><svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#fff"/><path d="M22.6 19.8a7.6 7.6 0 1 1 .3-7.1" fill="none" stroke="#0f766e" stroke-width="3.4" stroke-linecap="round"/><circle cx="16" cy="16.2" r="2.5" fill="#0f766e"/></svg><b>Alaga</b></a> <span>demo</span></h1>
+  <div id="place" role="group" aria-label="Which province's centre to see"></div>
   <div id="clock"></div>
   <div class="daybar"><input type="range" id="slide" min="420" max="1080" step="5" value="695" aria-label="Time of day"><div id="moments" role="group" aria-label="Jump to a part of the day"></div></div>
   <button type="button" class="again" data-a="again" id="again"></button>
@@ -22,7 +23,7 @@
   <aside class="side"><section id="about"></section><details id="tries"></details></aside>
 </main>
 <footer class="end">
-  <p>Everyone here is made up: the names, the 555 phone numbers and the example.com addresses. Nothing you type is saved or sent, and the day starts fresh when you reload. The centre is in Calgary, so it goes by Alberta's rules. A centre in Ontario gets Ontario's.</p>
+  <p>Everyone here is made up: the names, the 555 phone numbers and the example.com addresses. Nothing you type is saved or sent, and the day starts fresh when you reload. The centre in Calgary goes by Alberta's rules, and the one in Toronto by Ontario's.</p>
   <nav aria-label="Alaga's website"><a href="index.html">About Alaga</a><a href="rules.html">Ontario rules</a><a href="alberta.html">Alberta rules</a><a href="index.html#pilot">Apply to pilot</a><a href="/status">System status</a></nav>
 </footer>
 <div class="foot"><div id="toasts" role="status" aria-live="polite"></div><div id="strip" hidden></div></div>

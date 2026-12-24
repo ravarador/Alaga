@@ -492,7 +492,7 @@ public class DemoDataSeeder(
             db.SeriousOccurrenceNotices.Add(new SeriousOccurrenceNotice
             {
                 Id = demo.NoticeId, OrganisationId = DemoData.OrganisationId, CentreId = DemoData.CentreId, SeriousOccurrenceId = demo.Id,
-                Summary = demo.NoticeSummary, ActionTaken = demo.ActionTaken, PreparedAtUtc = reported.AddHours(2), PreparedByName = director,
+                Summary = demo.NoticeSummary, ActionTaken = demo.NoticeActionTaken, PreparedAtUtc = reported.AddHours(2), PreparedByName = director,
             });
             foreach (var (kind, at, reference) in steps)
             {

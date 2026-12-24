@@ -16,7 +16,7 @@ SRC = ROOT / 'src'
 PREVIEW = len(sys.argv) > 1 and sys.argv[1] == 'preview'
 OUT = ROOT / 'out' if PREVIEW else ROOT.parent / 'src' / 'Alaga.Web' / 'wwwroot' / 'site'
 APP_FONTS = ROOT.parent / 'src' / 'Alaga.Shared' / 'wwwroot' / 'fonts'
-DEMO = ['core', 'data', 'mail', 'seed', 'engine', 'ui', 'office1', 'office2', 'office3', 'tablet', 'family', 'shell']
+DEMO = ['core', 'data', 'alberta', 'ontario', 'mail', 'seed', 'engine', 'ui', 'office1', 'office2', 'office3', 'safety', 'records', 'tablet', 'family', 'stories', 'shell']
 OUT.mkdir(parents=True, exist_ok=True)
 
 FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;900&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@500;600&display=swap">'

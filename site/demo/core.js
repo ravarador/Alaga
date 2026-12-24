@@ -26,18 +26,13 @@ const addMonths = (s, n) => {
   return isoOf(d);
 };
 const dow = s => du(s).getUTCDay();
-/* Alberta's general holidays, from before the days the demo shows until well after them. PublicDemoTests compares them
-   with the app's (src/Alaga.Web/Safety/AlbertaWorkingDays.cs). */
-const HOLIDAYS = [
-  ...['2026-09-07', '2026-10-12', '2026-11-11', '2026-12-25'],
-  ...['2027-01-01', '2027-02-15', '2027-03-26', '2027-05-24', '2027-07-01', '2027-09-06', '2027-10-11', '2027-11-11', '2027-12-25'],
-];
-const isOpen = s => dow(s) > 0 && dow(s) < 6 && !HOLIDAYS.includes(s);
+const isOpen = s => dow(s) > 0 && dow(s) < 6 && !P.holidays.includes(s);
 const openDay = (s, dir) => {
   let d = addDays(s, dir);
   while (!isOpen(d)) d = addDays(d, dir);
   return d;
 };
+const firstOpen = s => (isOpen(s) ? s : openDay(s, 1));
 const monday = s => addDays(s, -((dow(s) + 6) % 7));
 const monthOf = s => s.slice(0, 7);
 const monthEnd = ym => addDays(addMonths(ym + '-01', 1), -1);
@@ -50,6 +45,7 @@ const D = {
   day: s => `${DAYS[dow(s)]}, ${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}`,
   dayYear: s => `${D.day(s)}, ${du(s).getUTCFullYear()}`,
   date: s => `${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}, ${du(s).getUTCFullYear()}`,
+  monthDay: s => `${MONTHS[du(s).getUTCMonth()]} ${du(s).getUTCDate()}`,
   short: s => `${MONTHS[du(s).getUTCMonth()].slice(0, 3)} ${du(s).getUTCDate()}`,
   shortYear: s => `${D.short(s)}, ${du(s).getUTCFullYear()}`,
   month: ym => `${MONTHS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`,

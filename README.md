@@ -112,12 +112,13 @@ The pilot form doesn't send anything yet: it tells the visitor that applications
 
 ### The demo
 
-`/demo` is one made-up day at Prairie Sky Calgary, which a visitor sees as seven people without signing in. It runs wholly in the browser: it isn't connected to the app or the database, keeps nothing, and starts again when the page is loaded. Its source is in `site/demo`: `page.html`, `style.css`, and a script in several files, which `build.py` joins in the order of its `DEMO` list. After a change, run `python site/build.py` and commit both.
+`/demo` is one made-up day at a childcare centre, which a visitor sees as each of the people there without signing in: Sunrise Main Street in Toronto, or Prairie Sky Calgary. A switch at the top changes between them. The page opens on the province the home page shows first, by the visitor's time zone; `/demo#ontario` and `/demo#alberta` open on one of them. It runs wholly in the browser: it isn't connected to the app or the database, keeps nothing, and starts again when the page is loaded. Its source is in `site/demo`: `page.html`, `style.css`, and a script in several files, which `build.py` joins in the order of its `DEMO` list. After a change, run `python site/build.py` and commit both.
 
-- `data.js` has the centres, rooms and children, `seed.js` how the day starts, `engine.js` the rules and what each action does, and `mail.js` the emails, in the app's words.
-- `office1.js` to `office3.js`, `tablet.js` and `family.js` draw the screens. `shell.js` has the bar at the top, the people and "Things to try".
-- When a screen or a rule changes in the app, change it here too. `PublicDemoTests` fails when a ratio, a limit on fees, a holiday or the last day no longer agrees with the app.
-- The demo's day is today, or the next day the centre is open, and never later than `LAST_DAY` in `shell.js`: the rules in the demo hold only until then.
+- `alberta.js` and `ontario.js` have all that is only one province's: the centres, rooms, children and staff, the rules, and the words that go with them. The other files ask the one on the screen, `P`.
+- `seed.js` has how the day starts, `engine.js` what each action does, and `mail.js` the emails, in the app's words.
+- `office1.js` to `office3.js`, `safety.js`, `records.js`, `tablet.js` and `family.js` draw the screens. `stories.js` has "Things to try", and `shell.js` the bar at the top and the people.
+- When a screen or a rule changes in the app, change it here too. `PublicDemoTests` fails when a number it goes by no longer agrees with the app, such as a ratio, a limit on fees, a holiday or the hours to report a serious occurrence, and when a sentence about Ontario's rules isn't the app's.
+- The demo's day is today, or the next day the centre is open, and never later than the province's `lastDay`: the rules in the demo hold only until then.
 
 ## Change the database
 

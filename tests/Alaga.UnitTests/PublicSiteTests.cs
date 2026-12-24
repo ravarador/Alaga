@@ -30,6 +30,8 @@ public class PublicSiteTests
 
     private static readonly string SiteFolder = FindSiteFolder();
 
+    private static readonly string DemoScript = File.ReadAllText(Path.Combine(SiteFolder, "demo.js"));
+
     public static TheoryData<string> PageFiles => new(Pages.Values);
 
     [Theory]
@@ -84,7 +86,9 @@ public class PublicSiteTests
                 continue;
             }
 
-            if (!string.IsNullOrEmpty(fragment) && target.GetElementById(fragment) is null)
+            // What follows /demo# is for its script, which has a centre in each of its provinces.
+            if (!string.IsNullOrEmpty(fragment)
+                && (path == "/demo" ? !DemoScript.Contains($"\nPLACES.{fragment} = {{", StringComparison.Ordinal) : target.GetElementById(fragment) is null))
             {
                 broken.Add(href);
             }
@@ -130,6 +134,17 @@ public class PublicSiteTests
 
         Assert.Contains("licensed centres in Ontario and Alberta", pilot.TextContent);
         Assert.Equal(["Choose one", "Ontario", "Alberta", "Another province or territory"], pilot.QuerySelectorAll("#pv option").Select(o => o.TextContent));
+    }
+
+    /// <summary>The home page shows the parts of the province chosen on it, and its script chooses one by the visitor's time zone.</summary>
+    [Fact]
+    public void TheHomePageLeadsToTheDemosCentreInTheProvinceItShows()
+    {
+        var links = Load("index.html").QuerySelectorAll("a.btn[href^='/demo']");
+
+        Assert.Equal(["/demo#ontario", "/demo#alberta"], links.Select(a => a.GetAttribute("href")));
+        Assert.Equal(["p-on", "p-ab"], links.Select(a => a.ClassList.Single(name => name.StartsWith("p-", StringComparison.Ordinal))));
+        Assert.All(links, a => Assert.Equal("Try the demo", a.TextContent));
     }
 
     // The website's numbers are typed by hand, so these hold them to the rule packs the app goes by.

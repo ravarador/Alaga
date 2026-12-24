@@ -56,4 +56,14 @@ public class DemoDataTests
         Assert.Equal(pins.Count, pins.Distinct().Count());
         Assert.All(DemoData.Staff, s => Assert.Equal(s.Kind != StaffKind.Other, s.Pin is not null));
     }
+
+    /// <summary>A posting notice goes up where anyone at the centre can read it, so its page asks not to name anyone.</summary>
+    [Fact]
+    public void APostingNotice_NamesNobody()
+    {
+        var names = DemoData.Children.Select(c => c.FirstName).Concat(DemoData.Staff.SelectMany(s => s.FullName.Split(' '))).ToHashSet();
+
+        Assert.All(DemoData.Occurrences, o =>
+            Assert.DoesNotContain($"{o.NoticeSummary} {o.NoticeActionTaken}".Split(' ', '.', ',', ';'), names.Contains));
+    }
 }

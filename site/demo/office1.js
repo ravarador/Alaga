@@ -31,6 +31,9 @@ const PARENT = {
   timesheets: 'schedule',
   sheet: 'safety',
   occ: 'safety',
+  occurrence: 'safety',
+  analysis: 'safety',
+  hazard: 'safety',
   roll: 'safety',
   records: 'inspection',
   invoices: 'billing',
@@ -46,7 +49,7 @@ const may = (p, page) => {
   return !!m && m[2].split(' ').includes(p);
 };
 const OFFICE = {};
-const centresOf = d => PEOPLE[d.p].at.map(c => S.centres[c]).sort((a, b) => a.name.localeCompare(b.name));
+const centresOf = d => P.people[d.p].at.map(c => S.centres[c]).sort((a, b) => a.name.localeCompare(b.name));
 const pickCentre = d => {
   const list = centresOf(d);
   return list.length < 2
@@ -55,7 +58,7 @@ const pickCentre = d => {
 };
 const pickRoom = d => {
   const rooms = roomsOf(d.centre);
-  if (!rooms.some(r => r.id === d.ui.room)) d.ui.room = rooms.find(r => r.id === 'foxes')?.id || rooms[0].id;
+  if (!rooms.some(r => r.id === d.ui.room)) d.ui.room = rooms.find(r => r.id === P.room)?.id || rooms[0].id;
   return `<label class="f inline"><span class="fl">Room</span><select data-ch="room">${rooms.map(r => `<option value="${r.id}"${r.id === d.ui.room ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>`;
 };
 ACT.room = (d, o) => {
@@ -67,13 +70,14 @@ function office(d) {
   const p = d.p,
     menu = MENU.filter(m => m[2].split(' ').includes(p));
   let page = d.route.page;
+  if (P.without.includes(page)) page = PARENT[page];
   if (!OFFICE[page] || !may(p, page)) page = 'today';
   const here = PARENT[page] || page,
     items = menu
       .map(([k, t]) => `<button type="button" class="nv" data-a="go" data-page="${k}"${k === here ? ' aria-current="page"' : ''}>${t}</button>`)
       .join('');
   return `<div class="app office">
-  <header class="ahead">${MARK}<b class="aname">Alaga</b><span class="aorg">${esc(ORG)}</span><span class="awho">${avatar(me(d), 'sm', TONE[p])}<span>${esc(me(d))}</span></span></header>
+  <header class="ahead">${MARK}<b class="aname">Alaga</b><span class="aorg">${esc(P.org)}</span><span class="awho">${avatar(me(d), 'sm', TONE[p])}<span>${esc(me(d))}</span></span></header>
   <nav class="anav" aria-label="Pages">${items}</nav>
   <details class="amenu" data-o="menu"${d.open.menu ? ' open' : ''}><summary>${esc(menu.find(m => m[0] === here)?.[1] || 'Menu')}${icon('down', 18)}</summary><div>${items}</div></details>
   <div class="apage" data-page="${page}">${notice(d)}${OFFICE[page](d)}</div></div>`;
@@ -83,7 +87,7 @@ OFFICE.today = d => {
   const p = d.p,
     list = centresOf(d),
     head = `<h1>Welcome, ${esc(me(d))}</h1>`;
-  if (p === 'educator') return `${head}<h2>Centres</h2><ul class="plain"><li>${esc(S.centres.cal.name)}</li></ul>`;
+  if (p === 'educator') return `${head}<h2>Centres</h2><ul class="plain"><li>${esc(S.centres[P.main].name)}</li></ul>`;
   if (p === 'billing')
     return `${head}<h2>Centres</h2><div class="grid">${list
       .map(c => {
@@ -100,9 +104,11 @@ OFFICE.today = d => {
         .map(m => [c, m, credAlerts(m)])
         .filter(x => x[2].length),
     ),
-    claims = list.filter(c => !S.claims[c.id][lastMonth()]);
+    learn = P.trainingIsAsked() ? list.map(c => [c, trainingWords(c.id)]).filter(x => x[1].todo) : [],
+    claims = P.billing ? list.filter(c => !S.claims[c.id][lastMonth()]) : [];
   return `${head}
   ${follow.length ? `<section class="card"><h2>Staff credentials to follow up</h2><ul class="plain">${follow.map(([c, m, a]) => `<li>${link(esc(m.name), 'staffer', { id: m.id })} <span class="muted">(${esc(c.name)})</span>: ${a.map(esc).join('; ')}</li>`).join('')}</ul></section>` : ''}
+  ${learn.length ? `<section class="card"><h2>Staff training on policies to do</h2><ul class="plain">${learn.map(([c, x]) => `<li>${link(esc(c.name), 'training', { c: c.id })}: ${x.text}</li>`).join('')}</ul></section>` : ''}
   ${claims.length ? `<section class="card"><h2>Monthly claims to send</h2><ul class="plain">${claims.map(c => `<li>${may(p, 'claim') ? link(D.month(lastMonth()), 'claim', { c: c.id }) : D.month(lastMonth())} <span class="muted">(${esc(c.name)})</span>: the last day to send it is ${D.date(claimDue(lastMonth()))}.</li>`).join('')}</ul></section>` : ''}
   <h2>Centres</h2><div class="grid">${list
     .map(c => {
@@ -149,13 +155,13 @@ OFFICE.centres = d => {
         : `100% in ratio<span class="sub">all ${n.quarters.toLocaleString('en-CA')} quarter hours</span>`,
       String(n.checks),
       n.follow ? link(String(n.follow), 'inspection', { c: c.id }) : '0',
-      d.p === 'owner'
-        ? n.owed
-          ? link(`${money(n.owed)} overdue`, 'payments', { c: c.id })
-          : 'Nothing overdue'
-        : n.owed
-          ? `${money(n.owed)} overdue`
-          : 'Nothing overdue',
+      !P.billing
+        ? '<span class="muted">With invoicing</span>'
+        : !n.owed
+          ? 'Nothing overdue'
+          : d.p === 'owner'
+            ? link(`${money(n.owed)} overdue`, 'payments', { c: c.id })
+            : `${money(n.owed)} overdue`,
     ]);
   });
   return `<h1>Centres</h1><p class="lead">Each centre you manage, side by side. Ratios are this month's, checked every 15 minutes through the opening hours from the attendance kept; records to follow up are the inspection page's.</p>
@@ -199,34 +205,24 @@ OFFICE.rooms = d => {
   ${table(
     ['Room', 'Ratio', 'Qualified staff', 'Licensed capacity', 'Rest and sleep checks', ...(edit ? [''] : [])],
     roomsOf(c).map(r => {
-      const g = GROUPS[r.group];
+      const g = P.groups[r.group];
       return (
         tr([
           `<b>${esc(r.name)}</b><span class="sub">${g.name}</span>`,
-          `1:${g.n}<span class="sub">Largest group ${g.max}</span>`,
-          `1 of ${g.of} staff`,
+          `${P.ratio(g)}<span class="sub">Largest group ${g.max}</span>`,
+          P.qualify(g),
           r.cap,
           `${r.rest ? `Rest ${D.time(r.rest[0])} to ${D.time(r.rest[0] + r.rest[1])}` : 'No rest period'}${r.check ? `<span class="sub">Sleep check every ${r.check} minutes</span>` : ''}`,
           ...(edit ? [btn('Change', 'editroom', { id: r.id }, 'small')] : []),
         ]) +
         (edit && d.ui.edit === r.id
-          ? `<tr class="editing"><td colspan="6">${form(d, 'room', { id: r.id }, x => `<div class="cols">${x.text('cap', 'Licensed capacity', r.cap, { mode: 'numeric' })}${r.group === 'osc' ? '' : x.text('rest', 'Rest period starts (optional)', r.rest ? hhmm(r.rest[0]) : '', { type: 'time' }) + x.text('len', 'Rest period lasts (minutes)', r.rest ? r.rest[1] : '', { mode: 'numeric' })}${x.text('check', 'Check each sleeping child every (minutes)', r.check || '', { mode: 'numeric' })}</div>`, 'Save the room', btn('Cancel', 'editroom', {}))}</td></tr>`
+          ? `<tr class="editing"><td colspan="6">${form(d, 'room', { id: r.id }, x => `<div class="cols">${x.text('cap', 'Licensed capacity', r.cap, { mode: 'numeric' })}${!P.mayRest(g) ? '' : x.text('rest', 'Rest period starts (optional)', r.rest ? hhmm(r.rest[0]) : '', { type: 'time' }) + x.text('len', 'Rest period lasts (minutes)', r.rest ? r.rest[1] : '', { mode: 'numeric' })}${x.text('check', 'Check each sleeping child every (minutes)', r.check || '', { mode: 'numeric' })}</div><p class="muted">${P.mayRest(g) ? `${P.restHint} ` : ''}${P.napHint}</p>`, 'Save the room', btn('Cancel', 'editroom', {}))}</td></tr>`
           : '')
       );
     }),
     'wide',
   )}
-  ${fold(
-    d,
-    'rules',
-    "Alberta's rules for each age group",
-    table(
-      ['Age group', 'Ratio', 'While resting', 'Largest group', 'From the regulation'],
-      Object.values(GROUPS).map(g =>
-        tr([g.name, `1:${g.n}`, g.rest ? `1:${g.rest}` : 'No rest ratio', g.max, g.rest ? 'ss. 27(1), 27(2), 30(a)' : 'ss. 27.1, 30.1(a)']),
-      ),
-    ) + `<p class="muted">${REG}.</p>`,
-  )}`;
+  ${P.roomRules(d)}`;
 };
 ACT.editroom = (d, o) => {
   d.ui.edit = o.id || null;
@@ -238,7 +234,7 @@ SEND.room = (d, v, o) => {
     chk = parseInt(v.check || '0', 10),
     start = toMins(v.rest);
   if (!(capn > 0 && capn < 200)) return 'Enter the licensed capacity as a number.';
-  if (v.rest && !(len > 0 && len <= 240)) return 'A rest period lasts between 1 and 240 minutes.';
+  if (v.rest && !(len > 0 && len <= P.restMax)) return `A rest period lasts between 1 and ${P.restMax} minutes.`;
   if (chk < 0 || chk > 60) return 'Sleep checks are every 1 to 60 minutes.';
   A.roomChange(o.id, { cap: capn, rest: v.rest ? [start, len] : null, check: chk || 0 }, me(d));
   d.ui.edit = null;
@@ -284,7 +280,7 @@ SEND.addkid = (d, v, o) => {
   const id = nid('k'),
     r = room(v.room),
     week = {};
-  for (const w of WEEK) week[w] = [[r.group === 'osc' ? 920 : 510, r.group === 'osc' ? 1050 : 990]];
+  for (const w of WEEK) week[w] = [P.afterSchool.includes(r.id) ? [920, 1050] : [510, 990]];
   S.kids[id] = {
     id,
     first: v.first.trim(),
@@ -298,13 +294,13 @@ SEND.addkid = (d, v, o) => {
     contacts: [{ id: id + 'm', name: v.parent.trim(), rel: 'Parent', phone: v.phone.trim(), email: '', guardian: true, emergency: false, pickup: 'yes' }],
     health: [],
     consent: { ok: false, by: v.parent.trim(), on: S.day },
-    immun: { got: null, due: addMonths(S.day, 1) },
+    immun: { got: null },
     alone: null,
   };
   S.entries[id] = [];
   S.msgs[id] = [];
   S.att[id] = { st: week[dow(S.day)] ? 'due' : 'off', room: r.id, since: null, in: null, out: null, to: null, why: '' };
-  S.bill[id] = { lunch: false, fee: null, custom: null, subsidy: null };
+  if (P.billing) S.bill[id] = { lunch: false, fee: null, custom: null, subsidy: null };
   audit(me(d), `Child added: ${S.kids[id].name}`, [`Room: ${r.name}`], o.c);
   d.route = { page: 'child', id };
   d.top = 1;
@@ -322,7 +318,7 @@ OFFICE.child = d => {
   S.msgs[k.id].forEach(m => {
     if (m.from === 'family' && d.reading === k.id) m.seen = true;
   });
-  const goals = GOALS.map(g => `${g} ${obs.filter(o => o.goals.includes(g)).length}`).join(', ');
+  const goals = P.goals.map(g => `${g} ${obs.filter(o => o.goals.includes(g)).length}`).join(', ');
   return `${back('Children', 'children')}<div class="who">${avatar(k.name, 'xl')}<div><h1>${esc(k.name)}</h1><p class="flags">${flags(k)}</p><p class="muted">${{ in: `In ${esc(room(a.room).name)} since ${D.time(a.since || 0)}`, due: 'Not here yet today', out: `Checked out at ${D.time(a.out || 0)}`, absent: 'Absent today', off: 'Not expected today', school: 'At school' }[a.st]}</p></div></div>
   <section><h2>Details</h2>${dl([
     ['Centre', esc(S.centres[k.centre].name)],
@@ -330,7 +326,7 @@ OFFICE.child = d => {
     ['Date of birth', `${D.date(k.dob)} (${ageText(k.dob, S.day)})`],
     ['First day', D.date(k.start)],
     ['Usual week', esc(usualWords(k))],
-    ['Immunization', k.immun.got ? `Record received ${D.date(k.immun.got)}, update due ${D.date(k.immun.due)}` : 'No record received yet'],
+    ['Immunization', P.immunization(k)],
   ])}</section>
   <section><h2>Health alerts</h2>${k.health.length ? `<ul class="cards">${k.health.map(h => `<li class="card ${h.severe ? 'badb' : 'warnb'}"><p><b>${esc(h.kind)}: ${esc(h.what)}</b>${h.severe ? ' ' + chip('Severe', 'bad') : ''}</p>${h.todo ? `<p>${esc(h.todo)}</p>` : ''}${edit ? btn('Remove', 'unhealth', { k: k.id, id: h.id }, 'small') : ''}</li>`).join('')}</ul>` : empty('No allergies, medical conditions or dietary needs recorded.')}
   ${
@@ -417,7 +413,7 @@ const obsForm = (d, ids, rid) =>
     'observe',
     { k: ids[0] },
     x =>
-      `${x.area('text', 'What you saw', '', 3)}${x.checks('goals', 'Flight goals it shows (optional)', GOALS)}${x.checks(
+      `${x.area('text', 'What you saw', '', 3)}${x.checks('goals', P.goalWords.shows, P.goals)}${x.checks(
         'with',
         'Also in it (optional)',
         allKids(kid(ids[0]).centre)
@@ -467,6 +463,7 @@ SEND.contact = (d, v, o) => {
 };
 SEND.observe = (d, v, o) => {
   if (!v.text.trim()) return 'Write what you saw.';
+  if (P.goalWords.needed && !v.goals?.length) return P.goalWords.needed;
   const list = [o.k, ...(v.with || [])];
   A.observe({ kids: list, text: v.text.trim(), goals: v.goals || [], shared: !!v.shared, photo: v.photo || null }, me(d));
   d.open.obs = false;
@@ -489,11 +486,13 @@ OFFICE.observations = d => {
   const none = ks.filter(k => !list.some(o => o.kids.includes(k.id)));
   return `<h1>Observations</h1>${pickCentre(d)}${pick}<h2>${esc(r.name)}, ${D.month(m)}</h2><p class="steps">${btn(icon('back', 16) + D.month(prev), 'month', { m: prev }, 'small')}${m < monthOf(S.day) ? btn(D.month(nx) + icon('next', 16), 'month', { m: nx }, 'small') : ''}</p>
   <p>${n1(list.length, 'observation')} of ${n1(ks.length, 'child', 'children')} in ${esc(r.name)}.</p>
-  <ul class="goals">${GOALS.map(g => {
-    const n = list.filter(o => o.goals.includes(g)).length,
-      mx = Math.max(1, ...GOALS.map(q => list.filter(o => o.goals.includes(q)).length));
-    return `<li><span>${g}</span><span class="bar wide"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></li>`;
-  }).join('')}</ul>
+  <ul class="goals">${P.goals
+    .map(g => {
+      const n = list.filter(o => o.goals.includes(g)).length,
+        mx = Math.max(1, ...P.goals.map(q => list.filter(o => o.goals.includes(q)).length));
+      return `<li><span>${g}</span><span class="bar wide"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></li>`;
+    })
+    .join('')}</ul>
   <h2>Children</h2>${none.length ? `<p class="muted">No observation yet: ${esc(listOf(none.map(k => k.name)))}.</p>` : ''}<ul class="rows">${ks.map(k => `<li>${link(esc(k.name), 'child', { id: k.id })}<span>${n1(list.filter(o => o.kids.includes(k.id)).length, 'observation')}</span></li>`).join('')}</ul>`;
 };
 ACT.month = (d, o) => {
@@ -523,7 +522,7 @@ OFFICE.planner = d => {
           return [y, D.day(y)];
         }),
         wk <= S.day && S.day <= addDays(wk, 4) ? S.day : wk,
-      )}${x.text('title', 'Activity')}</div>${x.text('text', 'Description (optional)')}${x.checks('goals', 'Flight goals it supports (optional)', GOALS)}`,
+      )}${x.text('title', 'Activity')}</div>${x.text('text', 'Description (optional)')}${x.checks('goals', P.goalWords.supports, P.goals)}`,
     'Add to the plan',
   )}</section>`;
 };

@@ -549,13 +549,13 @@ public static class DemoData
     /// </summary>
     public sealed record DemoOccurrence(
         Guid Id, SeriousOccurrenceCategory Category, string Subcategory, int DaysAgo, TimeOnly At, string WhatHappened, string ActionTaken,
-        int ReportedAfterHours, string Reference, Guid NoticeId, string NoticeSummary);
+        int ReportedAfterHours, string Reference, Guid NoticeId, string NoticeSummary, string NoticeActionTaken);
 
     /// <summary>
     /// Two past serious occurrences, so Safety and the yearly analysis have something to show: Leo
     /// through the north gate that didn't latch (reported in 3 hours), and a burst pipe that closed
     /// Tiny Steps (reported after 26 hours, so the analysis names a late report). Both have their
-    /// checklist done and a posting notice. The reference numbers are made up.
+    /// checklist done and a posting notice, which names nobody. The reference numbers are made up.
     /// </summary>
     public static readonly IReadOnlyList<DemoOccurrence> Occurrences =
     [
@@ -563,12 +563,14 @@ public static class DemoData
             "During outdoor play, Leo Okafor walked through the north gate, which hadn't latched, and was found on the sidewalk by the fence within two minutes.",
             "Leo was brought inside and checked over; his parents were called; a staff member kept the gate closed for the rest of the day.",
             3, "DEMO-SO-1042", new("0a1a6a00-0000-4000-8000-00000000a011"),
-            "A toddler left the outdoor play space through a gate that had not latched and was found next to the fence within two minutes, unhurt."),
+            "A toddler left the outdoor play space through a gate that had not latched and was found next to the fence within two minutes, unhurt.",
+            "The child was brought inside and checked over; the parents were called; a staff member kept the gate closed for the rest of the day."),
         new(new("0a1a6a00-0000-4000-8000-00000000a002"), SeriousOccurrenceCategory.UnplannedDisruption, "Flood", 118, new(7, 40),
             "Before opening, a pipe burst in the Tiny Steps washroom and water covered the floor. The infants were cared for in Little Explorers until their families came.",
             "The water was turned off, the room closed for the day, and the plumber called; families of the infants were phoned to pick up early.",
             26, "DEMO-SO-0977", new("0a1a6a00-0000-4000-8000-00000000a012"),
-            "A pipe burst in the infant room before opening. The room was closed for the day and the infants were cared for in another room until picked up."),
+            "A pipe burst in the infant room before opening. The room was closed for the day and the infants were cared for in another room until picked up.",
+            "The water was turned off, the room closed for the day, and the plumber called; families of the infants were phoned to pick up early."),
     ];
 
     /// <summary>The id of a step on a demo serious occurrence: the occurrence (0 or 1) and the step's kind.</summary>
